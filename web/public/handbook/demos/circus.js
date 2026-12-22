@@ -137,6 +137,7 @@
     } },
   };
   function frame(w, loops) { collect(w); for (const j of w.joints) arms(j); SOLVERS[w.kind].step(w, loops); w.t += FRAME; }
+  window.Demo.Boxes = { box, newWorld, collect, force, move, push, gapOf, FRAME, SLOP, FRICTION };
 
   // ---------------------------------------------------------------- the three acts
   const NAMES = Object.keys(SOLVERS), HALF = 1.62, PIVOT = 5, LINK = 0.29, LINKS = 6;
