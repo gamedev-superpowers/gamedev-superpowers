@@ -8,7 +8,7 @@
   const { light, pill, DOT, NOISE, cover } = Glow;
   const W = U.W, VIEW = 408, PANEL = 146, H = VIEW + PANEL;
   const SPAN = 12, DEEP = 0.25, PARTS = 21, BALL = 0.085;
-  const FIELD = { x: 2.7, near: 0.95, far: -3.4 };
+  const FIELD = { x: 2.4, near: 0.95, far: -3.4 };
   const mix3 = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
   const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
   const len = (a) => Math.hypot(...a);
@@ -291,7 +291,7 @@
 
   // ---------------------------------------------------------------- the picture
   function aim(S) {
-    const s = build(); if (!s) return; const c = s.camera, t = S.t; S.pan += (clamp(S.mid[0] * 0.55, -1.4, 1.4) - S.pan) * 0.03; c.position.set(S.pan * 1.05 + Math.sin(t * 0.2) * 0.06, 1.62, 3.3); c.lookAt(S.pan * 0.8, 0.60, -1.0); c.updateMatrixWorld(); S.eye = c.position.toArray();
+    const s = build(); if (!s) return; const c = s.camera, t = S.t; S.pan += (clamp(S.mid[0] * 0.75, -1.7, 1.7) - S.pan) * 0.045; c.position.set(S.pan * 1.05 + Math.sin(t * 0.2) * 0.06, 1.62, 3.3); c.lookAt(S.pan * 0.8, 0.60, -1.0); c.updateMatrixWorld(); S.eye = c.position.toArray();
   }
   function render(ctx, S, P) {
     const s = build(); if (!s) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, VIEW); U.text(ctx, 'This demo needs WebGL, which is not available in this browser', W / 2, VIEW / 2, C.bad, 12, 'center'); return; }
