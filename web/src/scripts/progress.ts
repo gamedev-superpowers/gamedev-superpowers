@@ -1,6 +1,7 @@
 // Unified learner progress on this device: read lessons, mastered quiz checks,
 // spaced review queue, XP, engineer rank, daily quest progress and streaks.
 // Everything is wrapped so the site works cleanly without localStorage.
+// A new key also needs a rule in progress-file.ts, or it stays behind when somebody changes devices.
 
 import { fill, words } from './words';
 
@@ -87,7 +88,7 @@ const readSet = (key: string): Set<string> => {
   return new Set(Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);
 };
 
-function emit() {
+export function emit() {
   dispatchEvent(new CustomEvent(CHANGE));
 }
 
