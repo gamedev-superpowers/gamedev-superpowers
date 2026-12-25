@@ -8,6 +8,7 @@ Flicker where two surfaces share the same depth. Background for people (explanat
 
 - two surfaces flicker where they overlap
 - decals or coplanar faces flicker in stripes
+- road markings or signs shimmer against the surface behind them
 - distant geometry shimmers when the camera moves
 - flicker gets worse far from the camera
 

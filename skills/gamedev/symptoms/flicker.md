@@ -70,7 +70,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - stripes or moiré on lit surfaces (shadow acne); shadow edges shimmer when the camera turns: [Shadow maps](../lessons/shadow-maps.md)
 - jagged, crawling edges when the camera moves; thin wires and fences flicker; foliage shimmers: [Anti-aliasing](../lessons/anti-aliasing.md)
 - objects flicker in front of and behind each other when i turn the camera; jagged shimmering edges on foliage: [Transparency and draw order](../lessons/transparency-and-draw-order.md)
-- two surfaces flicker where they overlap; decals or coplanar faces flicker in stripes; distant geometry shimmers when the camera moves; flicker gets worse far from the camera: [Z-fighting](../lessons/z-fighting.md)
+- two surfaces flicker where they overlap; decals or coplanar faces flicker in stripes; road markings or signs shimmer against the surface behind them; distant geometry shimmers when the camera moves; flicker gets worse far from the camera: [Z-fighting](../lessons/z-fighting.md)
 - blurry or noisy seams at triangle borders after moving shading to a compute pass: [The visibility buffer](../lessons/visibility-buffer.md)
 
 ## Textures & materials
