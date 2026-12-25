@@ -11,6 +11,7 @@ Decide which misses are the player's fault and which are the gun's. Background f
 - recoil is impossible to control
 - spraying is always better than tapping
 - guns feel weak and have no kick
+- holding the trigger is a laser beam, every bullet lands on the same spot
 - players complain about bloom
 - visual recoil makes aiming unpleasant
 
