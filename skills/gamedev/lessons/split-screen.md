@@ -1,6 +1,6 @@
 # Split-screen and couch co-op
 
-Also called: split screen, splitscreen, couch co-op, local multiplayer, local co-op, drop-in drop-out, second player, dynamic split screen, Voronoi split screen, shared screen camera, PlayerInputManager, SubViewport.
+Also called: split screen, splitscreen, couch co-op, local multiplayer, local co-op, drop-in drop-out, second player, dynamic split screen, Voronoi split screen, shared screen camera, PlayerInputManager, SubViewport, same screen multiplayer, same TV, two controllers, 2 player, side by side, play with a friend at home.
 
 Two people, one television, and a game drawn twice. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/split-screen/
 
@@ -12,6 +12,10 @@ Two people, one television, and a game drawn twice. Background for people (expla
 - prompts show on the wrong half of the screen
 - enemies only react to player one
 - the interface is unreadable in split screen
+- two people on one couch want to play at the same time
+- add a second player on the same computer or television
+- both players need their own camera
+- let a friend pick up another controller and join
 
 ## Use it when
 

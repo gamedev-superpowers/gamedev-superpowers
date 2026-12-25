@@ -1,6 +1,6 @@
 # Recording voices
 
-Also called: casting call, audition sides, voice direction, take, pickup, bark, line ID, voice replica, release.
+Also called: casting call, audition sides, voice direction, take, pickup, bark, line ID, voice replica, release, voice acting, voice actor, voiceover, voice lines, spoken dialogue, narrator, talking characters.
 
 Cast, script, direct and keep every line findable. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/recording-voices/
 
@@ -12,6 +12,11 @@ Cast, script, direct and keep every line findable. Background for people (explan
 - the same character sounds different between sessions
 - an actor asks what the recordings may be used for and there is no written answer
 - lines overlap or cut each other off
+- add voice acting to the characters
+- make the characters speak
+- find and pay voice actors
+- record dialogue at home
+- should the game be fully voiced
 
 ## Use it when
 

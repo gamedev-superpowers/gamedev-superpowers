@@ -1,6 +1,6 @@
 # Copyright and trademarks
 
-Also called: copyright, trademark, likelihood of confusion, clearance search, MIT license, GPL, copyleft, SIL Open Font License, Creative Commons NC, fan game, DMCA.
+Also called: copyright, trademark, likelihood of confusion, clearance search, MIT license, GPL, copyleft, SIL Open Font License, Creative Commons NC, fan game, DMCA, game name, game title, legal, sue, lawsuit, copyrighted, permission, free assets, logo, intellectual property.
 
 What you may use, and what somebody else may stop. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/copyright-and-trademarks/
 
@@ -11,6 +11,12 @@ What you may use, and what somebody else may stop. Background for people (explan
 - a library's license requires something the build does not include
 - the game reuses another game's sprites or characters
 - a free asset turns out to forbid commercial use
+- is this game name already taken
+- can I protect the name of my game
+- can I use this song, font or picture
+- can I make a fan game
+- can somebody sue me over my game
+- how do I register my game
 
 ## Use it when
 

@@ -1,6 +1,6 @@
 # Making sound effects
 
-Also called: sound design, foley, layering, synthesis, sfxr, transient, tail, placeholder audio.
+Also called: sound design, foley, layering, synthesis, sfxr, transient, tail, placeholder audio, sound effects, sfx, swoosh, whoosh, punch sound, explosion sound, footstep sound, noise, sound pack.
 
 A sound that does not exist yet, built to fit one action. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/making-sound-effects/
 
@@ -12,6 +12,11 @@ A sound that does not exist yet, built to fit one action. Background for people 
 - a sound is fine alone and disappears in the game
 - the same object sounds like it is in two different rooms
 - nobody can say where a sound file came from
+- the game has no sounds yet
+- make a punch, whoosh, jump or explosion sound
+- where do I get sounds for my game
+- record my own sounds at home
+- the hits sound weak or cheap
 
 ## Use it when
 

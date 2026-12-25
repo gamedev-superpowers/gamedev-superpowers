@@ -1,6 +1,6 @@
 # Cutscenes
 
-Also called: cutscene, cinematic, skip cutscene, in-engine cinematic, pre-rendered video, camera blend, gameplay transition, sequencer, timeline, hide loading.
+Also called: cutscene, cinematic, skip cutscene, in-engine cinematic, pre-rendered video, camera blend, gameplay transition, sequencer, timeline, hide loading, movie scene, intro video, story scene, cinematic intro, ending scene.
 
 Take control politely, give it back cleanly. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/cutscenes/
 
@@ -12,6 +12,10 @@ Take control politely, give it back cleanly. Background for people (explanation 
 - camera jumps when the cutscene ends
 - cutscene shows the wrong outfit
 - stuck with no controls after a cutscene
+- show a short movie before the boss fight
+- introduce a character with a cinematic camera
+- tell the story between levels
+- play an intro video when the game starts
 
 ## Use it when
 

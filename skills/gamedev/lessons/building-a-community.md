@@ -1,6 +1,6 @@
 # Building a community
 
-Also called: discord server, player community, community management, onboarding, closed beta, moderators, retention.
+Also called: discord server, player community, community management, onboarding, closed beta, moderators, retention, fans, followers, community server, fan community, hang out.
 
 Open a place when you can give people something to do there, and when you can keep showing up. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/building-a-community/
 
@@ -11,6 +11,10 @@ Open a place when you can give people something to do there, and when you can ke
 - nobody talks in my game's community
 - how do I get the first members
 - running the community takes all my time
+- how do I find fans for my game
+- get players talking to each other
+- where should players hang out
+- is it worth opening a server before release
 
 ## Use it when
 

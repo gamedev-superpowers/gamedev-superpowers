@@ -1,6 +1,6 @@
 # Moderation, review bombs and saying sorry
 
-Also called: moderation, review bomb, crisis, apology, off-topic reviews, code of conduct, harassment, rollback.
+Also called: moderation, review bomb, crisis, apology, off-topic reviews, code of conduct, harassment, rollback, angry players, toxic, ban, backlash, drama, hate, community rules.
 
 Decide who does what while it is quiet, answer with a change, and keep people out of the line of fire. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/community-moderation-and-crisis/
 
@@ -11,6 +11,11 @@ Decide who does what while it is quiet, answer with a change, and keep people ou
 - our steam reviews turned negative overnight
 - how to moderate a game discord
 - players are harassing our developers
+- players are fighting in our chat
+- people are angry about the last update
+- toxic players in the discord server
+- how to answer hate and threats
+- should we ban this person
 
 ## Use it when
 

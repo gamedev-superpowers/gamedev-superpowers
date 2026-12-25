@@ -1,6 +1,6 @@
 # Composing game music
 
-Also called: loop, theme, leitmotif, stem, sting, loop point, work made for hire, assignment, buyout.
+Also called: loop, theme, leitmotif, stem, sting, loop point, work made for hire, assignment, buyout, soundtrack, background music, song, OST, composer, battle music, boss music, menu music.
 
 Music that survives the hundredth time. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/composing-game-music/
 
@@ -12,6 +12,11 @@ Music that survives the hundredth time. Background for people (explanation and i
 - the music fights the sound effects or the dialogue
 - a gap or click at the loop point
 - a streamer's video is claimed for music the game licensed
+- the game needs a soundtrack
+- how do I make music for my game
+- find or hire someone to write the music
+- what music fits a battle, a town or a menu
+- the song gets annoying
 
 ## Use it when
 

@@ -1,6 +1,6 @@
 # Funding a game
 
-Also called: runway, grant, match funding, crowdfunding, stretch goal, minimum guarantee, recoupment, equity, milestone, pitch.
+Also called: runway, grant, match funding, crowdfunding, stretch goal, minimum guarantee, recoupment, equity, milestone, pitch, money, budget, funds, investor, Kickstarter, loan, savings, broke, afford, financing.
 
 Each kind of money asks for something different. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/funding-a-game/
 
@@ -11,6 +11,11 @@ Each kind of money asks for something different. Background for people (explanat
 - a grant application is rejected on eligibility
 - fees and taxes eat a campaign's margin
 - investors pass because it is a single premium game
+- no money left to finish the game
+- how do I pay for making a game
+- find an investor or a publisher to pay for development
+- should I do a Kickstarter
+- how much money do I need to make a game
 
 ## Use it when
 

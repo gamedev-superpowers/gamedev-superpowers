@@ -1,6 +1,6 @@
 # Free-to-play and live service
 
-Also called: free-to-play, live service, live ops, retention, season pass, virtual currency, loot box, receipt validation, cohort, sunset.
+Also called: free-to-play, live service, live ops, retention, season pass, virtual currency, loot box, receipt validation, cohort, sunset, free game, F2P, skins, cosmetics, microtransactions, in-app purchases, battle pass, in-game shop, gacha, monetization.
 
 The launch is where the bill starts. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/free-to-play-and-live-service/
 
@@ -12,6 +12,12 @@ The launch is where the bill starts. Background for people (explanation and inte
 - refund requests and complaints about what a purchase gave
 - server costs outlast the income
 - players lose everything they bought when servers close
+- should my game be free or paid
+- sell skins or cosmetics
+- add in-app purchases or a battle pass
+- make money from a free game
+- keep a game going with updates and seasons
+- shut down an online game
 
 ## Use it when
 

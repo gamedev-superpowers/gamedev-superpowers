@@ -1,6 +1,6 @@
 # Game contracts
 
-Also called: assignment, license, work made for hire, vesting, recoupment, milestone, termination for cause, reversion, revenue share.
+Also called: assignment, license, work made for hire, vesting, recoupment, milestone, termination for cause, reversion, revenue share, contract, agreement, profit split, freelancer, co-founder, partner, sign, paperwork, revenue split, business partner.
 
 Write it down while everyone is still friends. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/game-contracts/
 
@@ -11,6 +11,11 @@ Write it down while everyone is still friends. Background for people (explanatio
 - nobody can show a signed agreement for the art or music
 - a publisher takes its costs and no money reaches the developer
 - the developer cannot get out of a publishing deal
+- working with a friend without any agreement
+- how to split the money with my team
+- paying a freelance artist or programmer
+- what to check before signing with a publisher
+- who owns the game if someone quits
 
 ## Use it when
 

@@ -1,6 +1,6 @@
 # Who owns generated work
 
-Also called: human authorship, copyrightability, computer-generated works, terms of service, commercial license, digital replica, consent, originality.
+Also called: human authorship, copyrightability, computer-generated works, terms of service, commercial license, digital replica, consent, originality, Midjourney, Suno, ElevenLabs, ChatGPT images, AI images, AI music, AI voice, generated pictures, legal rights.
 
 A tool can let you use a picture that no law lets you stop others from copying. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/ai-and-ownership/
 
@@ -11,6 +11,10 @@ A tool can let you use a picture that no law lets you stop others from copying. 
 - can I sell music made with Suno
 - can I clone my voice actor's voice
 - can someone copy my AI capsule art
+- do I own a picture I made with Midjourney
+- is it legal to use AI images in a game I sell
+- who owns what ChatGPT or an image generator made
+- can I sell a game with generated art
 
 ## Use it when
 

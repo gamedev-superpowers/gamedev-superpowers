@@ -46,6 +46,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - gunfire sounds robotic: [Sound variation and footstep systems](../lessons/sound-variation.md)
+- the hits sound weak or cheap: [Making sound effects](../lessons/making-sound-effects.md)
 
 ## Physics engines
 
