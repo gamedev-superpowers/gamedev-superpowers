@@ -19,6 +19,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Game feel
 
+- aim assist works through walls: [Aim assist](../lessons/aim-assist.md)
+- my gun clips through walls: [First-person weapons](../lessons/weapon-viewmodels.md)
+- the dash goes through walls: [Dash and dodge roll](../lessons/dash-and-dodge-roll.md)
+- enemies get pushed through walls: [Knockback and launch](../lessons/knockback-and-launch.md)
 - the rope goes through walls: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
 ## 2D game art

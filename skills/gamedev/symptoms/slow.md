@@ -25,6 +25,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - rendering the minimap costs too much frame time: [Maps and minimaps](../lessons/maps-and-minimaps.md)
 
+## Game feel
+
+- diagonal aim moves faster or slower than straight: [Stick dead zones](../lessons/stick-dead-zones.md)
+
 ## Systems design
 
 - late-game resources grow without bound: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)
@@ -47,6 +51,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Collisions & queries
 
+- walking uphill is faster or slower than I want: [Slopes and stairs](../lessons/slopes-and-stairs.md)
 - collision or proximity checks scale as N²; 'find enemies near me' is slow; frame time grows with object count: [Spatial partitioning](../lessons/spatial-partitioning.md)
 
 ## Physics engines

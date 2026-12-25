@@ -13,6 +13,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Game feel
 
 - shake is not frame-rate independent: [Screen shake](../lessons/screen-shake.md)
+- the camera drifts when I am not touching the controller; works on my controller but drifts on another: [Stick dead zones](../lessons/stick-dead-zones.md)
 - I keep drifting past what I want: [Swimming](../lessons/swimming.md)
 
 ## Systems design

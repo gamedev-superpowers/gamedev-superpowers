@@ -17,6 +17,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Game feel
 
+- the gun looks pasted on top of the game: [First-person weapons](../lessons/weapon-viewmodels.md)
 - hands float above or inside the edge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
 
 ## Story & dialogue
@@ -94,6 +95,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Collisions & queries
 
+- my character gets stuck on flat ground: [Tile collision](../lessons/tile-collisions.md)
 - The player sticks to a flat wall while moving diagonally: [Kinematic character movement](../lessons/kinematic-controller.md)
 
 ## Physics engines

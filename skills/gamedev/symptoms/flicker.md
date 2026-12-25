@@ -18,6 +18,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Game feel
 
+- muzzle flash and tracers are not on the barrel: [First-person weapons](../lessons/weapon-viewmodels.md)
+- the menu is frozen or crawling during slow-mo: [Slow motion](../lessons/slow-motion.md)
 - the rope flickers on corners: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
 ## Composition
