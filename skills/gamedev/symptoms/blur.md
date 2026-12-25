@@ -14,6 +14,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - The picture smears where a wall is missing: [Inside the DOOM renderer](../lessons/doom-renderer.md)
 
+## Game design
+
+- fog of war has jagged or blocky edges: [Maps and minimaps](../lessons/maps-and-minimaps.md)
+
 ## Color
 
 - dark fringe in blur: [Mixing paint, mixing light](../lessons/mixing-color.md)
@@ -31,6 +35,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - texture is stretched or blurry on some faces: [UV mapping](../lessons/uv-mapping.md)
 - one prop sharp, the next one blurry: [Texel density](../lessons/texel-density.md)
 - black spots or smears in the bake: [Baking normal maps](../lessons/normal-map-baking.md)
+
+## Gameplay systems
+
+- the ghost blocks its own placement: [Building placement](../lessons/building-placement.md)
 
 ## Procedural generation
 

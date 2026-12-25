@@ -73,6 +73,7 @@ QUESTIONS = {
     "a agua parece falsa": {"water-shading", "ocean-waves", "flow-maps"},
     "os tiros nao tem impacto": {"juice-and-feedback-layers", "hit-stop", "physical-hit-reactions", "screen-shake", "attack-phases-and-cancel-windows"},
     "o jogo demora muito para carregar": {"async-asset-loading"},
+    "inventory with drag and drop": {"inventories"},
     "my colors clash": {"color-schemes", "color-proportion", "color-harmony-and-saturation-budgets", "palette-building"},
     "the hero's face looks dead": {"facial-animation", "facial-expression", "eye-shading"},
     "two players see different things on screen": {"deterministic-lockstep", "simulation-determinism", "authority-models", "network-interpolation", "client-prediction", "rpc-replication", "state-sync-priority"},
@@ -81,7 +82,7 @@ QUESTIONS = {
 
 
 # Subjects without a lesson. The search has to say so.
-WITHOUT = ["make a fishing minigame", "inventory with drag and drop", "karaoke pitch detection", "farm crops that grow every day"]
+WITHOUT = ["make a fishing minigame", "karaoke pitch detection", "farm crops that grow every day"]
 
 # The picture scripts, on a gray frame with a white square and on the same frame without it.
 PICTURES = {

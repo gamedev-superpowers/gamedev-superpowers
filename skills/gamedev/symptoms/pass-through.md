@@ -17,6 +17,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - cheaters see through walls or read the opponent's cards: [Information and randomness](../lessons/information-uncertainty-and-randomness.md)
 
+## Game feel
+
+- the rope goes through walls: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
+
 ## 2D game art
 
 - frames bleed into each other: [Sprite sheet animation](../lessons/sprite-sheet-animation.md)
@@ -36,9 +40,15 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - raycasts miss thin or fast targets; bullets go through walls when the gun touches them: [Raycasting](../lessons/raycasting.md)
 - bullets or fast objects pass through walls; thin colliders are ignored at high speed: [Tunneling](../lessons/tunneling.md)
 
+## Physics engines
+
+- smoke goes through walls: [Real-time water and smoke](../lessons/real-time-fluids.md)
+
 ## Gameplay systems
 
 - the camera clips through walls: [Third-person camera mistakes](../lessons/camera-mistakes.md)
+- bullets pass through walls; fast projectiles miss thin objects: [Projectiles and ballistics](../lessons/projectiles-and-ballistics.md)
+- the highlighted movement range goes through walls: [Square and hex grids](../lessons/grid-and-hex-movement.md)
 
 ## AI & navigation
 

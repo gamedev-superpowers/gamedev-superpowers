@@ -24,6 +24,9 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - turning around is sluggish: [Acceleration and friction](../lessons/acceleration-and-friction.md)
 - inputs pressed slightly early are ignored; combos drop; game feels unresponsive while landing or recovering: [Input buffering](../lessons/input-buffering.md)
 - attacks feel sluggish or unresponsive; a dodge pressed during an attack is ignored: [Attack phases and cancel windows](../lessons/attack-phases-and-cancel-windows.md)
+- the game feels unresponsive on a phone but fine on a pad: [Touch controls](../lessons/touch-controls.md)
+- I pressed jump just after leaving the wall and nothing happened: [Wall jumps and wall slides](../lessons/wall-jumps.md)
+- swimming feels sluggish: [Swimming](../lessons/swimming.md)
 
 ## Visual foundations
 
@@ -41,6 +44,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - multiplayer abilities desync or feel laggy because prediction was added per ability: [Ability systems: tags, costs, cooldowns](../lessons/gameplay-ability-system.md)
+- menu input also moves the character behind the menu: [Menus with a controller](../lessons/controller-menus.md)
 
 ## Architecture
 

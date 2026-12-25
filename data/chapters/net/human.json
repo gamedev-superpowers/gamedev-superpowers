@@ -378,6 +378,80 @@
   ]
  },
  {
+  "slug": "lobbies-and-invites",
+  "num": "699",
+  "name": "Lobbies, parties and invites",
+  "title": "Game lobbies, parties and invites that work",
+  "level": "core",
+  "tagline": "Get four friends into one match and keep them there",
+  "text": "“Join my game.” Your friend presses Accept on a notification. Their game is not running. It launches, shows three logos, loads the main menu and sits there, because the invite was thrown away somewhere between the second logo and the menu. This is the most ordinary moment in online play, and it crosses your boot sequence, your save screen, the platform and the network.\n\nTwo things get mixed up here. A ==party== is the group of people who want to stay together. A ==lobby== is a short-lived room where a match is put together: who is in, what they picked, who is ready. Parties should outlive matches. Bungie described the aim for Halo 2 as bringing groups of friends together and keeping them together through a long session, over connections where any player hosting could switch off their console at any moment.\n\nThe platform does part of the work and sets rules for the rest. On Steam, accepting an invite with the game closed starts it with a lobby ID on the command line. With the game open, you get a callback instead. Xbox requires a joinable game to show as joinable in the system’s friends list, and a join that cannot happen must say why or ask the player to wait.\n\nThen people leave. Some press Quit, some lose Wi-Fi for twenty seconds, and some close the lid. Tell those apart where you can, hold the seat for a while, and let a dropped player come back. Punishing leavers is a separate decision, and it needs care: Riot found queue delays enough for most League of Legends players, added lockouts for those who kept leaving, and set out to separate them from people with bad connections.",
+  "sections": [
+   [
+    "When to use it",
+    "Any game where friends play together online, from two-player co-op to large matches. A drop-in game with no setup can skip the lobby screen and keep only invite and join. A solo game with leaderboards needs none of it."
+   ],
+   [
+    "Implementation example",
+    "```\non_launch:    pending_join = parse_command_line() or platform.pending_invite()\non_invite:    pending_join = invite            # also while in menus or in a match\non_safe_point:                                  # profile loaded, no dialog open\n    if pending_join:\n        result = join(pending_join)\n        if not result.ok: show(result.reason)   # full, version, started, gone\n        pending_join = none\n\nstart match only if every member.ready and same build\non ready-affecting change (map, mode, member joins): clear every ready flag\non member lost: keep slot for RECONNECT_WINDOW, then free it\n```"
+   ],
+   [
+    "Common mistakes",
+    "Handling an invite only from the main menu, so one that arrives at boot or in a match is lost. A join that fails with a spinner and no reason. Ready flags that survive a map change. A party that dissolves after every match. Treating a lost connection like a deliberate quit. A lobby owner whose departure closes the room."
+   ]
+  ],
+  "related": [
+   [
+    "host-migration",
+    "Host migration"
+   ],
+   [
+    "nat-traversal",
+    "NAT traversal and relays"
+   ],
+   [
+    "skill-based-matchmaking",
+    "Skill ratings and matchmaking"
+   ]
+  ]
+ },
+ {
+  "slug": "leaderboards",
+  "num": "700",
+  "name": "Leaderboards",
+  "title": "Game leaderboards: fake scores, replays and ties",
+  "level": "core",
+  "tagline": "A list of numbers people believe",
+  "text": "Ship a leaderboard that accepts whatever the game sends, and sooner or later the top ten reads 2,147,483,647, ten times. The score was computed on somebody’s own computer, and that computer says what its owner likes. Megabonk’s developer had to wipe the boards after impossible scores took them over, and wrote that not securing them enough was the mistake.\n\nThe cheap defense is to reject what cannot happen: a score above the theoretical maximum, a lap shorter than the track allows, a run that ends before it could have started. The strong one is a ==replay==. If your game is ==deterministic==, a run is its random seed plus the buttons pressed. Retro City Rampage attached such replays, a few kilobytes each, to its leaderboard entries, so anyone could watch how a score was made. Open Hexagon goes further and uploads the replay instead of the score: the server plays it and computes the result itself. It also times the run with its own clock, because a slowed-down game produces a perfectly valid replay.\n\nThen ask who each player is compared with. Fifty-thousandth in the world says nothing. A ==friends board==, or the few entries just above your own, gives a target within reach. Zachtronics drew a histogram of everyone’s solutions in SpaceChem, so you can see at a glance whether you beat the typical one, with no name at the top to lose to. A shared daily seed with one attempt, as in Spelunky, makes everyone’s number comparable for a day.\n\nThe rest is bookkeeping that players notice. Two equal scores need a ==tiebreak== you chose, often whoever got there first. An old board fills with entries nobody can reach, so many games reset by season and keep the old seasons readable. And a balance patch can make last month’s scores impossible to match, which is a reason to start a new board.",
+  "sections": [
+   [
+    "When to use it",
+    "Score attack, time trials, puzzles with something to optimize and daily challenges. Skip it where scores are not comparable: games with adjustable difficulty or heavy randomness and no shared seed, or games where competing would spoil the mood."
+   ],
+   [
+    "Implementation example",
+    "```\nsubmit(board_id, seed, inputs, build):\n    if build not in ACCEPTED: reject\n    result = simulate(seed, inputs)          # server, headless\n    if server_elapsed < result.duration: reject\n    key = (-result.score, server_time_received)   # first to reach it wins ties\n    if key < board[board_id].best(player):\n        board[board_id].put(player, key, replay)\n\nshow: around_me(5), friends, top(10)\n```"
+   ],
+   [
+    "Common mistakes",
+    "A publisher key or score secret inside the game build. One board across patches, platforms or difficulty settings that are not comparable. Ties left in whatever order the store returns. Only a global top 100. No way to remove an entry or a player. A histogram built from the top entries only, which puts most players off its edge."
+   ]
+  ],
+  "related": [
+   [
+    "replay-systems",
+    "Replay systems"
+   ],
+   [
+    "anti-cheat",
+    "Anti-cheat"
+   ],
+   [
+    "deterministic-lockstep",
+    "Deterministic lockstep and input replays"
+   ]
+  ]
+ },
+ {
   "slug": "snapshot-delta-compression",
   "num": "277",
   "name": "Snapshot compression and delta encoding",
@@ -657,6 +731,47 @@
    [
     "deterministic-lockstep",
     "Deterministic lockstep"
+   ]
+  ]
+ },
+ {
+  "slug": "anti-cheat",
+  "num": "701",
+  "name": "Anti-cheat",
+  "title": "Game anti-cheat: server authority, bans, false alarms",
+  "level": "deep",
+  "tagline": "The other computer is not yours",
+  "text": "Everything your game does on a player’s machine can be read and changed by whoever owns that machine. So the first question about any rule is who gets the last word. With an ==authoritative server==, the client sends what the player wants to do, and the server decides what happens: whether that move was possible, whether the gun had ammunition, whether the shot could reach. Bohemia’s advice from fighting cheaters in DayZ was blunt: never trust the client.\n\nThe server cannot stop a client from showing what it has been told. A wallhack works because the game sent an enemy’s position to draw it later. The cure is to ==send it only when it matters==. Riot built this for VALORANT: the server works out who could soon see whom, looking a little ahead to cover latency, so an enemy does not pop into view at a corner. The first prototype ate half the server’s frame time. Precomputed visibility and fewer checks brought it under 2%.\n\nSome cheating survives both, such as a program that aims better than a person, so games also detect and punish. That means logs, player reports, software that inspects the machine, statistics or a trained model, and often human review. Valve uses a score of how likely an account is to be banned to decide who gets matched with whom. Riot and Bohemia both describe holding some bans back and issuing them later, so cheat makers cannot tell which action gave them away. The price is that honest players keep meeting that cheater in the meantime.\n\nEvery detector is sometimes wrong, and the wrong ones are your own customers. Marvel Rivals banned people for playing on Steam Deck and Mac compatibility layers, then lifted the bans and apologized. An Apex Legends update wrongly banned about a thousand players. Plan the ==appeal== and the undo before the first ban, and count what protection costs everyone else: setup demands, platforms shut out, privacy and performance.",
+  "sections": [
+   [
+    "When to use it",
+    "Server authority belongs in any game where players compete or share a world with things worth taking. Detection, bans and third-party anti-cheat software earn their cost in ranked, trading or free-to-play games. A co-op game among friends needs little beyond validation and a way to remove someone."
+   ],
+   [
+    "Implementation example",
+    "```\non_fire(player, aim, client_tick):\n    if not player.alive or player.ammo == 0: reject\n    if now - player.last_shot < weapon.interval: reject\n    target = rewind_and_raycast(client_tick, aim)   # bounded rewind\n    log(player, aim, client_tick, target)\n\nfor viewer, enemy in pairs:\n    if could_see_soon(viewer, enemy, look_ahead):\n        replicate(enemy, to=viewer)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Sending the whole world to every client and hiding it in the renderer. Validating movement so strictly that lag gets honest players punished. Banning automatically on one signal with no evidence kept. Bans with no message and no appeal. Forgetting sound and effects, which can reveal what you hid. Treating bought anti-cheat software as a replacement for server checks."
+   ]
+  ],
+  "related": [
+   [
+    "authority-models",
+    "Authority models"
+   ],
+   [
+    "interest-management",
+    "Interest management"
+   ],
+   [
+    "lag-compensation",
+    "Lag compensation"
+   ],
+   [
+    "leaderboards",
+    "Leaderboards"
    ]
   ]
  },
