@@ -20,6 +20,30 @@ Use it first, every time a game misses its frame budget, and again after each op
 
 Do not use this classification alone for hitches: a single 80 ms spike is usually a shader compile, a garbage collection or a loading stall, not a bound stage. Profile spikes with a timeline capture of the exact frame.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- The limiting stage: work removed anywhere else does not shorten the frame.
+- Resolution: moves GPU pixel cost and leaves the CPU alone.
+- Draw submission: looks like graphics, but it is CPU time.
+- The longest chain of dependent work: a CPU can limit the frame while most of its cores are idle.
+- Overlap between stages: running game logic and rendering on different frames raises the frame rate and adds latency.
+- Waits: a sync point makes one processor look busy while it waits for the other.
+- Frame cap, VSync and heat: they hide the real limit.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Naughty Dog measured again after every change while bringing The Last of Us Remastered to 60 fps. The first PS4 port took 132 ms. With game and command work split into jobs the CPU frame was 55 ms. With most graphics features added, the frame was limited by the GPU. Once that was optimised, the CPU limited it again at 25 ms with many cores idle, because one chain of work could not be split further. Running game logic and render logic at the same time on different frames brought it to 15.5 ms.
+
+Signs of the first-try version, to look for in a render or a run:
+- One measurement at the start decides the whole optimisation plan
+- Total CPU use is reported as a percentage, so an idle core hides a full one
+- Graphics settings are lowered while the main thread is the limit
+- The frame rate improves and nobody measures the added latency
+
+From [Parallelizing the Naughty Dog Engine Using Fibers](http://www.swedishcoding.com/wp-content/uploads/2015/03/parallelizing_the_naughty_dog_engine_using_fibers.pdf).
+
 ## Targets and checks
 
 Compare median and 99th percentile frame times for the same 300-frame path in all three runs. Check that the intended workload actually fell in each trace. Require a matching drop in frame time and busy time on the suspected limiting stage before claiming a speedup. Inspect geometry, waits and caps if neither test helps. Repeat after the fix. Runnable recipes: [performance](../../game-verify/performance.md).
@@ -54,3 +78,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Debugger panel](https://docs.godotengine.org/en/stable/tutorials/scripting/debug/debugger_panel.html) (Godot Engine, 2025). Where to find the Profiler and Visual Profiler and which times each measures.
 - [Tracy Profiler](https://github.com/wolfpld/tracy) (Bartosz Taudul). An open-source frame profiler that draws CPU threads and GPU zones on one timeline, the same picture as the demo.
 - [Avoiding Catastrophic Performance Loss: Detecting CPU-GPU Sync Points](https://www.gdcvault.com/play/1020349/Avoiding-Catastrophic-Performance-Loss-Detecting) (John McDonald (NVIDIA), 2014). A third case besides CPU-bound and GPU-bound: one side stalls waiting for the other. The session shows how to detect and fix such sync points in Direct3D 11 and OpenGL.
+- [Parallelizing the Naughty Dog Engine Using Fibers](http://www.swedishcoding.com/wp-content/uploads/2015/03/parallelizing_the_naughty_dog_engine_using_fibers.pdf) (Christian Gyrling (Naughty Dog), 2015, Slides 40 to 64). A shipped game whose limit moved from the CPU to the GPU and back, with the time at each step.

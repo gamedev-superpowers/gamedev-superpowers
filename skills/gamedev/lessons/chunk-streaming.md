@@ -19,6 +19,33 @@ Use it when the world is too big for memory or takes too long to load in one go.
 
 Do not stream a world that loads in a couple of seconds or fits in memory on your lowest device: use one scene and a loading screen, because streaming makes saves, AI and quests handle places that are not loaded. Do not hand-write it in Unreal when World Partition covers the case. If the hitch comes from creating hundreds of objects in the frame a chunk arrives, smaller chunks do not fix it; spread the instantiation over frames. A freeze when a big texture or scene first loads is asset loading, so use async loading and preloading for that.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Top speed of the player: sets how long you have to load a chunk.
+- Chunk size: small chunks mean more edges and more requests, and large ones mean more data at a time.
+- Bytes for each chunk: the easiest place to win time when loading cannot keep up.
+- Direction of travel: chunks ahead first, those at the side later.
+- What can wait: fine textures and small props can load when the player slows down.
+- Distant stand-in: a cheap version of the whole world hides what is not loaded.
+- Main-thread time for each frame: creating the objects of a chunk has to be spread over frames.
+- Gap between the load radius and the unload radius: too small a gap loads and frees the same chunk over and over.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Marvel's Spider-Man worked out its budget from the player's speed: about 32 m/s over tiles 128 m wide. About nine tiles stay loaded. A diagonal move can call for five new ones, but only the three ahead are urgent, which leaves about 1.3 seconds for each. The team gave a tile 20 MB up front and moved another 20 MB of finer textures and props to a second load that runs when the player slows down. One low-detail version of the whole city is always in memory.
+
+Signs of the first-try version, to look for in a render or a run:
+- The player can outrun the loading at top speed
+- A whole chunk is created in one frame
+- Beyond the loaded area there is nothing to see
+- The size of a chunk was never compared with the disk speed and the player's speed
+
+Measured cost: Creating and removing objects takes 2 to 5 ms of the main thread in each 33 ms frame, spread out on purpose (PS4).
+
+From [Marvel's Spider-Man: A Technical Postmortem](https://www.youtube.com/watch?v=KDhKyIZd3O8).
+
 ## Targets and checks
 
 Log elapsed time from cold launch to the first controllable frame. Compare medians over five runs at the same spawn before and after, then double the distant content and check startup stays within 10%. Pace back and forth across a chunk border for 30 s and count loads per chunk: with separate load and unload radii each chunk should load once per real crossing, not every pace. Run a scripted straight path at your maximum vehicle speed and log frame time (no frame above 2x the median, and under 2 ms per frame spent adding chunks). Assert the chunk ahead is always loaded before the player reaches it. Run for 10 minutes and check the resident chunk count and memory stay flat. Edit a chunk, unload it, reload it, and assert the edit survived. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
@@ -60,6 +87,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
   - Verified fact: Store mutable world state (chests, doors, cleared camps) in a persistent delta store keyed by stable world/chunk IDs rather than on live chunk instances, and apply deltas on reload.
 - [Unreal Engine Game Optimization on a Budget](https://tomlooman.com/unreal-engine-optimization-talk/) (Tom Looman, 2022). The level streaming section argues for planning sublevels early and shows that hidden or unloaded levels cut occlusion cost as well as memory. Mentions `bShouldBeVisible` to keep a level loaded but out of rendering.
 - [LZ4: benchmarks](https://github.com/lz4/lz4) (Yann Collet and contributors, 2026). One table with ratio and decompression speed for LZ4, Zstd and zlib on the same data: the trade-off to look at before choosing how to pack chunks.
+- [Marvel's Spider-Man: A Technical Postmortem](https://www.youtube.com/watch?v=KDhKyIZd3O8) (Elan Ruskin (Insomniac Games), 2019, Minutes 2 to 4 on the frame, 14 to 22 on streaming, 30 to 34 on distant buildings). The arithmetic from player speed to megabytes for each tile, and what the team moved out of the urgent load.
 
 Shipped games:
 

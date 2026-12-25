@@ -18,6 +18,19 @@ Use it when you know where the move starts, where it ends and how long it takes:
 
 Don't ease a move whose target keeps changing, such as a following camera or a health bar chasing a value; use a damped follow or spring. Don't use curves that overshoot on bounded values like opacity or fill amount. Never ease or tween the player's camera in VR, and don't make frequent menus wait over 0.3 s for a pretty curve.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Duration: the first thing to change. A good curve over too long a time still feels slow.
+- Curve: ease-out answers at once, ease-in builds up, and overshoot adds bounce.
+- Which property moves: position, scale, rotation and opacity read differently at the same curve.
+- Delay between items: a small offset for each one makes a group read as separate things.
+- Interruption: starting a new move from the current value, and keeping its velocity, removes the kink.
+- Input during the move: a menu that ignores presses until the tween ends feels slow with any curve.
+- Clock: a tween on game time freezes when the game pauses.
+- Moving target: a target that keeps changing needs a spring or damped follow, not a tween.
+
 ## Targets and checks
 
 Write a unit test: curve(0) = 0 and curve(1) = 1 within 1e-6, monotonic for non-overshooting curves, and clamped for t outside 0-1. Print the position at 10 equal time slices to see the shape. Measure real duration from start to the last frame at 30 and 144 fps and check it equals the setting within one frame. Reverse the move halfway and assert the new move starts exactly where the panel was last drawn. Runnable recipes: [feel](../../game-verify/feel.md).

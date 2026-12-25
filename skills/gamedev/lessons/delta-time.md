@@ -19,6 +19,31 @@ Use it for everything that happens over time on screen: movement, timers, fades,
 
 Do not multiply by dt for one-time changes (a jump impulse, a shot, a spawn), for mouse or touch movement (it already reports distance), or in a turn-based or tick-based game. Do not rely on a variable dt for physics, replays or anything that must give the same result every run: use a fixed timestep there. Smoothing written as lerp(a, b, 0.1) or lerp(a, b, k * dt) is still frame-rate dependent; use 1 - exp(-rate * dt). A game that is locked to one fixed update rate and has no frame-rate variation can skip it, but the habit costs nothing.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Whether speeds are multiplied by the frame's duration exactly once.
+- Order of integration: updating velocity before or after position changes jump height with the frame rate.
+- Fixed step: physics and rules at their own rate make the result independent of the frame rate.
+- Interpolation between fixed steps: without it, a fixed step looks jerky on a fast display.
+- Cap on a long frame: stops objects from passing through walls after a hitch, and slows the game for that frame.
+- Smoothing formula: a constant lerp factor for each frame converges faster at a higher frame rate.
+- Frame pacing: uneven presentation looks like a movement bug even when every step is right.
+- Time scale: pause and slow motion must reach timers, animation and sound too.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Rocket League runs its physics at a fixed 120 steps a second, about 8 ms each, whatever the rendering does. At 60 steps, the same shot from a start a few units away sent the ball on a clearly different path, because the car was already deep inside the ball when the contact was found. At 120 the results were much more consistent. The fixed step also makes the simulation repeatable, which the networking depends on.
+
+Signs of the first-try version, to look for in a render or a run:
+- Jump height or top speed changes with the frame rate
+- A hitch sends a fast object through a wall
+- The same shot gives a different result on a faster machine
+- Camera smoothing is tighter at 144 fps than at 60
+
+From [It IS Rocket Science! The Physics of Rocket League Detailed](https://www.youtube.com/watch?v=ueEmiDM94IE).
+
 ## Targets and checks
 
 Write a test that runs movement at a steady speed for 2 s of game time with fake dt values of 1/30, 1/60, 1/144 and 1/240 and assert the final positions agree within 1%. Do the same for smoothing. Run a fade and a timer too, and assert they end within one frame of each other. Leave jumps out: their height changes with a variable step, which is what a fixed timestep is for. Inject one 0.5 s frame and assert dt is capped near 0.1 and nothing tunnels through a wall. Cap the real game at 30 fps for a minute and check that speeds look unchanged. Runnable recipes: [feel](../../game-verify/feel.md), [determinism](../../game-verify/determinism.md).
@@ -52,3 +77,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Fix Your Timestep!](https://gafferongames.com/post/fix_your_timestep/) (Glenn Fiedler, 2004). Explains why variable dt is fine for rendering and simple motion but not for physics, and leads into the fixed timestep.
 - [Game Engine Architecture, 3rd ed.](https://www.gameenginebook.com/) (Jason Gregory (Naughty Dog), 2018, Ch. 8 The Game Loop and Real-Time Simulation (measuring and clamping time)). How engines measure frame time, why dt is clamped after breakpoints and hitches, and time scaling.
 - [Idle and Physics Processing](https://docs.godotengine.org/en/stable/tutorials/scripting/idle_and_physics_processing.html) (Godot Engine). Compare per-frame callbacks with the separate physics clock.
+- [It IS Rocket Science! The Physics of Rocket League Detailed](https://www.youtube.com/watch?v=ueEmiDM94IE) (Jared Cone (Psyonix), 2018, Minutes 5 to 8). Why a shipped physics game chose a fixed step and doubled its rate, with the same shot at both rates.

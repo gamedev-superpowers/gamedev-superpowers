@@ -26,7 +26,26 @@
    "frame timing",
    "input latency",
    "pipelining"
-  ]
+  ],
+  "levers": [
+   "The limiting stage: work removed anywhere else does not shorten the frame.",
+   "Resolution: moves GPU pixel cost and leaves the CPU alone.",
+   "Draw submission: looks like graphics, but it is CPU time.",
+   "The longest chain of dependent work: a CPU can limit the frame while most of its cores are idle.",
+   "Overlap between stages: running game logic and rendering on different frames raises the frame rate and adds latency.",
+   "Waits: a sync point makes one processor look busy while it waits for the other.",
+   "Frame cap, VSync and heat: they hide the real limit."
+  ],
+  "bar": {
+   "shipped": "Naughty Dog measured again after every change while bringing The Last of Us Remastered to 60 fps. The first PS4 port took 132 ms. With game and command work split into jobs the CPU frame was 55 ms. With most graphics features added, the frame was limited by the GPU. Once that was optimised, the CPU limited it again at 25 ms with many cores idle, because one chain of work could not be split further. Running game logic and render logic at the same time on different frames brought it to 15.5 ms.",
+   "tells": [
+    "One measurement at the start decides the whole optimisation plan",
+    "Total CPU use is reported as a percentage, so an idle core hides a full one",
+    "Graphics settings are lowered while the main thread is the limit",
+    "The frame rate improves and nobody measures the added latency"
+   ],
+   "source": "Parallelizing the Naughty Dog Engine Using Fibers"
+  }
  },
  "draw-calls": {
   "prompt": "Within each pass, group compatible visible objects by mesh, submesh, material and render state. Preserve any required transparency order. Split at the API instance limit and draw each batch in one instanced call, with a buffer of transforms and any per-object values such as tint. Merge small static props when they use the same material and stand close together. Cut down the number of unique materials first, because each one starts a new group.",
@@ -182,7 +201,27 @@
    "decimation",
    "LOD popping",
    "visibility ranges"
-  ]
+  ],
+  "levers": [
+   "Switch size on the screen: how early the cheap version appears.",
+   "Triangles left in each version, and the shape they keep: outline first.",
+   "The swap: a fade or dither hides the pop, and drawing both versions for a moment costs more.",
+   "Materials: a distant version with the same number of materials keeps its draw calls.",
+   "Impostors: replace the last version when an object is only a few pixels wide.",
+   "Bones, animation rate and shadows: often cost more than the triangles of a distant character.",
+   "Number of objects: merging distant ones or culling them can save more than another version.",
+   "Who makes them: versions that somebody has to remember to build go missing."
+  ],
+  "bar": {
+   "shipped": "Halo: Reach made low-detail models automatically, because in earlier Halo games artists could attach their own and mostly forgot to. Each asset got a default when it was updated, down to about 10% in one example: a character of around 10,000 vertices became about 1,000, with materials and skinning carried over so that it still animated. The team switched objects at about 30 times their bounding radius. Artists could turn it off for any part that came out badly or replace it by hand.",
+   "tells": [
+    "Some large assets have no low version and nobody noticed",
+    "The low version keeps every material, so the draw count does not fall",
+    "The outline changes at the switch",
+    "The switch uses a fixed distance for objects of every size"
+   ],
+   "source": "Automated Level of Detail Generation for HALO: REACH"
+  }
  },
  "profiling-instrumentation": {
   "prompt": "Profile a packaged development build on the target device with vsync off and a repeatable capture path (a flythrough or a replay). First find the bound thread (game, render, GPU) with the frame-time overview, then add named scopes around every game system (AI, abilities, UI, spawning) and counters for the things that scale (active AI, projectiles, draw calls). Track the worst frames and the 99th percentile, not the average, and keep the captures so before/after comparisons are real.",
@@ -311,7 +350,28 @@
    "Cull Distance Volume",
    "occluders",
    "hidden object culling"
-  ]
+  ],
+  "levers": [
+   "Occluders: a few large, simple shapes hide more for each triangle than detailed ones.",
+   "Layout of the level: corners, doors and hills decide how much can be hidden at all.",
+   "Frustum and size culling before the test: fewer objects to check.",
+   "Bounds of the hidden objects: loose boxes stay visible.",
+   "Size of merged meshes: a merged street is visible as soon as one corner is.",
+   "Delay: a result from the last frame shows holes when the camera turns fast.",
+   "What else is tested: shadow casters, lights, particles and animation can use the same answer.",
+   "Draw cost: if draws are already cheap, the test may cost more than it saves."
+  ],
+  "bar": {
+   "shipped": "Splinter Cell: Conviction draws a chosen set of simple occluders, mostly made by artists, into a 512 by 256 depth image and tests the bounds of every object against it on the GPU. The same system also culls lights, particles, decals and shadow casters. Battlefield: Bad Company does the same job on the CPU, so it can also skip the animation of characters that are hidden.",
+   "cost": "Conviction: 0.52 ms on Xbox 360 for one camera and about 22,000 objects. Bad Company: 2.3 ms of work for each of five SPUs on PS3 with about 6,000 occluder triangles and 3,000 tests.",
+   "tells": [
+    "Objects appear late when the camera turns quickly",
+    "Every small prop is marked as an occluder",
+    "Hidden characters still animate and cast shadows",
+    "An occluder is larger than the wall it stands for, so things disappear in plain sight"
+   ],
+   "source": "Practical, Dynamic Visibility for Games"
+  }
  },
  "potentially-visible-sets": {
   "prompt": "Build a conservative PVS for convex cells. Include the source cell and assume doors open. Clip possible sightlines from the entire source cell through portal chains. Reject only proven impossibilities. A missed ray sample proves nothing. Track cycles per path and keep alternative paths. Store compressed bit rows. At runtime keep an object if any cell its bounds touch is visible. Fall back to frustum tests outside coverage or with stale data. Rebuild after geometry edits and tint candidate cells for debugging.",
@@ -425,7 +485,27 @@
    "string garbage",
    "zero allocation",
    "reference cycles"
-  ]
+  ],
+  "levers": [
+   "Allocation in each frame: how soon the next collection comes.",
+   "Live objects and references: how long a collection takes.",
+   "Capacity of lists: a list that grows allocates a new array and throws the old one away.",
+   "Strings, boxing, closures and enumerators: allocations that the code does not show.",
+   "Pools: remove the repeated creation of objects.",
+   "Incremental or generational collection: shorter pauses, with some extra cost in every frame.",
+   "When it runs: a collection behind a loading screen is free.",
+   "Other causes of a spike: loading, shader compilation and physics catching up look the same on a frame graph."
+  ],
+  "bar": {
+   "shipped": "For Homeworld: Deserts of Kharak the team used the allocation column of the Unity profiler as its first guide, because the memory a system allocated matched how slow it was. It brought allocations in a system as close to zero as it could before looking at raw speed. Lists are created at their maximum size, temporary lists are reused, custom collections have enumerators that do not allocate, and the entity system can be walked a couple of dozen times in each frame without allocating.",
+   "tells": [
+    "Garbage collection is tuned while gameplay still allocates in every frame",
+    "Lists are created empty inside Update",
+    "A score or timer builds a new string in every frame",
+    "Only the average frame time was checked, so the spike never showed"
+   ],
+   "source": "The Great Divide: Unique Visuals and Deterministic Gameplay in Deserts of Kharak"
+  }
  },
  "shader-compilation-hitches": {
   "prompt": "Collect every pipeline state the game uses (record during playtests or use the engine's PSO precaching), ship the recorded state descriptions for supported settings, and compile it during loading screens or the first boot with a progress bar. Precache the states for effects that appear for the first time mid-game (first explosion, first boss, weather). Keep material permutations under control, and ensure hazards are ready before play. For other misses, draw with a prewarmed compatible variant until the specialised one is ready instead of stalling the frame.",
