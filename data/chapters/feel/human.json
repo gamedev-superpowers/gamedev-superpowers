@@ -747,5 +747,205 @@
     "Raycasting"
    ]
   ]
+ },
+ {
+  "slug": "wall-jumps",
+  "num": "657",
+  "name": "Wall jumps and wall slides",
+  "title": "Wall jump and wall slide: detection, lockout, timing",
+  "level": "core",
+  "tagline": "Find the wall, forgive the press, then push away",
+  "text": "You fall beside a wall, hold toward it and press jump. Nothing happens, because your character was one pixel short of touching it. Or the jump fires, you are still holding toward the wall, and you steer straight back into it. A ==wall jump== has three jobs: notice the wall, accept a press that is slightly off, and carry you away.\n\nA ==wall slide== is a slower fall while you press into a wall. In Celeste's shipped code the fall limit starts at 20 pixels a second and rises to the normal 160 over 1.2 seconds, so a wall buys time without becoming a ledge. Holding down cancels the slide.\n\nDetection is generous. Celeste lets you jump from a wall you are not quite touching, 2 pixels away on a 320×180 screen. Leaving is strict: if you were holding a direction, the game holds it away from the wall for 0.16 seconds, then gives control back. The jump goes sideways at 130 pixels a second, faster than the 90 you can run.\n\nHow far the jump throws you decides what walls are for. Maddy Thorson said in a 2017 talk that Celeste pushes you out quite a bit, so one wall cannot be climbed by jumping again and again, as it can in Super Meat Boy. That climb costs grip stamina instead. Pick which game you are making before you tune a number.\n\nIn 3D the hard part is entry. Insomniac's first wall run in Spider-Man chose horizontal or vertical from your momentum, and players could not predict it or switch.",
+  "sections": [
+   [
+    "When to use it",
+    "Vertical platforming, shafts and action games where a wall should be a route or a second chance. Leave it out if the level relies on tall walls as barriers: a wall jump turns every pair of them into a ladder."
+   ],
+   [
+    "Implementation example",
+    "```\nwall = probe(+1) ? +1 : probe(-1) ? -1 : 0    # side that is within a few pixels\nif wall: last_wall, wall_timer = wall, 0.1     # short grace after leaving\nelse:    wall_timer -= dt\n\nif jump_buffered and not on_floor and wall_timer > 0:\n    away = -last_wall\n    velocity = (away * WALL_JUMP_X, -WALL_JUMP_Y)\n    if input_x != 0: lock_x, lock_time = away, 0.16\n    jump_buffered = false; wall_timer = 0\n\nif lock_time > 0: input_x = lock_x; lock_time -= dt\n```"
+   ],
+   [
+    "Common mistakes",
+    "A wall test that only passes on exact contact. No lockout, so a player holding toward the wall turns back into it. A lockout so long that it feels like a cutscene. Sliding on any wall the character brushes while falling past. A grace timer that lets the wall jump fire after the player is far from the wall. Ignoring the speed of a moving wall."
+   ]
+  ],
+  "related": [
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "ledge-grabs-and-climbing",
+    "Ledge grabs and climbing"
+   ],
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ]
+  ]
+ },
+ {
+  "slug": "ledge-grabs-and-climbing",
+  "num": "658",
+  "name": "Ledge grabs and climbing",
+  "title": "Ledge grab and climbing: detect, snap, climb, let go",
+  "level": "core",
+  "tagline": "Find the edge, snap the hands, keep the player in charge",
+  "text": "A player jumps at a ledge, clearly reaching it, and slides down the face. Or the hands snap to an edge a meter away from where they aimed. ==Ledge grabbing== is a question the game asks every moment the character is in the air: is there an edge I can reach, and is there room for a body there?\n\nYou can mark ledges by hand or find them. Techland tried marking them for Dying Light and reached 50,000 on one map while still needing more, so the game traces forward for an obstacle, checks the space above and below it, traces down for the exact edge, and pairs the points into a ledge. When there was room for hands but not for standing, they added a hang.\n\nThen the game has to ==snap== the character to the edge. Celeste slides you 2 pixels into a wall as you grab, and pressing up at the top turns into a small hop over the lip. In 3D an animation has to meet the edge too, which engines do by bending the movement in a clip so hands and feet land on target.\n\nClimbing is where the design is. Celeste spends stamina: 110 units, about 2.4 seconds of climbing up or 11 of hanging still. Jusant puts each hand on a trigger and lets the stick choose the next hold, after its team found that controlling the legs too was too complicated.\n\nLetting go is part of the control. Techland first played a cinematic climb that took the hands away and felt bad. Keeping the camera free, and letting the player walk before the clip ended, fixed much of it.",
+  "sections": [
+   [
+    "When to use it",
+    "Traversal where height is a choice to make: platformers, action adventure, climbing games. If climbing is only a corridor between fights, keep it short and automatic, and do not add stamina to it."
+   ],
+   [
+    "Implementation example",
+    "```\n# only while airborne and not rising fast\nwall = sweep(chest, forward * reach)\nif wall:\n    top = ray_down(wall.point + forward * 0.1 + up * max_above, max_above * 2)\n    if top and top.normal.y > 0.7 and clear(hang_capsule(top)):\n        enter_hang(edge = top.point, normal = wall.normal)\n\nin hang:\n  up pressed:   if clear(stand_capsule(top)): climb()\n  down pressed: release(); ignore_this_ledge_for(0.3)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Grabbing with no room for the body. Testing the hand point only, so the character hangs inside a wall. Regrabbing the ledge the player just dropped from. Snapping from too far, which reads as teleporting. Ledges of almost the same height that sometimes climb and sometimes do not. A long climb clip with every input ignored."
+   ]
+  ],
+  "related": [
+   [
+    "wall-jumps",
+    "Wall jumps and wall slides"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "root-motion",
+    "Root motion"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ],
+   [
+    "chain-ik",
+    "Chain IK"
+   ],
+   [
+    "guiding-with-shape-and-light",
+    "Guiding with shape and light"
+   ]
+  ]
+ },
+ {
+  "slug": "swimming",
+  "num": "660",
+  "name": "Swimming",
+  "title": "Swimming mechanics: buoyancy, air and surfacing",
+  "level": "core",
+  "tagline": "Water changes every rule the player just learned",
+  "text": "Water levels have a bad name, and the makers of one underwater Metroidvania, Depths of Sanity, list why in their own development post: sluggish movement, air bars, strange controls. The player arrives with a run and a jump they trust, and the water takes both away.\n\nStart by deciding how much is in the water. Quake III samples three points, at the feet, waist and eyes. Walking in water slows you, and from the waist up you swim, at no more than half your run speed. Let go of everything and you slowly sink.\n\n==Buoyancy== is the other choice. Celeste rises on its own when you are just under the surface and press no direction, and pops you onto a low ledge you swim against. It is slower than running, 80 pixels a second against 90, and 60 sideways when underwater.\n\nGetting out is where players fail. Quake III checks for a wall ahead with open space above it, then throws you up and over. Naughty Dog put every climb-out ledge in the flooded mall of The Last of Us Part II 0.25 m above the water, because anything between that and 0.75 m was too hard to read.\n\n==Air== turns a slow area into a tense one. Quake gives 12 seconds, then deals damage that grows each second. It is also the part that most easily turns into annoyance, so show the time clearly, place ways up where players will look, and ask what the timer adds before you keep it.",
+  "sections": [
+   [
+    "When to use it",
+    "When water offers something the land does not: full 3D movement, hiding, depth, a different rhythm. A river that is only a barrier can be a barrier, and needs no swim controls."
+   ],
+   [
+    "Implementation example",
+    "```\ndepth = water_surface - feet\nif depth < waist: walk, slower\nelse:\n    wish = input_dir * SWIM_SPEED\n    if no input and near_surface: wish.y = RISE_SPEED\n    velocity = approach(velocity, wish, SWIM_ACCEL * dt)\n    if near_surface and jump: velocity.y = EXIT_JUMP\n    if wall_ahead and clear_above_it: climb_out()\n    air = head_under ? air - dt : AIR_MAX\n    if air <= 0: drown_damage_each_second()\n```"
+   ],
+   [
+    "Common mistakes",
+    "One threshold for entering and leaving, so the character flickers between swim and fall at the surface. A jump button that means up in one place and nothing in another. Momentum the player cannot stop. An air timer with no visible way out. Ledges at heights that sometimes let you climb out and sometimes do not. Enemies and pickups placed as if the player could only come from one side."
+   ]
+  ],
+  "related": [
+   [
+    "acceleration-and-friction",
+    "Acceleration and friction"
+   ],
+   [
+    "water-shading",
+    "Water shading"
+   ],
+   [
+    "ledge-grabs-and-climbing",
+    "Ledge grabs and climbing"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "teaching-through-level-design",
+    "Teaching through level design"
+   ]
+  ]
+ },
+ {
+  "slug": "grappling-hooks-and-ropes",
+  "num": "659",
+  "name": "Grappling hooks and ropes",
+  "title": "Grappling hook physics: swinging, length, rope wrap",
+  "level": "deep",
+  "tagline": "Honest pendulum, dishonest pivot",
+  "text": "Hang a weight on a string and let it swing. It is the right physics, and it makes a poor game: you settle under the hook, hit the ground at the bottom of a long rope, and drift sideways when you meant to go straight.\n\nThe core is small. A rope is a ==distance limit==: move the character freely, and if it is now farther from the anchor than the rope is long, pull it back onto the sphere and remove the velocity pointing outward. Gravity does the rest. Not every grapple swings, though: Quake III's simply sets your velocity toward the hook at 800 units a second and slows you over the last 100.\n\nThe feel comes from what is faked. Jamie Fristrom says gravity in Spider-Man 2 is about ten times Earth's. Insomniac's Spider-Man moves the ==simulation pivot== away from the wall so you swing straight while the web still shows on the wall, raises that pivot when you are near a roof, shortens the line to clear buildings and the ground, and nudges you past corners. Players did notice when the team strayed too far from real physics.\n\nLength is a choice too. Insomniac keeps the line taut and, once it has shortened, rarely lets it grow back, because slack that snaps tight feels like a jerk. Entering a swing, it blends your velocity toward the swing direction over several steps instead of snapping it.\n\nA rope that ==wraps== round a corner adds an anchor where the line first hits the corner, shortens the free length by the piece already used, and drops that anchor when you swing back past it. It is cheap to start and fiddly at the edges.",
+  "sections": [
+   [
+    "When to use it",
+    "Games where movement is the reward: swinging, climbing, traversal puzzles. A pull to a point is enough if the hook only has to get the player somewhere. A real swing needs a level built for it, with anchors, width and height to spare."
+   ],
+   [
+    "Implementation example",
+    "```\nv += gravity * dt\np_next = p + v * dt\nd = p_next - pivot\nif len(d) > length:\n    n = normalize(d)\n    p_next = pivot + n * length\n    v -= max(0, dot(v, n)) * n     # keep the sideways part\np = p_next   # sweep against the world\n\n# wrap: the segment pivot->p is blocked at corner c\nif hit = raycast(pivot, p): push(pivot, side); pivot = hit.corner; length -= |prev - pivot|\nif side_of(prev, pivot, p) changed sign: pop(); length += |prev - pivot_removed|\n```"
+   ],
+   [
+    "Why it matters today",
+    "Engines ship rope joints and cable renderers, but neither is a swing a player enjoys. The joint holds a distance, the cable draws a line, and the feel is in the code between them."
+   ],
+   [
+    "Common mistakes",
+    "Letting a physics joint own the player, so air control, release speed and assists cannot be tuned. A rope drawn from a different anchor than the one simulated, without blending back. Wrapping that adds a new anchor every frame on the same corner. Slack that snaps tight at speed. A release that changes gravity to hit a target jump, which players read as a penalty."
+   ]
+  ],
+  "related": [
+   [
+    "physics-joints",
+    "Physics joints"
+   ],
+   [
+    "position-based-dynamics",
+    "Position-based dynamics"
+   ],
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ],
+   [
+    "camera-look-ahead",
+    "Camera look-ahead"
+   ],
+   [
+    "ledge-grabs-and-climbing",
+    "Ledge grabs and climbing"
+   ]
+  ]
  }
 ]
