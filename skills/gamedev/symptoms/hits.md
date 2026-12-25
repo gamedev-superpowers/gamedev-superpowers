@@ -18,8 +18,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - tutorial completion is high but later deaths cluster on that mechanic: [Teaching through level design](../lessons/teaching-through-level-design.md)
 - players say they got hit by nothing; deaths cluster on one enemy type; hard mode feels unfair rather than hard; players cannot tell which enemy is about to attack: [Telegraphing attacks](../lessons/telegraphing.md)
+- losing everything on death feels unfair: [Checkpoints and respawning](../lessons/checkpoints-and-respawning.md)
 - my attacks feel weak and weightless; players die before they understand what hit them: [Lethality and hits to kill](../lessons/combat-lethality.md)
 - all the enemies attack me at once; enemies wait in line and attack one at a time; I get hit from behind by enemies I cannot see: [Designing melee enemies](../lessons/melee-enemy-behaviour.md)
+- boss feels unfair; boss gets stuck or spams one attack: [Boss fights](../lessons/boss-fights.md)
 
 ## Game feel
 
@@ -30,6 +32,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - attacks feel sluggish or unresponsive; players can spam an attack with no risk; enemies hit you before you can react; a dodge pressed during an attack is ignored: [Attack phases and cancel windows](../lessons/attack-phases-and-cancel-windows.md)
 - hits feel weightless; players can't tell whether an attack connected: [Hit stop](../lessons/hit-stop.md)
 - the new character feels unfair and we cannot say why: [Frame data as a balance tool](../lessons/frame-data-balance.md)
+- the player hits the ground at the bottom of the swing: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
 ## Systems design
 
@@ -61,6 +64,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - players attack the friendly NPC: [Shape language](../lessons/shape-language.md)
 - attacks feel sluggish: [Timing and spacing](../lessons/timing-and-spacing.md)
 
+## Audio
+
+- hit sounds come after the music they belong to: [Rhythm game timing](../lessons/rhythm-game-timing.md)
+
 ## Collisions & queries
 
 - attacks hit during wind-up or recovery; one swing hits the same enemy many times; hits register on sprite overlap that looks wrong; fast swings pass through an enemy without a hit: [Hitbox and hurtbox](../lessons/hitbox-hurtbox.md)
@@ -78,6 +85,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - attack animation should move the character forward but it stays in place: [Root motion and motion warping](../lessons/root-motion.md)
 - shoulder hit makes the whole character collapse; legs stop walking during a hit reaction; second hit snaps the arm back to its starting pose: [Physical hit reactions](../lessons/physical-hit-reactions.md)
 - character pops when an attack is cancelled into a dodge: [Inertialization](../lessons/inertialization.md)
+
+## Gameplay systems
+
+- attacks miss the enemy right in front of me: [Lock-on targeting](../lessons/lock-on-targeting.md)
+- shots hit cover that the crosshair was clear of: [Projectiles and ballistics](../lessons/projectiles-and-ballistics.md)
 
 ## Procedural generation
 

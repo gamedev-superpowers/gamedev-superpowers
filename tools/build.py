@@ -168,6 +168,7 @@ for stage in curriculum:
                 bar = dict(a["bar"])
                 assert not set(bar) - {"shipped", "tells", "cost", "source"}, f"{slug}: unknown bar keys {sorted(bar)}"
                 assert bar.get("shipped") and bar.get("source"), f"{slug}: a bar needs 'shipped' and 'source'"
+                assert isinstance(bar["shipped"], str), f"{slug}: 'shipped' is written as sentences, not a list"
                 assert isinstance(bar.get("tells", []), list), f"{slug}: 'tells' is a list with one sign in each entry"
                 source = next((r for r in refs if r["title"] == bar["source"]), None)
                 assert source, f"{slug}: bar source is not the title of one of its references: {bar['source']}"

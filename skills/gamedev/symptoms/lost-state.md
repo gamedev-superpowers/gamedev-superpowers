@@ -22,6 +22,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - jump fires twice when two bound buttons overlap: [Input actions and bindings](../lessons/input-actions.md)
 - opened chests or killed bosses reset after loading; a patch breaks existing saves; loading a save shows the default state for a frame before the saved state pops in; a crash or power loss during save corrupts the file: [Save games](../lessons/save-games.md)
+- items duplicate or vanish when dragging and dropping: [Inventories](../lessons/inventories.md)
+- patch broke quests in existing saves: [Quests and objectives](../lessons/quests-and-objectives.md)
 - renaming a field wiped it from existing saves: [Save formats and migrations](../lessons/save-migrations.md)
 
 ## Architecture
