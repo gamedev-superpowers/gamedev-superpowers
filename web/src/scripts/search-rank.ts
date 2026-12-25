@@ -2,7 +2,9 @@ import { matches, queryTerms, readyText } from './search-words';
 
 const SMALL_WORDS = new Set(
   ('a about add am an and any are as at be best build can create do does doing fix for from get gets give good have how i in into is it its like ' +
-    'make making my need of on one or our please should so some that the their there this to use using want way we what when where which why will with you your').split(' '),
+    'make making my need of on one or our please should so some that the their there this to use using want way we what when where which why will with you your ' +
+    // Portuguese
+    'com como criar da das de dos e em essa esse eu fazer fazendo isso meu minha na nas no nos o os ou para por porque pra que quero se sem ser um uma').split(' '),
 );
 /** An entry has to answer at least this share of the question, counted by how rare its words are. */
 const ENOUGH = 0.5;

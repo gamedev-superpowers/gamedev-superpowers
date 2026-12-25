@@ -119,7 +119,7 @@ Run the checks for what you changed, once, at the end. Do not run a passing chec
 | A console in `data/consoles.json` | Name its Wikimedia Commons photo in `data/console-photos.json`, run `python tools/consoles.py --only <slug>` and look at the picture |
 | A painting in `data/art/paintings.json` | Name its Wikimedia Commons page in `source`, run `python tools/paintings.py` and look at the picture. It stops on a file that is not in the public domain |
 | A source | `python tools/check_refs.py --new` checks the sources `data/verification.json` does not hold yet. Without `--new` it fetches every source again and rewrites the file |
-| Ready for a pull request | `python tools/test.py`. It runs every demo and tries the plugin's search and hook |
+| Ready for a pull request | `python tools/test.py`. It runs every demo, and tries the search of the site (build `web/` first) and the search and hook of the plugin |
 
 Browser tests share the computer with the person using it. Start the browser with `--enable-gpu`, run one browser at a time, and stop when pages time out or draw slowly. Software drawing (`--use-angle=swiftshader`) can take most of the CPU for a single page.
 

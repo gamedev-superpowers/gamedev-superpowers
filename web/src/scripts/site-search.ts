@@ -18,6 +18,9 @@ const SYMPTOM_LETTERS = 4;
 /** Where symptoms stand between the groups: under a name that has every word, over one that has some. */
 const SYMPTOM_POINTS = 5;
 
+/** For one word, sources stand under anything on the site that has it in its name. */
+const ONE_WORD_SOURCE = 7;
+
 /** How many lessons the matching symptoms may add to the lessons found by name. */
 const LESSONS_FROM_SYMPTOMS = 3;
 
@@ -92,7 +95,8 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
       if (!terms.length) return { best: 0, results: kind === 'page' ? all.filter((entry) => entry.kind === 'page') : [] };
       const ranked = rank(all.filter((entry) => entry.kind === kind), terms);
       if (kind === 'lesson') addFromSymptoms(ranked, all);
-      return { best: ranked[0]?.points ?? 0, results: ranked.map(({ entry }) => entry) };
+      const best = ranked[0]?.points ?? 0;
+      return { best: kind === 'source' && terms.length === 1 ? Math.min(best, ONE_WORD_SOURCE) : best, results: ranked.map(({ entry }) => entry) };
     };
     const groups = GROUPS.map(([kind, title, limit]) => ({ title, ...found(kind), limit: terms.length ? limit : Infinity }))
       .filter(({ results }) => results.length)
