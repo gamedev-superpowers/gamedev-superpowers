@@ -17,6 +17,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Systems design
 
 - progress stalls with no way to earn: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)
+- the game freezes when two cards trigger each other: [Deckbuilders](../lessons/deckbuilders.md)
 
 ## Audio
 
@@ -39,10 +40,16 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - spawning many particles spikes the CPU: [Particle system](../lessons/particle-system.md)
 - GC spikes when many things spawn; frame hitches during combat: [Object pooling](../lessons/object-pooling.md)
+- frame spikes when firing automatic weapons: [Projectiles and ballistics](../lessons/projectiles-and-ballistics.md)
 - opening one menu or spawning one item freezes the game for a moment: [Soft references and async loading](../lessons/async-asset-loading.md)
 - hitches when crossing area borders: [Chunk streaming](../lessons/chunk-streaming.md)
 - saving causes a visible hitch: [Save games](../lessons/save-games.md)
+- the game hitches when a large group gets a move order: [Unit selection and orders](../lessons/unit-selection-and-orders.md)
 - one script with an endless loop freezes the game: [A tiny scripting VM](../lessons/script-vm.md)
+
+## Procedural generation
+
+- the game freezes when i break or place a block: [Voxel meshing](../lessons/voxel-meshing.md)
 
 ## AI & navigation
 
@@ -56,6 +63,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Tools & pipeline
 
+- the game freezes or falls behind after switching tabs: [Web builds](../lessons/web-builds.md)
 - telemetry causes frame hitches: [Telemetry and heatmaps](../lessons/telemetry-heatmaps.md)
 
 ## Lighting & ray tracing
