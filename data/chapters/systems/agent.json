@@ -563,5 +563,178 @@
    "what is sent over the network, state or fire event: bandwidth and agreement",
    "who decides hits, server or shooter: what feels unfair and to whom"
   ]
+ },
+ "grid-and-hex-movement": {
+  "prompt": "Represent cells as integer coordinates and keep world positions out of the rules. Write one module with to_world, to_cell, neighbors, distance and line, and route every system through it. Square grids: decide 4 or 8 neighbors, the diagonal cost, and whether a diagonal may pass between two blocked cells, then use the matching distance (Manhattan, Chebyshev or octile). Hex grids: store axial (q, r) and derive s = -q - r; distance = max(|dq|, |dr|, |ds|); round a fractional position with cube rounding (round all three, then recompute the one that moved most from the other two). Compute movement range and paths with a cost flood (Dijkstra or A*) over the same neighbor function, with separate can_pass and can_stop tests. On a move order, update the occupancy map first, then animate the sprite along the returned path at a set time per cell; the animation never decides where the unit is, and it can be skipped or sped up.",
+  "symptoms": [
+   "the highlighted movement range goes through walls",
+   "clicking near a tile edge selects the neighboring hex",
+   "diagonal movement is faster than straight movement",
+   "a unit slips between two walls that touch at the corner",
+   "two units end up on the same tile when ordered quickly",
+   "hex neighbors are wrong on every other row"
+  ],
+  "engines": {
+   "unity": "Grid and Tilemap with a hexagonal (point top or flat top) cell layout; Grid.WorldToCell and Tilemap.GetCellCenterWorld convert. Hex cell coordinates are offset (every other row or column is shifted), so convert to axial before doing math. Unity has no grid pathfinder for tile cells: write the flood yourself.",
+   "unreal": "Paper2D tile maps have a HexagonalStaggered projection for drawing. For a gameplay grid keep your own TMap or TArray keyed by cell, draw tiles with instanced static meshes, and use the generic FGraphAStar (GraphAStar.h, AIModule) with your own neighbor and cost functions.",
+   "godot": "TileMapLayer with a square, isometric or hexagonal TileSet: local_to_map, map_to_local, get_surrounding_cells and get_neighbor_cell. AStarGrid2D covers square and isometric cells with diagonal_mode and a heuristic, but has no hexagonal cell shape: for hexes add each cell to AStar2D and connect its neighbors."
+  },
+  "vr": "Highlight the cell under the pointer on the board surface and keep it until the ray clearly enters another cell, so hand tremor does not flicker between neighbors. A tabletop-sized board at a comfortable height needs cells large enough to hit with a ray.",
+  "avoid": "Do not force a grid onto free movement because pathfinding is easier: players feel the snapping. Do not build three coordinate systems, rings and wraparound for a game that only needs a 9x9 array and four neighbors. Do not use physics or colliders to decide which cell a unit occupies. Keep the engine's tile node for drawing if its coordinates are offset, and convert at the boundary only.",
+  "verify": "For every cell in a test board, assert to_cell(to_world(c)) == c, and repeat with points near each edge. Assert that neighbors are symmetric (b in neighbors(a) exactly when a in neighbors(b)) on odd and even rows. On an empty hex board, the range at radius n holds 1 + 3n(n + 1) cells. Place a wall and assert the range does not pass it. Issue two move orders into one cell on the same frame and assert only one succeeds. Capture a frame of the highlight and count cells by eye against the rule text.",
+  "terms": [
+   "hex grid",
+   "hexagonal grid",
+   "square grid",
+   "tile-based movement",
+   "cube coordinates",
+   "axial coordinates",
+   "offset coordinates",
+   "movement range",
+   "grid distance",
+   "diagonal movement",
+   "snap to grid",
+   "grid pathfinding"
+  ],
+  "levers": [
+   "4, 6 or 8 neighbors: the shape of every range",
+   "diagonal cost and corner cutting: whether walls hold",
+   "pass-through and stopping rules: how often units block each other",
+   "seconds per cell and skip: how slow a turn feels",
+   "cell size on screen: whether players can count and click",
+   "zones of control and terrain cost: whether position matters"
+  ]
+ },
+ "turn-order": {
+  "prompt": "Keep a turn controller that owns the order and applies actions to plain game state; animation and UI subscribe to its events and never gate the rules. Choose one model and write it down: side turns, per-unit initiative, timeline (each action has a time cost, lowest time acts next, ties broken by a stable sequence number) or action points. Put round-based effects in the same queue as an entry. Resolve reactions and interrupts from a stack with a stated order and a rule that stops chains. Make every action a command with execute and undo (or snapshot the small state before it), and forbid undo past anything that revealed information or drew a random number unless the random state is restored too. Show the upcoming order on screen and update it while the player hovers an action.",
+  "symptoms": [
+   "a unit gets two turns in a row and nobody knows why",
+   "the game softlocks when a unit dies during its own turn",
+   "counterattacks trigger each other endlessly",
+   "undo leaves a status effect or revealed fog behind",
+   "the turn does not end until every animation has played",
+   "the displayed turn order is wrong after a speed buff"
+  ],
+  "engines": {
+   "unity": "No built-in turn system: a plain C# controller with a priority queue or sorted list, awaited by coroutines or async for presentation. UnityEditor.Undo is editor-only, so gameplay undo is your own command stack.",
+   "unreal": "No built-in turn system: keep the queue in the GameState and apply actions there. The Gameplay Ability System can model costs and reactions, but does not order turns.",
+   "godot": "A Node that owns the queue and emits signals; await them for presentation. UndoRedo records do and undo methods and properties per action (create_action, add_do_method, add_undo_method, commit_action), with max_steps to bound history."
+  },
+  "vr": "Put the turn order on the table or the wrist where it can be read by looking, not on a head-locked bar. Undo needs a deliberate button, because a controller ray misclicks more than a mouse.",
+  "avoid": "Do not build a timeline when actions cost about the same: it plays like alternating turns with more to read. Do not add per-unit action caps and a shared pool and initiative together before one of them has been played. Do not allow undo where it becomes a free scouting tool. A single-unit game with one action per turn needs none of this: move the player, then move the enemies.",
+  "verify": "Unit test the order: given speeds and costs, assert the exact sequence of actors for 50 actions, including ties, a unit added, a unit killed on its own turn and a speed change. Run the same seed twice and compare the logs. For undo, hash the whole state, execute then undo every action type, and assert the hash is unchanged, including random generator state. Trigger two units that counter each other and assert the chain ends. Time a full enemy turn with 20 units and offer skip if it is over a few seconds.",
+  "terms": [
+   "turn order",
+   "turn-based",
+   "initiative",
+   "action points",
+   "timeline",
+   "active time",
+   "speed stat",
+   "interrupt",
+   "overwatch",
+   "attack of opportunity",
+   "undo move",
+   "turn queue"
+  ],
+  "levers": [
+   "side turns or per-unit order: how much the player can plan together",
+   "shared or per-unit budget: whether there is something to give up",
+   "cost per action: what speed is worth",
+   "preview of the order: whether the choice can be made on purpose",
+   "undo scope: how careful players must be",
+   "animation speed and skip: how long waiting feels"
+  ]
+ },
+ "building-placement": {
+  "prompt": "Define each building as data: id, footprint cells relative to an anchor, allowed rotations, cost and rules. Keep an occupancy map from cell to building id as the truth; scene objects mirror it. While placing, move a ghost that has no colliders or gameplay components, snap its anchor to the grid (or to sockets for free building), and run one check function that returns the failing cells with a reason. Show validity with a shape or icon as well as color. On confirm, run the same check again, pay, record and spawn. Support rotate, cancel and drag-to-repeat. Make build and demolish reversible commands that restore money, occupancy and settings. Save only id, anchor, rotation and per-building state, and rebuild the map and scene on load.",
+  "symptoms": [
+   "the placement preview turns red and the player cannot tell why",
+   "buildings overlap after placing quickly",
+   "the ghost blocks its own placement",
+   "a building is placed when the player closes the menu",
+   "the rotated footprint does not match the model",
+   "loading a save puts buildings in different places or loses them"
+  ],
+  "engines": {
+   "unity": "Grid.WorldToCell for snapping; Physics.OverlapBox or CheckBox with a layer mask for free placement (set queryTriggerInteraction, and keep the ghost on a layer outside the mask). A ghost prefab with renderers only.",
+   "unreal": "Trace from the cursor to the ground, snap the hit, and test with UWorld::OverlapBlockingTestByChannel; a ghost actor with collision disabled and a translucent or post-process material.",
+   "godot": "TileMapLayer.local_to_map for snapping; PhysicsDirectSpaceState3D.intersect_shape or an Area node for free placement; UndoRedo for history."
+  },
+  "vr": "Offer a fixed rotation step on the stick and confirm with the trigger after a short hold, since a ray held still at a distance drifts by several degrees. Place at table scale when the world is large.",
+  "avoid": "Do not use physics overlaps when every building sits on a grid: an occupancy array is exact and cheap. Do not add free rotation and free position unless players want to decorate, because they make connecting things harder. Do not let undo refund more than was paid, or return a building that has since produced goods, without deciding what happens to them.",
+  "verify": "For every building and rotation, assert the footprint cells match the rendered bounds in a debug overlay. Place 10,000 random buildings through the confirm path and assert no cell has two owners. Build, undo and redo each type and compare a hash of money, occupancy and settings. Save, load and compare the same hash. Click confirm on the same frame a unit enters the footprint and check the result is one consistent state. View the valid and invalid ghost with color removed.",
+  "terms": [
+   "building placement",
+   "placement ghost",
+   "build preview",
+   "footprint",
+   "grid snapping",
+   "socket snapping",
+   "valid placement",
+   "base building",
+   "city builder",
+   "rotate building",
+   "demolish",
+   "blueprint"
+  ],
+  "levers": [
+   "grid size and sockets: how precise and how free",
+   "ghost style: how well the result can be judged",
+   "error message: whether the player can fix it",
+   "drag to repeat and copy: how tiring large builds are",
+   "refund and undo window: how careful players must be"
+  ]
+ },
+ "unit-selection-and-orders": {
+  "prompt": "Separate selection, orders and movement. Selection is a list of unit ids held by the player: a click picks the top unit under the pointer, a drag past a few pixels picks units whose screen bounds meet the rectangle, filtered by owner and then by a priority class, with modifiers to add and remove and a double click for all of a type on screen. Control groups store ids, drop the dead on read, and are saved. An order is data (kind, target id or point, queued flag); issuing replaces the unit's queue unless the queue modifier is held, and each tick drops orders that have become invalid. For a group move, compute one destination slot per unit on walkable ground, assign slots to limit crossing paths, path once for the group where possible and spread path requests over frames. Acknowledge the click at once with a marker and a sound, before units start moving.",
+  "symptoms": [
+   "a drag box selects buildings or workers along with soldiers",
+   "units jostle forever at the destination",
+   "some units never arrive and stand at a bridge or doorway",
+   "shift-queued orders are replaced or forgotten",
+   "dead units stay in control groups",
+   "the game hitches when a large group gets a move order"
+  ],
+  "engines": {
+   "unity": "Camera.WorldToScreenPoint on each unit's bounds (reject z < 0) against the drag rectangle; NavMeshAgent for movement, with your own slot positions, since agents given one destination crowd it.",
+   "unreal": "AHUD::GetActorsInSelectionRectangle with a class filter and its option to require full enclosure; AIController move requests to per-unit slots, with Detour Crowd for avoidance.",
+   "godot": "Camera3D.unproject_position, skipping points where is_position_behind is true; NavigationAgent2D or 3D with avoidance, and your own slot list."
+  },
+  "vr": "Select with a ray-drawn circle or lasso on a tabletop map in place of a screen rectangle. Put control groups on physical tokens or a wrist menu, since there is no row of number keys.",
+  "avoid": "Do not build formations for a game that fights with a handful of units. Do not give every unit a full path on the same frame. Do not cap selection size without meaning to make players manage attention. Do not let automatic behavior override a direct order: a player who says move expects the unit to move even past an enemy.",
+  "verify": "Automate drags: up, down, left and right from the start point, a one pixel jitter, a box over mixed classes and over units behind the camera. Queue three orders, kill the second target and assert the third still runs. Send 40 units through a gap one unit wide and count how many arrive and how long it takes. Measure the frame time on the frame of a large order. Kill units in a group and recall it. Save and load mid-order.",
+  "terms": [
+   "unit selection",
+   "box selection",
+   "drag select",
+   "marquee",
+   "control groups",
+   "hotkey groups",
+   "order queue",
+   "shift queue",
+   "waypoints",
+   "rally point",
+   "formation movement",
+   "real-time strategy",
+   "rts controls"
+  ],
+  "levers": [
+   "selection cap: how much attention an army demands",
+   "priority classes: what a sloppy box picks up",
+   "acknowledgement on click: how responsive orders feel",
+   "slot spacing and shape: whether units arrive or jostle",
+   "group speed: whether fast units outrun slow ones",
+   "path budget per frame: hitch or delayed start"
+  ],
+  "bar": {
+   "shipped": "An order shows a marker and plays a sound before anyone moves, selection has a priority by class, queued orders skip dead targets, and control groups survive losses and saves.",
+   "tells": [
+    "units pushing at one shared point",
+    "a box that grabs workers into the army"
+   ],
+   "cost": "In Age of Empires playtests, about 250 ms from command to execution went unnoticed and 250 to 500 ms was very playable (multiplayer lockstep, 1990s hardware).",
+   "source": "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond"
+  }
  }
 }
