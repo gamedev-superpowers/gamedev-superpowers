@@ -706,5 +706,412 @@
     "Debug drawing and in-game tools"
    ]
   ]
+ },
+ {
+  "slug": "autobattlers",
+  "num": "755",
+  "name": "Autobattlers",
+  "title": "How to make an autobattler: shop, economy and fights",
+  "level": "core",
+  "tagline": "Every choice comes before the fight, and the fight has to tell you how you did",
+  "text": "You have 50 gold, a shop full of things you half want and very little health. Spend it and you may survive this round. Hold it and it earns more gold. You drag one archer two tiles back, press ready and take your hands off.\n\nAn ==autobattler== repeats that. Each round you buy units, combine copies into stronger ones, place them, and the fight runs by itself. The rule that holds it together is that your choices come before the fight. If you can steer the battle, the shop matters much less. That puts a load on the battle, because it is the report on your decisions. While building Teamfight Tactics (TFT), Riot found that League of Legends animations were too fast to follow in a nine against nine brawl, and slowed them down.\n\nThe second piece is the ==shared pool==. In TFT all eight players draw from one stock with a limited number of copies of each champion. If a rival collects your archer, yours gets harder to find, so you look at other boards and sometimes change plans. The count is a tuning knob. In 2023 Riot cut the copies of each cheapest champion from 29 to 22, to make the top upgrade harder to reach.\n\nMoney you can keep needs a reason to be kept. TFT pays ==interest==, one extra gold per 10 held, up to 5. That makes saving a real choice: you give up health now for strength later. The risk is a player who gets ahead early and is hard to catch.\n\nEight live players are hard to gather for a small game. Backpack Battles sends you against builds other players made, with no timer. You lose the shared pool, since a stored board cannot take your card, and you gain a match that waits for nobody.",
+  "sections": [
+   [
+    "When to use it",
+    "It fits players who like building a team and reading odds but not fast hands, and it can be played at a calm pace. A small team can start with stored opponents and no live netcode. When the fun you have in mind is giving orders during the battle, make a tactics or strategy game instead, because an autobattler takes exactly that away."
+   ],
+   [
+    "Implementation example",
+    "```\npool = 22 copies of each cheap unit ... 9 of each dear one   # TFT 13.23, 8 live players\neach round:\n    gold += 5 + min(5, gold // 10) + streak_bonus            # 34 held: 5 + 3\n    shop = draw(pool, 5, odds[round])\n    until ready: buy (copy leaves the pool), sell (it goes back),\n                 reroll(2 gold), place up to slots[round] units\n    log = fight(my.board, foe.board, seed)                   # no input\n    replay(log)\n    if lost: health -= 2 + foe_alive     # 30 health: five losses to 4 survivors\n```\nThe pool, the income and the interest are TFT's. The health numbers are our own to start from. Played through without streaks, somebody who spends everything has bought for 50 gold after 10 rounds. Somebody who first saves up a bank of 50 and then spends only what is above it needs until round 16 to have bought more. So this interest needs a long match. For a match of 10 rounds, pay 1 per 5 held, up to 3: a bank of 15 draws level in round 7."
+   ],
+   [
+    "Build it in this order",
+    "1. The fight as a function of two boards and a seed. Done when the same input gives the same log twice.\n2. A replay slow enough to follow. Done when a tester can say which unit lost the fight.\n3. Shop, bench and board, with three copies that merge, against boards you made by hand.\n4. Gold, interest and health. Done when testers sometimes leave a unit they could afford.\n5. Boards that other players left behind, from the same round. Let bots play whole matches and log who wins.\n6. Live rivals and the shared pool last. Done when testers look at other boards before they buy."
+   ],
+   [
+    "Common mistakes",
+    "A fight too fast or crowded to read, or large units hiding small ones. A shop phase that rewards clicking speed; an early build of TFT let quick hands juggle more units than the bench could hold, and Riot took that out. An early lead that decides the match. Every trait and item thrown at a new player under a running timer. Fight code that cannot be replayed from a seed, so no bug or balance complaint can be checked."
+   ],
+   [
+    "Practice",
+    "Take the cards 2 to 7 out of a deck, 24 in all, and play with a friend. Each round you both turn over five cards from the same pile, keep up to two and shuffle the rest back in. Three of a rank count triple. After five rounds the higher total wins. Play again with a second deck, so that each of you has a pile of your own. Write down how often you looked at the other side of the table each time."
+   ]
+  ],
+  "related": [
+   [
+    "tactics-games",
+    "Tactics games"
+   ],
+   [
+    "information-uncertainty-and-randomness",
+    "Information and randomness"
+   ],
+   [
+    "loot-tables-and-pity",
+    "Loot tables and pity systems"
+   ],
+   [
+    "economy-sinks-and-faucets",
+    "Economy sinks and faucets"
+   ],
+   [
+    "feedback-loops",
+    "Positive and negative feedback loops"
+   ],
+   [
+    "simulation-determinism",
+    "Deterministic simulation"
+   ]
+  ]
+ },
+ {
+  "slug": "social-deduction",
+  "num": "756",
+  "name": "Social deduction",
+  "title": "Social deduction game design: lies, meetings, ghosts",
+  "level": "core",
+  "tagline": "A few players know the secret, the rest argue about it, and the dead need something to do",
+  "text": "You walk into the engine room and find a body. Blue is on the way out. Do you call it in, or will Blue say you did it?\n\n==Social deduction== gives a few players a secret and asks the others to find it. Dmitry Davidoff's party game Mafia, from 1986, set a small group who know each other against a larger one that does not. A round is short: act, see a little, meet, argue, vote somebody out. The rule that holds it up is that a lie must be possible and checkable. With proof for everything you have a logic puzzle. With proof for nothing, the vote is a guess.\n\n==Tasks== give you a reason to be somewhere and somebody else a reason to have seen you there. An early Among Us kept the ship in constant crisis, with impostors spoiling the repairs. Innersloth found it too stressful, with too little time for detective work and informed ==meetings==. In the board game Secret Hitler the cover is a random deck: a guilty player can blame a bad card on the draw.\n\nPlan for the dead early. Making Among Us VR, Schell Games saw matches start with ten players and often end with six or seven, as people left when they were killed or did not get to be impostor. Among Us lets ghosts finish their tasks. In Blood on the Clocktower the dead keep talking, win with their team and have one vote left.\n\nBalance can surprise you. In a math model where everybody is picked at random, a lone mafioso wins 37.5 percent of games among four players and about 41 percent among nine, so five more citizens did not help. The model lets the last two vote. Count one against one as a win for the killer, and by our own sum the four-player game jumps to 75 percent. Real people are not random, so record wins for each table size. You also need a group willing to talk, and a quiet newcomer can be voted out for being quiet.",
+  "sections": [
+   [
+    "When to use it",
+    "Choose it when your players will talk, by voice or face to face, and enjoy accusing friends. It works with simple art and short rounds. It is the wrong choice for a solo game, for a pair, or for strangers with no way to speak. For a group that wants to work together without a traitor, make a co-op game."
+   ],
+   [
+    "Implementation example",
+    "```\n# server only: a client never receives another player's secret role\nroles = shuffle([impostor] * bad + [crew] * (players - bad))\ntell(each impostor, the other impostors)\nloop:\n    act:     move, chores, kill on cooldown, report body\n             send each client only what that character can see\n    meeting: stop movement, living players talk, timer\n    vote:    tie or mostly skips means nobody leaves\n    after every kill and every vote:\n        if impostors == 0: crew wins\n        if impostors >= living crew: impostors win\n    if all chores done: crew wins\n    dead:    own chat channel, chores or one limited power\n```\nPlay it through with random votes, one kill before each meeting and no chores. (The model in the text votes first, this loop kills first.) A lone impostor wins 67 percent of games with 4 players, 46 with 8 and 41 with 10. A second impostor among 8 raises 46 to 77. Seven players give 62, more than eight do, because the last vote then falls among four people instead of three. Chores that can win the game, and crew who saw something, have to pull these numbers down."
+   ],
+   [
+    "Build it in this order",
+    "1. A paper version with friends. Done when somebody defends a claim about who was where.\n2. Roles, meeting and vote, with the roles kept on the server. Done when the traffic of a crew client holds no other role.\n3. Movement, sight and killing with a cooldown. Done when bodies are found that nobody saw fall.\n4. Chores in separate rooms that can win the game. Done when accusations name a place or a time.\n5. Something that counts for the dead. Done when most of them stay until the result.\n6. Settings and a win log for each table size, and mute and report before strangers play."
+   ],
+   [
+    "Common mistakes",
+    "Sending every role or position to every client, so a modified game shows the impostor. Chores so hard or urgent that nobody has time to watch each other. Leaving the dead with nothing to do, or letting them tell the living whom they saw. Clocktower's dead may talk, because dying there does not show them the killer. One clue that proves guilt outright. Balancing only one player count. No way to mute or report, in a game that asks strangers to accuse each other."
+   ],
+   [
+    "Practice",
+    "Deal one card each to eight friends. Whoever holds the ace kills by winking, and a dead player waits a few seconds before saying so. Play once with everybody in one room. Then give each person a slip that sends them to two named spots around the home, and play again. After each death, meet and vote. Count the accusations that name a place or a time in each game."
+   ]
+  ],
+  "related": [
+   [
+    "co-op-design",
+    "Co-op design"
+   ],
+   [
+    "information-uncertainty-and-randomness",
+    "Information and randomness"
+   ],
+   [
+    "interest-management",
+    "Interest management"
+   ],
+   [
+    "anti-cheat",
+    "Anti-cheat"
+   ],
+   [
+    "perception-and-stealth",
+    "Perception and stealth"
+   ],
+   [
+    "host-migration",
+    "Host migration"
+   ]
+  ]
+ },
+ {
+  "slug": "co-op-design",
+  "num": "757",
+  "name": "Co-op design",
+  "title": "Co-op game design: needing each other, revives, scaling",
+  "level": "core",
+  "tagline": "Give each player moments that only somebody else can get them out of",
+  "text": "Your friend is pinned to the floor by something with claws. You are halfway through a reload and the door is open behind you. Run, or turn back? A co-op game lives in that half second.\n\nThe loop is short: cover each other, call out, rescue, and push on to the next safe spot. The rule under it is that players sometimes ==need each other==. If one good player can do everything while the rest watch, you have a solo game with an audience. Patrick Redding's GDC talk on co-op makes a related point: players cooperate when working together gets more out of the game's systems.\n\nLeft 4 Dead builds this from enemies. Its special infected grab or knock down one survivor, and the others have to free them. A survivor revived twice dies the next time. Valve's slides rule out invisible leashes and teleporting stragglers, because players rebel against them. The monsters do the herding.\n\nTalk can be the mechanic. In Keep Talking and Nobody Explodes one player sees the bomb and the others hold the manual, so silence means an explosion. That split also answers ==quarterbacking==, where the most experienced player runs everybody's turn. They cannot order what they cannot see, and real-time pressure leaves them no breath to try.\n\nGroups change size, so plan the ==scaling==. Diablo III (2012) first raised both monster health and monster damage for each extra player. Blizzard then removed the damage bonus. Later it set the health bonus at 75 percent per player on every difficulty, where it had been as high as 110.\n\nThe price is testing, which takes several people every time, and a partner who is away from the keyboard.",
+  "sections": [
+   [
+    "When to use it",
+    "Build it in from the first prototype when friends playing together is the point. Hazelight designs two different characters from the start and treats that as different work from adding a second player to a solo game. If your game is about mastery at your own pace, a shared world or leaderboards may serve friends better than co-op."
+   ],
+   [
+    "Implementation example",
+    "```\non join or leave:\n    n = players_now()\n    for m in monsters:\n        share = m.hp / m.max_hp                      # keep the wound\n        m.max_hp = base_hp * (1 + 0.75 * (n - 1))    # Diablo III 1.0.4\n        m.hp = share * m.max_hp\nmonster_damage = base_damage                         # more players, same hit\n\non player health <= 0:\n    downs += 1\n    if downs <= 2: state = DOWNED, bleeds out in 30 s    # can aim and call\n    else:          state = DEAD\nrevive: a teammate holds a button for 4 s; a hit on them cancels it\nif nobody is standing: restart from the last safe room\nif state == DEAD: return at the next rescue point, downs = 0\n```\nMonster health runs 1, 1.75, 2.5 and 3.25 for one to four players. Four who all shoot finish in 0.81 of the solo time. With one down and one reviving, the other two need 1.6 times the solo time. One who carries three idle friends needs 3.25 times it. The two downs follow Left 4 Dead. The seconds are our own to start from."
+   ],
+   [
+    "Build it in this order",
+    "1. One problem that neither player can solve alone, with two players on one machine. Done when the stuck one calls out.\n2. Downed and revive. Done when a rescuer sometimes decides to wait.\n3. A ping that works without a voice. Done when a pair finishes with microphones off.\n4. Scaling. Time the same fight with one, two, three and four players.\n5. Joining, leaving and coming back from death. Drop a player in the middle of a fight and see that it can still be won.\n6. A second character with another job. Done when testers argue about who plays which."
+   ],
+   [
+    "Common mistakes",
+    "Two copies of the same character with the same job. A required partner action that only waits for both to stand on a button. Forcing the group together with invisible walls. Raising enemy damage with player count, so bigger groups die faster. A downed or dead player with nothing to do for minutes. Friendly fire or shared loot that starts arguments you did not mean to start. No way to talk without a microphone."
+   ],
+   [
+    "Practice",
+    "On paper, make a two-player escape room where one player holds the map and the other holds the key list, and they may not show their sheets. Then let two other friends see both sheets. Time both runs and note who did the talking."
+   ]
+  ],
+  "related": [
+   [
+    "split-screen",
+    "Split-screen and couch co-op"
+   ],
+   [
+    "social-deduction",
+    "Social deduction"
+   ],
+   [
+    "extraction-loops",
+    "Extraction loops"
+   ],
+   [
+    "battle-royale",
+    "Battle royale"
+   ],
+   [
+    "host-migration",
+    "Host migration"
+   ],
+   [
+    "encounter-design",
+    "Combat encounters"
+   ]
+  ]
+ },
+ {
+  "slug": "battle-royale",
+  "num": "758",
+  "name": "Battle royale",
+  "title": "How to design a battle royale: circle, loot and pacing",
+  "level": "core",
+  "tagline": "One life, a map that shrinks and long quiet that makes every gunshot matter",
+  "text": "You have walked for four minutes with a pistol and two bandages. Then the map draws a new circle, and you are not in it.\n\nA ==battle royale== drops a crowd with next to nothing on a big map. Land, search for gear, move before the safe area shrinks, fight, repeat, until one team is left. The rule that makes it work is one life on a map that keeps getting smaller. Without the shrinking, careful players could hide and never meet. Brendan Greene, the creator of PUBG, has said he went with a shrinking ==circle== because squares, as in the Battle Royale film, were too hard for him to code.\n\nMuch of a match is quiet. Greene credits that ==pacing==, downtime broken by bursts of action, for much of the appeal. In the quiet you choose where to land, a town with good gear and company or an empty farm with little of either. You loot, you listen for engines, and each find raises what you have to lose.\n\nThe circle is your main tuning tool. In PUBG's normal mode the shrinks got shorter as a match went on. In 2026 its team wrote that this made players rush in late, and fights piled up. They cut the warning times a little and made the shrinks longer. Damage outside now grows with the time you stay there, no longer with the distance. A normal match on the big maps still lasts 28 minutes and 50 seconds.\n\nThe price is people. A playtest needs a crowd, and Respawn leaned on EA's resources to fill its tests of Apex Legends. Fortnite added bots in 2019, to help players improve. A player who dies in the first minute has nothing left to do, so plan squads and a short way back into the next match.",
+  "sections": [
+   [
+    "When to use it",
+    "It needs enough players to fill a match, a map that holds them and patience for quiet. With a small team or a small audience, shrink everything: twenty players, a small map, bots and a ten minute match. When the fun you want is constant shooting, make an arena mode with respawns instead."
+   ],
+   [
+    "Implementation example",
+    "```\n# (wait s, shrink s, radius as share of the first circle, damage per s)\nphases = [(240,180,.50,0.4), (120,90,.25,1), (90,60,.12,3),\n          (60,45,.05,5),     (30,60,0.0,8)]      # 975 s, about 16 minutes\nradius = first_radius                            # 500 m for 24 players\nfor wait, shrink, share, dps in phases:\n    r_new = first_radius * share\n    d = sqrt(random()) * (radius - r_new)        # new circle fits inside\n    c_new = center + d * random_direction()\n    show(c_new, r_new); pause(wait)\n    move center, radius to c_new, r_new over shrink seconds\nevery tick, for each player:\n    if outside: seconds_out += dt; health -= dps * (1 + seconds_out / 30) * dt\n    else:       seconds_out = max(0, seconds_out - dt)\n```\nThe values are our own to start from. With 500 meters, the wall closes at 1.4 meters per second in the first phase, or 2.8 on the far side when the new circle sits at the edge. It slows to 0.4 in the last, so a runner can always beat it. Double the radius and you double those speeds: change the seconds as well. Somebody with 100 health who stays outside lasts 96 seconds in the first phase and 11 in the last. Scattered at random, 24 players have their nearest rival about 90 meters away. PUBG's hundred on 8 by 8 kilometers have about 400."
+   ],
+   [
+    "Build it in this order",
+    "1. The zone alone on a small map, with dots for players, played at ten times the speed. Done when a running dot always gets in.\n2. One gun, one life and bots, on a server that owns positions and damage. Done when a match ends by itself.\n3. The drop. Done when testers land in different places.\n4. Loot in tiers. Done when some testers choose the poor farm on purpose.\n5. The full player count with bots. Measure server time per tick and data per client.\n6. Squads, a way back after death, and only then a bigger map."
+   ],
+   [
+    "Common mistakes",
+    "Waits so long that nothing happens for minutes, or late shrinks so fast that everyone arrives at once. Circles that end in the same place or somewhere with no cover. One drop spot so good that everyone lands there, or so poor that nobody does. Loot that takes longer to read than to fight over. A first fight with bare hands that ends the session before it starts. Netcode that sends every player everything."
+   ],
+   [
+    "Practice",
+    "Draw a map on squared paper and give six tokens a few coins of hidden loot. Play once with a circle that shrinks every three turns and once without. Count the turn of the first fight in each."
+   ]
+  ],
+  "related": [
+   [
+    "extraction-loops",
+    "Extraction loops"
+   ],
+   [
+    "co-op-design",
+    "Co-op design"
+   ],
+   [
+    "interest-management",
+    "Interest management"
+   ],
+   [
+    "lag-compensation",
+    "Lag compensation (server rewind)"
+   ],
+   [
+    "chunk-streaming",
+    "Chunk streaming"
+   ],
+   [
+    "skill-based-matchmaking",
+    "Skill ratings and matchmaking"
+   ],
+   [
+    "loot-tables-and-pity",
+    "Loot tables and pity systems"
+   ]
+  ]
+ },
+ {
+  "slug": "extraction-loops",
+  "num": "759",
+  "name": "Extraction loops",
+  "title": "Extraction game design: risk, loot and the way out",
+  "level": "core",
+  "tagline": "What you pick up is yours only after you walk out with it",
+  "text": "Your bag holds a gold watch, a rare rifle part and one bandage. The boat that gets you out is across the swamp, and you just heard footsteps near it.\n\nAn ==extraction game== sends you into a map with gear you chose, lets you collect more, and pays out only if you leave alive. Die, and you lose what you carried. The rule that makes it work is that the ==way out== is something you still have to do. Until then every find is a bet. Nikita Buyanov says the idea behind Escape from Tarkov came after losing a spaceship bought with real money in EVE Online: start with nothing, find your loot, reach an exit.\n\nThere are two loops. In a raid you listen, loot and decide when to leave. Between raids you sort your stash, sell and choose what to risk next.\n\nThe classic trouble is ==gear fear==: people save good items because losing them hurts, then raid with junk. A safety net helps. Yager added free loadout runs to The Cycle: Frontier, and ARC Raiders has a free loadout. Long goals can push the other way. Embark's Expedition is an optional restart, and its full reward called for 5 million coins of value. The studio said some players felt they had to do it, and that this invited runs with their worst guns or free kits.\n\nThe genre is hard on newcomers. Hunt: Showdown's general manager said 40 percent of players never got the achievement for killing a first enemy hunter. Bungie's team said of Marathon that for many players, death was the only step. Give a new player something to win that is not a gunfight.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it when you want a match where caution, greed and leaving early are all real choices, and you have something for players to keep between matches. It needs a reason to care about items. For a single fight with a fresh start every time, a battle royale or an arena is simpler. Where losing an hour of progress would only annoy, keep the loot and make the run a roguelite."
+   ],
+   [
+    "Implementation example",
+    "```\n# between raids\nloadout = take(stash, choice)     # at risk from now on\nfree    = random_cheap_kit()      # always offered; cannot be sold or stored\n\n# in the raid\nbag  += looted                    # at risk\nsafe  = a few small slots         # never lost\n\nat exit: stay 5 seconds, in the open, with a sound others hear\n  success  -> stash += loadout + bag + safe\n  death    -> stash += safe       # the rest stays on the body\n  time out -> same as death\n\naverage per raid = survival * bag - (1 - survival) * loadout\n```\nThe last line explains gear fear. Say a free kit survives 30 percent of raids and brings out 1,000: that earns 300 a raid. A kit worth 1,000 that survives 45 percent and brings out 2,000 earns 350. A kit worth 3,000 that survives 55 percent and brings out 2,500 earns 25, so players are right to leave it at home. If insurance returns half of what is lost, it earns 700. And luck runs out: in our simulation, one player in three who starts with 3,000 and only takes the kit for 1,000 cannot buy another within 20 raids. All these values are our own. Put yours into the same line."
+   ],
+   [
+    "Build it in this order",
+    "1. One map, one exit, loot and AI enemies. Done when testers argue about one more room.\n2. The stash, and loss on death, owned by the server. Done when a cut connection neither loses nor copies an item.\n3. The free kit. Done when a tester who has nothing is back in a raid within a minute.\n4. A second exit, and a sound when somebody uses one. Done when deaths no longer cluster at one door.\n5. Selling, insurance and goals. Work out the average per raid for each kit, then compare it with the log.\n6. Other players last."
+   ],
+   [
+    "Common mistakes",
+    "A stash that takes longer to manage than a raid takes to play. An exit that others can watch from safety with no second choice. Good items so rare that nobody dares carry them. Rich players who meet new ones with no limit on either side. No way back after losing everything. Trusting the client with inventories, which lets cheaters copy items."
+   ],
+   [
+    "Practice",
+    "Play with one die. Each roll adds to your pot, a one empties it and ends the turn, and you may bank before any roll. Play ten turns. Then pay ten points of your own into the pot at the start of each turn: a one takes them, and banking gives them back. The average is best if you stop at 20 in the first game and after winning only 10 in the second. Note where you stopped."
+   ]
+  ],
+  "related": [
+   [
+    "battle-royale",
+    "Battle royale"
+   ],
+   [
+    "risk-reward",
+    "Risk and reward"
+   ],
+   [
+    "checkpoints-and-respawning",
+    "Checkpoints and respawning"
+   ],
+   [
+    "economy-sinks-and-faucets",
+    "Economy sinks and faucets"
+   ],
+   [
+    "loot-tables-and-pity",
+    "Loot tables and pity systems"
+   ],
+   [
+    "anti-cheat",
+    "Anti-cheat"
+   ],
+   [
+    "co-op-design",
+    "Co-op design"
+   ]
+  ]
+ },
+ {
+  "slug": "tactics-games",
+  "num": "760",
+  "name": "Tactics games",
+  "title": "How to make a tactics game: actions, odds and undo",
+  "level": "core",
+  "tagline": "A few actions and a board you can read. The player thinks first, so every surprise has to feel fair.",
+  "text": "You have three units, and the enemy is lining up more attacks than you can answer head on. Then you see that shoving one monster sideways puts it in the path of another. Finding that move is what a ==tactics game== sells: short fights where a few units act in turns and position decides.\n\nThe rule that holds it up is that the player can predict enough of a move to choose it. Into the Breach takes this far. Every enemy attack is ==telegraphed== (shown on the board before it happens), and your own attacks have no hit chance. Matthew Davis of Subset Games said the aim was a player turn that was completely ==deterministic==, meaning the same move gives the same result. Most of the chance sits in where enemies go and what they aim at.\n\nFew actions turn that knowledge into a choice. Davis said that with three mechs, one enemy too many could make a turn impossible to solve, and it felt unfair more than hard. Telegraphs caused another problem, because a warned unit just steps aside. Subset answered by aiming enemies at buildings, which cannot move. Lose too many and the run is over.\n\nYou can keep dice, as XCOM does, but players do not read a ==hit chance== the way a mathematician does. Jake Solomon of Firaxis said an 85 percent shot feels like one that should not miss. At lower difficulties, XCOM 2 quietly turns that 85 into something often closer to 95.\n\nA slip of the finger should not decide a fight. Into the Breach lets you take back a move, and rewind one whole turn per battle. Old World lets you take back everything. Soren Johnson says ==undo== was meant for misclicks and became one of its most popular features.\n\nThe cost is in the interface. Every weapon must be one the screen can explain, and Subset cut interesting ones that testers could not follow.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it when you want the player to stop and think, with no clock on the choice. It fits small squads, small maps and fights that end in a few turns. It is a poor fit when the pleasure is speed, when dozens of units move at once, or when your rules need long explanations that a board cannot show."
+   ],
+   [
+    "Implementation example",
+    "```\n# state holds units, enemies and buildings; `resets` lives outside it\nfor e in state.enemies: e.intent = choose(weapon, direction)  # travels with e\nturn_start = copy(state)\n\non hover(action):  show(resolve(apply(copy(state), action)))  # preview\non move(action):   history.push(copy(state)); apply(state, action)\non attack(action): apply(state, action); history.clear()\non undo:           if history: state = history.pop()\non reset_turn:     if resets > 0: state = copy(turn_start); history.clear(); resets -= 1\non end_turn:\n    resolve(state); if city_health <= 0: lose()\n    else if turn == 5: win()\n\nresolve(s): for e in s.enemies, in the order shown: if e is alive: apply(s, e.intent)\n```\nBecause the intent is a direction and not a tile, a shoved monster attacks from where it lands, perhaps into its neighbor. We let a solver play that: an 8 by 8 board, six buildings, three units that each move up to 4 tiles and shove one neighbor. Against three attackers it could prevent every hit on only 15 of 100 random boards, and got down to one hit or none on 44. Against four it was 6 and 27. So let a solver throw boards away before a player sees them. At about 1.6 hits a turn, five turns on such boards mean 8 hits on the city even with good play."
+   ],
+   [
+    "Build it in this order",
+    "1. The board, three units, one shove and buildings that cannot move, on paper or in gray boxes. Done when testers find a shove that solves two problems.\n2. Enemy intents, drawn first and then carried out by the same code as the preview.\n3. Undo and one turn reset. Done when the state after a reset equals the saved one in every field.\n4. A solver that plays each new board and rejects those it cannot hold to one hit.\n5. A battle of five turns with health for the city. Done when testers lose and can say which move did it.\n6. More weapons, one at a time. Drop each one that a new tester cannot read. Dice come last, if at all."
+   ],
+   [
+    "Common mistakes",
+    "A rule the player meets only after it hurts them: show the result before the move is spent. A turn that cannot be saved: Subset added a small random chance for a building to survive a hit, so that ending a lost-looking turn still held some hope. A pilot skill that raised this chance annoyed players, and Davis would now almost hide it. Odds that are printed and then rolled raw: Sid Meier told GDC of Civilization players who lost a 3 to 1 battle and felt something was wrong. Reloading until a shot lands: in Civilization Revolution the random number was saved with the game, so the same battle gave the same result."
+   ],
+   [
+    "Practice",
+    "Draw an 8 by 8 board on paper with three units, three enemies and two buildings. Draw each enemy's attack as an arrow before you move. Play five turns. Then erase the arrows, let a friend choose the attacks in secret, and play again. Write down how your moves changed."
+   ]
+  ],
+  "related": [
+   [
+    "turn-order",
+    "Turn order"
+   ],
+   [
+    "grid-and-hex-movement",
+    "Square and hex grids"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "information-uncertainty-and-randomness",
+    "Information and randomness"
+   ],
+   [
+    "command-pattern",
+    "Command pattern"
+   ],
+   [
+    "autobattlers",
+    "Autobattlers"
+   ]
+  ]
+ },
+ {
+  "slug": "cozy-games",
+  "num": "761",
+  "name": "Cozy games",
+  "title": "How to make a cozy game: safety, goals and soft clocks",
+  "level": "core",
+  "tagline": "Nothing gets taken away here. So the reasons to get up and do something have to come from somewhere else.",
+  "text": "You have spent five minutes moving the same mugs around a shelf in a tea shop. Nobody is tapping a foot and nothing is burning. That permission is what a ==cozy game== sells: a place to spend time in, at your own speed.\n\nThe rule that holds it up is that waiting and mistakes cost nothing you care about. A group of designers that included Tanya X. Short and Daniel Cook described coziness as a fantasy of ==safety==, ==abundance== and softness. Safety means no loss is coming. Add a timer that kills your plants, and you drop the mugs and run for the watering can. Their report names required upkeep as one of the things that break the mood.\n\nWithout threats, the player needs other reasons to move. Offer goals that they can pick up or leave. A Short Hike has one large goal, to reach the top of the mountain, and golden feathers that let you climb higher. There is more than one way up. Adam Robinson-Yu, who made it, gave out feathers more generously after finding that scarce ones left players stuck.\n\nTime can pass without pushing. In Wanderstop, the clock moves mostly through talk and your own actions, and dried tea leaves wait until you brew them. Cozy Grove runs in real time, as Animal Crossing does, and its studio, Spry Fox, says a break loses you nothing. A ==soft clock== brings new things and leaves the old ones alone.\n\nRemoving danger leaves work to do. The team behind Here Comes Niko! cut damage and death, then had a large hole to fill. At first every island also had so many quests that players did not know where to start. If you want the player to feel a chase or a narrow win, make a different genre.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for games about tending, arranging, collecting and getting to know a place, where people play to slow down. You can also borrow it for one room in a tense game, such as a campfire between fights. It is the wrong choice when the pleasure you want comes from risk."
+   ],
+   [
+    "Implementation example",
+    "```\nRIPE = 3\non load:\n    days_away = max(0, today - last_visit)     # a clock set back does no harm\n    if days_away == 0: return\n    for plant in garden:\n        if plant.watered: plant.stage = min(plant.stage + 1, RIPE)\n        plant.watered = false                  # dry plants wait, never wilt\n    for neighbor in town:                      # three to start with\n        if neighbor.request is none: neighbor.request = next_request()\n    # no penalty, however large days_away is\n\non pick(request):     pinned.add(request)      # the player chooses the goal\non ignore(request):   pass                     # nobody gets upset\non finish(request):\n    town.show_change(request)                  # a lamp lights, a stall opens\n    unlock_one_new_toy()                       # something to try, not a chore\n```\nPlayed through: after one day away there are at most three open requests, and after a month there are still three, not ninety. A plant needs three waterings on three different days, however long the gaps are. The bill comes elsewhere. A player who finishes three requests a day uses up 60 new toys in 20 days, so decide early what still changes in week four. The values are our own to start from."
+   ],
+   [
+    "Build it in this order",
+    "1. One room with things to move around, and no goal. Done when testers stay a few minutes without being asked.\n2. One gentle activity that waits for the player. Leave it alone for ten minutes and see that nothing is lost.\n3. A neighbor with one request that changes the place. Done when testers notice the change without being told.\n4. Two more neighbors, and a goal in the distance. Done when testers can name what they want to do next.\n5. The clock. Load a save with the last visit a month ago, and one with it in the future.\n6. More to discover, counted against how fast testers use it up."
+   ],
+   [
+    "Common mistakes",
+    "Sneaking a threat back in: wilting crops, sad friends after an absence, or a sale that ends tonight. Pop-ups that have to be clicked away, which the report counts as a new responsibility. One activity that pays so much that it becomes the obvious choice. Random events as the cure for that: Davey Wreden of Ivy Road dropped the idea, because such content is hard to make and usually dull. Offering everything at once. Trusting cute art to do the job, when something cute can still threaten or demand."
+   ],
+   [
+    "Practice",
+    "Make one room with a plant, a few objects to move and a neighbor with one small request. Let someone play for five minutes with no instructions and write down what they choose to do. Then add a countdown on the plant, give the room to a second person, and compare the two lists."
+   ]
+  ],
+  "related": [
+   [
+    "toys-and-goals",
+    "Toys, goals and limits"
+   ],
+   [
+    "player-motivation-sdt",
+    "Player motivation and self-determination theory"
+   ],
+   [
+    "reward-schedules",
+    "Reward schedules and drops"
+   ],
+   [
+    "idle-and-offline-progress",
+    "Idle and offline progress"
+   ],
+   [
+    "crafting-systems",
+    "Crafting systems"
+   ],
+   [
+    "day-night-cycle",
+    "Day and night cycle"
+   ]
+  ]
  }
 ]

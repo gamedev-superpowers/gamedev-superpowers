@@ -72,6 +72,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - it is so stressful that people quit: [Horror and dread](../lessons/horror-and-dread.md)
 - beginners get stuck in a combo and quit: [Fighting games](../lessons/fighting-games.md)
 - new players quit before they automate anything; players never tear anything down: [Automation games](../lessons/automation-games.md)
+- players quit when they are not the impostor: [Social deduction](../lessons/social-deduction.md)
+- I die in the first minute and quit: [Battle royale](../lessons/battle-royale.md)
+- new players lose everything and quit: [Extraction loops](../lessons/extraction-loops.md)
+- Some turns have no way to prevent a loss, and players stop trying: [Tactics games](../lessons/tactics-games.md)
+- A player who returns after a break feels punished and quits again: [Cozy games](../lessons/cozy-games.md)
 
 ## Story & dialogue
 
