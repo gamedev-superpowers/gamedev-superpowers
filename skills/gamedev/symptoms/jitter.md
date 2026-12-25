@@ -94,6 +94,9 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Effects
 
 - a line shoots across the map after a teleport: [Trails and ribbons](../lessons/trails-and-ribbons.md)
+- my explosion animation looks choppy; flipbook stutters in slow motion: [Flipbooks and motion vectors](../lessons/flipbooks-and-motion-vectors.md)
+- vertices jitter or swim on slow movements: [Vertex animation textures](../lessons/vertex-animation-textures.md)
+- the scrolling gets choppy after playing for a while: [Scrolling textures](../lessons/scrolling-textures.md)
 
 ## Performance
 

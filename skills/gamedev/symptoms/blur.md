@@ -92,6 +92,9 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Effects
 
 - sword trail looks jagged or polygonal; trail looks fine in the editor but blocky in the build; trail texture slides or swims; trail stretches when the swing slows down; trail disappears all at once; trail reach does not match the hitbox: [Trails and ribbons](../lessons/trails-and-ribbons.md)
+- motion vectors make the texture smear and wobble; flipbook frames are blurry up close: [Flipbooks and motion vectors](../lessons/flipbooks-and-motion-vectors.md)
+- the distortion shader makes everything behind it blurry; distortion smears pixels from the edge of the screen: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
+- the texture scrolls on my phone but looks blocky: [Scrolling textures](../lessons/scrolling-textures.md)
 
 ## Environment rendering
 

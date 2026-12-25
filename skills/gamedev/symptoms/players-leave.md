@@ -36,6 +36,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - players complain about bloom: [Recoil and spread](../lessons/recoil-and-spread.md)
 - players miss the on-screen buttons or slide off the virtual joystick: [Touch controls](../lessons/touch-controls.md)
 
+## HUDs and menus
+
+- players never look at the ammo counter: [HUD design](../lessons/hud-design.md)
+- players never read the item descriptions: [Tooltips](../lessons/tooltips.md)
+
 ## Creative craft & ideation
 
 - Weeks of art spent on a dull core loop: [Rapid graybox prototyping](../lessons/rapid-prototyping.md)
@@ -54,10 +59,6 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - one stat dominates every build: [Damage formulas and armor](../lessons/damage-formulas.md)
 - each balance patch introduces a new dominant option: [Balancing with spreadsheets and simulation](../lessons/balancing-with-simulation.md)
 - players surrender or quit early: [Feedback across a competitive match](../lessons/systemic-feedback.md)
-
-## Level design
-
-- players miss the door: [Guiding players with shape and light](../lessons/guiding-with-shape-and-light.md)
 
 ## Design problems
 

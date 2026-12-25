@@ -128,6 +128,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - frame rate drops when many enemies dissolve: [Dissolve and burn](../lessons/dissolve-and-burn.md)
 - frame rate drops when many shields are up: [Energy shields](../lessons/energy-shields.md)
+- frame rate drops on mobile when I add refraction: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
 
 ## Environment rendering
 

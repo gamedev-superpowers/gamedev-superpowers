@@ -31,6 +31,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the feet pop or slide on landing: [Landings](../lessons/landing-and-footing.md)
 
+## HUDs and menus
+
+- HUD is cut off on my TV: [HUD design](../lessons/hud-design.md)
+- the tooltip disappears before I can reach it: [Tooltips](../lessons/tooltips.md)
+
 ## Genres
 
 - bullets disappear into the background: [Bullet hell](../lessons/bullet-hell.md)
@@ -114,6 +119,9 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - trail disappears all at once: [Trails and ribbons](../lessons/trails-and-ribbons.md)
 - the beam vanishes from some angles: [Lightning and beams](../lessons/lightning-and-beams.md)
 - particles inside the shield disappear; smoke behind the shield vanishes when i add distortion: [Energy shields](../lessons/energy-shields.md)
+- the object disappears when the camera turns: [Vertex animation textures](../lessons/vertex-animation-textures.md)
+- smoke disappears behind the refraction shader: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
+- the reveal skips and pops after loading: [Screen transitions](../lessons/screen-transitions.md)
 
 ## Environment rendering
 

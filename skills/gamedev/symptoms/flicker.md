@@ -22,6 +22,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the menu is frozen or crawling during slow-mo: [Slow motion](../lessons/slow-motion.md)
 - the rope flickers on corners: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
+## HUDs and menus
+
+- players think the edge flash means they were hit: [Objective markers](../lessons/objective-markers.md)
+- tooltips flash when moving across the inventory: [Tooltips](../lessons/tooltips.md)
+
 ## Composition
 
 - noisy design: [Big, medium, small](../lessons/big-medium-small.md)
@@ -108,6 +113,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the bolt flickers like TV static: [Lightning and beams](../lessons/lightning-and-beams.md)
 - the edges crawl and shimmer: [Dissolve and burn](../lessons/dissolve-and-burn.md)
 - parts of the dome flicker in front of each other when the camera turns: [Energy shields](../lessons/energy-shields.md)
+- one clip flickers into another at the end: [Vertex animation textures](../lessons/vertex-animation-textures.md)
+- heat shimmer is invisible on a phone screen: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
+- scan lines shimmer and make moire at a distance; the flicker hurts to look at: [Holograms and glitches](../lessons/holograms-and-glitches.md)
+- a thin flickering line appears where the UVs wrap: [Scrolling textures](../lessons/scrolling-textures.md)
 
 ## Environment rendering
 

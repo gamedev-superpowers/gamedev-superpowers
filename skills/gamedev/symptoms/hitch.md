@@ -71,6 +71,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - GPU frame time spikes when many skinned characters appear: [Real-time ray tracing](../lessons/ray-tracing.md)
 
+## Effects
+
+- the transition freezes when the game is paused: [Screen transitions](../lessons/screen-transitions.md)
+
 ## Performance
 
 - facing portals freeze the game or show garbage at the deepest level: [Portal rendering](../lessons/portal-rendering.md)

@@ -344,5 +344,335 @@
     "Microfacet BRDF: GGX, Fresnel and energy"
    ]
   ]
+ },
+ {
+  "slug": "flipbooks-and-motion-vectors",
+  "num": "769",
+  "name": "Flipbooks and motion vectors",
+  "title": "Flipbook VFX: motion vectors for smooth explosions",
+  "level": "core",
+  "tagline": "Keep fewer pictures and let each pixel travel between them",
+  "text": "A barrel blows up and the fire rolls over itself like real fire. Then you slow time down and it turns into a slideshow. The explosion was simulated once, offline, and saved as a grid of pictures called a ==flipbook==. The game only plays them back.\n\nThe grid has a hard budget. Every picture shares one texture, so more frames means smaller frames. In a GDC talk on effects, Keith Guerrette and Drew Skillman show 64 frames lasting three seconds on a small sheet: about 21 pictures a second, each one blocky. Half as many frames would be sharper and would stutter.\n\nThe first fix is to ==cross-fade== from each frame into the next. It removes the hard jumps, but a moving puff shows up twice, fading out in one place and in at another.\n\nThe second fix is a ==motion vector== texture: a matching grid that stores which way each pixel is heading. The shader pushes the current frame forward along those arrows, pulls the next frame back and blends the two, so the puff travels. Klemen Lozar describes the method, which they credit to Guerrilla Games on Killzone 2.\n\nYou pay with a second texture, more texture reads per pixel and a baking step. The vector texture can be much smaller than the pictures. Lozar warns that theirs must stay uncompressed, or the image fills with artifacts. The result is still a flat card filmed from one side. Wind will not bend it, and a player who walks around it sees it turn with them.",
+  "sections": [
+   [
+    "When to use it",
+    "For fire, smoke and blasts that last long enough, or come close enough, to show their frame rate, and for anything that plays in slow motion. A short hit spark does not need motion vectors: a few hand-timed frames with hard jumps can hit harder. If the effect has to react to wind, to the player or to a new camera angle every time, use particles or a simulation instead."
+   ],
+   [
+    "Implementation example",
+    "```\n# 8 x 8 sheet, 64 frames, uv (0,0) at the top left of the sheet and of each cell\n# rg of the motion texture: movement from this frame to the next\n# age 0.55 s at 10 frames per second -> f = 5.5, so blend frames 5 and 6\nf = min(age * rate, 63)\ni = floor(f)\nt = f - i\nj = min(i + 1, 63)                        # hold the last picture\n\ncell(n) = (vec2(n % 8, floor(n / 8)) + uv) / 8\nuv0 = cell(i)\nuv1 = cell(j)\nm0  = sample(motion, uv0).rg * 2 - 1\nm1  = sample(motion, uv1).rg * 2 - 1\n\nk = max_move_in_pixels / sheet_width      # from the bake\na = sample(color, uv0 - m0 * k * t)       # current frame, pushed forward\nb = sample(color, uv1 + m1 * k * (1 - t)) # next frame, pulled back along its own arrow\nout = mix(a, b, t)\n\n# memory: 2048 x 2048 in BC7 = 4 MB, 512 x 512 two-channel vectors = 0.5 MB\n# without mipmaps. Those 4.5 MB last 2 s at 32 frames a second, 6.4 s at 10\n```"
+   ],
+   [
+    "Common mistakes",
+    "Importing the motion texture as a color image (sRGB), which bends every vector. Flipping one axis, so the pixels run backwards and the image doubles. Guessing the distortion strength when the bake tool knows the largest movement it wrote. Leaving the vectors empty around the shape, so its outline cannot move: spread them a little past the edge. Leaving no empty margin in each cell, so the next frame leaks in at the edge. Playing the sheet at one steady speed: a blast should rush through its first frames and linger on the smoke. Three colored sheets for three colors of fire, where one gray sheet and a color ramp would do."
+   ],
+   [
+    "Practice",
+    "Bake a short smoke puff to an 8 by 8 sheet with its motion vectors, or find a pack that ships both. Play it over four seconds three ways: hard frame changes, cross-fade, motion vectors. Watch one dark lump of smoke in each and write down what it does."
+   ]
+  ],
+  "related": [
+   [
+    "explosions-fire-and-smoke",
+    "Explosions, fire and smoke"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "texture-atlas",
+    "Texture atlas"
+   ],
+   [
+    "overdraw",
+    "Overdraw"
+   ],
+   [
+    "flow-maps",
+    "Flow maps"
+   ],
+   [
+    "texture-filtering",
+    "Texture filtering"
+   ],
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ]
+  ]
+ },
+ {
+  "slug": "vertex-animation-textures",
+  "num": "770",
+  "name": "Vertex animation textures",
+  "title": "Vertex animation textures (VAT) explained",
+  "level": "deep",
+  "tagline": "Bake the motion into a picture and let the vertex shader replay it",
+  "text": "A stone tower breaks into hundreds of pieces, they tumble and settle, and the frame rate does not move. No physics ran. Every bounce was simulated long before and saved into a texture.\n\nThe idea of a ==vertex animation texture== is a spreadsheet. Each column is one vertex of the mesh and each row is one frame of the motion. The color of a cell holds that vertex's position. The ==vertex shader==, the small program that places each vertex on screen, looks up its own column and the row for the current time. To the CPU the mesh is standing still.\n\nThat is why it suits crowds too. Stoyan Dimitrov of Space Ape Games measured a Galaxy S8 dropping under 30 frames per second past 441 animated robots. Each one cost a draw call, an animator update and 43 joints. With the walk, run and shoot clips baked into a texture, their post reports 4,900 in a single draw call.\n\nSoft things such as cloth keep the same vertices in every frame. Debris can store one position and rotation per chunk, which is far smaller. Liquid that keeps changing shape needs a pile of spare triangles that the shader moves into place and collapses when unused.\n\nThe price is that the motion is finished. It cannot bump into the player, land on a new slope or react to anything the bake did not see. The textures also need care. Ordinary image compression damages them, and with only 8 bits per channel a slow movement can visibly ==jitter== when the camera comes close.",
+  "sections": [
+   [
+    "When to use it",
+    "For motion that is expensive to compute and the same each time: collapses, cloth flags, splashes, goo, creatures made of simulation, and large crowds of simple characters. For a few characters up close that blend many animations or plant their feet, keep skeletal animation. For a large crowd with many long clips, storing bone transforms in the texture and skinning on the GPU takes far less memory than storing every vertex. For pieces the player can push, use real physics bodies, or swap to them when the bake ends."
+   ],
+   [
+    "Implementation example",
+    "```\n# bake: column = vertex, row = frame, value = offset from the rest pose, scaled to 0..1\ntex[v, f] = (position[f][v] - rest[v] - lo) / (hi - lo)\n\n# vertex shader, 30 frames per second baked, point filtering, no mipmaps\nf  = clamp(age * 30, 0, frames - 1)        # age 1.25 s -> 37.5\na  = floor(f)                              # 37\nb  = min(a + 1, frames - 1)                # 38\nu  = (vertex_id + 0.5) / vertex_count      # middle of this vertex's column\n                                           # (or store u in a spare UV set)\npa = textureLod(positions, vec2(u, (a + 0.5) / frames), 0).rgb\npb = textureLod(positions, vec2(u, (b + 0.5) / frames), 0).rgb\nposition = rest + mix(pa, pb, f - a) * (hi - lo) + lo\nnormal   = normalize(mix(na, nb, f - a) * 2 - 1)   # na, nb: same lookup, normal texture\n\n# positions: 1,000 vertices x 30 frames x 8 bytes (RGBA, 16-bit float)\n# = 240 KB per second, and normals come on top\n```"
+   ],
+   [
+    "Common mistakes",
+    "Importing the textures as color images, with sRGB or block compression on. Sampling on the edge between two texels, so a vertex borrows its neighbor's position. Trusting the vertex index after an importer has split or reordered the vertices. Reading the rows from the wrong end, so the clip runs backwards. Letting bilinear filtering blend the last frame of one clip into the first of the next: repeat the end frame as padding, or blend rows yourself. Keeping the rest pose bounding box, so the object vanishes while part of it is still on screen. Updating positions and forgetting normals, which leaves lighting frozen in the first pose. Changing playback speed by multiplying the global clock, which makes the animation jump; advance a per-object time instead."
+   ],
+   [
+    "Practice",
+    "Bake a 16 by 16 grid waving for two seconds into a small texture by hand or by script. Play it, then switch the texture to 8 bits and widen the bounds to 20 meters. Watch the slow parts."
+   ]
+  ],
+  "related": [
+   [
+    "flipbooks-and-motion-vectors",
+    "Flipbooks and motion vectors"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "draw-calls",
+    "Draw calls"
+   ],
+   [
+    "animation-compression",
+    "Animation compression"
+   ],
+   [
+    "texture-filtering",
+    "Texture filtering"
+   ],
+   [
+    "rvo-crowd-avoidance",
+    "Reciprocal collision avoidance (RVO/ORCA)"
+   ]
+  ]
+ },
+ {
+  "slug": "distortion-and-heat-haze",
+  "num": "772",
+  "name": "Distortion and heat haze",
+  "title": "Heat haze and distortion shaders for games",
+  "level": "core",
+  "tagline": "Draw no color at all and bend what is already on the screen",
+  "text": "The air over a furnace wobbles, and you believe it is hot before anything touches you. A blast goes off and a ring of bent scenery races outward. Neither effect adds any color. The shader takes the picture that is already there and reads it a few pixels to the side.\n\nThat is ==screen distortion==. A small noise texture or a ring shape decides which way each pixel looks and how far. Scroll the noise upward and you have haze. Grow the ring over a few frames and you have a ==shockwave==.\n\nThe trap is that the picture is flat. A hero standing in front of the furnace is in it too, so their sleeve gets smeared into the haze behind them. In GPU Gems 2, Tiago Sousa of Crytek shows this leak and stops it with a mask: a bent lookup is used only if it lands on the glass. Your interface must not bend at all, so it is drawn afterwards.\n\nAdrian Courrèges took apart a frame of DOOM (2016) and found the hot spots drawn first into a small ==distortion map==, tested against depth. It holds no picture, only how far to move each pixel and how much to blur it. One later pass does the moving. Overlapping effects can then share one read of the screen.\n\nThe cost is that screen read. To sample the picture, the game needs a copy of it. Phone graphics chips draw in small tiles, and stopping halfway to write the whole picture out and read it back takes real time, even when the wobble covers a handful of pixels.",
+  "sections": [
+   [
+    "When to use it",
+    "For heat over fire, engines and desert roads, for shockwaves, for the edge of a portal or a cloaked enemy, and to give a clear effect some body. On a low-end phone, a ring of pale sprites or a scale punch on the camera often says the same thing without the copy. Skip it where players must aim or read through the area."
+   ],
+   [
+    "Implementation example",
+    "```\n# run after the solid scene, before the interface. screen = copy of that scene\nm   = soft_mask(uv) * age_fade              # reaches 0 at the card's border\nn   = sample(noise, uv * 3 + vec2(0, -frac(time * 0.4))).rg * 2 - 1   # rises if v is up\npx  = strength_px * screen_height / 1080    # start: 3 haze, 16 shockwave\noff = n * m * px / screen_size\nsuv = screen_uv + off\nif scene_distance(suv) < my_distance:       # nearer the camera than I am\n    suv = screen_uv                         # so leave it alone\nout = sample(screen, suv)                   # replaces the pixel, no glow added\n\n# at 1080p, n.x = 0.5, m = 1, 16 px: x moves 8 px to the side\n# shockwave: ring radius grows for 12 frames at 60 fps while strength falls to 0\n```"
+   ],
+   [
+    "Common mistakes",
+    "Bending things in front of the effect. A square border where the card ends, because the mask does not fade to zero. Smoke, glass and particles vanishing behind the haze, since the screen copy was taken before the see-through pass. Bending text, health bars or crosshairs. Strength set on a large monitor and never checked at phone size. A low-resolution copy that turns the whole area soft even where the offset is zero. Ten haze cards, each reading the screen again."
+   ],
+   [
+    "Practice",
+    "Put a checkerboard and a standing character behind your haze. Raise the strength until the grid is clearly bent, then walk the character in front of it and fix whatever follows them."
+   ]
+  ],
+  "related": [
+   [
+    "lens-effects",
+    "Lens effects: chromatic aberration, vignette and grain"
+   ],
+   [
+    "flow-maps",
+    "Flow maps"
+   ],
+   [
+    "overdraw",
+    "Overdraw"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "water-shading",
+    "Water shading: depth, refraction, foam and caustics"
+   ],
+   [
+    "vertex-animation-textures",
+    "Vertex animation textures"
+   ]
+  ]
+ },
+ {
+  "slug": "holograms-and-glitches",
+  "num": "773",
+  "name": "Holograms and glitches",
+  "title": "Hologram shader: scan lines, flicker and glitch",
+  "level": "core",
+  "tagline": "Break a picture on purpose, the way a weak signal would",
+  "text": "An officer stands on the briefing table, blue and see-through. Something hits the ship, and for a moment their shoulders slide sideways. Nobody has to tell you this is a transmission, or that it is in trouble.\n\nThe calm hologram is a few cheap layers. It adds its light to whatever is behind it, so the wall shows through. A ==rim==, brightness that grows where the surface turns away from you, gives the shape back. Thin ==scan lines== crawl up the body, and a slight ==flicker== keeps it from looking like glass.\n\nThe ==glitch== is what goes wrong with a picture in transit. Rows slide sideways. Square blocks show the wrong piece. Red, green and blue drift apart. Keijiro Takahashi's open-source KinoGlitch treats these as two families: analog faults that move lines and color, and digital damage that breaks blocks.\n\nCreative Assembly went to the source for Alien: Isolation. The team put menus and loading screens on VHS tape, played them on old tube televisions, crushed the cables, held magnets near the screen and recorded the mess. Dino Ignacio of Visceral Games, talking about Dead Space, warns that an interface meant to look broken can easily look badly made instead.\n\nThe cost is reading. See-through layers pile up, a busy face loses its expression, and a bright background swallows added light. Flicker and stripes are also two things that can set off a seizure. Keep brightness nearly steady, keep strong lines small on screen, and let the glitch move pixels, never flash them.",
+  "sections": [
+   [
+    "When to use it",
+    "For anything that is an image of a thing: a recorded message, a remote speaker, a building preview, a cloaked or hacked enemy, a camera feed. A burst of glitch also says that a machine took damage. Skip it where the player must read a face or a number quickly, or keep those parts clean. A shield that has to show where it was hit is a different effect: see energy shields."
+   ],
+   [
+    "Implementation example",
+    "```\n# additive, unlit, no depth write. h = height on the model in meters\nrim     = (1 - saturate(dot(normal, to_camera))) ^ 3\nwave    = 0.5 + 0.5 * cos(2 * pi * (h * 40 - time * 2))   # 40 lines per meter\nper_px  = fwidth(h * 40)                     # lines inside one screen pixel\nlines   = mix(wave, 0.5, saturate(per_px * 4 - 1))   # flat before it shimmers\nshade   = 1 - depth * (1 - lines)            # depth 0.1, 0.25 if small on screen\nflicker = 1 + 0.03 * smooth_noise(time * 8)  # noise from -1 to 1: 6 percent in all\ncolor   = tint * (0.35 + rim) * shade * flicker\n\n# glitch, in the vertex shader of every pass: 8 frames at 60 fps, 1 s apart or more\nr     = random(floor(h * 12), burst_id * 2 + floor(burst_age * 15))\n                                                  # 8 cm bands, two patterns per burst\nshift = r < 0.2 ? (r - 0.1) * 0.4 : 0             # 1 band in 5, up to 4 cm\nposition += camera_right * shift * burst          # burst is 1 during the glitch\n```"
+   ],
+   [
+    "Common mistakes",
+    "The far arm and the inside of the mouth showing through the face: draw depth first, with no color, then the light. Additive light in front of snow or sky, where there is nothing left to brighten. Lines thinner than a few pixels, which crawl and shimmer. Lines fixed to the world, so a walking figure slides through them when you meant them to travel with it. Glitching all the time, until it reads as a texture or as a real bug. Using a brightness blink as the glitch. Shifting a coarse mesh by bands and getting a smooth bend where you wanted a break."
+   ],
+   [
+    "Practice",
+    "Take one character and add the four calm layers one at a time, taking a screenshot after each. Then make a glitch with shifted rows only, at full brightness, and see how little of it you need before it reads."
+   ]
+  ],
+  "related": [
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ],
+   [
+    "distortion-and-heat-haze",
+    "Distortion and heat haze"
+   ],
+   [
+    "energy-shields",
+    "Energy shields"
+   ],
+   [
+    "crt-blending",
+    "CRT blending and composite video"
+   ],
+   [
+    "lens-effects",
+    "Lens effects: chromatic aberration, vignette and grain"
+   ],
+   [
+    "overdraw",
+    "Overdraw"
+   ]
+  ]
+ },
+ {
+  "slug": "scrolling-textures",
+  "num": "774",
+  "name": "Scrolling textures",
+  "title": "UV scrolling: lava, conveyor belts and force fields",
+  "level": "intro",
+  "tagline": "Slide the picture across the surface and a still object starts to move",
+  "text": "Crates ride a conveyor belt across a factory floor. Look closely at the belt and you find that it never moves an inch. Only the picture painted on it slides along.\n\nEvery corner of a 3D model carries two numbers that say which point of the picture goes there. Add a little to them on every frame and the picture travels. This is ==UV scrolling==, about the cheapest animation there is: no bones, no extra frames. Veer Sharma's GDC talk on effect shaders points to the lava falls in Spyro as a repeating texture on the move.\n\nOne picture on its own looks like a carpet being pulled. Add a ==second layer== at another size and speed, and combine the two. The shapes now change as they cross, which the eye takes for churning lava, smoke or a force field. Nick Seavert, rebuilding a method from Julian Love's talk on Diablo III, found that the trick works when the two speeds are fairly close. Very different speeds give away that there are two pictures sliding past each other.\n\nThe picture has to ==tile==: what leaves on the right must match what enters on the left. And the crates need their own push. The developers at Island Delta feed the belt's picture, its gears and its physics from one speed, so they cannot drift apart.\n\nWhat you give up is shape. The surface stays as flat as it was, its outline never ripples, and nothing on it reacts to a boot. For that you need moving geometry, or a simulation.",
+  "sections": [
+   [
+    "When to use it",
+    "For anything that flows in one steady direction on a surface that keeps its shape: lava, waterfalls, conveyors, force fields, energy in a pipe, drifting clouds, warning signs. Water that has to curve around rocks needs a flow map. An explosion that changes shape needs a flipbook. Waves that change the outline need the vertices to move. In pixel art a slow scroll moves in whole-texel steps that can look uneven: see sub-pixel animation."
+   ],
+   [
+    "Implementation example",
+    "```\n# once per frame, on the CPU. Speeds are in repeats of the picture per second\noffset_a = frac(offset_a + 0.05 * dt)\noffset_b = frac(offset_b + 0.14 * dt)   # 0.07 of the surface, as it tiles twice\n\n# in the shader, with the texture set to repeat\na = sample(noise, uv     + vec2(offset_a, 0)).r\nb = sample(noise, uv * 2 + vec2(offset_b, 0)).r   # whole number: no seam on a pipe\nglow = ramp(saturate(a * b * 2))                  # a color ramp turns gray to lava\n\n# conveyor: one speed for the picture and for the crates. u grows along the belt\nbelt_offset = frac(belt_offset - belt_speed * dt / meters_per_repeat)\nvelocity_of_crates = belt_speed\nslats = sample(belt, uv + vec2(belt_offset, 0))\n# 1.5 m/s on a picture 2 m long = 0.75 repeats a second, 1/80 per frame at 60 fps\n```"
+   ],
+   [
+    "Common mistakes",
+    "Multiplying the game's clock by a speed inside the shader: after a long session the number is large, small steps get lost and the motion stutters, first on phones. Keep a wrapped offset instead. Changing that speed with the multiply in place, which makes the picture jump. Cutting the coordinate back to 0 to 1 for each pixel, which draws a thin line where it wraps. A picture whose edges do not match. Scrolling inside an atlas, so the neighboring pictures slide into view. Hazard stripes with strong contrast racing across a big part of the screen, which can harm players with photosensitivity."
+   ],
+   [
+    "Practice",
+    "Put one noise texture on a flat square and scroll it. Add the second layer and try three pairs of speeds: equal, close and very different. Write down which one stops looking like two pictures."
+   ]
+  ],
+  "related": [
+   [
+    "flow-maps",
+    "Flow maps"
+   ],
+   [
+    "flipbooks-and-motion-vectors",
+    "Flipbooks and motion vectors"
+   ],
+   [
+    "texture-atlas",
+    "Texture atlas"
+   ],
+   [
+    "texture-filtering",
+    "Texture filtering"
+   ],
+   [
+    "parallax-layers",
+    "Parallax layers"
+   ],
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ],
+   [
+    "subpixel-animation",
+    "Sub-pixel animation"
+   ],
+   [
+    "conveyor-belts",
+    "Conveyor belts"
+   ]
+  ]
+ },
+ {
+  "slug": "screen-transitions",
+  "num": "778",
+  "name": "Screen transitions",
+  "title": "Screen transitions: wipes, irises and dissolves",
+  "level": "core",
+  "tagline": "Cover the screen, change the world behind it, and uncover",
+  "text": "You step into the tall grass in Pokémon, the music jumps, and black shapes sweep over the screen. When they clear you are in a battle. The shapes bought the game a moment to change everything behind them.\n\nA transition is a layer on top of everything with one number, progress, that runs from 0 to 1. Guilherme Simões, rebuilding Pokémon's battle transitions, shows the tidy way to drive it: paint the order into a gray picture, a ==mask==. A pixel turns black once progress passes its shade. The same shader then gives a wipe, an ==iris== (a circle closing on the hero), a swirl or a speckled dissolve. Only the picture changes.\n\nIt plays in three beats: ==cover, swap, reveal==. The world changes only while nothing shows. If the next place is not ready, the screen stays covered.\n\nSome games build the cover into the world. Zoid Kirsch, a programmer on Metroid Prime, explained that the fading force field on its doors and the pace at which they open helped hide a room that was still loading. Dead Space's doors were gates of the same kind. Grand Theft Auto V covers a jump between characters by pulling the camera far out and diving back in.\n\nDrawing it is one flat layer. The real cost is the player's time. Half a second is nothing once and a chore the hundredth time. Keep the frequent ones short, remember any button pressed while the screen is covered, and make sure a load that fails cannot leave someone staring at black for good.",
+  "sections": [
+   [
+    "When to use it",
+    "When the world has to change in a way that would look broken in the open: a new level, a battle, a jump in time, a respawn far away. A wipe or iris points somewhere, so use it when there is something to point at. A plain fade is enough for most menus. Skip the transition where players repeat an action constantly, like a quick retry after death. To remove one object rather than the whole screen, see dissolve and burn."
+   ],
+   [
+    "Implementation example",
+    "```\n# one shader for every shape. low mask values are covered first\n# r: distance from the hero, 0 there and 1 at the farthest corner, measured in pixels\nwipe  = uv.x\niris  = 1 - r\nswirl = 0.6 * (1 - r) + 0.4 * frac(angle / (2*pi) * 4 + r * 2)   # 4 arms\ndissolve = noise(uv * vec2(16, 9))                  # from 0 to 1\n# to dissolve from the old scene to the new, draw a saved copy of the last\n# frame where the black would be: about 8 MB of memory at 1080p\n\nedge  = 0.02                                        # soft border, in gray levels\nalpha = saturate((progress * (1 + edge) - mask) / edge)     # 0 clear, 1 black\n\n# every frame, with time that ignores pause; cap it, loads cause long frames\ndelta = min(unscaled_dt, 1/30) / 0.33               # 20 frames at 60 fps\ncover:  progress += delta; at 1 -> start the load and swap\nhold:   wait until the new place is loaded and has drawn a frame\nreveal: progress -= delta; at 0 -> done\npress during cover or hold: keep it, apply it when reveal starts\n```"
+   ],
+   [
+    "Common mistakes",
+    "Lifting the cover after a fixed time, so a slow machine shows a half-built level. Advancing by the raw frame time, so the long frame after a load finishes the reveal in one step. A transition that stops when the game is paused. An iris drawn in screen coordinates from 0 to 1, which makes an oval. Letting enemies act while the player cannot see. Two transitions fighting when a second one is asked for. Dropping the press made just before control returned. Opening a battle with white flashes, which can trigger seizures: let the shape and the sound do the work."
+   ],
+   [
+    "Practice",
+    "Make the shader above with a gradient as the mask. Then paint three more masks in any image editor, without touching the code, and time each at 10, 20 and 60 frames."
+   ]
+  ],
+  "related": [
+   [
+    "dissolve-and-burn",
+    "Dissolve and burn"
+   ],
+   [
+    "async-asset-loading",
+    "Soft references and async loading"
+   ],
+   [
+    "game-state-stack",
+    "Game state stack"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ]
+  ]
  }
 ]

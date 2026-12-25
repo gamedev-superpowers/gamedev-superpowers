@@ -10,6 +10,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the AI seems to know where my hidden units are: [From tabletop to code](../lessons/tabletop-roots-of-video-games.md)
 
+## HUDs and menus
+
+- players walk into walls following the marker: [Objective markers](../lessons/objective-markers.md)
+
 ## Design problems
 
 - one build or unit is used in every match: [Players optimize the fun out](../lessons/optimizing-the-fun-out.md)

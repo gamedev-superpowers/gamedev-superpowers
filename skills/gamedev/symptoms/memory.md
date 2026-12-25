@@ -57,6 +57,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - one huge unique texture does not fit in memory: [Virtual texturing](../lessons/virtual-texturing.md)
 - material textures dominate download size or video memory: [Neural texture compression](../lessons/neural-texture-compression.md)
 
+## Effects
+
+- VFX textures use too much memory: [Flipbooks and motion vectors](../lessons/flipbooks-and-motion-vectors.md)
+
 ## Environment rendering
 
 - voxel cloud memory explodes with resolution: [Voxel clouds: Nubis³](../lessons/nubis-cubed.md)

@@ -20,6 +20,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the gun looks pasted on top of the game: [First-person weapons](../lessons/weapon-viewmodels.md)
 - hands float above or inside the edge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
 
+## HUDs and menus
+
+- the health bar feels flat and lifeless: [Health bars](../lessons/health-bars.md)
+
 ## Genres
 
 - the track is hard to read at high speed: [Arcade racers](../lessons/arcade-racers.md)

@@ -39,6 +39,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the new character feels unfair and we cannot say why: [Frame data as a balance tool](../lessons/frame-data-balance.md)
 - the player hits the ground at the bottom of the swing: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
+## HUDs and menus
+
+- I can't tell how much damage that hit did: [Health bars](../lessons/health-bars.md)
+- damage numbers cover the whole screen; why did my attack do less damage; the hit marker sound is annoying; critical hits don't feel any different; damage numbers drop the frame rate: [Damage numbers and hit markers](../lessons/damage-numbers-and-hit-markers.md)
+- players think the edge flash means they were hit: [Objective markers](../lessons/objective-markers.md)
+
 ## Systems design
 
 - rubber banding feels unfair: [Positive and negative feedback loops](../lessons/feedback-loops.md)
@@ -127,6 +133,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the attack has no punch even with lots of particles; weak and strong attacks look the same: [Anatomy of an effect](../lessons/anatomy-of-an-effect.md)
 - hits have no impact; cannot tell whether the attack connected; every hit looks the same; cannot tell a block from a hit; hit effects cover the enemy and I miss the next attack; the hit effect appears inside the enemy: [Hit sparks and impact frames](../lessons/hit-sparks-and-impact-frames.md)
 - a second hit erases the first ripple: [Energy shields](../lessons/energy-shields.md)
+- the player takes damage while the screen is black: [Screen transitions](../lessons/screen-transitions.md)
 
 ## Multiplayer
 
