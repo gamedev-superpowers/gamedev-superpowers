@@ -26,6 +26,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players think the edge flash means they were hit: [Objective markers](../lessons/objective-markers.md)
 - tooltips flash when moving across the inventory: [Tooltips](../lessons/tooltips.md)
+- loading screen flashes for a split second: [Loading screens](../lessons/loading-screens.md)
 
 ## Composition
 

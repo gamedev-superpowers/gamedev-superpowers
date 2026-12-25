@@ -1,0 +1,159 @@
+{
+ "title": "How Braid rewinds by recording everything",
+ "steam": 26800,
+ "tldr": {
+  "problem": "Braid needed ==unlimited rewind== at 60 frames per second, exact enough that nobody could exploit it in a puzzle.",
+  "trick": "Blow ==records the changing world every frame==, then shrinks it with full base frames and field-by-field differences.",
+  "price": "The history takes ==about 40 MB of console memory==, and particle code had to be tuned to rebuild particles every frame.",
+  "steal": "Start with the ==sturdiest design==, which may be storing everything, and compress it until it fits."
+ },
+ "facts": [
+  [
+   "Programmer",
+   "Mostly one",
+   "Blow was also the designer, and got a little help at the very end.",
+   "talk"
+  ],
+  [
+   "Frame rate",
+   "60 per second",
+   "A higher rate meant more history to store for every second of play.",
+   "talk"
+  ],
+  [
+   "Rewind memory",
+   "About 40 MB",
+   "Set aside on the Xbox 360 for the history.",
+   "talk"
+  ],
+  [
+   "History",
+   "30 to 60 minutes",
+   "What that memory held on most levels.",
+   "talk"
+  ],
+  [
+   "Development",
+   "About three years",
+   "Calendar time Blow reported in an interview.",
+   "interview"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Rewind with no meter",
+   "text": [
+    "Blow wanted to see what a game becomes when rewind ==is not a resource==. It is unlimited, and death stops being the usual gate. [[talk]]",
+    "That raised a puzzle problem. If rewinding did not put you back exactly, a player might repeat it to gain a few centimeters or keep momentum they should not have. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "00:45"
+   ]
+  },
+  {
+   "title": "Why not record the buttons",
+   "text": [
+    "Recording input and playing it back works only if the game is ==fully deterministic==. Blow had used it for bug hunting and disliked it, since recordings break between revisions and constrain other code. [[talk]]",
+    "Running the simulation backward was complex and gave no way to jump to a distant frame. [[talk]]"
+   ],
+   "lesson": "replay-systems"
+  },
+  {
+   "title": "Record it all, then leave things out",
+   "text": [
+    "Each entity is turned into a stream of bytes, the same job the editor needs to save a level. Sixty of those a second fill memory fast. Entities that never change, such as ==collision shapes and scenery==, are stored once. [[talk]]",
+    "Particles are not stored either. A function rebuilds them each frame from a random seed and fixed settings, which was slower and needed a tuned inner loop on consoles. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:00"
+   ]
+  },
+  {
+   "title": "Base frames and differences",
+   "text": [
+    "A base frame every two seconds holds every changing entity, and the frames between hold only changed fields. Blow stores ==the new value itself==, not the change, so rounding errors cannot add up. [[talk]]",
+    "Base frames still took about half the memory. He compared each one with a freshly constructed object, which leaves out every property still at its default. [[talk]]"
+   ],
+   "number": [
+    "120",
+    "frames between base frames"
+   ],
+   "lesson": "snapshot-delta-compression"
+  },
+  {
+   "title": "Forget a whole chunk at once",
+   "text": [
+    "When memory fills, old history has to go without leaving ==holes in memory==. Blow gives each 24-second bucket of frames its own heap, and destroys the whole heap. [[talk]]",
+    "Inside it, a simple pool hands out space by moving a pointer. Nothing is freed one piece at a time, so the slow general allocator is rarely called. [[talk]]"
+   ],
+   "number": [
+    "1,440",
+    "frames in each heap"
+   ],
+   "lesson": "memory-arenas-and-pools"
+  },
+  {
+   "title": "Sounds and slow time",
+   "text": [
+    "A sound is ==an invisible entity== in the world, and an audio layer starts and stops streams to match. Each sound is timed by the game clock, not the audio hardware. [[talk]]",
+    "One world has a ring that slows time around it, so a seed cannot rebuild its particles. Their positions are saved on base frames, with the ring's path in between, run-length encoded. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "21:31"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Ruled out: recording only some frames and interpolating the rest. The rebuilt frame would rarely match the real one.",
+   "source": "talk"
+  },
+  {
+   "text": "Ruled out: storing each base frame as differences from an earlier one, in a tree. Reading one would have meant climbing through others.",
+   "source": "talk"
+  },
+  {
+   "text": "Left out: a general compressor on top. It was not needed, and Blow was worried about speed.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Save full snapshots at fixed intervals, so seeking to any time costs about the same.",
+  "Separate what never changes, and what can be rebuilt from a seed, before compressing anything.",
+  "Free history in large blocks that share one lifetime."
+ ],
+ "avoid": [
+  "Depending on input replay unless the whole game can stay deterministic for as long as the recording lives.",
+  "Timing game objects by the audio clock, which does not match a rewound game."
+ ],
+ "quotes": [
+  {
+   "text": "just record all the world state every frame always don't drop any frames just record everything and then figure out a way to compress it",
+   "by": "Jonathan Blow",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "The Implementation of Rewind in Braid",
+   "by": "Jonathan Blow",
+   "year": 2010,
+   "url": "https://www.youtube.com/watch?v=8dinUbg2h70",
+   "why": "The whole system from the person who wrote it, with slides of the data layout.",
+   "first": true
+  },
+  {
+   "id": "interview",
+   "kind": "interview",
+   "title": "Jonathan Blow: The Path to Braid",
+   "by": "Gamasutra",
+   "url": "https://gamedeveloper.com/design/jonathan-blow-the-path-to-i-braid-i-",
+   "why": "How long the game took and how the rewind shaped its design."
+  }
+ ]
+}

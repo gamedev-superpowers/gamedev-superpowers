@@ -56,6 +56,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - gunfire sounds robotic: [Sound variation and footstep systems](../lessons/sound-variation.md)
 - the hits sound weak or cheap: [Making sound effects](../lessons/making-sound-effects.md)
 
+## Math you can see
+
+- I cannot tune stiffness and damping to get the feel I want; tail looks stiff and glued to the character; object jitters around the target at high stiffness: [Damped springs](../lessons/damped-springs.md)
+
 ## Physics engines
 
 - the simulation explodes when i make a spring stiffer: [Numerical integration](../lessons/integrators.md)

@@ -10,6 +10,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - writers cannot add dialogue without a programmer: [How one game's code became an engine](../lessons/first-game-engines.md)
 
+## HUDs and menus
+
+- UI code is tangled with gameplay code: [UI architecture](../lessons/ui-architecture.md)
+
 ## Creative craft & ideation
 
 - Every interaction requires bespoke level scripting: [Systemic toys & emergence](../lessons/emergent-play-systems.md)

@@ -36,6 +36,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Architecture
 
+- null reference after the target dies: [Stable handles](../lessons/stable-handles.md)
 - a value tweaked in Play Mode is still changed after stopping (Unity); saves break when an item is renamed: [Data-driven design](../lessons/data-driven-design.md)
 - null reference errors from callbacks on objects that were already destroyed; a sound or achievement fires twice, or not at all, depending on load order: [Event bus and observer](../lessons/event-bus.md)
 - undo leaves objects slightly off from where they started: [Command pattern](../lessons/command-pattern.md)

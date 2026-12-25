@@ -124,6 +124,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the guard reacts instantly and feels unfair: [Sense, think, act](../lessons/sense-think-act.md)
 - stealth feels unfair or random: [Perception and stealth](../lessons/perception-and-stealth.md)
 
+## Architecture
+
+- client applies damage to the wrong entity: [Stable handles](../lessons/stable-handles.md)
+- boss gets stuck between attack phases: [Coroutines and timelines](../lessons/coroutines-and-timelines.md)
+
 ## Tools & pipeline
 
 - i cannot tell why the attack did not hit; networked objects look right but hits do not register: [Debug drawing and in-game tools](../lessons/debug-visualization.md)

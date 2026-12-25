@@ -40,6 +40,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players never look at the ammo counter: [HUD design](../lessons/hud-design.md)
 - players never read the item descriptions: [Tooltips](../lessons/tooltips.md)
+- players complain about waiting for the menu: [Menu motion](../lessons/menu-motion.md)
+- players quit during the first load: [Loading screens](../lessons/loading-screens.md)
 
 ## Creative craft & ideation
 
@@ -101,6 +103,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Math you can see
 
 - progress bar never quite reaches the end: [Lerp and remap](../lessons/lerp-and-remap.md)
+- the turret gets close to the target but never quite reaches it: [Smooth damping](../lessons/smooth-damping.md)
 
 ## AI & navigation
 

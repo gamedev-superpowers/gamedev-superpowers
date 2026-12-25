@@ -172,5 +172,121 @@
     "why": "Near the corner both distances are almost equal, so tiny movements swap the winner. A margin steadies it. Squared distances rank the same, and list order can pick the far wall."
    }
   ]
+ },
+ "smooth-damping": {
+  "question": "Your follow camera uses lerp(cam, hero, 0.1) each frame and feels right at 60 fps. What keeps that feel on any screen?",
+  "answers": [
+   "Keep 0.9 to the power of 60 times dt of the gap each frame",
+   "Multiply the share by dt, so each frame moves 0.1 times dt",
+   "Lower the share to 0.043, which matches a 144 Hz screen"
+  ],
+  "why": "The first leaves the same share of the gap after any stretch of time. A share of 0.1 times dt is tiny, about 0.0007 per frame at 144 fps, so the camera crawls. A new constant only moves the problem to the next screen.",
+  "practice": [
+   {
+    "question": "You set SmoothDamp's smoothTime to 0.5 so a gate would be shut in half a second, but it is visibly open then. What fits the goal?",
+    "answers": [
+     "Use a timed curve from open to shut over 0.5 seconds",
+     "Raise maxSpeed so the gate can cover the gap sooner",
+     "Set smoothTime to 0.25, half of the time you want"
+    ],
+    "why": "A move with a known end and duration is a job for easing, which arrives exactly on time. Smooth time is not an arrival time: at 0.25 about 9% of the gap is still open after half a second. maxSpeed only limits the chase."
+   },
+   {
+    "question": "A camera smoothed with a half-life of 0.2 s lets a fast car drive off the screen. What would you change first?",
+    "answers": [
+     "Shorten the half-life, or aim the camera ahead of the car",
+     "Switch to a critically damped spring for a gentler start",
+     "Make the half-life grow with speed, to give fast cars room"
+    ],
+    "why": "The lag grows with speed times half-life, so shrink it or cancel it by looking ahead. A spring also trails a moving target, and its gentle start makes it later off the line. A longer half-life leaves the car even farther ahead."
+   }
+  ]
+ },
+ "damped-springs": {
+  "question": "A score counter should jump bigger each time you collect a coin, even while the last jump is still going. What would you do on each coin?",
+  "answers": [
+   "Add to the scale spring's velocity and leave the rest alone",
+   "Set the scale straight to 1.5 and set the velocity to zero",
+   "Restart a fixed curve that grows the number and shrinks it"
+  ],
+  "why": "Added velocity builds on whatever the number is doing, so quick coins pile up smoothly. Setting the scale teleports it and throws away its motion. A restarted curve jumps back to its start whenever a coin arrives mid-way.",
+  "practice": [
+   {
+    "question": "Your spring-driven health bar swings past its new value, so for a moment the player reads a wrong number. What would you change?",
+    "answers": [
+     "Raise the damping ratio to 1 and keep the frequency",
+     "Raise the frequency so that the swing is over sooner",
+     "Lower the frequency so the bar moves more gently"
+    ],
+    "why": "The amount of overshoot comes from the damping ratio. A higher or lower frequency only makes the same size of swing happen faster or slower."
+   },
+   {
+    "question": "A stiff antenna spring works on your machine but flies off when a level load stalls one frame. What fixes it at the root?",
+    "answers": [
+     "Step the spring in small slices, or use an exact solution",
+     "Lower the stiffness until the longest stall is survived",
+     "Multiply the velocity by 0.5 on each frame that runs long"
+    ],
+    "why": "The blow-up comes from one step being too long for the stiffness. Softening the spring changes how it looks all the time, and halving velocity is a patch that a longer stall defeats."
+   }
+  ]
+ },
+ "transform-hierarchies": {
+  "question": "Your knight picks up a lantern, and on that frame it jumps far from the hand. The lantern was made a child of the hand. What is missing?",
+  "answers": [
+   "Turning its world position into a position measured from the hand",
+   "Updating the hand's world position before the lantern is drawn",
+   "Setting the lantern's scale to the same scale as the knight's hand"
+  ],
+  "why": "Its map coordinates are being read as distances from the hand. A stale hand position would put it off by one frame of movement, not far away, and matching scale changes its size rather than fixing where it is measured from.",
+  "practice": [
+   {
+    "question": "A squash effect stretches your hero wide on landing, and the sword in their hand bends into a slanted shape. What is the cleanest fix?",
+    "answers": [
+     "Put the stretch on a child that holds only the body mesh",
+     "Give the sword the opposite scale while the effect is running",
+     "Read the sword's lossyScale each frame and write it back"
+    ],
+    "why": "A rotated child of an unevenly scaled parent gets sheared, and no scale of its own can undo that at every angle. Keeping the sword outside the stretched branch removes the cause."
+   },
+   {
+    "question": "Each enemy is a deep tree of empty objects under its spawner, and moving them costs a lot of frame time. What would you try first?",
+    "answers": [
+     "Spawn them at the root and keep only what must move under them",
+     "Move each child from script instead of letting the parent do it",
+     "Update the enemies every other frame and leave the trees alone"
+    ],
+    "why": "Every move is passed to all descendants, so fewer descendants means less work. Moving children by hand adds writes, and halving the update rate makes motion stutter while the waste stays."
+   }
+  ]
+ },
+ "floating-point-errors": {
+  "question": "A lift moves up by a small amount each frame and should stop at height 3. It sails past and keeps going. What is the sound fix?",
+  "answers": [
+   "Stop when the height is 3 or more, and set it to exactly 3",
+   "Round the height to two decimals before testing for equality",
+   "Change the height to a double so that equality can succeed"
+  ],
+  "why": "A crossing test works whatever the last digits or step size are. Rounding can still be skipped by a large step, and a double has the same kind of rounding with more digits.",
+  "practice": [
+   {
+    "question": "Your idle game's server stores elapsed seconds in a float, and after days the cooldowns become coarse. What do you change?",
+    "answers": [
+     "Keep the time as whole ticks and send out the differences",
+     "Reset the server's clock to zero whenever a cooldown begins",
+     "Use a wider tolerance in every cooldown's time check"
+    ],
+    "why": "Whole ticks stay exact for as long as the integer lasts. Restarting a shared clock breaks other running timers, and a wider tolerance hides coarse time without restoring it."
+   },
+   {
+    "question": "A tolerance of 0.0000001 finds matching positions near the spawn point but never far across the map. Why?",
+    "answers": [
+     "Far from zero, neighboring floats are farther apart than that",
+     "The physics engine rounds distant positions to whole meters",
+     "Distant objects are updated less often, so their values lag"
+    ],
+    "why": "At large values the smallest possible step is bigger than the tolerance, so only identical numbers pass. Engines do not round to meters for this, and update rate changes values rather than the spacing."
+   }
+  ]
  }
 }

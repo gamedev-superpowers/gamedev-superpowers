@@ -34,6 +34,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## HUDs and menus
 
 - the interface feels dead and unresponsive: [Interface sounds](../lessons/interface-sounds.md)
+- menus feel slow and sluggish: [Menu motion](../lessons/menu-motion.md)
+- inventory with hundreds of items lags: [UI architecture](../lessons/ui-architecture.md)
 
 ## Genres
 
@@ -52,6 +54,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the camera lags one frame behind the player; my input arrives a frame late: [What happens in a frame?](../lessons/anatomy-of-a-frame.md)
 - the mouse feels laggy with VSync on; controls feel delayed on some computers; Aim lags behind the mouse when the GPU queue fills: [From click to photon](../lessons/input-latency.md)
+
+## Math you can see
+
+- camera gets sluggish when the frame rate drops: [Smooth damping](../lessons/smooth-damping.md)
+- sword lags one frame behind the hand: [Transform hierarchies](../lessons/transform-hierarchies.md)
 
 ## Gameplay systems
 
