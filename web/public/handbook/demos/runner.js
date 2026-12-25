@@ -288,7 +288,8 @@
         viewButtons.length = 0;
         viewsEl.replaceChildren();
         viewsEl.hidden = count < 2;
-        viewsEl.dataset.layout = def.tracks ? 'tracks' : views[1] && views[1].y > views[0].y ? 'rows' : 'columns';
+        const across = plan?.bands.length === 1 ? plan.bands[0].across : count;
+        viewsEl.dataset.layout = def.tracks ? 'tracks' : across === 1 || (views[1] && views[1].y > views[0].y) ? 'rows' : across < count ? 'pairs' : 'columns';
         if (count > 1) for (let k = 0; k < count; k++) {
           const button = viewsEl.appendChild(document.createElement('button'));
           button.type = 'button';
@@ -332,12 +333,12 @@
     }
     function draw() {
       window.Demo._mouse = I.mouse;
-      U.captions = []; U.views = []; U.apart = Boolean(plan);
-      words.begin(sc, narrow() ? (width() * (plan?.zoom || 1)) / U.W : 1, H);
+      U.captions = []; U.views = []; U.parts = []; U.apart = Boolean(plan); U.phone = narrow();
+      words.begin(sc, narrow() && !def.asDrawn ? width() / U.W : 1, H, pieces);
       ctx.setTransform(sc, 0, 0, sc, 0, 0);
       try { def.draw(ctx, st.S, P, U.W, H, I); } finally { U.apart = false; words.end(); }
-      if (!narrow() || split === U.views.length || def.tracks) return;
-      split = U.views.length;
+      if (!narrow() || split === U.parts.length) return;
+      split = U.parts.length;
       apart(phone.arrange(unitViews(), H));
       fit();
       draw();
@@ -345,14 +346,13 @@
     function show() {
       if (plan) pieces = phone.compose(page, ctx.canvas, sc, unitViews(), plan, H, width(), Math.min(3, window.devicePixelRatio || 1));
     }
-    const unitViews = () => U.views.map(({ head, x, y, w, h }) => ({ head: { ...head, top: head.top / sc, bottom: head.bottom / sc }, x: x / sc, y: y / sc, w: w / sc, h: h / sc }));
+    const unitViews = () => U.parts.map(({ head, x, y, w, h }) => ({ head: { ...head, top: head.top / sc, bottom: head.bottom / sc }, x: x / sc, y: y / sc, w: w / sc, h: h / sc }));
     // First frame: drawing it asks for the art of this demo. The demo starts when that art is there.
     let ready = false;
     const first = () => {
       try {
-        draw();
-        if (narrow()) draw(); // now every word knows its neighbours
-        show();
+        draw(); show();
+        if (narrow()) { draw(); draw(); show(); } // now every word knows its place and its neighbours
       } catch (err) { console.error(slug, err); }
     };
     // A demo may have measured a picture that was not complete yet, so it starts over.

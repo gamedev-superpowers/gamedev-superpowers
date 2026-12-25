@@ -5,6 +5,7 @@
 
 
   define('visual-hierarchy', {
+    asDrawn: true,
     hint: 'Slide hierarchy from flat to strong. Say what you read first at each stop. At zero you have to read everything to find out what it is about.',
     h: 400, params: [range('g', 'Hierarchy', 0)],
     note: (P) => P.g < 0.25 ? 'Five lines, all equally loud. You must read all of it to learn what it is.' : P.g > 0.75 ? 'Title, then date, then the rest. You could read this from a moving tram.' : 'An order begins to appear.',

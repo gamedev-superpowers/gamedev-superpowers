@@ -145,7 +145,7 @@
           if (b.race) { c.strokeStyle = C.bad; c.lineWidth = 2; c.strokeRect(xa + 1, y + 1, Math.max(1, xb - xa - 2), rowH - 4); c.lineWidth = 1; }
         });
         const legendY = h - 20;
-        [['load', C.blue], ['store', C.teal], ['add', C.violet], ['barrier wait', C.mute], ['atomic', C.accent], ['race', C.bad]].reduce((x, [name, col]) => { c.fillStyle = col; c.fillRect(x, legendY - 7, 8, 8); U.text(c, name, x + 12, legendY, C.mute, 9); return x + 24 + name.length * 6; }, x0);
+        [['load', C.blue], ['store', C.teal], ['add', C.violet], [U.phone ? 'wait' : 'barrier wait', C.mute], ['atomic', C.accent], ['race', C.bad]].reduce((x, [name, col]) => { c.fillStyle = col; c.fillRect(x, legendY - 7, 8, 8); U.text(c, name, x + 12, legendY, C.mute, 9); return x + 24 + name.length * (U.phone ? 10 : 6); }, x0);
         c.fillStyle = C.ink; c.fillRect(X(Math.min(cur, span)), 30, 1, sim.W * rowH + 6);
         c.fillStyle = C.ink + '50'; c.fillRect(X(S.other.end), 30, 1, sim.W * rowH + 6);
       });
@@ -316,8 +316,8 @@
         const ids = S.ids[0].concat(S.ids[1]), cell = Math.min(10, 616 / Math.max(1, ids.length)), iy = 340;
         U.text(c, `instance IDs (${ids.length}; walls have a dark bar)`, 12, iy - 6, C.mute, 10);
         ids.forEach((id, j) => { c.fillStyle = j < n1 ? C.yellow : C.good; c.fillRect(12 + j * cell, iy, Math.max(1, cell - 1), 16); if (id < nW) { c.fillStyle = C.bg; c.fillRect(12 + j * cell, iy + 6, Math.max(1, cell - 1), 4); } });
-        [['phase 1 drawn', C.yellow], ['phase 2 drawn', C.good], ['Hi-Z culled', C.blue], ['frustum culled', C.mute], ['popped: visible but culled', C.bad]]
-          .reduce((x, [name, col]) => { c.fillStyle = col; c.fillRect(x, 376, 8, 8); U.text(c, name, x + 12, 384, C.mute, 9); return x + 26 + name.length * 5.4; }, 12);
+        (U.phone ? [['phase 1', C.yellow], ['phase 2', C.good], ['hidden', C.blue], ['off screen', C.mute], ['popped', C.bad]] : [['phase 1 drawn', C.yellow], ['phase 2 drawn', C.good], ['Hi-Z culled', C.blue], ['frustum culled', C.mute], ['popped: visible but culled', C.bad]])
+          .reduce((x, [name, col]) => { c.fillStyle = col; c.fillRect(x, 376, 8, 8); U.text(c, name, x + 12, 384, C.mute, 9); return x + 26 + name.length * (U.phone ? 9.6 : 5.4); }, 12);
         U.text(c, `this frame: phase 1 rejected ${S.rejected}, phase 2 rescued ${count('p2')}`, 12, 408, C.ink, 10);
       });
     },

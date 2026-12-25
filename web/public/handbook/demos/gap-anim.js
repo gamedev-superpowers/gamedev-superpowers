@@ -14,7 +14,7 @@
   }
   const row = (c, items, x, y) => items.forEach(([label, color]) => {
     c.fillStyle = color; c.fillRect(x, y - 8, 9, 9);
-    U.text(c, label, x + 14, y, C.mute, 11); x += c.measureText(label).width + 30;
+    U.text(c, label, x + 14, y, C.mute, 11); x += c.measureText(label).width * (U.phone ? 1.4 : 1) + 30;
   });
 
   // ---------- phase-functioned neural network ----------

@@ -959,7 +959,7 @@
       const lx = x0 + k * slot;
       box(ctx, lx, y + 71, 9, 9, m.color);
       U.text(ctx, m.name, lx + 14, y + 80, k === S.active ? C.ink : C.mute, 11.5);
-      U.text(ctx, S.at < SORT ? `${Math.round(amount[k] * sorted).toLocaleString('en-US')}` : `from ${sum.toLocaleString('en-US')}`, lx + 54, y + 80, C.mute, 11);
+      if (!U.phone) U.text(ctx, S.at < SORT ? `${Math.round(amount[k] * sorted).toLocaleString('en-US')}` : `from ${sum.toLocaleString('en-US')}`, lx + 54, y + 80, C.mute, 11);
       x += w; sum += amount[k];
     });
   }
