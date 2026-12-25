@@ -241,6 +241,8 @@ export interface CaseStudy {
   studio?: string;
   engine?: string;
   title: string;
+  /** What a search engine shows, when the title of the talk is too long for it. */
+  searchTitle?: string;
   by: string;
   year?: number;
   venue: string;
@@ -290,6 +292,7 @@ export interface Launch {
   /** Empty when the game is not out. */
   released: string;
   title: string;
+  searchTitle?: string;
   strategy: string;
   takeaway: string;
   wishlists: { total: string; when: string; points: WishlistPoint[] };
