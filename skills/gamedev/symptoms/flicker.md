@@ -48,6 +48,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - Shadows on the face flicker or look blotchy: [A 2D look from 3D: Guilty Gear Xrd](../lessons/xrd-2d-look-3d.md)
 
+## Math you can see
+
+- snapping flickers between two edges: [Closest point](../lessons/closest-point.md)
+
 ## Collisions & queries
 
 - my GJK loops forever or flickers when shapes just touch: [GJK and EPA](../lessons/gjk-epa.md)
@@ -97,6 +101,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - toon shadow edges are jagged or noisy on a character's face; toon bands shimmer when the light moves: [Toon and cel shading](../lessons/toon-shading.md)
 - focus pumps or flickers when the camera moves: [Depth of field and bokeh](../lessons/depth-of-field.md)
 - raymarched scene is slow or noisy at the edges: [Raymarching signed distance fields](../lessons/raymarching-sdf.md)
+
+## Effects
+
+- the bolt flickers like TV static: [Lightning and beams](../lessons/lightning-and-beams.md)
+- the edges crawl and shimmer: [Dissolve and burn](../lessons/dissolve-and-burn.md)
+- parts of the dome flicker in front of each other when the camera turns: [Energy shields](../lessons/energy-shields.md)
 
 ## Environment rendering
 

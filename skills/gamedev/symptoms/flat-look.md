@@ -20,6 +20,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the gun looks pasted on top of the game: [First-person weapons](../lessons/weapon-viewmodels.md)
 - hands float above or inside the edge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
 
+## Genres
+
+- the track is hard to read at high speed: [Arcade racers](../lessons/arcade-racers.md)
+
 ## Story & dialogue
 
 - interface feels pasted on top of the world: [Diegetic and non-diegetic cues](../lessons/diegetic-and-non-diegetic.md)
@@ -92,6 +96,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - VR audio feels flat: [HRTF and spatial audio](../lessons/hrtf-spatial-audio.md)
+
+## Math you can see
+
+- back side of my characters is flat black: [Dot product](../lessons/dot-product.md)
 
 ## Collisions & queries
 

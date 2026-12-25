@@ -56,6 +56,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players say the game is unfair or random; players cannot tell why they took damage; players stop planning and attack whatever is nearest: [Showing what will happen next](../lessons/showing-enemy-intent.md)
 
+## Genres
+
+- dodging feels unfair: [Bullet hell](../lessons/bullet-hell.md)
+- I cannot punish a missed attack; it feels like whoever attacks first wins: [Fighting games](../lessons/fighting-games.md)
+
 ## Story & dialogue
 
 - damage effect hides the enemies: [Diegetic and non-diegetic cues](../lessons/diegetic-and-non-diegetic.md)
@@ -73,6 +78,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the hits sound weak or cheap: [Making sound effects](../lessons/making-sound-effects.md)
 - hit sounds come after the music they belong to: [Rhythm game timing](../lessons/rhythm-game-timing.md)
+
+## Math you can see
+
+- enemies far past the end of the laser still take damage; explosion right next to a big boss does little damage: [Closest point](../lessons/closest-point.md)
 
 ## Collisions & queries
 
@@ -111,6 +120,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Tools & pipeline
 
 - i cannot tell why the attack did not hit; networked objects look right but hits do not register: [Debug drawing and in-game tools](../lessons/debug-visualization.md)
+
+## Effects
+
+- the attack has no punch even with lots of particles; weak and strong attacks look the same: [Anatomy of an effect](../lessons/anatomy-of-an-effect.md)
+- hits have no impact; cannot tell whether the attack connected; every hit looks the same; cannot tell a block from a hit; hit effects cover the enemy and I miss the next attack; the hit effect appears inside the enemy: [Hit sparks and impact frames](../lessons/hit-sparks-and-impact-frames.md)
+- a second hit erases the first ripple: [Energy shields](../lessons/energy-shields.md)
 
 ## Multiplayer
 

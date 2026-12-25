@@ -31,6 +31,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the feet pop or slide on landing: [Landings](../lessons/landing-and-footing.md)
 
+## Genres
+
+- bullets disappear into the background: [Bullet hell](../lessons/bullet-hell.md)
+
 ## Story & dialogue
 
 - character pops after the cutscene: [Cutscenes](../lessons/cutscenes.md)
@@ -54,6 +58,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - a sound is fine alone and disappears in the game: [Making sound effects](../lessons/making-sound-effects.md)
 - sounds randomly drop out in big fights: [Voice limiting and priority](../lessons/voice-limiting.md)
 - audio crackles or pops: [Audio latency and buffer size](../lessons/audio-latency.md)
+
+## Math you can see
+
+- object disappears and its position becomes NaN: [Vectors](../lessons/vectors.md)
 
 ## Collisions & queries
 
@@ -98,6 +106,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - bloom looks like a hard-edged halo or pops on and off: [HDR rendering and bloom](../lessons/hdr-bloom.md)
 - reflections disappear when looking down; reflections cut off at the screen edge: [Screen-space reflections](../lessons/screen-space-reflections.md)
+
+## Effects
+
+- trail disappears all at once: [Trails and ribbons](../lessons/trails-and-ribbons.md)
+- the beam vanishes from some angles: [Lightning and beams](../lessons/lightning-and-beams.md)
+- particles inside the shield disappear; smoke behind the shield vanishes when i add distortion: [Energy shields](../lessons/energy-shields.md)
 
 ## Environment rendering
 

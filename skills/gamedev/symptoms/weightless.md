@@ -25,6 +25,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - hits feel weightless; combat feels floaty: [Hit stop](../lessons/hit-stop.md)
 - swinging feels floaty: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
+## Genres
+
+- the monster always knows where I am and it feels cheap: [Horror and dread](../lessons/horror-and-dread.md)
+
 ## Light and dark
 
 - stiff rendering: [Hard, soft and lost edges](../lessons/edges.md)

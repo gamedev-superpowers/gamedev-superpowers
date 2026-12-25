@@ -107,6 +107,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - bokeh highlights are dull grey instead of bright discs: [Depth of field and bokeh](../lessons/depth-of-field.md)
 - reflections disappear when looking down; reflections cut off at the screen edge; black holes in floor reflections; reflections stretch into vertical streaks: [Screen-space reflections](../lessons/screen-space-reflections.md)
 
+## Effects
+
+- bright dots at the joints of the line: [Lightning and beams](../lessons/lightning-and-beams.md)
+- the glowing edge is visible before the effect starts: [Dissolve and burn](../lessons/dissolve-and-burn.md)
+
 ## Environment rendering
 
 - i want a planet seen from space with a glowing atmosphere: [Sky and atmospheric scattering](../lessons/atmospheric-scattering.md)

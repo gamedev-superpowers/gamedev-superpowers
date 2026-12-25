@@ -22,6 +22,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players attack the friendly NPC: [Shape language](../lessons/shape-language.md)
 
+## Math you can see
+
+- mirrored level makes NPCs steer the wrong way: [Cross product](../lessons/cross-product.md)
+
 ## Gameplay systems
 
 - killing an NPC breaks the main quest: [Quests and objectives](../lessons/quests-and-objectives.md)

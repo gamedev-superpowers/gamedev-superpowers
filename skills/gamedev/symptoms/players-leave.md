@@ -65,6 +65,14 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - players stop planning and attack whatever is nearest: [Showing what will happen next](../lessons/showing-enemy-intent.md)
 - players stop playing ranked to protect their number: [Skill ratings and matchmaking](../lessons/skill-based-matchmaking.md)
 
+## Genres
+
+- players quit after dying; players grind upgrades instead of getting better: [Roguelite runs](../lessons/roguelite-runs.md)
+- players forget where the locked doors were; players never return to old areas: [Metroidvania gates](../lessons/metroidvania-gates.md)
+- it is so stressful that people quit: [Horror and dread](../lessons/horror-and-dread.md)
+- beginners get stuck in a combo and quit: [Fighting games](../lessons/fighting-games.md)
+- new players quit before they automate anything; players never tear anything down: [Automation games](../lessons/automation-games.md)
+
 ## Story & dialogue
 
 - players miss the in-world indicator: [Diegetic and non-diegetic cues](../lessons/diegetic-and-non-diegetic.md)
@@ -83,6 +91,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - Players miss the objective: [Value grouping](../lessons/value-grouping.md)
 - players miss the way forward in a dark area: [Lighting for readability and mood](../lessons/lighting-for-readability-and-mood.md)
 - color-blind players miss enemies: [Color and value hierarchy](../lessons/color-value-hierarchy.md)
+
+## Math you can see
+
+- progress bar never quite reaches the end: [Lerp and remap](../lessons/lerp-and-remap.md)
 
 ## AI & navigation
 

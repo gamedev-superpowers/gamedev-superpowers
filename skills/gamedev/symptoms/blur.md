@@ -85,6 +85,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - sharp character has a blurry halo around it: [Depth of field and bokeh](../lessons/depth-of-field.md)
 - motion blur stops at the edge of moving objects; the whole screen smears for one frame after a camera cut; characters blur when they walk on the spot; the weapon or HUD is blurred: [Motion blur](../lessons/motion-blur.md)
 
+## Effects
+
+- sword trail looks jagged or polygonal; trail looks fine in the editor but blocky in the build; trail texture slides or swims; trail stretches when the swing slows down; trail disappears all at once; trail reach does not match the hitbox: [Trails and ribbons](../lessons/trails-and-ribbons.md)
+
 ## Environment rendering
 
 - foliage smears or ghosts with temporal anti-aliasing: [Foliage wind animation](../lessons/foliage-wind.md)

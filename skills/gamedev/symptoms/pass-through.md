@@ -39,6 +39,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - sounds behind walls sound like they are in the room: [Audio attenuation](../lessons/audio-attenuation.md)
 - you hear enemies clearly through solid walls; a sound behind a pillar is as loud as one in plain view; sounds in another room seem to come through the wall instead of the doorway: [Sound occlusion and obstruction](../lessons/sound-occlusion.md)
 
+## Math you can see
+
+- guard spots me through walls: [Dot product](../lessons/dot-product.md)
+
 ## Collisions & queries
 
 - raycasts miss thin or fast targets; bullets go through walls when the gun touches them: [Raycasting](../lessons/raycasting.md)
@@ -73,6 +77,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - light leaks through walls into a dark room: [Global illumination](../lessons/global-illumination.md)
 - dark lines or light leaks along mesh seams and corners: [Lightmaps (baked lighting)](../lessons/lightmaps.md)
 - indirect light leaks through a wall: [Dynamic bounce light with DDGI and Lumen](../lessons/dynamic-gi.md)
+
+## Effects
+
+- the beam goes through walls: [Lightning and beams](../lessons/lightning-and-beams.md)
 
 ## VR
 

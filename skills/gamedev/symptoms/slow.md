@@ -33,6 +33,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - late-game resources grow without bound: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)
 
+## Genres
+
+- frame rate drops with lots of enemies: [Survivors-likes](../lessons/survivors-likes.md)
+- waiting for cascades is slow: [Match-three](../lessons/match-three.md)
+- frame rate drops when the screen fills with bullets: [Bullet hell](../lessons/bullet-hell.md)
+
 ## Retro hardware tricks
 
 - distant trees or buildings cost too many triangles; fixed-camera game looks flat or too expensive to render: [Pre-rendered views and impostors](../lessons/prerendered-views.md)
@@ -114,6 +120,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Shaders & post-processing
 
 - raymarched scene is slow or noisy at the edges: [Raymarching signed distance fields](../lessons/raymarching-sdf.md)
+
+## Effects
+
+- frame rate drops when many enemies dissolve: [Dissolve and burn](../lessons/dissolve-and-burn.md)
+- frame rate drops when many shields are up: [Energy shields](../lessons/energy-shields.md)
 
 ## Environment rendering
 

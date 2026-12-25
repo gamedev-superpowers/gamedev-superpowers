@@ -21,6 +21,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - progress differs between a fast and a slow device: [Idle and offline progress](../lessons/idle-and-offline-progress.md)
 - move speed slowly drifts after many buffs are applied and removed: [Stat systems and modifiers](../lessons/stat-modifiers.md)
 
+## Genres
+
+- nobody uses the drift; drifting feels like steering on ice: [Arcade racers](../lessons/arcade-racers.md)
+
 ## 2D game art
 
 - animation speed changes with frame rate: [Sprite sheet animation](../lessons/sprite-sheet-animation.md)

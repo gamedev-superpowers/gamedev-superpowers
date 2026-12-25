@@ -31,6 +31,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - I pressed dodge and nothing happened: [Dash and dodge roll](../lessons/dash-and-dodge-roll.md)
 - swimming feels sluggish: [Swimming](../lessons/swimming.md)
 
+## Genres
+
+- the ship feels slippery or sluggish: [Bullet hell](../lessons/bullet-hell.md)
+
 ## Visual foundations
 
 - attacks feel sluggish: [Timing and spacing](../lessons/timing-and-spacing.md)
