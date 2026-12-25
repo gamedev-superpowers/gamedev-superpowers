@@ -34,7 +34,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Shipping bar
 
-What a shipped version does that a first working version leaves out: ['The score is cut into segments with markers where the game may switch, on a beat, a bar or a chosen point.', 'Progress moves a song on through its own sections, so reaching new content is heard.', 'Music that loops under open-ended play has many segments in random order, with room for silence; Spyder has over thirty segments per level.', 'A boss track that should sound continuous hides the switches between its three steps of rising drama.']
+What a shipped version does that a first working version leaves out: The score is cut into segments with markers where the game may switch, on a beat, a bar or a chosen point. Progress moves a song on through its own sections, so reaching new content is heard. Music that loops under open-ended play has many segments in random order, with room for silence; Spyder has over thirty segments per level. A boss track that should sound continuous hides the switches between its three steps of rising drama.
 
 Signs of the first-try version, to look for in a render or a run:
 - One loop repeats in the same order for as long as the player stays.

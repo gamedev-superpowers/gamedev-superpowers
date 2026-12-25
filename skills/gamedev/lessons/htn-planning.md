@@ -34,7 +34,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Shipping bar
 
-What a shipped version does that a first working version leaves out: ['Primitive tasks carry expected effects, applied only while planning and validating, so the plan can continue past a result that only running the task will produce, such as seeing the enemy again after moving.', 'The plan runner keeps checking the conditions of the current and remaining tasks and replans when one stops holding or an operator fails.', "A change made by a finished task's own effects does not start a new plan.", 'A higher-priority behavior can take over: the planner records which method it chose in each compound task and compares a new plan with the running one by that record.']
+What a shipped version does that a first working version leaves out: Primitive tasks carry expected effects, applied only while planning and validating, so the plan can continue past a result that only running the task will produce, such as seeing the enemy again after moving. The plan runner keeps checking the conditions of the current and remaining tasks and replans when one stops holding or an operator fails. A change made by a finished task's own effects does not start a new plan. A higher-priority behavior can take over: the planner records which method it chose in each compound task and compares a new plan with the running one by that record.
 
 Signs of the first-try version, to look for in a render or a run:
 - A character drops a follow-up action, such as the recovery after an attack, because its own effects made it replan.

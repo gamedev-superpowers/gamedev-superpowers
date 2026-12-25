@@ -16,6 +16,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - The next room flickers when I walk through the door: [Build and the view through a door](../lessons/build-portals.md)
 - Frame rate drops when a light flickers; A muzzle flash stalls the frame: [Quake II: from surface cache to GPU lightmaps](../lessons/quake2-hardware-lightmaps.md)
 
+## Game feel
+
+- the rope flickers on corners: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
+
 ## Composition
 
 - noisy design: [Big, medium, small](../lessons/big-medium-small.md)
@@ -49,6 +53,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - the view flickers between two cameras: [Camera selection and blending](../lessons/camera-system.md)
+- button prompts flicker between keyboard and controller: [Menus with a controller](../lessons/controller-menus.md)
 
 ## AI & navigation
 

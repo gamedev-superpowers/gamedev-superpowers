@@ -13,9 +13,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Game feel
 
 - shake is not frame-rate independent: [Screen shake](../lessons/screen-shake.md)
+- I keep drifting past what I want: [Swimming](../lessons/swimming.md)
 
 ## Systems design
 
+- progress differs between a fast and a slow device: [Idle and offline progress](../lessons/idle-and-offline-progress.md)
 - move speed slowly drifts after many buffs are applied and removed: [Stat systems and modifiers](../lessons/stat-modifiers.md)
 
 ## 2D game art
@@ -30,6 +32,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - footsteps out of sync with feet: [Sound variation and footstep systems](../lessons/sound-variation.md)
 - layers drift out of sync with each other: [Adaptive music](../lessons/adaptive-music.md)
+- notes drift away from the music as the song goes on; the chart is out of sync after pausing or alt-tabbing: [Rhythm game timing](../lessons/rhythm-game-timing.md)
 
 ## Game loop & time
 

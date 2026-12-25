@@ -62,6 +62,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - an asset pops in late or appears untextured after being requested: [Soft references and async loading](../lessons/async-asset-loading.md)
 - loading a save shows the default state for a frame before the saved state pops in: [Save games](../lessons/save-games.md)
+- items duplicate or vanish when dragging and dropping: [Inventories](../lessons/inventories.md)
+- focus disappears after closing a popup or buying an item: [Menus with a controller](../lessons/controller-menus.md)
 
 ## 3D graphics
 

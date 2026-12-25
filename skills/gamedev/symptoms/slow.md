@@ -21,6 +21,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - frame time runs out when you look into the distance: [When limits shape the design](../lessons/hardware-limits-as-creative-catalysts.md)
 
+## Game design
+
+- rendering the minimap costs too much frame time: [Maps and minimaps](../lessons/maps-and-minimaps.md)
+
 ## Systems design
 
 - late-game resources grow without bound: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)

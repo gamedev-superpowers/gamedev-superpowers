@@ -22,10 +22,16 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Game feel
 
 - camera jitters with every small movement: [Camera deadzone](../lessons/camera-deadzone.md)
+- character teleports to the ledge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
+- the character jitters at the surface: [Swimming](../lessons/swimming.md)
 
 ## 3D modeling
 
 - Stepped animation looks choppy instead of drawn: [A 2D look from 3D: Guilty Gear Xrd](../lessons/xrd-2d-look-3d.md)
+
+## Audio
+
+- note movement stutters although the frame rate is steady: [Rhythm game timing](../lessons/rhythm-game-timing.md)
 
 ## Game loop & time
 
@@ -69,6 +75,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Performance
 
+- performance tests pass but long sessions stutter: [Phone heat and battery](../lessons/mobile-heat-and-battery.md)
 - a few frames of the old scene show after a camera cut or teleport: [Temporal reprojection and motion vectors](../lessons/temporal-reprojection.md)
 
 ## Multiplayer
