@@ -15,5 +15,11 @@ export function queryTerms(query: string) {
   return telling.length ? telling : words;
 }
 
-export const matches = (text: string, term: string) =>
-  WIDE.test(term) ? plain(text).includes(term) : split(plain(text)).some((word) => word.startsWith(term));
+/** A text made ready to look in: its letters, and its words. */
+export const readyText = (text: string) => {
+  const letters = plain(text);
+  return { letters, words: split(letters) };
+};
+
+export const matches = ({ letters, words }: ReturnType<typeof readyText>, term: string) =>
+  WIDE.test(term) ? letters.includes(term) : words.some((word) => word.startsWith(term));

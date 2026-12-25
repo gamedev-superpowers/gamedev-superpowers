@@ -11,7 +11,7 @@ import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl
 import { pathIn, words } from '../lib/translations';
 
 export interface SearchEntry {
-  kind: 'page' | 'art' | 'lesson' | 'build' | 'case' | 'person' | 'console';
+  kind: 'page' | 'art' | 'lesson' | 'build' | 'case' | 'person' | 'console' | 'source';
   name: string;
   note: string;
   url: string;
