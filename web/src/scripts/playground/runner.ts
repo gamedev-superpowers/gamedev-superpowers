@@ -1,3 +1,4 @@
+import { fill, words } from '../words';
 import { GRAVITY, JUMP_SPEED, SPEED, platformAt, wrap } from './level';
 
 export interface Techniques {
@@ -86,12 +87,12 @@ export class Runner {
     if (this.grounded) return this.jump();
     if (!missedLedge || this.airTime > NOTICE_WINDOW) return;
 
-    const delay = `${milliseconds(this.airTime)} ms late`;
+    const ms = milliseconds(this.airTime);
     if (this.techniques.coyote && this.airTime < COYOTE_WINDOW) {
-      this.verdict = { text: `Pressed ${delay}. Still jumps.`, ok: true };
+      this.verdict = { text: fill(words.playground.lateOk, { ms }), ok: true };
       this.jump();
     } else {
-      this.verdict = { text: `Pressed ${delay}. Ignored.`, ok: false };
+      this.verdict = { text: fill(words.playground.late, { ms }), ok: false };
     }
   }
 
@@ -115,12 +116,12 @@ export class Runner {
     this.burst(8);
 
     if (this.sincePress > NOTICE_WINDOW) return;
-    const lead = `${milliseconds(this.sincePress)} ms early`;
+    const ms = milliseconds(this.sincePress);
     if (this.techniques.buffer && this.sincePress < BUFFER_WINDOW) {
-      this.verdict = { text: `Pressed ${lead}. Jumps on landing.`, ok: true };
+      this.verdict = { text: fill(words.playground.earlyOk, { ms }), ok: true };
       this.jump();
     } else {
-      this.verdict = { text: `Pressed ${lead}. Ignored.`, ok: false };
+      this.verdict = { text: fill(words.playground.early, { ms }), ok: false };
       this.sincePress = Infinity;
     }
   }

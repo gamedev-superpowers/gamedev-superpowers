@@ -1,6 +1,7 @@
 import { findDemoScripts, lessonMinutes, lessons } from './handbook';
 import { renderInline } from './markdown';
 import { url } from './site';
+import { words, type Words } from './translations';
 
 export interface CuratedPath {
   id: string;
@@ -12,11 +13,9 @@ export interface CuratedPath {
   lessons: string[];
 }
 
-const RAW_PATHS: CuratedPath[] = [
+const RAW_PATHS: (Omit<CuratedPath, 'id' | 'name' | 'pitch'> & { id: keyof Words['page']['paths'] })[] = [
   {
     id: 'foundations',
-    name: 'Base Foundations',
-    pitch: 'New to all this? Start here.',
     tone: '1',
     description:
       'Build from the ground up: game history and hardware origins, core design loops, game feel, visual readability, and your first fixed-timestep loop.',
@@ -39,8 +38,6 @@ const RAW_PATHS: CuratedPath[] = [
   },
   {
     id: 'game-designer',
-    name: 'Game Designer',
-    pitch: 'Rules and goals that keep people playing.',
     tone: '2',
     description:
       'From toys and constraints to core loops, player motivation, economies, balance simulations, and tactile feel.',
@@ -64,8 +61,6 @@ const RAW_PATHS: CuratedPath[] = [
   },
   {
     id: 'gameplay-programmer',
-    name: 'Gameplay Programmer',
-    pitch: 'Controls, physics and AI that feel right.',
     tone: '4',
     description:
       'Tight controls, solid simulation loops, collision queries, physics solvers, AI navigation, and clean gameplay architecture.',
@@ -89,8 +84,6 @@ const RAW_PATHS: CuratedPath[] = [
   },
   {
     id: 'graphics-shaders',
-    name: 'Graphics & Shaders',
-    pitch: 'From one triangle to a finished frame.',
     tone: '5',
     description:
       'Follow triangles from clip space to PBR shading, shadows, HDR post-processing, ray tracing, and GPU-driven pipelines.',
@@ -113,8 +106,6 @@ const RAW_PATHS: CuratedPath[] = [
   },
   {
     id: 'multiplayer-netcode',
-    name: 'Multiplayer & Netcode',
-    pitch: 'Online games that answer at once.',
     tone: '6',
     description:
       'Build responsive networked games: server authority, interpolation, client prediction, lag compensation, lockstep, and rollback.',
@@ -133,8 +124,6 @@ const RAW_PATHS: CuratedPath[] = [
   },
   {
     id: 'visual-polish',
-    name: 'Art & Visual Polish',
-    pitch: 'Scenes that read at a glance and feel alive.',
     tone: '3',
     description:
       'Make scenes read instantly and feel alive: silhouette, value grouping, animation timing, parallax, juice, PBR surfaces, and bloom.',
@@ -166,14 +155,20 @@ for (const path of RAW_PATHS) {
   }
 }
 
-export const READY_PATHS = RAW_PATHS;
+/** The paths, with their names on the cards in one language. */
+export const readyPathsIn = (language: string): CuratedPath[] =>
+  RAW_PATHS.map((path) => {
+    const [name, pitch] = words(language).page.paths[path.id];
+    return { ...path, name, pitch };
+  });
+export const READY_PATHS = readyPathsIn('en');
 export const pathPageUrl = (id: string) => url(`learn/${id}/`);
 export const lessonsOf = (path: CuratedPath) => path.lessons.map((slug) => lessons.find((lesson) => lesson.slug === slug)!);
 
-export function formatMinutes(minutes: number) {
+export function formatMinutes(minutes: number, unit = 'min') {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ');
+  return [hours && `${hours} h`, rest && `${rest} ${unit}`].filter(Boolean).join(' ');
 }
 
 /** What a lesson page needs to follow a path: see StudyPath in scripts/progress.ts. */

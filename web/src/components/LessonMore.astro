@@ -1,12 +1,13 @@
 ---
 // The sources of a lesson, its related lessons and projects, and the brief for coding agents, folded away.
 import AgentPanel from './AgentPanel.astro';
-import { chapterOf, relatedLessons, type Lesson, type Reference } from '../lib/handbook';
+import { relatedLessons, type Lesson, type Reference } from '../lib/handbook';
 import { getBuild } from '../lib/builds';
 import { CHAPTER_CAPSTONES } from '../lib/learn';
 import { renderInline } from '../lib/markdown';
 import { peopleForSlugs } from '../lib/people';
 import { buildPageUrl, lessonPageUrl, personPageUrl } from '../lib/site';
+import { lessonIn, pageLanguage } from '../lib/translations';
 
 interface Props {
   lesson: Lesson;
@@ -15,13 +16,15 @@ interface Props {
 }
 
 const { lesson, pageUrl = lessonPageUrl } = Astro.props;
-const related = relatedLessons(lesson);
+const { language, t: { finish: t } } = pageLanguage(Astro.url.pathname);
+const inEnglish = language === 'en' ? undefined : 'en';
+const related = relatedLessons(lesson).map((item) => lessonIn(language, item.slug) ?? item);
 const people = peopleForSlugs(lesson.personSlugs);
-const capstone = getBuild(CHAPTER_CAPSTONES[chapterOf(lesson)!.id]);
+const capstone = getBuild(CHAPTER_CAPSTONES[lesson.category_id]);
 const primary = lesson.refs.find((ref) => ref.first) ?? lesson.refs[0];
 const sources = [primary, ...lesson.refs.filter((ref) => ref !== primary)].filter(Boolean);
 
-function sourceKind(ref: Reference): string {
+function sourceKind(ref: Reference): keyof typeof t.kinds {
   const hay = `${ref.title} ${ref.where ?? ''} ${ref.url}`.toLowerCase();
   if (/gdc|youtube|talk|conference/.test(hay)) return 'Talk';
   // Match file extensions only at the end of the URL, so .com addresses don't count as C source.
@@ -33,15 +36,16 @@ function sourceKind(ref: Reference): string {
 }
 ---
 
-<section class="finish-more" aria-label="More from this lesson">
+<section class="finish-more" aria-label={t.more}>
   {sources.length > 0 && (
     <details id="sources">
-      <summary>Sources <small>{sources.length}</small></summary>
-      <ol class="finish-sources">
+      <summary>{t.sources} <small>{sources.length}</small></summary>
+      {inEnglish && <p class="muted">{t.sourceNote}</p>}
+      <ol class="finish-sources" lang={inEnglish}>
         {sources.map((ref) => (
           <li>
             <a href={ref.url} target="_blank" rel="noopener noreferrer">
-              <span class="source-kind">{sourceKind(ref)}</span>
+              <span class="source-kind">{t.kinds[sourceKind(ref)]}</span>
               <span class="source-copy">
                 <strong>{ref.title}</strong>
                 <small>{[ref.by, ref.year, ref.where].filter(Boolean).join(' · ')}</small>
@@ -54,9 +58,9 @@ function sourceKind(ref: Reference): string {
       </ol>
       {people.length > 0 && (
         <p class="muted">
-          People cited here:{' '}
+          {t.cited}{' '}
           {people.map((person, index) => (
-            <>{index > 0 && ', '}<a href={personPageUrl(person.slug)}>{person.name}</a></>
+            <>{index > 0 && t.and}<a href={personPageUrl(person.slug)}>{person.name}</a></>
           ))}
         </p>
       )}
@@ -65,21 +69,21 @@ function sourceKind(ref: Reference): string {
 
   {(related.length > 0 || capstone) && (
     <details id="related">
-      <summary>Related lessons and projects</summary>
+      <summary>{t.related}</summary>
       <ul class="finish-related">
         {related.map((item) => (
-          <li><a href={pageUrl(item.slug)}><strong>{item.name}</strong> <span set:html={renderInline(item.tagline)} /></a></li>
+          <li><a href={pageUrl(item.slug)} lang={item.language ? undefined : inEnglish}><strong>{item.name}</strong> <span set:html={renderInline(item.tagline)} /></a></li>
         ))}
         {capstone && (
-          <li><a href={buildPageUrl(capstone.slug)}><strong>{capstone.name}</strong> <span>Project · {capstone.level} · {capstone.time}</span></a></li>
+          <li><a href={buildPageUrl(capstone.slug)} lang={inEnglish}><strong>{capstone.name}</strong> <span>{t.project} · {capstone.level} · {capstone.time}</span></a></li>
         )}
       </ul>
-      {lesson.terms?.length ? <p class="muted">Also called: {lesson.terms.join(', ')}</p> : null}
+      {lesson.terms?.length ? <p class="muted">{t.also} {lesson.terms.join(', ')}</p> : null}
     </details>
   )}
 
   <details>
-    <summary>Use it with a coding agent</summary>
+    <summary>{t.agent}</summary>
     <AgentPanel lesson={lesson} />
   </details>
 </section>

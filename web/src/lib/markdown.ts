@@ -102,6 +102,12 @@ const LANG_LABELS: Record<string, string> = {
   text: 'Diagram',
 };
 
+/** Code without its plain-language side. */
+export function codeBlock(code: string, lang: string, copy: string): string {
+  const key = lang.trim().toLowerCase();
+  return `<div class="code-block"><div class="code-head"><span class="code-lang">${escape(LANG_LABELS[key] ?? lang)}</span><button type="button" class="code-copy" data-copy-code>${copy}</button></div><pre><code>${highlightCode(code.replace(/^\n+|\n+$/g, ''), key)}</code></pre></div>`;
+}
+
 export function renderCodeBlock(code: string, rawLang = ''): string {
   const lang = rawLang.trim().toLowerCase();
   const trimmed = code.replace(/^\n+|\n+$/g, '');

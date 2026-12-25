@@ -4,7 +4,9 @@
 // the next step; on /lessons/<slug>/check/ the card links to the next lesson itself.
 import '../styles/choices.css';
 import type { LessonQuestion } from '../lib/handbook';
+import { fill } from '../lib/fill';
 import { chapterUrl } from '../lib/site';
+import { pageLanguage } from '../lib/translations';
 
 interface Props {
   slug: string;
@@ -20,6 +22,7 @@ interface Props {
 }
 
 const { slug, lessonName, chapterId, chapterTitle, stageTone, question, nextName, nextUrl, nextLabel, inline = false } = Astro.props;
+const { t: { check: t, finish } } = pageLanguage(Astro.url.pathname);
 const variants = question ? [question, ...(question.practice ?? [])] : [];
 const listUrl = chapterUrl(chapterId);
 ---
@@ -33,17 +36,17 @@ const listUrl = chapterUrl(chapterId);
       data-stage={stageTone}
       data-next-url={nextUrl ?? ''}
       data-next-name={nextName ?? ''}
-      data-next-label={nextLabel ?? 'Up next'}
+      data-next-label={nextLabel ?? finish.next}
       aria-labelledby="check-heading"
     >
       <header class="check-top">
         <div class="check-top-left">
-          <span class="check-kicker" data-check-kicker>Check your understanding</span>
+          <span class="check-kicker" data-check-kicker>{t.kicker}</span>
           <span class="check-reward" data-check-reward>+25 XP</span>
-          {variants.length > 1 && <span class="check-variant" data-check-variant>Scenario 1 of {variants.length}</span>}
+          {variants.length > 1 && <span class="check-variant" data-check-variant>{fill(t.scenario, { at: 1, count: variants.length })}</span>}
         </div>
         <button type="button" class="check-sound" data-check-sound aria-pressed="false">
-          Sound off
+          {t.sound}
         </button>
       </header>
 
@@ -52,10 +55,10 @@ const listUrl = chapterUrl(chapterId);
           {variants[0].question}
         </h2>
         <p class="check-hint" data-check-hint>
-          Pick one answer for <strong>{lessonName}</strong><span class="key-hint"> · Press <kbd>A</kbd>–<kbd>C</kbd> or <kbd>1</kbd>–<kbd>3</kbd></span>
+          <Fragment set:html={fill(t.pick, { name: lessonName })} /><span class="key-hint"> · {t.press} <kbd>A</kbd>–<kbd>C</kbd> {t.or} <kbd>1</kbd>–<kbd>3</kbd></span>
         </p>
 
-        <div class="check-choices" data-check-choices role="group" aria-label={`Answer choices for ${lessonName}`}>
+        <div class="check-choices" data-check-choices role="group" aria-label={fill(t.choices, { name: lessonName })}>
           {variants[0].answers.map((answer, index) => (
             <button type="button" class="check-choice" data-choice-index={String(index)}>
               <kbd class="choice-key" aria-hidden="true">{['A', 'B', 'C'][index] ?? String(index + 1)}</kbd>
@@ -74,8 +77,8 @@ const listUrl = chapterUrl(chapterId);
           <p class="feedback-why" data-feedback-why />
           <div class="feedback-telemetry" data-feedback-telemetry hidden>
             <span><strong data-fb-rank /> · <span data-fb-xp /></span>
-            <span>Daily quest: <strong data-fb-daily /></span>
-            <span>Streak: <strong data-fb-streak /></span>
+            <span>{t.quest} <strong data-fb-daily /></span>
+            <span>{t.streak} <strong data-fb-streak /></span>
           </div>
           <div class="feedback-actions">
             {!inline && (nextUrl ? (
@@ -91,11 +94,11 @@ const listUrl = chapterUrl(chapterId);
             ))}
             {variants.length > 1 && (
               <button type="button" class="check-btn" data-check-another>
-                One more scenario (+10 XP)
+                {t.another}
               </button>
             )}
             {inline ? (
-              <a class="check-link" href="#idea" data-check-reread hidden>Look at the idea again</a>
+              <a class="check-link" href="#idea" data-check-reread hidden>{t.reread}</a>
             ) : (
               <a class="check-link" href={listUrl}>Back to {chapterTitle}</a>
             )}
@@ -120,7 +123,11 @@ const listUrl = chapterUrl(chapterId);
     setSoundEnabled,
     setVariantIndex,
     snapshot,
+    streakText,
   } from '../scripts/progress';
+  import { fill, words } from '../scripts/words';
+
+  const { check: t } = words;
 
   interface Variant {
     question: string;
@@ -174,15 +181,15 @@ const listUrl = chapterUrl(chapterId);
       const mastered = isMastered(slug);
       const review = !locked && isReviewDue(slug);
       kickerEl.textContent = review
-        ? 'Spaced review · Clear from queue'
+        ? t.reviewKicker
         : mastered
-          ? 'Mastered · Practice recall'
-          : 'Check your understanding';
-      rewardEl.textContent = review ? 'Review due' : mastered ? 'Mastered' : '+25 XP';
+          ? t.masteredKicker
+          : t.kicker;
+      rewardEl.textContent = review ? t.reviewDue : mastered ? t.mastered : '+25 XP';
       rewardEl.dataset.state = review ? 'review' : mastered ? 'mastered' : 'ready';
-      if (variantEl) variantEl.textContent = `Scenario ${activeIndex + 1} of ${bank.length}`;
+      if (variantEl) variantEl.textContent = fill(t.scenario, { at: activeIndex + 1, count: bank.length });
       const on = isSoundEnabled();
-      soundBtn.textContent = on ? 'Sound on' : 'Sound off';
+      soundBtn.textContent = on ? t.soundOn : t.soundOff;
       soundBtn.setAttribute('aria-pressed', String(on));
     };
 
@@ -233,10 +240,10 @@ const listUrl = chapterUrl(chapterId);
         const marker = btn.querySelector<HTMLElement>('.choice-marker')!;
         if (isRight) {
           btn.dataset.result = 'right';
-          marker.textContent = btn === picked ? 'Your answer' : 'Correct';
+          marker.textContent = btn === picked ? t.yours : t.correct;
         } else if (btn === picked) {
           btn.dataset.result = 'miss';
-          marker.textContent = 'Your answer';
+          marker.textContent = t.yours;
         }
       });
 
@@ -257,12 +264,12 @@ const listUrl = chapterUrl(chapterId);
 
       if (correct) {
         verdictEl.textContent = result.leveledUp
-          ? `Rank up: ${snap.rank.title}`
+          ? fill(t.rankUp, { rank: snap.rank.title })
           : result.newlyMastered
-            ? 'Mastered'
+            ? t.mastered
             : isPractice
-              ? 'Practice scenario cleared'
-              : 'Correct';
+              ? t.cleared
+              : t.correct;
         if (result.xpEarned > 0) {
           xpEl.textContent = `+${result.xpEarned} XP`;
           xpEl.hidden = false;
@@ -270,7 +277,7 @@ const listUrl = chapterUrl(chapterId);
           xpEl.hidden = true;
         }
       } else {
-        verdictEl.textContent = 'Not quite · Added to review queue';
+        verdictEl.textContent = t.missed;
         xpEl.hidden = true;
       }
 
@@ -280,15 +287,15 @@ const listUrl = chapterUrl(chapterId);
       fbRankEl.textContent = `Lv. ${snap.rank.level} ${snap.rank.title}`;
       fbXpEl.textContent = `${snap.xp.toLocaleString()} XP`;
       fbDailyEl.textContent = `${Math.min(snap.streak.todayCount, snap.streak.goal)}/${snap.streak.goal}`;
-      fbStreakEl.textContent = snap.streak.days === 1 ? '1 day' : `${snap.streak.days} days`;
+      fbStreakEl.textContent = streakText(snap.streak.days);
       telemetryEl.hidden = !correct;
 
       if (anotherBtn) {
         if (correct) {
           const nextVariant = (activeIndex + 1) % bank.length;
-          anotherBtn.textContent = nextVariant > 0 ? 'One more scenario (+10 XP)' : 'Try another scenario';
+          anotherBtn.textContent = nextVariant > 0 ? t.more : t.again;
         } else {
-          anotherBtn.textContent = 'Retry with another scenario';
+          anotherBtn.textContent = t.retry;
         }
       }
 

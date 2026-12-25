@@ -1,11 +1,13 @@
 ---
 // Home-page strip for returning learners: the lesson to open next and overall progress.
 // Hidden until this browser has progress, so first-time visitors see the normal home page.
-import { courseOrder } from '../lib/handbook';
 import { stripMarks } from '../lib/markdown';
-import { lessonPageUrl, url } from '../lib/site';
+import { url } from '../lib/site';
+import { lessonAddress, lessonsIn, pageLanguage } from '../lib/translations';
 
-const order = courseOrder.map((lesson) => [lesson.slug, lesson.name, stripMarks(lesson.tagline), lessonPageUrl(lesson.slug)]);
+const { language, t: { resume } } = pageLanguage(Astro.url.pathname);
+const courseOrder = lessonsIn(language);
+const order = courseOrder.map((lesson) => [lesson.slug, lesson.name, stripMarks(lesson.tagline), lessonAddress(language, lesson.slug)]);
 const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
 ---
 
@@ -14,7 +16,7 @@ const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
     <div class="continue-main">
       <div class="continue-meta">
         <span class="continue-dot" aria-hidden="true"></span>
-        <p class="kicker" id="continue-title" data-continue-label>Continue learning</p>
+        <p class="kicker" id="continue-title" data-continue-label>{resume.title}</p>
         <span class="continue-rank">
           <strong data-rank-level>Lv. 1</strong>
           <span aria-hidden="true">·</span>
@@ -30,15 +32,15 @@ const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
     <div class="continue-side">
       <div class="continue-meter-wrap">
         <div class="continue-meter-row">
-          <span class="continue-meter-label">Progress</span>
+          <span class="continue-meter-label">{resume.progress}</span>
           <span class="progress-count" data-progress-count={allSlugs}></span>
         </div>
-        <progress class="meter" data-progress-of={allSlugs} max={courseOrder.length} value="0">Course progress</progress>
+        <progress class="meter" data-progress-of={allSlugs} max={courseOrder.length} value="0">{resume.course}</progress>
       </div>
 
       <div class="continue-actions">
-        <a class="continue-btn-primary" href={url('learn/')} data-continue-cta>Resume →</a>
-        <a class="continue-btn-ghost" href={url('learn/')}>All paths</a>
+        <a class="continue-btn-primary" href={url('learn/')} data-continue-cta></a>
+        <a class="continue-btn-ghost" href={url('learn/')}>{resume.allPaths}</a>
       </div>
     </div>
   </div>
@@ -46,6 +48,7 @@ const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
 </section>
 
 <script>
+  import { words } from '../scripts/words';
   import { doneSet, last, onProgress, paintProgress } from '../scripts/progress';
 
   const box = document.querySelector<HTMLElement>('[data-continue]');
@@ -57,25 +60,25 @@ const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
       const lastSlug = last();
       if (!done.size && !lastSlug) return;
       let target: [string, string, string, string] | undefined;
-      let label = 'Up next';
+      let label = words.resume.next;
       const from = lastSlug !== undefined ? index.get(lastSlug) : undefined;
       if (from !== undefined && !done.has(order[from][0])) {
         target = order[from];
-        label = 'Continue learning';
+        label = words.resume.continue;
       } else {
         const start = from === undefined ? 0 : from + 1;
         target = [...order.slice(start), ...order.slice(0, start)].find(([slug]) => !done.has(slug));
       }
-      if (!target) label = 'Course complete';
+      if (!target) label = words.resume.complete;
       box.querySelector('[data-continue-label]')!.textContent = label;
-      box.querySelector('[data-continue-name]')!.textContent = target ? target[1] : 'You finished every lesson.';
+      box.querySelector('[data-continue-name]')!.textContent = target ? target[1] : words.resume.allDone;
       box.querySelector('[data-continue-tagline]')!.textContent = target ? target[2] : '';
       if (target) {
         box.querySelector<HTMLAnchorElement>('[data-continue-link]')!.href = target[3];
         const cta = box.querySelector<HTMLAnchorElement>('[data-continue-cta]');
         if (cta) {
           cta.href = target[3];
-          cta.textContent = 'Resume →';
+          cta.textContent = words.resume.cta;
         }
       }
       paintProgress(box);

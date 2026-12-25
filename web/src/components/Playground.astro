@@ -1,79 +1,53 @@
 ---
+import { fill } from '../lib/fill';
 import { deepDiveSlugs, getDemoScripts, getLesson } from '../lib/handbook';
-import { lessonUrl } from '../lib/site';
+import { lessonAddress, lessonIn, pageLanguage } from '../lib/translations';
 import Switch from './Switch.astro';
 import '../styles/demo.css';
 
-const techniques = [
-  { id: 'coyote', slug: 'coyote-time', value: '120 ms grace after ledge' },
-  { id: 'buffer', slug: 'input-buffering', value: '100 ms queue before landing' },
-  { id: 'squash', slug: 'squash-and-stretch', value: '28% volume-preserving deform' },
-  { id: 'particles', slug: 'particle-system', value: 'Impulse dust on takeoff & land' },
-  { id: 'parallax', slug: 'parallax-layers', value: '3 depth planes for speed cue' },
-].map((technique) => ({ ...technique, name: getLesson(technique.slug).name }));
+const { language, t: { playground } } = pageLanguage(Astro.url.pathname);
+const techniques = ([
+  { id: 'coyote', slug: 'coyote-time' },
+  { id: 'buffer', slug: 'input-buffering' },
+  { id: 'squash', slug: 'squash-and-stretch' },
+  { id: 'particles', slug: 'particle-system' },
+  { id: 'parallax', slug: 'parallax-layers' },
+] as const).map((technique) => {
+  const [name, value] = playground.techniques[technique.id];
+  return { ...technique, name, value };
+});
 
 const lanes = [
-  { id: 'plain', label: 'A   /   Default' },
-  { id: 'taught', label: 'B   /   Your settings' },
+  { id: 'plain', label: `A   /   ${playground.default}` },
+  { id: 'taught', label: `B   /   ${playground.yours}` },
 ];
 
-const extraLabs = [
-  {
-    id: 'bsp',
-    tab: 'BSP visibility',
-    slug: 'bsp-trees',
-    scripts: getDemoScripts('bsp-trees'),
-    kicker: 'Classic 3D · Front-to-back traversal',
-    title: 'Walk a precomputed BSP tree without a depth buffer',
-    note: 'Drag the camera on the map or use WASD/arrows. Toggle split planes or step through wall order to see DOOM-style column coverage stop early.',
-  },
-  {
-    id: 'lighting',
-    tab: 'GPU tiled lighting',
-    slug: 'lighting-models',
-    scripts: getDemoScripts('lighting-models'),
-    kicker: 'WebGL fragment shaders · Naive forward vs tiled',
-    title: 'Break the pixels × lights bottleneck on the GPU',
-    note: 'Top lane evaluates every lantern in the scene; bottom lane reads only its tile’s light list. Toggle "Visualize cost" to see per-pixel shader work.',
-  },
-  {
-    id: 'cache',
-    tab: 'CPU cache lines',
-    slug: 'entity-component-system',
-    scripts: getDemoScripts('entity-component-system'),
-    kicker: 'Data-oriented design · 64-byte L1 lines',
-    title: 'Why contiguous arrays beat scattered objects in RAM',
-    note: 'Compare scattered heap objects (25% cache-line utilization) against packed Structure-of-Arrays floats (100% utilization) with live browser timing.',
-  },
-].map((lab) => ({ ...lab, link: 'Read the deep dive →' }));
+const extraLabs = ([
+  { id: 'bsp', slug: 'bsp-trees' },
+  { id: 'lighting', slug: 'lighting-models' },
+  { id: 'cache', slug: 'entity-component-system' },
+] as const).map((lab) => ({ ...lab, ...playground.labs[lab.slug], scripts: getDemoScripts(lab.slug), link: playground.deepDive }));
 
 // Single live demos from lessons, opened with their full controls.
-const exploreLabs = [
-  ['cloth-simulation', 'Cloth simulation', 'Three pins hold up this cloth. Turn off the diagonal threads and watch how the wind pulls the weave out of shape.'],
-  ['pathfinding', 'Pathfinding', 'Two searches race to the chest. Count the tiles each one visits before it finds a route.'],
-  ['tunneling', 'Collision detection', 'A projectile can cross a wall between two frames. Trace its whole path to catch the impact.'],
-  ['hydraulic-erosion', 'Terrain erosion', 'Follow thousands of drops as they carry sediment downhill and cut channels into the terrain.'],
-  ['shadow-maps', 'Shadow maps', 'Move the light and see why a small offset can stop a surface from casting a shadow on itself.'],
-  ['sound-occlusion', 'Sound through walls', 'Listen for the change as a wall cuts across the path from a speaker to the player.'],
-].map(([slug, tab, note]) => ({
+const exploreLabs = Object.entries(playground.demos).map(([slug, [tab, note]]) => ({
   id: slug,
   tab,
   slug,
   scripts: getDemoScripts(slug),
-  kicker: `Lesson · ${getLesson(slug).name}`,
+  kicker: fill(playground.lesson, { name: (lessonIn(language, slug) ?? getLesson(slug)).name }),
   title: tab,
   note,
-  link: deepDiveSlugs.has(slug) ? 'Read the deep dive →' : 'Open the lesson →',
+  link: deepDiveSlugs.has(slug) ? playground.deepDive : playground.openLesson,
 }));
 const panels = [...extraLabs, ...exploreLabs];
 ---
 
-<section class="study-lab" data-study-lab aria-label="Game-development study lab">
-  <div class="lab-tabs" role="tablist" aria-label="Workbench demos">
-    <span class="lab-badge">Compare</span>
+<section class="study-lab" data-study-lab aria-label={playground.label}>
+  <div class="lab-tabs" role="tablist" aria-label={playground.tabs}>
+    <span class="lab-badge">{playground.compare}</span>
     <div class="lab-row">
       <button type="button" role="tab" id="lab-tab-input" aria-controls="lab-panel-input" aria-selected="true" data-lab-tab="input">
-        Input timing
+        {playground.input}
       </button>
       {extraLabs.map(({ id, tab }) => (
         <button type="button" role="tab" id={`lab-tab-${id}`} aria-controls={`lab-panel-${id}`} aria-selected="false" data-lab-tab={id}>
@@ -81,7 +55,7 @@ const panels = [...extraLabs, ...exploreLabs];
         </button>
       ))}
     </div>
-    <span class="lab-badge">Explore</span>
+    <span class="lab-badge">{playground.explore}</span>
     <div class="lab-row">
       {exploreLabs.map(({ id, tab }) => (
         <button type="button" role="tab" id={`lab-tab-${id}`} aria-controls={`lab-panel-${id}`} aria-selected="false" data-lab-tab={id} data-explore>
@@ -95,14 +69,14 @@ const panels = [...extraLabs, ...exploreLabs];
     <div class="playground" data-playground>
       <div class="session">
         <div class="patch">
-          <p class="lab-title" data-beat>Jump settings</p>
-          <p class="lab-note" data-beat>Switch off coyote time to see what happens when you jump just past the edge.</p>
+          <p class="lab-title" data-beat>{playground.jump}</p>
+          <p class="lab-note" data-beat>{playground.jumpText}</p>
         </div>
         <ul>
           {techniques.map(({ id, slug, name, value }) => (
             <li data-beat>
               <div>
-                <a href={lessonUrl(slug)}>{name}</a>
+                <a href={lessonAddress(language, slug)}>{name}</a>
                 <span>{value}</span>
               </div>
               <Switch label={name} technique={id} />
@@ -118,17 +92,17 @@ const panels = [...extraLabs, ...exploreLabs];
               <div class="status">
                 <span>{label}</span>
                 <span class="verdict" data-verdict></span>
-                <span>Falls <b data-falls>0</b></span>
+                <span>{playground.falls} <b data-falls>0</b></span>
               </div>
               <canvas width="640" height="288" aria-hidden="true"></canvas>
             </div>
           ))}
         </div>
         <div class="controls">
-          <button type="button" class="jump" data-jump>Jump <kbd>Space</kbd></button>
-          <p>Both runners receive the same input at 120 Hz.</p>
-          <button type="button" class="replay" data-replay>Step through</button>
-          <button type="button" class="pause" data-pause>Pause</button>
+          <button type="button" class="jump" data-jump>{playground.jumpButton} <kbd>{playground.space}</kbd></button>
+          <p>{playground.sameInput}</p>
+          <button type="button" class="replay" data-replay>{playground.replay}</button>
+          <button type="button" class="pause" data-pause>{playground.pause}</button>
         </div>
       </div>
     </div>
@@ -143,7 +117,7 @@ const panels = [...extraLabs, ...exploreLabs];
             <p class="lab-title">{title}</p>
             <p class="lab-note">{note}</p>
           </div>
-          <a class="lab-lesson-link" href={lessonUrl(slug)}>{link}</a>
+          <a class="lab-lesson-link" href={lessonAddress(language, slug)}>{link}</a>
         </div>
         <div class="demo" data-lazy-demo data-slug={slug} data-scripts={scripts} />
       </div>

@@ -1,28 +1,29 @@
 import type { SearchEntry } from '../pages/search.json';
+import { matches, queryTerms } from './search-words';
 import { rankSymptoms, type SymptomEntry } from './symptom-search';
+import { fill, lessonHref, words } from './words';
 
 const GROUPS: [SearchEntry['kind'] | 'symptom', string, number][] = [
-  ['page', 'Go to', 3],
-  ['lesson', 'Lessons', 6],
-  ['symptom', 'What it looks like when it goes wrong', 4],
-  ['build', 'Build it', 3],
-  ['case', 'Games', 4],
-  ['person', 'People', 3],
-  ['console', 'Consoles', 3],
+  ['page', words.search.page, 3],
+  ['lesson', words.search.lesson, 6],
+  ['symptom', words.search.symptom, 4],
+  ['build', words.search.build, 3],
+  ['case', words.search.case, 4],
+  ['person', words.search.person, 3],
+  ['console', words.search.console, 3],
 ];
 const SYMPTOM_LETTERS = 4;
 
-type Result = Pick<SearchEntry, 'name' | 'note' | 'url'>;
+type Result = Pick<SearchEntry, 'name' | 'note' | 'url' | 'english'>;
 
 /** How well an entry answers: every word must be found, and a name counts for more than the text around it. */
 function score(entry: SearchEntry, terms: string[]) {
   const name = entry.name.toLowerCase();
   let total = 0;
   for (const term of terms) {
-    const starts = (text: string) => text.split(/[^a-z0-9]+/).some((word) => word.startsWith(term));
     if (name.startsWith(term)) total += 4;
-    else if (starts(name)) total += 3;
-    else if (starts(entry.words)) total += 1;
+    else if (matches(name, term)) total += 3;
+    else if (matches(entry.words, term)) total += 1;
     else return 0;
   }
   return total + (name === terms.join(' ') ? 4 : 0);
@@ -47,10 +48,11 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
     input.setAttribute('aria-activedescendant', all[active]?.id ?? '');
   }
 
-  function row({ name, note, url }: Result, id: string) {
+  function row({ name, note, url, english }: Result, id: string) {
     const link = document.createElement('a');
     Object.assign(link, { href: url, id, tabIndex: -1 });
     link.setAttribute('role', 'option');
+    if (english) link.hreflang = 'en';
     for (const [tag, text] of [['b', name], ['span', note]]) {
       const cell = document.createElement(tag);
       cell.textContent = text;
@@ -61,14 +63,14 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
 
   async function update() {
     const query = input.value.trim().toLowerCase();
-    const terms = query.split(/[^a-z0-9]+/).filter(Boolean);
+    const terms = queryTerms(query);
     const all = await (entries ??= load<SearchEntry[]>(dialog.dataset.entries!));
     const wrong = query.length >= SYMPTOM_LETTERS ? rankSymptoms(await (symptoms ??= load<SymptomEntry[]>(dialog.dataset.symptoms!)), query) : [];
     if (query !== input.value.trim().toLowerCase()) return;
 
     const found = (kind: string): { best: number; results: Result[] } => {
       if (kind === 'symptom') {
-        return { best: wrong.length && terms.length > 1 ? 2.5 * terms.length : 0, results: wrong.map(({ symptom, lesson, slug }) => ({ name: symptom, note: lesson, url: `${dialog.dataset.lessons}${slug}/` })) };
+        return { best: wrong.length && terms.length > 1 ? 2.5 * terms.length : 0, results: wrong.map(({ symptom, lesson, slug }) => ({ name: symptom, note: lesson, url: lessonHref(slug, dialog.dataset.lessons!) })) };
       }
       if (!terms.length) return { best: 0, results: kind === 'page' ? all.filter((entry) => entry.kind === 'page') : [] };
       const ranked = all.filter((entry) => entry.kind === kind).map((entry) => ({ entry, points: score(entry, terms) })).filter(({ points }) => points);
@@ -92,7 +94,7 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
       }),
     );
     dialog.querySelector<HTMLElement>('[data-none]')!.hidden = count > 0;
-    status.textContent = terms.length ? `${count} results` : '';
+    status.textContent = terms.length ? fill(words.search.results, { count }) : '';
     list.scrollTop = 0;
     point(0);
   }

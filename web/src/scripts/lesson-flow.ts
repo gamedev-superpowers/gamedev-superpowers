@@ -13,10 +13,15 @@ import {
   setLast,
   studyPath,
 } from './progress';
+import { fill, isTranslated, words } from './words';
 import { mountFinishRun } from './scenes/finish-run';
+
+const { lesson: t } = words;
 
 /** Longest dock label, in characters, that fits a phone beside the other buttons. */
 const SHORT_LABEL = 14;
+/** Chinese and Japanese letters take the room of two. */
+const WIDE = /[\u3000-\u9fff\uff00-\uffef]/g;
 
 /**
  * Where the demo sits: a picture beside the idea, large with its controls while you try it,
@@ -61,15 +66,17 @@ export function mountLesson(root: HTMLElement) {
 
   // Opened from a study path: "next", the way back and the contents follow the path.
   function followStudyPath() {
+    // A path is a list of English lessons.
+    if (isTranslated) return;
     const path = studyPath();
     const at = path?.following ? path.lessons.findIndex((item) => item.slug === slug) : -1;
     if (!path || at < 0) return;
     const lessonUrl = (item: { slug: string }) => `../${item.slug}/`;
-    const place = `${at + 1} of ${path.lessons.length}`;
+    const place = fill(t.place, { at: at + 1, all: path.lessons.length });
 
     const barLink = find<HTMLAnchorElement>('[data-bar-back]');
     barLink.href = path.url;
-    barLink.setAttribute('aria-label', `Back to ${path.name}`);
+    barLink.setAttribute('aria-label', fill(t.backTo, { name: path.name }));
     find('[data-bar-name]').textContent = `${path.name} · ${place}`;
 
     const group = find<HTMLAnchorElement>('[data-contents-group]');
@@ -96,10 +103,10 @@ export function mountLesson(root: HTMLElement) {
     card.hidden = !after;
     if (!after) return;
     card.href = lessonUrl(after);
-    card.querySelector('[data-card-kicker]')!.textContent = `Next in ${path.name} · ${at + 2} of ${path.lessons.length}`;
+    card.querySelector('[data-card-kicker]')!.textContent = fill(t.nextIn, { name: path.name, at: at + 2, all: path.lessons.length });
     card.querySelector('[data-card-name]')!.textContent = after.name;
     card.querySelector('[data-card-tagline]')!.innerHTML = after.taglineHtml;
-    card.querySelector('[data-card-minutes]')!.textContent = `${after.minutes} min`;
+    card.querySelector('[data-card-minutes]')!.textContent = fill(t.minutes, { count: after.minutes });
     const canvas = card.querySelector('canvas');
     if (canvas && after.demoScripts) {
       canvas.dataset.demo = after.slug;
@@ -135,17 +142,17 @@ export function mountLesson(root: HTMLElement) {
     const label = find('[data-lesson-status]');
     label.hidden = state === 'todo';
     label.dataset.state = state;
-    label.textContent = { todo: '', read: 'Read', mastered: 'Mastered', review: 'Review due' }[state];
+    label.textContent = { todo: '', read: t.read, mastered: t.mastered, review: t.review }[state];
 
     const mastered = isMastered(slug) && state !== 'review';
     scene.toggleAttribute('data-won', mastered);
-    find('[data-finish-kicker]').textContent = mastered ? 'Mastered' : state === 'review' ? 'Back in your review queue' : 'End of the lesson';
+    find('[data-finish-kicker]').textContent = mastered ? t.mastered : state === 'review' ? t.inReview : t.end;
     find('[data-finish-note]').textContent = mastered
-      ? 'You answered it for real. On to the next one.'
+      ? t.masteredNote
       : state === 'review'
-        ? 'You missed the question this time. It will wait for you in Review.'
+        ? t.reviewNote
         : root.querySelector('[data-kind="check"]')
-          ? 'Answer the question to master this lesson.'
+          ? t.answerNote
           : '';
   }
 
@@ -165,9 +172,9 @@ export function mountLesson(root: HTMLElement) {
     if (current > 0) back.href = '#' + steps[current - 1].id;
     next.href = after ? '#' + after.id : root.dataset.nextLesson!;
     next.toggleAttribute('data-waiting', waiting);
-    nextLabel.textContent = waiting ? 'Skip' : after ? after.dataset.title! : root.dataset.nextName!;
-    nextLabel.toggleAttribute('data-long', nextLabel.textContent.length > SHORT_LABEL);
-    place.textContent = `${current + 1} of ${steps.length}`;
+    nextLabel.textContent = waiting ? t.skip : after ? after.dataset.title! : root.dataset.nextName!;
+    nextLabel.toggleAttribute('data-long', nextLabel.textContent.replace(WIDE, '--').length > SHORT_LABEL);
+    place.textContent = fill(t.place, { at: current + 1, all: steps.length });
   }
 
   function paintBar() {
@@ -189,7 +196,7 @@ export function mountLesson(root: HTMLElement) {
     if (!demoToggle) return;
     root.toggleAttribute('data-demo-open', open);
     demoToggle.setAttribute('aria-pressed', String(open));
-    demoToggle.textContent = open ? 'Hide demo' : 'Open demo';
+    demoToggle.textContent = open ? t.hideDemo : t.openDemo;
   }
 
   function render() {
@@ -293,7 +300,7 @@ export function mountLesson(root: HTMLElement) {
   if (stoppedAt && document.getElementById(stoppedAt.id)) {
     const resume = find<HTMLAnchorElement>('[data-resume]');
     resume.href = '#' + stoppedAt.id;
-    resume.textContent = `Pick up at “${stoppedAt.title}” →`;
+    resume.textContent = fill(t.pickUp, { title: stoppedAt.title });
     resume.hidden = false;
   }
 }

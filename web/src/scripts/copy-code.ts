@@ -1,3 +1,5 @@
+import { words } from './words';
+
 const COPY_FEEDBACK_MS = 1800;
 
 export function mountCopyButtons(root: ParentNode) {
@@ -6,11 +8,11 @@ export function mountCopyButtons(root: ParentNode) {
       const code = button.closest('.code-block')?.querySelector('pre')?.textContent ?? '';
       try {
         await navigator.clipboard.writeText(code);
-        button.textContent = 'Copied';
+        button.textContent = words.site.copied;
       } catch {
-        button.textContent = 'Copy failed';
+        button.textContent = words.site.copyFailed;
       }
-      window.setTimeout(() => (button.textContent = 'Copy'), COPY_FEEDBACK_MS);
+      window.setTimeout(() => (button.textContent = words.site.copy), COPY_FEEDBACK_MS);
     });
   });
 }

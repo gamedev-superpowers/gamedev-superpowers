@@ -6,6 +6,7 @@ import { stripMarks } from './markdown';
 import { READY_PATHS } from './paths';
 import { peopleProfiles } from './people';
 import { url } from './site';
+import { lessonsIn, otherLanguages, pageLanguage, words } from './translations';
 
 export type CardArt =
   /** The PC of the home page. */
@@ -68,12 +69,24 @@ const sections: Record<string, Card> = {
 };
 
 // Fonts here hold Latin letters only.
+const LATIN = otherLanguages.filter(({ id }) => id === 'pt-br');
 const readable = (text: string) => !/[^\u0000-\u024f\u2000-\u206f]/.test(text);
+
+/** The pages of a language that our fonts can write. The others share the English cards. */
+const translatedCards = LATIN.flatMap(({ id }): [string, Card][] => {
+  const { home: atHome, learn } = words(id).page;
+  return [
+    [id, { ...home, title: atHome.card, line: atHome.cardLine }],
+    [`${id}/learn`, { ...sections.learn, title: learn.card, line: learn.cardLine }],
+    ...lessonsIn(id).map((lesson): [string, Card] => [`${id}/lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: demo(lesson.slug) }]),
+  ];
+});
 
 const entry = (id: string, card: Card): [string, Card] => [id, card];
 
 export const cards = new Map<string, Card>([
   ...Object.entries(sections),
+  ...translatedCards,
   ...lessons.map((lesson) => entry(`lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: demo(lesson.slug) })),
   ...builds.map((build) => {
     const preview = buildPreviewSlug(build);
@@ -94,7 +107,9 @@ export const cards = new Map<string, Card>([
 
 /** The card of a page. An article of the handbook and the check of a lesson share the card of their lesson. */
 export function cardFor(pathname: string) {
-  const path = pathname.slice(url().length).replace(/\/$/, '') || 'home';
+  const own = pathname.slice(url().length).replace(/\/$/, '');
+  if (own && cards.has(own)) return { id: own, title: cards.get(own)!.title };
+  const path = pageLanguage(pathname).path.replace(/\/$/, '') || 'home';
   const [section, slug] = path.split('/');
   const lesson = `lessons/${slug}`;
   const id = cards.has(path) ? path : ['handbook', 'lessons'].includes(section) && cards.has(lesson) ? lesson : 'home';

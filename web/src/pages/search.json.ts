@@ -4,6 +4,7 @@ import { cases, caseSlug, chapterTitle, consoles, courseOrder, launches } from '
 import { stripMarks } from '../lib/markdown';
 import { peopleProfiles } from '../lib/people';
 import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl, personPageUrl, url } from '../lib/site';
+import { pathIn, words } from '../lib/translations';
 
 export interface SearchEntry {
   kind: 'page' | 'lesson' | 'build' | 'case' | 'person' | 'console';
@@ -12,26 +13,20 @@ export interface SearchEntry {
   url: string;
   /** More words to find it by, in lowercase. */
   words: string;
+  /** On a page in another language: this one is only in English. */
+  english?: boolean;
 }
 
-const page = (name: string, note: string, path: string, words: string): SearchEntry => ({ kind: 'page', name, note, url: url(path), words });
+/** The pages of the site, by the words of one language. */
+export const sitePages = (language: string) =>
+  Object.entries(words(language).page.searchPages).map(([path, [name, note, also]]): SearchEntry => {
+    const address = path.startsWith('#') ? path : `${path}/`;
+    const own = pathIn(language, address);
+    return { kind: 'page', name, note, url: own ?? url(address), words: also, english: own === undefined || undefined };
+  });
 
-const entries: SearchEntry[] = [
-  page('Handbook', 'Every lesson, just to read', 'handbook/', 'read articles contents book'),
-  page('Learning paths', 'Step by step, in an order that builds up', 'learn/', 'lessons course start'),
-  page('All lessons', 'Every chapter as a map or a list', 'lessons/', 'chapters course map list'),
-  page('Demos', 'Everything you can play with', 'demos/', 'play interactive simulations'),
-  page('Build', 'Projects to make from scratch', 'build/', 'projects make tutorial'),
-  page('Fix a bug', 'Say what looks wrong, get the cause', 'symptoms/', 'symptoms problems wrong'),
-  page('Library', 'Games, people, consoles and sources', 'library/', ''),
-  page('Case studies', 'How shipped games were made', 'case-studies/', 'games talks gdc postmortems'),
-  page('How games found players', 'Marketing of indie games, step by step', 'case-studies/marketing/', 'marketing wishlists steam launch indie promotion'),
-  page('People', 'Designers, engineers and artists', 'people/', 'makers authors'),
-  page('Consoles', 'The machines games ran on', 'consoles/', 'hardware specs'),
-  page('Sources', 'Papers, talks and books', 'sources/', 'references books articles'),
-  page('GameDev Daily', 'A new bug to beat every day', 'daily/', 'game quiz'),
-  page('Agent plugin', 'The lessons in your coding agent', '#install', 'claude code codex cursor skill install'),
-  page('Roadmap', 'What comes next', 'roadmap/', ''),
+export const entries: SearchEntry[] = [
+  ...sitePages('en'),
   ...courseOrder.map((lesson): SearchEntry => ({
     kind: 'lesson',
     name: lesson.name,
