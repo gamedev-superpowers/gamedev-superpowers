@@ -35,7 +35,7 @@ Start a new session and ask the way you always do: "make the combat feel better"
 - **`game-verify`** has recipes for measuring game feel, images, frame time, networking and determinism.
 - **A session hook**, in Claude Code and Codex, reminds the agent that the skills exist when a session starts in a game project. It reads file names and a few project files, writes nothing and uses no network. On Windows it needs Git Bash.
 
-The skills are text files and one Python script that searches them on your machine. Nothing is sent anywhere.
+The skills are text files and a few small Python 3 scripts that run on your machine: one searches the lessons, the others measure screenshots. Nothing is sent anywhere.
 
 ## Change something
 

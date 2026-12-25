@@ -1,0 +1,111 @@
+# The content
+
+Everything the site and the plugin say is in this folder. This file says where a fact belongs and how to write it. [AGENTS.md](../AGENTS.md) has the commands to run afterwards.
+
+| File or folder | What it holds |
+| --- | --- |
+| `chapters.json` | The order of the chapters, and of the lessons in each |
+| `chapters/<chapter>/` | The lessons |
+| `lessons/<slug>.md` | The long read of a lesson. Optional |
+| `sources.json`, `library.json` | Sources that two or more lessons cite, and books |
+| `verification.json`, `verification-manual.json` | Which sources could be opened. The second holds those a person checked because the script could not |
+| `cases.json` | Case studies: a problem in a shipped game, what the team chose and what it cost |
+| `launches/` | How an indie game found its players, one file per game |
+| `people.json`, `consoles.json` | The people and the machines |
+| `builds.json`, `starters/` | The projects to build from scratch, and the file that each one starts from |
+| `art/` | The Art section: topics, a weekly plan, words, flaws, pictures to repair, processes and paintings |
+| `daily.json`, `daily-games.json` | The days of the Daily, and every game a player can guess |
+| `covers.json`, `console-photos.json` | Where each cover and photo comes from |
+| `symptoms.json`, `translator.json` | From what somebody sees or says to the lessons that help |
+| `engines.json`, `skills.json` | Which engine manual pages and which measuring recipes go with a chapter |
+| `roadmap.json` | The plans at [/roadmap/](https://gamedevsuperpowers.com/roadmap/): a title, a sentence and the number of an issue. When the issue closes, take the plan out |
+| `gamedev/`, `verify/` | The hand-written pages of the two skills |
+| `translations/` | The site in other languages. It has [its own README](translations/README.md) |
+
+## A lesson
+
+A new lesson needs its slug in `chapters.json`, an entry in each of the four files of its chapter, and a demo with the same slug.
+
+| File | Fields |
+| --- | --- |
+| `human.json` | `slug`, `num`, `name`, `title`, `level`, `tagline`, `text`, `sections`, `related`, and the optional `brain` (why it works on a player, with a source) and `family` (the variants of a technique, compared) |
+| `agent.json` | `prompt`, `symptoms`, `engines`, `vr`, `avoid`, `verify`, `terms`, and the optional `levers` and `bar` |
+| `refs.json` | The sources. One has `"first": true`, the one to open first |
+| `questions.json` | A `question`, three `answers` with the right one first, a `why`, and the optional `practice` list with more of them |
+
+A block of code names its language after the three backticks. Use `text` for a diagram, a table or output, and nothing for pseudocode. In a long read, a `plain` block right after the code says in everyday words what the code does. The site shows it instead of the code to people who ask for plain language, so change it when you change the code.
+
+`title` is what a search engine shows: at most 60 characters, no two alike, in words somebody would type. A slug never changes, because links, bookmarks and saved progress point at it.
+
+### Decide who a sentence is for
+
+A lesson serves a person who wants to understand something and an agent that is working in somebody's project. Each has its own fields.
+
+| Reader | Fields | Write it as |
+| --- | --- | --- |
+| Person | `tagline`, `text`, `brain`, `questions.json`, `lessons/`, and the sections `Implementation example`, `Why it matters today`, `Timeline`, `Common myths`, `Practice` (an exercise to do by hand) and `With an artist’s eye` | A teacher: the problem, the idea, the cost |
+| Both | `family`, `refs.json`, and the sections `When to use it` and `Common mistakes` | Plain and concrete |
+| Agent | All of `agent.json`, and a section with any other title | An instruction it can check: what to build, what to measure, when not to |
+
+If `text` reads like a specification ("Integrate the ball every step"), or `prompt` like a lesson ("Imagine you are"), the sentence is in the wrong field.
+
+### Levels
+
+A chapter opens with `intro` lessons and climbs. It never opens on a `deep` one.
+
+| `level` | The reader | The lesson |
+| --- | --- | --- |
+| `intro` | Has played games | One idea, and something to see and feel. No mathematics beyond arithmetic |
+| `core` | Can write a game loop | The standard technique, its cost, the usual mistakes, notes for the engines |
+| `deep` | Wants the internals | Hardware numbers, papers, whole code, how it fails. Usually has a long read |
+
+### Levers and the bar
+
+An agent tends to change the first thing that explains a complaint, and to stop at the first version that runs. These two fields work against that.
+
+- `levers` lists everything that moves the result, each as "lever: what it changes". Include the levers this lesson does not teach, because the cause is often one of those.
+- `bar` describes a version good enough to ship. `shipped` says in sentences what it does that a first version leaves out. `tells` lists the signs of a first version, to look for in a run or a picture. `cost` is a measured cost with its hardware. `source` is the exact title of one of the lesson's references. `shipped` and `source` are required.
+
+Take every number in a `bar` from a production source you opened. An invented bar is worse than none, because agents build to it.
+
+## Sources
+
+Every claim needs a source that a reader can open. Take the original over a summary, in this order:
+
+1. The paper or the talk: SIGGRAPH and its *Advances in Real-Time Rendering* course, I3D, HPG, EGSR, JCGT, GDC, Digital Dragons, Eurographics.
+2. Documents of the makers: engine manuals, NVIDIA and *GPU Gems*, AMD GPUOpen, Intel, Apple, the Khronos and W3C specifications.
+3. Source code of a game or an engine that shipped.
+4. Postmortems and interviews with the people who built it.
+5. Books, by chapter.
+
+Never invent an address, a page number or a quote. `python tools/check_refs.py --new` tries the sources you added.
+
+| How often it is cited | Where it goes |
+| --- | --- |
+| By one lesson | In the lesson's `refs.json`: `kind`, `title`, `by`, `year`, `url` |
+| By two or more | Once in `sources.json`. Each lesson writes `{"source": "<id>"}` |
+| A book | Once in `library.json`. Each lesson writes `{"book": "<id>"}` |
+
+What a source is worth to this lesson stays in the lesson: `why`, `where` (the page, chapter or minute) and `facts` (what you read there and checked). `brain.source` and the rows of `family` cite in the same way. An id never changes.
+
+## How to write
+
+- Show the problem, then the idea, then its name.
+- Give numbers: frames, milliseconds, bytes. "0.3 ms on a Steam Deck" says something, and "fast" does not.
+- Use short sentences and everyday words. Many readers learned English as a second language.
+- Say when a technique does not fit, and what else solves the same problem.
+- Write your own words. Quote at most a line, and name its author.
+- Leave out sentences that announce what follows, such as "In this lesson we will".
+- Mark the one to three terms a reader should remember with `==double equals==`, once, where they first appear in the text for people. Never inside code, headings or links.
+
+## Everything else
+
+`build.py` stops with a message when one of these is incomplete. What it cannot check:
+
+- **A case study** (`cases.json`) has the title of its talk. Add a `searchTitle` when that is over 60 characters.
+- **A marketing story** (`launches/`) needs somebody who made or published the game and told in public what happened, with numbers. `[[id]]` after a claim points at its entry in `sources`. `wishlists.points` holds only totals that somebody published, with their date. Fill in `misses` and `luck` too: what did not work, and what this game had that others may not. Link to a post, and copy neither its text nor its pictures.
+- **A console** (`consoles.json`) needs a source besides Wikipedia, such as a manual, a patent, the maker or a museum. Leave out what you have no source for. An add-on is an entry of its own, and `plugsInto` names its console. An arcade board has no `price` and no `generation`. A computer is described as its first model, with later ones under `models`. The Atari 2600 has nearly every field, so copy its shape.
+- **A person** (`people.json`) has to match a source, a book or a case study here.
+- **A project** (`builds.json`) is a list of steps, and every step ends in a check. Run a starter file before you add it, and say in its `plain` what it does.
+- **A day of the Daily** (`daily.json`) is one game and five secrets, each with a lesson and a clip of a demo. Take a secret from a place where the makers say it, and set `weak` on one that only Wikipedia has.
+- **A painting** (`art/paintings.json`) has to be in the public domain.

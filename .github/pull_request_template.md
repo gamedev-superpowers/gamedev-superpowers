@@ -1,14 +1,12 @@
-## What changed
+**What changed, and why**
 
-<!-- One or two sentences. Name the lesson slug(s). -->
 
-## Sources
+**Sources for new or changed claims**
 
-<!-- Links that back up each new or changed claim. -->
 
-## Checklist
+**Checks**
 
-- [ ] Original, MIT-safe writing (no verbatim copied passages from copyrighted sources)
-- [ ] `python tools/build.py` and `python tools/build_skills.py` ran, and the generated files are committed
-- [ ] `npm run check` and `npm run build` pass in `web/`, and `python tools/test.py` passes
-- [ ] I looked at the demo (if one changed) with `python tools/demo_shot.py`
+- [ ] The words are my own, or my agent's, and copied from nowhere
+- [ ] `python tools/build.py` and `python tools/build_skills.py` ran, and `skills/` is in the commit
+- [ ] I looked at the page or the demo that changed
+- [ ] `python tools/test.py` passes
