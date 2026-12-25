@@ -6,7 +6,36 @@
    "A 5 Hz think tick lets the guard chase for one extra decision after sight breaks",
    "A narrow view cone misses the doorway, making pathfinding fall back to true target"
   ],
-  "why": "If perception is right but the guard still knows where you are, knowledge leaked past the sense step. Chase must steer toward beliefs.lastSeen; reading the true transform gives the AI wall-hacks."
+  "why": "If perception is right but the guard still knows where you are, knowledge leaked past the sense step. Chase must steer toward beliefs.lastSeen; reading the true transform gives the AI wall-hacks.",
+  "practice": [
+   {
+    "question": "Forty guards each think 5 times a second, and the frame graph shows a spike 5 times a second. What do you change?",
+    "answers": [
+     "Start every think timer at a random offset",
+     "Drop the think rate of all guards to 2 Hz",
+     "Let every guard think on every single frame"
+    ],
+    "why": "The guards all think on the same frame, so spread them across the frames between. A lower rate keeps the spikes, only rarer, and thinking every frame multiplies the work."
+   },
+   {
+    "question": "A patrolling guard starts hitting a crate that is in the way. The debug view shows the decision \"patrol\" the whole time. Where is the fault?",
+    "answers": [
+     "The act code has a rule of its own for blocked paths",
+     "The sense code takes the crate for the player briefly",
+     "The think step runs too seldom to notice the crate"
+    ],
+    "why": "An attack that no decision asked for was chosen somewhere below think. A false sighting would have to change the decision first, and a slow think step would leave the guard walking."
+   },
+   {
+    "question": "Three hundred zombies chase your player. The profiler shows that nearly all AI time goes into each one sensing and finding its own path. What do you change?",
+    "answers": [
+     "Share one threat grid and one flow field",
+     "Spread their think timers across the frames",
+     "Run each one's act step every other frame"
+    ],
+    "why": "A crowd that wants the same thing can sense and route once for everybody. Staggering evens out spikes and leaves the total, and the act step is not where the time goes."
+   }
+  ]
  },
  "steering-behaviors": {
   "question": "A homing drone chases a stationary beacon using full-throttle Seek (desired = normalize(target - pos) * maxSpeed) and ends up perpetually orbiting and overshooting the beacon. What steering upgrade stops it?",
@@ -55,7 +84,36 @@
    "Move Stunned inside Calm so that it becomes a sibling of Patrol and Investigate",
    "Add a transition from Stunned to each of the four leaf states and pick one at random"
   ],
-  "why": "Entering a parent normally starts its initial child. A history transition remembers the last active child of Calm, so a guard that was investigating resumes investigating. Moving Stunned would break Combat interrupts, and many explicit transitions are what the hierarchy exists to avoid."
+  "why": "Entering a parent normally starts its initial child. A history transition remembers the last active child of Calm, so a guard that was investigating resumes investigating. Moving Stunned would break Combat interrupts, and many explicit transitions are what the hierarchy exists to avoid.",
+  "practice": [
+   {
+    "question": "A second hit during a stun leaves your guard stunned for good. After a stun the guard should go back to whatever it was doing. What do you change?",
+    "answers": [
+     "A hit while stunned only restarts the timer",
+     "A stun lasts longer than the gap between hits",
+     "A stun after two hits ends in Calm instead"
+    ],
+    "why": "The second hit saved Stunned as the state to return to, so the guard comes back to it forever. A longer stun saves it just the same, and ending in Calm forgets a fight."
+   },
+   {
+    "question": "Guards react to an alarm bell while on Patrol but not while they Investigate. Only calm guards should react, and more calm states are coming. Where does the transition go?",
+    "answers": [
+     "On the Calm parent, once for all its children",
+     "On Patrol and on Investigate, one copy each",
+     "On the root, above both Calm and Combat"
+    ],
+    "why": "A transition on a parent covers every child, including ones added later. Copies have to be remembered for each new state, and on the root the bell would reach guards in Combat too."
+   },
+   {
+    "question": "Chase starts a running sound on entry and stops it on exit. When a transition written on Combat takes the guard to Calm, the sound plays on. What is wrong?",
+    "answers": [
+     "Leaving Combat skips the exit of its active child",
+     "Chase needs history so that Combat can resume it",
+     "The transition belongs on Chase and not on Combat"
+    ],
+    "why": "A change of state has to run the exits from the active leaf up to the shared parent. History only picks where to go back to, and moving the transition down copies it into every Combat state."
+   }
+  ]
  },
  "behavior-trees": {
   "question": "A guard's Behavior Tree places Patrol (which stays Running continuously) as child 1 of a Selector and AttackPlayer as child 2. When the player shoots the guard, it calmly keeps patrolling forever. What broke?",
@@ -84,7 +142,36 @@
    "Add the considerations instead of multiplying them so that the two scores separate",
    "Re-evaluate every frame instead of four times a second so the choice settles faster"
   ],
-  "why": "Close scores that both drift a little will keep crossing. A momentum bonus (about 10%) for the current action, plus a minimum commitment time, adds hysteresis so the NPC switches only when another action is clearly better."
+  "why": "Close scores that both drift a little will keep crossing. A momentum bonus (about 10%) for the current action, plus a minimum commitment time, adds hysteresis so the NPC switches only when another action is clearly better.",
+  "practice": [
+   {
+    "question": "Attack multiplies six considerations and Wait has one. Attack rarely wins, even with all six near 0.9. Any zero should still block it. What do you change?",
+    "answers": [
+     "Make up for the number of considerations",
+     "Average the six instead of multiplying them",
+     "Give Attack a larger momentum bonus"
+    ],
+    "why": "Six values of 0.9 multiply to about 0.53, so a makeup factor lifts long lists back up. An average lets a zero through, and momentum only helps an action that is already running."
+   },
+   {
+    "question": "\"Go to food\" should prefer near food, but food 5 m away and 200 m away score the same. The distance goes into its curve in meters. What do you change?",
+    "answers": [
+     "Scale the distance to 0 to 1 before the curve",
+     "Add the distance to the score as a last step",
+     "Score the actions more often than you do now"
+    ],
+    "why": "The curve expects 0 to 1, so anything past 1 m reads as the same value. Adding raw meters would swamp every other factor and favor far food, and scoring more often repeats the mistake."
+   },
+   {
+    "question": "Unlock, open, walk through, close: each is a utility action, and your NPC sometimes does them out of order. The order must hold. What do you change?",
+    "answers": [
+     "Put them in one sequence that utility picks whole",
+     "Shape the curves so the four scores fall in order",
+     "Raise momentum so each step leads into the next"
+    ],
+    "why": "A fixed order belongs in a script or sequence, with utility deciding only when to start it. Tuned scores shift as inputs change, and momentum holds the current step instead of moving on."
+   }
+  ]
  },
  "perception-and-stealth": {
   "question": "Testers report two things. A player standing behind a knee-high crate, visible from the knees up, is never spotted. A player whose feet show under a hanging banner, with the rest hidden, is spotted at once. The guard casts one line-of-sight ray per check. What is wrong?",
@@ -93,7 +180,36 @@
    "The view cone is too narrow, so crates and banners at its edge are treated as the same place",
    "The rays come too rarely; ten checks a second miss a player who is behind something low"
   ],
-  "why": "One ray answers 'is this one point visible'. Aimed at the feet it misses a player who is nearly all in view and catches one who is nearly all hidden. Several points give a share, and the share can drive the meter, as Splinter Cell Blacklist does with eight bones. A cone or a faster timer would not explain why only the feet matter."
+  "why": "One ray answers 'is this one point visible'. Aimed at the feet it misses a player who is nearly all in view and catches one who is nearly all hidden. Several points give a share, and the share can drive the meter, as Splinter Cell Blacklist does with eight bones. A cone or a faster timer would not explain why only the feet matter.",
+  "practice": [
+   {
+    "question": "A guard hears footsteps through a solid wall, though the way around is 40 m. Guards just around an open corner should still hear them. What do you change?",
+    "answers": [
+     "Measure how far the sound goes along open paths",
+     "Drop any noise whose straight line hits a wall",
+     "Halve the distance at which footsteps are heard"
+    ],
+    "why": "A path through doors and corridors is long behind a wall and short around a corner. A blocking ray deafens the guard at the corner, and a smaller radius still reaches through walls."
+   },
+   {
+    "question": "Your awareness meter gives players two seconds to hide, yet testers call detection random: the alarm seems to come from nowhere. What do you change?",
+    "answers": [
+     "Show the meter filling, with its direction",
+     "Make the meter take five seconds to fill",
+     "Drain the meter at once when sight breaks"
+    ],
+    "why": "Players cannot use time they do not know they have. A slower or more forgiving meter that stays hidden still ends in an alarm out of nowhere."
+   },
+   {
+    "question": "A guard's view cone should be 100 degrees wide. The code accepts a target when dot(forward, toTarget) >= cos(100°), and the guard sees behind its shoulders. What do you change?",
+    "answers": [
+     "Compare with cos(50°), half of the full cone",
+     "Compare with cos(200°), twice the full cone",
+     "Keep the test and shorten the sight range"
+    ],
+    "why": "The angle between forward and the target can go to either side, so the limit is half the cone. As written the cone is 200 degrees wide, a shorter range keeps that width, and cos(200°) lets in even more."
+   }
+  ]
  },
  "flow-fields": {
   "question": "When an RTS player orders 600 units to attack one enemy base, launching 600 separate A* searches freezes the frame for 45 ms. Why do flow fields scale effortlessly here?",
@@ -122,7 +238,36 @@
    "Remove the relax phase completely so the director maintains constant spawn pressure",
    "Lower the peak intensity threshold to 0.2 globally so every run hits climaxes faster"
   ],
-  "why": "If stress only counts damage, a player who kills everything before it hurts them looks calm forever. Booth's director also raised intensity for enemies killed nearby. Dropping relax removes pacing, and a low peak for everyone overwhelms weak players."
+  "why": "If stress only counts damage, a player who kills everything before it hurts them looks calm forever. Booth's director also raised intensity for enemies killed nearby. Dropping relax removes pacing, and a low peak for everyone overwhelms weak players.",
+  "practice": [
+   {
+    "question": "During a long horde fight a player who fends everything off watches their intensity drain, and the director sends even more. What do you change?",
+    "answers": [
+     "Hold the decay while enemies are on a player",
+     "Slow the decay to a tenth for the whole game",
+     "Count each point of damage taken twice over"
+    ],
+    "why": "A player in the middle of a fight is not calming down. A slower decay everywhere drags out every rest, and more weight on damage does nothing for a player who takes none."
+   },
+   {
+    "question": "Fast teams complain of long quiet walks after each fight, while careful teams use the whole rest. What do you change?",
+    "answers": [
+     "Also end the rest once a team has moved far",
+     "Cut the rest to 10 seconds for both kinds",
+     "Raise the peak so that fast teams fight longer"
+    ],
+    "why": "Distance covered tells the two apart: a fast team gets the next wave sooner and a careful one keeps its rest. A short rest takes the relief from both, and a higher peak leaves the quiet as long as before."
+   },
+   {
+    "question": "A new team goes down to the first few enemies of nearly every wave, long before intensity reaches its peak. What do you change?",
+    "answers": [
+     "Lower the base difficulty for that team",
+     "Lengthen the rest that follows each peak",
+     "Lower the peak that ends each build-up"
+    ],
+    "why": "A team that falls at the start of a wave has a difficulty problem, not a rhythm problem. Rests and peaks only decide how long the waves and the gaps last."
+   }
+  ]
  },
  "navmesh-generation": {
   "question": "Your ogre (radius 1.2 m) keeps getting stuck in 2 m doorways that humans (radius 0.4 m) walk through. Both use the same navmesh. What is the right fix?",
@@ -131,7 +276,36 @@
    "Raise the ogre's climbable slope and step height so it squeezes past door-frame bevels",
    "Disable funnel string-pulling on the ogre so its path stays centered along polygon midpoints"
   ],
-  "why": "A navmesh is eroded by one agent radius. Built for a 0.4 m human, a 2 m door looks passable, but a 2.4 m-wide ogre does not fit. A mesh per size class makes the planner aware of it. Polygon centers do not fix a gap that is too small."
+  "why": "A navmesh is eroded by one agent radius. Built for a 0.4 m human, a 2 m door looks passable, but a 2.4 m-wide ogre does not fit. A mesh per size class makes the planner aware of it. Polygon centers do not fix a gap that is too small.",
+  "practice": [
+   {
+    "question": "A 1.2 m doorway has no mesh through it, though the agent is 0.8 m wide. The floor is flat, nothing stands in the door, and cells are 0.5 m. What do you change?",
+    "answers": [
+     "Rebuild with cells a third of the agent radius",
+     "Give the agent a radius of 0.2 m instead",
+     "Raise the step height the agent can climb"
+    ],
+    "why": "Coarse cells round the walls outward and can close a gap that the agent would fit. A false radius lets the body clip every wall, and there is no step here to climb."
+   },
+   {
+    "question": "Your agents have a valid path across a big hall, but they walk it in zigzags from one polygon center to the next. What do you change?",
+    "answers": [
+     "Pull the path tight through the shared edges",
+     "Build smaller polygons so the centers line up",
+     "Turn on local avoidance to smooth the walk"
+    ],
+    "why": "A funnel pass over the portals adds corners only where the path has to bend. Smaller polygons give more centers to wobble between, and avoidance deals with other agents, not the route."
+   },
+   {
+    "question": "Every time a door opens, your game rebuilds the navmesh of the whole level and drops frames. What do you change?",
+    "answers": [
+     "Split the mesh into tiles and rebuild those hit",
+     "Build with larger cells until the hitch is gone",
+     "Rebuild once the player has left that doorway"
+    ],
+    "why": "Only the tiles around the door have changed. Larger cells cost accuracy all over the level and can close doorways, and waiting leaves agents with a wrong mesh and moves the hitch."
+   }
+  ]
  },
  "goap-planning": {
   "question": "Your GOAP soldier with an empty gun and ammo nearby stands still: the planner returns 'no plan'. Shoot needs gunLoaded; reload needs hasAmmo; getAmmo gives hasAmmo. What should you check first?",
@@ -140,7 +314,36 @@
    "Whether the A* heuristic overestimates remaining steps, making the planner return no plan",
    "Whether the search depth cap blocks three-step chains when actions share preconditions"
   ],
-  "why": "The planner only chains actions whose effects meet the next preconditions. A typo or a missing effect breaks the chain silently. An inadmissible heuristic gives worse plans, not none, and three steps is well within any planner's reach."
+  "why": "The planner only chains actions whose effects meet the next preconditions. A typo or a missing effect breaks the chain silently. An inadmissible heuristic gives worse plans, not none, and three steps is well within any planner's reach.",
+  "practice": [
+   {
+    "question": "A soldier tries a barred door, fails, plans again and walks straight back to the same door. What do you change?",
+    "answers": [
+     "Note the failed door and plan around it",
+     "Make opening any door cost much more",
+     "Replan each frame until the plan differs"
+    ],
+    "why": "With the same facts the search returns the same plan, however often it runs. Remembering the blocked door changes the facts, while a higher cost on all doors also turns soldiers away from good ones."
+   },
+   {
+    "question": "An ally takes the last ammo from a crate, and your soldier still walks there and plays the pickup. What do you change?",
+    "answers": [
+     "Let each action recheck its needs while it runs",
+     "Test the crate with care before each plan starts",
+     "Raise the cost of taking ammo from any crate"
+    ],
+    "why": "The crate was full when the plan was made and emptied afterward, so the running action has to notice and ask for a new plan. A better check at planning time or another cost cannot see that change."
+   },
+   {
+    "question": "Your planner has a fact for every crate, cover spot and distance step, and one search can take 8 ms. What do you change?",
+    "answers": [
+     "Keep few facts and check the details in code",
+     "Raise the cap so that each search can end",
+     "Plan more often so that each plan stays short"
+    ],
+    "why": "Every extra fact multiplies the states the search can visit. A yes or no from code, such as \"ammo nearby\", keeps the state small, while a higher cap or more planning only spends more time."
+   }
+  ]
  },
  "rvo-crowd-avoidance": {
   "question": "Your RTS units use ORCA and never overlap, but in a narrow canyon they press against the walls and stop. Open-field crossings work. What is missing?",
@@ -149,7 +352,36 @@
    "ORCA breaks down past ten neighbors in tight spaces as opposing velocity half-planes cancel",
    "The avoidance time horizon must drop to zero inside canyons so units stop predicting walls"
   ],
-  "why": "Agent-agent ORCA knows nothing about walls. RVO2 adds obstacle lines separately, and the preferred velocity must follow a path around walls. ORCA scales with neighbor count; a time horizon of zero disables avoidance."
+  "why": "Agent-agent ORCA knows nothing about walls. RVO2 adds obstacle lines separately, and the preferred velocity must follow a path around walls. ORCA scales with neighbor count; a time horizon of zero disables avoidance.",
+  "practice": [
+   {
+    "question": "Your ORCA loop sets each unit's velocity as soon as it is solved. Units late in the list behave unlike early ones and sometimes collide. What do you change?",
+    "answers": [
+     "Solve every unit first, then apply the results",
+     "Shuffle the order of the units on every step",
+     "Solve the units nearest their goals before others"
+    ],
+    "why": "Each unit expects its neighbors to be moving as they were when the step began. A shuffled or sorted list still lets some units react to velocities that have already changed."
+   },
+   {
+    "question": "Your pedestrians veer around people far down an empty street and seem to wander. What do you change?",
+    "answers": [
+     "Shorten how far ahead in time they look",
+     "Lower the neighbor limit from 10 to 3",
+     "Nudge their preferred velocity at random"
+    ],
+    "why": "A long time horizon treats a meeting many seconds away as urgent. With one person far ahead a lower limit still includes that person, and random nudges add wander."
+   },
+   {
+    "question": "Your test sends two mirrored ranks of units straight at each other, and they stop face to face for good. What do you change?",
+    "answers": [
+     "Add a tiny random nudge to where they aim",
+     "Let them look much farther ahead in time",
+     "Let each unit take on the whole dodge alone"
+    ],
+    "why": "In a perfectly even scene every unit solves the same problem as its opposite, and a small nudge breaks the tie. Looking farther keeps the mirror, and taking the whole dodge brings back side-to-side swinging."
+   }
+  ]
  },
  "influence-maps": {
   "question": "A tactics AI stamps each enemy's threat (falloff exponent 4, range 6 cells) into a grid, computes safe = 1 - threat for every cell, and sends the agent to the highest cell. In playtests the agent sometimes sprints to the far corner of the level even though empty ground is three cells away. What is missing?",

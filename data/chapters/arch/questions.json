@@ -6,7 +6,36 @@
    "Bilinear sprite filtering blurs sub-pixel camera offsets into visible horizontal jitter",
    "Short high-FPS delta times round player translation into uneven whole-pixel increments"
   ],
-  "why": "A one-frame order lag puts the player off center by speed × frame time, which changes every frame when frame times vary: a shake that grows with uneven frames. Update the camera after movement (LateUpdate, a post-physics tick group)."
+  "why": "A one-frame order lag puts the player off center by speed × frame time, which changes every frame when frame times vary: a shake that grows with uneven frames. Update the camera after movement (LateUpdate, a post-physics tick group).",
+  "practice": [
+   {
+    "question": "When an enemy is destroyed during your update loop, the enemy after it in the list sometimes misses its update. What do you change?",
+    "answers": [
+     "Queue removals and apply them after the loop",
+     "Move dead enemies to the end of the list at once",
+     "Let an enemy be removed only by its own update"
+    ],
+    "why": "Changing a list while walking it shifts what sits at the current index. Moving the dead one, or letting it remove itself, still changes the list mid-walk."
+   },
+   {
+    "question": "Your camera follows inside the fixed 60 Hz step, together with gameplay and physics. On screens of other rates the view moves in jerks. What do you change?",
+    "answers": [
+     "Run it once a frame on interpolated positions",
+     "Raise the fixed step to 144 Hz for everything",
+     "Run it first in each step, before the player"
+    ],
+    "why": "Some frames get no step and others two, so the camera has to run per frame and read positions blended between steps. A new step rate matches one screen at best, and going first adds a step of lag."
+   },
+   {
+    "question": "Your gameplay phase now runs on several threads, and a follower sometimes reads its leader halfway through a move. What do you change?",
+    "answers": [
+     "Have followers read in a phase after the move",
+     "Give the leader a higher priority in the phase",
+     "Create the leader before any of its followers"
+    ],
+    "why": "Within a phase that runs in parallel there is no order to rely on, so the write and the read need a phase boundary between them. A priority number or creation order was only ever about a single list."
+   }
+  ]
  },
  "component-composition": {
   "question": "Your deep class tree (Actor -> LivingActor -> FlyingLivingActor -> ExplodingBoss) forces you to copy-paste Health and Detonate logic into a static ExplodingBarrel prop that isn't a LivingActor. What eliminates the duplication?",
@@ -95,7 +124,36 @@
    "Have the inventory write paused = true every frame while it is open, so it overrides the unpause",
    "Use Time.timeScale for the inventory and a separate true or false flag for the pause menu"
   ],
-  "why": "Two screens each writing one global flag will always disagree in some order. A stack gives one answer: gameplay runs only if no state above it blocks updates. Rewriting the flag every frame or splitting it hides the race."
+  "why": "Two screens each writing one global flag will always disagree in some order. A stack gives one answer: gameplay runs only if no state above it blocks updates. Rewriting the flag every frame or splitting it hides the race.",
+  "practice": [
+   {
+    "question": "A chat window opens over your online match. The match must go on and stay visible, and typing must not steer the hero. How do you add it?",
+    "answers": [
+     "Push it, blocking neither updates nor the drawing",
+     "Keep it off the stack, the same way as the HUD",
+     "Push it, blocking updates but not the drawing"
+    ],
+    "why": "Only the top of the stack gets input, so the hero ignores the typing while the match runs and draws underneath. Off the stack the hero still hears the keys, and blocking updates freezes the match."
+   },
+   {
+    "question": "Your inventory builds its item list when pushed. A player buys a potion in a dialog on top, closes it, and the list has no potion. What do you change?",
+    "answers": [
+     "Rebuild the list when the inventory is resumed",
+     "Let the inventory keep updating under the dialog",
+     "Push a new inventory when the dialog closes"
+    ],
+    "why": "Closing the dialog uncovers the inventory, which is the moment to refresh it. Updating does not rebuild a list made on entry, and a second inventory leaves the stale one underneath."
+   },
+   {
+    "question": "Players drink a potion, open the pause menu, wait a minute and return with the potion ready again. The stack stops gameplay updates. What do you change?",
+    "answers": [
+     "Count cooldowns in time that only gameplay advances",
+     "Restart all cooldowns when the pause menu closes",
+     "Make the pause menu block drawing below it too"
+    ],
+    "why": "A cooldown read from the real clock runs on while gameplay is stopped. Restarting punishes every pause, and what gets drawn has nothing to do with time."
+   }
+  ]
  },
  "update-order-and-tick-groups": {
   "question": "Your third-person game runs at a locked 120 FPS, yet the player's held sword visibly lags one frame behind their hand and jitters whenever turning rapidly. What execution-order bug causes single-frame lag?",
@@ -184,7 +242,36 @@
    "Call the allocator's compaction function before each level load to defragment memory, as heaps do automatically",
    "Raise the heap size by 40 MB, because the failure means the game simply needs more memory than it reserved"
   ],
-  "why": "300 MB free but no 40 MB block means fragmentation: small blocks freed in mixed order leave holes. Giving temporaries their own arena that resets in bulk keeps them out of the general heap. C/C++ heaps cannot compact (pointers would move), and more memory only delays it."
+  "why": "300 MB free but no 40 MB block means fragmentation: small blocks freed in mixed order leave holes. Giving temporaries their own arena that resets in bulk keeps them out of the general heap. C/C++ heaps cannot compact (pointers would move), and more memory only delays it.",
+  "practice": [
+   {
+    "question": "Your enemy keeps a pointer to a path built in the frame arena. It walks the path fine at first, then heads off to nonsense points. What do you change?",
+    "answers": [
+     "Copy the path into memory owned by the enemy",
+     "Reset the frame arena every second frame",
+     "Make the frame arena four times as large"
+    ],
+    "why": "The reset hands the same bytes to the next user, so anything kept longer has to move out. A second frame or a bigger block does not stop a path that is followed for seconds from being overwritten."
+   },
+   {
+    "question": "Your homing missile holds a pointer to a pooled enemy. The enemy dies, its slot is reused, and the missile turns to chase the newcomer. What do you change?",
+    "answers": [
+     "Compare a slot generation before each use",
+     "Hand out the oldest free slot first instead",
+     "Fill a slot with zeros when it is freed"
+    ],
+    "why": "A handle that carries the generation can tell that the slot now holds someone else. Reusing old slots later only delays the mix-up, and zeros are gone once the new enemy moves in."
+   },
+   {
+    "question": "Bullets in your shooter are all the same size, live from a few frames to several seconds and die in any order. What do you allocate them from?",
+    "answers": [
+     "A pool of equal slots with a free list",
+     "The frame arena that resets each frame",
+     "A level arena that resets on unload"
+    ],
+    "why": "A pool reuses each slot as soon as its bullet dies. A frame reset kills bullets still in flight, and a level arena never gets the space back while you play."
+   }
+  ]
  },
  "lockstep-architecture": {
   "question": "Your lockstep strategy game answers orders in 100 ms on good turns and 500 ms on bad ones, and players call it broken. What do you try first?",
