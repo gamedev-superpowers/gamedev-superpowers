@@ -159,7 +159,7 @@
     }
     return { path: out, nearest };
   }
-  function scatter(info) {
+  async function scatter(info, pause) {
     const rng = U.rng(77), list = [], add = (part, index, options, size = 1, tone = 1) => list.push({ part, index, size, tone, from: options.from, trail: options.trail, path: throwPiece({ half: info.half[part], size, ...options }).path });
     const spot = (part, i = 0) => info.places[part][i].slice(0, 3);
     // The big pieces are aimed by hand: they carry the shape of the blast.
@@ -172,8 +172,9 @@
     add('post', 1, { from: spot('post', 1), v: [7.4, 6.6, 1.6], spin: [2.1, 0.4, -4.0] });
     [[-6.2, 11.6, -4.8], [-3.0, 14.2, -3.0], [-9.4, 7.6, 1.2]].forEach((v, i) => add('barrel', i, { from: spot('barrel', i), v, spin: [4 - i * 3, 1, 5 - i], trail: 1 }));
     // The small ones are drawn by chance, and drawn again when they would hit the robot.
-    const loose = (part, count, slow, fast, small, large) => {
+    const loose = async (part, count, slow, fast, small, large) => {
       for (let i = 0; i < count; i++) for (let attempt = 0; attempt < 9; attempt++) {
+        if (!attempt && i % 4 === 0) await pause();
         const a = rng() * Math.PI * 2, up = 0.35 + rng() * 0.62, speed = lerp(slow, fast, rng() ** 1.5), flat = Math.sqrt(1 - up * up), size = lerp(small, large, rng() ** 2);
         const from = [Math.cos(a) * 0.9 + (rng() - 0.5) * 2, 0.7 + rng() * 2.4, Math.sin(a) * 0.8], spin = [0, 0, 0].map(() => (rng() - 0.5) * 22);
         const made = throwPiece({ half: info.half[part], size, from, v: [Math.cos(a) * flat * speed, up * speed, Math.sin(a) * flat * speed], spin });
@@ -181,7 +182,7 @@
         list.push({ part, index: -1, size, tone: 0.55 + rng() * 0.6, from, path: made.path, trail: part === 'chunk' && i < 6 ? 1 : 0 }); break;
       }
     };
-    loose('wheel', 3, 9, 15, 1, 1); loose('plate', 22, 8, 21, 0.18, 0.75); loose('beam', 12, 8, 19, 0.6, 1.3); loose('chunk', 40, 8, 24, 0.12, 0.42);
+    await loose('wheel', 3, 9, 15, 1, 1); await loose('plate', 22, 8, 21, 0.18, 0.75); await loose('beam', 12, 8, 19, 0.6, 1.3); await loose('chunk', 40, 8, 24, 0.12, 0.42);
     // One wheel gets away and rolls past the robot.
     const roll = new Float32Array(FLIGHT * FPS * 7), r = info.half.wheel[0];
     for (let f = 0, x = 1.0, y = 1.2, z = 2.2, vy = 6.4, spun = 0; f < FLIGHT * FPS; f++) {
@@ -454,13 +455,15 @@
     if (studio.failed) return studio;
     const load = async (name) => { const image = new Image(); image.crossOrigin = 'anonymous'; image.src = at(`${name}.webp`); await image.decode(); return image; };
     const loading = Promise.all([fetch(at('set.json')).then((r) => r.json()), fetch(at('set.bin')).then((r) => r.arrayBuffer()), ...MAPS.map(load)])
-      .then(([info, mesh, ...images]) => Object.assign(studio, build(gl, info, mesh, images), { ready: true }))
+      .then(async ([info, mesh, ...images]) => Object.assign(studio, await build(gl, info, mesh, images), { ready: true }))
       .catch((error) => { studio.failed = true; console.error('explosions-fire-and-smoke', error); });
     window.Demo.art.wait('explosions', loading);
     return studio;
   }
 
-  function build(gl, info, mesh, images) {
+  // Pauses after each heavy part, so that the page stays free while it gets ready.
+  async function build(gl, info, mesh, images) {
+    const pause = () => new Promise((next) => setTimeout(next));
     const T2 = gl.TEXTURE_2D, T3 = gl.TEXTURE_3D;
     const texture = (kind, low, high, wrap, setup) => {
       const x = gl.createTexture(); gl.bindTexture(kind, x); setup();
@@ -483,11 +486,13 @@
       for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
         const s = gl.createShader(kind);
         gl.shaderSource(s, '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;\n' + source); gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
         gl.attachShader(id, s);
       }
       gl.linkProgram(id);
-      if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(id));
+      return id;
+    }
+    function setter(id) {
+      if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error([gl.getProgramInfoLog(id), ...gl.getAttachedShaders(id).map((s) => gl.getShaderInfoLog(s))].join('\n'));
       const slots = {}, units = {};
       for (let k = 0; k < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); k++) {
         const { name, type } = gl.getActiveUniform(id, k);
@@ -507,10 +512,15 @@
         }
       };
     }
-    const run = Object.fromEntries(Object.entries({
+    // All of them compile at the same time. Asking for a result too early would make the page wait for the driver.
+    const programs = Object.entries({
       noise: [FULLSCREEN, NOISE_SLICE], puff: [PUFF_VERTEX, PUFF_FRAGMENT], shade: [FULLSCREEN, SHADE_SLICE], march: [FULLSCREEN, MARCH], scene: [SCENE_VERTEX, SCENE], shadow: [SHADOW_VERTEX, SHADOW],
       backdrop: [FULLSCREEN, BACKDROP], soft: [SOFT_VERTEX, SOFT_FRAGMENT], ember: [EMBER_VERTEX, EMBER_FRAGMENT], join: [FULLSCREEN, JOIN], shrink: [FULLSCREEN, SHRINK], grow: [FULLSCREEN, GROW], finish: [FULLSCREEN, FINISH],
-    }).map(([name, pair]) => [name, program(...pair)]));
+    }).map(([name, pair]) => [name, program(...pair)]), run = {};
+    const status = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR;
+    await window.Demo.art.quiet(gl);
+    if (status) await window.Demo.art.until(() => programs.every(([, id]) => gl.getProgramParameter(id, status)));
+    for (const [name, id] of programs) { run[name] = setter(id); await window.Demo.art.quiet(gl); }
 
     // shapes
     const buffer = (data, use = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, use); return b; };
@@ -532,7 +542,8 @@
 
     // pictures. They hold numbers, not colours: no colour management on the way in.
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    const map = Object.fromEntries(MAPS.map((name, i) => [name, texture(T2, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE, () => gl.texImage2D(T2, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, images[i]))]));
+    const map = {};
+    for (const [i, name] of MAPS.entries()) { map[name] = texture(T2, gl.LINEAR, gl.LINEAR, gl.CLAMP_TO_EDGE, () => gl.texImage2D(T2, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, images[i])); await pause(); }
 
     const full = () => { gl.bindVertexArray(sheet.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     const into = (to, w = to.width, h = to.height) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.frame : null); gl.viewport(0, 0, w, h); };
@@ -543,7 +554,8 @@
 
     const small = Math.min(screen.width, screen.height) < 500;       // a phone
     const cloudBox = small ? volume(72, 60, 64, gl.RGBA16F, 6, gl.CLAMP_TO_EDGE) : volume(112, 90, 102, gl.RGBA16F, 6, gl.CLAMP_TO_EDGE), shade = volume(40, 34, 36, gl.RGBA8, 1, gl.CLAMP_TO_EDGE), shadow = target(512, 512, gl.R8);
-    const pieces = scatter(info), trails = pieces.filter((p) => p.trail).slice(0, TRAILS), spot = new Float32Array(7);
+    await pause();
+    const pieces = await scatter(info, pause), trails = pieces.filter((p) => p.trail).slice(0, TRAILS), spot = new Float32Array(7);
 
     // Targets that depend on the size of the canvas.
     const GRADES = [{ scale: 0.5, steps: 60, wide: 1440 }, { scale: 0.42, steps: 48, wide: 1200 }, { scale: 0.36, steps: 40, wide: 1000 }, { scale: 0.32, steps: 32, wide: 800 }];

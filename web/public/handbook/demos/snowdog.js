@@ -179,24 +179,23 @@
 
   // ---------------------------------------------------------------- the stage, built once
   let stage;
-  function build() {
-    if (stage !== undefined) return stage;
-    const view = Glow.view({ samples: 4, grade: 'vec3 grade(vec3 c, vec2 at) { vec2 q = at - vec2(0.45, 0.55); c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.16); c = pow(c * 1.12, vec3(1.32)); return c * (1.0 - dot(q, q) * 0.55); }' }); if (!view) return (stage = null);
+  const build = Demo.art.inParts(function* () {
+    const view = Glow.view({ samples: 4, grade: 'vec3 grade(vec3 c, vec2 at) { vec2 q = at - vec2(0.45, 0.55); c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.16); c = pow(c * 1.12, vec3(1.32)); return c * (1.0 - dot(q, q) * 0.55); }' }); if (!view) return null;
     const own = (value) => ({ value });
     const shared = { uA: own(new Float32Array(PARTS * 4)), uB: own(new Float32Array(PARTS * 4)), uBall: own(new T.Quaternion()), uFront: own(new T.Vector3()), uSide: own(new T.Vector3()), uUp: own(new T.Vector3()), uMid: own(new T.Vector3()), uEarL: own(new T.Vector3()), uEarR: own(new T.Vector3()), uEye: own(new T.Vector3()), uTime: own(0), uBack: own(new T.Matrix4()), uInto: own(new T.Matrix4()), uMap: own(null), uSoft: own(null), uRim: own(1), uTilt: own(1), uTexels: own(1024), uNear: own(new T.Quaternion()) };
     const target = (n) => new T.WebGLRenderTarget(n, n, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false });
-    const maps = [target(4), target(4)], soft = [target(256), target(256)];
+    yield; const maps = [target(4), target(4)], soft = [target(256), target(256)];
     const flat = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = cover('void main() { gl_FragColor = vec4(1.0); }'); flat.add(quad);
     const step = (frag, extra) => { const m = cover(frag).material; m.uniforms = { ...shared, ...extra }; return m; };
     const press = step(PRESS, { uOld: own(null), uSide2: own(1024), uFill: own(0), uKeep: own(1), uAbove: own(0), uLow: own(0), uFresh: own(1), uBallWas: own(new T.Quaternion()) }), soften = step(SOFTEN, { uOld: own(null), uStep: own(new T.Vector2()) }), small = step(SMALL, { uKind: own(0) });
-    const scene = new T.Scene(), camera = new T.PerspectiveCamera(33, W / VIEW, 0.3, 90), sky = cover(SKY, { uTime: shared.uTime, uHorizon: own(0.8), uLean: own(0) }); scene.add(sky);
-    const grid = new T.PlaneGeometry(2.4, 2.5, 300, 210), field = new T.Mesh(grid, new T.ShaderMaterial({ vertexShader: SNOW_VERT, fragmentShader: SNOW_FRAG, uniforms: shared })); field.frustumCulled = false; scene.add(field);
-    const dog = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: DOG_VERT, fragmentShader: DOG_FRAG, uniforms: { ...shared, uBox: own(new T.Quaternion()), uBlink: own(1), uPixel: own(0.002) }, transparent: true, premultipliedAlpha: true, side: T.DoubleSide })); dog.frustumCulled = false; dog.renderOrder = 2; scene.add(dog);
+    yield; const scene = new T.Scene(), camera = new T.PerspectiveCamera(33, W / VIEW, 0.3, 90), sky = cover(SKY, { uTime: shared.uTime, uHorizon: own(0.8), uLean: own(0) }); scene.add(sky);
+    yield; const grid = new T.PlaneGeometry(2.4, 2.5, 300, 210), field = new T.Mesh(grid, new T.ShaderMaterial({ vertexShader: SNOW_VERT, fragmentShader: SNOW_FRAG, uniforms: shared })); field.frustumCulled = false; scene.add(field);
+    yield; const dog = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: DOG_VERT, fragmentShader: DOG_FRAG, uniforms: { ...shared, uBox: own(new T.Quaternion()), uBlink: own(1), uPixel: own(0.002) }, transparent: true, premultipliedAlpha: true, side: T.DoubleSide })); dog.frustumCulled = false; dog.renderOrder = 2; scene.add(dog);
     const ball = new T.Mesh(new T.SphereGeometry(BALL, 40, 28), new T.ShaderMaterial({ vertexShader: 'varying vec3 vN, vP, vO; void main() { vO = position; vN = mat3(modelMatrix) * normal; vec4 p = modelMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: BALL_FRAG, uniforms: shared })); scene.add(ball);
-    const dots = Glow.sprites(900); dots.renderOrder = 6; scene.add(dots);
+    yield; const dots = Glow.sprites(900); dots.renderOrder = 6; scene.add(dots);
     const pass = (material, to) => { quad.material = material; view.r.setRenderTarget(to); view.r.render(flat, eye); };
     return (stage = { view, shared, maps, soft, press, soften, small, pass, scene, camera, sky, field, dog, ball, dots, owner: null });
-  }
+  });
 
   // ---------------------------------------------------------------- the dog
   const LINK = 0.19, REACH = 0.36;

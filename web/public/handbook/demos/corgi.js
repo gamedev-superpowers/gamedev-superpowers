@@ -183,19 +183,19 @@
     mesh.frustumCulled = false; mesh.receiveShadow = true; return mesh;
   }
   const WIGGLE = 'vec3(0.0, sin(uRun + 0.6) * 0.035, sin(uRun * 0.5) * 0.085) * smoothstep(0.15, -0.6, position.x)';
-  function corgi() {
+  function* corgi() {
     const body = (p) => { let d = stick(p, [-0.36, 0.42, 0], [0.3, 0.43, 0], 0.235, 0.215); d = melt(d, ball([p[0], p[1], p[2] * 0.92], -0.42, 0.42, 0, 0.255), 0.12); for (const z of [-0.12, 0.12]) d = melt(d, ball(p, -0.5, 0.34, z, 0.15), 0.08); d = melt(d, stick(p, [0.32, 0.44, 0], [0.47, 0.64, 0], 0.19, 0.15), 0.14); return melt(d, ball(p, -0.66, 0.6, 0, 0.07), 0.1); };
     const coat = (p) => { const heart = 0.27 - Math.abs(p[2]) * 0.55 + (Math.abs(p[2]) > 0.02 ? 0.05 : 0), pants = (-0.44 - p[0]) * 9 + (heart + 0.24 - p[1]) * 5, belly = (0.27 - p[1]) * 9, bib = (p[0] - 0.36) * 7 - (p[1] - 0.52) * 4; return mixed(mixed(tint.fox, tint.deep, (p[1] - 0.6) * 5), tint.milk, Math.max(pants, belly, bib)); };
     const face = (p) => { let d = ball(p, 0, 0, 0, 0.175); d = melt(d, stick(p, [0.1, -0.04, 0], [0.29, -0.07, 0], 0.095, 0.055), 0.07); for (const s of [-1, 1]) { d = melt(d, ball(p, 0.03, -0.06, s * 0.1, 0.1), 0.05); const q = [(p[0] + 0.03) * 1.9, p[1], p[2]]; d = melt(d, stick(q, [0, 0.12, s * 0.105], [-0.02, 0.37, s * 0.185], 0.088, 0.024), 0.04); } return d; };
     const mask = (p, n) => { if (p[1] > 0.14 && n[0] > 0.45) return tint.pink; const blaze = (0.045 - Math.abs(p[2])) * 30 * (p[0] > 0.03 ? 1 : 0), snout = (p[0] - 0.13) * 14, cheek = (-0.06 - p[1]) * 14; return mixed(mixed(tint.fox, tint.deep, (p[1] - 0.18) * 7), tint.milk, Math.max(blaze, snout, cheek)); };
     const root = new T.Group(), torso = new T.Group(), head = new T.Group(); root.add(torso); torso.add(head); head.position.set(0.54, 0.79, 0); head.scale.setScalar(1.32);
-    const bodySkin = skin(body, [-0.85, 0.05, -0.42], [0.75, 0.98, 0.42], 0.035, coat), headSkin = skin(face, [-0.25, -0.25, -0.32], [0.42, 0.46, 0.32], 0.022, mask);
-    const furs = [fluffy(bodySkin, 0.075, 34, [-0.9, -0.45, 0], { sway: WIGGLE }), fluffy(headSkin, 0.03, 48, [-0.9, 0.1, 0])]; torso.add(furs[0]); head.add(furs[1]);
-    const bits = new Glow.Solid(), orb = (x, y, z, r, c, g = 0) => { bits.move(x, y, z).turned([[0, -r], [r * 0.7, -r * 0.7], [r, 0], [r * 0.7, r * 0.7], [0, r]], 10, c, { glow: g }); };
+    const bodySkin = skin(body, [-0.85, 0.05, -0.42], [0.75, 0.98, 0.42], 0.035, coat); yield; const headSkin = skin(face, [-0.25, -0.25, -0.32], [0.42, 0.46, 0.32], 0.022, mask);
+    yield; const furs = [fluffy(bodySkin, 0.075, 34, [-0.9, -0.45, 0], { sway: WIGGLE }), fluffy(headSkin, 0.03, 48, [-0.9, 0.1, 0])]; torso.add(furs[0]); head.add(furs[1]);
+    yield; const bits = new Glow.Solid(), orb = (x, y, z, r, c, g = 0) => { bits.move(x, y, z).turned([[0, -r], [r * 0.7, -r * 0.7], [r, 0], [r * 0.7, r * 0.7], [0, r]], 10, c, { glow: g }); };
     orb(0.345, -0.045, 0, 0.034, tint.ink); for (const s of [-1, 1]) { orb(0.148, 0.045, s * 0.088, 0.036, tint.ink); orb(0.176, 0.06, s * 0.094, 0.011, [1, 1, 1], 1); } bits.move(0.25, -0.15, 0).box(0, 0, 0, 0.12, 0.025, 0.07, tint.pink, { bevel: 0.012 });
     const shiny = Glow.clay({ rough: 0.35, grain: 0.05 }), face2 = new T.Mesh(bits.build(), shiny); head.add(face2);
-    const paw = (p) => melt(stick(p, [0, 0.02, 0], [0.01, -0.22, 0], 0.085, 0.06), ball(p, 0.045, -0.25, 0, 0.062), 0.05), pawSkin = skin(paw, [-0.16, -0.36, -0.14], [0.18, 0.16, 0.14], 0.028, (p) => mixed(tint.milk, tint.fox, (p[1] + 0.02) * 9)), cloth = Glow.clay({ grain: 0.16, scale: 14, rim: [0.16, 0.1, 0.07] });
-    const legs = [[0.3, 0.13], [0.3, -0.13], [-0.42, 0.14], [-0.42, -0.14]].map(([x, z]) => { const leg = new T.Mesh(pawSkin, cloth); leg.position.set(x, 0.32, z); torso.add(leg); return leg; });
+    yield; const paw = (p) => melt(stick(p, [0, 0.02, 0], [0.01, -0.22, 0], 0.085, 0.06), ball(p, 0.045, -0.25, 0, 0.062), 0.05), pawSkin = skin(paw, [-0.16, -0.36, -0.14], [0.18, 0.16, 0.14], 0.028, (p) => mixed(tint.milk, tint.fox, (p[1] + 0.02) * 9)), cloth = Glow.clay({ grain: 0.16, scale: 14, rim: [0.16, 0.1, 0.07] });
+    yield; const legs = [[0.3, 0.13], [0.3, -0.13], [-0.42, 0.14], [-0.42, -0.14]].map(([x, z]) => { const leg = new T.Mesh(pawSkin, cloth); leg.position.set(x, 0.32, z); torso.add(leg); return leg; });
     root.traverse((q) => { if (q.isMesh) q.castShadow = true; }); return { root, torso, head, legs, furs };
   }
 
@@ -205,10 +205,10 @@
       float a = atan(d.z, d.x), ridge = 0.05 + 0.035 * sin(a * 5.0) + 0.02 * sin(a * 13.0 + 1.0), far = 0.11 + 0.03 * sin(a * 3.0 + 2.0); c = mix(c, vec3(0.62, 0.55, 0.62), smoothstep(0.004, -0.004, up - far)); c = mix(c, vec3(0.36, 0.47, 0.36), smoothstep(0.004, -0.004, up - ridge)); gl_FragColor = vec4(c, 1.0); }`;
 
   let stage;
-  function open() {
-    if (stage || !T) return stage;
+  const open = Demo.art.inParts(function* () {
+    if (!T) return null;
     const view = Glow.view({ shadows: true }), map = Glow.view({ shadows: true, levels: 3, samples: 2 }); if (!view) return null;
-    const scene = new T.Scene(), camera = new T.PerspectiveCamera(56, W / VIEW, 0.07, 160), above = new T.PerspectiveCamera(30, 1.2, 1, 90), time = { value: 0 };
+    yield; const scene = new T.Scene(), camera = new T.PerspectiveCamera(56, W / VIEW, 0.07, 160), above = new T.PerspectiveCamera(30, 1.2, 1, 90), time = { value: 0 };
     const dome = new T.Mesh(new T.SphereGeometry(120, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { uTime: time }, vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: SKY })); scene.add(dome);
     const sun = new T.DirectionalLight(0xffdcae, 3.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 });
     scene.add(sun, sun.target, new T.HemisphereLight(0xbfd8ff, 0xf0b8a0, 2.1));
@@ -219,7 +219,7 @@
     const shade = new T.CanvasTexture(spot); shade.flipY = false;
 
     // floors
-    const S = Glow.Solid, floor = new S(), flat = (x0, x1, z0, z1, y, c) => floor.face([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], c);
+    yield; const S = Glow.Solid, floor = new S(), flat = (x0, x1, z0, z1, y, c) => floor.face([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], c);
     floor.middle = [0, -5, 0]; flat(-16, 13, -12, -3, 0, tint.trim); flat(9, 13, -3, -1, 0, tint.trim); flat(-2, 5, -3, 5, 0, tint.trim); flat(-2, 13, 5, 10, HIGH, tint.trim);
     for (let k = 0; k < 12; k++) { const a = -1 + k * 0.5, b = a + 0.5; floor.face([[9, groundAt(10, a), a], [13, groundAt(10, a), a], [13, groundAt(10, b - 0.001), b], [9, groundAt(10, b - 0.001), b]], tint.trim); }
     const marble = Glow.clay({ rough: 0.28, grain: 0.05, uniforms: { uSpan: { value: SPAN } }, color: `{ vec2 q = vSpot.xz; vec2 f = floor(q * 0.8); float odd = mod(f.x + f.y, 2.0), vein = smoothstep(0.06, 0.0, abs(fbm(q * 1.4 + f * 7.0) - 0.5)); diffuseColor.rgb = mix(vec3(0.93, 0.80, 0.66), vec3(0.24, 0.52, 0.48), odd); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.72, 0.5, 0.42), vec3(0.6, 0.8, 0.74), odd), vein * 0.45); vec2 line = abs(fract(q * 0.8) - 0.5); diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.485, 0.497, max(line.x, line.y)); diffuseColor.rgb *= texture2D(map2, q / uSpan + 0.5).rgb; }` });
@@ -227,7 +227,7 @@
     const ground = new T.Mesh(floor.build(), marble); ground.receiveShadow = true; scene.add(ground);
 
     // walls with a plinth, a cornice and arches
-    const house = new S(); const arch = (x, z, dx, dz, wide, tall, foot, c, out) => { const pts = []; for (let k = 0; k <= 12; k++) { const a = Math.PI * k / 12; pts.push([x + dx * Math.cos(a) * wide + dz * out, foot + tall + Math.sin(a) * wide, z + dz * Math.cos(a) * wide - dx * out]); } pts.push([x - dx * wide + dz * out, foot, z - dz * wide - dx * out], [x + dx * wide + dz * out, foot, z + dz * wide - dx * out]); const was = house.middle; house.middle = [x - dz * 5, foot, z + dx * 5]; house.face(pts, c); house.middle = was; };
+    yield; const house = new S(); const arch = (x, z, dx, dz, wide, tall, foot, c, out) => { const pts = []; for (let k = 0; k <= 12; k++) { const a = Math.PI * k / 12; pts.push([x + dx * Math.cos(a) * wide + dz * out, foot + tall + Math.sin(a) * wide, z + dz * Math.cos(a) * wide - dx * out]); } pts.push([x - dx * wide + dz * out, foot, z - dz * wide - dx * out], [x + dx * wide + dz * out, foot, z + dz * wide - dx * out]); const was = house.middle; house.middle = [x - dz * 5, foot, z + dx * 5]; house.face(pts, c); house.middle = was; };
     for (const [x0, x1, z0, z1, top, what] of BLOCKS) {
       if (what === 'hedge') continue; const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
       if (what === 'terrace') { house.box(x, HIGH / 2 - 0.03, z, w, HIGH - 0.02, d, tint.plaster, { bevel: 0 }); house.box(x0 + 0.1, HIGH - 0.09, z, 0.34, 0.2, d, tint.trim, { bevel: 0.03 }); for (let k = 0; k < 3; k++) arch(x0, z0 + 0.9 + k * 1.6, 0, -1, 0.5, 0.7, 0.05, tint.night, 0.02); for (let k = 0; k < 4; k++) arch(-1.1 + k * 1.75, z0, 1, 0, 0.5, 0.7, 0.05, tint.night, 0.02); continue; }
@@ -237,24 +237,24 @@
     }
     house.box(-13.3, 3.7, -3, 2.9, 1, 0.55, tint.plaster); house.box(-13.3, 3.12, -3, 2.9, 0.18, 0.72, tint.gold); // over the door
     for (let k = 0; k < 24; k++) { const x = EDGE + 0.5 + k * 0.63; if (x < 12.8) house.move(x, HIGH, 9.8).turned([[0.09, 0], [0.05, 0.12], [0.11, 0.3], [0.05, 0.5], [0.09, 0.6]], 8, tint.trim); } house.move().box(5.5, HIGH + 0.68, 9.8, 15, 0.14, 0.3, tint.trim);
-    const walls = new T.Mesh(house.build(), Glow.clay({ grain: 0.13, scale: 2.2, rim: [0.1, 0.06, 0.05] })); walls.castShadow = walls.receiveShadow = true; scene.add(walls);
+    yield; const walls = new T.Mesh(house.build(), Glow.clay({ grain: 0.13, scale: 2.2, rim: [0.1, 0.06, 0.05] })); walls.castShadow = walls.receiveShadow = true; scene.add(walls);
 
     // posts, and arches along the sides of the hall
-    const post = new S(); for (const [x, z] of POSTS) { post.move(x, 0, z).turned([[0.36, 0], [0.36, 0.12], [0.3, 0.2], [0.26, 0.28], [0.25, 1.4], [0.205, 3.2], [0.23, 3.24], [0.2, 3.3], [0.3, 3.46], [0.36, 3.5], [0.36, 3.62], [0, 3.62]], 18, [tint.gold, tint.trim, tint.trim, tint.trim, tint.trim, tint.trim, tint.gold, tint.gold, tint.gold, tint.trim, tint.trim]); if (z === -7.5) post.move(x, 3.62, z).turned([[0.16, 0], [0.34, 0.2], [0.36, 0.4], [0.2, 0.62], [0, 0.7]], 14, tint.gold); }
+    yield; const post = new S(); for (const [x, z] of POSTS) { post.move(x, 0, z).turned([[0.36, 0], [0.36, 0.12], [0.3, 0.2], [0.26, 0.28], [0.25, 1.4], [0.205, 3.2], [0.23, 3.24], [0.2, 3.3], [0.3, 3.46], [0.36, 3.5], [0.36, 3.62], [0, 3.62]], 18, [tint.gold, tint.trim, tint.trim, tint.trim, tint.trim, tint.trim, tint.gold, tint.gold, tint.gold, tint.trim, tint.trim]); if (z === -7.5) post.move(x, 3.62, z).turned([[0.16, 0], [0.34, 0.2], [0.36, 0.4], [0.2, 0.62], [0, 0.7]], 14, tint.gold); }
     post.move(); for (const z of [-10.8, -4.4]) post.box(-5, 3.76, z, 17, 0.26, 0.5, tint.trim, { bevel: 0.05 });
-    const pillars = new T.Mesh(post.build(), Glow.clay({ rough: 0.5, grain: 0.08, scale: 3, rim: [0.12, 0.08, 0.06] })); pillars.castShadow = pillars.receiveShadow = true; scene.add(pillars);
+    yield; const pillars = new T.Mesh(post.build(), Glow.clay({ rough: 0.5, grain: 0.08, scale: 3, rim: [0.12, 0.08, 0.06] })); pillars.castShadow = pillars.receiveShadow = true; scene.add(pillars);
 
     // lawn, hedges and orange trees
-    const green = new S(); const sheet = (x0, x1, z0, z1, y, step) => { for (let x = x0; x < x1 - 1e-6; x += step) for (let z = z0; z < z1 - 1e-6; z += step) { const a = Math.min(x1, x + step), b = Math.min(z1, z + step); green.middle = [x, y - 9, z]; green.face([[x, y, z], [a, y, z], [a, y, b], [x, y, b]], mixed(tint.lawn, tint.leaf, U.hash(Math.round(x * 3), Math.round(z * 3)) * 0.5)); } green.middle = [0, 0, 0]; };
+    yield; const green = new S(); const sheet = (x0, x1, z0, z1, y, step) => { for (let x = x0; x < x1 - 1e-6; x += step) for (let z = z0; z < z1 - 1e-6; z += step) { const a = Math.min(x1, x + step), b = Math.min(z1, z + step); green.middle = [x, y - 9, z]; green.face([[x, y, z], [a, y, z], [a, y, b], [x, y, b]], mixed(tint.lawn, tint.leaf, U.hash(Math.round(x * 3), Math.round(z * 3)) * 0.5)); } green.middle = [0, 0, 0]; };
     sheet(-16, -2, -2.7, 12, 0, 1); for (const [x0, x1, z0, z1, top, what] of BLOCKS) if (what === 'hedge') green.box((x0 + x1) / 2, top / 2, (z0 + z1) / 2, x1 - x0 - 0.1, top - 0.05, z1 - z0 - 0.1, tint.leaf, { bevel: 0.18 });
     const TREES = [[-15.1, 10.6, 0], [-3, 10.9, 0], [-3.1, -1.6, 0], [12.2, -9.2, 0], [12.2, 9.1, HIGH], [4.2, 4.1, 0], [-15.2, 1, 0], [4.1, -11, 0]], fruit = new S();
     for (const [x, z, y] of TREES) { green.move(x, y + 1.75, z).turned([[0, -0.62], [0.45, -0.48], [0.68, 0], [0.48, 0.48], [0, 0.66]], 12, tint.leaf); fruit.move(x, y, z).turned([[0.3, 0], [0.4, 0.5], [0.44, 0.56], [0.3, 0.56], [0.06, 0.5], [0.05, 1.3]], 12, [tint.red, tint.red, tint.trim, tint.night, tint.deep]); for (let k = 0; k < 9; k++) { const a = k * 2.4, h = 0.5 - k * 0.12, r = Math.sqrt(1 - h * h) * 0.72; fruit.move(x + Math.cos(a) * r, y + 1.75 + h * 0.66, z + Math.sin(a) * r).turned([[0, -0.09], [0.08, -0.04], [0.08, 0.04], [0, 0.09]], 8, light('#ff8a1c')); } }
     green.move(-9.5, 2.3, 6.2).turned([[0.9, 0], [0.7, 0.3], [0, 0.34]], 14, tint.leaf);
     for (let k = 0; k < 60; k++) { const x = -15.5 + U.hash(k, 1) * 13, z = -2 + U.hash(k, 2) * 13.5; if (BLOCKS.some(([a, b, c, d]) => x > a - 0.2 && x < b + 0.2 && z > c - 0.2 && z < d + 0.2) || TRACK.list.some((p) => Math.hypot(p.x - x, p.z - z) < 0.6)) continue; fruit.move(x, 0.1, z).turned([[0.01, 0], [0.05, 0.03], [0, 0.05]], 6, [tint.gold, k % 3 ? tint.milk : tint.pink]); }
-    const cushion = LAND; fruit.move(cushion - 0.1, 0, 7.6).turned([[0.5, 0.02], [0.95, 0.1], [1.0, 0.2], [0.9, 0.3], [0.3, 0.36], [0, 0.32]], 20, [tint.red, tint.gold, tint.red, tint.red, tint.gold]);
-    const plants = fluffy(green.build(), 0.13, 9.5, [0.35, 0.15, 0.2], { shells: 8 }); scene.add(plants);
+    yield; const cushion = LAND; fruit.move(cushion - 0.1, 0, 7.6).turned([[0.5, 0.02], [0.95, 0.1], [1.0, 0.2], [0.9, 0.3], [0.3, 0.36], [0, 0.32]], 20, [tint.red, tint.gold, tint.red, tint.red, tint.gold]);
+    yield; const plants = fluffy(green.build(), 0.13, 9.5, [0.35, 0.15, 0.2], { shells: 8 }); scene.add(plants);
     const pots = new T.Mesh(fruit.build(), Glow.clay({ rough: 0.6, grain: 0.1 })); pots.castShadow = pots.receiveShadow = true; scene.add(pots);
-    const bulk = new T.Mesh(plants.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); bulk.castShadow = true; scene.add(bulk);
+    yield; const bulk = new T.Mesh(plants.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); bulk.castShadow = true; scene.add(bulk);
 
     const land = new T.Mesh(new T.PlaneGeometry(220, 220), Glow.clay({ grain: 0.2, scale: 0.6 })); { const n = land.geometry.attributes.position.count; land.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(Array.from({ length: n }, () => light('#8fae72')).flat()), 3)); land.geometry.setAttribute('glow', new T.BufferAttribute(new Float32Array(n), 1)); } land.rotation.x = -Math.PI / 2; land.position.y = -0.06; land.receiveShadow = true; scene.add(land);
 
@@ -263,10 +263,10 @@
     const rimStone = new S(); for (const [x, z, w, d] of [[1.5, -1.25, 5.6, 0.3], [1.5, 3.65, 5.6, 0.3], [-1.15, 1.2, 0.3, 5], [4.15, 1.2, 0.3, 5]]) rimStone.box(x, 0.14, z, w, 0.28, d, tint.trim, { bevel: 0.06 }); const edgeStone = new T.Mesh(rimStone.build(), Glow.clay({ rough: 0.5, grain: 0.08 })); edgeStone.castShadow = edgeStone.receiveShadow = true; scene.add(edgeStone);
 
     // peacocks: the tail is a fan of a dozen feathers that opens when you look
-    const plume = GL.canvasTex(96, 384, (c) => { c.clearRect(0, 0, 96, 384); const g = c.createLinearGradient(0, 384, 0, 0); g.addColorStop(0, '#0e6b5c'); g.addColorStop(1, '#2fae6c'); c.strokeStyle = g; c.lineWidth = 3; for (let y = 60; y < 380; y += 7) for (const s of [-1, 1]) { const w = 44 * Math.min(1, (400 - y) / 260 + 0.25); c.beginPath(); c.moveTo(48, y + 14); c.quadraticCurveTo(48 + s * w * 0.6, y, 48 + s * w, y - 14); c.stroke(); } for (const [r, col, dy] of [[45, '#2fae6c', 0], [35, '#c98a2a', 2], [27, '#1fb7b4', 4], [17, '#1b2c9c', 8]]) { c.fillStyle = col; c.beginPath(); c.ellipse(48, 50 + dy, r * 0.92, r * 1.05, 0, 0, TAU); c.fill(); } c.strokeStyle = '#f4e3b0'; c.lineWidth = 3; c.beginPath(); c.moveTo(48, 380); c.lineTo(48, 74); c.stroke(); });
+    yield; const plume = GL.canvasTex(96, 384, (c) => { c.clearRect(0, 0, 96, 384); const g = c.createLinearGradient(0, 384, 0, 0); g.addColorStop(0, '#0e6b5c'); g.addColorStop(1, '#2fae6c'); c.strokeStyle = g; c.lineWidth = 3; for (let y = 60; y < 380; y += 7) for (const s of [-1, 1]) { const w = 44 * Math.min(1, (400 - y) / 260 + 0.25); c.beginPath(); c.moveTo(48, y + 14); c.quadraticCurveTo(48 + s * w * 0.6, y, 48 + s * w, y - 14); c.stroke(); } for (const [r, col, dy] of [[45, '#2fae6c', 0], [35, '#c98a2a', 2], [27, '#1fb7b4', 4], [17, '#1b2c9c', 8]]) { c.fillStyle = col; c.beginPath(); c.ellipse(48, 50 + dy, r * 0.92, r * 1.05, 0, 0, TAU); c.fill(); } c.strokeStyle = '#f4e3b0'; c.lineWidth = 3; c.beginPath(); c.moveTo(48, 380); c.lineTo(48, 74); c.stroke(); });
     const featherShape = new T.PlaneGeometry(0.42, 1.6); featherShape.translate(0, 0.8, 0); const featherLook = new T.MeshStandardMaterial({ map: plume, side: T.DoubleSide, alphaTest: 0.35, roughness: 0.55, emissive: 0x0c3a34, emissiveIntensity: 0.6 });
-    const birdShape = skin((p) => { let d = stick(p, [-0.12, 0.34, 0], [0.12, 0.42, 0], 0.17, 0.15); d = melt(d, stick(p, [0.14, 0.46, 0], [0.24, 0.86, 0], 0.09, 0.05), 0.1); return melt(d, ball(p, 0.27, 0.92, 0, 0.075), 0.05); }, [-0.4, 0.08, -0.26], [0.46, 1.08, 0.26], 0.04, (p) => mixed(tint.blue, tint.teal, (0.4 - p[1]) * 4 - p[0]));
-    const silk = Glow.clay({ rough: 0.35, grain: 0.12, rim: [0.1, 0.4, 0.6] }), birds = BIRDS.map(([x, y, z], k) => {
+    yield; const birdShape = skin((p) => { let d = stick(p, [-0.12, 0.34, 0], [0.12, 0.42, 0], 0.17, 0.15); d = melt(d, stick(p, [0.14, 0.46, 0], [0.24, 0.86, 0], 0.09, 0.05), 0.1); return melt(d, ball(p, 0.27, 0.92, 0, 0.075), 0.05); }, [-0.4, 0.08, -0.26], [0.46, 1.08, 0.26], 0.04, (p) => mixed(tint.blue, tint.teal, (0.4 - p[1]) * 4 - p[0]));
+    yield; const silk = Glow.clay({ rough: 0.35, grain: 0.12, rim: [0.1, 0.4, 0.6] }), birds = BIRDS.map(([x, y, z], k) => {
       const root = new T.Group(); root.position.set(x, y, z); const near = TRACK.list.reduce((a, p) => { const d = Math.hypot(p.x - x, p.z - z); return d < a[0] ? [d, p] : a; }, [99, null])[1]; root.rotation.y = -Math.atan2(near.z - z, near.x - x); root.scale.setScalar(1.15);
       const bits = new S(); bits.move(0.35, 0.91, 0).box(0.02, 0, 0, 0.1, 0.03, 0.03, tint.gold, { bevel: 0.01 }); for (const s of [-1, 1]) { bits.move(0.31, 0.94, s * 0.06).box(0, 0, 0, 0.03, 0.03, 0.02, tint.milk, { bevel: 0.005 }); bits.move(0, 0.1, s * 0.07).box(0, 0, 0, 0.03, 0.24, 0.03, tint.gold, { bevel: 0.005 }); } for (let q = 0; q < 4; q++) bits.move(0.2 + q * 0.03, 1.05 + 0.02 * q, 0).box(0, 0, 0, 0.012, 0.14, 0.012, tint.teal, { bevel: 0.002 });
       const fan = Array.from({ length: 15 }, (_, q) => { const f = new T.Mesh(featherShape, featherLook); f.position.set(-0.2 - q % 2 * 0.012, 0.42, 0); f.castShadow = true; root.add(f); return f; });
@@ -280,12 +280,12 @@
     const wingLook = new T.MeshStandardMaterial({ color: 0x3f8cff, emissive: 0x2a6cff, emissiveIntensity: 0.9, side: T.DoubleSide }), moth = new T.Group(), wings = [1, -1].map((s) => { const m = new T.Mesh(wing, wingLook); m.scale.x = s; moth.add(m); m.castShadow = true; return m; }); moth.scale.setScalar(0.8); { const trunk = new T.Mesh(new T.BoxGeometry(0.03, 0.3, 0.03), new T.MeshStandardMaterial({ color: 0x1a1420 })); moth.add(trunk); } scene.add(moth);
 
     // the bee that films all this, seen only from above
-    const bee = new T.Group(), fuzz = fluffy(skin((p) => ball([p[0] * 0.78, p[1], p[2]], 0, 0, 0, 0.3), [-0.5, -0.4, -0.4], [0.5, 0.4, 0.4], 0.05, (p) => (Math.sin(p[0] * 17 + 0.6) > 0 ? tint.honey : tint.night)), 0.05, 26, [-0.4, 0, 0], { shells: 8 }); bee.add(fuzz);
-    const kit = new S(); kit.box(0.5, 0.12, 0, 0.42, 0.34, 0.26, tint.night); kit.box(0.76, 0.12, 0, 0.16, 0.2, 0.2, tint.stone); for (const x of [0.4, 0.68]) kit.box(x, 0.42, 0, 0.27, 0.27, 0.1, tint.red, { bevel: 0.08 }); const gear = new T.Mesh(kit.build(), Glow.clay({ rough: 0.4, grain: 0.05 })); gear.castShadow = true; bee.add(gear);
+    yield; const bee = new T.Group(), fuzz = fluffy(skin((p) => ball([p[0] * 0.78, p[1], p[2]], 0, 0, 0, 0.3), [-0.5, -0.4, -0.4], [0.5, 0.4, 0.4], 0.05, (p) => (Math.sin(p[0] * 17 + 0.6) > 0 ? tint.honey : tint.night)), 0.05, 26, [-0.4, 0, 0], { shells: 8 }); bee.add(fuzz);
+    yield; const kit = new S(); kit.box(0.5, 0.12, 0, 0.42, 0.34, 0.26, tint.night); kit.box(0.76, 0.12, 0, 0.16, 0.2, 0.2, tint.stone); for (const x of [0.4, 0.68]) kit.box(x, 0.42, 0, 0.27, 0.27, 0.1, tint.red, { bevel: 0.08 }); const gear = new T.Mesh(kit.build(), Glow.clay({ rough: 0.4, grain: 0.05 })); gear.castShadow = true; bee.add(gear);
     const beeWings = [1, -1].map((s) => { const m = new T.Mesh(new T.CircleGeometry(0.3, 16), new T.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: T.DoubleSide, depthWrite: false })); m.scale.set(0.6, 1.2, 1); m.position.set(-0.05, 0.32, s * 0.3); m.rotation.x = Math.PI / 2; bee.add(m); return m; }); bee.scale.setScalar(1.35); scene.add(bee);
-    const dog = corgi(); scene.add(dog.root); const lines = Glow.lines(40, 232, 182), dots = Glow.sprites(160); scene.add(lines, dots);
+    yield; const dog = yield* corgi(); scene.add(dog.root); const lines = Glow.lines(40, 232, 182), dots = Glow.sprites(160); scene.add(lines, dots);
     return (stage = { view, map, scene, camera, above, time, sun, dome, plants, birds, moth, wings, bee, beeWings, fuzz, dog, lines, dots, small: document.createElement('canvas') });
-  }
+  });
 
   // ---------------------------------------------------------------- posing
   function poseDog(rig, S, t) {

@@ -126,28 +126,29 @@
   // ---------------------------------------------------------------- the stage, built once
   let stage;
   const solid3 = (data, x, y, z, format) => Object.assign(new T.Texture(), { isData3DTexture: true, image: { data, width: x, height: y, depth: z }, magFilter: T.LinearFilter, minFilter: T.LinearFilter, wrapR: T.ClampToEdgeWrapping, generateMipmaps: false, flipY: false, unpackAlignment: 1, format: format ?? T.RGBAFormat, needsUpdate: true });
-  function build() {
-    if (stage !== undefined) return stage;
-    const view = Glow.view({ samples: 4, grade: 'vec3 grade(vec3 c, vec2 at) { vec2 q = at - 0.5; c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.12); return c * (1.0 - dot(q, q) * 0.35); }' }); if (!view) return (stage = null);
+  const build = Demo.art.inParts(function* () {
+    const view = Glow.view({ samples: 4, grade: 'vec3 grade(vec3 c, vec2 at) { vec2 q = at - 0.5; c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 1.12); return c * (1.0 - dot(q, q) * 0.35); }' }); if (!view) return null;
     const { r } = view, own = (value) => ({ value }), flat = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = cover('void main() { gl_FragColor = vec4(1.0); }'); flat.add(quad);
     const pass = (material, to) => { quad.material = material; r.setRenderTarget(to); r.render(flat, eye); }, slices = (frag, x, y, z) => { const w = x * COLS, h = y * z / COLS, to = new T.WebGLRenderTarget(w, h, { depthBuffer: false }), data = new Uint8Array(x * y * z * 4), wide = new Uint8Array(w * h * 4); GL.now(() => pass(cover(frag).material, to)); r.readRenderTargetPixels(to, 0, 0, w, h, wide); r.setRenderTarget(null); to.dispose(); for (let k = 0; k < z; k++) for (let j = 0; j < y; j++) { const from = ((Math.floor(k / COLS) * y + j) * w + (k % COLS) * x) * 4; data.set(wide.subarray(from, from + x * 4), (k * y + j) * x * 4); } return data; };
-    const was = r.autoClear; r.autoClear = false; const shape = slices(FILL, GX, GY, GZ), fluff = slices(TILE_NOISE, FLUFF, FLUFF, FLUFF); r.autoClear = was;
+    const probe = new T.WebGLRenderTarget(1, 1), once = (frag, ...size) => { const was = r.autoClear; r.autoClear = false; const made = slices(frag, ...size); r.autoClear = was; return made; };
+    yield GL.compiled(r, () => { for (const frag of [FILL, TILE_NOISE]) pass(cover(frag).material, probe); r.setRenderTarget(null); }); probe.dispose();
+    const shape = once(FILL, GX, GY, GZ); yield; const fluff = once(TILE_NOISE, FLUFF, FLUFF, FLUFF); yield;
     const noise3 = Object.assign(solid3(fluff, FLUFF, FLUFF, FLUFF), { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true });
     // The flat version keeps only what a map and a height can say: how high each column reaches, filled down to the base.
     const pressed = shape.slice(), at = (x, y, z) => (z * GY + y) * GX + x; for (let z = 0; z < GZ; z++) for (let x = 0; x < GX; x++) { let low = 255, tall = 0; for (let y = 0; y < GY; y++) { const v = shape[at(x, y, z) * 4]; low = Math.min(low, v); if (v < NEAR / (NEAR + FAR) * 255) tall = y + 1; } for (let y = 0; y < GY; y++) { const up = clamp((Math.max(y + 0.5 - tall, 4 - y) + NEAR) / (NEAR + FAR), 0, 1) * 255; pressed[at(x, y, z) * 4] = Math.max(low, up); } }
-    const glowing = solid3(new Uint8Array(LX * LY * LZ * 4), LX, LY, LZ), shared = { uGrid: own(null), uNoise: own(noise3), uGlowing: own(glowing), uFluff: own(1), uHop: own(1), uCam: own(new T.Vector3()), uSun: own(new T.Vector3(0.4, 0.6, 0.6)), uEye: own(new T.Vector3()), uTime: own(0), uDusk: own(0), uBack: own(new T.Matrix4()), uSpin: own(0) };
+    yield; const glowing = solid3(new Uint8Array(LX * LY * LZ * 4), LX, LY, LZ), shared = { uGrid: own(null), uNoise: own(noise3), uGlowing: own(glowing), uFluff: own(1), uHop: own(1), uCam: own(new T.Vector3()), uSun: own(new T.Vector3(0.4, 0.6, 0.6)), uEye: own(new T.Vector3()), uTime: own(0), uDusk: own(0), uBack: own(new T.Matrix4()), uSpin: own(0) };
     const step = (frag, extra) => { const m = cover(frag).material; m.uniforms = { ...shared, ...extra }; return m; }, half = (n) => new T.WebGLRenderTarget(n, n, { type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, depthBuffer: false });
-    const cloud = step(CLOUD, { uShow: own(0), uLimit: own(200) }), slice = step(SLICE, { uZ: own(32), uDot: own(new T.Vector3()) }), image = half(4), count = new T.WebGLRenderTarget(40, 26, { depthBuffer: false });
+    yield; const cloud = step(CLOUD, { uShow: own(0), uLimit: own(200) }), slice = step(SLICE, { uZ: own(32), uDot: own(new T.Vector3()) }), image = half(4), count = new T.WebGLRenderTarget(40, 26, { depthBuffer: false });
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(52, W / VIEW, 0.5, 900), back = cover('void main() {}'); back.material = step(BACK); scene.add(back);
     const lay = cover('void main() {}'); lay.material = step(LAY, { uImage: own(image.texture), uPx: own(new T.Vector2()) }); Object.assign(lay.material, { transparent: true, premultipliedAlpha: true }); lay.renderOrder = 1; scene.add(lay);
-    const { g, group, skin, dark, cream, red } = plane(), paint = new T.ShaderMaterial({ vertexShader: PLANE_VERT, fragmentShader: PLANE_FRAG, uniforms: shared, transparent: true, premultipliedAlpha: true, side: T.DoubleSide }); group.add(new T.Mesh(g, paint));
+    yield; const { g, group, skin, dark, cream, red } = plane(), paint = new T.ShaderMaterial({ vertexShader: PLANE_VERT, fragmentShader: PLANE_FRAG, uniforms: shared, transparent: true, premultipliedAlpha: true, side: T.DoubleSide }); group.add(new T.Mesh(g, paint));
     const lump = (geometry, tint, glow = 0) => { const n = geometry.attributes.position.count; geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(Array.from({ length: n }, () => tint).flat()), 3)); geometry.setAttribute('glow', new T.BufferAttribute(new Float32Array(n).fill(glow), 1)); return new T.Mesh(geometry, paint); };
     const put = (m, x, y, z, turn) => { m.position.set(x, y, z); if (turn) m.rotation.set(...turn); group.add(m); return m; };
     put(lump(new T.SphereGeometry(0.24, 20, 14), light('#5b3a22')), -0.45, 0.62, 0); put(lump(new T.SphereGeometry(0.19, 20, 14), skin), -0.36, 0.58, 0); put(lump(new T.TorusGeometry(0.2, 0.07, 10, 20), cream), -0.46, 0.42, 0, [Math.PI / 2, 0, 0]); for (const z of [-1, 1]) { put(lump(new T.TorusGeometry(0.2, 0.1, 10, 22), dark), 0.75, -1.05, z * 0.5); put(lump(new T.SphereGeometry(0.09, 12, 8), light('#ffd277')), -0.2, 0.65, z * 0.09); }
-    const prop = put(lump(new T.CircleGeometry(0.98, 40), red, 2), 1.8, 0, 0, [0, Math.PI / 2, 0]); prop.renderOrder = 3; void prop; scene.add(group); group.traverse((m) => { m.renderOrder = Math.max(m.renderOrder, 2); m.frustumCulled = false; });
-    const dots = Glow.sprites(400); scene.add(dots);
+    yield; const prop = put(lump(new T.CircleGeometry(0.98, 40), red, 2), 1.8, 0, 0, [0, Math.PI / 2, 0]); prop.renderOrder = 3; void prop; scene.add(group); group.traverse((m) => { m.renderOrder = Math.max(m.renderOrder, 2); m.frustumCulled = false; });
+    yield; const dots = Glow.sprites(400); scene.add(dots);
     return (stage = { view, r, shared, scene, camera, pass, cloud, slice, image, count, lay, group, dots, glowing, plain: { voxel: shape, flat: pressed }, sheets: {}, owner: null, detail: 0.75 });
-  }
+  });
   // Each visitor gets a fresh copy of the grid, because the plane cuts into it.
   function own(S) { const s = stage; if (s.owner === S) return; s.owner = S; for (const k of ['voxel', 'flat']) { s.sheets[k]?.dispose(); s.sheets[k] = solid3(s.plain[k].slice(), GX, GY, GZ); } S.cut = 0; S.fresh = true; }
 
