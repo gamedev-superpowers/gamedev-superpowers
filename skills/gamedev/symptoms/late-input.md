@@ -34,6 +34,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Genres
 
 - the ship feels slippery or sluggish: [Bullet hell](../lessons/bullet-hell.md)
+- the server lags with many players: [Battle royale](../lessons/battle-royale.md)
 
 ## Visual foundations
 

@@ -60,6 +60,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - dodging feels unfair: [Bullet hell](../lessons/bullet-hell.md)
 - I cannot punish a missed attack; it feels like whoever attacks first wins: [Fighting games](../lessons/fighting-games.md)
+- A high hit chance that misses gets reported as a bug; Players save before each attack and reload until it lands: [Tactics games](../lessons/tactics-games.md)
 
 ## Story & dialogue
 

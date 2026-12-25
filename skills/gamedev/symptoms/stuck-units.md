@@ -14,6 +14,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - one build or unit is used in every match: [Players optimize the fun out](../lessons/optimizing-the-fun-out.md)
 
+## Genres
+
+- I never find the unit I need: [Autobattlers](../lessons/autobattlers.md)
+
 ## Story & dialogue
 
 - NPC lines ignore what is happening: [Dynamic dialogue rules](../lessons/dynamic-dialogue-rules.md)
