@@ -356,6 +356,20 @@ for slug, quiz in questions.items():
         assert item["question"].strip() and item["why"].strip(), slug
         assert len(answers) == len(set(answers)) == 3 and all(a.strip() for a in answers), slug
 
+# Validate the Daily
+daily = load(D / "daily.json")
+daily_games = {row[0] for row in load(D / "daily-games.json")}
+for day in daily["days"]:
+    place = f"data/daily.json: {day['game']}"
+    assert day["game"] in daily_games, f"{place}: missing from data/daily-games.json"
+    assert (ROOT / f"web/public/covers/{day['cover']}.webp").exists(), f"{place}: no cover {day['cover']}"
+    assert day.get("story") or day.get("wikipedia"), f"{place}: no source"
+    assert len(day["secrets"]) == 5, f"{place}: needs five secrets"
+    for secret in day["secrets"]:
+        assert secret["lesson"] in slugs, f"{place}: unknown lesson {secret['lesson']}"
+        assert secret["clip"] in daily["clips"], f"{place}: clip {secret['clip']} is not described under clips"
+        assert (ROOT / f"web/public/daily/{secret['clip']}.mp4").exists(), f"{place}: run python tools/daily_clips.py --only {secret['clip']}"
+
 # --- Canonical relational graph: People, Sources, Books ---
 people_raw = load(D / "people.json") if (D / "people.json").exists() else []
 assert len({p["slug"] for p in people_raw}) == len(people_raw), "Duplicate person slug in data/people.json"
