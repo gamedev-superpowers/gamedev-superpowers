@@ -14,7 +14,4 @@ export const chapterUrl = (id: string) => url(`lessons/#${id}`);
 export const buildPageUrl = (slug: string) => url(`build/${slug}/`);
 export const personPageUrl = (slug: string) => url(`people/${slug}/`);
 export const consolePageUrl = (slug: string) => url(`consoles/${slug}/`);
-// The clips have an address of their own, because GitHub Pages stops at 1 GB. The dev server reads them from media/cdn/.
-export const footageUrl = (path: string) =>
-  import.meta.env.DEV ? url(`footage/${path}`) : `https://media.gamedevsuperpowers.com/footage/${path}`;
 export const newsletterEndpoint = 'https://uydmwnqsnoeozvkzqiyo.supabase.co/functions/v1/newsletter';

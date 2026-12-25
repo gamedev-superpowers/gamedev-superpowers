@@ -261,6 +261,9 @@ for path in sorted((D / "launches").glob("*.json")):
         source["check"] = status(source["url"])
     launches.append(launch)
 
+for k in cases + launches:
+    assert len(k.get("searchTitle", "")) <= 60, f"{k['title']}: searchTitle is over 60 characters"
+
 # The Art page reads data/art/ itself. Every lesson it sends people to has to exist
 def art_lessons(node):
     """Yield every lesson slug named under a "lesson" or "lessons" key."""
