@@ -27,6 +27,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the character jitters at the surface: [Swimming](../lessons/swimming.md)
 - slow motion looks choppy: [Slow motion](../lessons/slow-motion.md)
 
+## HUDs and menus
+
+- game stutters when the HUD updates: [UI architecture](../lessons/ui-architecture.md)
+
 ## 3D modeling
 
 - Stepped animation looks choppy instead of drawn: [A 2D look from 3D: Guilty Gear Xrd](../lessons/xrd-2d-look-3d.md)
@@ -47,6 +51,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - enemy jitters back and forth on top of the player: [Vectors](../lessons/vectors.md)
 - rotation jitters back and forth around the target angle: [Angles and rotation](../lessons/angles-and-rotation.md)
+- camera jitters behind a running character: [Smooth damping](../lessons/smooth-damping.md)
+- object jitters around the target at high stiffness: [Damped springs](../lessons/damped-springs.md)
+- dropped weapon teleports or flies off; sword lags one frame behind the hand: [Transform hierarchies](../lessons/transform-hierarchies.md)
+- animation stutters only after hours of uptime; object never reaches its target and keeps jittering: [Floating-point errors](../lessons/floating-point-errors.md)
 
 ## Collisions & queries
 

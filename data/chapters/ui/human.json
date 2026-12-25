@@ -336,5 +336,290 @@
     "More than color, more than sound"
    ]
   ]
+ },
+ {
+  "slug": "menu-motion",
+  "num": "780",
+  "name": "Menu motion",
+  "title": "Game menu animation: transition speed, skipping and input",
+  "level": "core",
+  "tagline": "Move to show the player where they went, and never make them wait for it",
+  "text": "You die, open the loadout screen to swap one item, and wait. The panel swings in, the cards deal themselves out one by one, and the cursor wakes up last. The first time it looked great. The fiftieth time you are pressing the button before the screen will listen.\n\nA ==transition== in a menu has a job: to say where you are. Settings slide in from the right, and back slides them out the way they came. In a small 1998 study, people who browsed a zooming family tree with animated moves rebuilt it from memory more accurately than with instant jumps.\n\nThen keep it short. Nielsen Norman Group, a usability firm, puts most interface animation between 100 and 500 ms and a popup arriving at 200 to 300, and says that at 500 it starts to feel like a drag. Things can leave faster than they arrive. A list may ==stagger==, each row starting a little after the one before. Google's first Material Design guide asks for a gap of 20 ms at most, so ten rows have all set off within 180 ms.\n\nMost of all, do not ==lock the input== behind the animation. Shawn Hargreaves, who had shipped MotoGP, advises making a new screen live the moment it is chosen and letting the drawing catch up. If you press back halfway, the screen turns around from where it is.\n\nStyle can be worth a wait when you choose it knowingly. Hearthstone's menus are one physical box with drawers that slide, and UI designer Derek Sakamoto said the team put flavor over efficiency, so you cannot jump straight from place to place. Sakamoto also called the extra clicks a real problem. Add a ==reduced motion== switch too, because large sliding and zooming shapes make some people sick.",
+  "sections": [
+   [
+    "When to use it",
+    "On changes of screen, panels that open and close, and focus moving between items, in any game with more than one menu layer. Spend long, showy motion on moments seen once or rarely, such as the title screen or a reward. On things repeated many times a minute, such as the highlight moving across an inventory, make the change instant or close to it."
+   ],
+   [
+    "Implementation example",
+    "```\n// the logic switches at once, only the drawing takes time\nopen(next, dir):                                          // dir: 1 forward, -1 back\n    if current: current.live = false; current.goal = 0;  current.side = -dir\n    if next.t == 0: next.clock = 0                        // fresh entrance\n    next.side = dir                                       // 1 = right, -1 = left\n    next.live = true; next.goal = 1                       // takes input now\n    focus(next.firstChoice);  current = next              // rows are clickable in their final place\n\nevery frame, for s in screens:                            // unscaled time: runs while paused\n    dur = s.goal == 1 ? 0.22 : 0.15                       // seconds, out faster than in\n    s.t = move_toward(s.t, s.goal, dt / dur)              // reverses from where it is\n    s.clock += dt\n    s.alpha  = s.t\n    s.offset = reduceMotion ? 0 : s.side * 40 * (1 - s.t) ^ 3   // pixels\n    for i, row in enumerate(s.rows):\n        wait = reduceMotion ? 0 : min(i, 8) * 0.02        // the last starts at 0.16 s\n        row.alpha = clamp((s.clock - wait) / 0.1, 0, 1)\n```"
+   ],
+   [
+    "Practice",
+    "Pick the five menu routes you use most. Record the screen and count the frames from each press until the next screen answers. Then run each route as fast as your thumbs allow and write down every press that did nothing."
+   ],
+   [
+    "Common mistakes",
+    "Ignoring presses until the tween ends. Restarting from the beginning when the player reverses, so the panel jumps. Tweens that run on game time and freeze in the pause menu. The same long entrance on a screen opened a hundred times. Rows that wait for each other, so a long list takes seconds. A button that slides out from under the cursor while the player aims at it. Reduced motion that removes the highlight and the feedback together with the movement."
+   ]
+  ],
+  "related": [
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "controller-menus",
+    "Menus with a controller"
+   ],
+   [
+    "game-state-stack",
+    "Game state stack"
+   ],
+   [
+    "ui-architecture",
+    "UI architecture"
+   ],
+   [
+    "planning-accessibility",
+    "Accessibility from the start"
+   ],
+   [
+    "vr-comfort",
+    "Comfort: vignette, snap turn, teleport"
+   ]
+  ],
+  "brain": {
+   "fact": "Seeing the view move helps people remember where things are. In a study with 20 people, a zooming family tree was rebuilt with fewer errors after animated moves than after instant jumps, with no loss of task time. The moves there lasted a full second, far longer than a menu should take.",
+   "source": {
+    "kind": "paper",
+    "title": "Does Animation Help Users Build Mental Maps of Spatial Information?",
+    "by": "Benjamin B. Bederson, Angela Boltman",
+    "year": 1998,
+    "venue": "University of Maryland HCIL Technical Report 98-11",
+    "url": "https://www.cs.umd.edu/projects/hcil/jazz/learn/papers/CS-TR-3964.pdf",
+    "why": "A controlled test of whether animated view changes help people build a map in their head."
+   }
+  }
+ },
+ {
+  "slug": "settings-menus",
+  "num": "781",
+  "name": "Settings menus",
+  "title": "Game settings menu: what to include and what to confirm",
+  "level": "core",
+  "tagline": "Make the common things easy to find, and never let a setting lock the player out",
+  "text": "You try a new resolution, the screen goes black, and the button that would undo it is somewhere in that black. A countdown prevents this. The new mode goes on, a box asks whether to keep it, and silence means no. Windows does the same with a 15 second wait.\n\nMost settings should ask nothing. Volume, brightness, mouse sensitivity and text size can ==apply live==, so the player hears or sees the result while dragging. Keep the question for changes that can leave the screen unusable: resolution, window mode, which monitor.\n\nWhat do people come for? Very often, subtitles. A Sony producer reported that seven of the ten most used accessibility options in The Last of Us Part II were subtitle settings. Ubisoft said 60% of Assassin's Creed Origins players turned subtitles on. Odyssey started with them on, and by figures a Ubisoft accessibility manager later shared, 95% left them that way. A ==default== is a choice you make for most of your players.\n\nSome choices cannot wait for the pause menu. A player who needs subtitles needs them before the first line is spoken, so ask on the ==first launch==, ahead of the opening scene. Minecraft Dungeons starts with such a screen. Ask little: language, subtitles, volume, and whatever your opening depends on.\n\n==Presets== handle the long tail. One row sets the overall graphics quality, and the detail rows stay open under it, shown as custom once they stop matching. The Last of Us Part II did this for accessibility too: three presets, for vision, hearing and motor needs, each still adjustable. The price is upkeep. Every option is one more thing to save, restore and test.",
+  "sections": [
+   [
+    "When to use it",
+    "Any game that other people will run on screens and hardware you have never seen, PC above all. On consoles and phones, hide what the system already decides, such as resolution, and keep sound, controls, language, subtitles and accessibility. A game jam entry can live with a volume slider and a way out."
+   ],
+   [
+    "Implementation example",
+    "```\n// harmless settings: apply on every change, save on leaving the screen\nonChange(key, value):  settings[key] = value;  apply(key, value)\n\n// risky settings: apply, ask, and treat silence as no\ntryVideoMode(next):\n    setVideoMode(next)                       // confirmed still holds the old one\n    ask(\"Keep this picture?\", [Revert, Keep], focus = Revert)\n    deadline = realTime() + 15               // seconds, also runs while paused\n    while no answer and realTime() < deadline:\n        show(ceil(deadline - realTime()));  waitFrame()\n    if answer == Keep: confirmed = next;  save()\n    else:              setVideoMode(confirmed)   // timeout, Revert, Back, Esc\n\nonStart():\n    if args.has(\"--safe\"): confirmed = {1280, 720, windowed}\n    if not connected(confirmed.monitor): confirmed.monitor = primary\n    setVideoMode(confirmed)                  // never an unconfirmed mode\n```"
+   ],
+   [
+    "Practice",
+    "Put your game on a second monitor, save, quit, unplug that monitor and start again. Then get back to a picture you can use with a gamepad alone."
+   ],
+   [
+    "Common mistakes",
+    "A resolution change with no timed way back. Saving the new mode before the player has kept it, so a restart loads the broken one. Keep as the default button, so one blind press locks it in. Volume that only changes after Apply. Back throwing changes away without a word. Subtitles reachable only after the first cutscene. Settings forgotten between sessions. Reset to defaults wiping key bindings without asking. Rows that do nothing on this platform."
+   ]
+  ],
+  "related": [
+   [
+    "menu-motion",
+    "Menu motion"
+   ],
+   [
+    "remappable-controls",
+    "Controls people can change"
+   ],
+   [
+    "planning-accessibility",
+    "Accessibility from the start"
+   ],
+   [
+    "readable-text",
+    "Text people can read"
+   ],
+   [
+    "subtitles-and-captions",
+    "Subtitles and captions"
+   ],
+   [
+    "render-scale",
+    "Render scale and dynamic resolution"
+   ],
+   [
+    "scaling-interfaces",
+    "Scaling interfaces"
+   ]
+  ]
+ },
+ {
+  "slug": "loading-screens",
+  "num": "785",
+  "name": "Loading screens",
+  "title": "Game loading screens: progress bars, tips and hidden loads",
+  "level": "core",
+  "tagline": "Show that the game is alive, hide what you can, and hand control back when the player is ready",
+  "text": "The boss kills you and the screen goes black. A thin bar crawls to 90 percent and stops there. You cannot tell whether the game is working or has hung, so you reach for your phone.\n\nMatch the screen to the wait. Nielsen Norman Group, a usability firm, says that under a second a looping spinner only distracts. It suits 2 to 10 seconds, and longer waits want a bar that shows how far along you are. Xbox certification fails a game whose still, unresponsive screen lasts over twenty seconds.\n\nAn ==honest progress bar== follows the work that is left and never runs backwards. How it moves matters too. In a 2007 study by Chris Harrison and colleagues, people felt that bars with pauses took longer, above all pauses near the end, and they favored bars that sped up.\n\nMany games hide the load in the world. Jak and Daxter read the next chunk of land while you ran. Naughty Dog co-founder Andy Gavin recalls the rule behind it: getting from one chunk to another had to take at least twice as long as loading one, so the borders twist, or hide behind a door or a long walk. Tony Hawk's American Wasteland used ==loading tunnels== and slowed the skater inside them. Mass Effect's elevators did the same job and became a joke for their length. In the Legendary Edition, BioWare showed a ride of nearly a minute cut to 14 seconds, with a skip once the level is ready. This ==elevator trick== has a price: a corridor built for a slow drive is still there on a fast one.\n\nIf the screen has something to read, let the player ==press a button== when ready. And put a picture up first, before the sound. Browsers usually keep audio off until the player clicks or presses something, so \"press to start\" does two jobs.",
+  "sections": [
+   [
+    "When to use it",
+    "Wherever the game cannot have the next thing ready in time: the first start, a level change, fast travel, a retry after death. Try to remove the wait first, by loading less or loading earlier. A retry that takes under a second needs a fade and nothing else. Do not build a tunnel or an elevator into a level until you have measured the load on your slowest target."
+   ],
+   [
+    "Implementation example",
+    "```\n// one bar for all stages, weighted by seconds measured on the slowest target machine\nweight = { read: 6.0, build: 2.5, shaders: 1.5 }\n\nbarValue():\n    done  = sum(weight[s] for s in finished) + weight[current] * current.fraction\n    shown = max(shown, done / sum(weight))      // never goes back\n    return shown                                // half of 'read' done: 30 %\n\nchangeLevel(next):\n    fadeOut();  shown = 0;  job = loadInBackground(next);  wait(job.done or 1.0 s)\n    if not job.done:\n        showScreen(tip)                         // spinner keeps turning beside the bar\n        while not job.done:  draw(barValue());  waitFrame()\n        wait until the screen has been up 1.5 s\n        if tip is longer than one line:  wait for a button   (\"Press A to continue\")\n    activate(next);  fadeIn()\n```"
+   ],
+   [
+    "Practice",
+    "Time every load in your game with a stopwatch, on the weakest machine you have. Then film the longest one and write down each moment where nothing on screen moves for more than a second. Fix those before you design any art for the screen."
+   ],
+   [
+    "Common mistakes",
+    "A bar that sits at 99 percent. A bar that restarts for each stage. An animation that freezes because the main thread is busy. A spinner that flashes for a tenth of a second. A tip that disappears before it can be read. The same three tips on every death. Waiting for a button when there is nothing to read. Unskippable logos on every start. An elevator ride that lasts longer than the load it hides. Music that the browser silently blocks because it started before any click."
+   ]
+  ],
+  "related": [
+   [
+    "async-asset-loading",
+    "Soft references and async loading"
+   ],
+   [
+    "smaller-downloads",
+    "A smaller download"
+   ],
+   [
+    "shader-compilation-hitches",
+    "Shader compilation hitches"
+   ],
+   [
+    "menu-motion",
+    "Menu motion"
+   ],
+   [
+    "web-builds",
+    "Web builds"
+   ]
+  ],
+  "brain": {
+   "fact": "People judge a wait partly by how the bar moves. In a lab study, progress bars with pauses were felt to take longer, most of all when the pause came near the end, and bars that sped up were favored.",
+   "source": {
+    "kind": "paper",
+    "title": "Rethinking the Progress Bar",
+    "by": "Chris Harrison, Brian Amento, Stacey Kuznetsov, Robert Bell",
+    "year": 2007,
+    "venue": "UIST 2007",
+    "url": "https://www.chrisharrison.net/projects/progressbars/ProgBarHarrison.pdf",
+    "why": "An experiment on which ways of moving make a progress bar feel fast or slow."
+   }
+  }
+ },
+ {
+  "slug": "scaling-interfaces",
+  "num": "786",
+  "name": "Scaling interfaces",
+  "title": "Game UI scaling: anchors, safe areas and resolutions",
+  "level": "core",
+  "tagline": "One layout for many screens, and text that is still readable on the smallest one",
+  "text": "Item names look right on your monitor. Then you run the build on a phone with the same 1920 by 1080 pixels, and the names are specks. The layout scaled perfectly. The screen is just much smaller.\n\nStart with one ==reference resolution==, say 1920 by 1080. Draw the interface in those units and scale the whole thing to fit the real screen. Then ==anchor== each piece to the corner or edge it belongs to, so that health stays top left when a wider phone adds room in the middle. Some televisions cut off the edges, and phones have notches. The ==safe area== is the rectangle the player can really see. For televisions, Microsoft advises keeping text and controls out of the outer 5%, while backgrounds run to the edge.\n\nScaling by pixels is not enough, because reading depends on size and distance. Xbox's accessibility guideline, which is advice and not a certification test, asks for text of at least 26 pixels on a console at 1080p, 18 on a PC, and 72 on a phone with 400 dots per inch, about what a 5.5-inch 1080p screen has. It measures the whole line, from the top of a tall letter to the bottom of a g. Steam's Deck Verified review measures the letter: at least 9 pixels at 1280 by 800, better 12. Give players a ==size setting== too. The Xbox guideline asks that text can grow to double, so boxes have to wrap, scroll or reflow.\n\nPixel art has its own rule: scale by a ==whole number==, or some pixels come out wider than others. An interface drawn at 640 by 360 fits 1080p exactly three times. On a Steam Deck it fits twice, with black bars or extra room to fill.\n\nSometimes one layout is the wrong goal. Blizzard did not want Hearthstone on phones to be a straight port. They changed how cards and the collection are shown, and the phone version took an extra year after the tablet one.",
+  "sections": [
+   [
+    "When to use it",
+    "From the first HUD, in any game that runs in a resizable window, on more than one device or on a television. Do it before the art is final, because a panel painted for one shape is expensive to stretch. A game locked to one device, such as a single handheld, can lay out for that screen and add only a size setting."
+   ],
+   [
+    "Implementation example",
+    "```\nREF = (1920, 1080)\n\nlayout(screen, deviceScale, userScale):        // phone 1.5 to 2, others 1; player 1.0 to 2.0\n    scale  = min(screen.w / REF.x, screen.h / REF.y) * deviceScale * userScale\n    safe   = platformSafeArea()                // on a TV: screen inset by 5 %\n    root   = safe / scale                      // in reference units\n    health.pin(root.topLeft,     offset = ( 32,  32))\n    ammo.pin(root.bottomRight,   offset = (-32, -32))\n    hint.pin(root.bottomCenter,  maxWidth = root.w * 0.6)     // wraps, grows upward\n\n// 1280x800:            scale 0.67, root 1920x1200, 26-unit text is 17 px\n// 2400x1080 phone, 1.5: scale 1.5, root 1600x720, 26-unit text is 39 px\n// 1080p, userScale 2:  scale 2.0,  root 960x540, so two wide panels must now stack\n\npixelScale = max(1, floor(min(screen.w / 640, screen.h / 360)))     // pixel art\n```"
+   ],
+   [
+    "Practice",
+    "Open your busiest screen at 1280 by 800, at 21:9 and at a tall phone shape, then with the size setting at its largest. Photograph each and circle what is cut, overlapped or too small to read from where the player would sit."
+   ],
+   [
+    "Common mistakes",
+    "Positions typed in screen pixels. Every element anchored to the center. Scaling width and height separately, so circles turn into ovals. A safe area applied to the background, which leaves a black frame. Text sized by resolution alone and unreadable on a phone. Pixel art at 2.5 times. Fixed boxes around text that can grow. A size setting that pushes buttons off the screen. Testing only in the editor window."
+   ]
+  ],
+  "related": [
+   [
+    "readable-text",
+    "Text people can read"
+   ],
+   [
+    "localization-ready-text",
+    "Text that survives translation"
+   ],
+   [
+    "pixel-scaling",
+    "Integer pixel scaling"
+   ],
+   [
+    "settings-menus",
+    "Settings menus"
+   ],
+   [
+    "split-screen",
+    "Split-screen and couch co-op"
+   ],
+   [
+    "vr-ui",
+    "UI in VR"
+   ]
+  ]
+ },
+ {
+  "slug": "ui-architecture",
+  "num": "787",
+  "name": "UI architecture",
+  "title": "Game UI architecture: keep the game unaware of the screen",
+  "level": "core",
+  "tagline": "The game holds the facts, the screen reads them, and one place decides who has the focus",
+  "text": "You delete the old health bar to try a new one, and the game no longer compiles. The damage code was calling it. So was the poison, the healing potion and the tutorial.\n\nTurn the arrow around. The game keeps the ==state== (health, ammo, the list of items) and never mentions a screen. The ==view== reads that state and listens for changes. A health value announces that it changed, the bar redraws, and the damage code cannot tell whether anything is watching. Now you can restyle the HUD, run a fight with no screen at all, or show the same number in two places.\n\nListening also saves work. Unreal's attribute bindings ask for their value again every frame, and Epic advises updating on events. In Unity's older UI system, changing one element makes the whole ==canvas== it sits on be worked out again. So keep the numbers that move apart from the panels that stand still.\n\nMenus need an owner. Keep open screens in a ==stack==: the top one gets the buttons, and the stack remembers which control to focus when it closes. If every screen grabs focus for itself, two of them will fight.\n\nLong lists need a trick. An inventory of 500 items shows ten rows, so build about a dozen and refill them as the player scrolls. Unity calls it ==virtualization==. The catch is that a row is no longer an item: selection and focus must be stored with the data, and each refill must set every icon and color.\n\nThis costs extra code, and a small game can redraw its whole HUD from the state in one function each frame. That can scale too. For Portal Knights, Keen Games rewrote a middleware UI that was slow on phones, lacked a Switch version and had been canceled. The new one was ==immediate mode== in C++: it describes the interface afresh from game data every frame. Keen's slides put the old UI at 50 to 60 ms a frame on mid-range Android devices and the new one at 4 ms, without saying how it was measured. The code also moved from ActionScript to C++, so the gain is not immediate mode's alone.",
+  "sections": [
+   [
+    "When to use it",
+    "When the same value shows in more than one place, when menus stack on each other, when screens change often, or when the game has to run without them, as on a dedicated server or in a test. A game with a score and a restart button can set two labels directly and lose nothing. Debug panels and tools are often quicker to write in immediate mode."
+   ],
+   [
+    "Implementation example",
+    "```\n// game code: no mention of any screen\nclass Health:  value = 100;  max = 100;  signal changed\n    damage(n):  value = max(0, value - n);  changed.emit()\n\n// view: subscribes while visible, unsubscribes when not\nclass HealthBar:\n    onShow():   health.changed.connect(refresh);  refresh()\n    onHide():   health.changed.disconnect(refresh)\n    refresh():  bar.fill = health.value / health.max      // 70 of 100: 0.7\n\n// the stack is the only place that moves focus\nopen(screen):  if stack: stack.top.savedFocus = focused.id\n               stack.push(screen);  focus(screen.first)\nclose():       stack.pop()\n               if stack: focus(stack.top.find(stack.top.savedFocus) or stack.top.first)\n\n// long list: 500 items, 10 visible, 12 rows of 60 px\nonScroll(offset):                                         // offset 1230\n    first = floor(offset / 60)                            // item 20\n    for i, row in enumerate(rows):                        // i = 0..11\n        k = first + i\n        row.visible = k < len(items)\n        if row.visible:  row.y = k * 60 - offset;  row.bind(items[k], selected = items[k].id == selectedId)\n```"
+   ],
+   [
+    "Practice",
+    "Delete your HUD from the scene and run the game. Every error that appears is game code that knows about the screen. Fix them one at a time by having the game announce the change and the HUD listen."
+   ],
+   [
+    "Common mistakes",
+    "Gameplay code that calls a widget by name. A copy of the health kept in the widget, which drifts from the real one. Subscribing on open and never unsubscribing, so a closed screen still reacts. Showing nothing until the first change event. Text rebuilt every frame when the number did not move. One canvas for everything. A list row that keeps the last item's glow. Focus saved as a row object that now shows a different item. Screens that call each other directly."
+   ]
+  ],
+  "related": [
+   [
+    "event-bus",
+    "Event bus and observer"
+   ],
+   [
+    "game-state-stack",
+    "Game state stack"
+   ],
+   [
+    "controller-menus",
+    "Menus with a controller"
+   ],
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "menu-motion",
+    "Menu motion"
+   ]
+  ]
  }
 ]

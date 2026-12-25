@@ -55,6 +55,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - Aim lags behind the mouse when the GPU queue fills: [From click to photon](../lessons/input-latency.md)
 - A replay awards a pickup to the wrong player on another CPU: [Deterministic simulation](../lessons/simulation-determinism.md)
 
+## Math you can see
+
+- camera gets sluggish when the frame rate drops: [Smooth damping](../lessons/smooth-damping.md)
+
 ## Collisions & queries
 
 - walking uphill is faster or slower than I want: [Slopes and stairs](../lessons/slopes-and-stairs.md)

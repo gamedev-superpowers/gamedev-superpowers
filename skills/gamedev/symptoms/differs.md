@@ -45,6 +45,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - physics behaves differently at different frame rates; jumps reach different heights: [Fixed timestep](../lessons/fixed-timestep.md)
 - my replay goes out of sync after a while; players drift apart in lockstep multiplayer; A replay diverges only when jobs complete in reverse order: [Deterministic simulation](../lessons/simulation-determinism.md)
 
+## Math you can see
+
+- timer drifts after the game runs for a long time; results differ between debug and release builds: [Floating-point errors](../lessons/floating-point-errors.md)
+
 ## Collisions & queries
 
 - it only happens at low frame rates: [Tunneling](../lessons/tunneling.md)

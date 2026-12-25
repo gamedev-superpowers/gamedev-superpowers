@@ -90,6 +90,59 @@
   ]
  },
  {
+  "slug": "stable-handles",
+  "num": "784",
+  "name": "Stable handles",
+  "title": "Generational handles: safe references to dead objects",
+  "level": "core",
+  "tagline": "Your missile is still homing on an enemy that died, or on whatever took its place",
+  "text": "You fire a homing missile at a drone. The drone explodes before it arrives, a health pack spawns, and the missile swerves into the health pack. It remembered \"object number 2\", and number 2 has a new tenant.\n\nPicture the game's objects as a row of lockers. A ticket that says only \"locker 2\" opens whatever is inside today. So stamp each locker with a counter and add one every time it is emptied. Your ticket now says \"locker 2, third owner\". If the counter has moved on, the ticket is stale and you get nothing. The locker number is the ==index==, the counter is the ==generation==, and the pair is a ==handle==.\n\nDoom 3 does this. Its entity references pack a slot number and a spawn count into one integer, and hand back nothing when the counts disagree. Quake III took a milder precaution: its server tries not to reuse a freed slot for a second, so that other players do not see one thing seem to turn into another.\n\nEngines have their own versions. In Unity, a destroyed object compares equal to null. In Unreal, a weak pointer turns empty when its object is destroyed, while a raw C++ pointer is left dangling.\n\nThe price is that you must look the object up each time you use it, and decide what to do when it is gone. Should the missile fly on, pick a new target or fizzle?",
+  "sections": [
+   [
+    "When to use it",
+    "Use handles when something remembers an object that can die first: targets, the last attacker, an owner, a selected unit, a queued event, a network message, a timer callback. They are the natural choice when objects live in arrays or pools and get reused. Where your engine already tracks destroyed references, use that instead of building your own. For objects that live as long as the level, a plain reference is fine."
+   ],
+   [
+    "Implementation example",
+    "```\nhandle = { index, generation }\n\nfunction spawn(object):\n    i = free.pop()\n    slot[i].object = object\n    slot[i].alive = true\n    return { i, slot[i].generation }\n\nfunction destroy(h):\n    if get(h) == null: return       // already gone\n    slot[h.index].alive = false\n    slot[h.index].generation += 1   // old handles go stale\n    free.push(h.index)\n\nfunction get(h):\n    s = slot[h.index]\n    if not s.alive or s.generation != h.generation: return null\n    return s.object\n\n// drone = {2, 0}. destroy it, spawn a pack: {2, 1}\n// get(drone) -> null\n```"
+   ],
+   [
+    "Common mistakes",
+    "Storing the pointer you got from the lookup and using it next frame. Recycling a pooled object without raising its generation, so old handles still match. Giving a counter so few bits that it wraps while someone still holds an old handle. Saving a memory address or a runtime instance number to disk. Checking validity only when the target is first chosen. Clearing targets by hand from every holder and missing one. Forgetting that a pooled object is never destroyed, so a null check passes."
+   ],
+   [
+    "Practice",
+    "Make ten enemies in an array and a turret that remembers an index. Destroy the target and spawn a new enemy in the same slot, and watch the turret follow it. Add the generation and repeat. Then save the game with the turret aiming and load it."
+   ]
+  ],
+  "related": [
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "entity-component-system",
+    "Entity Component System (ECS)"
+   ],
+   [
+    "component-composition",
+    "Component composition over inheritance"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "async-asset-loading",
+    "Soft references and async loading"
+   ],
+   [
+    "lock-on-targeting",
+    "Lock-on targeting"
+   ]
+  ]
+ },
+ {
   "slug": "data-driven-design",
   "num": "92",
   "name": "Data-driven design",
@@ -262,6 +315,59 @@
    [
     "command-pattern",
     "Command pattern"
+   ]
+  ]
+ },
+ {
+  "slug": "coroutines-and-timelines",
+  "num": "782",
+  "name": "Coroutines and timelines",
+  "title": "Coroutines in games: scripts that wait, and timelines",
+  "level": "core",
+  "tagline": "Write open, wait, shut from top to bottom, then handle what goes wrong in between",
+  "text": "A door creaks open, waits three seconds and swings shut. Written inside an update function, that is a state number, a timer and a pile of ifs checked every frame.\n\nA ==coroutine== is a function that can pause in the middle and carry on later, with its local variables intact. You write open, wait, close, in that order. Each wait hands control back to the game, which keeps drawing and resumes the function when the time or the event arrives. A boss can roar, wait for the roar to end, then charge.\n\nNaughty Dog's state scripts for Uncharted 2 worked this way, with several ==tracks== side by side. In one example, the player and Sullivan walk to a spot, each waits for the other's signal, and then they shake hands.\n\nPeople who do not write code often prefer a ==timeline==: a strip with a playhead, where you drag camera cuts, animations and sounds into place. Unity calls its tool Timeline and Unreal calls its own Sequencer. A timeline shows timing at a glance, while code is better at branching on what the player did.\n\nThe cost is that a paused function is hidden state. The door may be destroyed while its script sleeps, or the player may die mid-tutorial. Saving is harder still. Mimimi Games, who made Shadow Gambit, save running coroutines. A patch to their earlier Shadow Tactics broke many of them, because adding a field above a coroutine changed the name it was saved under.",
+  "sections": [
+   [
+    "When to use it",
+    "Use a coroutine or async function for a short sequence that waits: a door, a boss attack pattern, a tutorial prompt, a fade, a spawn wave. Use a timeline when an artist or designer needs to place things against time and scrub through them. Use a state machine instead when the behavior can be interrupted from many sides or must be saved exactly, because a named state is easy to store. Do not use either for something that simply happens every frame; an update function says that better."
+   ],
+   [
+    "Implementation example",
+    "```\n// written top to bottom; each wait returns to the game\ncoroutine tutorial(cancel):\n    show(\"Press A to jump\")\n    wait until player.jumped or cancel.requested\n    hide()\n    if cancel.requested: return\n    wait 1.0 seconds\n    // check everything again after every wait\n    if cancel.requested or not door.isAlive: return\n    door.open()\n\n// by hand: jump at 4.0 s, door opens at 5.0 s\n\n// save what happened, not where the code is\nsave.tutorialStep = JUMPED\n// on load, start the script at that step\n```"
+   ],
+   [
+    "Common mistakes",
+    "Using an object after a wait without checking that it still exists. Starting the same coroutine twice, so two copies fight over one door. Having no way to cancel, so a tutorial keeps talking after the player dies. Undoing nothing on cancel: input stays locked or the camera stays stolen. Waiting for an event that already happened. Assuming that disabling a script stops its coroutines (in Unity it does not). Letting a waited-on object disappear and leaving the script asleep for good. Saving in the middle and loading to the beginning."
+   ],
+   [
+    "Practice",
+    "Write the door as a coroutine in your engine: open, wait three seconds, close. Then press the button twice quickly, delete the door while it waits, and restart the level mid-wait. Fix whatever each one breaks."
+   ]
+  ],
+  "related": [
+   [
+    "game-state-stack",
+    "Game state stack"
+   ],
+   [
+    "cutscenes",
+    "Cutscenes"
+   ],
+   [
+    "hierarchical-state-machines",
+    "Hierarchical state machines"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ],
+   [
+    "script-vm",
+    "A tiny scripting VM"
    ]
   ]
  },

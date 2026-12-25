@@ -35,6 +35,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - HUD is cut off on my TV: [HUD design](../lessons/hud-design.md)
 - the tooltip disappears before I can reach it: [Tooltips](../lessons/tooltips.md)
+- the tips disappear before I can read them: [Loading screens](../lessons/loading-screens.md)
+- the HUD is cut off on the TV: [Scaling interfaces](../lessons/scaling-interfaces.md)
 
 ## Genres
 
@@ -67,6 +69,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Math you can see
 
 - object disappears and its position becomes NaN: [Vectors](../lessons/vectors.md)
+- character position becomes NaN and disappears: [Floating-point errors](../lessons/floating-point-errors.md)
 
 ## Collisions & queries
 

@@ -4,7 +4,7 @@
 
 Most game problems were solved and written up years ago, often with the numbers and the mistakes included. Two things go wrong without research: an hour spent reinventing something a library or a 1999 paper already gives you, and a first version that works in the demo case and misses everything a shipped version had to add.
 
-The lessons in this skill cover 690 techniques. This page is the method for everything they do not cover, and for going deeper than a lesson when the work deserves it.
+The lessons in this skill cover 701 techniques. This page is the method for everything they do not cover, and for going deeper than a lesson when the work deserves it.
 
 ## How much effort
 
