@@ -47,7 +47,7 @@
   }
 
   // ---------------------------------------------------------------- the parts of the robot
-  const WHITE = light('#f1efe8'), JOINT = light('#4d565f'), VISOR = light('#14181f'), RED = light('#d42a22'), CREAM = light('#ffe9ae'), EYE = light('#e9fbff');
+  const WHITE = light('#f1efe8'), JOINT = light('#4d565f'), VISOR = light('#14181f'), RED = light('#d42a22'), CREAM = light('#ffe9ae'), LINING = light('#ff6a45'), EYE = light('#e9fbff');
   const ARM = 0.15, FOREARM = 0.17, THIGH = 0.16, SHIN = 0.17, HIPS = 0.36, SHOULDER = [0.27, 0.31, 0], HIP = 0.13, NECK = 0.45;
   const PARTS = (tint) => ({
     chest() {
@@ -109,7 +109,7 @@
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) { link([i, j], [i + 1, j]); link([i, j], [i, j + 1]); link([i, j], [i + 1, j + 1], 0.4); link([i, j], [i - 1, j + 1], 0.4); link([i, j], [i, j + 2], 0.3); }
     const g = new T.BufferGeometry(), index = [], n = COLS * ROWS; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('glow', new T.BufferAttribute(new Float32Array(n), 1));
     for (let j = 0; j + 1 < ROWS; j++) for (let i = 0; i + 1 < COLS; i++) { const a = j * COLS + i; index.push(a, a + 1, a + COLS, a + 1, a + COLS + 1, a + COLS); } g.setIndex(index);
-    const material = clay({ rough: 0.75, grain: 0.05, side: T.DoubleSide, rim: [0.1, 0.02, 0.01], color: `diffuseColor.rgb = gl_FrontFacing ? vec3(${CREAM.map((v) => (v * 0.8).toFixed(3))}) : vec3(${RED.map((v) => v.toFixed(3))});` });
+    const material = clay({ rough: 0.75, grain: 0.05, side: T.DoubleSide, rim: [0.1, 0.02, 0.01], color: `diffuseColor.rgb = gl_FrontFacing ? vec3(${LINING.map((v) => v.toFixed(3))}) : vec3(${RED.map((v) => v.toFixed(3))});` });
     const mesh = new T.Mesh(g, material); mesh.frustumCulled = false; mesh.castShadow = true;
     const spot = V(), back = new T.Matrix4(); let fresh = true, left = 0;
     // chest: the matrix his shoulders move with. wind and pull are in world units
