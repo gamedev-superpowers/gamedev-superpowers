@@ -91,5 +91,6 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - game state differs per player: [Authority models](../lessons/authority-models.md)
 - far away objects drift out of sync on clients: [State sync with a priority accumulator](../lessons/state-sync-priority.md)
 - desync a few seconds into an online match: [Using a rollback library: GGPO](../lessons/using-ggpo.md)
+- replays desync on the server: [Leaderboards](../lessons/leaderboards.md)
 - players see different outcomes of the same battle; desyncs only between PC builds from different compilers or CPUs: [Deterministic lockstep and input replays](../lessons/deterministic-lockstep.md)
 - desync after rollback: [Rollback netcode](../lessons/rollback-netcode.md)
