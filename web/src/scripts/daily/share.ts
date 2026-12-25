@@ -1,16 +1,18 @@
-import { FACT_ORDER, type Game, GUESSES, points, type Run, verdict } from './rules';
+import { GUESSES, misses, points, type Run } from './rules';
 
-const SQUARES = { same: '🟩', near: '🟨', other: '⬛' };
-const SKIPPED = '⬜'.repeat(FACT_ORDER.length);
-
-/** The result as text: the score, then one row of squares per guess. It names no game. */
-export function shareText(day: number, run: Run, answer: Game, find: (name: string) => Game, link: string) {
+/** The result as text: the first secret, which everybody sees, then one square per clue. It does not name the game. */
+export function shareText(day: number, run: Run, secret: string, link: string) {
+  const missed = misses(run);
   const hints = run.hints?.length ?? 0;
-  const help = hints ? `with ${hints} ${hints > 1 ? 'hints' : 'hint'}` : 'no hints';
+  const help = hints ? `${hints} ${hints > 1 ? 'hints' : 'hint'}` : 'no hints';
+  const squares = '🟥'.repeat(missed) + (run.won ? '🟩' + '⬜'.repeat(GUESSES - missed - 1) : '');
   return [
-    `GameDev Daily #${day}: ${points(run)} points`,
-    `${run.won ? run.guesses.length : 'X'}/${GUESSES}, ${help}`,
-    ...run.guesses.map((name) => (name ? FACT_ORDER.map((fact) => SQUARES[verdict(find(name), answer, fact)]).join('') : SKIPPED)),
+    `GameDev Daily #${day}`,
+    `“${secret}”`,
+    'Can you name the game?',
+    '',
+    `${squares} ${run.won ? `I got it on clue ${missed + 1} of ${GUESSES}` : 'It beat me'}`,
+    ...(run.won ? [`${points(run)} points, ${help}`] : []),
     link,
   ].join('\n');
 }

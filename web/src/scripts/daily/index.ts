@@ -443,8 +443,8 @@ export async function mountDaily(root: HTMLElement) {
     drawCover(part<HTMLCanvasElement>('cover'), fresh && !still ? FOCUS_STEPS : FOCUS_STEPS.slice(-1));
     part('copy').addEventListener('click', async (event) => {
       const button = event.currentTarget as HTMLElement;
-      const link = new URL(location.pathname, location.origin).href;
-      button.textContent = (await copyText(shareText(day, run, answer, find, link))) ? 'Copied' : 'Couldn’t copy';
+      const link = new URL(`${location.pathname}?day=${day}`, location.origin).href;
+      button.textContent = (await copyText(shareText(day, run, plain(puzzle.secrets[0].text), link))) ? 'Copied' : 'Couldn’t copy';
       setTimeout(() => (button.textContent = 'Copy result'), 1600);
     });
     if (!fresh) return;
