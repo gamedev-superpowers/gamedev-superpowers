@@ -66,6 +66,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Audio
 
+- the hits sound weak or cheap: [Making sound effects](../lessons/making-sound-effects.md)
 - hit sounds come after the music they belong to: [Rhythm game timing](../lessons/rhythm-game-timing.md)
 
 ## Collisions & queries

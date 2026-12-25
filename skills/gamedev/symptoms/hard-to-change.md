@@ -44,3 +44,4 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Making the game
 
 - the designer and the programmer each assumed the other had decided how it behaves: [Who does what on a game team](../lessons/roles-on-a-game-team.md)
+- paying a freelance artist or programmer: [Game contracts](../lessons/game-contracts.md)
