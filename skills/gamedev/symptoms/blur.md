@@ -36,6 +36,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - one prop sharp, the next one blurry: [Texel density](../lessons/texel-density.md)
 - black spots or smears in the bake: [Baking normal maps](../lessons/normal-map-baking.md)
 
+## Physics engines
+
+- falling sand stretches out into a trail: [Falling sand](../lessons/falling-sand.md)
+
 ## Gameplay systems
 
 - the ghost blocks its own placement: [Building placement](../lessons/building-placement.md)

@@ -119,6 +119,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - effects look uniform and fake: [Particle system](../lessons/particle-system.md)
+- the fog edges look like stair steps: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
 
 ## Procedural generation
 

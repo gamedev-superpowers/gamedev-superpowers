@@ -55,8 +55,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - the camera clips through walls: [Third-person camera mistakes](../lessons/camera-mistakes.md)
+- I can open doors through walls: [Interaction prompts](../lessons/interaction-prompts.md)
 - bullets pass through walls; fast projectiles miss thin objects: [Projectiles and ballistics](../lessons/projectiles-and-ballistics.md)
 - the highlighted movement range goes through walls: [Square and hex grids](../lessons/grid-and-hex-movement.md)
+- units can see through walls: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
 
 ## AI & navigation
 

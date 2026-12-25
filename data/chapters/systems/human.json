@@ -549,6 +549,51 @@
   ]
  },
  {
+  "slug": "rewinding-time",
+  "num": "767",
+  "name": "Rewinding time",
+  "title": "Rewind mechanics: how Braid plays time backwards",
+  "level": "core",
+  "tagline": "Keep the past so the player can walk back into it",
+  "text": "You miss a jump in Braid, hold one button, and the world runs backwards until you are on the ledge again. Nothing reloads. Let go and play on from there.\n\nThere are two ways to get the past back. You can load an old state and replay the player's inputs up to the moment you want. Or you can ==record states==, writing down what things were on every frame and reading the list backwards. Jonathan Blow recorded them all. Guessing the frames in between would leave you slightly off, and a puzzle player can turn a few stray centimeters into a shortcut.\n\nThen shrink it. Walls never change, so store them once. For things that move, Braid kept a full ==keyframe== every two seconds and only the differences in between. On Xbox 360, about 40 MB held 30 to 60 minutes of play on most levels.\n\nSome things are cheaper to rebuild. Braid grew most of its particles from a random ==seed== and the time, so they reverse for free. A sound is an object in the world with its own clock, and the audio code only reads it. You also choose what ignores time. Braid later makes some objects immune to rewind and builds puzzles on them.\n\nLast, decide what rewinding does to the player. Prince of Persia: The Sands of Time used it to spare you a restart after a bad jump. Dan Greenawalt of Turn 10 said that once Forza had rewind, people on the team turned up the opponents and the damage, because one mistake no longer lost the race.",
+  "sections": [
+   [
+    "When to use it",
+    "Games where a mistake should cost seconds and not a checkpoint: precision platformers, puzzles built on time, racing and driving sims. For only watching what happened, such as a kill cam or a ghost, record what is seen (see Replay systems). Skip it where the tension comes from living with the result, as in permadeath survival."
+   ],
+   [
+    "Implementation example",
+    "```\n// 60 ticks a second, a keyframe every 120 ticks\nrecord():                     // every mover alive now, by id\n    if tick % 120 == 0:\n        history[tick] = KEY:  fields that differ from a new object\n    else:\n        history[tick] = DIFF: fields that differ from the last KEY\n                              // born since? compare with a new object\n    while history.bytes > budget: drop the oldest KEY and its DIFFs\n\nseek(t):                      // never more than two reads\n    remove movers that history[t] does not list\n    for id in history[t]:\n        reset it to a new object\n        apply(last KEY at or before t, id)     // if it is in there\n        apply(history[t], id)                  // if t is not the KEY\n\nhold button: t = max(oldest tick kept, t - speed); seek(t)\nrelease:     forget everything after t; tick = t; simulate again\n```"
+   ],
+   [
+    "Common mistakes",
+    "Trying to run physics and AI in reverse, which collisions do not allow. Storing changed fields but not which objects existed, so the dead stay dead. Forgetting state outside the objects: timers, spawners, random streams, AI memory. Recording transforms but not velocities, so things freeze or jump on release. Playing sounds by direct calls, which nothing can take back. Letting an achievement, a save or a network message fire again when time is crossed twice. Keeping the old future after the player takes over."
+   ],
+   [
+    "Practice",
+    "Record one jumping box for ten seconds and scrub through it. Then add a crate it can push, a door on a timer and a random spark, and find out which of them comes back wrong."
+   ]
+  ],
+  "related": [
+   [
+    "replay-systems",
+    "Replay systems"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "seeded-noise",
+    "Seeded noise"
+   ],
+   [
+    "simulation-determinism",
+    "Deterministic simulation"
+   ]
+  ]
+ },
+ {
   "slug": "save-migrations",
   "num": "316",
   "name": "Save formats and migrations",
@@ -709,6 +754,59 @@
   ]
  },
  {
+  "slug": "interaction-prompts",
+  "num": "766",
+  "name": "Interaction prompts",
+  "title": "Interaction prompts: what does the use button mean?",
+  "level": "intro",
+  "tagline": "Many things are in reach: pick the one the player meant and say so",
+  "text": "You walk up to a lever, press the button, and pick up the candle next to it. One ==context button== opens, reads, talks and grabs, so the game has to guess which you meant and show the guess before you press.\n\nFirst drop what cannot be used: too far, behind a wall, locked away for now. Distance alone then picks things at your back, so add a ==view cone==, a limit on how far to the side a target may be. Valve's public Source code takes a usable thing under the crosshair first. Failing that, it looks roughly ahead and favors what lies closest to the line of sight, after checking that no wall or glass is in between.\n\nTwo things side by side can make the prompt flicker. Keep the current choice until another one is clearly better, a rule called ==hysteresis==, and outline the chosen object itself. Give a risky action its own button. A door that shares one with your attack will open in the middle of a fight.\n\nA press suits cheap actions. A hold with a filling ring guards costly ones, but holding is hard or painful for some players, so offer a setting that turns holds into presses. Draw the ==glyph==, the picture of the key or button, for the device in the player's hands and for their own bindings.\n\nFinally, make the body agree. Turn and step the character into place, then steer the hand to the handle.",
+  "sections": [
+   [
+    "When to use it",
+    "Games with many things to touch and few buttons: adventure, survival, immersive sims, anything on a gamepad. With a mouse pointer, the cursor already says which thing is meant. Skip the prompt for things that can simply happen, such as picking up coins by walking over them."
+   ],
+   [
+    "Implementation example",
+    "```\nbest = none; bestScore = infinity\nfor obj in usable things within REACH:   // of the nearest point\n    to = obj.nearestPoint - eye\n    if angle(look, to) > CONE: continue\n    if wall_between(eye, obj): continue   // obj itself is no wall\n    score = angle(look, to) * length(to)\n    // two things 19 degrees apart: look 1 degree past the middle\n    if obj == current: score *= 0.8\n    if score < bestScore: best = obj; bestScore = score\nif crosshair_hit is usable and within REACH:\n    best = crosshair_hit\ncurrent = best\nif current: show(current.verb, glyph_for(\"use\", last_device))\nelse: hide()\n\non use pressed:\n    if current: current.use()             // what is on screen\n```"
+   ],
+   [
+    "Common mistakes",
+    "Choosing by distance alone. Measuring to the middle of a wide door instead of its nearest point. Searching again on the press, so the button acts on something other than the prompt showed. Writing \"Press E\" as text, which is wrong on a gamepad and after rebinding. A hold with no sign of progress."
+   ],
+   [
+    "Practice",
+    "Put a lever, a chest and a candle within one step of each other. Draw the score of each above it, walk around, and tune until the prompt always names what you meant."
+   ]
+  ],
+  "related": [
+   [
+    "lock-on-targeting",
+    "Lock-on targeting"
+   ],
+   [
+    "input-actions",
+    "Input actions and bindings"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "chain-ik",
+    "Reaching with FABRIK and CCD"
+   ],
+   [
+    "onboarding-tutorials",
+    "Onboarding and tutorials"
+   ],
+   [
+    "diegetic-and-non-diegetic",
+    "Diegetic and non-diegetic cues"
+   ]
+  ]
+ },
+ {
   "slug": "projectiles-and-ballistics",
   "num": "661",
   "name": "Projectiles and ballistics",
@@ -840,6 +938,100 @@
   ]
  },
  {
+  "slug": "autotiling",
+  "num": "762",
+  "name": "Autotiling",
+  "title": "Autotiling: 16 or 47 tiles, bitmasks and variants",
+  "level": "core",
+  "tagline": "Each cell reads its neighbors and picks its own art",
+  "text": "You paint a lake into your map, then place the shore by hand: this corner, that edge, the little inside bend. Move the lake by one cell and the pieces around it are wrong. ==Autotiling== does the picking for you. Each cell looks at its neighbors and chooses its own art.\n\nThe smallest version looks at four sides, or four corners, which makes 16 tiles. Looking at all eight neighbors gives 256 cases, but many look alike, because a diagonal only shows when both sides next to it are filled. Drop the rest and 47 remain, often called the ==blob set==. It can draw inside corners that a four-side set cannot.\n\nSomebody has to draw all of those. RPG Maker builds a tile from four ==quarter tiles==, so a few small pieces cover every case. Oskar Stålberg, who made Townscaper, likes another route: shift the drawn grid by half a cell, so each tile sits where four cells meet. The coastline now runs through the middle of a tile, where there is room to draw it. You pay with two grids to keep straight.\n\nSome shapes have no good art. When the Factorio team planned to move their shoreline from the grass tile onto the water tile, they found shapes with too little room. One option they listed was a rule they said they hated: change the map so that the shape cannot exist.\n\nThen look at your meadow. One tile repeated shows as a grid. Give it a few ==variants==, keep a quiet one as the usual pick, and let flowers be rare.",
+  "sections": [
+   [
+    "When to use it",
+    "Terrain, walls, paths, water, roofs and fences on a grid, above all on maps that change while the game runs through digging, building or generation. Use 16 corner tiles on a half-offset grid for soft natural ground, or the 47 blob set when art and data should share one grid. A handful of rooms that never change can be placed by hand. Curves that ignore the grid want splines or meshes."
+   ],
+   [
+    "Implementation example",
+    "```\nN=1  NE=2  E=4  SE=8  S=16  SW=32  W=64  NW=128\nmask = sum of bits whose neighbor has the same terrain\n// off the map, read the nearest cell on it: no shore at the border\n\n// a corner counts only if both sides beside it are there\nif not (mask&N and mask&E): mask &= ~NE\nif not (mask&E and mask&S): mask &= ~SE\nif not (mask&S and mask&W): mask &= ~SW\nif not (mask&W and mask&N): mask &= ~NW\ntile = lookup47[mask]     // N+E+NE+NW = 135 becomes 7\n\n// after painting or digging cell c\nfor each cell in c and its 8 neighbors: retile(cell)\n\n// same cell, same variant, after every reload\nroll = hash(x, y, seed) % 100\nart = plain if roll < 90 else cracked if roll < 98 else flowers\n```"
+   ],
+   [
+    "Common mistakes",
+    "Counting a diagonal whose two sides are empty, so the lookup finds no tile. Retiling only the cell that changed and leaving its neighbors stale. Treating everything outside the map as empty, which draws a shore around the border. Rolling a new random variant every time a chunk redraws. Giving the loud variant the same odds as plain ground. Painting all the art before the rules have been tested with flat colored placeholders. Letting the drawn edge and the collision edge disagree."
+   ],
+   [
+    "Practice",
+    "On squared paper, draw the 16 corner tiles for water and sand, one for each way of filling four corners. Cut them out and lay a lake. Watch which edges fail to meet. Two of the sixteen have water only in opposite corners: decide whether that water joins, and redraw them to say so."
+   ]
+  ],
+  "related": [
+   [
+    "grid-and-hex-movement",
+    "Square and hex grids"
+   ],
+   [
+    "seeded-noise",
+    "Seeded noise"
+   ],
+   [
+    "wave-function-collapse",
+    "Wave function collapse"
+   ],
+   [
+    "tile-reuse",
+    "Tiles, deduplication and tile budgets"
+   ],
+   [
+    "designed-randomness",
+    "Designed randomness"
+   ]
+  ]
+ },
+ {
+  "slug": "fog-of-war-and-line-of-sight",
+  "num": "765",
+  "name": "Fog of war",
+  "title": "Fog of war and line of sight on a grid",
+  "level": "core",
+  "tagline": "What your units see now, what they saw before, and what nobody has seen",
+  "text": "Your scout rides past the enemy camp and the map lights up around them. Ten seconds later the scout is dead, and the barracks you glimpsed are still drawn there, dimmed and maybe out of date. ==Fog of war== keeps three answers for every cell: never seen, seen before, seen now. The middle one remembers ground and buildings, not soldiers on the move.\n\nSeeing now is a question of ==line of sight==. A circle around each unit looks through walls. A flood through open cells is easy, but it creeps around corners. ==Shadowcasting== sweeps outward row by row and narrows its view at each wall, so it visits each cell about once. Make it symmetric: if I can see you, you should be able to see me.\n\nHeight adds another rule. The StarCraft team set out to hide units on high ground from units below. Patrick Wyatt, who rebuilt its fog, wrote that a game gets far more complicated once the enemy can act out of sight.\n\nRecomputing every unit on every tick wastes work. Give each cell a ==counter== of how many units see it. When a unit steps into a new cell, subtract its old view and add the new one. A unit that stands still costs nothing.\n\nThen make it look right and keep it honest. League of Legends kept its fog on a 128 by 128 grid, and the edges showed stair steps. Riot upscaled the picture to 512 by 512 and blurred it, leaving the rules coarse. Black paint also hides nothing from a hacked client, so in a competitive game the server must not send what you cannot see.",
+  "sections": [
+   [
+    "When to use it",
+    "Strategy, tactics, roguelikes and survival games where not knowing is part of play: scouting, ambushes, exploring. Keep all three states when the map itself is a secret. Drop \"never seen\" when the map is public, as on a known arena. For one guard's cone of sight, cast a few rays instead. For light and shadow around free-form walls, use a visibility polygon built from line segments."
+   ],
+   [
+    "Implementation example",
+    "```\n// per team: count[c] = viewers that see cell c right now\nupdate(u):\n    if u.cell == u.lastCell and not u.dirty: return\n    for c in u.seen: count[c] -= 1          // the list it added\n    view = fieldOfView(u.cell, u.radius, blocks(u))\n    for c in view: explored[c] = true\n    // the lip of a cliff blocks sight, but stays hidden itself\n    u.seen = cells of view with height <= height[u.cell]\n    for c in u.seen: count[c] += 1\n    u.lastCell = u.cell; u.dirty = false\n\nblocks(u): c -> isWall(c) or height[c] > height[u.cell]\n\nstate(c) = VISIBLE  if count[c] > 0\n           EXPLORED if explored[c]\n           else UNKNOWN\n\non death(u): for c in u.seen: count[c] -= 1\non wall or door change: mark viewers in range dirty\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing only distance, so walls do nothing. Counting the cliff edge that stopped the view as seen, which shows the units standing on it. Letting one side see and shoot a unit that cannot see back, by accident. Recomputing the old view to subtract it after a wall changed, which leaves counts that never return to zero: keep the list you added. Showing live health or position in a cell that is only explored. Hiding a model while its sound, health bar, selection circle or click target gives it away. Sending an effect once, so a unit leaves the fog in the wrong pose. Blurring so wide that nobody can tell where sight ends."
+   ]
+  ],
+  "related": [
+   [
+    "grid-and-hex-movement",
+    "Square and hex grids"
+   ],
+   [
+    "perception-and-stealth",
+    "Perception and stealth"
+   ],
+   [
+    "anti-cheat",
+    "Anti-cheat"
+   ],
+   [
+    "interest-management",
+    "Interest management"
+   ],
+   [
+    "maps-and-minimaps",
+    "Maps and minimaps"
+   ]
+  ]
+ },
+ {
   "slug": "turn-order",
   "num": "677",
   "name": "Turn order",
@@ -906,6 +1098,55 @@
    [
     "turn-order",
     "Turn order"
+   ]
+  ]
+ },
+ {
+  "slug": "conveyor-belts",
+  "num": "763",
+  "name": "Conveyor belts",
+  "title": "Conveyor belts: move thousands of items cheaply",
+  "level": "core",
+  "tagline": "Store the gaps between items, not where each one is",
+  "text": "Your factory now carries 20,000 plates on belts, and the game starts to stutter although nothing interesting is happening. Every item moves, so every item is updated, many times a second.\n\nLook closer and almost nothing changes. On a free belt the items keep the same distance from each other. So store the ==gaps== instead of the positions: the space from the exit to the first item, then the space between each pair. To move a whole flowing belt, you change two numbers: the gap at the exit shrinks and the one at the entrance grows. When Factorio did this and merged neighboring belts, its belt update ran 5 times faster on a huge test factory.\n\nWhen the exit blocks, the front gap reaches zero and stays there. Now you shrink the next open gap behind it, and you remember where that one is, so you never search from the front. Join neighboring belt tiles into one long ==transport line==, because passing an item from one line to another is where the work comes back.\n\nThe price is that you can no longer ask where item 57 is without adding up the gaps before it. ==Inserters==, the arms that take from belts, need that answer. They follow what passes as it moves, and go to sleep when nothing comes.\n\nMultiplayer adds a rule: every machine must move the same items in the same order. Factorio's team sorted lines into groups that never touch and gave them to threads, then applied all the wake-ups afterwards in a fixed order. Satisfactory chose another route: the server runs the factory and sends each client only what changed on a belt.",
+  "sections": [
+   [
+    "When to use it",
+    "Factory and automation games, sorting and assembly puzzles, anything with hundreds or thousands of items on fixed tracks. With a few dozen items, or items that players push, throw and pile up, give each one its own position and use a path follower or physics. The bookkeeping would not pay for itself."
+   ],
+   [
+    "Implementation example",
+    "```\n// integer units, 256 to a tile. item[0] is nearest the exit\n// gap[i] = free space ahead of item i; tail = free space at the entrance\ntick():\n    left = speed; i = firstOpen          // first item that can move\n    while i < count and left > 0:\n        step = min(left, gap[i])\n        gap[i] -= step; tail += step     // it and all behind it move\n        left   -= step                   // those behind may go further\n        if gap[i] == 0: i += 1\n    firstOpen = i                        // == count: packed solid\n\ninsert(item):                            // needs tail >= SPACING\n    append(item, gap = tail - SPACING); tail = 0\n\ntakeFront():                             // needs gap[0] == 0\n    if count > 1: gap[1] += SPACING\n    else: tail += SPACING\n    remove item 0; firstOpen = 0\n```"
+   ],
+   [
+    "Common mistakes",
+    "Making every item an object with its own collider. Dropping the rest of a tick's movement when the front item closes its gap, so the items behind lag. Storing positions as floats that drift apart between machines. Searching a packed line from the front on every tick. Breaking a line at every tile, so most of the time goes into hand-offs. Updating two belts that feed one in whatever order they were built, so a loaded save behaves differently. Letting worker threads wake machines directly. Drawing every item while the camera is zoomed far out."
+   ],
+   [
+    "Practice",
+    "Build one straight belt with a list of gaps. Block the exit, watch it pack, unblock it, and print how many gaps you change per tick in each state: two while it flows or packs, none once it is solid. Then add a second belt that loads it from the side."
+   ]
+  ],
+  "related": [
+   [
+    "automation-games",
+    "Automation games"
+   ],
+   [
+    "building-placement",
+    "Building placement"
+   ],
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "fixed-timestep",
+    "Fixed timestep"
+   ],
+   [
+    "deterministic-lockstep",
+    "Deterministic lockstep and input replays"
    ]
   ]
  },

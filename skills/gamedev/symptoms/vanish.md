@@ -81,6 +81,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - loading a save shows the default state for a frame before the saved state pops in: [Save games](../lessons/save-games.md)
 - items duplicate or vanish when dragging and dropping: [Inventories](../lessons/inventories.md)
 - focus disappears after closing a popup or buying an item: [Menus with a controller](../lessons/controller-menus.md)
+- enemies pop into view late around corners online: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
+- items disappear or double when a belt is edited: [Conveyor belts](../lessons/conveyor-belts.md)
 
 ## 3D graphics
 

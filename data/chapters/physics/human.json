@@ -831,5 +831,50 @@
    "gpu-particles",
    "flow-maps"
   ]
+ },
+ {
+  "slug": "falling-sand",
+  "num": "764",
+  "name": "Falling sand",
+  "title": "Falling sand simulation: rules, update order, chunks",
+  "level": "core",
+  "tagline": "One rule per material, run on every pixel in the right order",
+  "text": "In Noita you walk under a wooden plank with lava on it. The plank catches fire, the lava drops on your head, and nobody scripted any of it. The world is a grid in which every pixel is a material that follows a ==rule== about its neighbors.\n\nThe rules are tiny. Sand looks below: if that is empty it falls, and if not it tries down to the left or right. Water does the same and then also slides sideways. Gas works like water upside down. Petri Purho of Nolla Games showed the sand rule as first written in QuickBASIC and called it about 95 percent of Noita's tech.\n\nThe catch is ==update order==. Work from the bottom row up, or a falling column stretches apart. Read every row from the left and a grain can step into a space its neighbor just left, which only works in one direction. In our test a block of sand 11 cells wide fell over and spread 16 cells one way and 28 the other. Water ran to one side. Alternate the direction, flip a coin for which side a grain tries first, and mark each grain that has moved so it cannot move twice.\n\nTesting every pixel every frame is too slow. Noita cuts the world into 64 by 64 ==chunks==, and each keeps a ==dirty rectangle== around whatever is still moving, so a settled cave costs little. Threads take every fourth chunk, in four passes, which lets a pixel cross 32 cells into a neighbor without meeting another thread.\n\nThe harder part was the game. Solid chunks become rigid bodies, stamped into the grid and lifted out every frame. Loose physics also wrecked levels and killed players for reasons nobody could see. Wobbling bodies could hit with huge force, so at the time of the 2019 talk they hurt enemies and not the player.",
+  "sections": [
+   [
+    "When to use it",
+    "Games where the material is the toy or the level: digging, burning, flooding, melting, sandbox building, snow that piles up and can be walked on. A splash or a smoke puff that never changes play is cheaper with particles or a shader. Levels whose layout must survive are a poor fit, because a wall that can turn to dust takes your design with it."
+   ],
+   [
+    "Implementation example",
+    "```\n// y grows downward, one material per cell\nstep(frame):\n    for y from bottom to top:\n        for x in (frame is even ? left to right : right to left):\n            if moved[x,y] == frame: continue\n            s = random(-1, +1)                 // which side first\n            SAND:  try (0,+1) (s,+1) (-s,+1)\n            WATER: try (0,+1) (s,+1) (-s,+1) (s,0) (-s,0)\n            GAS:   try (0,-1) (s,-1) (-s,-1) (s,0) (-s,0)\n\ntry(dx, dy):\n    if canDisplace(cell[x,y], cell[x+dx,y+dy]):   // by density\n        swap them; moved[both] = frame\n        wake(x, y); wake(x+dx, y+dy)   // may be another chunk\n        stop\n```"
+   ],
+   [
+    "Common mistakes",
+    "Updating from the top down, so a column falls in a stretched trail. Reading every row in the same direction, so water drifts and heavy falls spread to one side. Trying the same diagonal first every time, which a neat pile on flat ground hides and a narrow ledge shows. Letting a grain that moved ahead of the scan move again in the same step. Waking only the cell that moved, so sand hangs in the air at a chunk border. Running two threads on neighboring chunks at once. Writing a special case for every pair of materials where density and flammability would do. Letting the simulation kill the player with nothing on screen to explain it."
+   ],
+   [
+    "Practice",
+    "Write sand and wall only, on a 100 by 100 array drawn as pixels. Tip a block 11 wide and 40 high onto the floor with every row read from the left, then with alternating rows, and measure how far it spreads on each side. Then drip sand onto a narrow ledge, always trying the left diagonal first, and count what falls off each end."
+   ]
+  ],
+  "related": [
+   [
+    "real-time-fluids",
+    "Real-time water and smoke"
+   ],
+   [
+    "destruction-and-fracture",
+    "Destruction and fracture"
+   ],
+   [
+    "chunk-streaming",
+    "Chunk streaming"
+   ],
+   [
+    "simulation-determinism",
+    "Deterministic simulation"
+   ]
+  ]
  }
 ]

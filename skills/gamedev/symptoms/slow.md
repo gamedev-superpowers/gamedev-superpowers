@@ -65,6 +65,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - large piles are too slow on the CPU: [SIMD contact solving](../lessons/simd-contact-solving.md)
 - deformables too slow on the GPU because of constraint colors: [Vertex Block Descent](../lessons/vertex-block-descent.md)
 - the frame rate drops when a building collapses: [Destruction and fracture](../lessons/destruction-and-fracture.md)
+- the frame rate drops as the world fills up: [Falling sand](../lessons/falling-sand.md)
 
 ## Animation
 
@@ -77,6 +78,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - spawning many particles spikes the CPU: [Particle system](../lessons/particle-system.md)
 - Instantiate/Destroy shows in the profiler: [Object pooling](../lessons/object-pooling.md)
 - startup gets slower as the world grows: [Chunk streaming](../lessons/chunk-streaming.md)
+- the frame rate drops when a big army moves: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
+- the frame rate drops as the factory grows: [Conveyor belts](../lessons/conveyor-belts.md)
 
 ## Procedural generation
 

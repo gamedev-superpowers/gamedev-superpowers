@@ -59,6 +59,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - the view flickers between two cameras: [Camera selection and blending](../lessons/camera-system.md)
+- the prompt flickers between two objects: [Interaction prompts](../lessons/interaction-prompts.md)
 - button prompts flicker between keyboard and controller: [Menus with a controller](../lessons/controller-menus.md)
 
 ## AI & navigation
