@@ -6,7 +6,36 @@
    "Project the hero into each camera’s view",
    "Draw each view into its own render target"
   ],
-  "why": "Two projections need one shared world update. Mutating state while drawing charges for every camera."
+  "why": "Two projections need one shared world update. Mutating state while drawing charges for every camera.",
+  "practice": [
+   {
+    "question": "Your follow camera trails the running hero by exactly one frame. The log shows the camera script running before the hero moves. What do you change?",
+    "answers": [
+     "Move the camera after everything it follows has moved",
+     "Read the input a second time before the camera updates",
+     "Raise the simulation rate so the hero moves in smaller steps"
+    ],
+    "why": "A camera placed first can only see last frame's pose. A second input read does not move the hero any earlier, and smaller steps leave the order wrong."
+   },
+   {
+    "question": "Your game draws at 144 fps and simulates at 60 steps a second. Some jump presses do nothing. The button is read each frame and the flag is cleared at the end of that frame. What is the fix?",
+    "answers": [
+     "Keep the press until a simulation step has used it",
+     "Check the button inside the drawing code, which runs each frame",
+     "Clear the flag at the start of the next frame instead"
+    ],
+    "why": "Many frames have no simulation step due, so a press cleared with the frame is lost. Moving the clear by a few instructions changes nothing, and gameplay in drawing code depends on how often you draw."
+   },
+   {
+    "question": "Your homemade loop draws the picture, then updates the world, then reads the input. Players say the controls feel a beat behind. What do you change?",
+    "answers": [
+     "Reorder it to read input, update the world and then draw",
+     "Keep the order and add a second input read before drawing",
+     "Keep the order and draw each world state twice in a row"
+    ],
+    "why": "In this order the loop reads a press and then draws the old world before an update uses it. A second read does nothing while the world is updated after drawing, and repeated pictures show no newer state."
+   }
+  ]
  },
  "delta-time": {
   "question": "The camera closes 10% of a gap per frame. At 120 fps it feels twice as stiff as at 60. What preserves the original feel?",
@@ -102,7 +131,36 @@
    "Increase the fraction toward the next tick",
    "Clear velocity but keep the old position sample"
   ],
-  "why": "Interpolation assumes continuous travel. A portal breaks that assumption even at zero velocity."
+  "why": "Interpolation assumes continuous travel. A portal breaks that assumption even at zero velocity.",
+  "practice": [
+   {
+    "question": "Your game interpolates. A crate was at 10, then at 30 after the last 20 ms step, and 15 ms are left over in the accumulator. Where do you draw it?",
+    "answers": [
+     "At 25, three quarters of the way from 10 to 30",
+     "At 45, carried on past 30 by the leftover time",
+     "At 15, one quarter of the way from 10 to 30"
+    ],
+    "why": "The fraction is 15/20, applied between the two completed poses. Going past 30 is extrapolation, which guesses a future the simulation has not computed."
+   },
+   {
+    "question": "Your moving platform is interpolated and looks smooth with a still camera. With the camera following it, the whole screen judders. What is the likely fix?",
+    "answers": [
+     "Make the camera follow the blended position the platform is drawn at",
+     "Add damping so that the camera eases toward the platform's collider",
+     "Interpolate the camera between its own last two rendered positions"
+    ],
+    "why": "The collider still moves in ticks, so a camera that follows it inherits the steps. Damping only softens them, and the camera needs the same pose that is on screen."
+   },
+   {
+    "question": "Your rhythm game runs physics at 30 Hz with interpolation. The paddle is smooth, but players say it feels late. What do you change?",
+    "answers": [
+     "Raise the physics rate so that one step is much shorter",
+     "Move the paddle's collider to the blended position as well",
+     "Hold the blend fraction at one half or higher"
+    ],
+    "why": "Interpolation shows the past by one step, about 33 ms at 30 Hz. Moving the collider does not make the picture newer, and clamping the fraction brings back uneven motion."
+   }
+  ]
  },
  "time-slicing": {
   "question": "A 60 Hz game updates one of six patrol groups per frame. Guards sometimes ignore a shot for 80 ms. Which change keeps the budget?",
@@ -131,7 +189,36 @@
    "Append every completion to a FIFO queue",
    "Switch buffers immediately on each completion"
   ],
-  "why": "Mailbox keeps the latest completed image for the next refresh. Immediate switching can tear."
+  "why": "Mailbox keeps the latest completed image for the next refresh. Immediate switching can tear.",
+  "practice": [
+   {
+    "question": "On a fixed 60 Hz screen your game can hold about 45 fps, so you capped it at 45. Camera pans judder. What should you try?",
+    "answers": [
+     "Cap at 30 with VSync, so each picture stays for two refreshes",
+     "Cap at 45 with a more precise timer, so frames start evenly",
+     "Cap at 50, which is closer to the refresh rate of the screen"
+    ],
+    "why": "45 does not divide 60, so some pictures stay up for one refresh and others for two, however exact the timer is. At 30 every picture gets the same time."
+   },
+   {
+    "question": "A capture shows every picture staying up for exactly one refresh, yet the slow pan still stutters. The camera moves by the raw time between frame starts. What do you change?",
+    "answers": [
+     "Move by the refresh interval or a smoothed frame time",
+     "Switch to mailbox so the newest picture is the one shown",
+     "Cap the frame rate just under 60 with a software timer"
+    ],
+    "why": "The pictures arrive evenly but the distances between them do not, because the measured time wobbles. A present mode or a cap does not correct the movement."
+   },
+   {
+    "question": "Your calm puzzle game uses mailbox on phones. It renders far more pictures than the screen shows, and players say their phones run hot. What do you switch to?",
+    "answers": [
+     "FIFO with VSync, so finished pictures are not thrown away",
+     "Immediate mode, so that no finished picture has to wait",
+     "Mailbox with a lower resolution, so each picture costs less"
+    ],
+    "why": "Mailbox replaces waiting pictures, so the GPU draws pictures nobody sees. Immediate mode keeps rendering flat out and can tear, and cheaper pictures are still wasted ones."
+   }
+  ]
  },
  "input-latency": {
   "question": "A queue limiter saves 15 ms in click-to-flash tests at unchanged FPS. What most likely changed?",
@@ -140,7 +227,36 @@
    "The display now scans every pixel simultaneously",
    "The application now simulates more frames per second"
   ],
-  "why": "Throughput can stay fixed while a shorter queue reduces the age of each displayed sample."
+  "why": "Throughput can stay fixed while a shorter queue reduces the age of each displayed sample.",
+  "practice": [
+   {
+    "question": "Your shooter holds 60 fps. A teammate writes on the store page that click to picture takes 16.7 ms, from 1000 / 60. What is wrong with that?",
+    "answers": [
+     "It leaves out input sampling, queued frames and the display",
+     "It should be halved, since a click lands mid-frame on average",
+     "It only holds with VSync off, and with VSync on it is exact"
+    ],
+    "why": "A frame time is one stage of the path. Two queued frames alone add about 33 ms at 60 fps, before the display shows anything."
+   },
+   {
+    "question": "Your game runs with VSync off, the graphics card at full load, and aiming feels heavy at a steady 120 fps. What do you try?",
+    "answers": [
+     "Cap the frame rate a little below what the card can hold",
+     "Turn VSync on so frames are handed over in step with the screen",
+     "Allow one more queued frame to keep the card from idling"
+    ],
+    "why": "When the card is the slower side, finished input waits in a queue, and a cap keeps it short. VSync and a longer queue both add waiting."
+   },
+   {
+    "question": "Your software marker, from simulation start to GPU completion, reads 20 ms. A high-speed camera filming mouse and screen reads 55 ms. What do you conclude?",
+    "answers": [
+     "Both can be right, since the camera covers more of the path",
+     "The marker is exact, so the camera was filming at too low a rate",
+     "The camera is right, so the marker code must have a timing bug"
+    ],
+    "why": "The two measure between different points: the camera includes the mouse, the display and waits outside the marker. Report each number with its start and end."
+   }
+  ]
  },
  "simulation-determinism": {
   "question": "A replay diverges only when jobs complete in reverse order. Both builds use fixed steps. Which fix tests the cause?",

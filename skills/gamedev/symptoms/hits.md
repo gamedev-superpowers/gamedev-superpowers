@@ -30,7 +30,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - player dies instantly from overlapping hits; damage ticks every frame while touching an enemy: [Invincibility frames](../lessons/invincibility-frames.md)
 - I jumped and hit the corner and fell; jumping feels unfair even with coyote time: [Forgiveness beyond coyote time](../lessons/forgiveness-mechanics.md)
 - attacks feel sluggish or unresponsive; players can spam an attack with no risk; enemies hit you before you can react; a dodge pressed during an attack is ignored: [Attack phases and cancel windows](../lessons/attack-phases-and-cancel-windows.md)
+- controller players cannot hit moving enemies: [Aim assist](../lessons/aim-assist.md)
+- I cannot tell whether my shots hit; hit marker appears but the enemy takes no damage; crosshair is on the enemy but the shot hits the wall beside me: [Crosshairs](../lessons/crosshairs.md)
+- fall damage seems random; fall damage is different at another frame rate: [Landings](../lessons/landing-and-footing.md)
+- I got hit even though I rolled: [Dash and dodge roll](../lessons/dash-and-dodge-roll.md)
 - hits feel weightless; players can't tell whether an attack connected: [Hit stop](../lessons/hit-stop.md)
+- hits don't move the enemy at all; enemies slide forever after a hit; every enemy flies the same way whatever hits it: [Knockback and launch](../lessons/knockback-and-launch.md)
 - the new character feels unfair and we cannot say why: [Frame data as a balance tool](../lessons/frame-data-balance.md)
 - the player hits the ground at the bottom of the swing: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
@@ -51,6 +56,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players say the game is unfair or random; players cannot tell why they took damage; players stop planning and attack whatever is nearest: [Showing what will happen next](../lessons/showing-enemy-intent.md)
 
+## Genres
+
+- dodging feels unfair: [Bullet hell](../lessons/bullet-hell.md)
+- I cannot punish a missed attack; it feels like whoever attacks first wins: [Fighting games](../lessons/fighting-games.md)
+
 ## Story & dialogue
 
 - damage effect hides the enemies: [Diegetic and non-diegetic cues](../lessons/diegetic-and-non-diegetic.md)
@@ -69,9 +79,15 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the hits sound weak or cheap: [Making sound effects](../lessons/making-sound-effects.md)
 - hit sounds come after the music they belong to: [Rhythm game timing](../lessons/rhythm-game-timing.md)
 
+## Math you can see
+
+- enemies far past the end of the laser still take damage; explosion right next to a big boss does little damage: [Closest point](../lessons/closest-point.md)
+
 ## Collisions & queries
 
 - attacks hit during wind-up or recovery; one swing hits the same enemy many times; hits register on sprite overlap that looks wrong; fast swings pass through an enemy without a hit: [Hitbox and hurtbox](../lessons/hitbox-hurtbox.md)
+- sometimes I land on a corner and sometimes I hit its side: [Tile collision](../lessons/tile-collisions.md)
+- my bullets hit the player who fired them: [Collision layers and triggers](../lessons/collision-layers-and-triggers.md)
 - hitscan hits the shooter; my ray hits nothing even though something is there: [Raycasting](../lessons/raycasting.md)
 - a spinning blade passes through a post without a hit: [Conservative advancement](../lessons/conservative-advancement.md)
 - A convex overlap test reports a hit but gives no push-out vector: [GJK and EPA](../lessons/gjk-epa.md)
@@ -104,6 +120,12 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Tools & pipeline
 
 - i cannot tell why the attack did not hit; networked objects look right but hits do not register: [Debug drawing and in-game tools](../lessons/debug-visualization.md)
+
+## Effects
+
+- the attack has no punch even with lots of particles; weak and strong attacks look the same: [Anatomy of an effect](../lessons/anatomy-of-an-effect.md)
+- hits have no impact; cannot tell whether the attack connected; every hit looks the same; cannot tell a block from a hit; hit effects cover the enemy and I miss the next attack; the hit effect appears inside the enemy: [Hit sparks and impact frames](../lessons/hit-sparks-and-impact-frames.md)
+- a second hit erases the first ripple: [Energy shields](../lessons/energy-shields.md)
 
 ## Multiplayer
 

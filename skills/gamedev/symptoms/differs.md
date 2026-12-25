@@ -13,12 +13,17 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Game feel
 
 - shake is not frame-rate independent: [Screen shake](../lessons/screen-shake.md)
+- the camera drifts when I am not touching the controller; works on my controller but drifts on another: [Stick dead zones](../lessons/stick-dead-zones.md)
 - I keep drifting past what I want: [Swimming](../lessons/swimming.md)
 
 ## Systems design
 
 - progress differs between a fast and a slow device: [Idle and offline progress](../lessons/idle-and-offline-progress.md)
 - move speed slowly drifts after many buffs are applied and removed: [Stat systems and modifiers](../lessons/stat-modifiers.md)
+
+## Genres
+
+- nobody uses the drift; drifting feels like steering on ice: [Arcade racers](../lessons/arcade-racers.md)
 
 ## 2D game art
 

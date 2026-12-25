@@ -1,0 +1,348 @@
+[
+ {
+  "slug": "anatomy-of-an-effect",
+  "num": "733",
+  "name": "Anatomy of an effect",
+  "title": "Game VFX basics: anticipation, climax and dissipation",
+  "level": "intro",
+  "tagline": "A warning, a peak and a clean exit, drawn so everyone knows whose it is",
+  "text": "You press the button for your biggest spell. A cloud of pretty particles appears, hangs there and fades. Your friend, standing in the middle of it, asks what hit them.\n\nMost effects that work have three beats. ==Anticipation== is the warning: energy gathers, a ring appears on the ground. The ==climax== is the moment something happens, with the brightest values and the sharpest shapes. ==Dissipation== clears the stage: smoke thins, embers die, the floor comes back. Jason Keyser, who made effects at Riot Games, describes it as leading the brain to a moment, overloading it, then giving it time to take in what happened.\n\nThe first two beats each need a leader. The ==primary shape== carries the news, such as the edge of a blast or the head of a missile, and gets the contrast and the opacity. ==Secondary shapes== are the sparks and wisps that add flavor. They stay dimmer and softer, so they never argue with the leader.\n\nColor helps say who cast it. A hue can mark a team or a damage type, but some players cannot tell hues apart, so shape and motion have to say it too. Motion also sets the mood. An-Tim Nguyen, an effects lead who worked on Destiny 2, passes on a rule from Julian Love's 2013 talk on Diablo's effects: motion faster than a heartbeat tends to read as danger, slower motion as safety.\n\nTiming comes before polish. In a 2017 talk, Bryanna Lindsey of Volition showed an effect whose layers looked jumbled until a timing pass staggered when they started. So get the beats right with plain white shapes first. The price of all this is restraint. If your weakest attack is as big as your ultimate, neither of them says anything. Restraint also saves frame time, because every see-through layer is drawn again over the ones beneath it.",
+  "sections": [
+   [
+    "When to use it",
+    "Use the three beats for anything a player has to read: attacks, spells, heals, pickups, deaths. Give anticipation room when somebody else can react to it. Keep it very short when the player pressed the button and is waiting for the result, or the control feels late. A torch or drifting dust has no climax and needs a steady loop instead."
+   ],
+   [
+    "Implementation example",
+    "```\n# one spell at 60 fps: values to start from, then tune by eye\n# layer        start  end   role\n  ring           0     12   primary    closes on the spot\n  motes          0     12   secondary  drawn inward\n  blast         12     24   primary    white for 4 frames, grows fast, stops\n  sparks        13     40   secondary  fly out, fall\n  smoke         18     72   secondary  rises, thins\n# wind-up 0.2 s, whole effect 1.2 s. That wind-up is too short to\n# react to: an attack players should dodge needs 0.4 s or more\n\non update:\n    t = frames_since_cast\n    for layer in spell:\n        if layer.start <= t < layer.end:\n            u = (t - layer.start) / (layer.end - layer.start)\n            layer.draw(scale = layer.scale_curve(u), alpha = layer.alpha_curve(u))\n```"
+   ],
+   [
+    "Common mistakes",
+    "Every layer starts and ends together, so there is no moment. Sparks as bright as the thing they decorate. A basic attack the size of an ultimate. Smoke that lingers over the next threat. Team told apart by color alone. Judging the effect alone on a black background instead of inside a fight."
+   ],
+   [
+    "Practice",
+    "Say an effect out loud, with mouth sounds, as Nguyen suggests: the noise gives you its rhythm. Then build that rhythm with three white circles and a frame counter before you paint a single texture."
+   ]
+  ],
+  "related": [
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "explosions-fire-and-smoke",
+    "Explosions, fire and smoke"
+   ],
+   [
+    "juice-and-feedback-layers",
+    "Juice and feedback layers"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "anticipation-and-follow-through",
+    "Anticipation and follow-through"
+   ],
+   [
+    "silhouette-readability",
+    "Silhouette readability"
+   ],
+   [
+    "hit-sparks-and-impact-frames",
+    "Hit sparks and impact frames"
+   ]
+  ]
+ },
+ {
+  "slug": "hit-sparks-and-impact-frames",
+  "num": "734",
+  "name": "Hit sparks and impact frames",
+  "title": "Hit sparks and impact frames: make a hit read in games",
+  "level": "core",
+  "tagline": "A few frames that say where the blow landed, which way, and on what",
+  "text": "Your sword connects, the enemy loses health, and nothing on screen says so. You add a big orange burst. Now the hit reads, and nothing else does: the enemy's next swing starts behind the fireworks.\n\nA ==hit spark== is a tiny effect that lives for a handful of frames, starting on the ==impact frame==, the one where the blow touches. (Animators also use that name for a stylized, often black and white picture shown at such a moment.) The spark says where the blow landed, which way it went and what it hit. A common stack is a bright flash at the contact point, a few streaks thrown along the blow, and some debris that lasts longer and falls. The struck character can flash for an instant too, as in the action game Dreamscaper.\n\n==Direction== is what a round puff cannot give. Turn each streak to face its velocity and stretch it. Mickaelle Ruckert of Arkane showed spark textures with a ==leading edge==, one end unlike the other, which sell motion that a soft dot never does. For the swing itself, Mariel Cartwright, who animated Skullgirls, counts the ==smear frame== as one of the four parts of an attack: a stretched drawing that bridges the wind-up and the pose of the hit. Counting that way, a weak move in Skullgirls fits into five or six frames.\n\nWalls deserve the same care. Quake III's code picks a sound, a mark and a size by weapon, lays the mark against the surface that was hit, and gives it a random roll so repeated shots do not look stamped.\n\nSmall short-lived cards are cheap to draw. The price is sight. Every frame of spark covers the thing you are fighting. Keep the brightest part small and very short, let streaks leave the center fast, and save big bursts for big hits. In first person, anything flying along your line of sight shrinks to almost nothing, so throw more of it sideways.",
+  "sections": [
+   [
+    "When to use it",
+    "Give every hit that matters a spark: blades, bullets on walls and bodies, blocks and parries. Use a different shape for a clean hit, a blocked one and a weak spot, because the spark is often the fastest way to tell them apart. For damage that ticks several times a second, a full spark per tick turns into a strobe; flash the target faintly instead."
+   ],
+   [
+    "Implementation example",
+    "```\n# values to start from at 60 fps, medium hit, frame 0 = contact\n#   flash    frames 0-3    one card, the brightest thing\n#   streaks  frames 0-10   thrown along the blow\n#   debris   frames 1-30   a few chunks with gravity\n#   tint     frames 0-4    the target's material turns light\n\non hit(point, blow_dir, normal):\n    flash.spawn(point + normal * 0.05, roll = random(0, 360))\n    # slide along the surface: a thrust would throw every streak inside the enemy\n    out = normalize(blow_dir - normal * min(0, dot(blow_dir, normal)) + normal * 0.3)\n    for i in 1..6:\n        d = normalize(out + random_unit_vector() * 0.5)\n        streak.spawn(point, vel = d * random(6, 12))    # meters per second\n\neach frame, for each streak s:\n    s.pos += s.vel * dt\n    s.vel *= pow(0.8, dt * 60)          # stops after 0.5 to 1 meter\n    s.length = length(s.vel) * 0.04     # long when fast, gone when slow\n    draw_quad(s.pos, axis = normalize(s.vel), s.length, width = 0.03)\n```"
+   ],
+   [
+    "Common mistakes",
+    "A round burst that looks the same from every swing. A spark at the middle of the target instead of the point of contact. A jab as loud as a finisher. Smoke or glow still covering the enemy when its next attack starts. Several glowing sparks from one blast stacking into a white blob. A full-screen flash on every hit."
+   ],
+   [
+    "Practice",
+    "Record your fight and step through one hit. Count the frames in which the spark covers the enemy's hands or weapon. Cut that number in half and play again."
+   ]
+  ],
+  "related": [
+   [
+    "anatomy-of-an-effect",
+    "Anatomy of an effect"
+   ],
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "juice-and-feedback-layers",
+    "Juice and feedback layers"
+   ],
+   [
+    "trails-and-ribbons",
+    "Trails and ribbons"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "decals",
+    "Decals"
+   ]
+  ]
+ },
+ {
+  "slug": "trails-and-ribbons",
+  "num": "735",
+  "name": "Trails and ribbons",
+  "title": "Sword trails and ribbons: smooth arcs at any frame rate",
+  "level": "core",
+  "tagline": "A strip built from where the blade has been, and how to stop it looking like a hexagon",
+  "text": "A character spins a sword like a windmill, so fast that it blurs into a disc. At 120 frames per second the trail is round. At 60 it is a hexagon. A thread on Epic's forums records exactly that: the editor was running twice as fast as the launched game, so the game had half as many sword positions to build from.\n\nA ==trail==, also called a ribbon, is a strip of triangles built from where something has been. Each frame you save the blade's base and tip, join them to the pair before, and drop pairs that are too old. For rounder arcs, ask the animation for the pose at several moments between frames, or run a ==Catmull-Rom spline== through the saved points, a curve that passes through every one of them.\n\nThe next surprise is a texture that ==swims==. If you stretch one image from head to tail, it slides and squashes as the strip changes length. Give each point its texture coordinate when it is born, from the distance traveled so far, and never change it.\n\nA trail behind a rocket or a ghost also needs width that faces the camera. Matt Vainio of Sucker Punch showed ribbons in inFAMOUS: Second Son that use one facing direction for the whole strip, made from the direction of travel and the view, which stops them twisting.\n\nAn honest copy of the swing is not always the best picture. Masahiro Sakurai explains that the true sweep often looks like a thin shell and can almost vanish from the side, so animators adjust the motion. For a very fast cut they may place one flat slash shape instead, shown for only a moment.\n\nThe strip itself is light on vertices. What it costs to draw is mostly the screen it covers with blended color.",
+  "sections": [
+   [
+    "When to use it",
+    "Use a trail where the path matters: swings, dashes, fast projectiles, skid marks. It shows reach and direction in one shape. Skip it on slow objects, where it reads as a rag dragged behind. When the trail tells players how far an attack hits, it has to match the hitbox. In first person a long swing trail covers the view, so keep it thin and short."
+   ],
+   [
+    "Implementation example",
+    "```\n# a point: base, tip, born (time), u (texture coordinate)\n# 1/240 s, 1.5 m and 0.2 s are values to start from\nwhen the swing starts:\n    clear points;  u = 0;  t = now;  last_tip = blade_pose_at(now).tip\n\nwhile the swing is active, each frame:\n    while t <= now:                              # 4 samples a frame at 60 fps, 8 at 30\n        base, tip = blade_pose_at(t)\n        u += distance(tip, last_tip) / 1.5       # one texture per 1.5 m, fixed at birth\n        points.append(base, tip, t, u)\n        last_tip = tip\n        t += 1 / 240\n\nevery frame, remove points older than 0.2        # 12 frames at 60 fps\n\nfor p in points:\n    age  = (now - p.born) / 0.2                  # 0 new, 1 gone\n    edge = lerp(p.base, p.tip, age)              # tail narrows to the outer arc\n    a    = (1 - age) * (1 - age)\n    emit(edge, uv(p.u, 0), a)\n    emit(p.tip, uv(p.u, 1), a)                   # draw as a triangle strip\n```"
+   ],
+   [
+    "Common mistakes",
+    "One point per rendered frame, so the arc changes with the frame rate. A texture stretched to the current length, which crawls. A trail that disappears in one frame when the swing stops instead of retracting. Each point picking its own facing, which pinches and twists the strip. A trail that reaches further than the hit does. A teleport or weapon swap that draws a line across the level because the old points were never cleared."
+   ],
+   [
+    "Practice",
+    "Cap your game at 30 frames per second and swing. Every straight piece in the arc is a sample you are missing."
+   ]
+  ],
+  "related": [
+   [
+    "anatomy-of-an-effect",
+    "Anatomy of an effect"
+   ],
+   [
+    "hit-sparks-and-impact-frames",
+    "Hit sparks and impact frames"
+   ],
+   [
+    "lightning-and-beams",
+    "Lightning and beams"
+   ],
+   [
+    "billboarding",
+    "Billboarding"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "motion-blur",
+    "Motion blur"
+   ]
+  ]
+ },
+ {
+  "slug": "lightning-and-beams",
+  "num": "739",
+  "name": "Lightning and beams",
+  "title": "How to make lightning and beam effects in games",
+  "level": "core",
+  "tagline": "Jag it at several sizes, strike it again and again, and light the room",
+  "text": "Draw a glowing line from the wand to the goblin and it looks like a laser pointer. Give it one random zigzag and it looks like a broken fence.\n\nThe ==lightning== look comes from zigzags at several sizes at once. Take the straight line and push its middle sideways by a random amount. Do the same to each half with half the push, and keep going. Five rounds give 32 pieces: a few big bends covered in small kinks. This is ==midpoint displacement==, and a developer blog about the game Procyon builds its bolts this way. ==Branches== are extra pieces that split off at a bend, shorter and dimmer, so only the trunk seems to reach the target.\n\nThe second half is time. A bolt that holds still is a drawing. The Procyon recipe keeps two bolts alive, replaces one every ten frames at 60 fps, lets each fade and nudges their points every frame.\n\nWidth matters too, because a flat strip seen edge-on disappears. You can turn each piece toward the camera. Or do what Quake III does for its lightning gun: draw four flat strips through the same line, each turned 45 degrees from the last.\n\nWhat sells it is what the bolt does to the world. Quake III adds a bluish light while the gun fires, with a radius that jumps at random by up to a tenth, and puts a flare where the beam hits something. The cost is flashing. A new bolt every ten frames is six strikes a second, and Xbox's guideline warns above about three flashes a second across a fifth of the screen. A thin bolt covers little, but its light on the walls covers a lot, so keep that light nearly steady. A bolt has little geometry. Wide glows stacked over each other and a real light per bolt are what you pay for.",
+  "sections": [
+   [
+    "When to use it",
+    "Generate bolts when the ends move or are not known in advance: chain lightning, a tesla coil, a tether between two players. For one fixed thunderbolt in a cutscene, a painted flipbook gives an artist more control. A laser or healing beam needs no jagging at all, only width, a scrolling texture and good ends."
+   ],
+   [
+    "Implementation example",
+    "```\ndef bolt(a, b, push, rounds = 5):\n    parts = [(a, b, 1.0)]                      # start, end, brightness\n    for r in 1..rounds:\n        next = []\n        for (p, q, bright) in parts:\n            side = normalize(cross(q - p, to_camera))\n            m = (p + q) / 2 + side * random(-push, push)\n            next += [(p, m, bright), (m, q, bright)]\n            if r <= 3 and random() < 0.3:       # about two branches on the trunk\n                tip = m + rotate((m - p) * 0.7, about = to_camera, degrees = random(-30, 30))\n                next += [(m, tip, bright * 0.5)]\n        parts = next\n        push = push / 2\n    return parts\n\n# 5 rounds, 0.15, 0.3 and 10 frames at 60 fps are values to start from\nevery 10 frames: old, new = new, bolt(wand, target, push = 0.15 * distance(wand, target)); f = 0\nevery frame:     f += 1 / 10;  nudge the points a little\n                 draw new at 1 - f / 2 and old at 0.5 - f / 2, additive, facing the camera\n```"
+   ],
+   [
+    "Common mistakes",
+    "One jag at a single size. A brand new shape on every frame, which reads as noise. Branches as bright as the trunk. Glow sprites overlapping at the joints and showing as a string of bright dots. A bolt that lights nothing and leaves no mark. A beam that carries on through a wall because nobody traced where it should end."
+   ],
+   [
+    "Practice",
+    "Draw the bolt with displacement rounds you can add one at a time. Find the round after which nobody at your screen size can see a difference, and stop there."
+   ]
+  ],
+  "related": [
+   [
+    "anatomy-of-an-effect",
+    "Anatomy of an effect"
+   ],
+   [
+    "trails-and-ribbons",
+    "Trails and ribbons"
+   ],
+   [
+    "billboarding",
+    "Billboarding"
+   ],
+   [
+    "hdr-bloom",
+    "HDR rendering and bloom"
+   ],
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ],
+   [
+    "weather-effects",
+    "Rain, snow and wet weather"
+   ],
+   [
+    "seeded-noise",
+    "Seeded noise"
+   ]
+  ]
+ },
+ {
+  "slug": "dissolve-and-burn",
+  "num": "744",
+  "name": "Dissolve and burn",
+  "title": "Dissolve shader: burn objects away with a glowing edge",
+  "level": "core",
+  "tagline": "A noise texture tells every pixel when to go",
+  "text": "Defeated enemies have to leave the screen. Many games sink them into the floor or fade them out. In God of War (2018) a body can break apart instead, patch by patch, shedding particles as it goes.\n\nThe heart of a ==dissolve== is one comparison. Each pixel reads a value from a noise texture. A threshold climbs from 0 to 1, and any pixel whose value falls below it is thrown away. The noise works like a clock that decides when each point on the surface dies. Dark spots go first, so painting the texture paints the order. Mix height or distance from the wound into it and the burn gets a ==direction==.\n\nThe pixels just above the threshold are the ==burning edge==. Color them brighter than white if you use bloom, and let a band behind them turn to char.\n\nA pixel that is thrown away is not half there, so the object stays ==opaque==. It still writes depth and needs no back-to-front sorting, which a fade would. The catch is that every pass that draws the object must make the same decision. Skip the test in the shadow pass and a vanished body still casts its shadow. Discarding also limits how early the GPU can skip hidden pixels, so keep the code out of materials that never use it.\n\nHow you send the threshold matters too. In Kena: Bridge of Spirits, giving each dissolving prop its own dynamic material cost something like 30 milliseconds as some levels loaded, so Ember Lab stored the value on the object instead.\n\nRupert Renard of Santa Monica Studio described one more trick: emit a particle from a pixel one frame before it disappears, and the particles read as the pieces.",
+  "sections": [
+   [
+    "When to use it",
+    "Deaths, spawns and teleports, burning paper, a barrier that magic eats away. CryEngine 2 used a dissolve to soften the switch between detail levels of a model. Skip it for things that should feel solid to the end, such as a falling rock, and for objects so small on screen that nobody can see the holes. A puff of particles does that job better. In a busy fight, let the glow die quickly so a fallen enemy does not pull the eye from the ones still standing."
+   ],
+   [
+    "Implementation example",
+    "```\n# amount: 0 whole, 1 gone. Start from 90 frames at 60 fps (1.5 s) and edge = 0.05\nn     = texture(noise, uv * 3).r\nh     = saturate(rest_y / height)   # height in the rest pose, so it holds when the body falls\norder = mix(n, 1 - h, 0.5)          # smallest goes first: head before feet\ncut   = amount * (1 + edge) - edge  # no glow at 0, nothing left at 1\nd     = order - cut\nif d <= 0:\n    discard                         # same test in the shadow and depth passes\nif d < edge:\n    x        = d / edge             # 0 at the cut, 1 at the outer side\n    color    = lerp(char_color, color, smoothstep(0.5, 1, x))\n    emissive = ember_color * 4 * saturate(1 - x / 0.4)   # glow, then char, then clean\n```"
+   ],
+   [
+    "Common mistakes",
+    "The shadow stays whole while the body vanishes. A glow that shows before the effect starts, or specks left when it ends, because the threshold range ignores the edge width. Seams or static from noise mapped badly or too fine. An even speckle with no direction. Edges that shimmer with no anti-aliasing. Turning a cutout into an alpha-blended material, which brings back the sorting problem."
+   ],
+   [
+    "Practice",
+    "Replace the noise with a gradient you paint yourself, with a few dark blots on it. Watch the burn follow your brush."
+   ]
+  ],
+  "related": [
+   [
+    "anatomy-of-an-effect",
+    "Anatomy of an effect"
+   ],
+   [
+    "transparency-and-draw-order",
+    "Transparency and draw order"
+   ],
+   [
+    "shadow-maps",
+    "Shadow maps"
+   ],
+   [
+    "gradient-noise-fbm",
+    "Gradient noise and fBm"
+   ],
+   [
+    "hdr-bloom",
+    "HDR rendering and bloom"
+   ],
+   [
+    "gpu-particles",
+    "GPU particles"
+   ],
+   [
+    "energy-shields",
+    "Energy shields"
+   ]
+  ]
+ },
+ {
+  "slug": "energy-shields",
+  "num": "745",
+  "name": "Energy shields",
+  "title": "Energy shield shader: rim, contact line and hit ripples",
+  "level": "core",
+  "tagline": "Light the edge, the ground line and the spot that was hit",
+  "text": "You put a glowing bubble around your character and the character disappears behind it. Turn the glow down and the bubble disappears instead. The way out is to light only the parts that say something.\n\nThe first is the edge. Compare the surface normal with the direction to the camera. Looking straight at the surface gives 0 and looking along it gives 1. This is the ==Fresnel== term, and raising it to a power squeezes the light into a thin ==rim==. The middle stays almost empty.\n\nThe second is the ground. Read the depth of the scene behind each shield pixel and compare it with the shield's own. Where the two nearly match, the bubble is about to cut into something, so draw a bright ==contact line==. It sets the dome down in the world.\n\nThe third is the hit. Keep the last few impact points and their ages. Each one draws a ring that grows outward from its point and fades. A shield also has states. A write-up of a 2011 Bungie talk lists what Halo: Reach asked of its shields: clear enough to leave the character art visible, and able to show different states in an obvious way. The shield there was a shell around the body that faded wherever it overlapped the body. So give a hit, a low shield and a break their own looks.\n\nLast, draw order. You see the far side of a dome through the near side. If the shield only adds light (==additive blending==), their order does not matter. If it also tints or darkens, draw the back faces first and the front faces second. Either way, test against depth and do not write it. The cost is a large see-through shape, shaded on top of everything behind it, so several on screen add up.",
+  "sections": [
+   [
+    "When to use it",
+    "Personal shields, barriers, portal surfaces and the edge of a capture zone. Each has to say where it starts. A full bubble is the wrong choice for small characters in a crowded top-down view, where a ring on the ground covers less and reads faster. If a shader bubble clashes with your art style, try what Jeremy Mitchell showed from Headlander: render the shields into a separate buffer and run a color ramp over it."
+   ],
+   [
+    "Implementation example",
+    "```\n# one shader on a sphere, additive, both faces, no depth write\n# values to start from, at 60 fps: raise 12 frames, hit flash 2, ripple 24, break 30\n# pos and hit.point are in the shield's own space, so rings travel with the player\nrim     = pow(1 - abs(dot(normal, view)), 4)   # abs() handles back faces\ngap     = scene_depth - shield_depth           # meters along the view\ncontact = 1 - saturate(gap / 0.25)             # bright where the gap closes\nripple  = 0\nfor hit in last_6_hits:                        # point and age in seconds\n    r       = hit.age * 4                      # ring radius, 4 m per second\n    ring    = 1 - saturate(abs(distance(pos, hit.point) - r) / 0.15)\n    ripple += ring * saturate(1 - hit.age / 0.4)\noutput = color * (rim + contact + ripple)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Back faces that light up solid, because the rim math assumed the normal points at the camera. Writing depth, so sparks and effects inside the dome vanish. A hexagon pattern so bright that enemy tells cannot be read through it. One stored hit point, so a second bullet moves the first ripple. Expecting the contact line or a screen distortion to notice smoke or glass: the copied screen and depth usually hold only the solid scene."
+   ],
+   [
+    "Practice",
+    "Fire at your shield from two sides within a few frames. Both rings should show, and you should still see what your character is doing."
+   ]
+  ],
+  "related": [
+   [
+    "anatomy-of-an-effect",
+    "Anatomy of an effect"
+   ],
+   [
+    "hit-sparks-and-impact-frames",
+    "Hit sparks and impact frames"
+   ],
+   [
+    "dissolve-and-burn",
+    "Dissolve and burn"
+   ],
+   [
+    "transparency-and-draw-order",
+    "Transparency and draw order"
+   ],
+   [
+    "overdraw",
+    "Overdraw"
+   ],
+   [
+    "water-shading",
+    "Water shading: depth, refraction, foam and caustics"
+   ],
+   [
+    "microfacet-brdf",
+    "Microfacet BRDF: GGX, Fresnel and energy"
+   ]
+  ]
+ }
+]

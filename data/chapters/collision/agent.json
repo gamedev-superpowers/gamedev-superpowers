@@ -297,5 +297,274 @@
    "expanding polytope algorithm",
    "Minkowski difference"
   ]
+ },
+ "tile-collisions": {
+  "prompt": "Collide a box with a tile grid without a physics engine. Keep the position in whole pixels and a float remainder per axis. Each step add velocity times dt to the remainder, take the rounded part, and advance X and then Y, one pixel at a time (or scan the tile rows the box spans and jump to the nearest solid edge). A position is blocked if any tile is solid in columns floor(left / T) to floor((left + w - 1) / T) and the matching rows. On a block, zero that axis's speed and remainder. Keep the axis order fixed. If an engine's physics already moves the character, do not add a second solver: merge the tile colliders instead.",
+  "symptoms": [
+   "my character gets stuck on flat ground",
+   "the player catches on the edge between two tiles",
+   "the player sticks to a wall when moving diagonally",
+   "sometimes I land on a corner and sometimes I hit its side",
+   "the character jitters when standing on the floor",
+   "the player ends up one pixel inside the wall",
+   "moving left covers a different distance than moving right",
+   "a fast fall goes straight through the floor tiles",
+   "I can't get through a gap exactly my size"
+  ],
+  "engines": {
+   "unity": "Add a Composite Collider 2D to the Tilemap Collider 2D and set Composite Operation to Merge; Extrusion Factor brings tile shapes close enough to combine. For your own solver, ask Tilemap.HasTile per cell.",
+   "unreal": "Paper 2D sets collision per tile in the Tile Set and needs collision enabled on the Tile Map; check it with the Show Collision console command. A character you move yourself can read a grid of its own instead.",
+   "godot": "TileMapLayer merges the collision shapes of similar cells inside each physics quadrant (physics_quadrant_size, 16 cells by default). For your own solver use local_to_map and get_cell_source_id instead of physics bodies."
+  },
+  "vr": "Tile collision works the same in VR. If the tiles are blocks around the player, stop the body at a block but never drag the headset camera out of it; fade the view instead.",
+  "avoid": "Don't write a tile solver when the level is not a grid, when bodies rotate, stack or bounce, or when the engine's controller already moves the character well: use its sweep with merged colliders. Free-form terrain needs polygon or mesh collision.",
+  "verify": "Walk a long flat floor at every speed and assert that no step zeroes the horizontal velocity. Send the box diagonally at all four corners of a lone tile and assert the same result on every run. Hold each direction into a wall for 600 steps: the position must not change and nothing may overlap. Move left and then right for equal times and assert equal distances. Repeat at negative coordinates and at the fastest fall speed.",
+  "terms": [
+   "tilemap collision",
+   "grid collision",
+   "AABB against tiles",
+   "ghost collisions",
+   "catching on edges",
+   "seams between tiles",
+   "subpixel remainder",
+   "corner case",
+   "tile-based platformer"
+  ],
+  "levers": [
+   "Axis order: which tile wins at a corner",
+   "Step size: whether a fast box can skip over a tile",
+   "Whole pixels with a remainder: jitter, gaps at walls and left-right symmetry",
+   "Edge convention: whether touching counts as overlapping",
+   "Box size against tile size: which gaps the character fits through",
+   "Collider merging: whether a physics body can trip on inner edges",
+   "Corner correction: whether a clip of a few pixels kills a jump",
+   "Tile types: separate rules for solid, one-way and slope tiles",
+   "Physics step rate: how far a body moves between two tests"
+  ],
+  "bar": {
+   "shipped": "Celeste moves its player horizontally and then vertically, and when the head clips a corner on the way up it tries to slip past with shifts of up to 4 pixels sideways before it lets the ceiling stop the jump.",
+   "tells": [
+    "A jump dies on a one-pixel clip of a ceiling corner",
+    "The box trips at tile joints",
+    "Walking left and walking right cover different distances"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "one-way-platforms": {
+  "prompt": "Implement platforms that are solid only from above. Keep each body's previous feet height and each platform's previous top. A platform catches a body only when they overlap horizontally, the previous feet were on or above the previous top (allow 0.01 pixels for rounding), and the current feet are on or below the current top; then snap the feet to the top and zero vertical speed. Never block horizontal or upward movement. For dropping through (down plus jump), ignore that one platform for that one body until the body is below it, beside it or standing on something else, and nudge the body down one pixel. Carry riders along with a moving platform before this test. The ground check must ignore platforms the body already overlaps.",
+  "symptoms": [
+   "the player gets teleported up onto a platform after a short jump",
+   "I bump my head on platforms I should jump through",
+   "pressing down sometimes does not drop through",
+   "the player gets stuck halfway inside a platform",
+   "dropping through one platform falls through the one below too",
+   "the character falls through a moving one-way platform",
+   "I can jump again while inside a platform",
+   "a fast fall goes through thin platforms"
+  ],
+  "engines": {
+   "unity": "Platform Effector 2D with Use One Way; Surface Arc sets which side is solid and Use One Way Grouping keeps a body with several colliders together. Drop through with Physics2D.IgnoreCollision on that pair and undo it once clear.",
+   "unreal": "For a character, call IgnoreComponentWhenMoving on its capsule for the platform while it is below or dropping, and clear it once the character is past. If the ledge moves, make it ignore the capsule too. Neither call affects a body that simulates physics.",
+   "godot": "CollisionShape2D.one_way_collision, with one_way_collision_margin (1 pixel by default) raised for fast bodies; TileSet polygons have their own one-way flag. Drop with add_collision_exception_with and remove the exception once clear."
+  },
+  "vr": "Never snap the headset up onto a ledge because the feet nearly reached it, which the player feels as a jolt. Move the view only for moves the player made.",
+  "avoid": "Don't make ledges one-way where dropping or rising through them skips a fight or a puzzle. In a game with no jumping or with free-form physics piles, a solid ledge or a door is simpler.",
+  "verify": "Script a jump whose peak leaves the feet just below the top and assert that the body never moves up. Script one whose peak is one pixel above and assert that it lands. Jump from below at the highest speed. Drop through two stacked ledges and assert that the second one catches. Move a ledge up and down past a standing and a jumping body, assert that a rider never leaves a sinking one, and that dropping from it is not caught again. Run every case at 30 and 144 updates per second.",
+  "terms": [
+   "jump-through platform",
+   "semi-solid platform",
+   "drop down through platform",
+   "fall through platform",
+   "one way collision",
+   "PlatformEffector2D",
+   "jumpthru",
+   "pass-through floor"
+  ],
+  "levers": [
+   "Catch test: previous position or velocity, which decides false landings",
+   "Previous platform position: whether a rising ledge scoops the feet or misses them",
+   "Thickness or margin against fall speed: whether a fast fall skips the ledge",
+   "Drop input: how often players fall by accident",
+   "How long the ledge stays ignored: being caught again or falling through two",
+   "Ground check: whether a body inside a ledge counts as standing",
+   "Assist distance: whether a nearly made jump lands",
+   "Art: whether players can tell it from solid floor",
+   "Who it applies to: enemies, items and bullets"
+  ],
+  "bar": {
+   "shipped": "Celeste counts a jump-through ledge as ground only when the character is not already inside it, adds a lift of 40 pixels per second to a character who is moving up through one, and raises a sideways dash that is up to 6 pixels too low onto its top.",
+   "tells": [
+    "A short jump ends with a snap up onto the ledge",
+    "A second jump works from inside the ledge",
+    "A sideways dash clips the edge and falls"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "slopes-and-stairs": {
+  "prompt": "Make a character stay on ramps and walk up small steps. Treat a surface as floor when its angle is at most 45 degrees. While grounded and not jumping, after the horizontal move look down by at least speed times step time times the slope's rise over run (rounded up to a whole pixel when heights are stored per column), and place the feet on the floor found. When falling, search from where the feet were before the step. Never snap while moving upward. For steps, when the move is blocked, retry it from one step height higher, then move down by the same amount, and accept the result only if it lands on floor; start at 0.3 m for a 2 m character. Choose and state one speed rule: constant along the surface, constant horizontally, or changed by the slope. Ease the camera height over each step.",
+  "symptoms": [
+   "my character bounces when walking down a slope",
+   "the player can't jump while on a ramp",
+   "the character stops at tiny bumps and curbs",
+   "the player slides down slopes while standing still",
+   "walking uphill is faster or slower than I want",
+   "the character climbs walls that are too steep",
+   "stairs make the camera jerk",
+   "the player catches at the top of a slope",
+   "my character floats above the slope on one side"
+  ],
+  "engines": {
+   "unity": "CharacterController has Slope Limit in degrees and Step Offset in meters (the manual suggests 0.1 to 0.4 for a 2 m character). Keep it on ramps going down with a downward move or cast of your own.",
+   "unreal": "CharacterMovementComponent has Walkable Floor Angle (about 45 degrees by default), Max Step Height and Maintain Horizontal Ground Velocity. A physics body can override the walkable slope for itself.",
+   "godot": "CharacterBody2D and 3D have floor_max_angle (45 degrees), floor_snap_length, floor_constant_speed and floor_stop_on_slope. In 3D a SeparationRayShape3D can lift a body onto stairs."
+  },
+  "vr": "A step taken in one frame moves the whole view at once. Smooth the eye height over a short time or walk on ramp colliders under the stairs, and never tilt the horizon with the ground.",
+  "avoid": "Don't write step and snap code when a ramp collider under the stairs does the job or when the engine's controller already has these settings. Don't snap in games built on flying off hills, such as racing or skating, without a speed limit for it.",
+  "verify": "Run down the steepest ramp at top speed and assert the body stays grounded on every tick. Jump from the ramp, both ways, and assert it leaves the ground. Drop onto each slope from many heights at the fastest fall speed and 30 updates per second, and assert it never ends below the surface. Stand still on each slope for 10 seconds and assert no movement. Walk into curbs just below and just above the step height. Run off a ledge and assert there is no snap. Record the camera height while climbing stairs and check it has no jumps.",
+  "terms": [
+   "slope handling",
+   "ground snapping",
+   "floor snap",
+   "step up",
+   "step offset",
+   "max slope angle",
+   "walkable floor",
+   "height array",
+   "slope tiles",
+   "stair stepping",
+   "bumpy ground"
+  ],
+  "levers": [
+   "Snap distance: hopping downhill against sticking to ledges",
+   "Maximum walkable angle: what counts as floor and what counts as wall",
+   "Speed rule on slopes: along the surface, horizontal or changed by gravity",
+   "Step height: which curbs are walked over and which need a jump",
+   "Camera smoothing: whether stairs jolt the view",
+   "Sample point under the body: sinking or floating on inclines",
+   "Tiles next to a slope: snagging at the top or bottom",
+   "Body shape: a capsule or sphere rides up edges that stop a box",
+   "Ride height and spring: how many bumps are swallowed and how floaty it feels",
+   "Stop on slope: creeping while idle"
+  ],
+  "bar": {
+   "shipped": "Quake III Arena retries a blocked move from up to 18 units higher and pushes the player back down, then blends the camera's height over 200 milliseconds so stairs do not jerk the view.",
+   "tells": [
+    "The view snaps up with every stair",
+    "The character hops down a ramp and replays the landing",
+    "A sprint stops dead at a curb"
+   ],
+   "source": "Quake III Arena bg_slidemove.c"
+  }
+ },
+ "moving-platforms": {
+  "prompt": "Implement moving platforms for a character you move yourself. Each fixed step: list the riders, then for x and after it for y move the platform, and for each body either push it out of the platform's leading edge (if they now overlap) or move it by the platform's delta (if it was a rider). Both use the body's own collision-checked move, with the moving platform excluded. A blocked push triggers one explicit crush rule. Store the platform's last nonzero velocity on the body for 0.1 s and add it to a jump, capped to values you set, with downward speed dropped. Update platforms before characters and interpolate both the same way. If the engine's controller already follows platforms, configure that instead.",
+  "symptoms": [
+   "the player slides off the moving platform",
+   "the character jitters on an elevator",
+   "jumping off a moving platform loses all momentum",
+   "the player gets launched way too far off a fast platform",
+   "a platform pushes the player through a wall",
+   "the player gets stuck inside a closing door",
+   "the rider is left behind when the platform moves down",
+   "the player does not rotate with a turning platform"
+  ],
+  "engines": {
+   "unity": "Move a kinematic Rigidbody2D with MovePosition in FixedUpdate so that the physics engine sees motion, not a teleport. A character you move yourself does not ride by itself: add the platform's delta to its move.",
+   "unreal": "CharacterMovementComponent moves with the object it stands on. Impart Base Velocity X, Y and Z choose what is kept on leaving, and Ignore Base Rotation whether the character turns with it.",
+   "godot": "Build platforms as AnimatableBody2D with sync_to_physics. CharacterBody2D follows floor bodies, and platform_on_leave adds their velocity, adds it without any downward part, or adds nothing."
+  },
+  "vr": "A platform moves the player without their legs, which can make people sick. Keep the speed constant, make starts and stops short and rare, and avoid turning it.",
+  "avoid": "Don't write carry and push code for scenery nobody can touch, or when the engine's controller handles platforms well enough for your game. Don't give momentum in slow puzzle games where an exact drop matters more.",
+  "verify": "Ride platforms moving in all four directions and along both diagonals at twice the planned speed and assert the rider's offset stays constant. Drag a rider past a wall and under a ceiling and assert no overlap. Close a door on a character against a wall and assert the crush rule fires. Jump on the last step before a platform stops or reverses, and again 0.05 s later, and check the speed gained. Repeat at 30 and 144 updates per second.",
+  "terms": [
+   "moving platform",
+   "platform momentum",
+   "lift boost",
+   "lift speed",
+   "elevator physics",
+   "carry and push",
+   "squish",
+   "crush damage",
+   "movement base",
+   "platform velocity on leave"
+  ],
+  "levers": [
+   "Update order: jitter and one-step lag",
+   "Rider test: whether hanging or climbing counts as riding",
+   "Carry through collision: whether walls stop a rider or swallow it",
+   "Push before carry: which rule wins when both apply",
+   "Crush rule: kill, damage, reverse, stop or squeeze free",
+   "Speed kept on leaving: how far jumps from platforms reach",
+   "Memory time for platform speed: whether a late jump still gets it",
+   "Caps on inherited speed: how silly a fast platform can get",
+   "Rotation: swing of the rider and turn of the camera",
+   "Interpolation between physics steps: visible shaking on screen"
+  ],
+  "bar": {
+   "shipped": "Celeste 64 keeps a platform's last velocity for a tenth of a second after the platform stops or the player leaves it, and adds it to the jump, with the upward part held between 0 and 180 and the sideways part to 300.",
+   "tells": [
+    "A jump from a fast platform goes straight up",
+    "The rider shakes on an elevator",
+    "A door closes and the character ends up inside it"
+   ],
+   "source": "Celeste 64 Player.cs"
+  }
+ },
+ "collision-layers-and-triggers": {
+  "prompt": "Write the game's collision table before the scripts: name a layer for each role (world, player, enemy, player shot, enemy shot, pickup, sensor) and mark each pair as blocking, overlap only or ignored, ignoring by default. Make pickups, checkpoints and damage zones triggers. Give every projectile an owner and skip the owner in its hit test. Handle each contact once: mark a pickup or shot as spent on first touch and destroy it after the step. For zones that care who is inside, keep a set of ids, add on enter, remove on exit, and also remove anything destroyed or disabled.",
+  "symptoms": [
+   "my bullets hit the player who fired them",
+   "the coin gets collected twice",
+   "OnTriggerEnter is never called",
+   "the door stays open after the enemy on the plate dies",
+   "enemies collect my pickups",
+   "enemies push each other around when they should pass through",
+   "the trigger fires again and again",
+   "the object passes through the trigger without an event"
+  ],
+  "engines": {
+   "unity": "Layers plus the Layer Collision Matrix; Is Trigger with OnTriggerEnter, which needs a Rigidbody on one side; Physics.IgnoreCollision for a shot and its owner. Destroying or deactivating a collider inside a trigger sends no OnTriggerExit.",
+   "unreal": "Object types with Block, Overlap or Ignore per channel, where both bodies' settings decide the result; turn on Generate Overlap Events. IgnoreActorWhenMoving skips the owner.",
+   "godot": "collision_layer and collision_mask, Area2D or Area3D with body_entered and body_exited, add_collision_exception_with for the owner when the shot is a physics body; a shot made as an Area compares the owner in its signal. The overlap lists update once per physics step."
+  },
+  "vr": "Put hands and held objects on their own layers that ignore the player's body capsule, or picking something up can shove the player across the room.",
+  "avoid": "Don't add a layer for every single object type: group by what they do, since engines have a limited number. Don't use triggers for hits by very fast things; sweep or raycast instead.",
+  "verify": "Print the table and test each pair once in an empty scene, including pairs that should ignore each other. Fire a shot point blank and while running forward. Touch a pickup with every shape of the character in the same step and assert one award. Destroy and disable objects while inside a zone and assert the zone is empty after. Cross the thinnest trigger at top speed and assert the event.",
+  "terms": [
+   "collision matrix",
+   "layer mask",
+   "collision mask",
+   "collision filtering",
+   "category bits",
+   "sensor",
+   "trigger volume",
+   "overlap event",
+   "ignore owner",
+   "OnTriggerEnter not called",
+   "friendly fire"
+  ],
+  "levers": [
+   "Layer table: which pairs can notice each other at all",
+   "Trigger or solid: whether contact blocks or only reports",
+   "Owner rule: whether shots can hit their shooter",
+   "Shapes per object: how many events one touch produces",
+   "Spent flag or set of ids: double pickups and repeated damage",
+   "Removal while inside: missing exit events",
+   "Which side has a physics body: whether events fire at all",
+   "Event timing: the delay between moving and knowing",
+   "Speed against trigger size: events that never happen",
+   "Cooldown: how soon a zone may fire again"
+  ],
+  "bar": {
+   "shipped": "Quake III drops duplicates from the list of things the player's movement touched, so each one is told once, even if the move hit it several times.",
+   "tells": [
+    "One touch plays the sound twice",
+    "A door stays open after the thing holding it is gone",
+    "A shot damages its own shooter at point blank"
+   ],
+   "source": "g_active.c, Quake III Arena"
+  }
  }
 }

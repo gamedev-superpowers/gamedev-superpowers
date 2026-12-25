@@ -22,8 +22,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Game feel
 
 - camera jitters with every small movement: [Camera deadzone](../lessons/camera-deadzone.md)
+- the game stutters while I move my high polling rate mouse: [Mouse look](../lessons/mouse-look.md)
 - character teleports to the ledge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
 - the character jitters at the surface: [Swimming](../lessons/swimming.md)
+- slow motion looks choppy: [Slow motion](../lessons/slow-motion.md)
 
 ## 3D modeling
 
@@ -40,6 +42,17 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - objects jitter relative to the camera: [Fixed timestep](../lessons/fixed-timestep.md)
 - my character jitters but only when the camera moves; movement stutters on a 144 Hz monitor although the frame rate is fine; The camera judders at physics frequency even at 144 fps: [Rendering between physics ticks](../lessons/physics-interpolation.md)
 - the game stutters even though it says 60 fps: [Frame pacing and present modes](../lessons/frame-pacing.md)
+
+## Math you can see
+
+- enemy jitters back and forth on top of the player: [Vectors](../lessons/vectors.md)
+- rotation jitters back and forth around the target angle: [Angles and rotation](../lessons/angles-and-rotation.md)
+
+## Collisions & queries
+
+- the character jitters when standing on the floor: [Tile collision](../lessons/tile-collisions.md)
+- the player gets teleported up onto a platform after a short jump: [One-way platforms](../lessons/one-way-platforms.md)
+- the character jitters on an elevator: [Moving platforms](../lessons/moving-platforms.md)
 
 ## Physics engines
 
@@ -76,6 +89,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - blurry textures for a moment after a camera cut or teleport: [Texture streaming](../lessons/texture-streaming.md)
 - virtual texture cache thrashes after a teleport: [Virtual texturing](../lessons/virtual-texturing.md)
+
+## Effects
+
+- a line shoots across the map after a teleport: [Trails and ribbons](../lessons/trails-and-ribbons.md)
 
 ## Performance
 

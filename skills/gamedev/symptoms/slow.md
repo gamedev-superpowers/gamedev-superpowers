@@ -25,9 +25,19 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - rendering the minimap costs too much frame time: [Maps and minimaps](../lessons/maps-and-minimaps.md)
 
+## Game feel
+
+- diagonal aim moves faster or slower than straight: [Stick dead zones](../lessons/stick-dead-zones.md)
+
 ## Systems design
 
 - late-game resources grow without bound: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)
+
+## Genres
+
+- frame rate drops with lots of enemies: [Survivors-likes](../lessons/survivors-likes.md)
+- waiting for cascades is slow: [Match-three](../lessons/match-three.md)
+- frame rate drops when the screen fills with bullets: [Bullet hell](../lessons/bullet-hell.md)
 
 ## Retro hardware tricks
 
@@ -47,6 +57,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Collisions & queries
 
+- walking uphill is faster or slower than I want: [Slopes and stairs](../lessons/slopes-and-stairs.md)
 - collision or proximity checks scale as N²; 'find enemies near me' is slow; frame time grows with object count: [Spatial partitioning](../lessons/spatial-partitioning.md)
 
 ## Physics engines
@@ -109,6 +120,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Shaders & post-processing
 
 - raymarched scene is slow or noisy at the edges: [Raymarching signed distance fields](../lessons/raymarching-sdf.md)
+
+## Effects
+
+- frame rate drops when many enemies dissolve: [Dissolve and burn](../lessons/dissolve-and-burn.md)
+- frame rate drops when many shields are up: [Energy shields](../lessons/energy-shields.md)
 
 ## Environment rendering
 

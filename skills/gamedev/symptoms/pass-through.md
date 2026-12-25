@@ -19,6 +19,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Game feel
 
+- aim assist works through walls: [Aim assist](../lessons/aim-assist.md)
+- my gun clips through walls: [First-person weapons](../lessons/weapon-viewmodels.md)
+- the dash goes through walls: [Dash and dodge roll](../lessons/dash-and-dodge-roll.md)
+- enemies get pushed through walls: [Knockback and launch](../lessons/knockback-and-launch.md)
 - the rope goes through walls: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
 ## 2D game art
@@ -34,6 +38,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - sounds behind walls sound like they are in the room: [Audio attenuation](../lessons/audio-attenuation.md)
 - you hear enemies clearly through solid walls; a sound behind a pillar is as loud as one in plain view; sounds in another room seem to come through the wall instead of the doorway: [Sound occlusion and obstruction](../lessons/sound-occlusion.md)
+
+## Math you can see
+
+- guard spots me through walls: [Dot product](../lessons/dot-product.md)
 
 ## Collisions & queries
 
@@ -69,6 +77,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - light leaks through walls into a dark room: [Global illumination](../lessons/global-illumination.md)
 - dark lines or light leaks along mesh seams and corners: [Lightmaps (baked lighting)](../lessons/lightmaps.md)
 - indirect light leaks through a wall: [Dynamic bounce light with DDGI and Lumen](../lessons/dynamic-gi.md)
+
+## Effects
+
+- the beam goes through walls: [Lightning and beams](../lessons/lightning-and-beams.md)
 
 ## VR
 
