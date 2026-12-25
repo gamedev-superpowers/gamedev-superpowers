@@ -1,11 +1,11 @@
-import { FACT_ORDER, type Game, GUESSES, HINT_IDS, points, type Run, verdict } from './rules';
+import { FACT_ORDER, type Game, GUESSES, points, type Run, verdict } from './rules';
 
 const SQUARES = { same: '🟩', near: '🟨', other: '⬛' };
 const SKIPPED = '⬜'.repeat(FACT_ORDER.length);
 
 /** The result as text: the score, then one row of squares per guess. It names no game. */
 export function shareText(day: number, run: Run, answer: Game, find: (name: string) => Game, link: string) {
-  const hints = HINT_IDS.filter((id) => run[id]).length;
+  const hints = run.hints?.length ?? 0;
   const help = hints ? `with ${hints} ${hints > 1 ? 'hints' : 'hint'}` : 'no hints';
   return [
     `GameDev Daily #${day}: ${points(run)} points`,
