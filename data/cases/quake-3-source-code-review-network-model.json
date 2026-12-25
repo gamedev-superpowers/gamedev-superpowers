@@ -1,0 +1,183 @@
+{
+ "title": "How Quake III stopped caring about lost packets",
+ "steam": 2200,
+ "tldr": {
+  "problem": "Resending lost data ==stalls a fast game==, and mixing guaranteed with unguaranteed messages bred bugs that were very hard to find.",
+  "trick": "Send one kind of packet: ==what changed since the last state the client confirmed==.",
+  "price": "The server ==keeps old states for every player== and sends more data than a design that waits.",
+  "steal": "Compare against the last ==confirmed== state, and a dropped packet repairs itself in the next one."
+ },
+ "facts": [
+  [
+   "Studio",
+   "id Software",
+   "Brian Hook of the team wrote the design down as John Carmack described it to them.",
+   "hook"
+  ],
+  [
+   "Transport",
+   "UDP only",
+   "The engine has no trace of TCP.",
+   "review"
+  ],
+  [
+   "Updates",
+   "20 a second by default",
+   "In the test version of April 1999, dedicated servers ran at 40 Hz and players could ask for 40, 20 or 10.",
+   "plan99"
+  ],
+  [
+   "Packet",
+   "up to 1,400 bytes",
+   "Longer messages are sliced, so routers do not have to split them.",
+   "review"
+  ],
+  [
+   "History",
+   "32 snapshots per client",
+   "They sit in a ring that wraps around.",
+   "review"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Two tries before this one",
+   "text": [
+    "Carmack's first version, for the QuakeTest demo, used TCP. It was fine on a local network and poor on the internet, where lost packets meant expensive resends. [[hook]]",
+    "The next mixed reliable and unreliable messages over UDP. Then a guaranteed message would refer to something that an unreliable one had changed, and ==ordering bugs== followed. [[hook]]",
+    "In June 1998 Carmack wrote that Quake II's networking was not the right thing for the internet. Quake III would get a new way to communicate entities. [[plan98]]"
+   ]
+  },
+  {
+   "title": "One packet, one question",
+   "text": [
+    "For each client the server asks what is different between now and ==the last state that client said it has==. Only that goes out, and the client's confirmations ride along on its ordinary traffic. [[hook]]",
+    "A lost packet needs no handling. The confirmation stays old, so the next packet is measured from further back and carries both the old news and the new. [[review]]",
+    "Things that must arrive, such as chat, are repeated in every update until the other side confirms one that had them. [[hook]]"
+   ],
+   "lesson": "snapshot-delta-compression"
+  },
+  {
+   "title": "Nothing to compare with",
+   "text": [
+    "A player who just joined has no confirmed state, so the server compares with a ==dummy state full of zeros==. That produces a full update from the same code as every other one. [[review]]",
+    "The same happens if the client's last confirmation has fallen nearly out of the ring of 32. The server stops measuring from it and sends every entity as if it were new. [[snapcode]]"
+   ],
+   "number": [
+    "32",
+    "old snapshots kept per client"
+   ]
+  },
+  {
+   "title": "Saving bits, field by field",
+   "text": [
+    "A table lists every field of an entity with its size. The server walks it up to the last field that changed and writes one bit for each, then the new value if the bit says so. [[code]]",
+    "A float that holds a small whole number goes out in ==13 bits== instead of 32. On top of that, the whole packet is Huffman compressed, which spends fewer bits on common bytes. [[code]] [[hook]]"
+   ],
+   "number": [
+    "13 bits",
+    "for a small whole float"
+   ]
+  },
+  {
+   "title": "Your own legs do not wait",
+   "text": [
+    "Carmack let each client's movement run on its own, out of step with the server, so the client could ==predict== it. Your moves are smooth and others may look jerky when packets drop. [[plan99]]",
+    "A server setting made everyone run in step again. Carmack wrote that leading a target gets easier that way, but crisp control of your own player is the better trade. [[plan99]]"
+   ],
+   "lesson": "client-prediction"
+  },
+  {
+   "title": "Everyone else, between two snapshots",
+   "text": [
+    "Other players are drawn by blending between two snapshots that have arrived. When none is new enough, the game has to ==extrapolate==, which means guess ahead. [[plan99]]",
+    "A graph in the corner of the screen showed it, with dropped snapshots in red. On a server that dropped many packets, players could add a little ==local lag== to make guessing rarer. [[plan99]]"
+   ],
+   "number": [
+    "20",
+    "snapshots a second, by default"
+   ],
+   "lesson": "network-interpolation"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Quake II ran its server at 10 updates a second and blended between them. That made animation and single player easier, and Carmack judged it bad for internet play.",
+   "source": "plan98"
+  }
+ ],
+ "copy": [
+  "Make the last acknowledged state the only baseline, so loss needs no special code.",
+  "Use an all-zero baseline for joining and recovery, and test it as often as any other.",
+  "Keep each packet under the size routers split.",
+  "Give players a graph of dropped and late updates, so they can tell network from frame rate."
+ ],
+ "avoid": [
+  "The world has too many objects to copy per client. The history grows with players times state.",
+  "Bandwidth is what you pay for. Resending every change until it is confirmed spends more of it.",
+  "Every event must arrive once and in order, as in a turn based game. TCP or a reliable layer is simpler."
+ ],
+ "quotes": [
+  {
+   "text": "It's all unreliable UDP delta compressed against the last known state.",
+   "by": "Brian Hook",
+   "source": "hook"
+  }
+ ],
+ "sources": [
+  {
+   "id": "hook",
+   "kind": "article",
+   "title": "The Quake3 Networking Model",
+   "by": "Brian Hook",
+   "url": "https://fabiensanglard.net/quake3/The%20Quake3%20Networking%20Mode.html",
+   "why": "A member of the team sets down Carmack's account, including the two designs that came before.",
+   "first": true
+  },
+  {
+   "id": "review",
+   "kind": "article",
+   "title": "Quake 3 Source Code Review: Network Model",
+   "by": "Fabien Sanglard",
+   "year": 2012,
+   "url": "https://fabiensanglard.net/quake3/network.php",
+   "why": "The snapshot history drawn frame by frame, with a lost packet."
+  },
+  {
+   "id": "plan99",
+   "kind": "article",
+   "title": "John Carmack .plan archive, 1999",
+   "by": "John Carmack",
+   "year": 1999,
+   "url": "https://fabiensanglard.net/fd_proxy/doom3/pdfs/johnc-plan_1999.pdf",
+   "why": "Carmack explains prediction, snapshot rates and the lag graph to players."
+  },
+  {
+   "id": "plan98",
+   "kind": "article",
+   "title": "John Carmack .plan archive, 1998",
+   "by": "John Carmack",
+   "year": 1998,
+   "url": "https://fabiensanglard.net/fd_proxy/doom3/pdfs/johnc-plan_1998.pdf",
+   "why": "The moment id decided not to keep Quake II's networking."
+  },
+  {
+   "id": "code",
+   "kind": "code",
+   "title": "Quake III Arena msg.c",
+   "by": "id Software",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/qcommon/msg.c",
+   "why": "The function that writes only the fields that changed."
+  },
+  {
+   "id": "snapcode",
+   "kind": "code",
+   "title": "Quake III Arena sv_snapshot.c",
+   "by": "id Software",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/server/sv_snapshot.c",
+   "why": "Where the server picks the old state to compare with, or gives up on it."
+  }
+ ]
+}

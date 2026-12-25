@@ -1,0 +1,163 @@
+{
+ "title": "How Rocket League lets you hit a moving ball online",
+ "tldr": {
+  "problem": "With ordinary prediction your car is ahead of the ball, so a hit you saw ==never happened on the server==.",
+  "trick": "Every client ==predicts the whole pitch==, cars and ball, then rewinds and reruns it when the server disagrees.",
+  "price": "A correction reruns ==all the physics==, which at 200 ms of ping means 24 steps at once.",
+  "steal": "Make your physics ==run the same way every step== before you write the first line of netcode."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Psyonix",
+   "Jared Cone, lead gameplay engineer, gave the account at GDC 2018.",
+   "talk"
+  ],
+  [
+   "Engine",
+   "Unreal 3 plus Bullet",
+   "Bullet, an open source physics engine, was added beside the built-in one and runs the play.",
+   "talk"
+  ],
+  [
+   "Tick rate",
+   "120 Hz, fixed",
+   "That is one physics step of about 8 ms.",
+   "talk"
+  ],
+  [
+   "Referee",
+   "the server alone",
+   "Psyonix shipped on PC too and trusted clients with nothing but inputs.",
+   "talk"
+  ],
+  [
+   "Input delay",
+   "not an option",
+   "The cars are too quick for a press to wait for the server.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Twice the usual step rate",
+   "text": [
+    "Move the ball back a little and the same run-up sent it somewhere quite different. At slower rates a car sinks deeper into the ball before the engine notices, so the ==direction of the hit jumps around==. [[talk]]",
+    "At 120 steps a second the results settled down, at a cost in CPU time. Cone calls it the easy fix and wishes they had dealt with the overlap another way. [[talk]]"
+   ],
+   "number": [
+    "120 Hz",
+    "physics, fixed step"
+   ],
+   "watch": [
+    "talk",
+    "5:18"
+   ],
+   "read": "fixed-timestep"
+  },
+  {
+   "title": "A car that is mostly fake",
+   "text": [
+    "There is no gearbox and no forward tire friction: press throttle and a force pushes the car. Sideways grip comes from a short curve, firm going straight and slippery when you land sideways. [[talk]]",
+    "Friction forces are applied ==at the height of the center of mass==, so hard steering cannot flip the car. The wobble of the suspension is then added back as animation. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "16:44"
+   ]
+  },
+  {
+   "title": "Why not rewind the ball",
+   "text": [
+    "A shooter can rewind the world to what you saw and grant the hit. Here a player on 200 ms would claim a touch, and the ball would ==jump backwards for everyone else==. Somebody with a low ping watches it warp past. [[talk]]",
+    "The studio's earlier game did exactly that and people still enjoyed it. Cone says it is a fair choice when time runs short, and that they could do better. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "31:12"
+   ],
+   "read": "lag-compensation"
+  },
+  {
+   "title": "Predict the ball and every car",
+   "text": [
+    "The client saves its inputs and results for each numbered step. When the server's state for a step arrives and differs, it ==moves every car and the ball back== and runs the steps again. Now ball and car sit on the same timeline. [[talk]]",
+    "Other drivers cannot be guessed. The client reuses their last input and ==lets it fade==, so full steering eases to straight within about 150 ms. [[talk]]"
+   ],
+   "number": [
+    "24 steps",
+    "rerun at 200 ms of ping"
+   ],
+   "lesson": "client-prediction"
+  },
+  {
+   "title": "A queue for late inputs",
+   "text": [
+    "A server cannot pause one car to wait for its packet while the ball rolls on. So inputs go into a ==buffer== and the server takes from it every step. [[talk]]",
+    "When the buffer runs low or full, the server uses 0, 1 or 2 inputs for a step. It works, but then the client and server step differently. Cone would rather have the client run faster or slower, as Overwatch does. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "35:47"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Artists' wheel positions drove the physics, so every new car needed long tuning. After release Psyonix switched to a few shared physics presets and ignored the visuals.",
+   "source": "talk"
+  },
+  {
+   "text": "Extra pitch and turn forces to right a fallen car made corrections unpredictable. Rolling it upright was enough.",
+   "source": "talk"
+  },
+  {
+   "text": "The server sent compressed state but went on from its own exact numbers, so clients drifted a little. At GDC 2018 Cone said a patch due on April 3 would make the server compress first, and hoped for fewer phantom hits.",
+   "source": "talk"
+  },
+  {
+   "text": "That remedy has a price, as the article behind it explains: both sides now simulate from rounded numbers, so the rounding has to be fine enough not to show.",
+   "source": "gaffer"
+  }
+ ],
+ "copy": [
+  "Choose a physics engine whose source you can change, and fix the edge cases in it.",
+  "Simulate only the forces the game needs, and fake the rest in animation.",
+  "Send the last ten or so inputs in every packet, so one loss costs nothing.",
+  "Ship each network change with a switch on the back end that turns it off."
+ ],
+ "avoid": [
+  "The world is large or has many bodies. Rerunning all of it for every correction will not fit in a frame.",
+  "Objects change course by player choice and are all that matters. Predicting them mostly guesses wrong.",
+  "Your game is a shooter with no physics to speak of. Rewinding targets is far cheaper."
+ ],
+ "quotes": [
+  {
+   "text": "It was the easy thing to do. In retrospect I wish we had found another way to handle these penetrations",
+   "by": "Jared Cone",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "It IS Rocket Science! The Physics of Rocket League Detailed",
+   "by": "Jared Cone",
+   "year": 2018,
+   "venue": "GDC",
+   "url": "https://www.youtube.com/watch?v=ueEmiDM94IE",
+   "why": "The lead gameplay engineer on physics, car handling and netcode, with side by side views of client and server.",
+   "first": true
+  },
+  {
+   "id": "gaffer",
+   "kind": "article",
+   "title": "State Synchronization",
+   "by": "Glenn Fiedler",
+   "year": 2015,
+   "url": "https://gafferongames.com/post/state_synchronization/",
+   "why": "The idea of rounding both sides alike that Cone points listeners to, explained with code."
+  }
+ ]
+}

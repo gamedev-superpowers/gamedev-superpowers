@@ -1,0 +1,143 @@
+{
+ "title": "How Doom Eternal draws three times the triangles at 60 fps",
+ "steam": 782330,
+ "tldr": {
+  "problem": "Larger levels with more lights, decals and triangles had to ==stay at 60 fps== on the same consoles.",
+  "trick": "Let compute shaders ==sort the lights, discard hidden triangles== and merge many models into one draw.",
+  "price": "It leans on ==few shader variants and bindless resources==, so that different meshes can share one draw.",
+  "steal": "==Throw triangles away early==, before the fixed parts of the GPU ever see them."
+ },
+ "facts": [
+  [
+   "Engine",
+   "id Tech 7",
+   "The renderer is fully forward, meaning each surface is lit as it is drawn.",
+   "talk"
+  ],
+  [
+   "Target",
+   "60 fps on consoles",
+   "At the same resolutions as the 2016 game.",
+   "talk"
+  ],
+  [
+   "Triangles",
+   "3× the 2016 game",
+   "The count is of triangles on screen.",
+   "talk"
+  ],
+  [
+   "Models in view",
+   "up to 15,000",
+   "Levels are built from large numbers of repeated models, many of them simple.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Too many lights for one box",
+   "text": [
+    "The 2016 game sorted lights and decals into 3D boxes called clusters, so a pixel only checked the ones nearby. In larger levels, distant small lights all piled into ==one big cluster==, and enemies carried their own light rigs. [[talk]]",
+    "id wrote a small rasterizer in compute shaders that sorts them into screen tiles of 32 by 32 pixels as well. Each pixel takes whichever list, tile or cluster, is ==shorter==. The budget was under half a millisecond. [[talk]]"
+   ],
+   "number": [
+    "500 µs",
+    "budget for sorting lights and decals"
+   ],
+   "lesson": "clustered-shading"
+  },
+  {
+   "title": "A free ride for the game logic",
+   "text": [
+    "That rasterizer runs long with few busy threads, so adding more boxes costs almost nothing. The team sent ==thousands of gameplay visibility checks== through the same code. [[talk]]",
+    "Instead of asking whether a box touches solid surfaces, it asks whether the box sits between the camera and those surfaces. The processor reads the answers on the next frame. [[talk]]"
+   ]
+  },
+  {
+   "title": "Most triangles never arrive",
+   "text": [
+    "Before drawing, a compute pass drops triangles that face away, fall outside the view or are too small to matter. It also drops ==hidden ones==, using a pyramid of depth images built from a software occlusion buffer. [[talk]]",
+    "This runs on top of the usual culling on the processor and removes about 70% of what is left in a typical scene. From a budget of 3 million triangles, only about 1 million reach the rasterizer. [[talk]]"
+   ],
+   "number": [
+    "70%",
+    "of submitted triangles removed"
+   ],
+   "lesson": "hi-z-occlusion-culling"
+  },
+  {
+   "title": "One draw for hundreds of meshes",
+   "text": [
+    "Thousands of simple models waste vertex work and cost the processor a draw call each. So the culling pass writes the surviving triangles of many models into ==one index buffer==. [[talk]]",
+    "One indirect draw, whose sizes the GPU fills in, can then cover up to 256 meshes. Materials may differ, but the pipeline state must be the same. In dense scenes, culling and merging saved up to 5 ms of GPU time, and similar time on the processor. [[talk]]"
+   ],
+   "number": [
+    "5 ms",
+    "of GPU time saved, at most"
+   ],
+   "lesson": "gpu-driven-rendering"
+  },
+  {
+   "title": "Bolts and stickers that stay put",
+   "text": [
+    "Artists wanted small decals that belong to a model. A frame taken apart by the programmer Simon Coenen shows bolts, grills and stickers done this way. [[study]]",
+    "A forward renderer cannot paint them on afterward. So the decals are authored with the mesh, and each is stored as ==a small projection== of 32 bytes. [[talk]]",
+    "A short pass writes which decal covers each pixel into a one-channel image, and the lighting shader reads it and blends freely. The pass costs about 50 microseconds. [[talk]]"
+   ],
+   "number": [
+    "~50 µs",
+    "for the decal pass"
+   ],
+   "read": "decals"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Letting the graphics hardware sort lights into tiles was ruled out, because switching its state so often is inefficient. Compute shaders do it instead.",
+   "source": "talk"
+  },
+  {
+   "text": "Giving 64 tiles to one group of 64 threads was too slow, because up to 63 of them sat idle. Now a thread starts only for a tile that a shape might cover.",
+   "source": "talk"
+  },
+  {
+   "text": "Small tiles do badly where depth jumps sharply, which is why each pixel may fall back to the cluster list.",
+   "source": "talk"
+  },
+  {
+   "text": "Blending decals into a G-buffer, the usual deferred way, was judged too slow even if they had switched the renderer to deferred.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Cull triangles in a compute pass when your scenes send far more of them than end up visible.",
+  "Merge by pipeline state, and keep the shader variants few so that there are few states.",
+  "When a GPU job runs long with idle threads, give it more work from elsewhere."
+ ],
+ "avoid": [
+  "Your scenes have a few hundred objects. Plain instancing and frustum culling get you there with far less code.",
+  "Your target lacks bindless resources. Merging different materials into one draw depends on them.",
+  "You need decals that wrap smoothly around curves. These projections do not handle curved shapes well."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "Rendering the Hellscape of Doom Eternal",
+   "by": "Jean Geffroy, Axel Gneiting and Yixin Wang",
+   "year": 2020,
+   "url": "https://advances.realtimerendering.com/s2020/RenderingDoomEternal.pdf",
+   "why": "Three engine programmers on culling, merging and decals, with numbers.",
+   "first": true
+  },
+  {
+   "id": "study",
+   "kind": "article",
+   "title": "DOOM Eternal - Graphics Study",
+   "by": "Simon Coenen",
+   "year": 2020,
+   "url": "https://simoncoenen.com/blog/programming/graphics/DoomEternalStudy",
+   "why": "An outsider takes one frame apart and shows each pass in order."
+  }
+ ]
+}

@@ -1,0 +1,150 @@
+{
+ "title": "How one frame of Doom (2016) leans on the frames before it",
+ "searchTitle": "Doom (2016): a frame that reuses old work",
+ "steam": 379720,
+ "tldr": {
+  "problem": "A 60 fps frame lasts under 17 ms, too little to ==redraw everything== for shadows, textures and reflections.",
+  "trick": "==Keep what did not change==: cached shadows, streamed texture tiles, and last frame's picture for reflections and anti-aliasing.",
+  "price": "Texture detail loads after it is asked for, so ==it can pop in==, and screen reflections vanish when their source leaves the view.",
+  "steal": "For each pass, ask ==what from last frame== is still good before you compute it again."
+ },
+ "facts": [
+  [
+   "Engine",
+   "id Tech 6",
+   "The same one that the lead renderer programmer presented at SIGGRAPH 2016.",
+   "study"
+  ],
+  [
+   "Frame examined",
+   "under 16 ms",
+   "Captured with Vulkan on a GTX 980 at Ultra settings by an outside programmer.",
+   "study"
+  ],
+  [
+   "Draw calls",
+   "1,331",
+   "In the same frame, with 132 textures and 50 render targets.",
+   "study"
+  ],
+  [
+   "Surface pass",
+   "forward, clustered",
+   "It also writes two small extra buffers that later effects read.",
+   "study"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Shadows that stay put",
+   "text": [
+    "Two accounts meet here. The programmer Adrian Courrèges took one frame of the PC game apart from the outside. id Software explained parts of it in a talk and a panel. [[study]]",
+    "The shadows are id's own account. Each shadow-casting light gets a depth image in one ==8k by 8k== sheet on a high-end PC. If neither the light nor anything under it moves, last frame's image is simply used again. [[talk]]",
+    "When an enemy walks underneath, the game copies the saved picture of the walls and floor and ==draws only the moving things== on top. Distant lights get smaller images and update less often. [[talk]]"
+   ],
+   "number": [
+    "8k × 4k",
+    "16-bit shadow sheet on consoles"
+   ],
+   "lesson": "shadow-maps",
+   "watch": [
+    "panel",
+    "25:11"
+   ]
+  },
+  {
+   "title": "Textures arrive on request",
+   "text": [
+    "Doom keeps a huge virtual texture and loads only the ==128 by 128 tiles== the view needs. While drawing, the surfaces note in a tiny 160 by 120 buffer which tiles and detail levels they wanted. [[study]]",
+    "The engine loads missing tiles after they are asked for. The developers list the result as a flaw still present: textures popping into focus. [[talk]]"
+   ],
+   "number": [
+    "128 × 128",
+    "texels per streamed tile"
+   ],
+   "lesson": "virtual-texturing"
+  },
+  {
+   "title": "Skip what is hidden",
+   "text": [
+    "Courrèges found that most hidden objects are dropped by ==Umbra==, a middleware library. The engine then asks the GPU about boxes around groups of meshes: did any pixel of this box show? [[study]]",
+    "The answer is not ready right away, and waiting would stall the GPU. The breakdown says the usual way is to read it in a ==later frame== and to err on the side of drawing, so that objects do not pop. [[study]]"
+   ],
+   "lesson": "occlusion-culling"
+  },
+  {
+   "title": "Reflections from the last picture",
+   "text": [
+    "Screen-space reflections bounce each pixel's ray across the screen and take the color they hit from the ==previous frame==. Where that fails, a pre-made cube image of the room fills in. [[study]]",
+    "Look down at your feet and the screen reflections thin out to nothing, because what they need is off screen. The cube images cover the gap. [[study]]"
+   ],
+   "lesson": "screen-space-reflections"
+  },
+  {
+   "title": "Smoothing over time",
+   "text": [
+    "The picture is nudged by ==half a pixel== every other frame. Then each pixel finds where it was a frame ago, using per-pixel motion, and blends with it. [[study]]",
+    "Jagged edges soften, and so do tiny bright glints that flash for a single frame. The breakdown's author rates it far better than filters that only look at the finished image. [[study]]"
+   ],
+   "lesson": "temporal-reprojection"
+  },
+  {
+   "title": "One blur chain, two uses",
+   "text": [
+    "Early in the frame, the lit scene is shrunk again and again and the smallest copies are blurred. Such a chain usually belongs at the end, for glow. [[study]]",
+    "Doom builds it early so that ==frosted glass== can read it. Each pixel of glass mixes the two copies closest to its blurriness, so a decal can blur one spot and not another. [[study]]",
+    "id's slides add the limit: four sizes, refreshed at most twice per frame to save time. [[talk]]"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "The team tried shadow methods that keep extra statistics in each texel. All showed artifacts, so plain percentage-closer filtering shipped.",
+   "source": "talk"
+  },
+  {
+   "text": "First-person arm shadows on themselves got their own corner of the sheet but were turned off on consoles to save space, which lets light leak onto the arms.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Cache the static part of shadow maps and redraw only what moves.",
+  "Never wait on a GPU query. Use last frame's answer and err toward drawing.",
+  "Build shared inputs, such as a blur chain, once and early enough for every effect that wants them."
+ ],
+ "avoid": [
+  "The camera cuts or whole rooms change often. History from earlier frames is then wrong, and you must reset it.",
+  "Your art is flat or pixel style. Blending over time blurs crisp edges you wanted.",
+  "Your scene is small and already fast enough. Every cache is one more thing that can go stale."
+ ],
+ "sources": [
+  {
+   "id": "study",
+   "kind": "article",
+   "title": "DOOM (2016) - Graphics Study",
+   "by": "Adrian Courrèges",
+   "year": 2016,
+   "url": "https://www.adriancourreges.com/blog/2016/09/09/doom-2016-graphics-study/",
+   "why": "One frame taken apart pass by pass with pictures, partly the author's guesses, partly from the developers' talk."
+  },
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "The Devil is in the Details: idTech 666",
+   "by": "Tiago Sousa and Jean Geffroy",
+   "year": 2016,
+   "url": "https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf",
+   "why": "The developers' own account of the shadow cache and texture streaming.",
+   "first": true
+  },
+  {
+   "id": "panel",
+   "kind": "video",
+   "title": "QuakeCon - DOOM Uncapped",
+   "by": "Robert Duffy, Billy Khan, Tiago Sousa and Shale Williams",
+   "year": 2016,
+   "url": "https://www.youtube.com/watch?v=4mr5uezENlg",
+   "why": "id's programmers walk through a frame in order, in plain words."
+  }
+ ]
+}

@@ -1,0 +1,150 @@
+{
+ "title": "What it took to fit ReSTIR into Cyberpunk's engine",
+ "steam": 1091500,
+ "tldr": {
+  "problem": "ReSTIR picks lights cleverly, but the engine ==renumbered its lights every frame== and did not load all of them.",
+  "trick": "Build it ==in checkable steps== against a slow reference, translate light numbers between frames, and retune the noise filter.",
+  "price": "Some engine limits stayed, because fixing the light loading was ==too expensive==.",
+  "steal": "Keep a ==slow, correct renderer== in the engine and compare each new step with it."
+ },
+ "facts": [
+  [
+   "Team",
+   "NVIDIA and CD Projekt Red",
+   "The talk was given by an NVIDIA engineer and a CD Projekt Red lighting artist.",
+   "slides"
+  ],
+  [
+   "Lights",
+   "up to 250",
+   "That was the count in a typical scene.",
+   "slides"
+  ],
+  [
+   "Kit",
+   "RTXDI",
+   "NVIDIA's light-sampling kit, built on ReSTIR.",
+   "slides"
+  ],
+  [
+   "Released",
+   "April 2023",
+   "The mode came out as a technology preview.",
+   "blog"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Start with the slow truth",
+   "text": [
+    "The first step the engineers describe has nothing clever in it: a ==path tracer that averages thousands of frames==, choosing lights evenly and bouncing rays by the material alone. [[slides]]",
+    "That picture is the target. Their tip is to show each later shortcut next to it, split screen, so that a wrong result can be seen. [[slides]]"
+   ],
+   "number": [
+    "1000s",
+    "of frames in the reference picture"
+   ],
+   "lesson": "path-tracing"
+  },
+  {
+   "title": "Borrow your neighbor's light",
+   "text": [
+    "With hundreds of lamps, a pixel can test only a few. ==ReSTIR== keeps a promising one and then lets nearby pixels and the last frame share theirs. [[paper]]",
+    "The advice is to add it piece by piece: first pick candidates, then share between neighbors, then between frames, and understand the bias each step brings. One slide compares two designs. If samples from neighbors stay out of the next frame, a pixel draws on at most about 64. If they are fed back, the ceiling is about 65,536. It does not say which one the game uses. [[slides]]"
+   ],
+   "lesson": "restir"
+  },
+  {
+   "title": "The lights kept changing numbers",
+   "text": [
+    "Reusing last frame's choice means knowing which light it was. The engine's light numbers ==changed between frames==, so a remembered number could point at another lamp. [[slides]]",
+    "They added a pass that translates each old number into the new one. RTXDI asks every game for this mapping, to keep its reuse of earlier frames correct. [[guide]]"
+   ]
+  },
+  {
+   "title": "Lights that were not there",
+   "text": [
+    "The game streams its world in pieces, and the streamer ==did not load every light==. Changing that was too expensive for this game. [[slides]]",
+    "Instead the unshadowed lighting matches the game's own, and all lights can still cast ray-traced shadows. [[slides]]"
+   ]
+  },
+  {
+   "title": "The filter had to back off",
+   "text": [
+    "A denoiser, a filter that removes grain, usually starts with a blur to ==thicken sparse data==. ReSTIR's output is already dense, so that first blur can be skipped. [[slides]]",
+    "The rest can also be gentler, with a shorter history and a smaller final blur. The slides put it as the two ==eating each other's lunch==. [[slides]]"
+   ],
+   "lesson": "denoising"
+  },
+  {
+   "title": "Not every light goes through it",
+   "text": [
+    "RTXDI can sample three kinds of light: point-like lamps, glowing surfaces and the sky. Each shadow ray costs, and glowing surfaces also need their ==material worked out==. [[slides]]",
+    "Cyberpunk sends lamps through ReSTIR with even odds, and finds glowing surfaces and the sky by bouncing rays off the material. Adding ReSTIR for bounced light was still planned. [[slides]]"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Test scenes are simpler than the shipped city. The ratio of first candidates to lights must match, or settings tuned in a test will not carry over.",
+   "source": "slides"
+  },
+  {
+   "text": "To test without sharing between neighbors, you could leave out that pass and rewire its data, which takes lots of code changes. The engineers suggest running it with a radius of zero, which takes none.",
+   "source": "slides"
+  },
+  {
+   "text": "Right after something is uncovered it has no history. The slides show a boost for that moment: 8 samples from neighbors there, and 2 afterwards.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Make the reference renderer first, then add one reuse step at a time and compare.",
+  "Give lights stable numbers, or a table from old to new, before you reuse anything from the last frame.",
+  "Retune the denoiser after you change the sampling, because its old settings assume sparser data."
+ ],
+ "avoid": [
+  "Your scenes have a few lights. Testing each of them directly is simpler and unbiased.",
+  "You can neither keep light numbers stable nor translate them. Reusing earlier frames would then pick the wrong lamp.",
+  "Your target has no hardware ray tracing. Every candidate that wins still needs a shadow ray."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Cyberpunk 2077, Ray Tracing: Overdrive, ReSTIR Integration",
+   "by": "Pawel Kozlowski and Giovanni De Francesco",
+   "year": 2023,
+   "url": "https://intro-to-restir.cwyman.org/presentations/2023ReSTIR_Course_Cyberpunk_2077_Integration.pdf",
+   "why": "The integration steps and the problems the engine threw up.",
+   "first": true
+  },
+  {
+   "id": "paper",
+   "kind": "paper",
+   "title": "Spatiotemporal reservoir resampling for real-time ray tracing with dynamic direct lighting",
+   "by": "NVIDIA Research",
+   "year": 2020,
+   "url": "https://research.nvidia.com/publication/2020-07_spatiotemporal-reservoir-resampling-real-time-ray-tracing-dynamic-direct",
+   "why": "The method itself, from its authors."
+  },
+  {
+   "id": "guide",
+   "kind": "docs",
+   "title": "RTXDI integration guide",
+   "by": "NVIDIA",
+   "year": 2026,
+   "url": "https://github.com/NVIDIA-RTX/RTXDI/blob/main/Doc/Integration.md",
+   "why": "What an engine has to provide, including the light index mapping."
+  },
+  {
+   "id": "blog",
+   "kind": "article",
+   "title": "Cyberpunk 2077 Brings Beautiful Path-Traced Visuals to GDC",
+   "by": "NVIDIA",
+   "year": 2023,
+   "url": "https://blogs.nvidia.com/?p=63236",
+   "why": "The announcement of the mode and its date."
+  }
+ ]
+}
