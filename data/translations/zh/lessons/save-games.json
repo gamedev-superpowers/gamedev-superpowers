@@ -1,0 +1,33 @@
+{
+  "source": "bb88d6327ede",
+  "name": "存档",
+  "title": "游戏存档怎么做：存什么，什么时候存",
+  "tagline": "就算写到一半被打断，也留着一个能用的存档点",
+  "text": "自动存档时突然断电，连昨天的存档点也一起没了。==快照==用稳定 ID 记录需要长期保存的游戏状态。先写一份单独的候选文件，验证通过，再用平台支持的==原子替换==发布出去，写到一半的数据就碰不到正在使用的存档位。代价是要留出两份的空间，还要针对每个平台检查数据是否真的落盘。",
+  "sections": {
+    "When to use it": "任何有进度的游戏。主机认证要求能处理存档失败和中断，而持续更新的游戏从第一天起就需要版本迁移。",
+    "Implementation example": "```\nstruct SaveV3 { int version = 3; Guid playerId; Vec3 pos; int gold; List<Guid> openedChests; Settings settings; }\nsave(state):\n    bytes = serialize(toSave(state)); bytes += checksum(bytes)\n    write(\"slot1.tmp\", bytes); flushToDisk()\n    if checksumOk(read(\"slot1.sav\")): copy(\"slot1.sav\", \"slot1.bak\")   // 只有完好的存档才能成为备份\n    atomicRename(\"slot1.tmp\", \"slot1.sav\")       // 在这一行之前崩溃，旧存档都还在\nload():\n    d = read(\"slot1.sav\"); if not checksumOk(d): d = read(\"slot1.bak\")\n    while d.version < CURRENT: d = migrate[d.version](d)   // v1 -> v2 -> v3\n```",
+    "Common mistakes": "直接序列化引擎对象，代码一改，旧存档就坏了。\n没有版本号，迁移无从做起。\n在原文件上直接覆盖唯一的存档。\n在主线程上存档，造成卡顿。\n保存对象指针或生成序号，而不是稳定 ID。\n从来不测试读取旧版本的存档。"
+  },
+  "question": {
+    "question": "临时存档在内存里验证通过，重命名之后断电，最新的存档点还是丢了。应该测试什么？",
+    "answers": [
+      "这个平台对文件内容和目录更新的刷盘与提交保证",
+      "关闭临时文件后，隔更久再打开存档菜单",
+      "对内存里同一份快照再算一次校验和"
+    ],
+    "why": "重命名对读取方来说可以是原子的，断电后却不一定还在。要测试平台存储真正保证了什么。",
+    "practice": [
+      {
+        "question": "1.3 版加了 craftingRank 字段，还把 gold 改名为 credits；玩家读取 v1.2 存档时，要么反序列化报错崩溃，要么 credits 变成 0。怎样设计存档，更新才不会弄坏它？",
+        "answers": [
+          "存一个 schemaVersion 头，按顺序执行迁移（v1 -> v2 -> v3）并补上默认值",
+          "在运行时内存里一直保留 gold 和 credits 两个字段，缺了就用另一个",
+          "直接转储 C++ 结构体，预留固定的填充字节给以后的更新"
+        ],
+        "why": "原始内存转储只要布局一变就全毁了。带版本号的结构加上明确的逐步迁移，让以后的每次更新都能可靠地升级旧存档，也方便测试。"
+      }
+    ]
+  },
+  "hint": "选择在什么时候断电。拖动进度重新读档，比较还能读出来的最后一个存档点。这个模型假设在同一个文件系统上做原子替换，并且提交后数据真正落盘。"
+}

@@ -1,6 +1,7 @@
 import { cartridges, type Cartridge } from './arcade-cartridges';
 import { createLessonPlayer } from './lesson-demo';
 import { drawSetup, GREETING_MS, POWER_ON_MS, SETUP } from './power-on';
+import { fill, lessonHref, words } from './words';
 
 const FRAME_MS = 1000 / 60;
 const TIMER_SLACK = 2;
@@ -169,19 +170,19 @@ export function mountConsole(root: HTMLElement) {
     waiting = requestAnimationFrame(wait);
     if (!cold && now - asked < PATIENCE_MS) return;
     previous = now;
-    drawSetup(setupContext, Math.max(0, now - asked) / 1000, cartridges[index].name, cold);
+    drawSetup(setupContext, Math.max(0, now - asked) / 1000, words.arcade[cartridges[index].slug].name, cold);
     project(setup, 0, 0, setup.width, setup.height);
   }
 
   function paint(...picture: Parameters<typeof project>) {
     project(...picture);
-    const { trick: name } = cartridges[index];
+    const { trick: name } = words.arcade[cartridges[index].slug];
     tube.font = '13px "Departure Mono", ui-monospace, monospace';
-    const words = `${name} ${trick.checked ? 'ON' : 'OFF'}`.toUpperCase();
+    const label = `${name} ${trick.checked ? 'ON' : 'OFF'}`.toUpperCase();
     tube.fillStyle = '#05070bb8';
-    tube.fillRect(glassLeft + 21, glassTop + 19, tube.measureText(words).width + 16, 22);
+    tube.fillRect(glassLeft + 21, glassTop + 19, tube.measureText(label).width + 16, 22);
     tube.fillStyle = trick.checked ? '#b9f2cf' : '#ff9d92';
-    tube.fillText(words, glassLeft + 29, glassTop + 35);
+    tube.fillText(label, glassLeft + 29, glassTop + 35);
   }
 
   function tick(now: number) {
@@ -209,7 +210,7 @@ export function mountConsole(root: HTMLElement) {
   function sync() {
     cancelAnimationFrame(animation);
     playback.toggleAttribute('data-paused', paused);
-    playback.title = paused ? 'Resume demo' : 'Pause demo';
+    playback.title = paused ? words.console.resume : words.console.pause;
     playback.setAttribute('aria-label', playback.title);
     if (!visible || document.hidden || paused || !current) return;
     slow = 0;
@@ -256,7 +257,7 @@ export function mountConsole(root: HTMLElement) {
     trick.checked = on;
     machine.toggleAttribute('data-off', !on);
     lamp.setAttribute('aria-pressed', String(on));
-    find('.lesson-words').textContent = cartridges[index][on ? 'on' : 'off'];
+    find('.lesson-words').textContent = words.arcade[cartridges[index].slug][on ? 'on' : 'off'];
     current?.set(on);
   }
 
@@ -274,16 +275,17 @@ export function mountConsole(root: HTMLElement) {
     turnOn();
     elapsed = 0;
     const cartridge = cartridges[index];
-    const { slug, name, action, steer, trick: technique } = cartridge;
+    const { slug } = cartridge;
+    const { name, action, steer, trick: technique } = words.arcade[slug];
     find('.info strong').textContent = name;
     find('.keys-steer').textContent = steer;
     find('.keys-fire').textContent = action.toLowerCase();
     find('.trick-name').textContent = technique;
     trick.setAttribute('aria-label', technique);
-    find<HTMLAnchorElement>('.play').href = `${lessons}${slug}/`;
-    lamp.title = `${technique}: on or off`;
+    find<HTMLAnchorElement>('.play').href = lessonHref(slug, lessons);
+    lamp.title = fill(words.console.lamp, { trick: technique });
     lamp.setAttribute('aria-label', technique);
-    stick.title = `Drag to ${steer}`;
+    stick.title = fill(words.console.drag, { steer });
     stick.setAttribute('aria-label', stick.title);
     for (const button of [fire, screen]) {
       button.title = action;
@@ -305,7 +307,7 @@ export function mountConsole(root: HTMLElement) {
       if (id !== request) return;
       cancelAnimationFrame(waiting);
       tube.clearRect(0, 0, 960, 720);
-      find('.lesson-words').textContent = 'This preview could not load.';
+      find('.lesson-words').textContent = words.console.failed;
       console.error(error);
     }
   }

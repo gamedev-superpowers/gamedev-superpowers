@@ -11,44 +11,54 @@ import Base from '../../layouts/Base.astro';
 import {
   chapterOf,
   courseNeighbours,
-  demoText,
   findDemoScripts,
+  isDeepDive,
   lessonLevel,
   lessonMinutes,
   lessons,
   posterShape,
   posterUrl,
   searchDescription,
-  questions,
   stageTone,
 } from '../../lib/handbook';
-import { ACT_LABELS, lessonContent, lessonRecall, type Act } from '../../lib/lesson-steps';
+import { fill } from '../../lib/fill';
+import { ACTS, lessonContent, lessonRecall } from '../../lib/lesson-steps';
 import { renderInline } from '../../lib/markdown';
-import { chapterUrl, lessonPageUrl } from '../../lib/site';
+import { chapterUrl, handbookPageUrl, url } from '../../lib/site';
+import { chapterTitleIn, hintOf, lessonAddress, lessonIn, lessonsIn, pageLanguage, questionOf } from '../../lib/translations';
 import '../../styles/demo.css';
 import '../../styles/lesson.css';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return lessons.map((lesson) => ({ params: { slug: lesson.slug } }));
 }
 
-const lesson = lessons.find(({ slug }) => slug === Astro.params.slug)!;
-const chapter = chapterOf(lesson)!;
-const { next } = courseNeighbours(lesson);
+const { language, tag, t: { lesson: t } } = pageLanguage(Astro.url.pathname);
+const isEnglish = language === 'en';
+const lesson = lessonIn(language, Astro.params.slug!)!;
+const english = lessonIn('en', lesson.slug)!;
+const course = chapterOf(english)!;
+const chapter = {
+  ...course,
+  title: chapterTitleIn(language, course.id),
+  lessons: lessonsIn(language).filter(({ category_id }) => category_id === course.id),
+  url: isEnglish ? chapterUrl(course.id) : `${url(`${language}/learn/`)}#lessons`,
+};
+const { next } = courseNeighbours(lesson, lessonsIn(language));
 const demo = findDemoScripts(lesson.slug);
-const question = questions[lesson.slug];
+const question = questionOf(lesson);
 const level = lessonLevel(lesson);
 const minutes = lessonMinutes(lesson);
 const { steps, isDeep, guide } = lessonContent(lesson);
-const { hint } = demoText(lesson.slug);
+const hint = hintOf(lesson);
 const poster = posterUrl(lesson.slug);
 const still = poster && `--poster: url(${poster}); --poster-shape: ${await posterShape(lesson.slug)}`;
-const acts = (Object.keys(ACT_LABELS) as Act[])
-  .map((act) => ({ act, steps: steps.filter((step) => step.act === act) }))
-  .filter((group) => group.steps.length > 0);
+const acts = ACTS.map((act) => ({ act, steps: steps.filter((step) => step.act === act) })).filter((group) => group.steps.length > 0);
 
-const tagline = lesson.tagline.charAt(0).toUpperCase() + lesson.tagline.slice(1) + (lesson.tagline.endsWith('.') ? '' : '.');
-const description = searchDescription(`${tagline} ${lesson.text}`);
+const tagline = lesson.tagline.charAt(0).toUpperCase() + lesson.tagline.slice(1) + (/[.。？！?!]$/.test(lesson.tagline) ? '' : t.stop);
+const description = searchDescription(`${tagline} ${lesson.text}`, language);
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'LearningResource',
@@ -58,11 +68,11 @@ const schema = {
   url: new URL(Astro.url.pathname, Astro.site).href,
   learningResourceType: 'Interactive lesson',
   educationalLevel: level ?? 'Beginner to advanced',
-  inLanguage: 'en',
+  inLanguage: tag,
   isAccessibleForFree: true,
   timeRequired: `PT${minutes}M`,
   about: chapter.title,
-  isPartOf: { '@type': 'Course', name: 'GameDev Superpowers', url: new URL('/learn/', Astro.site).href },
+  isPartOf: { '@type': 'Course', name: 'GameDev Superpowers', url: new URL(url(isEnglish ? 'learn/' : `${language}/learn/`), Astro.site).href },
   citation: lesson.refs.map((ref) => ({ '@type': 'CreativeWork', name: ref.title, url: ref.url })),
 };
 ---
@@ -72,7 +82,7 @@ const schema = {
     class="lesson"
     data-lesson={lesson.slug}
     data-chapter-id={chapter.id}
-    data-next-lesson={next ? lessonPageUrl(next.slug) : chapterUrl(chapter.id)}
+    data-next-lesson={next ? lessonAddress(language, next.slug) : chapter.url}
     data-next-name={next?.name ?? chapter.title}
     aria-labelledby="lesson-title"
   >
@@ -81,15 +91,15 @@ const schema = {
       if (!location.hash) document.currentScript.parentElement.dataset.layout = 'watch';
     </script>
     <div class="lesson-bar">
-      <a class="bar-chapter" href={chapterUrl(chapter.id)} aria-label={`Back to ${chapter.title}`} data-bar-back>
+      <a class="bar-chapter" href={chapter.url} aria-label={fill(t.backTo, { name: chapter.title })} data-bar-back>
         <span aria-hidden="true">←</span>
         <span class="bar-chapter-name" data-bar-name>{chapter.title}</span>
       </a>
-      <nav class="bar-acts" aria-label="Lesson steps">
+      <nav class="bar-acts" aria-label={t.steps}>
         <ol>
           {acts.map(({ act, steps: group }) => (
             <li data-act-group={act}>
-              <span class="act-label">{ACT_LABELS[act]}</span>
+              <span class="act-label">{t[act]}</span>
               <span class="act-steps">
                 {group.map((step) => (
                   <a href={'#' + step.id} data-step-link={step.id} title={step.title}>
@@ -103,7 +113,7 @@ const schema = {
       </nav>
       <div class="bar-tools">
         <LessonModes slug={lesson.slug} mode="steps" />
-        <button type="button" class="bar-contents" data-contents-open aria-haspopup="dialog">Contents</button>
+        <button type="button" class="bar-contents" data-contents-open aria-haspopup="dialog">{t.contents}</button>
       </div>
     </div>
 
@@ -118,12 +128,15 @@ const schema = {
                   <p class="lesson-tagline" set:html={renderInline(tagline)} />
                   <p class="lesson-meta">
                     <LevelBadge level={level} />
-                    {isDeep && <span class="tag tag-deep">Deep dive</span>}
-                    <span>{minutes} min</span>
+                    {isDeep && <span class="tag tag-deep">{t.deepDive}</span>}
+                    <span>{fill(t.minutes, { count: minutes })}</span>
                     <span data-lesson-status hidden></span>
                   </p>
                 </header>
                 <LessonText lesson={lesson} step={step} />
+                {!isEnglish && isDeepDive(lesson.slug) && (
+                  <p class="lesson-long-read">{t.longRead} <a href={handbookPageUrl(lesson.slug)} lang="en">{english.name}</a></p>
+                )}
                 <a class="lesson-resume" href="#idea" data-resume hidden></a>
               </>
             )}
@@ -131,14 +144,14 @@ const schema = {
             {step.kind === 'try' && (
               <>
                 <header class="step-head">
-                  <h2>Try it</h2>
+                  <h2>{t.try}</h2>
                   {hint && <p class="try-hint" set:html={hint} />}
                 </header>
                 {guide && <div class="prose" set:html={guide} />}
                 <div class="missions" data-missions hidden>
-                  <h3>See what each control does</h3>
+                  <h3>{t.controls}</h3>
                   <ul></ul>
-                  <p role="status"><span>You have seen every extreme.</span></p>
+                  <p role="status"><span>{t.allControls}</span></p>
                 </div>
               </>
             )}
@@ -165,39 +178,39 @@ const schema = {
       </div>
 
       {demo && (
-        <aside class="lesson-demo sim-stage" aria-label="Interactive demo">
-          <div class="demo" style={still} data-slug={lesson.slug} data-scripts={demo} data-told={hint && ''} />
+        <aside class="lesson-demo sim-stage" aria-label={t.demo}>
+          <div class="demo" style={still} data-slug={lesson.slug} data-scripts={demo} data-told={hint && ''} data-hint={isEnglish ? undefined : hint} />
         </aside>
       )}
     </div>
 
-    <nav class="lesson-dock" aria-label="Previous and next step" data-dock hidden>
-      <a href="#" class="dock-back" data-back><span aria-hidden="true">←</span> Back</a>
-      {demo && <button type="button" class="dock-demo" data-demo-toggle aria-pressed="false">Open demo</button>}
+    <nav class="lesson-dock" aria-label={t.dock} data-dock hidden>
+      <a href="#" class="dock-back" data-back><span aria-hidden="true">←</span> {t.back}</a>
+      {demo && <button type="button" class="dock-demo" data-demo-toggle aria-pressed="false">{t.openDemo}</button>}
       <p class="dock-place" data-place></p>
-      <a href="#" class="dock-next" data-next><span data-dock-label></span><span class="dock-short" aria-hidden="true">Continue</span> <span aria-hidden="true">→</span></a>
+      <a href="#" class="dock-next" data-next><span data-dock-label></span><span class="dock-short" aria-hidden="true">{t.continue}</span> <span aria-hidden="true">→</span></a>
     </nav>
 
     <dialog class="lesson-contents" data-contents aria-labelledby="contents-title">
       <header>
         <h2 id="contents-title">{lesson.name}</h2>
-        <button type="button" data-contents-close>Close</button>
+        <button type="button" data-contents-close>{t.close}</button>
       </header>
       <ol class="contents-steps">
         {steps.map((step) => (
           <li>
             <a href={'#' + step.id} data-step-link={step.id}>
               <span>{step.title}</span>
-              <small>{ACT_LABELS[step.act]}</small>
+              <small>{t[step.act]}</small>
             </a>
           </li>
         ))}
       </ol>
-      <h3><a href={chapterUrl(chapter.id)} data-contents-group>{chapter.title}</a></h3>
+      <h3><a href={chapter.url} data-contents-group>{chapter.title}</a></h3>
       <ol class="contents-lessons" data-contents-lessons>
         {chapter.lessons.map((item) => (
           <li data-lesson-slug={item.slug}>
-            <a href={lessonPageUrl(item.slug)} aria-current={item === lesson ? 'page' : undefined}>{item.name}</a>
+            <a href={lessonAddress(language, item.slug)} aria-current={item === lesson ? 'page' : undefined}>{item.name}</a>
           </li>
         ))}
       </ol>

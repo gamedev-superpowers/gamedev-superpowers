@@ -2,6 +2,8 @@
 // spaced review queue, XP, engineer rank, daily quest progress and streaks.
 // Everything is wrapped so the site works cleanly without localStorage.
 
+import { fill, words } from './words';
+
 const DONE = 'gfg.done';
 const PASSED = 'gfg.passed';
 const REVIEW = 'gfg.review';
@@ -53,18 +55,7 @@ export interface ProgressSnapshot {
 
 export type LessonStatus = 'mastered' | 'review' | 'read' | 'todo';
 
-const RANKS: readonly { min: number; title: string }[] = [
-  { min: 0, title: 'Prototype' },
-  { min: 75, title: 'Frame Walker' },
-  { min: 200, title: 'Feel Crafter' },
-  { min: 400, title: 'Loop Smith' },
-  { min: 700, title: 'Systems Builder' },
-  { min: 1100, title: 'Physics Tamer' },
-  { min: 1650, title: 'Shader Wright' },
-  { min: 2400, title: 'Engine Architect' },
-  { min: 3400, title: 'Frame Budgeter' },
-  { min: 4800, title: 'Principal Dev' },
-];
+const RANKS = [0, 75, 200, 400, 700, 1100, 1650, 2400, 3400, 4800].map((min, index) => ({ min, title: words.progress.ranks[index] }));
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -426,6 +417,8 @@ export function onProgress(callback: () => void) {
   });
 }
 
+export const streakText = (days: number) => (days === 1 ? words.progress.day : fill(words.progress.days, { count: days }));
+
 /**
  * Paints unified progress into server-rendered markup:
  *  - [data-lesson-slug] gets data-done, data-mastered, and data-review;
@@ -450,7 +443,7 @@ export function paintProgress(root: ParentNode = document) {
   root.querySelectorAll<HTMLElement>('[data-progress-count]').forEach((label) => {
     const slugs = label.dataset.progressCount!.split(' ').filter(Boolean);
     const count = slugs.filter((slug) => snap.done.has(slug)).length;
-    label.textContent = count === slugs.length && count > 0 ? 'Complete' : `${count} of ${slugs.length} done`;
+    label.textContent = count === slugs.length && count > 0 ? words.progress.complete : fill(words.progress.count, { done: count, all: slugs.length });
     label.toggleAttribute('data-complete', count === slugs.length && count > 0);
     label.toggleAttribute('data-started', count > 0);
   });
@@ -464,7 +457,7 @@ export function paintProgress(root: ParentNode = document) {
     el.textContent = `Lv. ${snap.rank.level}`;
   });
   root.querySelectorAll<HTMLElement>('[data-streak-days]').forEach((el) => {
-    el.textContent = snap.streak.days === 1 ? '1 day' : `${snap.streak.days} days`;
+    el.textContent = streakText(snap.streak.days);
   });
   root.querySelectorAll<HTMLElement>('[data-daily-count]').forEach((el) => {
     el.textContent = `${Math.min(snap.streak.todayCount, snap.streak.goal)}/${snap.streak.goal}`;

@@ -12,16 +12,19 @@ import {
 } from '../lib/handbook';
 import { artPracticeFor } from '../lib/art';
 import { renderInline } from '../lib/markdown';
-import { lessonPageUrl, url } from '../lib/site';
+import { fill } from '../lib/fill';
+import { url } from '../lib/site';
+import { chapterTitleIn, lessonAddress, lessonIn, lessonsIn, pageLanguage } from '../lib/translations';
 
 interface Props {
   lesson: Lesson;
 }
 
 const { lesson } = Astro.props;
-const chapter = chapterOf(lesson)!;
-const { next } = courseNeighbours(lesson);
-const nextChapter = next && chapterOf(next);
+const { language, t: { finish, lesson: t } } = pageLanguage(Astro.url.pathname);
+const chapter = chapterOf(lessonIn('en', lesson.slug)!)!;
+const chapterLessons = lessonsIn(language).filter(({ category_id }) => category_id === chapter.id);
+const { next } = courseNeighbours(lesson, lessonsIn(language));
 const nextDemo = next && findDemoScripts(next.slug);
 const practice = artPracticeFor(lesson.slug, chapter.id);
 ---
@@ -35,32 +38,32 @@ const practice = artPracticeFor(lesson.slug, chapter.id);
       data-world-seed={chapter.stage + 1}
       aria-hidden="true"></canvas>
     <div class="finish-copy">
-      <p class="kicker" data-finish-kicker>End of the lesson</p>
+      <p class="kicker" data-finish-kicker>{finish.end}</p>
       <h2 id="finish-title" data-finish-title>{lesson.name}</h2>
       <p data-finish-note></p>
-      <p class="finish-count">{chapter.title} · <span data-progress-count={chapter.lessons.map(({ slug }) => slug).join(' ')}></span></p>
+      <p class="finish-count">{chapterTitleIn(language, chapter.id)} · <span data-progress-count={chapterLessons.map(({ slug }) => slug).join(' ')}></span></p>
     </div>
   </section>
 
   {next && (
-    <a class="next-lesson" href={lessonPageUrl(next.slug)} rel="next" data-next-card>
+    <a class="next-lesson" href={lessonAddress(language, next.slug)} rel="next" data-next-card>
       {nextDemo && (
         <span class="next-media" aria-hidden="true">
           <DemoPreview slug={next.slug} />
         </span>
       )}
       <span class="next-copy">
-        <span class="kicker" data-card-kicker>{nextChapter === chapter ? 'Up next' : `Next chapter: ${nextChapter?.title}`}</span>
+        <span class="kicker" data-card-kicker>{next.category_id === chapter.id ? finish.next : fill(finish.nextChapter, { name: chapterTitleIn(language, next.category_id) })}</span>
         <strong data-card-name>{next.name}</strong>
         <span data-card-tagline set:html={renderInline(next.tagline)} />
-        <small data-card-minutes>{lessonMinutes(next)} min</small>
+        <small data-card-minutes>{fill(t.minutes, { count: lessonMinutes(next) })}</small>
       </span>
     </a>
   )}
 
   {practice && (
     <p class="art-practice">
-      Train your eye on this: <a href={`${url('art/')}?topic=${practice.id}`}>{practice.name} picture practice</a>. Two pictures, one flaw.
+      {finish.practice} <a href={`${url('art/')}?topic=${practice.id}`}>{fill(finish.practiceLink, { topic: practice.name })}</a> · {finish.practiceNote}
     </p>
   )}
 

@@ -1,3 +1,5 @@
+import { fill, lessonHref, words as texts } from './words';
+
 export interface SymptomEntry {
   symptom: string;
   slug: string;
@@ -59,7 +61,7 @@ export function mountSymptomSearch(root: HTMLElement) {
 
   const resultRow = ({ symptom, slug, lesson, chapter }: SymptomEntry, index: number) => {
     const link = document.createElement('a');
-    link.href = `${root.dataset.lessonUrl}${slug}/`;
+    link.href = lessonHref(slug, root.dataset.lessonUrl!);
     for (const text of [lesson, chapter, symptom]) {
       const cell = document.createElement('span');
       cell.textContent = text;
@@ -90,7 +92,7 @@ export function mountSymptomSearch(root: HTMLElement) {
     rows = new Map(results.map((entry, index) => [entry.slug, resultRow(entry, index)]));
     list.replaceChildren(...rows.values());
     empty.hidden = !query.trim() || results.length > 0;
-    if (userTyped) status.textContent = query.trim() ? `${results.length} lessons found` : '';
+    if (userTyped) status.textContent = query.trim() ? fill(texts.search.found, { count: results.length }) : '';
   };
 
   const stopDemo = () => {

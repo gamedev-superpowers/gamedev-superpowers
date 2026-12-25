@@ -1,12 +1,14 @@
 ---
 import { newsletterEndpoint } from '../lib/site';
+import { pageLanguage } from '../lib/translations';
 
 interface Props {
   id: string;
   label?: string;
 }
 
-const { id, label = 'Email address' } = Astro.props;
+const { t: { newsletter } } = pageLanguage(Astro.url.pathname);
+const { id, label = newsletter.address } = Astro.props;
 ---
 
 <form class="newsletter" data-newsletter data-endpoint={newsletterEndpoint} novalidate>
@@ -14,17 +16,21 @@ const { id, label = 'Email address' } = Astro.props;
   <div class="row">
     <input id={id} name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
     <input class="trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
-    <button type="submit">Subscribe</button>
+    <button type="submit">{newsletter.subscribe}</button>
   </div>
   <p class="status" data-status aria-live="polite"></p>
 </form>
 
 <script>
+  import { fill, words } from '../scripts/words';
+
+  const { newsletter: text } = words;
+
   document.querySelectorAll<HTMLFormElement>('[data-newsletter]').forEach((form) => {
     const status = form.querySelector<HTMLElement>('[data-status]')!;
     const button = form.querySelector<HTMLButtonElement>('button')!;
-    const say = (text: string, tone: 'ok' | 'error' | '') => {
-      status.textContent = text;
+    const say = (message: string, tone: 'ok' | 'error' | '') => {
+      status.textContent = message;
       status.dataset.tone = tone;
     };
 
@@ -32,9 +38,9 @@ const { id, label = 'Email address' } = Astro.props;
       event.preventDefault();
       const data = new FormData(form);
       const email = String(data.get('email') ?? '').trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say('Enter a valid email address.', 'error');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say(text.invalid, 'error');
       button.disabled = true;
-      say('Sending…', '');
+      say(text.sending, '');
       try {
         const res = await fetch(form.dataset.endpoint!, {
           method: 'POST',
@@ -42,11 +48,11 @@ const { id, label = 'Email address' } = Astro.props;
           body: JSON.stringify({ email, website: data.get('website') }),
         });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error ?? 'Something went wrong. Try again later.');
+        if (!res.ok) throw new Error(body.error ?? text.failed);
         form.reset();
-        say(`Check your inbox: we sent a link to ${email}. Open it to confirm.`, 'ok');
+        say(fill(text.sent, { email }), 'ok');
       } catch (error) {
-        say(error instanceof Error ? error.message : 'Something went wrong. Try again later.', 'error');
+        say(error instanceof Error ? error.message : text.failed, 'error');
       } finally {
         button.disabled = false;
       }

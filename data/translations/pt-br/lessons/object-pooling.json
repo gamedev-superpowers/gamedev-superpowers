@@ -1,0 +1,33 @@
+{
+  "source": "b2bb8b2aa799",
+  "name": "Pool de objetos",
+  "title": "Object pooling: reaproveite balas em vez de criar",
+  "tagline": "Reaproveitar objetos para não criar novos",
+  "text": "Um projétil reciclado faz uma curva em direção ao último inimigo que perseguiu. Ninguém mandou: a bala foi reaproveitada, e o alvo antigo veio junto. Esse é o bug típico de um ==pool de objetos==, um conjunto de balas criadas enquanto a fase carrega e entregues de novo e de novo.\n\nO pool existe porque criar e descartar tem custo. Em uma linguagem com ==coletor de lixo== (garbage collector), cada bala descartada vira trabalho para depois, e esse trabalho pode aparecer como um frame longo no meio da luta. Um pool não gera lixo enquanto você atira. O disparo pega uma bala parada, reinicia todos os campos e a liga. Quando a bala expira, ela volta.\n\nPara saber o tamanho do pool, multiplique a cadência de tiro pelo tempo de vida de cada bala. Na demo, uma bala cruza a tela em cerca de 0,63 segundo, então 120 tiros por segundo mantêm umas 76 em uso. Segure para disparar 400 por segundo e você precisa de umas 250, e o pool de 150 acaba. Suba para 280 e as falhas somem. Essas vagas extras ocupam memória até com a arma parada, e você ainda precisa decidir o que acontece no dia em que o pool ficar vazio. As pausas da demo são simuladas, então meça o seu próprio jogo antes de criar um pool.",
+  "sections": {
+    "When to use it": "Use no que aparece e some muitas vezes por segundo: balas, efeitos de impacto, números de dano, sons, linhas de uma lista longa. Não precisa no que é criado uma vez por fase. Em C++ ou Rust, meça antes: liberar memória ali não pausa o jogo, e o ganho é menor.",
+    "Implementation example": "```\nfunction fire(position, velocity):\n    b = pool.take()\n    if b == none: return\n    b.position = position\n    b.velocity = velocity\n    // tudo\n    b.age = 0; b.alreadyHit.clear(); b.trail.reset()\n    b.active = true\n\nfunction expire(b):\n    b.active = false\n    pool.giveBack(b)\n```",
+    "Common mistakes": "Reiniciar a posição e esquecer o resto: a bala nova aparece com um rastro velho, um alvo velho ou metade da vida gasta.\nDevolver o mesmo objeto duas vezes, o que o entrega a dois donos.\nGuardar a referência de um míssil que já voltou e depois seguir aquilo em que ele se transformou.\nFazer o pool enorme por via das dúvidas e pagar por memória que ninguém usa."
+  },
+  "question": {
+    "question": "O timer de uma bala antiga destrói a substituta na mesma vaga. Que correção aguenta o reaproveitamento rápido?",
+    "answers": [
+      "Conferir o número de geração guardado quando o timer foi agendado",
+      "Aumentar o número de vagas até o reaproveitamento demorar mais que o timer, em geral",
+      "Limpar o alvo atual do projétil antes de devolver a vaga"
+    ],
+    "why": "Uma vaga identifica um espaço de memória. Junto com a geração, ela identifica a vida exata a que o callback pertence.",
+    "practice": [
+      {
+        "question": "No meio do combate, balas recém-tiradas do pool às vezes nascem voando de lado, com um rastro de fumaça pela metade de cinco segundos atrás. Que regra de pooling foi quebrada?",
+        "answers": [
+          "O estado mutável (velocidade, tempo de vida, rastro, delegates) não foi todo limpo ao pegar ou devolver",
+          "A capacidade inicial do pool era pequena demais e corrompeu a memória das vagas vizinhas",
+          "Balas do pool precisam ficar desligadas por dois ticks de física antes de mudar o transform"
+        ],
+        "why": "O reaproveitamento pula os construtores, então qualquer campo esquecido, velocidade que sobrou na física, buffer de rastro ou inscrição em evento vaza para o próximo spawn. Concentre tudo em um Reset() rigoroso, chamado em todo ciclo."
+      }
+    ]
+  },
+  "hint": "As mesmas balas dos dois jeitos. Em cima, cada tiro aloca um objeto novo, e o lixo se acumula até o coletor pausar o jogo."
+}

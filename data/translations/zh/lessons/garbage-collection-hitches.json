@@ -1,0 +1,33 @@
+{
+  "source": "b579cf1375c8",
+  "name": "垃圾回收造成的卡顿",
+  "title": "GC 卡顿：怎样找到并消除垃圾回收尖峰",
+  "tagline": "别再每帧制造垃圾",
+  "text": "游戏稳稳跑在 60 fps，但每隔几秒就卡一帧，大规模战斗时卡得更频繁。分析器里看不出什么慢的东西，只有一个标着 GC 的尖峰。\n\n在 C#、Java、Lua 或 Unreal 的 UObject 系统里，没人再引用的对象所占的内存，由时不时运行一次的==垃圾回收器==收回。Update 里新建的每个列表、字符串或闭包都会让垃圾变多；回收器运行时，可能要扫描大量还活着的对象，花上好几毫秒，这就是一次==卡顿==。大规模战斗产生的垃圾更多，卡顿也就更密。\n\n能做的有两件事。第一，少制造垃圾：复用列表和缓冲，用==对象池==管理生成的对象，在每帧都跑的代码里避免拼接字符串、装箱、LINQ 和闭包；分析器的 GC Alloc 一栏，大多数帧都应该是零。第二，控制回收的时机：打开增量回收，把工作分摊到好几帧，并在加载画面、菜单这类天然的停顿处主动回收。",
+  "sections": {
+    "When to use it": "任何脚本层带垃圾回收的引擎：Unity（C#）、Unreal（UObject）、Godot（C#），以及 Lua/JS 脚本。长时间游玩、主机和内存小的移动设备上最明显。",
+    "Implementation example": "```\n// 改之前：每帧都分配 -> 促成周期性的回收\nvoid Update() { var hits = Physics.RaycastAll(ray); label.text = \"HP \" + hp; }\n// 改之后：复用缓冲，满了就扩大再试。文字用 TextMeshPro。\nRaycastHit[] hitBuf = new RaycastHit[32];\nvoid Update() {\n    int n = Physics.RaycastNonAlloc(ray, hitBuf);\n    while (n == hitBuf.Length) {\n        hitBuf = new RaycastHit[hitBuf.Length * 2];\n        n = Physics.RaycastNonAlloc(ray, hitBuf);\n    }\n    if (hp != shownHp) { shownHp = hp; label.SetText(\"HP {0}\", hp); }   // 数值变了才更新\n}\n// 设置：打开增量 GC；只在加载画面调用 GC.Collect()\n```",
+    "Common mistakes": "只在短测试里测量 GC，而卡顿要几分钟后才出现。\n用了对象池，重置代码里却还在分配内存。\n在游戏过程中调用完整回收，想“清理一下”。\nUI 没有变化，却每帧重新拼字符串。\n在 Unreal 里堆了海量 UObject，回收器每次都得走一遍。"
+  },
+  "question": {
+    "question": "你的 C# 游戏稳稳跑在 60 FPS，40 秒后停顿 18 ms，之后很有规律，大规模战斗时更频繁。分析显示 Update() 里有字符串拼接和 new List<Enemy>()。为什么它造成的是周期性尖峰，而不是一直变慢？",
+    "answers": [
+      "每帧的分配逐渐填满托管堆，直到回收器暂停整个游戏来清扫",
+      "堆占用超过 64 MB 后，新建 List 实例会清空 GPU 命令队列",
+      "字符串拼接在后台线程池里运行，每 40 秒阻塞一次 Update()"
+    ],
+    "why": "在频繁运行的循环里分配小型临时对象，单次很便宜，所以平均 FPS 很好看；直到托管堆满了，GC 暂停游戏去追踪和清扫垃圾。复用临时列表和缓冲，让每帧分配接近零。",
+    "practice": [
+      {
+        "question": "为了避免战斗中 18 ms 的垃圾回收尖峰，有人在每帧结束时调用 GC.Collect()。为什么这通常是个坏办法？",
+        "answers": [
+          "每帧追踪整个存活堆会不停地消耗毫秒；应复用缓冲，在切换场景时回收",
+          "在 Update() 里调用 GC.Collect()，会让增量回收在本次运行中一直失效",
+          "分配的垃圾不到 1 GB 时，托管运行时会忽略主动调用的 GC.Collect()"
+        ],
+        "why": "完整的 GC 每次运行都要走遍堆上所有存活的引用。消除高频代码里的分配（对象池、可复用数组、避免装箱和 LINQ），并在加载关卡时触发清理，战斗才不会卡顿。"
+      }
+    ]
+  },
+  "hint": "方块代表内存，正在被用剩的东西填满。满了之后，游戏就停下来打扫。"
+}

@@ -7,9 +7,11 @@ import ScreenTransition from '../components/ScreenTransition.astro';
 import '../styles/retro/tokens.css';
 import '../styles/retro/studio.css';
 import '../styles/code-mode.css';
+import '../styles/languages.css';
 import { CARD_HEIGHT, CARD_WIDTH } from '../lib/card-image';
 import { cardFor } from '../lib/cards';
 import { url } from '../lib/site';
+import { clientWords, pageLanguage, versionsOf } from '../lib/translations';
 import grotesk from '@fontsource-variable/host-grotesk/files/host-grotesk-latin-wght-normal.woff2?url';
 import serif from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url';
 
@@ -34,17 +36,23 @@ const ownTitle = title.replace(SITE_SUFFIX, '');
 // Search engines cut a title after about 60 characters and show the name of the site next to it anyway.
 const tabTitle = title.length > 60 ? ownTitle : title;
 const card = cardFor(Astro.url.pathname);
+const { language, path, tag, open, t } = pageLanguage(Astro.url.pathname);
+const versions = canonicalPath === Astro.url.pathname ? versionsOf(path) : [];
+// The words that the stylesheets write.
+const labels = language === 'en' ? undefined : `--word-show: '${t.lesson.showMe}'; --word-review: '${t.lesson.review}'`;
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang={tag} data-theme="dark" style={labels}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{tabTitle}</title>
-    {[url(), url('learn/')].includes(Astro.url.pathname) && <ScreenTransition />}
+    {['', 'learn/'].includes(path) && <ScreenTransition />}
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {versions.length > 1 && versions.map((version) => <link rel="alternate" hreflang={version.tag} href={new URL(version.address, Astro.site)} />)}
+    {versions.length > 1 && <link rel="alternate" hreflang="x-default" href={new URL(url(path), Astro.site)} />}
     <link rel="preload" href={grotesk} as="font" type="font/woff2" crossorigin />
     {reading && <link rel="preload" href={serif} as="font" type="font/woff2" crossorigin />}
     {noindex && <meta name="robots" content="noindex" />}
@@ -52,6 +60,7 @@ const card = cardFor(Astro.url.pathname);
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png')} />
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content="GameDev Superpowers" />
+    <meta property="og:locale" content={open} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta property="og:image" content={new URL(url(`og/${card.id}.jpg`), Astro.site)} />
     <meta property="og:image:type" content="image/jpeg" />
@@ -61,6 +70,7 @@ const card = cardFor(Astro.url.pathname);
     <meta property="og:title" content={ownTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    {language !== 'en' && <script is:inline type="application/json" id="words" set:html={JSON.stringify(clientWords(language)).replaceAll('<', '\\u003c')} />}
     {schema && <script type="application/ld+json" set:html={JSON.stringify(schema)} />}
     <script is:inline>
       try {

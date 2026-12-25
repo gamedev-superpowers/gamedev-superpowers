@@ -35,5 +35,5 @@ export default defineConfig({
   // A page starts to load when somebody points at a link to it.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   devToolbar: { enabled: false },
-  vite: { plugins: [publicDirectoryIndex, localFootage], server: { fs: { allow: ['.', media] } } },
+  vite: { plugins: [publicDirectoryIndex, localFootage], server: { fs: { allow: ['.', '../data/translations', media] } } },
 });

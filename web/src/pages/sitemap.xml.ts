@@ -1,5 +1,6 @@
 import { builds } from '../lib/builds';
 import { READY_PATHS } from '../lib/paths';
+import { translatedPages, versionsOf } from '../lib/translations';
 import { caseSlug, cases, chapterIds, consoles, launches, lessons, peopleRecords, symptomFamilies } from '../lib/handbook';
 
 const pages = [
@@ -39,10 +40,18 @@ const pages = [
   ...consoles.map(({ slug }) => `consoles/${slug}/`),
 ];
 
+const entry = (address: string, path: string, site: URL) => {
+  const versions = versionsOf(path);
+  const links = versions.length > 1 ? versions.map((version) => `<xhtml:link rel="alternate" hreflang="${version.tag}" href="${new URL(version.address, site).href}"/>`) : [];
+  return `  <url><loc>${new URL(address, site).href}</loc>${links.join('')}</url>`;
+};
+
 export const GET = ({ site }: { site: URL }) =>
   new Response(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages
-      .map((page) => `  <url><loc>${new URL(page, site).href}</loc></url>`)
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[
+      ...pages.map((page) => entry(page, page, site)),
+      ...translatedPages.map(({ language, path }) => entry(`${language}/${path}`, path, site)),
+    ]
       .join('\n')}\n</urlset>\n`,
     { headers: { 'Content-Type': 'application/xml' } },
   );

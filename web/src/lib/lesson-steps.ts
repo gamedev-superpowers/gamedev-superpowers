@@ -1,13 +1,11 @@
 import {
-  casesFor,
   findDemoScripts,
   lessonSection,
-  lessons,
-  questions,
   relatedLessons,
   type Lesson,
 } from './handbook';
-import { loadDeepDive, renderCodeBlock, renderInline, renderMarkdown, splitIntoBullets, stripMarks } from './markdown';
+import { loadDeepDive, codeBlock, renderCodeBlock, renderInline, renderMarkdown, splitIntoBullets, stripMarks } from './markdown';
+import { casesIn, lessonIn, lessonsIn, questionOf, words } from './translations';
 
 export type Act = 'learn' | 'try' | 'deeper' | 'check' | 'done';
 
@@ -32,13 +30,7 @@ export interface Recall {
   tiles: string[];
 }
 
-export const ACT_LABELS: Record<Act, string> = {
-  learn: 'Learn',
-  try: 'Try it',
-  deeper: 'Go deeper',
-  check: 'Check',
-  done: 'Done',
-};
+export const ACTS: Act[] = ['learn', 'try', 'deeper', 'check', 'done'];
 
 export const GEOMETRY_MARKER = '<!--shadow-geometry-->';
 
@@ -57,7 +49,7 @@ const PAGE_SECTIONS = new Set([
 
 /** A myth is written as “the claim” followed by the answer. */
 function parseMyth(text: string) {
-  const [, claim, answer] = text.match(/^“([^”]+)”\s*(.+)$/s) ?? [];
+  const [, claim, answer] = text.match(/^[“「]([^”」]+)[”」]\s*(.+)$/s) ?? [];
   return claim ? { claim, answer } : undefined;
 }
 
@@ -71,7 +63,11 @@ export function lessonContent(lesson: Lesson) {
 }
 
 function readContent(lesson: Lesson) {
-  const deepDive = loadDeepDive(lesson.slug, (code, lang) =>
+  const t = words(lesson.language).page.lesson;
+  // The long reads and the plain-language side of the code are in English only.
+  const render = (body: string) =>
+    renderMarkdown(body, lesson.language ? (code, lang) => codeBlock(code, lang === 'pseudo' ? t.pseudocode : lang || t.code, t.copy) : undefined).html;
+  const deepDive = lesson.language ? null : loadDeepDive(lesson.slug, (code, lang) =>
     lesson.slug === 'shadow-maps' && lang === 'text' && code.includes('C0') ? GEOMETRY_MARKER : renderCodeBlock(code, lang),
   );
   const chunks = deepDive ? safeIds(deepDive.html).split(/(?=<h2[\s>])/) : [];
@@ -79,8 +75,10 @@ function readContent(lesson: Lesson) {
   const implementation = lessonSection(lesson, 'Implementation example');
   const hasCode = implementation.includes('```');
   // An example without code walks through the demo or its numbers, so it belongs beside the demo.
-  const guide = implementation && !hasCode && !deepDive ? safeIds(renderMarkdown(implementation).html) : '';
-  const mistakes = splitIntoBullets(lessonSection(lesson, 'Common mistakes'));
+  const guide = implementation && !hasCode && !deepDive ? safeIds(render(implementation)) : '';
+  const mistakeText = lessonSection(lesson, 'Common mistakes');
+  // A translation puts each mistake on a line of its own.
+  const mistakes = lesson.language ? mistakeText.split('\n').filter(Boolean) : splitIntoBullets(mistakeText);
   const myth = parseMyth(lessonSection(lesson, 'Common myths'));
   const whenToUse = lessonSection(lesson, 'When to use it');
   const whyToday = lessonSection(lesson, 'Why it matters today');
@@ -91,7 +89,7 @@ function readContent(lesson: Lesson) {
       const [year, ...rest] = line.split('|');
       return { year, text: rest.join('|') };
     });
-  const studies = casesFor(lesson.slug);
+  const studies = casesIn(lesson.language ?? 'en', lesson.slug);
 
   const deepSteps = chunks.map((chunk): LessonStep => {
     const id = chunk.match(/<h2[^>]*\bid="([^"]+)"/)?.[1] ?? '';
@@ -108,43 +106,43 @@ function readContent(lesson: Lesson) {
   const shortSteps: (LessonStep | false | '' | undefined)[] = [
     hasCode && {
       id: 'implementation',
-      title: 'Build it',
+      title: t.implementation,
       act: 'deeper',
       kind: 'html',
-      html: `<h2>Build it</h2>${safeIds(renderMarkdown(implementation).html)}`,
+      html: `<h2>${t.implementation}</h2>${safeIds(render(implementation))}`,
     },
     ...lesson.sections
       .filter(([title]) => !PAGE_SECTIONS.has(title))
-      .map(([title, body]): LessonStep => ({
+      .map(([title, body, shown = title]): LessonStep => ({
         id: safeId(slugify(title)),
-        title,
+        title: shown,
         act: 'deeper',
         kind: 'html',
-        html: `<h2>${renderInline(title)}</h2>${safeIds(renderMarkdown(body).html)}`,
+        html: `<h2>${renderInline(shown)}</h2>${safeIds(render(body))}`,
       })),
     (whenToUse || whyToday || mistakes.length > 0 || myth) && {
       id: 'when-to-use-it',
-      title: mistakes.length > 0 ? 'Use it well' : 'Why it matters',
+      title: mistakes.length > 0 ? t.useWell : t.matters,
       act: 'deeper',
       kind: 'use',
     },
   ];
 
   const steps = [
-    { id: 'idea', title: 'The idea', act: 'learn', kind: 'idea' },
-    findDemoScripts(lesson.slug) && { id: 'simulation', title: 'Try it', act: 'try', kind: 'try' },
-    lesson.brain && { id: 'science', title: 'Why it works on a player', act: 'deeper', kind: 'why' },
+    { id: 'idea', title: t.idea, act: 'learn', kind: 'idea' },
+    findDemoScripts(lesson.slug) && { id: 'simulation', title: t.try, act: 'try', kind: 'try' },
+    lesson.brain && { id: 'science', title: t.science, act: 'deeper', kind: 'why' },
     ...(deepDive ? deepSteps : shortSteps),
-    lesson.family && { id: 'variants', title: 'Compare the variants', act: 'deeper', kind: 'variants' },
+    lesson.family && { id: 'variants', title: t.variants, act: 'deeper', kind: 'variants' },
     (studies.length > 0 || timeline.length > 0) && {
       id: studies.length ? 'shipped-games' : 'timeline',
-      title: studies.length ? 'In shipped games' : 'Timeline',
+      title: studies.length ? t.shipped : t.timeline,
       act: 'deeper',
       kind: 'shipped',
     },
-    { id: 'recall', title: 'Fill the gaps', act: 'check', kind: 'recall' },
-    questions[lesson.slug] && { id: 'prove', title: 'Answer the question', act: 'check', kind: 'check' },
-    { id: 'finish', title: 'Done', act: 'done', kind: 'finish' },
+    { id: 'recall', title: t.recall, act: 'check', kind: 'recall' },
+    questionOf(lesson) && { id: 'prove', title: t.question, act: 'check', kind: 'check' },
+    { id: 'finish', title: t.done, act: 'done', kind: 'finish' },
   ].filter((step): step is LessonStep => Boolean(step));
 
   return { steps, isDeep: Boolean(deepDive), guide, mistakes, myth, whenToUse, whyToday, timeline, studies };
@@ -153,13 +151,14 @@ function readContent(lesson: Lesson) {
 const TERM = /==([^=\n]+?)==/g;
 const FEWEST_TILES = 4;
 const termsOf = (lesson: Lesson) => [...lesson.text.matchAll(TERM)].map(([, term]) => stripMarks(term));
-const wordCount = (text: string) => text.split(/\s+/).length;
+/** Words of a term, or its letters where words have no spaces between them. */
+const wordCount = (text: string) => (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? text.length : text.split(/\s+/).length);
 
 /** Turns the sentences that carry ==key terms== into gaps, with tiles to fill them and a few wrong ones. */
 export function lessonRecall(lesson: Lesson): Recall {
   const sentences: string[] = [];
   let open = '';
-  for (const { segment } of new Intl.Segmenter('en', { granularity: 'sentence' }).segment(lesson.text)) {
+  for (const { segment } of new Intl.Segmenter(lesson.language, { granularity: 'sentence' }).segment(lesson.text)) {
     open += segment;
     // The segmenter can stop inside a marked term; keep reading until every mark is closed.
     if ((open.match(/==/g)?.length ?? 0) % 2) continue;
@@ -167,12 +166,13 @@ export function lessonRecall(lesson: Lesson): Recall {
     open = '';
   }
 
+  const { gap } = words(lesson.language).page.recall;
   const cards = sentences.map((sentence): RecallCard => {
     const terms: string[] = [];
     const held = sentence.replace(TERM, (_match, term: string) => `\u0001${terms.push(stripMarks(term)) - 1}\u0001`);
     const html = renderInline(held).replace(
       /\u0001(\d+)\u0001/g,
-      (_match, index: string) => `<button type="button" class="gap" data-gap="${index}" aria-label="Gap"></button>`,
+      (_match, index: string) => `<button type="button" class="gap" data-gap="${index}" aria-label="${gap}"></button>`,
     );
     return { html, terms };
   });
@@ -181,10 +181,14 @@ export function lessonRecall(lesson: Lesson): Recall {
   const text = stripMarks(lesson.text).toLowerCase();
   const sizes = right.map(wordCount);
   const wanted = Math.max(2, FEWEST_TILES - right.length);
-  const nearby = [...relatedLessons(lesson), ...lessons.filter((item) => item.category_id === lesson.category_id && item !== lesson)];
+  const known = lessonsIn(lesson.language ?? 'en').filter(({ slug }) => slug !== lesson.slug);
+  const related = relatedLessons(lesson).flatMap(({ slug }) => lessonIn(lesson.language ?? 'en', slug) ?? []);
+  const sameChapter = known.filter((item) => item.category_id === lesson.category_id);
+  // A language with few lessons has few neighbours, so there every other lesson counts.
+  const nearby = [...related, ...sameChapter, ...(lesson.language ? known : [])];
   const wrong = [...new Set(nearby.flatMap(termsOf))]
     .filter((term) => !text.includes(term.toLowerCase()) && !/\d/.test(term))
     .sort((a, b) => Number(!sizes.includes(wordCount(a))) - Number(!sizes.includes(wordCount(b))))
     .slice(0, wanted);
-  return { cards, tiles: [...right, ...wrong].sort((a, b) => a.localeCompare(b)) };
+  return { cards, tiles: [...right, ...wrong].sort((a, b) => a.localeCompare(b, lesson.language)) };
 }
