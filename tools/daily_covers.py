@@ -16,7 +16,7 @@ import unicodedata
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = ROOT / "data/daily-games.json"
@@ -40,6 +40,19 @@ def read(source):
     return urllib.request.urlopen(request, timeout=20).read()
 
 
+def cover(data):
+    """Crop a tall box to the size. Show a square or wide one whole, on a blurred copy of itself."""
+    picture = Image.open(io.BytesIO(data)).convert("RGBA")
+    picture = Image.alpha_composite(Image.new("RGBA", picture.size, "white"), picture).convert("RGB")
+    filled = ImageOps.fit(picture, SIZE, Image.LANCZOS)
+    if picture.width / picture.height < 0.78:
+        return filled
+    back = filled.filter(ImageFilter.GaussianBlur(12)).point(lambda value: value * 0.6)
+    whole = ImageOps.contain(picture, SIZE, Image.LANCZOS)
+    back.paste(whole, (0, (SIZE[1] - whole.height) // 2))
+    return back
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("game", nargs="?")
@@ -49,8 +62,7 @@ def main():
     if options.game:
         assert options.source, "say where the picture is"
         assert any(game[0] == options.game for game in games), f"{options.game}: missing from data/daily-games.json"
-        picture = Image.open(io.BytesIO(read(options.source))).convert("RGB")
-        ImageOps.fit(picture, SIZE, Image.LANCZOS).save(OUT / f"{slug(options.game)}.webp", quality=62, method=6)
+        cover(read(options.source)).save(OUT / f"{slug(options.game)}.webp", quality=62, method=6)
     rows = [[*game[:8], int((OUT / f"{slug(game[0])}.webp").exists())] for game in games]
     lines = ",\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
     GAMES.write_text(f"[\n{lines}\n]\n", "utf8", newline="\n")
