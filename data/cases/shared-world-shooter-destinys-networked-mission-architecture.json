@@ -1,0 +1,167 @@
+{
+ "title": "How Destiny changes hosts without a black screen",
+ "tldr": {
+  "problem": "Strangers keep passing through, so the console ==hosting the fight== keeps leaving, and mission progress could be lost with it.",
+  "trick": "Keep combat on a player's console, and keep ==mission-critical state on a cloud server== that never migrates.",
+  "price": "Every new kind of scripted state needs ==its own sync code==, and designers must know what runs where.",
+  "steal": "Move only the ==state your mission cannot lose== to a trusted server, and force new hosts to match it."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Bungie",
+   "Justin Truman, one of the engineering leads, gave the talk and said the work was a large group effort.",
+   "slides"
+  ],
+  [
+   "Bubble",
+   "6 players, 25 AI",
+   "This was the standard limit for one piece of the world being simulated.",
+   "slides"
+  ],
+  [
+   "Migrations",
+   "every 160 seconds",
+   "That is how often the average player in a public area gets a new physics host.",
+   "slides"
+  ],
+  [
+   "Cloud tick",
+   "10 Hz",
+   "The mission servers update ten times a second, since they run scripts and little else.",
+   "slides"
+  ],
+  [
+   "Cloud density",
+   "almost 5,000 per server",
+   "One 40-core machine with 256 GB holds that many mission host processes.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Cut the world into bubbles",
+   "text": [
+    "Destiny limits what one console simulates to a single ==bubble==, with a narrow passage leading to the next. Truman calls it a decision about scope, without which the game could not have shipped in 2014. [[slides]]",
+    "A bubble is also the unit of matchmaking. Public bubbles let strangers cross paths. Private ones are reserved for your own team, so that nobody can walk into a mission's final fight. [[slides]]"
+   ],
+   "watch": [
+    "talk",
+    "10:12"
+   ],
+   "number": [
+    "6",
+    "players in a standard bubble"
+   ]
+  },
+  {
+   "title": "Find new strangers before the border",
+   "text": [
+    "While you cross the passage, the game is already loading the next bubble. Precaching starts ==15 seconds== before the swap, and matchmaking for a new host starts at 10. [[slides]]",
+    "If nobody suitable is found by 5 seconds, it gives up and prepares an empty bubble of your own, which others can join later. A stranger running beside you may end up in a different copy and simply fade out. [[slides]]"
+   ],
+   "lesson": "server-transfer",
+   "number": [
+    "15 s",
+    "of loading ahead of the swap"
+   ]
+  },
+  {
+   "title": "Hand over the physics host early",
+   "text": [
+    "One player's console, the ==physics host==, decides bullets, damage and crates. In a public bubble that player may leave at any moment. In Halo: Reach, a change of host meant a few seconds of black screen. [[slides]]",
+    "A host walking toward the exit gives about ten seconds of warning, so another can take over unnoticed. A pulled cable is worse: it may take 15 to 20 seconds to time out, and meanwhile ==nothing you do to the AI counts==. [[slides]]"
+   ],
+   "lesson": "host-migration",
+   "number": [
+    "160 s",
+    "between host changes for an average player"
+   ]
+  },
+  {
+   "title": "Put the mission in the cloud",
+   "text": [
+    "Objects are sent separately so that they can be prioritized. A host can press a switch, send that news, and vanish before anyone hears that the ==door opened==. Now progress is blocked. [[slides]]",
+    "Full dedicated servers would have cost too much and added delay. So mission scripts run on a small cloud process, the ==Activity Host==, which holds only what a script declares it cares about: how many of a squad are alive, not where each one stands. [[slides]]"
+   ],
+   "watch": [
+    "talk",
+    "20:26"
+   ],
+   "number": [
+    "45 MB",
+    "for one mission host program"
+   ]
+  },
+  {
+   "title": "Make the new host match",
+   "text": [
+    "The cloud also elects each new physics host, so every change passes through it. It then sends a ==reconcile== command, and the new console has to bend its own world to fit. [[slides]]",
+    "If the server says three enemies are alive and the console has one, it spawns two more, using the same code that placed the squad. If it has too many, some are killed on the spot. After a smooth handover the difference is often nothing. [[slides]]"
+   ],
+   "read": "authority-models"
+  },
+  {
+   "title": "Give each shared space one owner",
+   "text": [
+    "Your team's mission script and the public area's script run at once. The rule is that ==only the bubble's own host== may create or change shared objects there. A mission script may still play dialog or set objectives for its own team. [[slides]]",
+    "This lets a passing stranger see another group start a raid encounter, and help with it, without being on that mission. [[slides]]"
+   ],
+   "watch": [
+    "talk",
+    "34:12"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Sending linked objects together in one update. Scripts linked things too indirectly, and designers would have had to mark every link.",
+   "source": "slides"
+  },
+  {
+   "text": "Lockstep, which Halo: Reach used for co-op, was ruled out: however well it is hidden, a full round trip sits between the trigger and the shot.",
+   "source": "slides"
+  },
+  {
+   "text": "Part of a raid boss's logic ran only on players' consoles, outside this system. Players beat the boss by pulling out a network cable at the right moment.",
+   "source": "slides"
+  },
+  {
+   "text": "Every solo player holds two places for friends. Three of them fill a bubble, so public bubbles averaged close to 3 players when Bungie wanted about 6.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Load and matchmake the next area while the player is still walking toward it.",
+  "Make scripts declare the state they need, so nothing else has to reach the server.",
+  "Reconcile with the same code that creates things in normal play."
+ ],
+ "avoid": [
+  "You can pay for full servers close to your players. Then the fight and the mission can live in one place.",
+  "Everyone in the match stays to the end and starts together. A host that rarely changes does not need a cloud copy.",
+  "Your missions are a few simple switches. Making those few survive a change of host by hand is less work than a second server."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Shared World Shooter: Destiny's Networked Mission Architecture",
+   "by": "Justin Truman",
+   "year": 2015,
+   "venue": "GDC 2015",
+   "url": "https://www.youtube.com/watch?v=Iryq1WA3bzw",
+   "first": true,
+   "why": "The full talk, with the diagrams of who is connected to whom."
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Shared World Shooter (slides with speaker notes)",
+   "by": "Justin Truman",
+   "year": 2015,
+   "venue": "GDC 2015",
+   "url": "https://media.gdcvault.com/gdc2015/presentations/Truman_Justin_Shared_World_Shooter.pdf",
+   "why": "The same talk in writing, with every number used here."
+  }
+ ]
+}

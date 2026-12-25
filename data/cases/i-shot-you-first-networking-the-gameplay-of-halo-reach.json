@@ -1,0 +1,160 @@
+{
+ "title": "How Halo: Reach hid the lag inside its animations",
+ "tldr": {
+  "problem": "Sixteen players, hundreds of objects that can stop a bullet, and a ==player's console as the host== over home internet.",
+  "trick": "Draw each mechanic as client and host, then ask ==where the round trip is hidden==.",
+  "price": "Special cases, profiling tools that had to be built, and ==game rules changed== to suit the network.",
+  "steal": "Animate the button press at once, and let the ==host decide the result== behind the animation."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Bungie",
+   "David Aldridge, the lead networking engineer, gave the talk.",
+   "aldridge"
+  ],
+  [
+   "Host",
+   "A player's console",
+   "Competitive matches ran without dedicated servers, so one player's machine decides for everybody.",
+   "aldridge"
+  ],
+  [
+   "Target",
+   "16 players on 384 kbit/s",
+   "The goal was a consumer connection of about basic DSL.",
+   "aldridge"
+  ],
+  [
+   "Reached",
+   "250 kbit/s total",
+   "Tests with shaped network traffic showed no lag artifacts at that rate.",
+   "aldridge"
+  ],
+  [
+   "Saving",
+   "over 80% less than Halo 3",
+   "The studio credits this to tools that showed where every bit went.",
+   "aldridge"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Send the latest state, not every state",
+   "text": [
+    "The design comes from the Tribes engine paper by Mark Frohnmayer and Tim Gift, which sorts data by how badly it must arrive. [[tribes]]",
+    "In Halo, ==state data== only promises that the newest value gets there in the end, so anything in between can be skipped. ==Events== explain why something changed, such as the sparks when a windshield breaks, and may all be dropped. A third stream carries stick input, about 20 bits per player, so others can guess a move before it shows. [[aldridge]]"
+   ],
+   "watch": [
+    "aldridge",
+    "15:04"
+   ]
+  },
+  {
+   "title": "Fill each packet from the top",
+   "text": [
+    "Because nothing has to be resent, the host can ==rank every object for every client== and write the packet in priority order until it is full. Distance, what the player looks at, and what was damaged recently all count. [[aldridge]]",
+    "The rules grew from complaints. A grenade in flight matters by how likely it is to hurt you, but players watch their own grenades closely, so those needed a special case. Priority also climbs while an object waits, so that it cannot go stale forever. [[aldridge]]"
+   ],
+   "lesson": "state-sync-priority"
+  },
+  {
+   "title": "Throw at once, create the grenade later",
+   "text": [
+    "Suppose the console asks the host before it shows anything: the button feels dead. Suppose it throws everything on its own: its grenade and the host's can end up in different places. Aldridge walks through both designs as wrong answers. [[aldridge]]",
+    "Halo starts the arm at once. At the release frame the grenade leaves the hand and ==vanishes==, and the real one appears when the host's answer returns. Up to 100 or even 150 ms players do not notice, because a large, fast arm fills the screen and they are watching the crosshair. [[aldridge]]"
+   ],
+   "watch": [
+    "aldridge",
+    "26:12"
+   ]
+  },
+  {
+   "title": "Shorten the shield's wind-up on the host",
+   "text": [
+    "Armor lock is a shield that turns on after a three-frame wind-up. Predicting it on the client failed. Waiting for the host also failed, and that version was in the public beta: players pressed in time and still took the grenade. [[aldridge]]",
+    "The shipped fix ==shortens the wind-up on the host by the measured round trip==. The shield now appears when its owner expects it. This changes the real game, and everyone else sees it a few frames early, which they rarely mind. [[aldridge]]"
+   ],
+   "lesson": "who-shot-first",
+   "number": [
+    "3",
+    "frames of wind-up"
+   ]
+  },
+  {
+   "title": "Blend bodies while the camera moves",
+   "text": [
+    "An assassination is one paired animation that both bodies must play exactly. In the beta each console played it wherever it believed the players were, which pushed people through walls and made survivors warp afterwards. [[aldridge]]",
+    "The shipped version obeys the host, and blends the visible bodies into place over about three quarters of a second. In a debug camera it looked bad. In the game the camera is ==swinging out to third person== during that time, and no lag was reported up to about 300 milliseconds. [[aldridge]]"
+   ],
+   "read": "network-interpolation"
+  },
+  {
+   "title": "Put the network log into the replay",
+   "text": [
+    "Halo already saved matches as replays. The team wrote what each packet held, and why it was chosen, into them. In monthly network tests, players pressed a ==button whenever they saw lag==, which marked the moment. [[aldridge]]",
+    "Some marks had no network fault at all: dying to one grenade from full health looked like lag. The profiler also found idle grenades on the ground with a priority meant for equipment. A one-line fix freed about ==a fifth of the bandwidth==. [[aldridge]]"
+   ],
+   "watch": [
+    "aldridge",
+    "65:03"
+   ],
+   "number": [
+    "20%",
+    "of bandwidth freed by one fix"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "With their new profiler, they first went after positions, speeds and rotations, half of all the data. It was a false start: that code was already close to as small as it gets.",
+   "source": "aldridge"
+  },
+  {
+   "text": "Predicting the whole armor lock shield on the client. The host still counted the player as open and applied grenade damage.",
+   "source": "aldridge"
+  },
+  {
+   "text": "Letting every console place the assassination itself. Some spots did not fit the animation, and survivors warped afterwards.",
+   "source": "aldridge"
+  },
+  {
+   "text": "Sending ragdoll motion over the network. Only the starting state is sent now, and bullets pass through bodies.",
+   "source": "aldridge"
+  }
+ ],
+ "copy": [
+  "Draw each mechanic as two timelines, client and host, with slanted arrows for travel time.",
+  "Rank objects per client and fill the packet in that order.",
+  "Record network decisions in your replay, and give testers a button that marks lag.",
+  "Save how good each player's connection has been, and pick the host from those records."
+ ],
+ "avoid": [
+  "The whole game state fits in a few hundred bytes. Sending all of it each time, as Quake III does, avoids a whole class of bugs.",
+  "Nothing on screen can cover the wait. The method needs an animation, a camera move or some other place to pay for the round trip.",
+  "You can afford a server near every player. Much of this work exists because the host is somebody's console."
+ ],
+ "quotes": [],
+ "sources": [
+  {
+   "id": "aldridge",
+   "kind": "talk",
+   "title": "I Shot You First: Networking the Gameplay of Halo: Reach",
+   "by": "David Aldridge",
+   "year": 2011,
+   "venue": "GDC 2011",
+   "url": "https://www.youtube.com/watch?v=h47zZrqjgLc",
+   "first": true,
+   "why": "The whole story, from the engineer who led the networking, with diagrams and measurements."
+  },
+  {
+   "id": "tribes",
+   "kind": "article",
+   "title": "The TRIBES Engine Networking Model",
+   "by": "Mark Frohnmayer and Tim Gift",
+   "venue": "gamedevs.org",
+   "url": "https://www.gamedevs.org/uploads/tribes-networking-model.pdf",
+   "why": "The paper Bungie built its replication layer on."
+  }
+ ]
+}

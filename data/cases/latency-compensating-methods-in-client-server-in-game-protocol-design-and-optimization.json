@@ -1,0 +1,159 @@
+{
+ "title": "How Half-Life lets you aim at what you see, even with lag",
+ "searchTitle": "How Half-Life handles lag: prediction and rewind",
+ "steam": 70,
+ "tldr": {
+  "problem": "Over the internet your own legs answered late, and you had to ==aim ahead of people== by a guess about your ping.",
+  "trick": "Your machine ==predicts your own moves==, and the server ==rewinds the others== to where you saw them before judging a shot.",
+  "price": "A player who has just reached cover can still be hit, and ==it looks like a shot around a corner==.",
+  "steal": "Compile the movement rules ==once and run them on both sides==, so a guess and the verdict agree."
+ },
+ "facts": [
+  [
+   "Games",
+   "Half-Life and its mods",
+   "Counter-Strike and Team Fortress Classic run on the same system.",
+   "paper"
+  ],
+  [
+   "Studio",
+   "Valve",
+   "Yahn W. Bernier of Valve wrote the account the steps below follow.",
+   "paper"
+  ],
+  [
+   "Referee",
+   "one authoritative server",
+   "Trusting the client would have raised the reason to hack it.",
+   "paper"
+  ],
+  [
+   "Updates",
+   "20 per second",
+   "That is the default, and each player can ask for more, within a limit.",
+   "paper"
+  ],
+  [
+   "Released",
+   "1998",
+   "That is the game's date. Bernier's paper is from 2001 and does not say that all of this was there at launch.",
+   "steam"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A client that only asks",
+   "text": [
+    "The simple design sends your keys to the server and draws whatever comes back. With half a second of round trip, you press forward and start walking half a second later. Bernier calls that fine on a local network and ==not acceptable on the internet==. [[paper]]",
+    "One cure is to let each machine say where it is and whom it shot. Valve ruled it out, because a client that is believed is a client worth hacking. [[paper]]"
+   ],
+   "number": [
+    "500 ms",
+    "from key to step, at 500 ms of latency"
+   ]
+  },
+  {
+   "title": "Walk now, check later",
+   "text": [
+    "The client runs your movement at once and keeps every command it has sent. When the server's answer arrives it is already old. So the client starts from that confirmed position and ==replays the unconfirmed commands== on top of it. [[paper]]",
+    "At 50 frames per second and 100 ms of round trip, that is five commands to redo on every frame. [[paper]]"
+   ],
+   "number": [
+    "5 commands",
+    "replayed at 50 fps and 100 ms"
+   ],
+   "lesson": "client-prediction"
+  },
+  {
+   "title": "One set of rules, built twice",
+   "text": [
+    "A guess is only good if both sides compute it the same way. Half-Life keeps player movement in a shared folder, and the same function is built into the game library and the client library. [[code]]",
+    "Replaying has a trap. The same footstep would sound once for every replay, so a command makes its effects only ==the first time it runs==. Weapon firing moved into shared code too. [[paper]]"
+   ],
+   "read": "simulation-determinism"
+  },
+  {
+   "title": "Other people, slightly in the past",
+   "text": [
+    "You cannot predict a stranger who can turn on the spot. Guessing their path forward often ends in a warp. So the client draws other players between positions it has already received, ==100 ms behind== the newest. [[paper]]",
+    "Sliding straight toward the latest update flattened jumps: a bouncing player never quite touched the ground. Keeping a history of positions and reading between them fixed the curve. [[paper]]"
+   ],
+   "number": [
+    "100 ms",
+    "of interpolation delay"
+   ],
+   "lesson": "network-interpolation"
+  },
+  {
+   "title": "The server goes back in time",
+   "text": [
+    "Now your screen shows targets where they used to be. When your shot arrives, the server works out your latency, adds the 100 ms your client was drawing behind, and ==moves every other player back== to that moment. [[paper]]",
+    "Then it traces the shot and puts everybody back. You aim straight at what you see, with no lead. Projectiles such as rockets are left out: Valve did not compensate them. [[paper]]"
+   ],
+   "lesson": "lag-compensation"
+  },
+  {
+   "title": "Who pays for it",
+   "text": [
+    "Picture a shooter with 500 ms of lag. You run around a corner and crouch behind a crate, then take the hit: on the shooter's screen you were still in the open. [[paper]]",
+    "Bernier argues that it shows less than it sounds. Two players charging each other rewind along the line of fire, and nothing looks bent. A game where you can run one way and look another, like a tank game, is a harder case. [[paper]]"
+   ],
+   "read": "who-shot-first"
+  }
+ ],
+ "tried": [
+  {
+   "text": "A console setting let players choose how much of their latency to predict. Many set it to half their ping and slid around as if on skates, so Valve decided to predict all of it and drop the setting.",
+   "source": "paper"
+  }
+ ],
+ "copy": [
+  "Predict your own movement and weapons, and nothing about other people's choices.",
+  "Keep the predicted rules in code that both the server and the client compile.",
+  "When you rewind, restore what matters to the hit, such as ducking and whether the player was alive.",
+  "Count the drawing delay along with the ping when you decide how far back to look."
+ ],
+ "avoid": [
+  "The weapon fires slow projectiles. Valve skipped compensation for them, because the rewind has no obvious moment.",
+  "Cover is the whole game and pings vary widely. A rewind favors the shooter at the hider's expense.",
+  "Both players can dodge in one frame, as in a fighting game. Rollback fits better there."
+ ],
+ "quotes": [
+  {
+   "text": "the decision for us was easy: let each individual player have completely responsive interaction with the world and his or her weapons.",
+   "by": "Yahn W. Bernier",
+   "source": "paper"
+  }
+ ],
+ "sources": [
+  {
+   "id": "paper",
+   "kind": "paper",
+   "title": "Latency Compensating Methods in Client/Server In-game Protocol Design and Optimization",
+   "by": "Yahn W. Bernier",
+   "year": 2001,
+   "venue": "Valve",
+   "url": "https://www.gamedevs.org/uploads/latency-compensation-in-client-server-protocols.pdf",
+   "why": "Valve's own walk through prediction, interpolation and rewind, with the trade-offs spelled out.",
+   "first": true
+  },
+  {
+   "id": "code",
+   "kind": "code",
+   "title": "pm_shared.c from the Half-Life SDK",
+   "by": "Valve",
+   "year": 2002,
+   "url": "https://raw.githubusercontent.com/ValveSoftware/halflife/master/pm_shared/pm_shared.c",
+   "why": "The shared movement code. The comment above PM_Move says why both sides must build it."
+  },
+  {
+   "id": "steam",
+   "kind": "data",
+   "title": "Half-Life on Steam",
+   "by": "Valve",
+   "year": 1998,
+   "url": "https://store.steampowered.com/app/70/",
+   "why": "The release date."
+  }
+ ]
+}

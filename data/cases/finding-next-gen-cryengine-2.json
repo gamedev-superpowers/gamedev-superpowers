@@ -1,0 +1,136 @@
+{
+ "title": "How Crysis got soft corner shadows from the depth it already had",
+ "searchTitle": "Crysis: how screen-space ambient occlusion began",
+ "steam": 17300,
+ "tldr": {
+  "problem": "Crysis wanted ==moving light and breakable scenery==, so soft shading baked in advance could not keep up.",
+  "trick": "A full-screen pass ==compares nearby depths== and darkens pixels that have something close around them.",
+  "price": "It only ==sees what is near and on screen==, and it can strain the texture cache.",
+  "steal": "Look at ==data you already render== before you build a system to make new data."
+ },
+ "facts": [
+  [
+   "Engine",
+   "CryEngine 2",
+   "A new engine written for Crysis while the game was in development.",
+   "notes"
+  ],
+  [
+   "Machine",
+   "Shader Model 2.0 to 4.0",
+   "The target ran from older PC graphics cards up to the first DirectX 10 ones.",
+   "notes"
+  ],
+  [
+   "Levels",
+   "up to 4 × 4 km",
+   "The design first asked for 21 by 21 km, and that was judged not worth it.",
+   "notes"
+  ],
+  [
+   "Requirement",
+   "dynamic light and shadows",
+   "Crytek says this ruled out most methods that rely on things never moving.",
+   "notes"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "The baked plan",
+   "text": [
+    "The first plan was a tool that would compute bounced light on many machines and store it in textures, even ==four directions of light per spot==. Storage and computing time were too high. [[notes]]",
+    "Their old way of unwrapping models for those textures also cut them into many small blocks, with little seams at the borders. They switched to the model's own UV layout. [[notes]]"
+   ],
+   "lesson": "lightmaps"
+  },
+  {
+   "title": "One number per spot",
+   "text": [
+    "Next they kept only ==ambient occlusion==, how shut in a spot is, as one value per texel. It was a crude stand-in for bounced light, but the eye forgives indirect light, and it worked very well. For huge outdoor areas it was not feasible. [[notes]]",
+    "It still had to be computed in advance. The slides list its drawbacks as preprocessing, being static, resolution and memory. [[slides]]"
+   ]
+  },
+  {
+   "title": "The depth was lying there",
+   "text": [
+    "The engine already wrote each pixel's ==distance from the camera== into a texture, for fog, water and shadows. One of the programmers suggested computing a kind of occlusion from that. [[notes]]",
+    "For each pixel, sample points around it and test them against the depth picture. The fewer are blocked, the more light it gets. Every solid object is handled the same way, in ==constant time and memory==. [[notes]]"
+   ],
+   "lesson": "ambient-occlusion"
+  },
+  {
+   "title": "Few samples, shuffled",
+   "text": [
+    "Few samples per pixel leave visible patterns. So neighboring pixels use differently turned sample sets: the points are mirrored about ==a random plane== read from a small texture. [[notes]]",
+    "A blur that respects depth then smooths the noise without bleeding across object edges. [[slides]]"
+   ],
+   "read": "poisson-disk-sampling"
+  },
+  {
+   "title": "Three years later",
+   "text": [
+    "By CryEngine 3 the pass ran at half resolution. A newer formula, volumetric obscurance, got by with ==only 4 samples==, and earlier frames were blended in to add more over time. It was then scaled up without blurring across edges. [[later]]",
+    "Crytek reported about 1 ms on both consoles of the day. [[later]]"
+   ],
+   "number": [
+    "~1 ms",
+    "for the pass on consoles, CryEngine 3"
+   ],
+   "lesson": "denoising"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Lightmaps storing light from four directions, with real-time shadows mixed in, were dropped for storage cost and computing time.",
+   "source": "notes"
+  },
+  {
+   "text": "A mix of per-texel and per-vertex data for changing bounced light was dropped because development time was tight.",
+   "source": "notes"
+  },
+  {
+   "text": "Applying the screen-space darkening to diffuse and specular light as well as ambient moved the look away from realism, so it stayed on ambient only.",
+   "source": "notes"
+  }
+ ],
+ "copy": [
+  "Darken only ambient light with screen-space occlusion, and leave direct light alone.",
+  "Rotate the sample set per pixel, then blur with depth in mind.",
+  "Expose strength and radius to artists, because results depend on the meshes."
+ ],
+ "avoid": [
+  "The scene is static and you can bake. Baked occlusion sees geometry that the screen cannot.",
+  "You target very weak GPUs. A sample pattern that jumps around the texture costs cache misses.",
+  "Far objects must occlude, such as a mountain over a valley. This effect is limited to nearby surfaces."
+ ],
+ "sources": [
+  {
+   "id": "notes",
+   "kind": "paper",
+   "title": "Finding Next Gen: CryEngine 2 (course notes)",
+   "by": "Martin Mittring",
+   "year": 2007,
+   "url": "https://advances.realtimerendering.com/s2007/Mittring-Finding_NextGen_CryEngine2(Siggraph07%20Course%20Notes).pdf",
+   "why": "A Crytek engineer on the goals, the baked attempts and the first screen-space occlusion.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Finding Next Gen: CryEngine 2 (slides)",
+   "by": "Martin Mittring",
+   "year": 2007,
+   "url": "https://advances.realtimerendering.com/s2007/Mittring-Finding_NextGen_CryEngine2(Siggraph07).pdf",
+   "why": "The same talk in bullet points, with drawbacks listed side by side."
+  },
+  {
+   "id": "later",
+   "kind": "paper",
+   "title": "CryEngine 3 (SIGGRAPH 2010 course)",
+   "by": "Anton Kaplanyan",
+   "year": 2010,
+   "url": "https://advances.realtimerendering.com/s2010/Kaplanyan-CryEngine3(SIGGRAPH%202010%20Advanced%20RealTime%20Rendering%20Course).pdf",
+   "why": "How the same studio ran the effect on consoles later."
+  }
+ ]
+}

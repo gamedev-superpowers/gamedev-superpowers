@@ -1,0 +1,162 @@
+{
+ "title": "How Spellsouls skins a 40-unit battle on a phone",
+ "tldr": {
+  "problem": "Late in a match, with 40 units on screen, skinning on the processor ==filled two cores== and sent new meshes to the graphics chip every frame.",
+  "trick": "==Bake the bone motion into textures== and let the vertex shader pose each unit, storing bones as dual quaternions.",
+  "price": "Scale may need ==a third texture==, and blending two animations doubles the texture reads.",
+  "steal": "Store the poses in a form ==the texture filter can blend for you==, then sample them far below the frame rate."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Nordeus",
+   "Srdja Stetic-Kozic, a tech lead there, showed the technique at GDC 2018.",
+   "slides"
+  ],
+  [
+   "Machine",
+   "A wide range of phones",
+   "They needed quality scaling to reach low-end phones, while the best ones ran at 60 frames per second.",
+   "unite"
+  ],
+  [
+   "Load",
+   "40 units",
+   "The case the slides give is the end of a match.",
+   "slides"
+  ],
+  [
+   "Animation rate",
+   "15 samples a second",
+   "With dual quaternions this low sampling rate still looked good to the team.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Forty fighters, two full cores",
+   "text": [
+    "A match builds up until 40 units fight at once. Skinning, moving every vertex to follow its bones, ran on the processor and ==took two whole cores==. Sending the finished meshes across every frame hurt too. [[slides]]",
+    "So the poses had to move to the graphics chip, with no finished meshes sent over. [[slides]]"
+   ],
+   "number": [
+    "2 cores",
+    "spent on skinning in the late game"
+   ]
+  },
+  {
+   "title": "Record the skeleton into a texture",
+   "text": [
+    "Nordeus sampled each bone's position, rotation and scale at regular steps and ==wrote them into textures== ahead of time. The vertex shader, the program that places each corner of the mesh, looks up the pose it needs. [[slides]]",
+    "The first design in the slides stores a matrix in three textures. Mixing two stored poses then costs six texture reads for every bone that pulls on a vertex. [[slides]]"
+   ],
+   "read": "skeletal-skinning"
+  },
+  {
+   "title": "One number per fighter",
+   "text": [
+    "The new method also had to work with instancing, which draws many copies of a mesh in one call. That only pays off when the copies differ by very little. [[slides]]",
+    "With the poses in a texture, a copy needs ==one number for its animation==: the place in the texture to read from. The demo shows what instancing saves, with crates instead of fighters. [[slides]]"
+   ],
+   "lesson": "draw-calls"
+  },
+  {
+   "title": "Trade matrices for dual quaternions",
+   "text": [
+    "A ==dual quaternion== packs a rotation and a movement into eight numbers. Poses then fit in two textures, plus an optional third for scale, and the hardware's texture filter mixes neighboring samples as it reads. At 15 samples a second the result still looked good to the team. [[slides]]",
+    "Changing from one animation to another is a different matter. Both have to be read, which doubles the texture reads. [[slides]]",
+    "The method comes from research by Kavan and others, which also fixes the joints that collapse when matrices are averaged. [[paper]]"
+   ],
+   "lesson": "dual-quaternion-skinning",
+   "number": [
+    "15 per second",
+    "bone samples kept in the texture"
+   ]
+  },
+  {
+   "title": "The same math, 20% faster",
+   "text": [
+    "At one point a plain matrix version of GPU skinning ran much slower than its few lines suggested. A graphics profiler counted about 250 no-ops, moments when the chip stalls and does nothing. [[unite]]",
+    "Moving some code around, with ==no change to what it computes==, cut them to 180 and made it 20% faster. The speaker admits to not knowing why. [[unite]]"
+   ],
+   "number": [
+    "250 to 180",
+    "stalls, after reordering the same math"
+   ],
+   "watch": [
+    "unite",
+    "30:13"
+   ]
+  },
+  {
+   "title": "The phone cooks itself",
+   "text": [
+    "One test ran the game for 15 minutes. It started at 44 frames per second, was near 30 within three minutes and sank to 16, because ==a hot phone slows itself down==. [[unite]]",
+    "So Nordeus warms the phone up before measuring. For a target of 30 they tune the game to reach 40 to 45, then cap it, and the spare power keeps it cooler. [[unite]]"
+   ],
+   "number": [
+    "44 to 16",
+    "frames per second as the phone heats up"
+   ],
+   "watch": [
+    "unite",
+    "27:11"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Skinning on the processor came first and was too slow with a full battlefield.",
+   "source": "slides"
+  },
+  {
+   "text": "Matrices in textures meant three textures, six reads per bone influence and extra math to mix them. The slides list all three as problems to solve.",
+   "source": "slides"
+  },
+  {
+   "text": "Before the team optimized for heat and battery, the game once drained a phone in under an hour, and once made it too hot to touch.",
+   "source": "unite"
+  }
+ ],
+ "copy": [
+  "Profile the largest battle your rules allow, not the opening one.",
+  "Keep what differs between copies down to a few numbers, so one draw call can cover many.",
+  "Pick a pose format that the texture filter can interpolate.",
+  "Warm the phone up before you measure, tune above your target and then cap the frame rate."
+ ],
+ "avoid": [
+  "A handful of characters. Ordinary skinning is simpler and lets code adjust bones freely.",
+  "Feet or hands must react to the world bone by bone. Baked poses do not know about the ground.",
+  "Most units blend between animations all the time. The doubled reads eat what you saved."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Shading of 'Spellsouls': Achieving AAA Quality on Mobile",
+   "by": "Srdja Stetic-Kozic",
+   "year": 2018,
+   "url": "https://media.gdcvault.com/gdc2018/presentations/Stetic-Kozic_Srdja_Shading%20of%20Spellsouls.pdf",
+   "why": "The skinning problem and both texture layouts, after the shading and shadows.",
+   "first": true
+  },
+  {
+   "id": "paper",
+   "kind": "paper",
+   "title": "Skinning with Dual Quaternions",
+   "by": "Ladislav Kavan, Steven Collins, Jiří Žára and Carol O'Sullivan",
+   "year": 2007,
+   "url": "http://norde.us/dualq",
+   "why": "The paper the slides link to for the math."
+  },
+  {
+   "id": "unite",
+   "kind": "talk",
+   "title": "Unite Austin 2017 - The AAA Graphics of Spellsouls: The Journey to 60FPS on Mobile",
+   "by": "Srdja Stetic-Kozic and Joseph Oros",
+   "year": 2017,
+   "url": "https://www.youtube.com/watch?v=_Ys7PlkKdYY",
+   "why": "The heat test, the profiler story and the limits of phones, told by the two engineers."
+  }
+ ]
+}

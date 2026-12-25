@@ -1,0 +1,151 @@
+{
+ "title": "How VALORANT got a server frame from 50 ms to under 2",
+ "tldr": {
+  "problem": "A player holding a corner could be shot ==before there was time to react==, and faster server ticks cost a lot of hosting.",
+  "trick": "Give every system on the server ==its own slice of 2.34 ms==, track it, and cut whatever is over.",
+  "price": "Game code got ==harder to write==, with events placed by hand where the engine used to sync variables by itself.",
+  "steal": "Tag your server code by system and ==graph the cost of each== from early on, so a regression names itself."
+ },
+ "facts": [
+  [
+   "Match",
+   "5 against 5",
+   "A server simulates ten players, and the game is a tactical shooter where most guns can kill with one shot.",
+   "netcode"
+  ],
+  [
+   "Engine",
+   "Unreal Engine 4",
+   "The changes to replication start from its built-in system.",
+   "perf"
+  ],
+  [
+   "Server budget",
+   "2.34 ms a frame",
+   "That fits three games on a core and leaves a tenth for the operating system.",
+   "perf"
+  ],
+  [
+   "Hosts",
+   "36 cores each",
+   "At that density, one machine has to carry 108 games, or 1,080 players.",
+   "perf"
+  ],
+  [
+   "Starting point",
+   "50 ms a frame",
+   "Early on, the server took more than twenty times its budget.",
+   "perf"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Why 128 ticks",
+   "text": [
+    "An attacker who runs around a corner sees you before you see them, because their move has to cross the internet first. This is ==peeker's advantage==. In Riot's worked example it gave the attacker about 141 ms more to react than the defender. [[netcode]]",
+    "Servers that tick 128 times a second, shorter routes, 35 ms of ping and a 60 fps client take about 40 ms of that away. In blind tests, strong players noticed changes of about 10 ms. [[netcode]]"
+   ],
+   "number": [
+    "40 ms",
+    "off the attacker's head start"
+   ],
+   "lesson": "tick-rate-bandwidth"
+  },
+  {
+   "title": "A budget nobody could meet",
+   "text": [
+    "A tick at that rate is 7.8125 ms long, but one game may not have all of it: that would be a whole CPU core per match. Riot wanted more than three games per core, and offered 128 ticks to players for free. [[perf]]",
+    "Divided up, with a tenth kept for the system, that left ==2.34 ms per frame==. The build they measured needed 50. [[perf]]"
+   ],
+   "number": [
+    "2.34 ms",
+    "per server frame"
+   ],
+   "read": "frame-budget"
+  },
+  {
+   "title": "Every line belongs to a bucket",
+   "text": [
+    "Programmers marked game code with a category, such as animation, movement or replication, so the running server could say where its time went. The tech leads then gave each system a budget, and the teams worked on theirs in parallel. [[perf]]",
+    "Because the numbers were collected all along, a jump in cost pointed to a short range of changes instead of weeks of history. [[perf]]"
+   ],
+   "lesson": "profiling-instrumentation"
+  },
+  {
+   "title": "Stop asking, start telling",
+   "text": [
+    "Unreal can mark a variable as replicated and keep it in step for you. It does that by checking every such variable on every frame, for each of the 10 clients, changed or not. [[perf]]",
+    "For many of them Riot sent a ==remote procedure call==, a message fired only when something happens. Randall reports gains of 100 to 10,000 times. The catch is a player who reconnects and has missed the message. [[perf]]"
+   ],
+   "number": [
+    "100x to 10,000x",
+    "faster, in many cases"
+   ],
+   "lesson": "rpc-replication"
+  },
+  {
+   "title": "Animate one frame in four",
+   "text": [
+    "To judge a shot, the server has to pose bodies the way the shooter saw them, and keeps a history of positions and poses to rewind through. Posing every frame was expensive. [[perf]]",
+    "Testing showed every fourth frame was enough, ==blending between the saved poses== when a rewind lands in the gap. That cut animation cost by 75%. During the buy phase, when nobody can be hit, the server does not animate at all. [[perf]]",
+    "The rewind also has a limit, so a player on 500 ms cannot kill you half a second after you hid. [[netcode]]"
+   ],
+   "number": [
+    "75%",
+    "less animation cost"
+   ],
+   "read": "lag-compensation"
+  },
+  {
+   "title": "The machine was part of the code",
+   "text": [
+    "One server alone ran a frame in 1.5 ms. With 168 on the same host it took about 5.7, because they fought over the processor's shared cache. Moving to newer Xeon chips was worth about 30%, and Linux settings added a few percent each. [[perf]]",
+    "Near ship, one test host hitched far more than the rest. Every 5 seconds, the deployment tools on it started 72 processes that pushed games off their cores. Limiting it to a few threads fixed it. [[perf]]"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Turning hyperthreading off made early builds 25% faster. After the server code and hosts had changed, turning it back on was worth 25% too.",
+   "source": "perf"
+  },
+  {
+   "text": "Linux kept a waiting game server on its busy core for up to half a millisecond before moving it. Setting that wait to 0 gave another 4%.",
+   "source": "perf"
+  }
+ ],
+ "copy": [
+  "Work out the frame budget from the hosting bill before optimizing anything.",
+  "Send a message on change for state that rarely changes, and plan what a reconnecting player receives.",
+  "Skip work the rules make useless, such as animating players who cannot be shot yet.",
+  "Load test with a full machine and the same deployment tools as production."
+ ],
+ "avoid": [
+  "Your mode is slow or cooperative. A server that ticks far less often may feel the same and cost much less.",
+  "State changes all the time and late joiners matter. Replicated state repairs itself, and one-off messages do not.",
+  "Poses decide hits to the pixel and move very fast. Blending between sparse samples may miss what the player saw."
+ ],
+ "sources": [
+  {
+   "id": "perf",
+   "kind": "article",
+   "title": "VALORANT's 128-Tick Servers",
+   "by": "Brent Randall",
+   "year": 2020,
+   "venue": "Riot Games Tech Blog",
+   "url": "https://technology.riotgames.com/news/valorants-128-tick-servers",
+   "why": "How the server budget was set and met, from code to operating system.",
+   "first": true
+  },
+  {
+   "id": "netcode",
+   "kind": "article",
+   "title": "Peeking into VALORANT's Netcode",
+   "by": "Matt deWet and David Straily",
+   "year": 2020,
+   "venue": "Riot Games Tech Blog",
+   "url": "https://technology.riotgames.com/news/peeking-valorants-netcode",
+   "why": "Why the tick rate mattered, with the peeker's advantage worked out in milliseconds."
+  }
+ ]
+}

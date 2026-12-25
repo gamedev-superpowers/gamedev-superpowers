@@ -1,0 +1,199 @@
+{
+ "title": "How Battlefield V got ray-traced mirrors into a finished game",
+ "searchTitle": "Battlefield V: ray-traced reflections, how DICE did it",
+ "steam": 1238810,
+ "tldr": {
+  "problem": "DICE added ray tracing in mid-production, and in one scene the first try was ==grainy and spent 18.5 ms== on tracing alone.",
+  "trick": "Send ==rays where reflections show==, try the screen before the scene, clean up the noise, and drop small far objects.",
+  "price": "Far or small things can ==pop or vanish from reflections==, and trees stayed by far the slowest thing to trace.",
+  "steal": "Before buying a ray, ==ask the picture you already drew== for the answer."
+ },
+ "facts": [
+  [
+   "Team",
+   "4 full-time engineers",
+   "The slides name two from DICE and two from NVIDIA, and more people helped along the way.",
+   "slides"
+  ],
+  [
+   "Time",
+   "about 10 months",
+   "Work began in December 2017 and the game came out in November 2018.",
+   "slides"
+  ],
+  [
+   "Engine",
+   "Frostbite",
+   "Its artists build shaders as node graphs, thousands of them, so hit shaders had to be generated automatically.",
+   "talk"
+  ],
+  [
+   "Machine",
+   "no RTX cards at first",
+   "The team had to guess how fast the new GPUs would be while it was writing the code.",
+   "talk"
+  ],
+  [
+   "Budget",
+   "6.29 ms of passes",
+   "That is the sum of the reflection passes on a GPU the speaker could not name, so read it as relative.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A puddle full of sand",
+   "text": [
+    "A ray-traced reflection starts simply. For each shiny pixel you shoot a ray, look up what it hit, light it and add it to the picture. The team built that first. [[talk]]",
+    "With one ray per pixel even fairly smooth water came out ==very noisy==. In one scene the tracing alone took about 18.5 ms, more than a whole frame at 60 fps. [[talk]]"
+   ],
+   "number": [
+    "18.5 ms",
+    "of tracing in one scene, first try"
+   ],
+   "read": "ray-tracing",
+   "watch": [
+    "talk",
+    "6:59"
+   ]
+  },
+  {
+   "title": "Spend rays where they show",
+   "text": [
+    "Many rays barely changed the pixel they were shot for. So the screen is cut into tiles of 16 by 16 pixels, and each tile gets a share of the ray budget by how much reflection matters there. [[talk]]",
+    "Shiny surfaces and surfaces seen at a flat angle get many rays. ==Dull ones get few==, and the noise filter later covers the gaps. It arrived with the December 2018 patch, a few weeks after release. [[pcg]]"
+   ],
+   "read": "variable-rate-shading",
+   "watch": [
+    "talk",
+    "7:45"
+   ]
+  },
+  {
+   "title": "Rays that travel together",
+   "text": [
+    "A wrought iron fence with twisted posts throws reflections in every direction. Standing next to it, the game ran about four times slower than around normal content. [[talk]]",
+    "Scattered rays are slow for a GPU. So before tracing, the rays are ==sorted into bins== by where they start on screen and which way they point, and neighbors in the list now do similar work. [[talk]]"
+   ],
+   "number": [
+    "4x",
+    "slower beside one iron fence"
+   ],
+   "read": "parallel-prefix-sum",
+   "watch": [
+    "talk",
+    "10:02"
+   ]
+  },
+  {
+   "title": "Ask the screen first",
+   "text": [
+    "Some concrete blocks did not show up in the ray-traced mirror. A late system scattered them every frame, and they never reached the ray tracing scene. The older screen-space reflections, which search the picture already on screen, showed them fine. [[talk]]",
+    "So each ray now ==tries the screen first==. Only when that answer looks wrong, as when the ray slips behind an object, is it traced for real. That brought back decals and scattered objects, and it removes about 40% of the rays. Asked about it after the talk, a speaker said from memory that it was added in the patch. [[talk]]"
+   ],
+   "number": [
+    "40%",
+    "of rays gone after the screen search"
+   ],
+   "lesson": "screen-space-reflections",
+   "watch": [
+    "talk",
+    "12:20"
+   ]
+  },
+  {
+   "title": "Cleaning the grain",
+   "text": [
+    "A pixel borrows the rays of its neighbors, weighted as if they were its own. Then it blends with earlier frames, first pulling any old color back into the range the neighbors show. [[talk]]",
+    "Some grain was still left. A final blur sized from a lookup table hid it, and the speaker admits that at that point physical correctness ==went out of the window==. Both filters together blurred too much, so both were shrunk until the picture matched a reference. [[talk]]"
+   ],
+   "lesson": "denoising",
+   "watch": [
+    "talk",
+    "22:55"
+   ]
+  },
+  {
+   "title": "A level with twenty thousand objects",
+   "text": [
+    "Rays search a tree of boxes, and moving things force it to be rebuilt. Rays go anywhere, so the usual trick of skipping what the camera cannot see does not work. With everything kept, building it took 64 ms of GPU time on a Rotterdam level. [[slides]]",
+    "The fix drops objects that ==look small from the camera==, with a radius of less than 4 degrees of the view. That left 14.5 ms. Patching the box trees between full rebuilds, building them the fast way and skipping meshes whose bones had not moved brought it to 1.15 ms. [[slides]]"
+   ],
+   "number": [
+    "64 → 1.15 ms",
+    "to build the ray tracing scene"
+   ],
+   "read": "bvh-construction",
+   "watch": [
+    "talk",
+    "29:43"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Smoke and fire are flat cards facing the camera, which shows in a mirror. Turning each card to face the ray needed complex, costly shaders and still looked wrong. Rotating every second card by 90 degrees took five lines and was kept.",
+   "source": "talk"
+  },
+  {
+   "text": "After the screen search, the rays that no longer needed tracing were not removed from the list, so the tracing pass ran at about 60% occupancy. The fix was worth almost another millisecond and had not shipped at the time of the talk.",
+   "source": "talk"
+  },
+  {
+   "text": "A hit shader has no neighboring pixels to pick a texture mip level from. With no time to solve it, they always sampled the sharpest level, which adds noise and wastes cache.",
+   "source": "talk"
+  },
+  {
+   "text": "Compiling all of a level's ray tracing shaders during loading took about a minute and a half on the first run, and about 15 seconds with a warm driver cache.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Give each screen tile a ray budget from how much the reflection changes its color.",
+  "Try a screen-space search first and trace only the rays it cannot answer. Light both kinds of hit with the same code so the seam does not show.",
+  "Count the objects and rebuilds in your ray tracing scene before tuning any shader.",
+  "Test your hit shaders by firing camera rays and subtracting the result from the rasterized image."
+ ],
+ "avoid": [
+  "Your mirrors are flat and few, such as one lake. Drawing the scene a second time from the mirrored side can be simpler.",
+  "Players must rely on what a reflection shows. Culling by apparent size removes exactly the distant details they might look for.",
+  "Your scenes are mostly leaves and fences. Alpha-tested geometry was the case DICE could not solve."
+ ],
+ "quotes": [
+  {
+   "text": "This allows us to place the rays where they matter",
+   "by": "Yasin Uludag, DICE",
+   "source": "pcg"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "It Just Works: Ray-Traced Reflections in Battlefield V",
+   "by": "Johannes Deligiannis and Jan Schmid",
+   "year": 2019,
+   "url": "https://www.youtube.com/watch?v=ncUNLDQZMzQ",
+   "why": "The whole pipeline, the failures, and a frank question and answer session.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "It Just Works: Ray-Traced Reflections in Battlefield V (slides)",
+   "by": "Johannes Deligiannis and Jan Schmid",
+   "year": 2019,
+   "url": "https://developer.download.nvidia.com/video/gputechconf/gtc/2019/presentation/s91023-it-just-works-ray-traced-reflections-in-battlefield-v.pdf",
+   "why": "The timings per pass and the culling numbers, with pictures."
+  },
+  {
+   "id": "pcg",
+   "kind": "interview",
+   "title": "Battlefield 5 update promising up to 50% DXR performance boost now available on PC",
+   "by": "PCGamesN",
+   "year": 2018,
+   "url": "https://www.pcgamesn.com/nvidia-battlefield-5-ray-tracing-performance-dxr-update-live",
+   "why": "A DICE engineer on what the first performance patch changed."
+  }
+ ]
+}
