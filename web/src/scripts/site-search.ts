@@ -6,6 +6,7 @@ import { fill, lessonHref, words } from './words';
 const GROUPS: [SearchEntry['kind'] | 'symptom', string, number][] = [
   ['page', words.search.page, 3],
   ['lesson', words.search.lesson, 6],
+  ['art', words.search.art, 4],
   ['symptom', words.search.symptom, 4],
   ['build', words.search.build, 3],
   ['case', words.search.case, 4],

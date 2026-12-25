@@ -1,3 +1,7 @@
+import flaws from '../../../data/art/flaws.json';
+import paintings from '../../../data/art/paintings.json';
+import artWords from '../../../data/art/words.json';
+import { artAnchor } from '../lib/art';
 import { builds } from '../lib/builds';
 import { KIND_LABEL, releaseYear } from '../lib/consoles';
 import { cases, caseSlug, chapterTitle, consoles, courseOrder, launches } from '../lib/handbook';
@@ -7,7 +11,7 @@ import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl
 import { pathIn, words } from '../lib/translations';
 
 export interface SearchEntry {
-  kind: 'page' | 'lesson' | 'build' | 'case' | 'person' | 'console';
+  kind: 'page' | 'art' | 'lesson' | 'build' | 'case' | 'person' | 'console';
   name: string;
   note: string;
   url: string;
@@ -24,6 +28,8 @@ export const sitePages = (language: string) =>
     const own = pathIn(language, address);
     return { kind: 'page', name, note, url: own ?? url(address), words: also, english: own === undefined || undefined };
   });
+
+const art = (name: string, note: string, path: string, words: string): SearchEntry => ({ kind: 'art', name, note, url: url(path), words });
 
 export const entries: SearchEntry[] = [
   ...sitePages('en'),
@@ -62,6 +68,12 @@ export const entries: SearchEntry[] = [
     url: personPageUrl(person.slug),
     words: [person.role, person.knownFor].join(' ').toLowerCase(),
   })),
+  ...(artWords as { term: string; text: string }[]).map((word): SearchEntry =>
+    art(word.term, 'Art word', `art/words/#${artAnchor(word.term)}`, word.text.toLowerCase())),
+  ...(paintings as { id: string; title: string; artist: string; ask: string }[]).map((painting): SearchEntry =>
+    art(painting.title, painting.artist, `art/paintings/#${painting.id}`, `painting ${painting.artist} ${painting.ask}`.toLowerCase())),
+  ...(flaws as { name: string; area: string }[]).map((flaw): SearchEntry =>
+    art(flaw.name, `What looks wrong · ${flaw.area}`, `art/flaws/#${artAnchor(flaw.name)}`, `flaw wrong ${flaw.area}`.toLowerCase())),
   ...consoles.map((item): SearchEntry => ({
     kind: 'console',
     name: item.name,
