@@ -597,6 +597,36 @@
   }
  },
  {
+  "slug": "transparency-and-draw-order",
+  "num": "657",
+  "name": "Transparency and draw order",
+  "title": "Transparency sorting, depth writes and alpha cutouts",
+  "level": "core",
+  "tagline": "glass, smoke and leaves must be drawn in the right order",
+  "text": "You put a glass pane in front of a smoke puff, turn the camera a few degrees, and the smoke jumps in front of the glass. Nothing moved. The order in which the two were drawn changed.\n\nSolid things do not care about order. The ==depth buffer== remembers the nearest surface at every pixel and throws away whatever lies behind it. A see-through surface breaks that deal, because its color is mixed with what is already on screen. Red glass over blue glass is not the same color as blue over red, so the farther one has to be drawn first. That is ==back-to-front sorting==, and it is also why transparent materials usually read the depth buffer without writing to it: a pane that wrote its depth would hide anything drawn after it and behind it.\n\nEngines sort whole objects, by one point each. A long window, a river or two crossed planes of smoke can be nearer than another object at one end and farther at the other, so no order of objects is right. Call of Duty's ordinary path relies on sort numbers set by hand for effects, materials and meshes, plus sorting on the CPU. Black Ops 4 also tried an exact method that keeps several layers per pixel; Activision's slides put its cost at more than 2.5 times the ordinary path, with about 530 MB of buffers at 4K.\n\nThe cheapest fix is to not blend. A leaf or a chain fence is either there or not, so ==alpha testing== (also called cutout or masked) throws away the empty pixels and lets the rest write depth like any solid. The price is hard, crawling edges, and trees that go bald in the distance because smaller mip levels average the alpha away. Ignacio Castaño described both the problem and the repair while building the foliage of The Witness.",
+  "sections": [
+   [
+    "When to use it",
+    "Use opaque materials wherever you can, cutout for leaves, fences and hair cards, and blending only for what truly lets light through: glass, smoke, water, ghosts. Order-independent transparency earns its cost when many see-through things overlap and move, as with heavy effects seen through windows. For a few panes and puffs, sort priorities and a mesh split in two are cheaper and look exact."
+   ],
+   [
+    "Implementation example",
+    "```\ndraw(opaque, depthWrite: true)            // front to back\ndraw(cutout, depthWrite: true)            // discard if alpha < cutoff\nfor t in sortByViewDepth(blended):        // farthest first\n    draw(t, depthTest: true, depthWrite: false,\n         blend: src.rgb + dst.rgb * (1 - src.a))   // premultiplied\n```"
+   ],
+   [
+    "Common mistakes",
+    "Setting a whole model to transparent because one part of it is glass, which drags its solid parts into the sorting problem. Turning depth writes on for a blended material to stop flicker, which makes holes where one layer hides another. Judging foliage up close and never at the far end of the level, where cutouts thin out."
+   ]
+  ],
+  "related": [
+   "overdraw",
+   "mipmaps",
+   "anti-aliasing",
+   "particle-system",
+   "water-shading"
+  ]
+ },
+ {
   "slug": "rasterization",
   "num": "353",
   "name": "Rasterization and barycentric coordinates",
@@ -668,6 +698,37 @@
     "triangle-to-pixel",
     "From triangle to pixel"
    ]
+  ]
+ },
+ {
+  "slug": "floating-origin",
+  "num": "660",
+  "name": "Floating origin",
+  "title": "Floating origin and large world coordinates",
+  "level": "deep",
+  "tagline": "keep the numbers small, so far places stay still",
+  "text": "Walk a long way from the start of your map and the character's hands begin to tremble. Keep going and feet sink through the floor, then the whole model jumps between positions. Nothing is broken. A 32-bit float keeps about seven digits, so the further a number is from zero, the bigger the gap to the next number it can hold.\n\nGodot's documentation puts figures on it in meters. Near 4 km from the origin the step is already a fraction of a millimeter, and it suggests that as the limit for a first-person game; past 32 km you usually need something better. At 10,000 km the step is about a whole meter, and a character running across the screen visibly teleports.\n\nThe fix is to keep the numbers that matter small. ==Camera-relative rendering== subtracts the camera's position before the graphics card sees anything, which stops the shaking on screen but not in the physics. A ==floating origin== goes further: when the player strays too far, move every object back by the same amount, so the player is near zero again and nobody can tell. ==Large world coordinates== keep positions in 64-bit ==double precision== instead, as Unreal 5 does, at a cost in memory and some care in shaders.\n\nDungeon Siege, in 2003, took a third road and had no world position at all. A position was a piece of terrain plus an offset inside it, and the piece around the party became the zero. It worked for a world with no edge, and it had a price: projectiles, particles and collisions that crossed from one piece to the next kept breaking, and multiplayer needed several coordinate systems at once.",
+  "sections": [
+   [
+    "When to use it",
+    "Do nothing if the player can never be more than a few kilometers from the origin, or if the world is split into levels that each start at zero. Shift the origin for a large single-player world in an engine with single precision. Use the engine's double precision for space, planets or many players spread far apart."
+   ],
+   [
+    "Implementation example",
+    "```\nif length(player.pos) > threshold:        // say 2 km\n    shift = snapToGrid(player.pos)\n    for body in world: body.pos -= shift  // every root, and the camera\n    particles.shift(-shift); trails.shift(-shift)\n    navmesh.shift(-shift); cachedPoints.shift(-shift)\n    worldOffset += shift                   // doubles: true position = local + offset\n```"
+   ],
+   [
+    "Common mistakes",
+    "Moving the visible objects and forgetting what remembers old positions: particle systems, trails, AI destinations, physics caches and saved points. Saving positions relative to whatever the origin was that day. Shifting one machine's world in a network game and sending local coordinates to the others. Storing elapsed time in a float, which loses precision the same way."
+   ]
+  ],
+  "related": [
+   "coordinate-spaces",
+   "z-fighting",
+   "chunk-streaming",
+   "physics-interpolation",
+   "deterministic-lockstep",
+   "save-games"
   ]
  },
  {
