@@ -69,4 +69,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **The Sims 4**: The animation team used block models and inverse kinematics to retarget interactions. A useful place to inspect the result is the frame where a hand first touches an object. [Animation Summit: Animation and Customization in 'The Sims 4'](https://www.gdcvault.com/play/1027958)
+- **The Sims 4**: The talk lists retargeting, inverse kinematics and block models among the team's answers. A useful place to inspect the result is the frame where a hand first touches an object. [Animation Summit: Animation and Customization in 'The Sims 4'](https://www.gdcvault.com/play/1027958)

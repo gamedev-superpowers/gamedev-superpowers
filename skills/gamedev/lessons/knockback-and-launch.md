@@ -76,9 +76,9 @@ Do not throw the player's camera. Show a hit with controller vibration, sound an
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_Friction and PM_WalkMove, the knockback flag). What the movement code does differently while that timer runs.
 - [Knockback in Super Smash Bros. [Programming & Tech]](https://www.youtube.com/watch?v=HVktK4a9Yfo) (Masahiro Sakurai, 2023). Three minutes on the numbers each Smash attack carries: direction, growth, a guaranteed minimum and a fixed strength.
 - [g_combat.c, Quake III Arena](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_combat.c) (id Software, 2005, G_Damage). A complete impulse knockback with its stun timer in a few dozen lines.
+- [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_Friction and PM_WalkMove, the knockback flag). What the movement code does differently while that timer runs.
 - [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/watch?v=3Omb5exWpd4) (Ian Cofino (Afterburner Studios), 2022, Minutes 15 to 18). Which hit reactions a small team built and what each one does for the pace of a fight.
 - [Season 5 - Core Fight Update](https://www.ubisoft.com/en-us/game/for-honor/news-updates/1ZO1qG5mqCaURiMFVgwlJl/season-5-core-fight-update) (Ubisoft, For Honor team, Parry). A live game pulling back a punishment that threw healthy players off ledges.
 - [Street Fighter 6: Ryu frame data](https://www.streetfighter.com/6/en-us/character/ryu/frame) (Capcom, The notes column). Published per-move rules for juggle states, and for what happens when pushback reaches the stage wall.

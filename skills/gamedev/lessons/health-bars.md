@@ -75,10 +75,10 @@ Put your own health on a wrist, weapon or panel, and enemy bars in the world abo
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Honoring the Blade: Lethality and Combat Balance in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=dKS2kaI3aXE) (Theodore Fishman (Sucker Punch), 2021, Minutes 3 to 4 and 17 to 19). Why Sucker Punch dropped a shield layer on enemy health and brought a health bar back for duels.
 - [Bridging the Gap Between UX Principles and Game Design](https://www.youtube.com/watch?v=73Pqsk74Jc0) (Jim Brown (Epic Games), 2018, Minutes 21 to 24). How Gears of War tells you that you are dying with no health bar at all.
 - [Damage Presentation](https://derek-daniels.squarespace.com/blog/2013/3/1/damage-presentation) (Derek Daniels, 2013). Compares a plain bar with the lagging second layer of Street Fighter Alpha 3, side by side.
 - [Improved health bars, coming soon to a league near you!](https://www.surrenderat20.net/2013/02/improved-health-bars-coming-soon-to.html) (Surrender at 20, quoting Riot's Xelnath, 2013). A before and after of tick marks when health totals outgrew the old notches.
+- [Honoring the Blade: Lethality and Combat Balance in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=dKS2kaI3aXE) (Theodore Fishman (Sucker Punch), 2021, Minutes 3 to 4 and 17 to 19). Why Sucker Punch dropped a shield layer on enemy health and brought a health bar back for duels.
 - ['God of War Ragnarök': Building the UI for a AAA Sequel](https://www.youtube.com/watch?v=C5gfkeFXDq8) (Zach Bohn (Santa Monica Studio), 2023, Minutes 28 to 30). What happens to a boss bar design when the combat team keeps adding bosses to one fight.
 - [Rules of the Game: Another Five Techniques from Particularly Crafty Designers](https://www.youtube.com/watch?v=MVq1-y7ailE) (Luke Muscat and others, 2017, Minutes 55 to 59). A placeholder bar gets layer after layer on stage, then the speaker asks what it was for.
 - [XBOX Accessibility Guideline 103](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-103-additional-cues) (Microsoft). Why a critical state should reach the player through more than one sense.

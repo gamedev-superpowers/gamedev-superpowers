@@ -9,7 +9,7 @@ Everything the site and the plugin say is in this folder. This file says where a
 | `lessons/<slug>.md` | The long read of a lesson. Optional |
 | `sources.json`, `library.json` | Sources that two or more lessons cite, and books |
 | `verification.json`, `verification-manual.json` | Which sources could be opened. The second holds those a person checked because the script could not |
-| `cases.json` | Case studies: a problem in a shipped game, what the team chose and what it cost |
+| `cases.json`, `cases/` | Case studies: a problem in a shipped game, what the team chose and what it cost. A file in `cases/` tells one of them step by step |
 | `launches/` | How an indie game found its players, one file per game |
 | `people.json`, `consoles.json` | The people and the machines |
 | `builds.json`, `starters/` | The projects to build from scratch, and the file that each one starts from |
@@ -102,7 +102,8 @@ What a source is worth to this lesson stays in the lesson: `why`, `where` (the p
 
 `build.py` stops with a message when one of these is incomplete. What it cannot check:
 
-- **A case study** (`cases.json`) has the title of its talk. Add a `searchTitle` when that is over 60 characters.
+- **A case study** (`cases.json`) has the title of its talk. Add a `searchTitle` when that is over 60 characters. An agent reads `problem`, `takeaway` and `tradeoff` without the rest.
+- **The story of a case** (`cases/`, named after the address of its page) is what the makers said about their own work. When none of them explained it in public, leave it out. The four sentences of `tldr` say what was wrong, what they did, what it cost and what to copy tomorrow. Then come four to six `steps`, each with something to play or to watch where that helps: `lesson` shows the demo of a lesson, and `watch` a minute of a YouTube source. Look at the still of the demo first. When it only shares the idea, use `read`, which links the lesson without its demo. Fill in `tried`: what a team cut or got wrong is hard to find anywhere else.
 - **A marketing story** (`launches/`) needs somebody who made or published the game and told in public what happened, with numbers. `[[id]]` after a claim points at its entry in `sources`. `wishlists.points` holds only totals that somebody published, with their date. Fill in `misses` and `luck` too: what did not work, and what this game had that others may not. Link to a post, and copy neither its text nor its pictures.
 - **A console** (`consoles.json`) needs a source besides Wikipedia, such as a manual, a patent, the maker or a museum. Leave out what you have no source for. An add-on is an entry of its own, and `plugsInto` names its console. An arcade board has no `price` and no `generation`. A computer is described as its first model, with later ones under `models`. The Atari 2600 has nearly every field, so copy its shape.
 - **A person** (`people.json`) has to match a source, a book or a case study here.

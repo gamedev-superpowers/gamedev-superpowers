@@ -1,0 +1,159 @@
+{
+ "title": "How Gears of War 4 dropped the crossfade",
+ "tldr": {
+  "problem": "When all ten players sprint off at once, every crossfade runs two animations per character, so ==animation cost doubles== at the worst moment.",
+  "trick": "Cut straight to the new animation, then ==fade out the difference== in pose and speed on top of it.",
+  "price": "Matching speed can make a limb ==swing past its target==, so the blend is shortened, or the speed dropped, when a joint would overshoot.",
+  "steal": "Save ==the last two poses you showed==, so any pop can be smoothed from them without the old animation."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Customized Unreal Engine 4",
+   "The team added one node late in the animation graph and a new blend type that triggers it.",
+   "talk"
+  ],
+  [
+   "Frame rate",
+   "60 frames a second",
+   "Bollo's example is multiplayer, five against five, at that rate.",
+   "talk"
+  ],
+  [
+   "Machine",
+   "Xbox One timings",
+   "The new curve costs 12 microseconds, against 30 for evaluating one old animation and blending it.",
+   "siggraph"
+  ],
+  [
+   "Used for",
+   "Upper body and locomotion",
+   "Asked by the audience, Bollo said they use it everywhere.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "The worst frame is the common one",
+   "text": [
+    "A crossfade keeps the old animation running while the new one starts. In Gears each side is a stack of clips, aim offsets and head tracking, so evaluating it costs far more than mixing the two. [[talk]]",
+    "At the start of a multiplayer match everybody dashes for position together. ==Ten players cost as much as twenty==, and the frame budget has to leave room for that. [[talk]]"
+   ],
+   "number": [
+    "10 as 20",
+    "characters' worth of work during the opening dash"
+   ],
+   "watch": [
+    "talk",
+    "3:26"
+   ]
+  },
+  {
+   "title": "Cut first, repair after",
+   "text": [
+    "The new animation starts at once and the old one is never evaluated again. A late step takes the gap between the old pose and the new one, adds it on top, and shrinks it to zero. When nothing is changing, the animators' work passes through untouched. [[talk]]",
+    "That rule matters in a shooter. The gun's muzzle has to sit where the artist put it, or bullets can leave from the wrong place. [[talk]]"
+   ],
+   "lesson": "inertialization"
+  },
+  {
+   "title": "Remember which way the arm was going",
+   "text": [
+    "Fading only the pose gave no jump, but the character visibly slowed and sped up again. The fix is to ==keep the velocity too==, read from the last two poses, and fit a fifth-degree curve that starts with it and ends at rest. [[talk]]",
+    "Then the gun dipped far below its target and came back. Choosing the curve's starting acceleration with care removed most of that overshoot. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:16"
+   ]
+  },
+  {
+   "title": "When the numbers get silly",
+   "text": [
+    "Real transitions in the game rarely broke the curve. A faster clip or a longer blend still could, and Bollo wanted a guarantee. So the system ==shortens the blend time== when the incoming speed would carry a joint past its target. [[talk]]",
+    "Speed that points away from the target is simply set to zero. That leaves a small kink, which the team preferred to a limb through the body. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "17:09"
+   ]
+  },
+  {
+   "title": "Feet that land in step",
+   "text": [
+    "Coming back to a run from some other action, the new cycle may begin on the wrong foot, and the footwork looks unnatural even with the smoothing. Gears reads how far the left foot is ahead of the right and ==starts the run cycle at the matching frame==. [[siggraph]]",
+    "The table for this is built once at startup from the main movement cycles. [[siggraph]]"
+   ],
+   "read": "animation-blending-ik"
+  },
+  {
+   "title": "A tool for every other pop",
+   "text": [
+    "Gears of War 3 snapped the character to face the new way when a sprint began. The fourth game still snaps the capsule, the invisible shape that moves through the level, so play feels the same. The pose ==no longer jumps==, because the snap is inertialized away. [[talk]]",
+    "The same patch covers movement inputs. They are smoothed for nicer posing, and snapped when the smoothed value falls too far behind. [[slides]]"
+   ],
+   "watch": [
+    "talk",
+    "33:07"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Filtering the final pose, much as a powered ragdoll would, was considered and not built: it would lag even between transitions and be hard to tune.",
+   "source": "talk"
+  },
+  {
+   "text": "Easing out the pose difference alone kept positions continuous and still looked wrong, because the speed changed abruptly.",
+   "source": "talk"
+  },
+  {
+   "text": "Treating the x, y and z of a joint separately looked unnatural, since one axis could finish early. They fade the length of the offset along one direction instead.",
+   "source": "talk"
+  },
+  {
+   "text": "The curve ignores how fast the new clip starts. Reading that would mean storing speeds or evaluating an extra frame, and Bollo says it made no visible difference in practice.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Store the pose you actually showed, so a new transition can start in the middle of an old one.",
+  "Keep the fix at zero outside transitions, so animators get exactly what they made.",
+  "Guard against overshoot by shortening the blend, not by hoping your clips stay slow.",
+  "Cut source animations while they are still moving, instead of letting them settle and start again."
+ ],
+ "avoid": [
+  "Your animation graph is cheap and you have a handful of characters. A crossfade is simpler and you will not notice the saving.",
+  "The blend itself must show particular in-between poses. An offset that fades knows nothing about them, so animate the transition."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Inertialization: High-Performance Animation Transitions in Gears of War",
+   "by": "David Bollo",
+   "year": 2018,
+   "url": "https://media.gdcvault.com/gdc2018/presentations/bollo_david_inertialization_high_performance.pdf",
+   "why": "The whole method, with the formulas for the curve on one slide.",
+   "first": true
+  },
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Inertialization: High-Performance Animation Transitions in Gears of War",
+   "by": "David Bollo",
+   "year": 2018,
+   "url": "https://www.youtube.com/watch?v=BYyv4KTegJI",
+   "why": "The recording, with the failed ideas, the game footage and questions from the room."
+  },
+  {
+   "id": "siggraph",
+   "kind": "paper",
+   "title": "High Performance Animation in Gears of War 4",
+   "by": "David Bollo",
+   "year": 2017,
+   "url": "https://cdn.gearsofwar.com/thecoalition/publications/SIGGRAPH%202017%20-%20High%20Performance%20Animation%20in%20Gears%20ofWar%204%20-%20Abstract.pdf",
+   "why": "Two pages with timings on Xbox One and the foot phase matching."
+  }
+ ]
+}

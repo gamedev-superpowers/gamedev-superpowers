@@ -31,7 +31,7 @@
    "spatial-partitioning"
   ],
   "takeaway": "Persistent graph nodes reuse lists of relevant actors across frames and connections. Look at the grid node to see how a server avoids repeated distance tests.",
-  "problem": "Evaluating actor relevance from scratch for 100 players every tick causes server CPU time to explode quadratically.",
+  "problem": "Evaluating actor relevance from scratch for 100 players every tick takes server CPU time that grows with players and objects together.",
   "tradeoff": "Spatial grid nodes and persistent per-connection lists slash server CPU, but require explicit routing rules for actors that do not fit simple distance checks."
  },
  {
@@ -254,9 +254,9 @@
    "lighting-models",
    "tone-mapping"
   ],
-  "takeaway": "A frame-by-frame breakdown of a 60 fps renderer: clustered forward lighting, shadow atlas, megatexture, TAA and post-processing.",
-  "problem": "Holding a locked 60 fps on consoles with rich dynamic lighting, decals, and complex materials leaves little budget for heavy G-buffers or multi-pass lighting.",
-  "tradeoff": "Clustered forward rendering with unified atlases and TAA hits 60 fps cleanly, at the cost of tight atlas management and careful temporal anti-aliasing tuning."
+  "takeaway": "A pass-by-pass breakdown of one PC frame: clustered forward lighting with two thin G-buffers, a cached shadow atlas, streamed texture tiles, and reflections and TAA that reuse the previous frame.",
+  "problem": "A 60 fps frame leaves under 17 ms for shadows, many lights, decals, reflections and anti-aliasing.",
+  "tradeoff": "Screen-space reflections fade when their source leaves the screen and need cubemaps as a fallback. Textures load only after a pass reports them missing."
  },
  {
   "game": "F.E.A.R.",
@@ -307,7 +307,7 @@
   ],
   "takeaway": "A fixed 120 Hz physics tick with client prediction and server corrections keeps a physics-driven car game playable online.",
   "problem": "Networked car-and-ball physics visibly desync or rubber-band when latency meets high-speed collisions.",
-  "tradeoff": "Running a fixed 120 Hz physics tick with client prediction and smooth server corrections keeps hits feeling tight, at the cost of higher simulation CPU and careful reconciliation tuning."
+  "tradeoff": "Running a fixed 120 Hz physics tick with client prediction, and replaying the steps after a server correction, keeps hits feeling tight, at the cost of higher simulation CPU and careful reconciliation tuning."
  },
  {
   "game": "Halo: Reach",
@@ -635,9 +635,9 @@
    "particle-system",
    "render-scale"
   ],
-  "takeaway": "A clustered forward renderer applies decals and lights per cluster from one atlas, lights particles into a separate atlas at lower rate, and uses dynamic resolution to hold 60 fps on consoles.",
-  "problem": "Deferred pipelines struggle with MSAA, transparents, and material variety, while classic forward lighting collapses with many lights and decals.",
-  "tradeoff": "Clustered forward shading with single-atlas decals and dynamic resolution hits 60 fps with clean anti-aliasing, at the cost of strict atlas and cluster-list budgeting."
+  "takeaway": "A clustered forward renderer gives each cell its own list of lights, decals and probes. Decals come from one atlas without draw calls, particle light is computed in small fixed-size tiles, and dynamic resolution absorbs GPU load.",
+  "problem": "The game needed 60 Hz at 1080p with dynamic, unified lighting and many decals, without a flood of shader permutations.",
+  "tradeoff": "The shaders needed careful register and data-fetch tuning for the console GPUs. Dynamic resolution needed extra shader code, and reactive texture streaming still pops."
  },
  {
   "game": "DOOM Eternal",
@@ -655,9 +655,9 @@
    "gpu-driven-rendering",
    "hi-z-occlusion-culling"
   ],
-  "takeaway": "GPU triangle culling plus merging survivors into one indirect draw per pipeline state saved up to 5 ms, and only works because the engine keeps very few uber shader variants.",
-  "problem": "CPU draw submission and drawing occluded geometry bottleneck dense, high-frame-rate arenas.",
-  "tradeoff": "GPU triangle culling merged into indirect draws reclaimed up to 5 ms per frame, relying on tightly controlled ubershader variants to avoid PSO explosion."
+  "takeaway": "GPU triangle culling, plus merging the survivors of up to 256 meshes into one indirect draw, saved up to 5 ms of GPU time in dense scenes.",
+  "problem": "Three times the on-screen triangles of the 2016 game, and up to 15,000 models in view, wasted vertex work and made draw calls expensive on the CPU.",
+  "tradeoff": "Merged meshes must share a pipeline state, so it depends on few shader variants and fully bindless resources."
  },
  {
   "game": "DOOM (2016)",
@@ -820,9 +820,9 @@
    "rapid-prototyping",
    "spatial-partitioning"
   ],
-  "takeaway": "Simulating every pixel as a physical material (oil, fire, acid, gunpowder, water) turned tiny cellular rules into wild emergent combat, with dirty-rectangle chunking keeping it at 60 fps.",
+  "takeaway": "Simulating every pixel as a physical material (oil, fire, acid, gunpowder, water) turned tiny cellular rules into wild emergent combat, and updating only the parts of each chunk that changed keeps it affordable.",
   "problem": "Simulating every pixel as an interactive physical material easily melts the CPU across large worlds.",
-  "tradeoff": "Cellular rules with dirty-rectangle chunk updates keep full-world material chaos at 60 fps, while creating unpredictable chain reactions that challenge balance."
+  "tradeoff": "Only the areas near the player stay loaded, and the chain reactions that make the surprises also break fights and buildings."
  },
  {
   "game": "Skyrim",
@@ -1289,7 +1289,7 @@
    "retargeting"
   ],
   "problem": "One interaction has to work across the characters and furniture players can customize. A hand that meets one object can miss another.",
-  "takeaway": "The animation team used block models and inverse kinematics to retarget interactions. A useful place to inspect the result is the frame where a hand first touches an object.",
+  "takeaway": "The talk lists retargeting, inverse kinematics and block models among the team's answers. A useful place to inspect the result is the frame where a hand first touches an object.",
   "tradeoff": "Customization also needs a way to check the content. The team used its SAGE art graph editor for verification."
  },
  {
@@ -1298,7 +1298,7 @@
   "title": "Shading of 'Spellsouls': Achieving AAA Quality on Mobile",
   "searchTitle": "Spellsouls: AAA shading quality on mobile",
   "by": "Srdja Stetic-Kozic",
-  "venue": "GDC 2018 · iOS soft launch",
+  "venue": "GDC 2018",
   "year": 2018,
   "url": "https://media.gdcvault.com/gdc2018/presentations/Stetic-Kozic_Srdja_Shading%20of%20Spellsouls.pdf",
   "concepts": [
@@ -2023,7 +2023,7 @@
   ],
   "problem": "The game launched across several generations of hardware, from the original Xbox One and PS4 to newer consoles and PC.",
   "takeaway": "Scale shadow quality automatically: true ray-traced shadows at the high end, falling back to dynamic-resolution shadow maps that support plausible contact hardening.",
-  "tradeoff": "The shadow map path works within a fixed memory budget and performance target, so resolution goes where it is needed across any number of lights."
+  "tradeoff": "Shadow maps stay within a fixed memory budget and about 2 ms of updates. When time runs out, moving objects drop out of some shadows."
  },
  {
   "game": "Tom Clancy's The Division",
@@ -2055,7 +2055,7 @@
   ],
   "problem": "On new consoles the only ambient lighting technique was distance field ambient occlusion, so blue skylight leaked into buildings.",
   "takeaway": "Lumen computes global illumination and reflections in real time, within an average budget of 4 ms at 60 fps on next-generation consoles, at an average internal resolution of 55 to 60% of 4K.",
-  "tradeoff": "Scaled down to 1/16 of a ray per pixel, indirect light is less stable and noisier in dark areas. A little skylight is deliberately leaked back indoors to hide the noise and limit the exposure range, alongside automatic and local exposure."
+  "tradeoff": "Scaled down to 1/16 of a ray per pixel, indirect light is less stable and noisier in dark areas. Artists leak a little skylight back indoors so rooms are not too dark to play in, which also helps hide the noise."
  },
  {
   "game": "Cyberpunk 2077",
@@ -2069,8 +2069,8 @@
    "restir"
   ],
   "problem": "Adding ReSTIR through RTXDI met engine limits: light indices changed between frames, and the streamer did not load every light.",
-  "takeaway": "A translation pass maps light indices from one frame to the next. Primitive lights go through ReSTIR with uniform sampling, emissive surfaces and the sky use BRDF sampling, and spatial samples are not fed back into the temporal loop.",
-  "tradeoff": "Fixing the streamer was prohibitively expensive. ReSTIR's denser output let the denoiser skip its pre-blur and keep a shorter history, but rewiring that took many code changes."
+  "takeaway": "A translation pass maps light indices from one frame to the next. Primitive lights go through ReSTIR with uniform sampling, while emissive surfaces and the sky use BRDF sampling. Build it in steps and compare each one with a slow reference path tracer.",
+  "tradeoff": "Fixing the streamer was prohibitively expensive. ReSTIR's denser output allows the denoiser to skip its pre-blur, keep a shorter history and use a smaller final blur, so the denoiser has to be retuned with it."
  },
  {
   "game": "Metro Exodus",
@@ -2299,7 +2299,7 @@
    "designed-randomness"
   ],
   "problem": "Building every level by hand was too slow for a small team, and the procedural levels that replaced it felt illogical and chaotic.",
-  "takeaway": "The world layout is fixed by hand, rooms are designed by hand for each biome, and a graph per biome sets the length, the special rooms and how maze-like it is. For each node the generator tries random rooms until one fits. The number of monsters follows the length of the combat rooms.",
+  "takeaway": "The world layout is fixed by hand, rooms are designed by hand for each biome, and a graph per biome sets the length, the special rooms and how maze-like it is. The first generator tried random rooms for each node until one fit; the final one looks only at rooms whose exits line up. The number of monsters follows the length of the combat rooms.",
   "tradeoff": "Each biome needs its own graph and its own rooms: a room built for the prison is not reused in the sewers."
  },
  {

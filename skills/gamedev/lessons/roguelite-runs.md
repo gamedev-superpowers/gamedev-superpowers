@@ -86,9 +86,9 @@ A headset session may be shorter than a run, so let the player suspend one betwe
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Slay the Spire: Metrics Driven Design and Balance](https://www.youtube.com/watch?v=7rqfbvnO_H0) (Anthony Giovannetti (Mega Crit Games), 2019, Minutes 3 to 12). What balance means when runs differ, and how run data can mislead.
 - [Rogue Legacy Design Postmortem: Budget Development](https://www.youtube.com/watch?v=apfNODay1_s) (Teddy Lee and Kenny Lee (Cellar Door Games), 2014, Minutes 7 to 12 and 18 to 21). Why they kept upgrades across deaths, how short they wanted a life, and an upgrade price rule they disliked and kept.
 - [Dead Cells: What the F*n!?](https://www.youtube.com/watch?v=OfSpBoA6TWw) (Sébastien Bénard (Motion Twin), 2019, Minutes 7 to 12). Turning permadeath into progress, and cutting the wait after a death.
+- [Slay the Spire: Metrics Driven Design and Balance](https://www.youtube.com/watch?v=7rqfbvnO_H0) (Anthony Giovannetti (Mega Crit Games), 2019, Minutes 3 to 12). What balance means when runs differ, and how run data can mislead.
 - [Level Up Your Game: The Untapped Potential of Roguelikes](https://www.youtube.com/watch?v=IE19Te46kYc) (Tom Cadwell (Riot Games), 2015, Minutes 57 to 61, in the questions). The case against strong progression between runs on top of strong progression inside them.
 - [Hades exclusive: Supergiant explains why we love (and hate) roguelikes](https://www.tomsguide.com/features/hades-exclusive-interview-supergiant) (Tom's Guide, interview with Greg Kasavin, 2021). Why every run of Hades is meant to count, and what permanent upgrades are for.
 - [Hades devs reveal how God Mode solves the worst thing about the genre](https://www.inverse.com/gaming/hades-god-mode-interview) (Inverse, interview with Greg Kasavin, 2021). An assist that grows with each death, with its numbers, and why it suits this game in particular.

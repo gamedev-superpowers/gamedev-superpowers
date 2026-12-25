@@ -74,11 +74,11 @@ Turning the whole view to follow gravity makes many people sick. Keep the change
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Area3D](https://docs.godotengine.org/en/stable/classes/class_area3d.html) (Godot Engine contributors, Godot 4, SpaceOverride and gravity_point). Point gravity, priority and the ways one area can add to or replace another.
 - [Custom Gravity](https://catlikecoding.com/unity/tutorials/movement/custom-gravity/) (Jasper Flick (Catlike Coding), Up Axis, Relative Controls and Aligning Orbit Camera). Takes a working character and camera and removes the assumption that y is up, one place at a time.
 - [Complex Gravity](https://catlikecoding.com/unity/tutorials/movement/complex-gravity/) (Jasper Flick (Catlike Coding), Multiple Gravity Sources and Camera Alignment Speed). Planes, spheres and boxes as sources, falloff, turning the camera and what overlaps do.
 - [Iwata Asks: Super Mario Galaxy, Volume 4](https://iwataasks.nintendo.com/interviews/wii/super_mario_galaxy/3/1/) (Nintendo, with Shigeru Miyamoto, 2007, It's Fun Just Playing Around). Why gravity became the idea of the game, and the worry about losing players in 3D.
 - [Iwata Asks: Super Mario Galaxy 2, Volume 2](https://iwataasks.nintendo.com/interviews/wii/supermariogalaxy2/1/3) (Nintendo, 2010). What the developers learned about the camera on round planets after shipping the first game.
 - [Gravity 101 of Super Mario Galaxy](https://www.nintendo.co.uk/News/2008/Gravity-101-of-Super-Mario-Galaxy-250418.html) (Nintendo UK, 2008). How the game presented planets with their own pull, and jumps that carry you to another one.
 - [Manifold Garden: Level Design in Impossible Geometry](https://www.youtube.com/watch?v=ed2zmmcEryw) (William Chyr, 2016, Minutes 2 to 5). One world with six gravities, and how color tells the player which one is on.
+- [Area3D](https://docs.godotengine.org/en/stable/classes/class_area3d.html) (Godot Engine contributors, Godot 4, SpaceOverride and gravity_point). Point gravity, priority and the ways one area can add to or replace another.
 - [Set Gravity Direction](https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Pawn/Components/CharacterMovement/SetGravityDirection) (Epic Games). Unreal's built-in way to give one character its own down.

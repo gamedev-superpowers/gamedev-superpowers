@@ -1,0 +1,149 @@
+{
+ "title": "Why Fortnite gave up on caching its sun shadows",
+ "tldr": {
+  "problem": "Far shadows in Fortnite were ==blurry==, and players could often see where one shadow technique handed over to the next.",
+  "trick": "One method, ==virtual shadow maps over Nanite geometry==, replaced the whole mix from the player's feet to the horizon.",
+  "price": "The sun's shadows are ==redrawn without a cache== at about half the resolution target of Epic's earlier demos.",
+  "steal": "Budget for the frame where ==your cache saves nothing==, if your game cannot avoid such frames."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Unreal Engine 5",
+   "The authors are two rendering engineers who work mainly on the engine's shadows.",
+   "epic"
+  ],
+  [
+   "Target",
+   "60 fps",
+   "To reach it the team lowered the sun's shadow resolution.",
+   "epic"
+  ],
+  [
+   "Tree meshes",
+   "300,000+ polygons",
+   "The team doubted at first that trees this dense would fit the shadow budget.",
+   "epic"
+  ],
+  [
+   "Ray tracing",
+   "ruled out for shadows",
+   "Fortnite deforms and animates so much that rebuilding the ray tracing structures was too slow.",
+   "epic"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Four techniques for one sun",
+   "text": [
+    "You start a match high in the sky, then land in the grass. The sun's shadows have to hold up at both scales. [[epic]]",
+    "Older Fortnite used several shadow map cascades near you, then distance field shadows and one far cascade. The player had a map of their own, with screen-space contact shadows on top. Far shadows stayed ==blurry, and the hand-overs showed==. [[epic]]"
+   ],
+   "lesson": "shadow-resolution"
+  },
+  {
+   "title": "A giant map, mostly empty",
+   "text": [
+    "A virtual shadow map pretends to be 16,384 pixels on a side. It is cut into pages of 128 by 128, and only the pages that ==pixels on screen will read== get rendered. [[docs]]",
+    "For the sun there is a stack of these, centered on the camera, each covering twice the radius of the one before. A rendered page is kept for later frames until something invalidates it. [[docs]]"
+   ],
+   "number": [
+    "128 × 128",
+    "texels in one page"
+   ],
+   "read": "virtual-shadow-maps"
+  },
+  {
+   "title": "The sun never stands still",
+   "text": [
+    "A cached page stays good only while nothing in it moves. Fortnite's trees sway. The team made fewer of them spoil pages, then tried ==rationing the redraws==, which left artifacts at page borders. [[epic]]",
+    "The sun was the bigger problem. Fortnite's time of day keeps turning it, and any movement of a light spoils all of its pages. Refitting last frame's pages did not save enough. [[epic]]",
+    "Looking up into a tree was slow to draw and left almost nothing to reuse. So they gave up the cache for the sun and roughly halved the resolution target. [[epic]]"
+   ],
+   "number": [
+    "1/2",
+    "of the earlier demos' resolution target"
+   ]
+  },
+  {
+   "title": "Make everything Nanite",
+   "text": [
+    "With no cache, raw drawing speed matters most. Nanite, Unreal's system that picks triangle detail to match the pixels, draws into these pages far better than ordinary meshes. [[epic]]",
+    "The team wrote debug text that names the ordinary objects covering the most pages. The ground itself was a big offender, so they ==added Nanite support for landscape==. Player models stayed ordinary, being few and small. [[epic]]"
+   ],
+   "lesson": "virtualized-geometry"
+  },
+  {
+   "title": "Trees with a stand-in",
+   "text": [
+    "Each tree carried a hidden, simpler copy that casts its shadow. Even that copy typically had more than 60,000 triangles, because a thinner one made the canopy look flat. [[epic]]",
+    "Tests after release suggested the stand-ins buy little. Nanite draws distant trees at the same density either way, so they ==only matter up close==. The authors believe hand-made ones are no longer needed. [[epic]]"
+   ],
+   "lesson": "level-of-detail"
+  },
+  {
+   "title": "Lamps get real edges",
+   "text": [
+    "Lamps and other local lights came out ahead. The new shadows take the size of each light into account, so an edge is sharp where an object touches the ground and ==softer farther away==. [[epic]]",
+    "The old method had ignored that size setting. Now that it counted, the team had to go back over many of the game's lights and give them sensible sizes. [[epic]]"
+   ],
+   "lesson": "soft-shadows"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Reprojecting last frame's cached pages: a new page can be rebuilt only if every page it came from existed, and these maps are full of holes.",
+   "source": "epic"
+  },
+  {
+   "text": "Drawing the new geometry grass into the shadow maps. Artists wanted to set how dark grass shadows are, so it stayed with screen-space contact shadows, which also cost less.",
+   "source": "epic"
+  },
+  {
+   "text": "Water does not write to the depth buffer that decides which pages to draw, so its surface could lack sharp shadows. The fix was an extra depth pass for water.",
+   "source": "epic"
+  },
+  {
+   "text": "Leaf normals bent toward a ball shape, to soften shading, produced hard jumps under the sharper shadows. Leaves got their own shadow mode.",
+   "source": "epic"
+  }
+ ],
+ "copy": [
+  "Test shadow cost with the trees and the sun moving, not on a still scene.",
+  "Print the names of the objects that cover the most shadow pages before you optimize anything.",
+  "Cut what animates far away, where nobody can see the motion."
+ ],
+ "avoid": [
+  "Your engine or platform has no Nanite-like geometry. Epic's documentation says such a project is likely not a good fit.",
+  "Your scene is mostly still and lit by a sun that rarely moves. Keeping the cache may be worth far more to you than it was to Fortnite.",
+  "You target phones or a simple look. Ordinary cascades need no page bookkeeping."
+ ],
+ "quotes": [
+  {
+   "text": "The tradeoffs involved in this decision will differ for other games.",
+   "by": "Andrew Lauritzen and Ola Olsson",
+   "source": "epic"
+  }
+ ],
+ "sources": [
+  {
+   "id": "epic",
+   "kind": "article",
+   "title": "Virtual Shadow Maps in Fortnite Battle Royale Chapter 4",
+   "by": "Andrew Lauritzen and Ola Olsson",
+   "year": 2023,
+   "url": "https://www.unrealengine.com/tech-blog/virtual-shadow-maps-in-fortnite-battle-royale-chapter-4",
+   "why": "What the shadow engineers changed, what failed and what they would now drop.",
+   "first": true
+  },
+  {
+   "id": "docs",
+   "kind": "docs",
+   "title": "Virtual Shadow Maps in Unreal Engine",
+   "by": "Epic Games",
+   "year": 2026,
+   "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/virtual-shadow-maps-in-unreal-engine",
+   "why": "How pages, clipmaps and the cache work, and how to see what invalidates them."
+  }
+ ]
+}

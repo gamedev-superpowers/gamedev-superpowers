@@ -65,10 +65,10 @@ A tracked head or hand is written by the runtime in the space of the play area. 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [glTF 2.0 Specification: Skins](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) (Khronos Group, 2021, Transformations). A file format's rule that node matrices may not skew or shear.
 - [Dirty Flag](https://gameprogrammingpatterns.com/dirty-flag.html) (Robert Nystrom, 2014). A pirate ship, a crow's nest and a parrot show how world transforms chain and how to skip wasted work.
 - [Quake III Arena: cg_ents.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_ents.c) (id Software, 2005, CG_PositionRotatedEntityOnTag). A shipped game's attach function, short enough to read in a minute.
 - [Quake III Arena: cg_players.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_players.c) (id Software, 2005, CG_Player). Shows legs, torso and head being hung on one another.
 - [Transform.SetParent](https://docs.unity3d.com/ScriptReference/Transform.SetParent.html) (Unity Technologies, 2026). Pictures of what keeping the world position, or not, does to an object.
 - [Unity Manual: Transform](https://docs.unity3d.com/Manual/class-Transform.html) (Unity Technologies, 2026, Non-uniform scaling). What breaks when a parent is stretched unevenly.
 - [Spotlight Team best practices: Optimizing the hierarchy](https://unity.com/blog/engine-platform/best-practices-from-the-spotlight-team-optimizing-the-hierarchy) (William Armstrong, 2017). A measured gain from flattening the characters in Shadow Tactics.
+- [glTF 2.0 Specification: Skins](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) (Khronos Group, 2021, Transformations). A file format's rule that node matrices may not skew or shear.

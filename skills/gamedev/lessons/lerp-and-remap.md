@@ -65,8 +65,8 @@ Distance ramps can drive volume and controller vibration the same way. Do not le
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/) (Björn Ottosson, 2020, Blending colors). Pictures of white blended into blue in several color spaces, some of which drift toward purple.
 - [The Simple Yet Powerful Math We Don't Talk About](https://www.youtube.com/watch?v=NzjF1pdlK7Y) (Freya Holmér, 2020, From 8:30 for lerp, 13:30 for inverse lerp, 24:30 for remap and the health bar). Animates each of the three functions and then uses them on sound, health and damage.
 - [Interpolation](https://docs.godotengine.org/en/stable/tutorials/math/interpolation.html) (Godot contributors, 2026). Moves things between two points and warns why smoothing with a fixed share depends on the frame rate.
 - [Mathf.InverseLerp](https://docs.unity3d.com/ScriptReference/Mathf.InverseLerp.html) (Unity Technologies, 2026). Says plainly what comes back when the value is outside the two ends.
+- [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/) (Björn Ottosson, 2020, Blending colors). Pictures of white blended into blue in several color spaces, some of which drift toward purple.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007, Diffuse warping function). A shipped game feeding a share into an artist's painted color ramp.

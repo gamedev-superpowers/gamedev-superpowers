@@ -85,10 +85,10 @@ Field of view changes and a camera that swings in drifts cause sickness. Keep th
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Principles of Virtual Sensation](https://www.gamedeveloper.com/design/principles-of-virtual-sensation) (Steve Swink, 2006). Why speed is read from the things that pass, and how camera distance changes it.
 - [The Pure Advantage: Advanced Racing Game AI](https://gamedeveloper.com/design/the-pure-advantage-advanced-racing-game-ai) (Jimenez (Black Rock Studio), Rubber Band to Implementation). Why plain rubber banding was rejected for Pure and what replaced it, with group distances and the mistakes made on the way.
 - [Disney Speedstorm Dev Diary: Drift Mechanics](https://disneyspeedstorm.com/news/disney-speedstorm-dev-diary-drift-mechanics) (The Disney Speedstorm team). One drift boost with its charge time, its payout and the feedback fix that a beta forced.
 - [How Formula Fusion Nailed the Feeling of Fast](https://www.unrealengine.com/developer-interviews/how-formula-fusion-nailed-the-feeling-of-fast) (PCGamesN, interview with R8 Games). Camera, stripes and poles for speed, a bare track tested first, and art saved for slow corners.
 - [Simulated motion blur does not improve player experience in racing game](https://people.csail.mit.edu/lavanya/PDF/sharanetal13_MIG.pdf) (Lavanya Sharan, Zhe Han Neo, Kenny Mitchell, Jessica K. Hodgins, 2013). A test of one popular speed effect in a shipped racer.
 - [A Rational Approach To Racing Game Track Design](https://gamedeveloper.com/design/a-rational-approach-to-racing-game-track-design) (Luke McMillan, 2011). Track width, racing line, banking and how arcade tracks differ from simulation tracks.
+- [Principles of Virtual Sensation](https://www.gamedeveloper.com/design/principles-of-virtual-sensation) (Steve Swink, 2006). Why speed is read from the things that pass, and how camera distance changes it.
 - [Inertial Drift Interview: Twin-Stick Drifts](https://gamingbolt.com/inertial-drift-interview-twin-stick-drifts) (GamingBolt, interview with Michael O'Kane (Level 91)). A drifting racer that chose rivals who play by the player's rules.

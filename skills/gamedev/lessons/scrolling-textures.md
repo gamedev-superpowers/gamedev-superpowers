@@ -67,7 +67,6 @@ The surface is really there, so scrolling holds up in stereo. A large moving flo
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Xbox Accessibility Guideline 118](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118) (Microsoft, docs, Spatial pattern failure). How much contrast and how much of the screen a pattern of stripes may have before it can harm someone.
 - [Shader Sauce: How to Use Shaders to Create Stylized VFX](https://www.youtube.com/watch?v=pqdVG_qcKok) (Veer Sharma (ProbablyMonsters), 2021, Minutes 5 to 11). Scrolling on strips, rings and waterfalls shown node by node, including when a texture should repeat and when it should stop at its edge.
 - [Insight: Diablo 3 VFX Experiments](https://jangafx.com/insights/diablo-3-vfx-experiments) (Nick Seavert (JangaFX), blog). Multiplied scrolling layers rebuilt from Julian Love's talk, with the ways the illusion breaks.
 - [Conveyor belt physics and UV tricks](https://islanddelta.blogspot.com/2015/08/conveyor-belt-physics-and-uv-tricks.html) (Timo and Sami Kuronen (Island Delta), 2015). A short developer log: the push on the crates and the sliding picture, kept in step.
@@ -75,3 +74,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Distinctive Derivative Differences](https://bgolus.medium.com/distinctive-derivative-differences-cce38d36797b) (Ben Golus, blog). Why a jump in the coordinates between two pixels draws a line, for anyone who has to wrap them in the shader.
 - [CanvasItem shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/canvas_item_shader.html) (Godot Engine, docs, Global built-ins). The hourly restart of the shader clock, which a scrolling texture has to survive.
 - [Constant Material Expressions in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/constant-material-expressions-in-unreal-engine) (Epic Games, docs, Time). Wrapping the material clock with Period, and what mobile does with it.
+- [Xbox Accessibility Guideline 118](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118) (Microsoft, docs, Spatial pattern failure). How much contrast and how much of the screen a pattern of stripes may have before it can harm someone.

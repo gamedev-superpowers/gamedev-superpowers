@@ -63,11 +63,11 @@ Let the hand choose: highlight what the hand or its pointer is near, not what th
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Motion Warping in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-warping-in-unreal-engine) (Epic Games, 2026). How to bend one door-opening animation so that it ends where this door is.
 - [Source SDK 2013: baseplayer_shared.cpp](https://raw.githubusercontent.com/ValveSoftware/source-sdk-2013/master/src/game/shared/baseplayer_shared.cpp) (Valve, The function FindUseEntity). A shipped engine's answer to what the use key means: crosshair first, then a cone, the line of view and a wall check.
 - [Selecting by Weighted Angle](https://gamedeveloper.com/design/selecting-by-weighted-angle) (E McNeill). One small formula that mixes angle and distance, written for VR pointers, with pictures of what each choice does to the selectable area.
 - [Implementing Context Sensitive Commands in UI Design](https://gamedeveloper.com/design/implementing-context-sensitive-commands-in-ui-design) (Game Developer). Which actions can safely share a button and which ones will fire at the wrong moment.
 - [Xbox Accessibility Guideline 107: Input](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107) (Microsoft, Duration, toggles and alternatives to holds). Why long holds shut players out, with examples of games that turn them into presses.
 - [Getting Started for Developers (Steam Input)](https://partner.steamgames.com/doc/features/steam_controller/getting_started_for_devs) (Valve, The parts about glyphs). How to show the button the player really has, including controllers released after your game.
 - [Interactions (Input System manual)](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.11/manual/Interactions.html) (Unity). The phases of a hold, which are what a filling ring has to follow.
+- [Motion Warping in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-warping-in-unreal-engine) (Epic Games, 2026). How to bend one door-opening animation so that it ends where this door is.
 - [Animator.MatchTarget](https://docs.unity3d.com/ScriptReference/Animator.MatchTarget.html) (Unity). Putting a hand on a given point during an animation, and the limits of doing it.

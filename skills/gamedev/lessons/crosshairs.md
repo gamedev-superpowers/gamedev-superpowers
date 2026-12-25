@@ -77,13 +77,13 @@ Do not pin a crosshair to the screen: each eye sees it at a different place than
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Understanding Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (W3C). The contrast formula, and the 3:1 floor for a graphic that carries information.
 - [(UX Design) Methodology of keeping cross-hair design on track](https://www.gamedeveloper.com/design/-ux-design-methodology-of-keeping-cross-hair-design-on-track) (Sisi Yuan). One pass over shapes per weapon, states, hit feedback, blocked muzzles and when a target cue misleads.
 - [VALORANT Patch Notes 3.03](https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-3-03) (Riot Games, Crosshair Settings). Which crosshair settings a competitive shooter added for its players.
 - [VALORANT Patch Notes 4.05](https://playvalorant.com/en-gb/news/game-updates/valorant-patch-notes-4-05/) (Riot Games). Crosshairs as something to export and import with a code.
 - [The State of Hit Registration](https://playvalorant.com/en-us/news/dev/the-state-of-hit-registration/) (Kevin Lee (Riot Games), 2020). What the screen may show before the server answers, and what has to wait.
 - [Quake III Arena source: cg_draw.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_draw.c) (id Software, 2005, CG_DrawCrosshair). A whole crosshair in one short function: off switch, shape choice, size and position.
 - [Calculate the size of the frustum at a distance](https://docs.unity3d.com/Manual/FrustumSizeAtDistance.html) (Unity Technologies). The field of view formula behind turning a spread angle into pixels.
+- [Understanding Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (W3C). The contrast formula, and the 3:1 floor for a graphic that carries information.
 - [Provide a choice of cursor / crosshair colours / designs](https://gameaccessibilityguidelines.com/provide-a-choice-of-cursor-crosshair-colours-designs/) (Game Accessibility Guidelines). Why one fixed design fails some players, whatever the color.
 - [The Last of Us Part II: Accessibility features detailed](https://blog.playstation.com/2020/06/09/the-last-of-us-part-ii-accessibility-features-detailed) (Naughty Dog, 2020, Persistent Center Dot). A center dot offered against motion sickness, with when it hides.
 - [VALORANT Patch Notes 1.07](https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-1-07/) (Riot Games, 2020, Hit Impact VFX Update). How one shooter split the instant spark, which is a guess, from the hit effect the server confirms.
