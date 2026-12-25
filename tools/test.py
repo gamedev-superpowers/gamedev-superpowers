@@ -2,12 +2,13 @@
 
 Usage:
   python tools/test.py           Both, under a minute
-  python tools/test.py plugin    The lesson search finds the right lesson, and the session hook stays quiet outside games
+  python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, and the hook stays quiet outside games
   python tools/test.py demos     Every demo runs, with and without its art loaded, at every setting
 
-"demos" needs Playwright, and Edge on Windows or Playwright's Chromium elsewhere.
+"plugin" needs pillow and numpy. "demos" needs Playwright, and Edge on Windows or Playwright's Chromium elsewhere.
 """
 import asyncio
+import importlib.util
 import json
 import os
 import subprocess
@@ -34,17 +35,103 @@ QUESTIONS = {
     "the ragdoll drops straight down when the enemy dies": {"ragdolls"},
     "add water to the lake": {"water-shading", "ocean-waves"},
     "o pulo ta ruim na borda da plataforma": {"coyote-time", "jump-arcs-from-height-and-time"},
+    "nobody finishes the tutorial": {"onboarding-tutorials", "teaching-through-level-design"},
+    "add a day night cycle": {"atmospheric-scattering"},
+    "NPCs walk through each other": {"rvo-crowd-avoidance", "steering-behaviors"},
+    "loading screen takes too long": {"async-asset-loading"},
+    "the sword swing feels weak": {"hit-stop", "attack-phases-and-cancel-windows", "juice-and-feedback-layers", "physical-hit-reactions"},
+    "a câmera treme quando o personagem anda": {"camera-system", "camera-mistakes", "physics-interpolation", "camera-deadzone", "fixed-timestep", "camera-look-ahead"},
+    "o jogo trava quando muitos inimigos aparecem": {"object-pooling", "garbage-collection-hitches"},
+    "enemy hard to see": {"silhouette-readability", "value-grouping"},
+    "the menu looks ugly": {"grids-and-alignment", "spacing-systems", "interface-color", "type-hierarchy"},
+    "lighting looks boring": {"light-direction", "key-to-fill-ratio", "lighting-for-readability-and-mood"},
+    "characters blend into the background": {"silhouette-readability", "value-grouping"},
+    "make the level prettier": {"composition-and-focal-point", "guiding-with-shape-and-light", "lighting-for-readability-and-mood", "modular-kits", "art-direction", "visual-hierarchy"},
+    "players don't notice the door they should go through": {"guiding-with-shape-and-light", "leading-lines", "color-value-hierarchy", "composition-and-focal-point", "visual-hierarchy", "level-flow", "teaching-through-level-design", "affordances-signifiers-and-mental-models"},
+    "the car flips over in corners": {"car-weight-transfer", "car-suspension", "tire-grip"},
+    "my game takes forever to open the next level": {"async-asset-loading", "chunk-streaming"},
+    "everything looks like plastic": {"pbr-maps", "surface-finish", "microfacet-brdf", "reading-materials", "weathering-masks"},
+    "trees pop in as I walk": {"level-of-detail", "vegetation-impostors", "procedural-scattering", "chunk-streaming"},
+    "the boss is impossible to beat": {"flow-and-difficulty", "dynamic-difficulty-adjustment", "telegraphing", "encounter-design"},
+    "my npcs just stand there": {"sense-think-act", "state-machine", "behavior-trees", "utility-ai", "perception-and-stealth"},
+    "old saves don't load after I patched the game": {"save-migrations"},
+    "shadows have jagged edges": {"shadow-resolution", "soft-shadows", "shadow-maps"},
+    "the sound of many explosions crackles": {"voice-limiting"},
+    "I want random dungeons that are never broken": {"dungeon-generation", "room-templates", "constraint-level-gen", "wave-function-collapse", "mission-space-grammars"},
+    "the text is too small on the steam deck": {"readable-text", "store-review-and-compatibility"},
+    "players can't rebind the keys": {"remappable-controls", "input-actions"},
+    "my cloth goes through the character's legs": {"cloth-simulation", "position-based-dynamics"},
+    "the tower of boxes keeps shaking and falls": {"stacking-stability", "constraint-solvers"},
+    "how do I make fog that light shines through": {"volumetric-fog"},
+    "weapon upgrades make the game too easy": {"progression-curves", "damage-formulas", "feedback-loops", "flow-and-difficulty", "balancing-with-simulation", "stat-modifiers"},
+    "nobody watches my trailer to the end": {"game-trailers", "first-three-seconds"},
+    "fps drops when I look at the whole city": {"draw-calls", "occlusion-culling", "level-of-detail", "frustum-culling", "gpu-driven-rendering", "cpu-vs-gpu-bound"},
+    "the phone gets hot and slow": {"tile-based-gpus", "memory-bandwidth", "overdraw", "render-scale", "frame-pacing"},
+    "my player sticks to walls when sliding along them": {"kinematic-controller", "friction-restitution"},
+    "conversations with choices": {"branching-structures", "dialogue-scripting", "storylets"},
+    "inimigos atravessam a parede": {"tunneling", "kinematic-controller", "navmesh-generation", "pathfinding", "steering-behaviors"},
+    "a agua parece falsa": {"water-shading", "ocean-waves", "flow-maps"},
+    "os tiros nao tem impacto": {"juice-and-feedback-layers", "hit-stop", "physical-hit-reactions", "screen-shake", "attack-phases-and-cancel-windows"},
+    "o jogo demora muito para carregar": {"async-asset-loading"},
+    "my colors clash": {"color-schemes", "color-proportion", "color-harmony-and-saturation-budgets", "palette-building"},
+    "the hero's face looks dead": {"facial-animation", "facial-expression", "eye-shading"},
+    "two players see different things on screen": {"deterministic-lockstep", "simulation-determinism", "authority-models", "network-interpolation", "client-prediction", "rpc-replication", "state-sync-priority"},
+    "guards see me through walls": {"perception-and-stealth", "raycasting"},
 }
 
 
-def plugin():
-    failures = []
+# Subjects without a lesson. The search has to say so.
+WITHOUT = ["make a fishing minigame", "inventory with drag and drop", "karaoke pitch detection", "farm crops that grow every day"]
+
+# The picture scripts, on a gray frame with a white square and on the same frame without it.
+PICTURES = {
+    "look.py with.png": "vivid",
+    "crop.py with.png 10 10 20 20": "wrote",
+    "subject.py with.png without.png": "covers 6.2%",
+    "textbox.py with.png 20 20 60 60": "contrast 5.0:1",
+    "diff.py with.png without.png": "1600 of 25600 pixels changed",
+    "flicker.py .": "pixels that ever changed: 1600",
+    "overdraw.py with.png without.png": "mean 120.9",
+    "banding.py with.png": "0 steps",
+}
+
+
+def search_answers():
+    script = ROOT / "skills/gamedev/scripts/find.py"
+    spec = importlib.util.spec_from_file_location("find", script)
+    find = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(find)
+    index = find.Index(json.loads(find.INDEX_PATH.read_text(encoding="utf-8")))
     for question, right in QUESTIONS.items():
-        done = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "skills/gamedev/scripts/find.py"), "--json", question],
-                              capture_output=True, text=True, encoding="utf-8")
-        found = [hit["slug"] for hit in json.loads(done.stdout)][:3] if done.returncode == 0 else done.stderr.strip().splitlines()[-1:]
+        found = [entry["slug"] for _, _, entry in index.search(question, 3)]
         if not right & set(found):
-            failures.append(f"search: “{question}” gives {', '.join(found)}")
+            yield f"search: “{question}” gives {', '.join(found)}"
+    for question in WITHOUT:
+        if find.covered(index.search(question)):
+            yield f"search: “{question}” has no lesson, and the search does not say so"
+    # Once the way an agent runs it, with accents in the question and in the answer.
+    done = subprocess.run([sys.executable, str(script), "a câmera treme"], capture_output=True, text=True, encoding="utf-8")
+    if "lessons/" not in done.stdout:
+        yield f"search: the command fails: {done.stderr.strip()[-200:]}"
+
+
+def picture_answers():
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as folder:
+        frame = Image.new("RGB", (160, 160), (112, 112, 112))
+        frame.save(Path(folder) / "without.png")
+        frame.paste((255, 255, 255), (30, 30, 70, 70))
+        frame.save(Path(folder) / "with.png")
+        runs = {command: subprocess.Popen([sys.executable, ROOT / "skills/game-verify/scripts" / command.split()[0], *command.split()[1:], "--out", "out"],
+                                          cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for command in PICTURES}
+        for command, run in runs.items():
+            said = run.communicate(timeout=60)[0]
+            if run.returncode or PICTURES[command] not in said:
+                yield f"pictures: {command} says {said.strip()[-200:]}"
+
+
+def plugin():
+    failures = [*search_answers(), *picture_answers()]
     git = Path(subprocess.run(["git", "--exec-path"], capture_output=True, text=True).stdout.strip())
     shell = next((str(folder / "bin/sh.exe") for folder in git.parents if (folder / "bin/sh.exe").exists()), "sh")
     for name, talks in (("project.godot", True), ("notes.txt", False)):
@@ -54,7 +141,7 @@ def plugin():
                                   env={**os.environ, "CLAUDE_PROJECT_DIR": folder}).stdout
         if bool(said.strip()) != talks:
             failures.append(f"hook: {'says nothing' if talks else 'speaks'} in a folder with {name}")
-    return failures, f"{len(QUESTIONS)} questions and the hook"
+    return failures, f"{len(QUESTIONS) + len(WITHOUT)} questions, {len(PICTURES)} picture scripts and the hook"
 
 
 async def browser(playwright):

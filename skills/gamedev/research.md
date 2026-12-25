@@ -48,7 +48,7 @@ Players and designers describe a sensation. Sources are indexed by technique. Th
 - "Units clump in doorways" is local avoidance and flow fields, not pathfinding.
 - "Other players teleport on a bad connection" is snapshot interpolation, client prediction and lag compensation.
 
-Write two or three candidate names before searching. Ask what a paper or a conference talk on this would be titled, and what the engine calls it in its documentation. `python scripts/find.py "<the complaint>"` and [translator.md](translator.md) do this translation for common complaints. Start with a short, broad query, read what the field calls the problem, then narrow. A long specific query on the first try returns little.
+Write two or three candidate names before searching. Ask what a paper or a conference talk on this would be titled, and what the engine calls it in its documentation. `python scripts/find.py "<the complaint in English>"` (or `python3`) and [translator.md](translator.md) do this translation for common complaints. Start with a short, broad query, read what the field calls the problem, then narrow. A long specific query on the first try returns little.
 
 ## 2. Check in this order
 
