@@ -736,5 +736,129 @@
    "cost": "In Age of Empires playtests, about 250 ms from command to execution went unnoticed and 250 to 500 ms was very playable (multiplayer lockstep, 1990s hardware).",
    "source": "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond"
   }
+ },
+ "inventories": {
+  "prompt": "Keep inventory state in plain data, apart from any widget. ItemDef: stable string id, maxStack, category tags, and size only if the game is spatial. Stack: item id, count, instance data (wear, enchantments, custom name). Container: id, fixed list of slots (or a width and height), and an accepts rule. Put every change behind one operation, move(from, to, count), which validates first, applies both ends atomically and returns the amount moved; build pick-up, merge, split, swap, equip, loot, buy and drop on it, and return leftovers to the caller. Model the held or dragged item as a real slot owned by the player, so closing the screen, dying, saving or disconnecting has a defined result. The screen only reads containers and sends requests. Give each action a controller path: pick up and place with confirm, split a stack with a second button, one quick-transfer button with exactly one destination per screen, item details on focus and not only on hover. Keep the focused slot stable after a move. Define what happens when the inventory is full before writing pickup code.",
+  "symptoms": [
+   "items duplicate or vanish when dragging and dropping",
+   "closing the inventory while holding an item loses it",
+   "stacks merge and lose durability or enchantments",
+   "inventory works with a mouse but not with a gamepad",
+   "players spend too long sorting and throwing things away",
+   "picking up an item with a full bag destroys it"
+  ],
+  "engines": {
+   "unity": "Item definitions as ScriptableObjects, stacks and containers as plain serializable C# classes. In uGUI a slot implements IBeginDragHandler, IDragHandler, IEndDragHandler and IDropHandler and calls move; ISubmitHandler on the same slot gives the controller the pick-up and place path.",
+   "unreal": "Item definitions as Data Assets, container state in a component or subsystem. In UMG, DetectDragIfPressed leads to OnDragDetected, which creates a DragDropOperation carrying the source container and slot index; OnDrop calls move. The controller path calls move directly from the focused slot widget.",
+   "godot": "Item definitions as Resources. A slot Control overrides _get_drag_data (return source container and index, call set_drag_preview), _can_drop_data and _drop_data (call move). Handle ui_accept on the focused slot for the controller path."
+  },
+  "vr": "Do not port a flat grid with drag and drop as it is. Let the hand grab and release items into sockets or a belt, or open a panel at a comfortable distance that a ray can point at, with large slots. Either way the drop calls the same move operation, and a tracking loss while holding must leave the item somewhere defined.",
+  "avoid": "Do not build shapes, rotation, weight and sorting for a game where the player holds a few fixed tools. Do not add a slot limit only because other games have one; name the choice it forces. Do not let the UI own item data.",
+  "verify": "Run a few thousand random move, split and close-screen actions in a test and assert that the total count of each item id never changes except through pickup, drop, use and craft. Assert no slot exceeds maxStack and that moving into a full container returns the leftover. Save and load with an item held. Unplug the mouse and do every inventory action with a gamepad.",
+  "levers": [
+   "slot count: how often the player has to give something up",
+   "overflow with a penalty instead of a hard limit: moves the decision to a calmer moment",
+   "stack size: how many slots common materials take",
+   "item shapes: turns storage into a packing puzzle",
+   "separate lists for quest items, materials and equipment: less sorting, fewer trade-offs",
+   "quick transfer, take all and sort: fewer presses per item",
+   "drop rate of loot: how often the screen has to be opened at all"
+  ],
+  "terms": [
+   "inventory system",
+   "item stack",
+   "stack size",
+   "drag and drop UI",
+   "grid inventory",
+   "tetris inventory",
+   "backpack",
+   "encumbrance",
+   "hotbar",
+   "loot management",
+   "item database"
+  ]
+ },
+ "controller-menus": {
+  "prompt": "Treat every screen as a layer on a stack; only the top layer receives UI input, and gameplay actions are disabled while any menu layer that pauses or blocks is up. Each screen declares its first focus target and its back behavior. Save the focused element when a screen is covered and restore it on return; if it is gone or disabled, focus the nearest sibling. Never leave a controller user with nothing focused. Use the engine's navigation, then override neighbors wherever the automatic choice is wrong: wrap linear lists, keep focus inside modal dialogs, auto-scroll to the focused row, and repeat a held direction after a delay (tune by feel). Make the focus mark readable without relying on color alone. Keep UI actions separate from gameplay actions. Track the last-used device from button and key presses, stick movement past a dead zone and mouse movement past a small threshold, hold the choice briefly so it cannot flip every frame, and use it to swap button glyphs, show or hide the focus mark and show or hide the cursor without moving focus. Put hover-only information on focus too. Pause or notify when the controller disconnects.",
+  "symptoms": [
+   "gamepad cannot select anything in the menu",
+   "focus disappears after closing a popup or buying an item",
+   "pressing down jumps to an unexpected button",
+   "button prompts flicker between keyboard and controller",
+   "pressing back closes the entire menu or does nothing",
+   "menu input also moves the character behind the menu"
+  ],
+  "engines": {
+   "unity": "uGUI: EventSystem.current.SetSelectedGameObject for first and restored focus; each Selectable's Navigation (Automatic or Explicit, with the Visualize button to check links). UI Toolkit: focusable, tabIndex and Focus(). Input System: PlayerInput.onControlsChanged and currentControlScheme to swap glyphs.",
+   "unreal": "Enable the CommonUI plugin: activatable widgets on layers, NativeGetDesiredFocusTarget for first focus, the back action via NativeOnHandleBackAction, and UCommonInputSubsystem (GetCurrentInputType, OnInputMethodChanged) for device changes, with controller data assets for glyphs.",
+   "godot": "Control.grab_focus (deferred in _ready), focus_neighbor_* and focus_mode on each Control, ui_up, ui_down, ui_accept and ui_cancel for UI only, Viewport.gui_get_focus_owner and gui_focus_changed to save and restore focus, and the class of the incoming InputEvent to detect the device."
+  },
+  "vr": "A ray pointer usually replaces focus navigation in VR, but keep the stack and back rules. If thumbstick navigation is offered too, show which element it will act on, and do not let the ray and the stick fight over the highlight: the last one used wins.",
+  "avoid": "Do not write a custom navigation system before trying the engine's. Do not emulate a mouse with the stick on a screen that is a simple list. Do not reuse gameplay actions for menu navigation. Skip wrapping on two-dimensional grids if jumping across the screen would disorient.",
+  "verify": "Play every menu from boot to quit with only a gamepad, then only a keyboard. After each open, close, buy, delete and tab change, log the focused element and assert it is visible and enabled. Press back from the deepest screen and count one layer per press. Touch the mouse while holding the pad and check that prompts change once and do not flicker. Change the UI scale and resolution and repeat. Unplug the controller on each screen.",
+  "levers": [
+   "layout: rows and columns make directions predictable",
+   "explicit neighbors: fix the guesses the engine gets wrong",
+   "wrap or stop at the ends: speed in long lists against a sense of position",
+   "tabs on shoulder buttons: fewer presses between sections",
+   "hold-to-repeat delay and rate: how long a long list takes",
+   "cursor instead of focus: free layouts, slower and fussier targeting",
+   "device-switch threshold: how easily the prompts flip",
+   "number of layers: how far back is"
+  ],
+  "terms": [
+   "controller support",
+   "gamepad UI navigation",
+   "focus management",
+   "focus neighbors",
+   "UI stack",
+   "back button",
+   "button prompts",
+   "glyph swapping",
+   "input device detection",
+   "Steam Deck verified",
+   "menu navigation"
+  ]
+ },
+ "quests-and-objectives": {
+  "prompt": "Model each quest as data plus a small saved state: stable quest id, a forward-only state (unknown, mentioned, accepted, achieved, completed), a botched or failed flag, and the set of completed objective ids. Objectives test the world (has item, is dead, area visited) as well as listening for events, and are re-evaluated on accept and on load, so work done early counts. Express order as prerequisites, not as a step index, unless the story truly demands a line. All changes go through one quest manager callable from dialogue, triggers, combat and scripts; log every transition with its cause. The log, the tracked objective and the map marker read from this state and are never stored apart. For each quest NPC and item, decide what happens if it dies, is sold, destroyed, stolen or unreachable: protect it, provide another route, or botch the quest and say so. Keep ids stable across patches and add a migration when a quest changes shape. Add a debug view that lists quest states and can set them.",
+  "symptoms": [
+   "picking up the quest item early soft-locks the quest",
+   "quest will not advance after loading a save",
+   "killing an NPC breaks the main quest",
+   "patch broke quests in existing saves",
+   "quest marker points to the wrong place",
+   "quest log says one thing and the world another"
+  ],
+  "engines": {
+   "unity": "Quest definitions as ScriptableObjects with string ids; runtime state as plain serializable classes in a manager that raises C# events; save only the state.",
+   "unreal": "Quest definitions as Data Assets, a quest subsystem (UGameInstanceSubsystem) holding the state and broadcasting delegates, the state copied into a USaveGame object. Gameplay Tags can name facts that conditions check.",
+   "godot": "Quest definitions as Resources, an autoload quest manager that emits signals, state saved as a Dictionary keyed by quest id."
+  },
+  "vr": "Do not pin a quest log to the face. Put it in a journal or on the wrist, and repeat a new objective aloud or in the world, because small corner text is easy to miss.",
+  "avoid": "Do not build a general quest graph editor for a game with a few linear goals. Do not write each quest as its own script with private flags that nothing else can query. Do not revive or teleport characters silently to repair a quest if the story treats death as real.",
+  "verify": "For each quest, run scripted tests that do the objectives in every order, obtain the item before accepting, kill each involved character at each state, and save and load between every step. Assert each run ends completed or visibly botched, never waiting. Load saves from the last released build after changing a quest.",
+  "levers": [
+   "linear steps or a graph of prerequisites: how much freedom, how many paths to test",
+   "protected characters and items against consequences the player can cause",
+   "failure told to the player or kept silent",
+   "one tracked quest or several markers at once",
+   "exact marker, search area or directions in dialogue",
+   "autosave before points that can botch a quest",
+   "number of verbs objectives can use: faster authoring against variety"
+  ],
+  "terms": [
+   "quest system",
+   "quest state",
+   "objectives",
+   "quest log",
+   "journal",
+   "mission system",
+   "soft lock",
+   "sequence breaking",
+   "quest tracking",
+   "essential NPC",
+   "quest marker"
+  ]
  }
 }
