@@ -7,6 +7,8 @@ Usage (from the skill folder):
   python scripts/find.py "pixel art shimmers" --engine godot --top 5
   python scripts/find.py "o pulo ta ruim" --json
 
+On macOS and Linux the command is usually python3. English finds the most.
+
 Each result names the lesson file, when not to use the technique, its levers and the signs of a
 first-try version. Several lessons usually apply to one complaint.
 """
@@ -15,182 +17,231 @@ import json
 import math
 import re
 import sys
+import unicodedata
+from collections import Counter
 from pathlib import Path
 
 INDEX_PATH = Path(__file__).resolve().parent.parent / "data" / "index.json"
 
-STOPWORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "but", "by", "can", "do", "does", "for",
-    "from", "get", "has", "have", "how", "i", "if", "in", "into", "is", "it", "its", "like",
-    "make", "me", "my", "no", "not", "of", "on", "or", "our", "out", "right", "so", "some",
-    "that", "the", "their", "them", "there", "these", "they", "this", "to", "too", "up", "us",
-    "very", "want", "was", "we", "what", "when", "where", "which", "why", "with", "you", "your",
-    "de", "do", "da", "em", "no", "na", "o", "os", "um", "uma", "que", "com", "por", "para", "ta", "esta",
-}
+STOPWORDS = set("""
+a about after again all also always am an and any are as at be because been but by can cannot could did do does doing
+done each even ever every everything for from get gets getting go goes going got had has have he her here him his how i
+if in into is it its just kind like lot make makes making many me more most much my need no not of on one only or our
+out over please really right she should so some still stuff than that the their them then there these they thing things
+this those through to too two up us use very want was way we what when where which while who why will with would you your
+don doesn didn isn aren won ll ve re im dont doesnt cant add game games feel feels look looks looking
+""".split())
 
-# Lightweight cross-language and gamedev query expansion (no external deps).
+# Everyday words, and Portuguese, for the words the lessons use. A word counts once, however many it stands for.
 SYNONYMS = {
-    "pulo": ["jump", "coyote", "arc", "gravity", "buffer"],
-    "pular": ["jump", "coyote", "arc"],
-    "salto": ["jump", "coyote", "arc"],
-    "saltar": ["jump", "coyote"],
-    "travando": ["lag", "stutter", "hitch", "fps", "frame"],
-    "lento": ["slow", "fps", "lag", "profiling", "budget"],
-    "parede": ["wall", "tunneling", "collision", "sweep"],
-    "paredes": ["wall", "tunneling", "collision"],
-    "bala": ["bullet", "projectile", "tunneling", "raycast"],
-    "tiro": ["bullet", "projectile", "hitscan", "lag"],
-    "borrado": ["blurry", "pixel", "filter", "mipmap"],
-    "tremendo": ["jitter", "vibrate", "shimmer", "timestep"],
-    "combate": ["combat", "hit", "stop", "knockback", "attack"],
-    "golpe": ["hit", "attack", "combat", "knockback"],
-    "agua": ["water", "ocean", "lake", "fresnel", "refraction"],
-    "sombra": ["shadow", "lighting", "acne", "bias"],
-    "som": ["audio", "sound", "voice", "clipping"],
-    "zumbi": ["zombie", "crowd", "instancing", "spatial"],
-    "zumbis": ["zombie", "crowd", "instancing", "spatial"],
-    "multiplayer": ["network", "netcode", "interpolation", "prediction", "rollback"],
-    "online": ["network", "netcode", "interpolation", "prediction", "lag"],
-    "desync": ["determinism", "rollback", "lockstep", "prediction", "fixed"],
-    "rollback": ["prediction", "reconciliation", "determinism", "lockstep"],
-    "furnace": ["multiscatter", "energy", "kulla", "conty", "ggx", "albedo"],
-    "kulla": ["multiscatter", "energy", "conty", "ggx"],
-    "metallic": ["metal", "fresnel", "ggx", "pbr", "roughness", "multiscatter"],
-    "tunnel": ["tunneling", "ccd", "sweep", "bullet", "wall"],
-    "tunnels": ["tunneling", "ccd", "sweep", "bullet"],
-    "skating": ["sliding", "foot", "ik", "animation", "walk"],
-    "stutter": ["jitter", "hitch", "gc", "shader", "interpolation", "timestep"],
-    "janky": ["jitter", "stutter", "interpolation", "timestep", "snapping"],
-    "freeze": ["hitch", "loading", "async", "shader", "streaming"],
-    "freezes": ["hitch", "loading", "async", "shader", "streaming"],
-    "fps": ["performance", "profiling", "budget", "draw", "instancing", "culling"],
-    "144hz": ["timestep", "delta", "frame", "rate", "fixed"],
-    "60hz": ["timestep", "delta", "frame", "rate", "fixed"],
-    "laptop": ["timestep", "delta", "frame", "rate", "fixed"],
-    "zombies": ["crowd", "instancing", "spatial", "steering", "skinned"],
-    "worker": ["multithreading", "thread", "job", "spatial", "profiling"],
-    "dsp": ["audio", "voice", "limiting", "clipping", "buffer"],
-    "flicker": ["fighting", "depth", "near", "plane", "shimmer"],
-    "shimmers": ["shimmer", "pixel", "scaling", "mipmap", "aliasing"],
-    "blurry": ["pixel", "scaling", "filter", "texel", "mipmap"],
-    "unfair": ["coyote", "buffer", "telegraphing", "hitbox", "iframes"],
-    "floaty": ["jump", "arc", "gravity", "acceleration", "feel"],
-    "slippery": ["friction", "acceleration", "feel"],
-    "flat": ["lighting", "srgb", "tone", "normal", "ibl", "value"],
-    "chunk": ["streaming", "open", "world", "async", "region"],
-    "chunks": ["streaming", "open", "world", "async", "region"],
-    "regions": ["streaming", "open", "world", "async", "chunk"],
+    word: meant.split()
+    for line in """
+    ugly amateur = amateur messy cheap flat
+    boring dull = flat monotonous repetitive
+    pretty prettier beautiful nicer = appealing composition mood
+    weak weightless = weight impact weightless
+    floaty = floaty gravity arc
+    slippery ice icy = slide friction acceleration
+    unfair = unfair telegraph forgiveness
+    laggy lag lags = lag latency stutter
+    janky = jitter stutter snap
+    stutter stutters choppy = stutter hitch jitter
+    freeze freezes hang hangs = freeze hitch stall
+    fps slow = slow performance budget
+    see seen visible notice spot = readable visible silhouette
+    walk walks walking run = walk move
+    npc npcs = npc agent crowd
+    zombie zombies = enemy crowd
+    boss = boss enemy
+    multiplayer online = multiplayer network
+    tunnel tunnels = tunneling
+    skating = slide foot
+    desync = desync determinism
+    laptop 144hz 60hz = refresh frame timestep
+    chunks regions = chunk streaming
+    quit quits finish finishes = finish quit
+    sky sun = sky atmosphere
+    night cycle = night sky
+    menu screen = menu interface
+    swing = swing attack
+    sword punch = sword melee
+    car cars = car vehicle
+    save saves = save
+    conversation conversations = dialogue
+    words text = text
+    phone = mobile phone
+    picture = image
+    shake shakes shaking = shake jitter
+    animacao = animation
+    agua = water
+    arma armas = weapon
+    arvore arvores = tree foliage
+    atravessa atravessam atravessar = through tunneling
+    bala balas tiro tiros = bullet projectile
+    borda = edge ledge
+    borrado borrada = blurry
+    cai caem cair = fall
+    camera = camera
+    carregar carrega carregamento = load
+    carro carros = car vehicle
+    cenario = background environment
+    chao = floor ground
+    chefe = boss enemy
+    colisao = collision
+    combate luta = combat
+    comeca comecar = start
+    controle controles = controls input
+    cor cores = color
+    correr = run move
+    dano = damage
+    demora demorando = long slow
+    forever = long slow
+    dificil = hard difficulty
+    escuro escura = dark
+    facil = easy difficulty
+    falsa falso = fake flat
+    feio feia = amateur messy flat
+    fase nivel fases = level
+    fogo = fire
+    fumaca = smoke
+    golpe golpes = hit attack
+    grama = grass
+    impacto = impact
+    inimigo inimigos = enemy
+    injusto injusta = unfair
+    jogador jogadores = player
+    lento lenta = slow performance
+    luz iluminacao = light
+    mapa = map world
+    memoria = memory
+    menor = small
+    morre morrer morte = death
+    musica = music
+    neve = snow
+    nuvem nuvens = cloud
+    parede paredes = wall
+    pe pes = foot
+    perdido perdidos = lost
+    personagem personagens = character
+    pisca piscando = flicker
+    plataforma = platform
+    pulo pular pula salto saltar = jump
+    rapido = fast
+    rede = network
+    salvar = save
+    sombra sombras = shadow
+    som sons audio = sound audio
+    tela = screen
+    trava travando travar trava = freeze hitch stutter
+    treme tremendo tremer = jitter shake
+    vento = wind
+    zumbi zumbis = enemy crowd
+    """.strip().splitlines()
+    for words, meant in [line.split(" = ")]
+    for word in words.split()
 }
+PORTUGUESE = set("de do da dos das em na no nos nas os um uma que com por para ta esta estao quando muito muitos muita meu minha nao tem ele ela mais aparece aparecem anda jogo ruim".split())
+
+# How much a word counts, by where it stands in a lesson.
+FIELDS = {"name": 4.0, "terms": 3.0, "asks": 3.0, "body": 0.8}
 
 
-def stem(tok):
-    if len(tok) > 5 and tok.endswith("ing"):
-        return tok[:-3]
-    if len(tok) > 4 and tok.endswith("ies"):
-        return tok[:-3] + "y"
-    if len(tok) > 4 and tok.endswith("ed"):
-        return tok[:-2]
-    if len(tok) > 4 and tok.endswith("es"):
-        return tok[:-2]
-    if len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss"):
-        return tok[:-1]
-    return tok
+def stem(word):
+    for ending in ("ings", "ing", "edly", "ed", "ies", "es", "s", "ly"):
+        if word.endswith(ending) and len(word) - len(ending) >= 3 and not word.endswith("ss"):
+            word = word[: -len(ending)] + ("y" if ending == "ies" else "")
+            break
+    if len(word) > 3 and word[-1] == word[-2] and word[-1] not in "aeiosl":
+        word = word[:-1]
+    return word[:-1] if len(word) > 3 and word.endswith("e") else word
+
+
+def words_of(text):
+    plain = unicodedata.normalize("NFKD", text.lower().replace("\u2019", "'"))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", re.sub(r"'(s|t|re|ve|ll|m|d)\b", "", plain))
 
 
 def tokenize(text):
-    raw = re.findall(r"[a-z0-9]+", text.lower())
-    out = []
-    for tok in raw:
-        if tok in STOPWORDS or len(tok) < 2:
-            continue
-        out.append(tok)
-        st = stem(tok)
-        if st != tok:
-            out.append(st)
-    return out
+    return [stem(word) for word in words_of(text) if word not in STOPWORDS and len(word) > 1]
 
 
-def expand_query(query):
-    base = tokenize(query)
-    expanded = []
-    seen = set()
-    for tok in base:
-        if tok not in seen:
-            expanded.append((tok, 1.0))
-            seen.add(tok)
-        for syn in SYNONYMS.get(tok, ()):
-            for s in tokenize(syn):
-                if s not in seen:
-                    expanded.append((s, 0.65))
-                    seen.add(s)
-    return expanded
+def concepts(query):
+    """The words of a query that say something, each with the other words it may stand for."""
+    found = {}
+    for word in words_of(query):
+        if word in SYNONYMS or not (word in STOPWORDS or word in PORTUGUESE or len(word) < 2):
+            forms = {stem(word): 1.0}
+            for other in SYNONYMS.get(word, ()):
+                forms.setdefault(stem(other), 0.8)
+            found.setdefault(stem(word), forms)
+    return list(found.values())
+
+
+class Index:
+    def __init__(self, entries, engine=None):
+        self.entries = entries
+        self.lessons = []
+        for e in entries:
+            lines = e.get("symptoms", []) + e.get("asks", [])
+            body = [e.get("tagline", ""), e.get("avoid", ""), *e.get("levers", []), *e.get("tells", []), e.get("engines", {}).get(engine, "")]
+            body += [f"{r['title']} {r.get('why', '')}" for r in e.get("refs", [])]
+            fields = {
+                "name": tokenize(e["slug"].replace("-", " ") + " " + e["name"]),
+                "terms": tokenize(" ".join(e.get("terms", []))),
+                "asks": tokenize(" ".join(lines)),
+                "body": tokenize(" ".join(body)),
+            }
+            self.lessons.append(({name: Counter(tokens) for name, tokens in fields.items()}, [set(tokenize(line)) for line in lines]))
+        self.sizes = {name: sum(f[name].total() for f, _ in self.lessons) / len(entries) or 1 for name in FIELDS}
+        self.told = Counter(t for f, _ in self.lessons for t in set(f["name"]) | set(f["terms"]) | set(f["asks"]))
+        self.seen = Counter(t for f, _ in self.lessons for t in set().union(*f.values()))
+
+    def weight(self, token):
+        """How telling a word is. A word that no lesson is about says little, however rare it is."""
+        if not self.told[token]:
+            return 1.2 if self.seen[token] else 3.0
+        return min(math.log(len(self.entries) / self.told[token]), 4.5)
+
+    def search(self, query, top=5):
+        wanted = [(forms, max(self.weight(t) * (w if self.told[t] else 0.3) for t, w in forms.items())) for forms in concepts(query)]
+        total = sum(weight for _, weight in wanted)
+        plain = " ".join(words_of(query))
+        results = []
+        for entry, (fields, lines) in zip(self.entries, self.lessons):
+            score = matched = 0.0
+            held = []
+            for forms, weight in wanted:
+                best = 0.0
+                for token, share in forms.items():
+                    count = sum(boost * fields[name][token] / (0.4 + 0.6 * fields[name].total() / self.sizes[name])
+                                for name, boost in FIELDS.items() if fields[name][token])
+                    best = max(best, share * count / (count + 2.0))
+                if best:
+                    score += weight * best
+                    matched += weight * min(1.0, best * 1.6)
+                    held.append((forms, weight))
+            if not score:
+                continue
+            # The whole complaint in one line of a lesson is worth more than its words spread over the page.
+            line = max((sum(w for forms, w in held if forms.keys() & tokens) / (total + 0.25 * len(tokens)) for tokens in lines), default=0)
+            score = score * (0.35 + 0.65 * matched / total) + 0.8 * total * line ** 2
+            if f" {' '.join(words_of(entry['name']))} " in f" {plain} ":
+                score += total
+            if score >= 0.1 * total:  # less than that is one common word
+                results.append((score, score / total, entry))
+        results.sort(key=lambda r: (-r[0], r[2]["slug"]))
+        return results[:top]
 
 
 def search(query, entries, top=5, engine=None):
-    q_terms = expand_query(query)
-    if not q_terms:
-        return []
-    q_lower = query.lower().strip()
+    """The closest lessons as (score, share of the question answered, lesson), best first."""
+    return Index(entries, engine).search(query, top)
 
-    # Precompute document frequencies across combined text.
-    N = len(entries)
-    doc_fields = []
-    df = {}
-    avg_len = 0.0
-    for entry in entries:
-        f_title = tokenize(entry["slug"].replace("-", " ") + " " + entry["name"])
-        f_terms = tokenize(" ".join(entry.get("terms", [])))
-        f_symp = tokenize(" ".join(entry.get("symptoms", [])))
-        f_body = tokenize(
-            entry.get("tagline", "")
-            + " "
-            + entry.get("avoid", "")
-            + " "
-            + " ".join(
-                r.get("title", "") + " " + r.get("why", "") + " " + " ".join(r.get("facts", []))
-                for r in entry.get("refs", [])
-            )
-            + " "
-            + " ".join(entry.get("levers", []) + entry.get("tells", []))
-            + (" " + entry.get("engines", {}).get(engine, "") if engine else "")
-        )
-        all_tokens = set(f_title + f_terms + f_symp + f_body)
-        for t in all_tokens:
-            df[t] = df.get(t, 0) + 1
-        total_len = len(f_title) + len(f_terms) + len(f_symp) + len(f_body) + 1
-        avg_len += total_len
-        doc_fields.append((f_title, f_terms, f_symp, f_body, total_len))
-    avg_len /= max(N, 1)
 
-    scored = []
-    for entry, (f_title, f_terms, f_symp, f_body, dlen) in zip(entries, doc_fields):
-        score = 0.0
-        matched = set()
-        for tok, weight in q_terms:
-            idf = math.log((N - df.get(tok, 0) + 0.5) / (df.get(tok, 0) + 0.5) + 1.0)
-            tf = (
-                4.2 * f_title.count(tok)
-                + 3.5 * f_terms.count(tok)
-                + 3.0 * f_symp.count(tok)
-                + 1.0 * f_body.count(tok)
-            )
-            if tf > 0:
-                matched.add(tok)
-                denom = tf + 1.5 * (0.25 + 0.75 * (dlen / avg_len))
-                score += weight * idf * (tf * 2.5) / denom
-
-        # Exact slug / phrase bonuses
-        if entry["slug"] in q_lower or entry["name"].lower() in q_lower:
-            score += 12.0
-        for sym in entry.get("symptoms", []):
-            if q_lower and (q_lower in sym.lower() or sym.lower() in q_lower):
-                score += 6.0
-                break
-        if score > 0:
-            scored.append((score, len(matched), entry))
-
-    scored.sort(key=lambda item: (-item[0], -item[1], item[2]["slug"]))
-    return scored[:top]
+def covered(results):
+    """Whether the best result is likely to be about the subject, and not only near it."""
+    return bool(results) and results[0][1] >= 0.5
 
 
 def main():
@@ -206,6 +257,7 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     entries = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
     results = search(args.query, entries, top=args.top, engine=args.engine)
+    found = covered(results)
 
     if args.json:
         payload = [
@@ -215,6 +267,7 @@ def main():
                 "skill": e["skill"],
                 "path": e["path"],
                 "score": round(score, 3),
+                "subject_covered": found,
                 "symptoms": e.get("symptoms", [])[:3],
                 "avoid": e.get("avoid", ""),
                 **({"levers": e["levers"]} if e.get("levers") else {}),
@@ -228,11 +281,15 @@ def main():
         return
 
     if not results:
-        print("No lesson matches. Name the problem in the field's words and try again, or follow research.md.")
+        print("No lesson matches. Search again in English, in the field's words. If that finds nothing, research the subject itself (research.md).")
         return
 
-    print("Closest lessons. Is one of these names the thing you are building or fixing? If not, there is no lesson on it: "
-          "use these for parts of the job, and research the subject itself first (research.md).")
+    if found:
+        print("Closest lessons. Is one of these names the thing you are building or fixing? If not, there is no lesson on it: "
+              "use these for parts of the job, and research the subject itself first (research.md).")
+    else:
+        print("PROBABLY NO LESSON ON THIS. Try once more in English, in the field's words. If the names below are still about other things, "
+              "open a source on how a shipped game built it before you write code (research.md). They may help with parts of the job.")
     for rank, (score, _, e) in enumerate(results, 1):
         print(f"{rank}. {e['name']}: {e['path']} [score {score:.2f}]")
         if e.get("symptoms"):

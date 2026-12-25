@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "tools/demo-test.html").as_uri()
 OUT = ROOT / "web/public/posters"
 # Demos with nothing to see at the usual moment, and the second when there is.
-MOMENTS = {"first-read": 0.7, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9}
+MOMENTS = {"first-read": 0.7, "deformable-snow": 1.2, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9}
 # The first demo in web/src/scripts/arcade-cartridges.ts, set up and cropped as it is there.
 ARCADE = {"slug": "weather-effects", "state": {"held": True, "goal": 0.03}, "frame": [70, 34, 499, 366]}
 DRAW = """async ([slug, seconds, width, often, arcade]) => {

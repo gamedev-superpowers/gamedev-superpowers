@@ -304,20 +304,23 @@
     params: [{ k: 'useR', label: 'Roughness map', type: 'bool', v: true }, { k: 'useM', label: 'Metallic map', type: 'bool', v: true }, { k: 'rough', label: 'Roughness (when the map is off)', min: 0, max: 1, step: 0.05, v: 0.5 },
       { k: 'metal', label: 'Metallic (when the map is off)', min: 0, max: 1, step: 0.05, v: 0 }, { k: 'env', label: 'Environment lighting', type: 'bool', v: true }],
     init: () => ({ t: 0 }), update(S, dt, P, I) { S.t += dt; GL.orbitInput(S, I, [0, 0, 420, 320]); },
-    scene() {
-      if (this._g) return this._g; const w = 512, h = 256, chip = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = U.vnoise(x / 22, y / 22, 5) * 0.65 + U.vnoise(x / 6, y / 6, 6) * 0.35; chip[y * w + x] = n > 0.66 || (Math.abs(((x * 0.6 + y) % 90) - 45) < 0.8 && U.vnoise(x / 40, y / 40, 7) > 0.5) ? 1 : 0; }
+    scene: Demo.art.inParts(function* () {
+      const w = 512, h = 256, chip = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++, yield) for (let x = 0; x < w; x++) { const n = U.vnoise(x / 22, y / 22, 5) * 0.65 + U.vnoise(x / 6, y / 6, 6) * 0.35; chip[y * w + x] = n > 0.66 || (Math.abs(((x * 0.6 + y) % 90) - 45) < 0.8 && U.vnoise(x / 40, y / 40, 7) > 0.5) ? 1 : 0; }
       const paint = (fn, srgb) => GL.canvasTex(w, h, (c) => { const img = c.createImageData(w, h); for (let k = 0; k < w * h; k++) { const v = fn(chip[k], k); img.data.set([v[0], v[1], v[2], 255], k * 4); } c.putImageData(img, 0, 0); }, { srgb });
       const nz = (k) => U.hash(k % w, Math.floor(k / w), 2) * 20;
-      const maps = { albedo: paint((m, k) => (m ? [200, 200, 206] : [168 + nz(k), 64, 40]), true), rough: paint((m, k) => { const v = m ? 40 + nz(k) : 150 + nz(k); return [v, v, v]; }, false), metal: paint((m) => (m ? [255, 255, 255] : [0, 0, 0]), false) };
-      const r = GL.get(), env = r ? GL.now(() => new T.PMREMGenerator(r).fromScene(new T.RoomEnvironment(), 0.04).texture) : null;
+      const maps = { albedo: paint((m, k) => (m ? [200, 200, 206] : [168 + nz(k), 64, 40]), true) }; yield;
+      maps.rough = paint((m, k) => { const v = m ? 40 + nz(k) : 150 + nz(k); return [v, v, v]; }, false); yield;
+      maps.metal = paint((m) => (m ? [255, 255, 255] : [0, 0, 0]), false); yield;
+      const r = GL.get(); let env = null;
+      if (r) { const oven = new T.PMREMGenerator(r), room = new T.RoomEnvironment(), bake = () => oven.fromScene(room, 0.04); yield GL.compiled(r, () => bake().dispose()); env = GL.now(bake).texture; }
       const scene = new T.Scene(); scene.background = new T.Color(C.bg); const sun = new T.DirectionalLight('#ffffff', 2.2); sun.position.set(3, 2.5, 3); scene.add(sun);
       const mat = new T.MeshStandardMaterial({ map: maps.albedo }), ball = new T.Mesh(new T.SphereGeometry(1, 96, 48), mat); scene.add(ball);
       const cam = new T.PerspectiveCamera(30, 1.4, 0.1, 50); cam.position.set(0, 0.4, 4.3); cam.lookAt(0, 0, 0);
-      return (this._g = { scene, mat, ball, maps, env, cam });
-    },
+      return { scene, mat, ball, maps, env, cam };
+    }),
     draw(ctx, S, P, W, H) {
-      U.clear(ctx, H); const g = this.scene(), m = g.mat, r = GL.get();
+      U.clear(ctx, H); const g = this.scene(); if (!g) return; const m = g.mat, r = GL.get();
       m.roughnessMap = P.useR ? g.maps.rough : null; m.metalnessMap = P.useM ? g.maps.metal : null; m.roughness = P.useR ? 1 : P.rough; m.metalness = P.useM ? 1 : P.metal;
       const key = `${P.useR}${P.useM}${P.env}`; if (this._key !== key) { m.needsUpdate = true; this._key = key; }
       g.scene.environment = P.env ? g.env : null; g.ball.rotation.y = S.t * 0.25;

@@ -133,6 +133,41 @@
         await new Promise((done) => setTimeout(done, pause));
       }
     }
+    // Resolves when the graphics card has got through all the work it was given. Any question before that, even whether a
+    // shader is ready, makes the page wait for all of it. This one does not.
+    async function quiet(gl) {
+      const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), start = performance.now();
+      gl.flush();
+      const passed = () => gl.isContextLost() || performance.now() - start > 20000 || gl.getSyncParameter(mark, gl.SYNC_STATUS) === gl.SIGNALED;
+      do await new Promise((next) => setTimeout(next, 8)); while (!passed());
+      gl.deleteSync(mark);
+    }
+    // Work that is too long for one go, written as a generator with a `yield` wherever it can pause. Call the result in
+    // draw(). For a first picture it returns null until the work is done, and the page stays free in between. At any other
+    // time it does all that is left at once. A promise that is yielded is waited for when there is time to wait.
+    function inParts(work) {
+      let steps, going, done = false, result;
+      const step = () => {
+        const next = steps.next();
+        if (next.done) { done = true; result = next.value; }
+        return next.value;
+      };
+      async function run() {
+        while (!done) {
+          const start = performance.now();
+          let wait;
+          while (!done && !wait?.then && performance.now() - start < 16) wait = step();
+          await (!done && wait?.then ? wait : new Promise((next) => setTimeout(next)));
+        }
+      }
+      return () => {
+        if (done) return result;
+        steps ||= work();
+        if (missing) later((going ||= run()));
+        else while (!done) step();
+        return done ? result : null;
+      };
+    }
     const everything = () => { [...SPRITES, ...Object.keys(scenes)].forEach(has); return settled(); };
 
     function shrink(c, name, x, y, w, h, dw, dh) {
@@ -500,7 +535,7 @@
       });
       blit(ctx, image, x, y - over, w, d + over);
     }
-    return { scenes, has, keep, wait, settled, first, later, until, patient: () => Boolean(missing), everything, enter, lamp, world: scene, scenery: picture, ground, hero: figure, prop: thing, sharpen: (n) => { detail = n; }, doll, blade: sword };
+    return { scenes, has, keep, wait, settled, first, later, until, quiet, inParts, patient: () => Boolean(missing), everything, enter, lamp, world: scene, scenery: picture, ground, hero: figure, prop: thing, sharpen: (n) => { detail = n; }, doll, blade: sword };
   })();
 
   function cached(key, width, height, paint) {

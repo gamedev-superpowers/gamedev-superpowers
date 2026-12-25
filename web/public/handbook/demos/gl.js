@@ -16,6 +16,8 @@
         const opts = { antialias: kind !== 'noaa', alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false };
         if (kind === 'log') opts.logarithmicDepthBuffer = true;
         const r = new T.WebGLRenderer(opts); r.setPixelRatio(1); r.outputColorSpace = T.SRGBColorSpace;
+        // The report of a broken shader costs up to 300 ms for each demo, so only the people who write demos get it.
+        r.debug.checkShaderErrors = !location.hostname.endsWith('gamedevsuperpowers.com');
         pool[kind] = r; compileFirst(r);
       } catch (e) { console.warn('[demos] WebGL unavailable', e); pool[kind] = null; }
     }
@@ -27,6 +29,27 @@
   // A picture that is drawn once and kept has to be right at once: draw it inside GL.now().
   let atOnce = false;
   function now(work) { const was = atOnce; atOnce = true; try { return work(); } finally { atOnce = was; } }
+  // Starts the compiler for every shader `work` draws with, without drawing. Resolves when they are ready, so that
+  // doing the work after that does not hold up the page.
+  function compiled(r, work) {
+    const programs = new Set(), render = r.render;
+    r.render = (scene, camera) => {
+      for (const m of r.compile(scene, camera)) for (const p of r.properties.get(m).programs?.values() ?? []) programs.add(p);
+    };
+    try { now(work); } finally { r.render = render; }
+    return ready(r, [...programs]);
+  }
+  // Waits for the compiler, and then asks for what a first draw would ask for, while the card has nothing else to do.
+  const warm = new WeakSet(); // the programs that have been through this
+  async function ready(r, programs) {
+    const start = performance.now(), gl = r.getContext();
+    await Demo.art.quiet(gl);
+    await Demo.art.until(() => performance.now() - start > 20000 || programs.every((p) => p.isReady()));
+    for (const p of programs) {
+      p.getUniforms(); p.getAttributes(); warm.add(p);
+      await Demo.art.quiet(gl);
+    }
+  }
   function compileFirst(r) {
     if (!r.extensions.has('KHR_parallel_shader_compile')) return;
     const render = r.render, rounds = {}; // material -> is it ready? One list for each kind of output, because each needs its own shaders
@@ -38,13 +61,11 @@
       scene.traverse(({ material }) => { if (material) [material].flat().forEach((m) => used.add(m)); });
       if ([...used].some((m) => !asked.has(m))) {
         const fresh = [...now(() => r.compile(scene, camera))].filter((m) => !asked.has(m));
-        const programs = fresh.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]);
-        const compiled = () => programs.every((program) => program.isReady());
+        const cold = fresh.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => !warm.has(p));
         const done = (is) => fresh.forEach((m) => asked.set(m, is));
-        done(compiled());
-        if (!compiled()) Demo.art.later((async () => {
-          const start = performance.now();
-          await Demo.art.until(() => performance.now() - start > 20000 || compiled());
+        done(!cold.length);
+        if (cold.length) Demo.art.later((async () => {
+          await ready(r, cold);
           done(true);
         })());
       }
@@ -190,5 +211,5 @@
     cam.position.set(target[0] + r * Math.cos(e) * Math.sin(th), target[1] + r * Math.sin(e), target[2] + r * Math.cos(e) * Math.cos(th));
     cam.lookAt(target[0], target[1], target[2]);
   }
-  window.Demo.GL = { T, get, now, isSoftwareRenderer, render, renderViews, renderVia, target, read, toScreen, canvasTex, orbitInput, orbitCam, ok: () => !!get() };
+  window.Demo.GL = { T, get, now, compiled, isSoftwareRenderer, render, renderViews, renderVia, target, read, toScreen, canvasTex, orbitInput, orbitCam, ok: () => !!get() };
 })();

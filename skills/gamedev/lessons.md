@@ -83,7 +83,7 @@ Grep this file for a word from the symptom, the technique or its other names. Do
 ## Game feel
 
 - [What is game feel?](lessons/what-is-game-feel.md) (game feel, virtual sensation, Swink, tight controls, floaty controls, responsive controls): the controls feel floaty, mushy or stiff but the numbers look fine; the game works but feels lifeless; playtesters say the character is hard to steer
-- [Juice and feedback layers](lessons/juice-and-feedback-layers.md) (juice, juiciness, game juice, feedback, screenshake, polish): hits feel weak even though the damage numbers are right; the game feels like a spreadsheet; the screen is so busy that players miss bullets
+- [Juice and feedback layers](lessons/juice-and-feedback-layers.md) (juice, juiciness, game juice, feedback, screenshake, polish): hits feel weak even though the damage numbers are right; shots and punches land but have no impact; the game feels like a spreadsheet; the screen is so busy that players miss bullets
 - [Coyote time](lessons/coyote-time.md) (coyote jump, ledge forgiveness, jump grace period, late jump, ledge grace, platformer jump forgiveness): players say 'I pressed jump!' at ledges; jumps at the end of platforms get eaten; jumping off the edge of a platform is unfair or unreliable
 - [Screen shake](lessons/screen-shake.md) (camera shake, trauma, trauma-based shake, Perlin noise shake, Cinemachine Impulse, UCameraShakeBase): shake feels jittery or cheap; many small hits make constant noise; shake is not frame-rate independent
 - [Acceleration and friction](lessons/acceleration-and-friction.md) (movement smoothing, ground friction, MoveTowards, braking deceleration, momentum, ice sliding): movement feels icy; movement feels robotic or too twitchy; turning around is sluggish
