@@ -1,0 +1,174 @@
+{
+ "title": "How Noita simulates every pixel and keeps the game playable",
+ "searchTitle": "How Noita simulates every pixel",
+ "steam": 881100,
+ "tldr": {
+  "problem": "A world where every pixel is a material can ==wreck its own levels==, and it costs a lot of processor time.",
+  "trick": "Simple rules per pixel, updated in ==small chunks that know what changed==, inside a game built around danger.",
+  "price": "The same emergence that makes surprises also ==breaks combat and buildings==.",
+  "steal": "==Show the player the state== that changes the rules, such as being wet or covered in oil."
+ },
+ "facts": [
+  [
+   "Team",
+   "Three developers",
+   "Petri Purho, Olli Harjola and Arvi Teikari.",
+   "lv"
+  ],
+  [
+   "Engine",
+   "Custom, called Falling Everything",
+   "Written in C++, with Box2D for the rigid bodies.",
+   "igf"
+  ],
+  [
+   "Chunk size",
+   "64 by 64 pixels",
+   "Each chunk keeps a dirty rectangle of what needs an update.",
+   "talk"
+  ],
+  [
+   "Levels",
+   "Herringbone Wang tiles",
+   "Sean Barrett's method, used for the main part of the world generation.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Short rules that run into each other",
+   "text": [
+    "Sand moves down if the space is empty, or else down to one side. Water does the same and can also move sideways. Gas is roughly the reverse. Purho calls the basic sand simulation ==about 95 percent of the tech==. [[talk]]",
+    "Materials react through equally short rules. Something on fire looks in a random direction and tries to ignite that pixel. Oil burns. Water turns to steam instead, so fire stops where it meets water. [[lv]]"
+   ],
+   "lesson": "emergent-play-systems",
+   "number": [
+    "95",
+    "percent of the tech, in Purho's words"
+   ]
+  },
+  {
+   "title": "Solid objects made of pixels",
+   "text": [
+    "A rigid body's pixels are traced into an outline with marching squares, simplified, cut into triangles and ==handed to Box2D==. Each pixel remembers which body it belongs to and where it sits inside it. [[talk]]",
+    "Every frame the body pixels come out of the world, sand takes a step, Box2D takes a step, and the pixels go back in their new places. A pixel that is in the way gets thrown into a separate particle simulation. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "5:34"
+   ]
+  },
+  {
+   "title": "Update only what moved, in four passes",
+   "text": [
+    "The world is split into 64 by 64 chunks, and each one tracks a dirty rectangle, so settled ground costs little. To use several threads on one shared buffer, the update runs ==four times in a checker pattern==. [[talk]]",
+    "In each pass the chosen chunks are far enough apart that a pixel can travel 32 pixels in any direction without another thread touching it. The thread pool waits for a pass to finish before the next starts. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:10"
+   ],
+   "read": "spatial-partitioning",
+   "number": [
+    "32",
+    "pixels a particle can safely travel"
+   ]
+  },
+  {
+   "title": "Keep a few areas alive",
+   "text": [
+    "The world is far bigger than the screen. It is handled in areas of 512 by 512 pixels, and new ones are generated as the player travels. [[talk]]",
+    "The game ==tries to keep twelve areas loaded==. The furthest one is written to disk and read back if the player returns. Purho calls it probably the most standard technique of the lot: plain streaming. [[talk]]"
+   ],
+   "lesson": "chunk-streaming",
+   "number": [
+    "12",
+    "areas kept loaded"
+   ]
+  },
+  {
+   "title": "Make the danger part of the game",
+   "text": [
+    "A drill that cut through anything let players shoot enemies through a tiny hole, which broke combat. Removing it made the game worse for a while, because generation had been built around digging. [[talk]]",
+    "Turning Noita into a roguelite changed the sums. The world is random and tries to kill you, so ==the drill could come back==: nobody can plan a strategy around finding one tool. A lava flow that blocks your way ends only that run. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "19:19"
+   ]
+  },
+  {
+   "title": "Tell the player what is going on",
+   "text": [
+    "Liquids stained the character, at first only as color. Then oil was made to help you catch fire, and players did not understand it. Icons showing what you were covered in ==made the system readable==. [[talk]]",
+    "Players then credited effects that did not exist. Being wet made you harder to ignite, that broke for about two months, and the team itself kept playing as if it worked. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "26:10"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Fighting inside simulated buildings sounded good, but the buildings very often ended as a heap of rubble at the bottom of the screen.",
+   "source": "igf"
+  },
+  {
+   "text": "A prototype with a godlike player throwing lightning was fun for about twenty minutes, and the physics became a visual effect.",
+   "source": "talk"
+  },
+  {
+   "text": "At the time of the talk, rigid bodies hurt enemies but not the player, because a wobbling body could kill the player at once.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Keep a dirty rectangle per chunk, so still material costs almost nothing.",
+  "Space the chunks of each parallel pass so their writes cannot overlap.",
+  "Lay out levels with hand-made pieces and randomize what goes inside them.",
+  "Put an icon on every hidden state that changes how the player takes damage."
+ ],
+ "avoid": [
+  "Your levels must keep their shape, such as buildings you fight through. Full destruction can flatten them.",
+  "Progress stays in one persistent world. A player can block their own path for good.",
+  "You add a simulation and expect the fun to follow. Test each one in play."
+ ],
+ "quotes": [
+  {
+   "text": "The simulation can, in fact, be in the way of more interesting gameplay.",
+   "by": "Petri Purho",
+   "source": "igf"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Exploring the Tech and Design of Noita",
+   "by": "Petri Purho",
+   "year": 2019,
+   "url": "https://www.youtube.com/watch?v=prXuyMCgbTc",
+   "why": "The simulation, the threading and the design dead ends, shown on screen.",
+   "first": true
+  },
+  {
+   "id": "lv",
+   "kind": "interview",
+   "title": "Noita: a Game Based on Falling Sand Simulation",
+   "by": "80 Level",
+   "year": 2019,
+   "url": "https://80.lv/articles/noita-a-game-based-on-falling-sand-simulation/",
+   "why": "Purho writes out the rules for liquid, fire and gas."
+  },
+  {
+   "id": "igf",
+   "kind": "interview",
+   "title": "Road to the IGF: Nolla Games' Noita",
+   "by": "Joel Couture, Gamasutra",
+   "year": 2019,
+   "url": "https://www.gamedeveloper.com/game-platforms/road-to-the-igf-nolla-games-i-noita-i-",
+   "why": "How the game grew from a game jam, and which ideas failed."
+  }
+ ]
+}
