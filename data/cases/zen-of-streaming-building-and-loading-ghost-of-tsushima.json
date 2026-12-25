@@ -1,0 +1,165 @@
+{
+ "title": "How Ghost of Tsushima fit its island and loads it fast",
+ "steam": 2215430,
+ "tldr": {
+  "problem": "Built the way Sucker Punch built Second Son's city, the island's tiles would have taken ==about 460 gigabytes==.",
+  "trick": "They merged data at build time, streamed it in tiles and regions, and ==let each texture load with a single read==.",
+  "price": "It took ==new technology almost everywhere==, and texture streaming went in as a panicked switch before it was ready.",
+  "steal": "Do the ==napkin math first==: multiply what one tile costs by the number of tiles, then compare it with the disc."
+ },
+ "facts": [
+  [
+   "World",
+   "About 64 km²",
+   "About 20 times the area of Infamous: Second Son, the studio's earlier game.",
+   "talk"
+  ],
+  [
+   "Machine",
+   "PlayStation 4",
+   "The talk is about the PS4 version.",
+   "talk"
+  ],
+  [
+   "Texture memory",
+   "1 GB",
+   "Streamed meshes and packed data had their own shares on top.",
+   "talk"
+  ],
+  [
+   "Cold start",
+   "Under a minute",
+   "Bentley calls it okay. Fast travel and reload after death were quick enough that players and press noticed.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "The sum on the napkin",
+   "text": [
+    "Infamous: Second Son used tiles of about 72 MB. The island would need 6,400 of its 100-meter tiles, which at that size comes to ==about 460 gigabytes==. Half a disc left around 4 MB a tile. [[talk]]",
+    "A sketch of the new world came to about 12 MB a tile for placed objects alone. Sucker Punch also did not want a much larger team, so everything had to scale. [[talk]]"
+   ],
+   "number": [
+    "4 MB",
+    "was the room for a tile"
+   ],
+   "watch": [
+    "talk",
+    "4:33"
+   ]
+  },
+  {
+   "title": "Tiles, a tree and regions",
+   "text": [
+    "The world is cut into 200-meter tiles, managed by a ==quadtree== of seven levels, a tree that splits squares into four. Missions stream too. The finest level guarantees about 200 meters of clear view. [[talk]]",
+    "Cities and villages moved their rich data into region packs with bigger budgets. A terrain tile, with all its ground and plant placement, usually ==takes about 2 MB== on disc, Bentley said at launch. [[tweak]]"
+   ],
+   "number": [
+    "200 m",
+    "on a side for one tile"
+   ],
+   "lesson": "chunk-streaming",
+   "watch": [
+    "talk",
+    "11:31"
+   ]
+  },
+  {
+   "title": "Do the work before the game runs",
+   "text": [
+    "Almost everything but textures ships in packs. A pack has a table of contents that is read once, and data laid out the way memory will hold it, with its pointers ready to patch. [[talk]]",
+    "Big scriptable objects are turned into ==small mergeable versions at build time==. One merge drowned in small pieces with nothing useful in them. Throwing those out while merging, instead of afterward, took it from minutes to well under one. [[talk]]"
+   ],
+   "read": "asset-pipeline",
+   "watch": [
+    "talk",
+    "16:38"
+   ]
+  },
+  {
+   "title": "The panicked switch",
+   "text": [
+    "They hoped to leave fine-grained texture streaming for a later project. In 2018 even development kits ran out of memory, and they ==switched in a panic==, without prefetching, with a demo full of cutscenes. [[talk]]",
+    "What shipped loads a list of every texture at boot, including its small blurry levels. After that each texture is one read, and arrives already in the layout the graphics chip wants. [[talk]]"
+   ],
+   "lesson": "texture-streaming",
+   "watch": [
+    "talk",
+    "37:43"
+   ]
+  },
+  {
+   "title": "Cheap checks for things that sleep",
+   "text": [
+    "The best object is one that does not exist yet. Volumes that wake things up sit in a heap ordered by ==how far the hero must still travel== before any of them can matter, so only the nearest needs checking. [[talk]]",
+    "Only a couple of distance checks run in a frame, for hundreds of volumes. It helps less when the camera cuts or teleports all the time. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "21:58"
+   ]
+  },
+  {
+   "title": "Fast travel by asking for less",
+   "text": [
+    "During a warp the game ==throws away about three quarters of the textures== its cautious estimate asks for. A cutscene on the far side cannot allow that, so that warp is slower. [[talk]]",
+    "The disc helps too. It holds ==one copy of every asset==, and most loads read only what is new, which means less hunting across a mechanical drive. [[tweak]]"
+   ],
+   "watch": [
+    "talk",
+    "52:20"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Terrain tools began in Maya. At this size they had speed and reliability problems and showed too little of the finished scene, so the team built an editor inside the engine.",
+   "source": "talk"
+  },
+  {
+   "text": "Paths had been placed by hand in the previous game, and changes to the world kept breaking missions. Here they are generated automatically on a 20 cm grid.",
+   "source": "talk"
+  },
+  {
+   "text": "Terrain moved so often that missions kept breaking. The fix was to snap objects to the height map and check their references at build time.",
+   "source": "talk"
+  },
+  {
+   "text": "A heap that had to be tidied up to close its gaps gave way to virtual memory for meshes, which was far simpler. Bentley wanted textures to follow.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Estimate bytes per tile before building the world, and give every tile a budget it must fit.",
+  "Convert editor objects into flat, merged runtime data during the build, not while loading.",
+  "Keep a tiny low level of every texture in memory, so a missing one is blurry and never absent.",
+  "Respawn players near where they died, so most of what they need is still loaded."
+ ],
+ "avoid": [
+  "Your whole game fits in memory. Streaming and merged packs add build complexity you do not need.",
+  "Your camera jumps across the map often. Prefetching and distance heaps work by knowing what comes next.",
+  "Objects move a lot. A travel-distance heap suits static volumes, and Bentley points to spatial trees for the rest."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Zen of Streaming: Building and Loading 'Ghost of Tsushima'",
+   "by": "Adrian Bentley",
+   "year": 2021,
+   "url": "https://www.youtube.com/watch?v=Ur53sJdS8rQ",
+   "why": "The lead engine programmer walks from the first estimates to the load times, with frame captures.",
+   "first": true
+  },
+  {
+   "id": "tweak",
+   "kind": "article",
+   "title": "Ghost of Tsushima reduces disk reads for blazing-fast PS4 load times",
+   "by": "TweakTown",
+   "year": 2020,
+   "url": "https://www.tweaktown.com/news/73862/ghost-of-tsushima-reduces-disk-reads-for-blazing-fast-ps4-load-times/index.html",
+   "why": "Bentley's short answer from the launch month, quoted from Kotaku: compact data and one copy of everything."
+  }
+ ]
+}
