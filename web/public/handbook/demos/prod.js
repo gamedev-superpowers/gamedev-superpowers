@@ -38,7 +38,7 @@
       const warn = editor ? 'editor overhead is part of every frame ✗' : P.vsync ? 'vsync rounds every frame up to 16.7/33 ms ✗' : null;
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'one big box', good: false, verdict: 'why is it slow?', caption: warn || 'you can see that a frame is slow (orange), but not why' },
+        { label: 'one big box', good: false, verdict: 'why is it slow?', caption: warn || 'you can see that a frame is slow (red), but not why' },
         { label: 'one box per system', good: !warn, verdict: warn || (P.spike ? `the AI took ${P.spike} ms more` : 'no slow frames'), verdictGood: !warn, caption: warn ? 'fix the capture setup before trusting any number' : 'the slow frame (violet) has a name, so you know what to fix' },
       ], (ctx, w, h, i) => {
         const scene = 330, ground = h - 36;
@@ -61,7 +61,7 @@
           U.text(ctx, part.ms.toFixed(1), x, ground - Math.ceil(tall / 6) * 6 - 31, blame ? C.bad : C.ink, 10.5, 'center');
         });
         frameGraph(ctx, scene + 18, 50, w - scene - 34, h - 88, S.f.map((f) => ({ ms: f.ms, color: f.sp ? (i ? C.violet : C.accent) : null })), { max: 42, n: 90 });
-        U.text(ctx, i ? 'violet: frames where AI repaths' : 'orange: slow frames, no name', scene + 18, h - 25, i ? C.violet : C.accent, 10);
+        U.text(ctx, i ? 'violet: frames where AI repaths' : 'red: slow frames, no name', scene + 18, h - 25, i ? C.violet : C.accent, 10);
       });
     },
   });
@@ -262,7 +262,7 @@
     tip: 'Tap an ability to cast it or tap the scene to apply silence',
     h: 420, fidelity: 'model',
     modelNote: 'Compares ad-hoc per-ability checks against a centralized state-and-cooldown gate on simulated button mashes to illustrate rule-drift bugs.',
-    hint: 'A player presses every button while the brute stuns them now and then. A red robot used something it should not.',
+    hint: 'A player presses every button while the brute stuns them now and then. A pink robot used something it should not.',
     params: [{ k: 'mash', label: 'Button presses per second', min: 1, max: 12, step: 1, v: 6 }, { k: 'stun', label: 'Stun / silence frequency', min: 0, max: 1, step: 0.1, v: 0.5 }],
     init: () => ({ t: 0, acc: 0, k: 0, L: [0, 1].map(() => ({ mana: 100, cd: [0, 0, 0], log: [], bad: [] })), stun: 0, sil: 0 }),
     update(S, dt, P, I) {

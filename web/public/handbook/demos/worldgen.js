@@ -402,7 +402,7 @@
     h: 408, fidelity: 'live-sim', tip: 'Drag across a river to paint the flow direction',
     params: [range('strength', 'Travel per cycle', 0, 0.9, 0.3, 0.05, ' tiles'), range('speed', 'Cycles per second', 0.25, 2, 0.8, 0.05),
       flag('arrows', 'Flow arrows', true), flag('noise', 'Stagger resets', true)],
-    hint: 'The gold arrows show the sampled current. At a reset the outgoing layer has zero weight. Try more than a third of a tile of travel to stretch the ripples around rocks.',
+    hint: 'The yellow arrows show the sampled current. At a reset the outgoing layer has zero weight. Try more than a third of a tile of travel to stretch the ripples around rocks.',
     init: river, update: paintCurrent,
     draw(c, s, P, W, H) {
       const t = s.t * P.speed, weight = x => 1 - abs(1 - 2 * (x % 1));

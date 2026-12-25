@@ -501,7 +501,7 @@
         {
           label: 'draw the whole village',
           good: false,
-          caption: `the ${n - nIn} red objects are drawn, but nobody sees them`,
+          caption: `the ${n - nIn} pink objects are drawn, but nobody sees them`,
         },
         {
           label: 'skip what the camera cannot see',

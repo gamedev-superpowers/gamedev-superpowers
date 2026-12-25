@@ -320,7 +320,7 @@
 
   // ---------- Hitbox and hurtbox ----------
   define('hitbox-hurtbox', {
-    h: 360, play: { controls: 'Space or tap to swing', tap: 'Space' }, hint: 'Shown at half speed. Separate hurtboxes (green), active hitboxes (red) and pushboxes (cyan) keep spacing fair and make startup/recovery punishable.',
+    h: 360, play: { controls: 'Space or tap to swing', tap: 'Space' }, hint: 'Shown at half speed. Separate hurtboxes (green), active hitboxes (pink) and pushboxes (cyan) keep spacing fair and make startup/recovery punishable.',
     params: [{ k: 'su', label: 'Startup', min: 1, max: 20, step: 1, v: 6, unit: ' f' }, { k: 'ac', label: 'Active', min: 1, max: 15, step: 1, v: 3, unit: ' f' }, { k: 're', label: 'Recovery', min: 1, max: 30, step: 1, v: 12, unit: ' f' }],
     init: () => ({ acc: 0, f: 0, per: [0, 0], last: [null, null], hitThis: false, flash: [0, 0], pops: [[], []], sparks: [[], []], rec: [1, 1] }),
     update(S, dt, P, I) {
@@ -362,7 +362,7 @@
       const verdict = (n) => (n == null ? null : `${n} hit${n === 1 ? '' : 's'} (−${n * 10} HP) ${n === 1 ? '✓' : '✗'}`);
       const lanes = [
         { label: 'damage whenever the sprites overlap', good: false, verdict: verdict(hits(0)), verdictGood: hits(0) === 1, caption: 'wind-up and retracting blade both deal damage, again on every overlapping frame' },
-        { label: 'hitbox on active frames, one hit per swing', good: true, verdict: verdict(hits(1)), verdictGood: hits(1) === 1, caption: 'the red hitbox exists only while active; the green hurtbox is smaller than the sprite' },
+        { label: 'hitbox on active frames, one hit per swing', good: true, verdict: verdict(hits(1)), verdictGood: hits(1) === 1, caption: 'the pink hitbox exists only while active; the green hurtbox is smaller than the sprite' },
       ];
       const box = (ctx, x, y, width, height, color, fill = '22') => {
         ctx.fillStyle = color + fill; ctx.fillRect(x, y, width, height);

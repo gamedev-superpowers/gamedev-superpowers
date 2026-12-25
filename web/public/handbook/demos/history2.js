@@ -226,7 +226,7 @@
     // At most 32 segs face the eye in this plan, before clipping to the field of view.
     params: [range('step', 'Seg limit (0 = full frame)', 0, 32, 0), toggle('fade', 'Distance colormap', true)],
     play: { controls: 'WASD or arrows · hold a side to turn', tap: 'steer' },
-    hint: 'Walk up the stripes. Set the limit to 1, then step right through the projected edges. Gold traces the tree to the current room and marks the edge on the map. When the seg count reaches the total, the frame is complete. Return to zero to resume the tour. At 0 the tour cycles highlights over a complete frame. Hold the top or bottom center to walk.',
+    hint: 'Walk up the stripes. Set the limit to 1, then step right through the projected edges. Red traces the tree to the current room and marks the edge on the map. When the seg count reaches the total, the frame is complete. Return to zero to resume the tour. At 0 the tour cycles highlights over a complete frame. Hold the top or bottom center to walk.',
     init: () => ({ tree: build(rooms), planes: new Map(), frame: buffer(W, H), x: 1.3, y: 6, a: 0, t: 0 }),
     update(s, dt, P, I) {
       if (I.auto) {
@@ -251,7 +251,7 @@
       U.clear(c, h);
       const kind = !focus.visible ? 'hidden' : focus.next ? 'opening' : 'solid';
       U.lanes(c, h, [{ label: `BSP · seg ${index + 1}/${segs.length} · ${kind}`, good: null,
-        caption: 'Gold follows one branch to a room and wall. The bar above the view marks its projected width. Green below marks sealed columns.',
+        caption: 'Red follows one branch to a room and wall. The bar above the view marks its projected width. Green below marks sealed columns.',
         verdict: `${skipped} hidden wall columns skipped`, verdictGood: true }], () => {
         s.frame.show(c, 0, 28);
         c.fillStyle = C.accent;
@@ -379,7 +379,7 @@
     modelNote: 'A plan view clips a cone through a chain of doors. Build also ordered wall groups and clipped individual screen columns in height.',
     params: [range('gap', 'Door width', 0, 154, 56), range('offset', 'Middle door offset', -54, 54, 36), toggle('clip', 'Intersect windows', true)],
     tip: 'Drag the eye up and down',
-    hint: 'Move until the last room appears through all three openings. Disable intersection to see the cost of following every open link. Gold marks the walls that block the view.',
+    hint: 'Move until the last room appears through all three openings. Disable intersection to see the cost of following every open link. Red marks the walls that block the view.',
     init: () => ({ t: 0, y: 150 }),
     update(s, dt, P, I) {
       s.t += dt; s.y = I.mouse.inside ? clamp(I.mouse.y, 58, 260) : 155 + 94 * Math.sin(s.t * 1.3);
@@ -542,7 +542,7 @@
     modelNote: 'Builds and reuses lit wall patches. A short strip of rooms with preset visibility stands in for a compiled 3D level and its PVS.',
     params: [toggle('reuse', 'Reuse lit surfaces', true), toggle('move', 'Moving light', true), range('room', 'Camera room', 1, 5, 2), toggle('coarse', 'Half-size mip', false)],
     tip: 'Point at a wall to move the light',
-    hint: 'The lower strip shows all five surfaces. Gray ones are outside the selected room’s candidate set. Gold flashes on rebuilds, then turns green on reuse. Stop the light and try the smaller mip. Switch back to reuse the first copy. Turn caching off to rebuild every frame.',
+    hint: 'The lower strip shows all five surfaces. Gray ones are outside the selected room’s candidate set. A surface flashes red when it is rebuilt and turns green when it is reused. Stop the light and try the smaller mip. Switch back to reuse the first copy. Turn caching off to rebuild every frame.',
     init: () => ({ t: 0, cache: [[], []], marks: [], light: 1 }),
     update(s, dt, P, I) {
       s.t += dt;

@@ -98,7 +98,7 @@
       U.clear(ctx, H);
       U.lanes(ctx, H, [
         { label: 'work per frame', verdict: `${missed} of ${S.frames.length} over budget`, verdictGood: !missed, caption: `average ${mean.toFixed(1)} ms against a budget of ${budget.toFixed(1)} ms` },
-        { label: 'what the player sees', verdict: `${repeats} repeated images`, verdictGood: !repeats, caption: 'red marks are refreshes that showed the previous image again' },
+        { label: 'what the player sees', verdict: `${repeats} repeated images`, verdictGood: !repeats, caption: 'pink marks are refreshes that showed the previous image again' },
       ], (c, w, h, i) => {
         if (i === 0) {
           const base = h - 14, limit = Math.max(budget * 1.5, ...S.frames.map((f) => f.tot)), scale = (base - 52) / limit;
@@ -127,7 +127,7 @@
     tip: 'Hold to move an alarm and wake nearby guards early',
     h: 360, fidelity: 'model',
     modelNote: 'The scheduler counts actual visits. Times use the selected cost per visit.',
-    hint: 'Both groups do the same amount of thinking. A robot turns orange on the frame it decides what to do. On top they all decide together and the frame goes over 2 ms. Below, each bucket waits for its own frame.',
+    hint: 'Both groups do the same amount of thinking. A robot turns red on the frame it decides what to do. On top they all decide together and the frame goes over 2 ms. Below, each bucket waits for its own frame.',
     params: [{ k: 'n', label: 'Agents', min: 10, max: 200, step: 10, v: 90, reset: true }, { k: 'b', label: 'Buckets', min: 1, max: 16, step: 1, v: 6, reset: true }, { k: 'cost', label: 'Cost per decision', min: 5, max: 200, step: 5, v: 40, unit: ' µs', reset: true }],
     init: (P) => ({
       frame: 0, acc: 0, t: 0, hist: [[], []],

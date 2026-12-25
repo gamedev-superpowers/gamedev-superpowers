@@ -122,7 +122,7 @@
       const copies=focus<0?dup:Math.max(0,occ[focus]-1);
       const users=focus<0?n:combos.filter(c=>c[focus]).length;
       U.lanes(ctx, H, [
-        { label: 'a family tree', good: !copies, verdict: `${copies} abilities written twice`, caption: 'red boxes repeat code that already exists on another branch' },
+        { label: 'a family tree', good: !copies, verdict: `${copies} abilities written twice`, caption: 'pink boxes repeat code that already exists on another branch' },
         { label: 'a list of parts', good: true, verdict: `${users} objects share ${focus < 0 ? occ.filter(Boolean).length : Number(!!users)} parts`, caption: 'a new creature is a new list, not new code' },
       ], (ctx, w, h, i) => {
         if (!i) {
@@ -161,7 +161,7 @@
   define('event-bus', {
     h: 460,
     fidelity: 'model',
-    modelNote: 'An animated model of three dispatch strategies (direct calls, immediate events, queued events); the call order is real, but no engine or timing is involved.', hint: 'The robot dies and six systems must know. Follow the orange squares.',
+    modelNote: 'An animated model of three dispatch strategies (direct calls, immediate events, queued events); the call order is real, but no engine or timing is involved.', hint: 'The robot dies and six systems must know. Follow the red squares.',
     params: [{ k: 'rate', label: 'Events per second', min: 0.2, max: 2, step: 0.1, v: 0.5 }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },
@@ -256,7 +256,7 @@
   const CLS = ['Player', 'Enemy', 'Inventory', 'Shop', 'Quest', 'Settings', 'Pause', 'Respawn', 'Profile', 'Lobby', 'Crafting', 'Mail'];
   const USES = CLS.map((_, k) => [k % 2 === 0 || k === 7, k % 3 !== 2, k % 4 === 1 || k > 8]);
   define('service-locator-and-dependency-injection', {
-    h: 440, hint: 'Every few seconds the game moves to another platform. Red robots are files you must open and change.',
+    h: 440, hint: 'Every few seconds the game moves to another platform. Pink robots are files you must open and change.',
     params: [{ k: 'svc', label: 'Swap which service', type: 'select', options: ['Save', 'Audio', 'Analytics'], v: 'Save' }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },
@@ -264,7 +264,7 @@
       U.clear(ctx, H); const si = ['Save', 'Audio', 'Analytics'].indexOf(P.svc), touched = USES.filter((u) => u[si]).length, flash = (S.t % 4) < 1.8;
       U.lanes(ctx, H, [
         { label: 'everyone calls the service directly', good: false, verdict: `new ${P.svc.toLowerCase()} service: ${touched} files to change`, caption: 'each file knows exactly which service it uses, so all of them must change' },
-        { label: 'one file hands out the services', good: true, verdict: `new ${P.svc.toLowerCase()} service: 1 file to change`, caption: 'the other files only ask for a service, and the orange robot chooses which one they get' },
+        { label: 'one file hands out the services', good: true, verdict: `new ${P.svc.toLowerCase()} service: 1 file to change`, caption: 'the other files only ask for a service, and the red robot chooses which one they get' },
       ], (ctx, w, h, i) => {
         const top = 40, ground = h - 40, spots = [190, 320, 450], icons = ['chest', 'speaker', 'screen'], tone = i ? C.good : C.bad;
         CLS.forEach((_, k) => {
@@ -509,7 +509,7 @@
 
   // ---------- Damage formulas ----------
   define('damage-formulas', {
-    h: 470, hint: 'Armor slowly rises from 0 to 300 and back. Blue is a small hit of 10, orange is a big hit of 100. The height shows how much of each hit gets through.',
+    h: 470, hint: 'Armor slowly rises from 0 to 300 and back. Blue is a small hit of 10, red is a big hit of 100. The height shows how much of each hit gets through.',
     params: [{ k: 'k', label: 'K (armor for 50% reduction)', min: 25, max: 300, step: 5, v: 100 }, { k: 'sub', label: 'Subtraction: armor per point', min: 2, max: 30, step: 1, v: 10 }, { k: 'pct', label: 'Linear: % per armor', min: 0.1, max: 1, step: 0.05, v: 0.4, unit: ' %' }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },

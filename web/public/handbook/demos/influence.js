@@ -79,7 +79,7 @@
     h: H, fidelity: 'live-sim',
     modelNote: 'Stamps every unit into a 16 x 14 grid, combines the grids and finds the best cell live, every frame. Distance is straight-line, so threat passes through walls, and the agent does not walk anywhere: the ring only marks the cell a decision system would pick.',
     tip: 'Drag any robot to move it',
-    hint: 'Five robots and one agent (yellow) on a 16 x 14 grid. Each red enemy writes threat into the cells around it: strongest under its feet and zero at its range. The big enemy counts double. Blue allies write their own map. Left: the two maps, where overlapping circles add. Right: a recipe applied to them. Safe spot is one minus the enemy threat, so empty ground scores high, multiplied by a circle around the agent that fades to zero at its reach. Front line is enemy threat times ally threat, again scaled by the circle. The ring marks the highest cell.',
+    hint: 'Five robots and one agent (yellow) on a 16 x 14 grid. Each pink enemy writes threat into the cells around it: strongest under its feet and zero at its range. The big enemy counts double. Blue allies write their own map. Left: the two maps, where overlapping circles add. Right: a recipe applied to them. Safe spot is one minus the enemy threat, so empty ground scores high, multiplied by a circle around the agent that fades to zero at its reach. Front line is enemy threat times ally threat, again scaled by the circle. The ring marks the highest cell.',
     params: [
       { k: 'fall', label: 'Falloff', type: 'select', options: FALL_KEYS, v: FALL_KEYS[2] },
       range('range', 'Threat range', 3, 9, 5, 1, ' cells'),

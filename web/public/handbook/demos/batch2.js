@@ -5,7 +5,7 @@
 
   // ---------- Height maps ----------
   define('height-maps', {
-    h: 360, hint: 'The same mountain stored in two ways. The right side enlarges the piece marked in orange, and the white dots are the real ground.',
+    h: 360, hint: 'The same mountain stored in two ways. The right side enlarges the piece marked in red, and the white dots are the real ground.',
     params: [{ k: 'maxH', label: 'Height range', min: 50, max: 2000, step: 50, v: 800, unit: ' m' }, { k: 'zoom', label: 'Slice zoom', min: 1, max: 16, step: 1, v: 4, unit: '×' },
       { k: 'sun', label: 'Sun', type: 'select', options: ['moving', 'low (grazing)', 'high'], v: 'moving' }],
     init: () => ({ t: 0 }),
@@ -346,7 +346,7 @@
       const cost = [scattered ? 82 : 1.3 * lay.lines, (16 / 64) * 3.2 + 0.5], ms = cost.map((ns) => (count * ns) / 1e6);
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: scattered ? 'objects scattered in memory' : 'whole objects in a row', good: false, verdict: `${ms[0].toFixed(ms[0] < 10 ? 2 : 0)} ms per frame`, caption: scattered ? 'red blocks wait for slow memory, and violet blocks are data the loop never uses' : 'violet blocks are loaded too, but the loop never uses them' },
+        { label: scattered ? 'objects scattered in memory' : 'whole objects in a row', good: false, verdict: `${ms[0].toFixed(ms[0] < 10 ? 2 : 0)} ms per frame`, caption: scattered ? 'pink blocks wait for slow memory, and violet blocks are data the loop never uses' : 'violet blocks are loaded too, but the loop never uses them' },
         { label: 'only positions, then only speeds', good: true, verdict: `${ms[1].toFixed(ms[1] < 10 ? 2 : 0)} ms per frame`, caption: 'the next block is always the one beside it, so it is ready in time (green)' },
       ], (ctx, w, h, i) => {
         const scene = w, cols = 40, size = 15, ox = 20, oy = 58, step = 30;

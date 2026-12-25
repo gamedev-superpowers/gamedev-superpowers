@@ -9,46 +9,10 @@
     const t = ((ax - ox) * ey - (ay - oy) * ex) / den, s = ((ax - ox) * dy - (ay - oy) * dx) / den; return t > 1e-4 && s >= 0 && s <= 1 ? t : Infinity; };
 
   // ---------- Forward vs clustered shading ----------
-  // Software WebGL backends (SwiftShader, llvmpipe, Microsoft Basic Render) report inverted/misleading
-  // timer-query numbers because tiled vs forward execution differs sharply from real GPU warps.
-  function isSoftwareRenderer(gl) {
-    if (!gl) return false;
-    try {
-      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      const renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-      return /SwiftShader|llvmpipe|Software|Microsoft Basic Render/i.test(String(renderer || ''));
-    } catch {
-      return false;
-    }
-  }
-  // GPU timer: brackets one draw with EXT_disjoint_timer_query_webgl2 and reads the answer a few frames later,
-  // so measuring never stalls the pipeline. Returns null on software renderers or where the browser hides the extension.
-  function gpuTimer(gl) {
-    if (isSoftwareRenderer(gl)) return null;
-    const ext = gl && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext && gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    if (!ext) return null;
-    const pending = [], ms = [];
-    return {
-      ms,
-      wrap(slot, fn) {
-        if (pending.length > 12) return fn(); // results are late: skip timing rather than queue forever
-        const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
-        try { return fn(); } finally { gl.endQuery(ext.TIME_ELAPSED_EXT); pending.push({ q, slot }); }
-      },
-      poll() {
-        const disjoint = gl.getParameter(ext.GPU_DISJOINT_EXT);
-        while (pending.length && gl.getQueryParameter(pending[0].q, gl.QUERY_RESULT_AVAILABLE)) {
-          const { q, slot } = pending.shift();
-          if (!disjoint) { const v = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; ms[slot] = ms[slot] == null ? v : ms[slot] * 0.9 + v * 0.1; }
-          gl.deleteQuery(q);
-        }
-      },
-    };
-  }
   define('lighting-models', {
     h: 400,
     fidelity: 'live-gpu',
-    modelNote: 'Both lanes are real WebGL fragment shaders over the same lights: the top loops over all N lights per pixel, the bottom reads a per-tile light list. Light-to-tile binning runs on the CPU in JS each frame; hardware GPU times come from a timer query when available (suppressed on software renderers).',
+    modelNote: 'Both lanes are real WebGL fragment shaders over the same lights: the top loops over all N lights per pixel, the bottom reads a per-tile light list. The CPU puts the lights into the tiles in every frame.',
     hint: 'Every lantern lights a small circle. Top: each pixel loops over every lantern. Bottom: the floor is cut into tiles, the CPU bins lanterns into the tiles they touch, and each pixel only loops over its tile list. Both pictures should look identical, the cost is what differs. Turn on the cost view to see the loop count each fragment actually ran.',
     params: [
       { k: 'n', label: 'Lights', min: 1, max: 300, step: 1, v: 80 },
@@ -65,11 +29,10 @@
         const color = new T.Color(colors[k % colors.length]);
         return { x, y, color };
       });
-      return { t: 0, lamps, dt: 1 / 60 };
+      return { t: 0, lamps };
     },
     update(S, dt) {
       S.t += dt;
-      if (dt > 0) S.dt = S.dt * 0.9 + dt * 0.1;
     },
     scene() {
       if (this._g) return this._g;
@@ -145,10 +108,7 @@
       const lanterns = new T.InstancedMesh(D.lantern(D.paint.snow), D.lit, 300);
       lanterns.frustumCulled = false;
       scene.add(lanterns);
-      const r = GL.get();
-      const gl = r ? r.getContext() : null;
-      const software = isSoftwareRenderer(gl);
-      return (this._g = { scene, cam, lanterns, positions, lists, material, matrix: new T.Matrix4(), software, timer: gl ? gpuTimer(gl) : null });
+      return (this._g = { scene, cam, lanterns, positions, lists, material, matrix: new T.Matrix4() });
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
@@ -208,26 +168,23 @@
       });
       g.lists.needsUpdate = g.positions.needsUpdate = true;
       const area = 616 * 140, avg = sum / area;
-      g.timer?.poll();
-      const gpu = (i) => (g.timer && g.timer.ms[i] != null ? ` · GPU ${g.timer.ms[i].toFixed(2)} ms` : '');
       const lanes = [
         {
           label: 'naive forward: loop over all lights',
           good: false,
-          verdict: `${P.n} checks/px · ${fmt(P.n * area)} per frame${gpu(0)}`,
+          verdict: `${P.n} checks/px · ${fmt(P.n * area)} per frame`,
           caption: `every fragment runs the light loop ${P.n} times, even for lanterns too far away to matter`,
         },
         {
           label: 'tiled: loop over this tile\u2019s list',
           good: true,
-          verdict: `avg ${avg.toFixed(1)} · max ${max} checks/px${gpu(1)}`,
+          verdict: `avg ${avg.toFixed(1)} · max ${max} checks/px · ${fmt(sum)} per frame`,
           caption: `${fmt(sum)} light evaluations per frame (${(P.n / Math.max(avg, 0.01)).toFixed(1)}× fewer), plus ${cols * rows} tile lists binned on the CPU in ${(S.binMs * 1000).toFixed(0)} \u00b5s`,
         },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
         u.mode.value = i;
-        const draw = () => GL.render(ctx, g.scene, g.cam, 0, 28, w, h - 40);
-        if (g.timer) g.timer.wrap(i, draw); else draw();
+        GL.render(ctx, g.scene, g.cam, 0, 28, w, h - 40);
         const across = w / 616, down = (h - 40) / 140;
         if (i && P.grid) {
           ctx.font = U.font(9, 500, U.MONO); ctx.textAlign = 'center';
@@ -238,10 +195,8 @@
             if (tile >= 32 && box[3] > 14) { ctx.fillStyle = C.ink + 'b0'; ctx.fillText(count, box[0] + box[2] / 2, box[1] + box[3] / 2 + 3); }
           });
         }
-        const timerNote = g.timer ? '' : g.software ? ' · GPU timer suppressed (software renderer)' : ' · GPU timer unavailable';
-        const note = i ? `CPU binning ${(S.binMs * 1000).toFixed(0)} \u00b5s` : `frame \u0394 ${(S.dt * 1000).toFixed(1)} ms${timerNote}`;
-        U.tag(ctx, w - 8, h - 22, note, C.mute, 'right');
-        if (P.heat) U.tag(ctx, 8, h - 22, `cost scale: 0 \u2192 ${Math.max(16, P.n)} checks`, C.ink, 'left');
+        if (i) U.tag(ctx, 8, h - 22, `CPU binning ${(S.binMs * 1000).toFixed(0)} \u00b5s`, C.mute, 'left');
+        if (P.heat) U.tag(ctx, 8, 44, `cost scale: 0 \u2192 ${Math.max(16, P.n)} checks`, C.ink, 'left');
       });
     },
   });

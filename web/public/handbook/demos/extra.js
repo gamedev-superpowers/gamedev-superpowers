@@ -8,7 +8,7 @@
 
   // ---------- Network interpolation ----------
   define('network-interpolation', {
-    h: 360, hint: 'A robot run by another player. Its position arrives a few times per second, and some messages get lost (red dots). The outline is where it really is.',
+    h: 360, hint: 'A robot run by another player. Its position arrives a few times per second, and some messages get lost (pink dots). The outline is where it really is.',
     params: [{ k: 'rate', label: 'Server send rate', min: 5, max: 60, step: 1, v: 20, unit: ' Hz' }, { k: 'delay', label: 'Extra buffer', min: 0, max: 300, step: 10, v: 100, unit: ' ms' },
       { k: 'jitter', label: 'Network jitter', min: 0, max: 120, step: 5, v: 40, unit: ' ms' }, { k: 'loss', label: 'Packet loss', min: 0, max: 40, step: 1, v: 8, unit: '%' }, { k: 'extra', label: 'Extrapolate when starved', type: 'bool', v: true }],
     init: () => ({ t: 0, snaps: [], next: 0, seq: 0, lanes: [0, 1].map(() => ({ p: null, trail: [], pops: [], stalls: [] })) }),
@@ -149,7 +149,7 @@
   }
   define('animation-blending-ik', {
     tip: 'Drag left to walk or right to run',
-    h: 400, hint: 'A robot speeds up from a walk to a run and back while it crosses a staircase. Red bars show how far a foot floats above the ground or sinks into it. Turn foot IK off to see the blend alone.',
+    h: 400, hint: 'A robot speeds up from a walk to a run and back while it crosses a staircase. Pink bars show how far a foot floats above the ground or sinks into it. Turn foot IK off to see the blend alone.',
     params: [{ k: 'thr', label: 'Run speed threshold', min: 50, max: 130, step: 5, v: 90, unit: ' px/s' }, { k: 'ik', label: 'Foot IK in bottom lane', type: 'bool', v: true }, { k: 'slow', label: 'Slow motion', type: 'bool', v: false }],
     init: () => ({ t: 0, L: [0, 1].map(() => ({ x: 0, ph: 0, feet: [[0, 0], [0, 0]], pop: [], err: 0, prev: null, w: 0 })) }),
     speed: (t) => 75 + 60 * Math.sin(t * 0.55),
@@ -430,7 +430,7 @@
           }
           ctx.stroke();
           ctx.restore();
-          U.tag(ctx, w - 10, h - 20, `${stride}-texel grid (${(step * 100).toFixed(0)} cm) · ${P.snap ? 'world-locked' : 'crawling'}`, P.snap ? C.good : C.accent, 'right');
+          U.tag(ctx, 10, h - 20, `${stride}-texel grid (${(step * 100).toFixed(0)} cm) · ${P.snap ? 'world-locked' : 'crawling'}`, P.snap ? C.good : C.accent, 'left');
         } else if (i && P.overlay === 'cascade splits') {
           // Illustrate 3 CSM depth split bands along world Z on the ground plane
           const bands = [
