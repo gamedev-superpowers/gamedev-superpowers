@@ -64,7 +64,7 @@ const sections: Record<string, Card> = {
   consoles: { title: 'Consoles', line: 'The machines games ran on, and what each one asked of their makers.', art: { kind: 'console', slug: 'snes' } },
   'consoles/compare': { title: 'Compare game hardware', line: 'Consoles, arcade boards and computers side by side.', art: { kind: 'console', slug: 'nintendo-64' } },
   'consoles/one-scene': { title: 'One scene on sixteen consoles', line: 'The same small world as each machine could draw it.', art: { kind: 'console', slug: 'nes' } },
-  daily: { title: 'Beat the bug of the day', line: 'Five short rounds, new every day.', art: object('daily') },
+  daily: { title: 'Which game hides this?', line: 'Name a famous game from five secrets of how it was made. New every day.', art: object('daily') },
 };
 
 // Fonts here hold Latin letters only.

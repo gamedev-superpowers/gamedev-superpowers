@@ -29,7 +29,7 @@ const entries: SearchEntry[] = [
   page('People', 'Designers, engineers and artists', 'people/', 'makers authors'),
   page('Consoles', 'The machines games ran on', 'consoles/', 'hardware specs'),
   page('Sources', 'Papers, talks and books', 'sources/', 'references books articles'),
-  page('GameDev Daily', 'A new bug to beat every day', 'daily/', 'game quiz'),
+  page('GameDev Daily', 'Name a game from the secrets of how it was made', 'daily/', 'game quiz guess puzzle'),
   page('Agent plugin', 'The lessons in your coding agent', '#install', 'claude code codex cursor skill install'),
   page('Roadmap', 'What comes next', 'roadmap/', ''),
   ...courseOrder.map((lesson): SearchEntry => ({
