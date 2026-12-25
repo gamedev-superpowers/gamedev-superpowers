@@ -22,13 +22,14 @@ const brief = [
 ];
 
 const still = async (lesson: string) => posterUrl(lesson) && `--poster: url(${posterUrl(lesson)}); --poster-shape: ${await posterShape(lesson)}`;
-// A talk that comes back shows another of its moments.
+// A talk that comes back shows another of its moments. The first one is often only the logo of the conference.
 const frames = ['default', 2, 3, 1] as const;
+const showsTalk = ({ lesson, clip }: CaseStep) => !clip && !(lesson && findDemoScripts(lesson));
 const talk = ([id, at]: NonNullable<CaseStep['watch']>, step: number) => {
   const source = story.sources.find((item) => item.id === id)!;
   const video = source.url.match(/(?:[?&]v=|youtu\.be\/)([\w-]+)/)![1];
   const start = at.split(':').reduce((total, part) => total * 60 + Number(part), 0);
-  const earlier = story.steps.slice(0, step).filter(({ watch }) => watch?.[0] === id);
+  const earlier = story.steps.slice(0, step).filter((other) => other.watch?.[0] === id && showsTalk(other));
   return {
     source,
     video,
@@ -135,7 +136,9 @@ const steps = await Promise.all(story.steps.map(async (step, index) => ({
   const near = new IntersectionObserver((entries) => entries.forEach(({ isIntersecting, target }) => {
     if (!isIntersecting) return;
     near.unobserve(target);
-    mountDemo(target as HTMLElement).catch(console.error);
+    mountDemo(target as HTMLElement)
+      .then(() => { target.querySelector<HTMLDetailsElement>('.demo-help')!.open = false; })
+      .catch(console.error);
   }), { rootMargin: '50%' });
   document.querySelectorAll('.step > .demo').forEach((demo) => near.observe(demo));
 </script>

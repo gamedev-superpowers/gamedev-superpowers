@@ -416,6 +416,9 @@ export const launchStudy = (launch: Launch): CaseStudy => ({
   cartridge: launch.cartridge,
 });
 
+/** What the game did, or the name of the talk while nobody has told its story yet. */
+export const caseTitle = (study: CaseStudy) => study.story?.title ?? study.title;
+
 export const caseSlug = (study: CaseStudy) =>
   study.title
     .toLowerCase()
