@@ -42,11 +42,11 @@ Retargeting between a T-pose rig and an A-pose rig without aligning the rest pos
 
 Ways to reuse an animation on another body, from the oldest research to what engines ship.
 
-- **Spacetime constraints** (1998): Solve for a new motion over the whole clip that keeps features such as foot plants as constraints and the shape of the original signal. Cost: an offline optimisation per clip. Good: Preserves what matters in the motion for a figure with different segment lengths.. Watch out: Offline and slow; for the same structure with different proportions..
+- **Spacetime constraints** (1998): Solve for a new motion over the whole clip that keeps features such as foot plants as constraints and the shape of the original signal. Cost: an offline optimization per clip. Good: Preserves what matters in the motion for a figure with different segment lengths.. Watch out: Offline and slow; for the same structure with different proportions..
 - **Footskate cleanup** (2002): After retargeting or editing, adjust the pose with IK so planted feet are exactly still, with only smooth changes. Cost: a pass of IK per frame. Good: Removes foot skate cheaply and works in real time.. Watch out: Fixes contacts only; does not fix wrong poses..
 - **Humanoid avatar mapping (Unity)** (Unity 4): Map your bones to a fixed humanoid set once; any humanoid clip plays on any humanoid avatar, relative to the body transform. Cost: one avatar setup per character. Good: Almost no setup for humanoids; shared clips across the cast.. Watch out: Humanoids only, a T-stance model, and little control over how proportions are handled..
 - **IK Rig chain retargeting (Unreal)** (UE 5.0): Describe each skeleton as chains and a pelvis, edit a retarget pose, and set per-chain rotation, translation and IK modes. Cost: an IK Rig per skeleton and one retargeter asset per pair. Good: Works on any skeleton, not only humanoids, with IK goals for feet and hands.. Watch out: More settings to tune per chain..
-- **BoneMap and profile (Godot)** (Godot 4): Map bones to a humanoid profile at import, fix rest poses and normalise position tracks, or retarget at runtime with a modifier. Cost: a BoneMap per skeleton. Good: Free, built into the import pipeline; also works at runtime.. Watch out: Humanoid profile; extra bones and unusual rigs need manual work..
+- **BoneMap and profile (Godot)** (Godot 4): Map bones to a humanoid profile at import, fix rest poses and normalize position tracks, or retarget at runtime with a modifier. Cost: a BoneMap per skeleton. Good: Free, built into the import pipeline; also works at runtime.. Watch out: Humanoid profile; extra bones and unusual rigs need manual work..
 
 ## In VR
 

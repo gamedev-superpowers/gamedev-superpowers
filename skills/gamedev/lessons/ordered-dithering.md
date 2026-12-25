@@ -69,7 +69,7 @@ Dithering in the wrong space: thresholds applied to sRGB-encoded values make the
 Dither methods, oldest or simplest first.
 
 - **Ordered (Bayer matrix)** (1973): Compare each pixel with a small tiled threshold matrix. Cost: One lookup per pixel, fully parallel. Good: Stable between frames, fast, looks deliberate. Watch out: A visible crosshatch, repetitive at low levels.
-- **Error diffusion (Floyd-Steinberg)** (1976): Round a pixel and push the error to its unvisited neighbours. Cost: Serial pass over the image. Good: Best look on still images. Watch out: Boils when the image changes; cannot run per pixel in parallel.
+- **Error diffusion (Floyd-Steinberg)** (1976): Round a pixel and push the error to its unvisited neighbors. Cost: Serial pass over the image. Good: Best look on still images. Watch out: Boils when the image changes; cannot run per pixel in parallel.
 - **Blue noise mask** (1993): Compare with a precomputed texture whose noise has no low frequencies. Cost: One texture read. Good: No grid, no clumps, as cheap as ordered. Watch out: Needs a tileable texture; looks grainy at low levels.
 - **Arbitrary-palette ordered dither** (2011): Mix the two or three nearest palette colors with a threshold map when levels are not evenly spaced. Cost: A few palette searches per pixel. Good: Works with fixed console palettes and stays stable. Watch out: Slower than uniform quantization.
 

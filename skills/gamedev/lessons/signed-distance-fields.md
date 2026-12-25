@@ -60,7 +60,7 @@ Render UI text and icons with multi-channel SDF atlases: generate MSDF glyphs of
 
 ## Traps
 
-Generating the field with too small a distance range, so outlines and shadows clip or the edge aliases when minified. Too little atlas padding, so neighboring glyphs bleed into each other. Using a fixed smoothstep width instead of fwidth, giving blurry text when small and jaggy text when large. Expecting a single-channel SDF to keep sharp corners. Compressing SDF textures with block formats that add error right at the 0.5 edge.
+Generating the field with too small a distance range, so outlines and shadows clip or the edge aliases when minified. Too little atlas padding, so neighboring glyphs bleed into each other. Using a fixed smoothstep width instead of fwidth, giving jagged text when small and blurry text when large. Expecting a single-channel SDF to keep sharp corners. Compressing SDF textures with block formats that add error right at the 0.5 edge.
 
 ## In VR
 

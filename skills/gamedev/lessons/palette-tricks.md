@@ -59,7 +59,7 @@ Build an indexed-color renderer. Store the picture as a W x H array of byte indi
 
 ## Traps
 
-Filtering the index texture: linear filtering, mipmaps or texture compression blend index values, so a pixel between slot 3 and slot 9 picks the color of slot 6. Use point filtering, no mips, no compression and sRGB off for the index texture. Sampling the palette at index / 255 instead of (index + 0.5) / width, which lands between texels and picks a neighbour. Putting the animated colors in no particular order, so cycling looks like random flashing instead of flow. Reusing one slot for unrelated things, such as water and sky, so one cycle moves both. Coloring per pixel when imitating the NES, which colors per 16x16 area, then wondering why the real hardware grid breaks the art. Creating a new material for every palette, which can break batching; keep all palettes as rows of one texture and pass the row number per sprite.
+Filtering the index texture: linear filtering, mipmaps or texture compression blend index values, so a pixel between slot 3 and slot 9 picks the color of slot 6. Use point filtering, no mips, no compression and sRGB off for the index texture. Sampling the palette at index / 255 instead of (index + 0.5) / width, which lands between texels and picks a neighbor. Putting the animated colors in no particular order, so cycling looks like random flashing instead of flow. Reusing one slot for unrelated things, such as water and sky, so one cycle moves both. Coloring per pixel when imitating the NES, which colors per 16x16 area, then wondering why the real hardware grid breaks the art. Creating a new material for every palette, which can break batching; keep all palettes as rows of one texture and pass the row number per sprite.
 
 ## Variants
 

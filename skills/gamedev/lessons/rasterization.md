@@ -2,7 +2,7 @@
 
 Also called: barycentrics, edge functions, top-left rule, perspective-correct interpolation.
 
-Give a shared edge one owner and interpolate through perspective. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/rasterization/
+Decide which pixels a triangle owns, and blend values across it. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/rasterization/
 
 ## Symptoms
 

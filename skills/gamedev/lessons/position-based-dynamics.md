@@ -2,7 +2,7 @@
 
 Also called: PBD, XPBD, compliance, Lagrange multiplier.
 
-Give a distance constraint a measurable softness. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/position-based-dynamics/
+Make a rope as soft as you like, and keep it that way. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/position-based-dynamics/
 
 ## Symptoms
 

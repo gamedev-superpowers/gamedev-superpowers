@@ -2,7 +2,7 @@
 
 Also called: Gilbert Johnson Keerthi, expanding polytope algorithm, Minkowski difference.
 
-Turn two convex shapes into a search around the origin. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/gjk-epa/
+One collision test for every shape without dents. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/gjk-epa/
 
 ## Symptoms
 

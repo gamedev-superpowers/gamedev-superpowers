@@ -2,7 +2,7 @@
 
 Also called: save system, save and load, serialization, savegame, PlayerPrefs, persistence, atomic save, save file corruption, save versioning, USaveGame, persistentDataPath, autosave.
 
-Keep a usable checkpoint through an interrupted write. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/save-games/
+What to store, and how to survive a power cut in the middle. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/save-games/
 
 ## Symptoms
 

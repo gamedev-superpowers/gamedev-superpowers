@@ -13,7 +13,7 @@ Give a rough metal back the light it loses, with one extra lobe built from a sma
 
 ## Use it when
 
-Use it when rough metals, or any rough specular lobe, render darker than polished ones in a white furnace test, and you can spare two lookups shared across lights at a shading point and a third for each incident direction. It gets the angle dependence and the colour of tinted metals right, which a single scale factor does not. If you cannot afford the lookups, the cheaper rescale in the microfacet lesson multiplies the existing lobe using a single lookup. Skip it for cloth, hair and skin, which use other lobes, and for stylised looks where a ramp is easier to direct. On a dielectric the effect is small because F0 is small, so it matters mostly for metals and rough, strong specular.
+Use it when rough metals, or any rough specular lobe, render darker than polished ones in a white furnace test, and you can spare two lookups shared across lights at a shading point and a third for each incident direction. It gets the angle dependence and the color of tinted metals right, which a single scale factor does not. If you cannot afford the lookups, the cheaper rescale in the microfacet lesson multiplies the existing lobe using a single lookup. Skip it for cloth, hair and skin, which use other lobes, and for stylised looks where a ramp is easier to direct. On a dielectric the effect is small because F0 is small, so it matters mostly for metals and rough, strong specular.
 
 ## Not when
 

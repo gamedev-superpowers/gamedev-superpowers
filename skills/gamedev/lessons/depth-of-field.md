@@ -61,7 +61,7 @@ Implement depth of field as a post pass on linear HDR color plus linear view dep
 
 ## Traps
 
-Blurring each pixel by its own CoC only, which leaves halos around sharp foreground and cut-out edges on blurry foreground. Computing CoC from non-linear depth. Running it after tone mapping, so bokeh highlights stay dull grey discs instead of bright circles. Snapping focus instantly when the probe crosses an edge, so the image pumps. A max radius so large that the half-resolution pass shows its texels.
+Blurring each pixel by its own CoC only, which leaves halos around sharp foreground and cut-out edges on blurry foreground. Computing CoC from non-linear depth. Running it after tone mapping, so bokeh highlights stay dull gray discs instead of bright circles. Snapping focus instantly when the probe crosses an edge, so the image pumps. A max radius so large that the half-resolution pass shows its texels.
 
 ## In VR
 

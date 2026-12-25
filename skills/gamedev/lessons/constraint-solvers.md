@@ -2,7 +2,7 @@
 
 Also called: PBD, XPBD, position based dynamics, sequential impulses, Gauss-Seidel, substepping, TGS, solver iterations, PhysX, Havok, Jolt Physics, Box2D.
 
-Why ropes stretch, stacks jitter and small steps beat many iterations. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/constraint-solvers/
+Why ropes stretch, stacks shake and small steps help. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/constraint-solvers/
 
 ## Symptoms
 

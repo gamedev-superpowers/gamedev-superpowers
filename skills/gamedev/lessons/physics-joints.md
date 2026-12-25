@@ -2,7 +2,7 @@
 
 Also called: hinge, revolute joint, joint anchor.
 
-Choose what a connection still lets move. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/physics-joints/
+Tie two objects together and choose what can still move. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/physics-joints/
 
 ## Symptoms
 

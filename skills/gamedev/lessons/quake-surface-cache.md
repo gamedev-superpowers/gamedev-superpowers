@@ -2,7 +2,7 @@
 
 Also called: Quake, surface caching, software rasterizer, lightmap cache, Michael Abrash, PVS.
 
-A moving camera can reuse yesterday’s lighting. A moving lamp can spoil it. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/quake-surface-cache/
+Light a wall once, then reuse it until a lamp moves. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/quake-surface-cache/
 
 ## Symptoms
 

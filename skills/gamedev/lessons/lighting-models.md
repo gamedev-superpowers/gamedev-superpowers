@@ -2,7 +2,7 @@
 
 Also called: forward rendering, deferred rendering, Forward+, clustered forward, tiled deferred, G-buffer, many lights, visibility buffer, light culling, MegaLights, tiled shading, light limit per object.
 
-How many lights can touch one pixel before the frame dies. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/lighting-models/
+Hundreds of lamps, without checking each one for every pixel. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/lighting-models/
 
 ## Symptoms
 

@@ -14,7 +14,7 @@ Every extra option costs decision time. Background for people (explanation and i
 
 ## Use it when
 
-Main menus, settings, dialogue choices, ability wheels, crafting screens, shop lists and onboarding. Less relevant to expert players with memorised layouts who no longer choose so much as recall positions.
+Main menus, settings, dialogue choices, ability wheels, crafting screens, shop lists and onboarding. Less relevant to expert players with memorized layouts who no longer choose so much as recall positions.
 
 ## Not when
 
