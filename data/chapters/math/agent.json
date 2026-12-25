@@ -1,0 +1,277 @@
+{
+ "vectors": {
+  "prompt": "Move and aim with vectors, not with separate branches for x and y. Get the direction to a target as target position minus own position, and divide by its length only when the length is above a small threshold such as 0.001. Below it, keep the last facing or do nothing. For player input, build one vector from both axes and shorten it to length 1 only if it is longer, so diagonals match straight speed and a half-tilted stick still walks. Apply any dead zone to the length of that vector. Multiply by speed in units per second and by the frame time. When moving onto a target, limit the step to the remaining distance. For range checks, compare the squared distance with the squared radius.",
+  "symptoms": [
+   "my character moves faster diagonally",
+   "the enemy runs away from the player instead of toward them",
+   "object disappears and its position becomes NaN",
+   "enemy jitters back and forth on top of the player",
+   "a slight stick tilt makes the character run at full speed",
+   "homing pickup overshoots and circles the player",
+   "explosion knockback gets stronger the farther away you are",
+   "diagonal bullets fly faster than straight ones",
+   "range check triggers at the wrong distance"
+  ],
+  "engines": {
+   "unity": "Vector2/Vector3: (target - transform.position).normalized returns the zero vector when the input is too small to normalize. Vector2.ClampMagnitude(input, 1f) for movement input. sqrMagnitude against radius * radius for range checks.",
+   "unreal": "Subtract FVectors, then GetSafeNormal(), which returns zero when the vector is too short to normalize. GetClampedToMaxSize(1) for input. SizeSquared() of the difference against a squared radius.",
+   "godot": "position.direction_to(target) is the normalized difference, and normalized() gives (0, 0) at length 0. Input.get_vector() already limits input to length 1 with a circular dead zone; limit_length(1.0) does it for your own vector. distance_squared_to() for range checks."
+  },
+  "vr": "Flatten the head or controller forward onto the floor and normalize again before walking along it, or looking down slows the player. Guard that step: looking straight down leaves a zero vector.",
+  "avoid": "Do not normalize where the length carries meaning, such as velocity, impulse or stick tilt. On a board where a diagonal counts as one step, keep the rule of the board and do not force straight-line length onto it.",
+  "verify": "Start from one spot and hold each of the eight directions for 2 seconds: all eight distances match within 1%. Tilt a stick halfway and check the speed is about half. Put a chaser exactly on its target, run a frame and assert no position is NaN. Move the target behind the chaser and check it turns around toward it. Log speed as the length of the position change divided by the frame time.",
+  "terms": [
+   "vector math",
+   "normalize",
+   "unit vector",
+   "magnitude",
+   "direction vector",
+   "diagonal movement speed",
+   "vector subtraction",
+   "squared distance",
+   "NaN position"
+  ],
+  "levers": [
+   "Order of subtraction: target minus self points at the target, the reverse points away.",
+   "Normalize or limit: normalizing turns a light stick tilt into full speed.",
+   "Zero-length guard: without it a chaser standing on its target has no direction.",
+   "Step size: a step longer than the remaining distance overshoots and jitters.",
+   "Frame time: speed per frame instead of per second changes with the frame rate.",
+   "Dead zone shape: a dead zone on each axis pulls the stick toward straight lines.",
+   "Acceleration and friction: how fast the velocity arrow grows and dies.",
+   "Camera-relative input: turning the input by the camera yaw changes what up means.",
+   "Collision response: a wall that removes part of the arrow changes the speed along it.",
+   "Walk animation: feet that do not match the length of the velocity slide."
+  ]
+ },
+ "angles-and-rotation": {
+  "prompt": "Turn an object on one axis with one signed angle. Get the wanted angle with atan2(dy, dx) in the engine's own axis convention, add the offset for the way the art faces, and convert between degrees and radians in one place. Take the difference with the engine's shortest-angle function, or mod(diff + 180, 360) - 180 with a mod that never returns a negative. Turn by at most turnSpeed * dt and stop on the target, never past it; 180 degrees per second is a place to start. When the direction to the target has almost no length, keep the old angle. Blend yaw values with the angle-aware lerp, not a plain one.",
+  "symptoms": [
+   "turret spins the long way round when the target passes behind it",
+   "enemy does a full circle when its angle crosses from 359 to 0",
+   "sprite faces 90 degrees off from where it moves",
+   "up and down are mirrored when the enemy looks at the player",
+   "rotation jitters back and forth around the target angle",
+   "I expected 90 and got 1.57",
+   "camera yaw jumps when it passes 180",
+   "turn speed changes with the frame rate",
+   "character snaps to face east when standing on the target"
+  ],
+  "engines": {
+   "unity": "Mathf.Atan2(y, x) returns radians, multiply by Mathf.Rad2Deg. Mathf.DeltaAngle gives the shortest difference, Mathf.MoveTowardsAngle turns at a fixed rate and Mathf.LerpAngle blends. Vector3.SignedAngle(from, to, axis) on a ground plane.",
+   "unreal": "FMath::FindDeltaAngleDegrees(A1, A2) for the smallest difference. FRotator is in degrees. To blend, UKismetMathLibrary::RLerp (the Lerp (Rotator) node) with bShortestPath on; FMath::LerpRange on rotators does not take the shortest path. UKismetMathLibrary::RInterpTo_Constant turns at a steady rate.",
+   "godot": "atan2(y, x) and Vector2.angle() are in radians, with deg_to_rad and rad_to_deg to convert. angle_difference(from, to), rotate_toward(from, to, delta) and lerp_angle(from, to, weight) all handle the wrap."
+  },
+  "vr": "Do not rotate the player's view smoothly from a script unless they chose it; offer snap turns in fixed steps. Headset and stick headings wrap like any other angle, so compare them with the short difference.",
+  "avoid": "Do not convert two vectors into angles just to compare directions: a dot product does it. Do not keep three Euler angles for an object that turns freely in 3D: use quaternions.",
+  "verify": "Assert difference(350, 10) is +20, difference(10, 350) is -20 and difference(0, 180) has size 180. Circle the target around the turret twice, slower than the turret can turn, and check that it never turns more than turnSpeed * dt in a step and never reverses. Put the target exactly on the turret and check the angle does not change. Time a 180 degree turn at 30 and at 144 frames per second: the two must agree within one slow frame.",
+  "terms": [
+   "atan2",
+   "radians",
+   "degrees",
+   "angle wrapping",
+   "shortest rotation",
+   "lerp angle",
+   "sine and cosine",
+   "look at 2D",
+   "signed angle",
+   "turn rate"
+  ],
+  "levers": [
+   "Argument order of atan2: swapping the two mirrors the angle across the diagonal.",
+   "Units: degrees passed as radians point somewhere that looks random.",
+   "Rest direction of the art: a sprite drawn facing up needs a quarter turn of offset.",
+   "Axis convention: y down on the screen reverses which way is positive.",
+   "Wrap range: without it the object takes the long way at the seam.",
+   "Turn speed: how long an enemy takes to face you.",
+   "Step limit: without it the object oscillates around the target.",
+   "Dead zone: small differences that should not move anything.",
+   "Parent rotation: the local angle and the world angle differ by the parent's.",
+   "What turns: the whole body, only the head, or the body after a delay."
+  ]
+ },
+ "dot-product": {
+  "prompt": "Answer facing questions with dot products, not with angles. Take the arrow from observer to target, skip it when its length is near zero, normalize it and dot it with the observer's forward: positive is in front, negative is behind. For a view cone, compare with the cosine of half the cone angle, computed once, after a squared distance check and before a line-of-sight raycast. Flatten out height first when the cone is meant to be horizontal. To slide along a surface, subtract dot(v, n) * n from the velocity only when dot(v, n) is negative. Clamp lighting dot products at 0.",
+  "symptoms": [
+   "enemy sees me while I am standing behind it",
+   "backstab registers from the front",
+   "the view cone is wider or narrower than the debug drawing",
+   "distant enemies spot me but close ones do not",
+   "character sticks to the wall instead of sliding along it",
+   "guard spots me through walls",
+   "player cannot walk away from a wall after touching it",
+   "back side of my characters is flat black",
+   "stealth check fails when I am above or below the guard"
+  ],
+  "engines": {
+   "unity": "Vector3.Dot(transform.forward, (target - transform.position).normalized) against Mathf.Cos(halfAngle * Mathf.Deg2Rad). Vector3.ProjectOnPlane(velocity, normal) to slide, after checking the sign of the dot.",
+   "unreal": "FVector::DotProduct or the | operator. UKismetMathLibrary::ProjectVectorOnToPlane to slide. AI Perception's sight sense takes a peripheral vision half angle in degrees, measured from forward.",
+   "godot": "forward.dot(position.direction_to(target)). velocity.slide(normal) removes the part along the normal, and CharacterBody2D/3D move_and_slide does it for you."
+  },
+  "vr": "Use the headset's forward vector for what the player is looking at, and allow a wide cone: eyes move inside the headset without the head.",
+  "avoid": "Do not use the dot product alone to steer: its sign says front or back, not left or right. Do not write a custom slide when the engine's character controller already slides.",
+  "verify": "Place a target straight ahead, behind, and to each side and print the dot: about 1, -1, 0 and 0. Walk a target along the edge of the cone at two distances and check that detection flips at the same angle. Move diagonally into a wall and check the speed along the wall equals the along-wall part of the input, and that walking away is free. Draw the cone and the arrows in the debug view.",
+  "terms": [
+   "dot product",
+   "scalar product",
+   "field of view cone",
+   "vision cone",
+   "backstab check",
+   "vector projection",
+   "wall sliding",
+   "Lambert",
+   "half Lambert",
+   "cosine similarity"
+  ],
+  "levers": [
+   "Normalization: without it the result scales with distance.",
+   "Threshold: the cosine of the half angle sets how wide the cone is.",
+   "Which forward: body, head or eyes give different answers.",
+   "Height: a 3D cone and a flattened one disagree on stairs and ledges.",
+   "Line of sight: the cone ignores walls until a raycast checks them.",
+   "Order of subtraction: reversing it swaps front and back.",
+   "Sign test before sliding: removing outward velocity glues bodies to walls.",
+   "Collision normal: an edge or a noisy mesh gives a normal that jumps.",
+   "Detection delay: instant detection feels unfair even with a correct cone.",
+   "Lighting clamp: negative values darken what another light adds."
+  ]
+ },
+ "cross-product": {
+  "prompt": "Use the cross product for side and orientation tests. In 2D compute a.x*b.y - a.y*b.x, and put the meaning of each sign for this engine's axes in one helper with a test. For steering, turn by the sign; when the value is near zero and the dot product is negative, the target is dead behind, so pick a side and keep it until the value is clear of zero. In 3D, normalize a cross result before using it as a direction, and check its length first when the inputs can be parallel, such as forward and world up while looking straight down. Keep one winding order for generated triangles and check it against a face you can see.",
+  "symptoms": [
+   "enemy turns the wrong way to face me",
+   "homing missile flies off when the target is right behind it",
+   "my generated mesh is invisible from the front",
+   "normals point into the object",
+   "camera spins or snaps when looking straight up or down",
+   "my right vector points left",
+   "mirrored level makes NPCs steer the wrong way",
+   "object rolls randomly when I align it to a slope",
+   "point-in-triangle test fails for half the triangles"
+  ],
+  "engines": {
+   "unity": "Vector3.Cross(a, b) follows the left hand rule. Vector3.SignedAngle(from, to, axis) or Vector2.SignedAngle for a signed turn.",
+   "unreal": "UKismetMathLibrary::Cross_VectorVector and CrossProduct2D. Z is up, so read the Z of the cross of forward and the arrow to the target. With X forward and Y right, positive means the target is on the right.",
+   "godot": "Vector3.cross returns the right-handed result. Vector2.cross gives the single signed number, positive when the second vector is clockwise from the first on screen."
+  },
+  "vr": "When you build a right or forward axis from the headset's forward and world up, handle the player looking straight up or down, where the two are parallel and the cross is zero.",
+  "avoid": "Do not use it to test front or back, which is the dot product's job. Do not build rotations by hand from crosses when the engine's look-at function does it with an up vector.",
+  "verify": "Place a target to the left, right, ahead and behind, and assert the turn direction for each, including exactly behind. Mirror the case and assert the sign flips. For a generated mesh, turn on back-face culling and look from the front. Point the camera straight down and check the built axes stay finite and do not jump.",
+  "terms": [
+   "cross product",
+   "perp dot product",
+   "winding order",
+   "which side of a line",
+   "signed area",
+   "handedness",
+   "face normal",
+   "steering left or right",
+   "back-face culling",
+   "orthonormal basis"
+  ],
+  "levers": [
+   "Order of the two arrows: swapping them negates the result.",
+   "Axis convention: y down on screen flips which sign means left.",
+   "Handedness: the same numbers look mirrored in another engine or tool.",
+   "Normalization: the length shrinks as the two arrows line up.",
+   "Parallel inputs: the result is zero and gives no side or axis.",
+   "Dead band near zero: without it steering flickers on a straight course.",
+   "Turn rate: how quickly the chosen side brings the target onto the nose.",
+   "Winding order: decides which face of a triangle is the front.",
+   "Reference up: world up fails when you look straight along it.",
+   "Mirroring: a negative scale turns the faces of a model inside out."
+  ]
+ },
+ "lerp-and-remap": {
+  "prompt": "Map one value to another with inverse lerp, then clamp, then lerp, or with the engine's remap function. Keep the two input ends and the two output ends as named data a designer can edit. Clamp the share unless running past the ends is wanted, and guard an input range of zero width. To change the shape of the response, pass the share through a curve before the final lerp. Blend angles with the angle-aware function. For color ramps with more than two stops use the engine's gradient type, and look at the middle on screen: if it turns muddy or changes hue, add a middle stop or blend in a perceptual space such as Oklab.",
+  "symptoms": [
+   "health bar turns brown in the middle",
+   "explosion heals players outside its radius",
+   "value overshoots past the maximum",
+   "volume goes negative when the player walks away",
+   "camera follow is faster on a faster computer",
+   "gradient from blue to white turns purple",
+   "progress bar never quite reaches the end",
+   "enemy stats break above the level cap",
+   "NaN when the minimum equals the maximum"
+  ],
+  "engines": {
+   "unity": "Mathf.Lerp and Mathf.InverseLerp clamp to 0..1; Mathf.LerpUnclamped does not. Color.Lerp clamps too. Gradient for multi-stop color ramps, with GradientMode.PerceptualBlend when the middle looks wrong.",
+   "unreal": "FMath::Lerp takes the alpha as given, so clamp it yourself. FMath::GetMappedRangeValueClamped or the Map Range Clamped node does the whole remap, and FMath::GetRangePct is the inverse lerp. FLinearColor::LerpUsingHSV blends through hue.",
+   "godot": "inverse_lerp and remap do not clamp their results: wrap them in clampf or clamp. lerp_angle for angles. A Gradient resource for color ramps, whose interpolation_color_space can be set to Oklab."
+  },
+  "vr": "Distance ramps can drive volume and controller vibration the same way. Do not lerp the player's camera toward a target from a script.",
+  "avoid": "Do not use a repeated lerp from the current value as a timer: it depends on the frame rate and may never arrive exactly. Do not hand-write a chain of color ifs when a gradient asset does the job and an artist can edit it.",
+  "verify": "Feed the remap a value below the range, at the lower end, in the middle, at the upper end and above: expect c, c, halfway, d and d. Set both input ends equal and check for no NaN. Draw the color ramp as a strip and look at its middle. Run any per-frame smoothing at 30 and at 144 frames per second and compare the value after one second.",
+  "terms": [
+   "lerp",
+   "linear interpolation",
+   "inverse lerp",
+   "remap",
+   "map range",
+   "clamp",
+   "color ramp",
+   "gradient",
+   "health bar color",
+   "unclamped"
+  ],
+  "levers": [
+   "Input ends: where the effect starts and stops.",
+   "Output ends: how strong it is at each end.",
+   "Clamp: whether values past the ends keep going.",
+   "Curve on the share: where the change is fast and where it is slow.",
+   "Number of stops: a middle stop steers the path between two colors.",
+   "Color space: the same two ends give different middles in RGB, HSV and Oklab.",
+   "Time base: a fixed share per frame changes with the frame rate.",
+   "Wrapping: angles and hues need the short way around.",
+   "Rounding: whole-number results can stick one short of the end.",
+   "Driving value: raw points and share of maximum behave differently when the maximum grows."
+  ]
+ },
+ "closest-point": {
+  "prompt": "Write one function for the closest point on a segment: take the dot product of the point's offset with the segment, divide by the segment's squared length, clamp to 0..1, and return the start when the segment has no length. Build on it: for a capsule compare the squared distance to the segment with the squared sum of radii; for a box clamp each axis, in the box's own space when it is rotated; for a circle or sphere scale the arrow from the center to the radius. Prefer the engine's query for colliders and triangles. For aim help or snapping, score candidates by the distance from the cursor or aim ray to their nearest point, limit the range, and keep the current choice until another beats it by a clear margin.",
+  "symptoms": [
+   "bullets pass through the ends of my capsule hitbox",
+   "enemies far past the end of the laser still take damage",
+   "explosion right next to a big boss does little damage",
+   "aim assist ignores large enemies unless I point at their middle",
+   "snapping flickers between two edges",
+   "closest point returns my own position",
+   "distance checks are slow with hundreds of objects",
+   "NaN when both ends of a line are the same",
+   "rotated box gives the wrong nearest point"
+  ],
+  "engines": {
+   "unity": "Collider.ClosestPoint and Physics.ClosestPoint for box, sphere, capsule and convex mesh colliders; a point inside the collider comes back unchanged, and so does any point when the collider is disabled. Bounds.ClosestPoint for an axis-aligned box.",
+   "unreal": "FMath::ClosestPointOnSegment, ClosestPointOnSegment2D and ClosestPointOnTriangleToPoint. Get Closest Point on Collision on a component, which needs simple collision.",
+   "godot": "Geometry2D and Geometry3D get_closest_point_to_segment, the _uncapped variant for an endless line, and get_closest_points_between_segments."
+  },
+  "vr": "Choose what a hand can grab by the nearest point on each object, not its pivot, or a long object cannot be picked up by its tip.",
+  "avoid": "Do not hand-write mesh or rotated-shape queries the physics engine already answers. For the first thing along a line use a raycast or a shape cast.",
+  "verify": "With a segment from (0,0) to (10,0), assert the results for (7,4), (-3,4) and (13,4). Test a segment of zero length. Test a point inside each shape and decide what the code should return. In a debug view draw the nearest point and a line to it, and drag the query around every end and corner: the line must move without jumps.",
+  "terms": [
+   "closest point on line segment",
+   "point to line distance",
+   "projection",
+   "capsule collision",
+   "distance to box",
+   "squared distance",
+   "snapping",
+   "sticky aim",
+   "aim magnetism",
+   "nearest point"
+  ],
+  "levers": [
+   "Clamp on the share: whether the line ends.",
+   "Which point is measured: center, pivot or nearest surface.",
+   "Shape used: box, capsule or mesh can move the answer by a body width.",
+   "Inside case: getting the point itself back reads as distance zero.",
+   "Rotation: a rotated box must be clamped in its own space.",
+   "Search radius: how far snapping and aim help reach.",
+   "Margin before switching: how steady the chosen target or edge stays.",
+   "Candidate count: narrow with a spatial query before the exact test.",
+   "Units of comparison: squared with squared, plain with plain.",
+   "Movement between frames: a fast object needs a segment test, not a point test."
+  ]
+ }
+}

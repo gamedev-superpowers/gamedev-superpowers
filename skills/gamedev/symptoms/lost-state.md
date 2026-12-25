@@ -10,6 +10,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - removing an item leaves part of its bonus behind: [Stat systems and modifiers](../lessons/stat-modifiers.md)
 
+## Genres
+
+- items are being duplicated: [Extraction loops](../lessons/extraction-loops.md)
+
 ## Retro hardware tricks
 
 - recoloring sprites duplicates the whole sprite sheet: [Indexed color and palette tricks](../lessons/palette-tricks.md)
@@ -17,6 +21,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - looping sounds restart from the beginning when you return to them: [Voice limiting and priority](../lessons/voice-limiting.md)
+
+## Physics engines
+
+- the multithreaded version duplicates or loses pixels: [Falling sand](../lessons/falling-sand.md)
 
 ## Gameplay systems
 

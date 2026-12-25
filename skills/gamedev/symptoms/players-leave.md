@@ -36,6 +36,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - players complain about bloom: [Recoil and spread](../lessons/recoil-and-spread.md)
 - players miss the on-screen buttons or slide off the virtual joystick: [Touch controls](../lessons/touch-controls.md)
 
+## HUDs and menus
+
+- players never look at the ammo counter: [HUD design](../lessons/hud-design.md)
+- players never read the item descriptions: [Tooltips](../lessons/tooltips.md)
+
 ## Creative craft & ideation
 
 - Weeks of art spent on a dull core loop: [Rapid graybox prototyping](../lessons/rapid-prototyping.md)
@@ -55,15 +60,24 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - each balance patch introduces a new dominant option: [Balancing with spreadsheets and simulation](../lessons/balancing-with-simulation.md)
 - players surrender or quit early: [Feedback across a competitive match](../lessons/systemic-feedback.md)
 
-## Level design
-
-- players miss the door: [Guiding players with shape and light](../lessons/guiding-with-shape-and-light.md)
-
 ## Design problems
 
 - players skip or complain about the same dialogue after every death: [Loops and arcs](../lessons/loops-and-arcs.md)
 - players stop planning and attack whatever is nearest: [Showing what will happen next](../lessons/showing-enemy-intent.md)
 - players stop playing ranked to protect their number: [Skill ratings and matchmaking](../lessons/skill-based-matchmaking.md)
+
+## Genres
+
+- players quit after dying; players grind upgrades instead of getting better: [Roguelite runs](../lessons/roguelite-runs.md)
+- players forget where the locked doors were; players never return to old areas: [Metroidvania gates](../lessons/metroidvania-gates.md)
+- it is so stressful that people quit: [Horror and dread](../lessons/horror-and-dread.md)
+- beginners get stuck in a combo and quit: [Fighting games](../lessons/fighting-games.md)
+- new players quit before they automate anything; players never tear anything down: [Automation games](../lessons/automation-games.md)
+- players quit when they are not the impostor: [Social deduction](../lessons/social-deduction.md)
+- I die in the first minute and quit: [Battle royale](../lessons/battle-royale.md)
+- new players lose everything and quit: [Extraction loops](../lessons/extraction-loops.md)
+- Some turns have no way to prevent a loss, and players stop trying: [Tactics games](../lessons/tactics-games.md)
+- A player who returns after a break feels punished and quits again: [Cozy games](../lessons/cozy-games.md)
 
 ## Story & dialogue
 
@@ -83,6 +97,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - Players miss the objective: [Value grouping](../lessons/value-grouping.md)
 - players miss the way forward in a dark area: [Lighting for readability and mood](../lessons/lighting-for-readability-and-mood.md)
 - color-blind players miss enemies: [Color and value hierarchy](../lessons/color-value-hierarchy.md)
+
+## Math you can see
+
+- progress bar never quite reaches the end: [Lerp and remap](../lessons/lerp-and-remap.md)
 
 ## AI & navigation
 

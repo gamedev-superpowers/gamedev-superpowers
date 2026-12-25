@@ -36,6 +36,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - one prop sharp, the next one blurry: [Texel density](../lessons/texel-density.md)
 - black spots or smears in the bake: [Baking normal maps](../lessons/normal-map-baking.md)
 
+## Physics engines
+
+- falling sand stretches out into a trail: [Falling sand](../lessons/falling-sand.md)
+
 ## Gameplay systems
 
 - the ghost blocks its own placement: [Building placement](../lessons/building-placement.md)
@@ -84,6 +88,13 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - players complain the image looks blurry or broken at the edges: [Lens effects: chromatic aberration, vignette and grain](../lessons/lens-effects.md)
 - sharp character has a blurry halo around it: [Depth of field and bokeh](../lessons/depth-of-field.md)
 - motion blur stops at the edge of moving objects; the whole screen smears for one frame after a camera cut; characters blur when they walk on the spot; the weapon or HUD is blurred: [Motion blur](../lessons/motion-blur.md)
+
+## Effects
+
+- sword trail looks jagged or polygonal; trail looks fine in the editor but blocky in the build; trail texture slides or swims; trail stretches when the swing slows down; trail disappears all at once; trail reach does not match the hitbox: [Trails and ribbons](../lessons/trails-and-ribbons.md)
+- motion vectors make the texture smear and wobble; flipbook frames are blurry up close: [Flipbooks and motion vectors](../lessons/flipbooks-and-motion-vectors.md)
+- the distortion shader makes everything behind it blurry; distortion smears pixels from the edge of the screen: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
+- the texture scrolls on my phone but looks blocky: [Scrolling textures](../lessons/scrolling-textures.md)
 
 ## Environment rendering
 

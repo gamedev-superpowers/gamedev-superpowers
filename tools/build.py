@@ -6,6 +6,7 @@ Usage: python tools/build.py"""
 import datetime
 import json
 import re
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -237,6 +238,40 @@ for k in cases:
     if cover := covers.get(k["game"]):
         shells = cover["shells"]
         k["cartridge"] = {"cover": cover["slug"], "shell": shells[talk % len(shells)]}
+
+# The long story of a case study, one file per case, named after the address of its page
+def case_slug(title):
+    """The same rule as caseSlug() in web/src/lib/handbook.ts."""
+    title = re.sub("[\u0300-\u036f'’‘\"“”]", "", unicodedata.normalize("NFKD", title.lower()))
+    return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", title))
+
+
+case_pages = {case_slug(k["title"]): k for k in cases}
+for path in sorted((D / "cases").glob("*.json")):
+    where = f"data/cases/{path.name}"
+    assert path.stem in case_pages, f"{where}: no case in data/cases.json has this address"
+    story = load(path)
+    steps = story["steps"]
+    cited = re.findall(r"\[\[(\w+)\]\]", " ".join(p for step in steps for p in step["text"]))
+    cited += [row[3] for row in story["facts"]]
+    cited += [row["source"] for key in ("tried", "quotes") for row in story.get(key, [])]
+    cited += [step["watch"][0] for step in steps if "watch" in step]
+    known = [source["id"] for source in story["sources"]]
+    assert len(set(known)) == len(known), f"{where}: two sources share an id"
+    assert set(cited) == set(known), f"{where}: cited but not listed, or listed but never cited: {set(cited) ^ set(known)}"
+    assert sum(bool(source.get("first")) for source in story["sources"]) == 1, f"{where}: mark one source as first"
+    assert not (unknown := {step[key] for step in steps for key in ("lesson", "read") if key in step} - slugs), f"{where}: unknown lessons {unknown}"
+    assert len(story.get("searchTitle", story["title"])) <= 60, f"{where}: searchTitle is over 60 characters"
+    links = {source["id"]: source["url"] for source in story["sources"]}
+    for number, step in enumerate(steps, 1):
+        if "watch" in step:
+            assert "youtu" in links[step["watch"][0]], f"{where}: step {number} plays a source that is not on YouTube"
+        if "clip" in step:
+            footage = ROOT / f"web/public/footage/{path.stem}/{number}.mp4"
+            assert footage.exists(), f"{where}: run python tools/footage.py --only {path.stem} for step {number}"
+    for source in story["sources"]:
+        source["check"] = status(source["url"])
+    case_pages[path.stem]["story"] = story
 
 # How games found their players, one file per game, named after its slug
 launches = []
@@ -665,6 +700,7 @@ bad = [
 ]
 bad += [(k["game"], k["title"]) for k in cases if k["check"] in ("broken", "unchecked")]
 bad += [(k["game"], r["title"]) for k in launches for r in k["sources"] if r["check"] in ("broken", "unchecked")]
+bad += [(k["game"], r["title"]) for k in cases if "story" in k for r in k["story"]["sources"] if r["check"] in ("broken", "unchecked")]
 bad += [(name, r["title"]) for name, r in console_sources if r["check"] in ("broken", "unchecked")]
 print(
     f"{len(concepts)} concepts, {n} references ({len(canonical_sources)} unique sources), "

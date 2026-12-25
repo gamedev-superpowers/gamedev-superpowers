@@ -27,6 +27,19 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - things pop in at the far edge: [When limits shape the design](../lessons/hardware-limits-as-creative-catalysts.md)
 
+## Game feel
+
+- the feet pop or slide on landing: [Landings](../lessons/landing-and-footing.md)
+
+## HUDs and menus
+
+- HUD is cut off on my TV: [HUD design](../lessons/hud-design.md)
+- the tooltip disappears before I can reach it: [Tooltips](../lessons/tooltips.md)
+
+## Genres
+
+- bullets disappear into the background: [Bullet hell](../lessons/bullet-hell.md)
+
 ## Story & dialogue
 
 - character pops after the cutscene: [Cutscenes](../lessons/cutscenes.md)
@@ -51,6 +64,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - sounds randomly drop out in big fights: [Voice limiting and priority](../lessons/voice-limiting.md)
 - audio crackles or pops: [Audio latency and buffer size](../lessons/audio-latency.md)
 
+## Math you can see
+
+- object disappears and its position becomes NaN: [Vectors](../lessons/vectors.md)
+
 ## Collisions & queries
 
 - Two touching crates disappear from the broad phase on an axis change: [Sweep and prune](../lessons/sweep-and-prune.md)
@@ -69,6 +86,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - loading a save shows the default state for a frame before the saved state pops in: [Save games](../lessons/save-games.md)
 - items duplicate or vanish when dragging and dropping: [Inventories](../lessons/inventories.md)
 - focus disappears after closing a popup or buying an item: [Menus with a controller](../lessons/controller-menus.md)
+- enemies pop into view late around corners online: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
+- items disappear or double when a belt is edited: [Conveyor belts](../lessons/conveyor-belts.md)
 
 ## 3D graphics
 
@@ -94,6 +113,15 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - bloom looks like a hard-edged halo or pops on and off: [HDR rendering and bloom](../lessons/hdr-bloom.md)
 - reflections disappear when looking down; reflections cut off at the screen edge: [Screen-space reflections](../lessons/screen-space-reflections.md)
+
+## Effects
+
+- trail disappears all at once: [Trails and ribbons](../lessons/trails-and-ribbons.md)
+- the beam vanishes from some angles: [Lightning and beams](../lessons/lightning-and-beams.md)
+- particles inside the shield disappear; smoke behind the shield vanishes when i add distortion: [Energy shields](../lessons/energy-shields.md)
+- the object disappears when the camera turns: [Vertex animation textures](../lessons/vertex-animation-textures.md)
+- smoke disappears behind the refraction shader: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
+- the reveal skips and pops after loading: [Screen transitions](../lessons/screen-transitions.md)
 
 ## Environment rendering
 

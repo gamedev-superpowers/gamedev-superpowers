@@ -41,6 +41,231 @@
   ]
  },
  {
+  "slug": "tile-collisions",
+  "num": "720",
+  "name": "Tile collision",
+  "title": "Tile map collision: one axis at a time, no snagging",
+  "level": "core",
+  "tagline": "Ask only the tiles in your way, one axis at a time",
+  "text": "Your hero runs along a flat floor and stops dead. Nothing is there. Or you jump down and to the right at the corner of a single block, and one build lands you on top while the next smacks you into its side. Both bugs come from how the game asks the map what is solid.\n\nA tile map is a grid, so asking is cheap. Divide an edge of your box by the tile size and you have its column or row. Only the tiles the box would cover need a look, however big the level is. Then ==move one axis at a time==. Step sideways and stop at the first solid tile. Then step up or down and do the same. Push diagonally into a wall and you slide along it, because only the blocked half of the move is lost.\n\nThe order is a rule of your game. At that lone block, moving sideways first lands you on top, and falling first puts you against its side. Choose one and keep it. Rodrigo Monteiro's platformer guide says to go sideways first if you plan to add slopes.\n\nStore the position in whole pixels and keep the leftover fraction in a ==remainder==, as Celeste and TowerFall do. At 0.4 pixels per step the box waits, then moves one. Touching a wall then means exactly touching it.\n\nIf you instead give each tile its own collider in a physics engine, a sliding box can trip on the joint between two floor tiles. Erin Catto, who wrote Box2D, calls these ==ghost collisions==. The loop above never meets them, since a floor you only touch does not overlap you. The price of writing it yourself is that slopes, moving floors and every corner are now your job.",
+  "sections": [
+   [
+    "When to use it",
+    "Use your own tile loop when the level is a grid and the character needs exact, repeatable movement: platformers, top-down adventures, puzzle games. When things must rotate, stack or bounce off each other, use a physics engine and merge the floor tiles into longer shapes."
+   ],
+   [
+    "Implementation example",
+    "```\nT = 16                                  // tile size in pixels\nfunction blocked(x, y, w, h):\n    for ty in floor(y / T) .. floor((y + h - 1) / T):\n        for tx in floor(x / T) .. floor((x + w - 1) / T):\n            if solid(tx, ty): return true\n    return false\n\nfunction moveAxis(body, axis, amount):   // call for x, then for y\n    body.rest[axis] += amount\n    pixels = round(body.rest[axis])\n    body.rest[axis] -= pixels\n    repeat abs(pixels) times:\n        next = copy of body.pos; next[axis] += sign(pixels)\n        if blocked(next.x, next.y, body.w, body.h):\n            body.speed[axis] = 0; body.rest[axis] = 0; return\n        body.pos = next\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing the row at y + h instead of y + h - 1, so a box resting on the floor counts as inside it and cannot walk. Testing only the four corners of a box taller than a tile, which lets a single tile poke into its middle. Moving more than a tile in one jump without checking the tiles between. Moving both axes first and then pushing out of the nearest side, which picks the wrong side at corners. Rounding negative positions toward zero; use floor."
+   ]
+  ],
+  "related": [
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ],
+   [
+    "tunneling",
+    "Tunneling"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "one-way-platforms",
+    "One-way platforms"
+   ],
+   [
+    "slopes-and-stairs",
+    "Slopes and stairs"
+   ]
+  ]
+ },
+ {
+  "slug": "one-way-platforms",
+  "num": "724",
+  "name": "One-way platforms",
+  "title": "One-way platforms: jump up through, drop down through",
+  "level": "core",
+  "tagline": "Solid from above, air from everywhere else",
+  "text": "You jump at a ledge from below, rise through it and land on top. Then you try the same jump a little short. Your head passes the ledge, your feet don't, and you start to fall. In a bad build the game yanks you up onto it anyway.\n\nA ==one-way platform== is ground only from above. The tempting rule is \"solid while you are falling\", and that rule does the yanking: at the top of a short jump you are falling and overlapping. Ask where your feet were before this step instead. If they were on or above the top and would now end below it, the ledge catches you. Otherwise it is air, and sideways moves ignore it completely.\n\n==Dropping through== is a second rule. The player asks, often with down and jump, and the game ignores that ledge until the body is clear. Rodrigo Monteiro's platformer guide suggests switching it off for one frame, or nudging the player one pixel down when nothing else holds them up.\n\nCeleste adds some kindness. If you are still moving up while overlapping a ==jump-through== ledge, the game adds a lift of 40 pixels per second. A sideways dash that arrives up to 6 pixels too low is popped onto the top.\n\nThe price is a second kind of floor that players must read at a glance. Draw it differently, as a thin plank or open grating with air underneath. Every enemy, crate and bullet in your game also needs an answer to whether this floor exists for them.",
+  "sections": [
+   [
+    "When to use it",
+    "Use them for ledges, bridges and scaffolding that the player should reach from below, and for tall rooms that need to be climbed without going around. Use solid tiles for walls, for the edge of a room and wherever dropping through the floor would skip part of the level."
+   ],
+   [
+    "Implementation example",
+    "```\n// y grows downward, feet = y + h\nfunction catches(plat, body):\n    if body.ignored == plat: return false\n    wasAbove = body.prevFeet <= plat.prevTop + 0.01   // both from before this step\n    nowBelow = body.feet >= plat.top\n    return wasAbove and nowBelow and overlapsX(body, plat)\n\n// each step, after platforms have carried their riders and bodies have moved\nbody.ground = none\nfor plat in platforms:\n    if catches(plat, body):\n        body.y = plat.top - body.h\n        body.vy = 0; body.ground = plat\n\nif down and jumpPressed and isOneWay(body.ground):\n    body.ignored = body.ground; body.ground = none\n    body.y += 1                       // only when no solid tile is below\ni = body.ignored\nif i and (body.ground or body.y >= i.bottom or not overlapsX(body, i)):\n    body.ignored = none\n```"
+   ],
+   [
+    "Common mistakes",
+    "Making the ledge solid whenever the player is falling. Letting a ground check count a ledge the body is already inside, which hands out a jump in mid air. Dropping through with a timer, which ends while you are still inside or carries you through the next ledge as well. Turning the collider off for everyone when one player drops. Comparing a rising platform's new position with the player's old one, so it passes through their feet. Not carrying the rider of a sinking ledge, who then falls and lands over and over. Comparing decimal positions with no tolerance, which now and then drops a body straight through."
+   ]
+  ],
+  "related": [
+   [
+    "tile-collisions",
+    "Tile collision"
+   ],
+   [
+    "moving-platforms",
+    "Moving platforms"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ],
+   [
+    "collision-layers-and-triggers",
+    "Collision layers and triggers"
+   ]
+  ]
+ },
+ {
+  "slug": "slopes-and-stairs",
+  "num": "725",
+  "name": "Slopes and stairs",
+  "title": "Slopes and stairs in a character controller",
+  "level": "core",
+  "tagline": "Stay on the ramp going down, and walk up the curb",
+  "text": "You walk down a gentle ramp and your hero hops the whole way, playing the landing sound again and again. A few steps later a curb no higher than an ankle stops a full sprint like a wall.\n\nOn a tile map, a ==slope tile== can store how high the ground is under each column of pixels. A 45 degree ramp on a 16 pixel tile is the list 1, 2, 3 and so on up to 16. A straight slope needs only its two end heights. Look up the column under the middle of your feet and stand there.\n\nDownhill is the hard direction. The ground drops away as you move, and gravity is slow to follow, so you skip off it. The fix is ==ground snapping==: if you were on the ground and did not jump, reach down a short way and stick to what you find. Reach too far and you stay glued to ledges you meant to run off.\n\nYou also pick the ==steepest slope== that counts as floor. Unreal and Godot start at about 45 degrees. Speed is another choice. Quake III keeps your speed along the surface, so you cross the map more slowly on a ramp. Godot's default speeds you up downhill and slows you uphill.\n\nSteps need their own trick. Quake III tries your move, and if something blocks it, lifts you by the step height, moves again and sets you down. Toyful Games went another way for Very Very Valet: the character floats on a spring above the floor, so small bumps never touch it.",
+  "sections": [
+   [
+    "When to use it",
+    "Use height tables when a 2D level is built from tiles and needs ramps. Use a maximum slope, a snap and a step height in any 3D character controller. When stairs are only scenery, put a smooth ramp collider under them and skip the step code."
+   ],
+   [
+    "Implementation example",
+    "```\n// y grows downward, heights are measured up from the bottom of a tile\nslope45 = [1, 2, 3, ... 16]\nfunction groundAt(x, tx, ty):\n    column = floor(x) - tx * T\n    return (ty + 1) * T - height[tile(tx, ty)][column]\n\n// after moving; body.x is the middle of the feet\n// SNAP = ceil(speed * dt * steepest rise / run)\ntop = min(body.prevFeet, body.feet) - STEP   // prevFeet: a fast fall must not skip the ramp\ng = highest ground at body.x, between top and body.feet + SNAP\n// never while rising, or the jump would be undone\nif g exists and body.vy >= 0 and (body.wasGrounded or body.feet >= g):\n    body.feet = g\n    body.vy = 0\n    body.grounded = true\nelse:\n    body.grounded = false\n    // jumping uphill: don't sink into the ramp, keep vy\n    if g exists and body.feet > g: body.feet = g\n```"
+   ],
+   [
+    "Common mistakes",
+    "A snap shorter than the drop in one step, which brings the hopping back. Looking for the ramp only near the new position, so a fast fall ends up underneath it. Snapping while rising, so the jump never leaves the ground. Letting a full tile at the top of a ramp catch the body before the feet get there. Measuring the ground at a corner of the box, so the hero floats on one side of the hill. Letting an idle character creep down a slope. Moving the camera up each stair in a single frame."
+   ]
+  ],
+  "related": [
+   [
+    "tile-collisions",
+    "Tile collision"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ],
+   [
+    "one-way-platforms",
+    "One-way platforms"
+   ],
+   [
+    "moving-platforms",
+    "Moving platforms"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ]
+  ]
+ },
+ {
+  "slug": "moving-platforms",
+  "num": "728",
+  "name": "Moving platforms",
+  "title": "Moving platforms: riding, pushing and jumping off",
+  "level": "core",
+  "tagline": "Decide who moves first, and what the rider keeps",
+  "text": "The platform slides out from under your feet and leaves you hanging in the air. Or it carries you nicely until you jump, and you drop straight down as if it had never moved. A ==moving platform== raises a question that a wall never does: what happens to whoever is on it?\n\nOrder comes first. Note who is standing on it before anything moves. Move the platform, carry the riders by the same amount, then let them walk. A turning platform also has to swing its riders around its center, and Quake III turns the player's view with it.\n\n==Carrying== and ==pushing== are two different jobs. A rider scraped against a wall can simply stop while the platform slides on underneath. Someone standing in the way gets shoved by the leading edge, and with a wall behind them they are crushed. You have to pick what that means. The shared scheme behind Celeste and TowerFall destroys a squeezed object by default, and Celeste first tries to wiggle the player free. A Quake III door hurts what blocks it and reverses, while a crusher keeps coming.\n\nJumping off is where the fun is. Players expect a fast platform to fling them, so add its speed to the jump, the ==lift boost==. Celeste gives at most 250 pixels per second sideways and 130 upward, and nothing downward. Celeste 64 remembers the speed for a tenth of a second, so a slightly late jump still gets it. The price is that your levels now depend on platform timing: speed one up and every jump from it reaches farther.",
+  "sections": [
+   [
+    "When to use it",
+    "Write these rules for any platform, elevator, door or block that moves while something can stand on it or be in its way. A lift that only plays during a cutscene, with the player locked, can simply move both together."
+   ],
+   [
+    "Implementation example",
+    "```\nriders = [b for b in bodies if standsOn(b, plat)]    // before it moves\nv = (path(time) - path(time - dt)) / dt              // exact speed, for jumps\n\nplat.solid = false                  // do not snag on the mover\nfor axis in x, y:                   // one at a time, in whole pixels\n    delta = round(path(time)[axis]) - plat.pos[axis]\n    plat.pos[axis] += delta\n    for b in bodies:\n        if overlaps(b, plat):       // pushing wins over carrying\n            if not b.tryMove(axis, gapToLeadingEdge(b, plat, delta)): b.crush()\n        else if b in riders:\n            b.tryMove(axis, delta)  // a wall may stop it, that is fine\n        else: continue\n        if v != 0: b.liftSpeed = v; b.liftTimer = 0.1   // standing still keeps the last speed\nplat.solid = true\n\n// every step: b.liftTimer -= dt\n// on jump, y grows downward\nif b.liftTimer > 0:\n    b.vel.x += clamp(b.liftSpeed.x, -250, 250)\n    b.vel.y += clamp(b.liftSpeed.y, -130, 0)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Looking for riders after the platform has already moved away from them. Updating the character before the platform, so the rider lags a step behind. Teleporting the platform in a physics engine, so nothing learns that it moved. Letting the rider collide with the platform that is carrying it. Adding a falling platform's downward speed to a jump. Moving a diagonal platform in one go, so its rider is pushed up but never carried sideways. Overwriting the stored speed with zero when the platform stops, so a jump one step late gets nothing. Leaving the crush case to chance."
+   ]
+  ],
+  "related": [
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ],
+   [
+    "one-way-platforms",
+    "One-way platforms"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "tile-collisions",
+    "Tile collision"
+   ],
+   [
+    "fixed-timestep",
+    "Fixed timestep"
+   ]
+  ]
+ },
+ {
+  "slug": "collision-layers-and-triggers",
+  "num": "730",
+  "name": "Collision layers and triggers",
+  "title": "Collision layers, masks and triggers explained",
+  "level": "intro",
+  "tagline": "Decide who can touch whom, and who only wants to be told",
+  "text": "You fire your first fireball and it explodes in your own face. You walk into a coin and get two points. Nothing is wrong with the math that found the overlap. The game has not been told who should care about whom.\n\n==Collision layers== tell it. Each thing belongs to a group, such as player, enemy, player shot, pickup or wall, and a table says which groups notice each other. Player shots meet enemies and walls, not the player. Unity shows this as a grid of checkboxes. Godot splits it in two: the layer an object is on, and the ==mask== of layers it looks for. Box2D's manual suggests listing what should collide, not what should not.\n\nSome things should notice without blocking. A ==trigger==, also called a sensor, reports who is inside its shape and never pushes back. Coins, checkpoints and damage zones are triggers. Floors and walls are solid.\n\nA table cannot say \"not the one who fired you\". The shot has to remember its owner. DOOM lets a fireball pass through the monster that launched it, and Quake III skips your own missiles when it traces your movement.\n\nEvents hold the surprises. A character built from two shapes can touch one coin twice. In Unity, a crate destroyed while it sits on a pressure plate never sends the exit message, so a door that waits for it stays open. Remember who is inside, or mark the coin as taken on the first touch.",
+  "sections": [
+   [
+    "When to use it",
+    "Set up the layer table as soon as a game has more than a player and a floor, because moving things between layers later means testing everything again. A game with three objects can just check what it touched in code."
+   ],
+   [
+    "Implementation example",
+    "```\n// B = blocks, T = only tells you, . = ignores\n//            wall player enemy p_shot e_shot coin\n// wall         .    B     B      T      T     .\n// player       B    .     B      .      T     T\n// enemy        B    B     B      T      T     .\n// player_shot  T    .     T      .      .     .\n// enemy_shot   T    T     T      .      .     .\n// coin         .    T     .      .      .     .\n// enemy shots can hit enemies, so the table alone lets a shooter hit itself\n\nfunction onShotTouch(shot, other):\n    if other == shot.owner or shot.spent: return\n    shot.spent = true\n    if other.hasHealth: other.damage(shot.power)   // a wall has none\n    destroyAtEndOfStep(shot)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Leaving everything on one layer and sorting it out with if statements in every script. Expecting a trigger event when neither side has a physics body. Counting enters and exits with a number, which one missing exit leaves wrong for good. Asking who overlaps right after moving something, before the physics step has run. Sending a fast shot at a thin trigger and trusting the event."
+   ]
+  ],
+  "related": [
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ],
+   [
+    "tunneling",
+    "Tunneling"
+   ],
+   [
+    "spatial-partitioning",
+    "Spatial partitioning"
+   ],
+   [
+    "tile-collisions",
+    "Tile collision"
+   ]
+  ]
+ },
+ {
   "slug": "raycasting",
   "num": "20",
   "name": "Raycasting",

@@ -17,9 +17,17 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - shake feels jittery or cheap: [Screen shake](../lessons/screen-shake.md)
 - movement feels icy; movement feels robotic or too twitchy: [Acceleration and friction](../lessons/acceleration-and-friction.md)
 - UI motion feels mechanical; tweens start or stop abruptly: [Easing](../lessons/easing.md)
+- turning feels floaty or laggy with the mouse: [Mouse look](../lessons/mouse-look.md)
 - the jump feels floaty: [Jump arcs from height and time](../lessons/jump-arcs-from-height-and-time.md)
+- the jump feels stiff, like it's on rails; air movement feels floaty and slippery: [Air control](../lessons/air-control.md)
+- landing feels weightless: [Landings](../lessons/landing-and-footing.md)
+- the dash feels slow and floaty: [Dash and dodge roll](../lessons/dash-and-dodge-roll.md)
 - hits feel weightless; combat feels floaty: [Hit stop](../lessons/hit-stop.md)
 - swinging feels floaty: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
+
+## Genres
+
+- the monster always knows where I am and it feels cheap: [Horror and dread](../lessons/horror-and-dread.md)
 
 ## Light and dark
 

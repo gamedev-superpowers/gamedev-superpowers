@@ -13,12 +13,17 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Game feel
 
 - shake is not frame-rate independent: [Screen shake](../lessons/screen-shake.md)
+- the camera drifts when I am not touching the controller; works on my controller but drifts on another: [Stick dead zones](../lessons/stick-dead-zones.md)
 - I keep drifting past what I want: [Swimming](../lessons/swimming.md)
 
 ## Systems design
 
 - progress differs between a fast and a slow device: [Idle and offline progress](../lessons/idle-and-offline-progress.md)
 - move speed slowly drifts after many buffs are applied and removed: [Stat systems and modifiers](../lessons/stat-modifiers.md)
+
+## Genres
+
+- nobody uses the drift; drifting feels like steering on ice: [Arcade racers](../lessons/arcade-racers.md)
 
 ## 2D game art
 
@@ -47,6 +52,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Physics engines
 
 - joints drift apart or separate under load: [Constraints and solvers](../lessons/constraint-solvers.md)
+- sand spreads further to one side and water drifts the same way every time: [Falling sand](../lessons/falling-sand.md)
 
 ## Cars and driving
 
@@ -61,6 +67,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the same seed gives a different world; generation differs between platforms: [Seeded noise](../lessons/seeded-noise.md)
 - multiplayer abilities desync or feel laggy because prediction was added per ability: [Ability systems: tags, costs, cooldowns](../lessons/gameplay-ability-system.md)
+- multiplayer desyncs after building belts: [Conveyor belts](../lessons/conveyor-belts.md)
 - replays diverge only between platforms or compiler settings: [Fixed-point math](../lessons/fixed-point-math.md)
 
 ## Architecture

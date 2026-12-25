@@ -1,7 +1,7 @@
 // The picture a page shows when somebody shares its link: what it says and what it shows. card-image.ts draws it.
 import { builds, buildPreviewSlug } from './builds';
 import { releaseYear } from './consoles';
-import { caseSlug, cases, chapterTitle, consoles, courseChapters, firstSentences, getCase, launches, launchStudy, lessons, symptomFamilies, type CaseStudy } from './handbook';
+import { caseSlug, caseTitle, cases, chapterTitle, consoles, courseChapters, firstSentences, getCase, launches, launchStudy, lessons, symptomFamilies, type CaseStudy } from './handbook';
 import { stripMarks } from './markdown';
 import { READY_PATHS } from './paths';
 import { peopleProfiles } from './people';
@@ -95,7 +95,7 @@ export const cards = new Map<string, Card>([
     return entry(`build/${build.slug}`, { title: build.name, line: stripMarks(line), art: preview ? demo(preview) : object('learn') });
   }),
   ...cases.map((study) => {
-    const line = readable(study.title) ? study.title : firstSentences(stripMarks(study.takeaway), 1);
+    const line = readable(caseTitle(study)) ? caseTitle(study) : firstSentences(stripMarks(study.takeaway), 1);
     return entry(`case-studies/${caseSlug(study)}`, { title: study.game, line, art: { kind: 'cartridges', studies: [study] } });
   }),
   ...launches.map((launch) => entry(`case-studies/marketing/${launch.slug}`, { title: launch.game, line: launch.title, art: { kind: 'cartridges', studies: [launchStudy(launch)] } })),

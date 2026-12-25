@@ -18,7 +18,14 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Game feel
 
+- muzzle flash and tracers are not on the barrel: [First-person weapons](../lessons/weapon-viewmodels.md)
+- the menu is frozen or crawling during slow-mo: [Slow motion](../lessons/slow-motion.md)
 - the rope flickers on corners: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
+
+## HUDs and menus
+
+- players think the edge flash means they were hit: [Objective markers](../lessons/objective-markers.md)
+- tooltips flash when moving across the inventory: [Tooltips](../lessons/tooltips.md)
 
 ## Composition
 
@@ -46,6 +53,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - Shadows on the face flicker or look blotchy: [A 2D look from 3D: Guilty Gear Xrd](../lessons/xrd-2d-look-3d.md)
 
+## Math you can see
+
+- snapping flickers between two edges: [Closest point](../lessons/closest-point.md)
+
 ## Collisions & queries
 
 - my GJK loops forever or flickers when shapes just touch: [GJK and EPA](../lessons/gjk-epa.md)
@@ -53,6 +64,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - the view flickers between two cameras: [Camera selection and blending](../lessons/camera-system.md)
+- the prompt flickers between two objects: [Interaction prompts](../lessons/interaction-prompts.md)
 - button prompts flicker between keyboard and controller: [Menus with a controller](../lessons/controller-menus.md)
 
 ## AI & navigation
@@ -64,7 +76,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - stripes or moiré on lit surfaces (shadow acne); shadow edges shimmer when the camera turns: [Shadow maps](../lessons/shadow-maps.md)
 - jagged, crawling edges when the camera moves; thin wires and fences flicker; foliage shimmers: [Anti-aliasing](../lessons/anti-aliasing.md)
 - objects flicker in front of and behind each other when i turn the camera; jagged shimmering edges on foliage: [Transparency and draw order](../lessons/transparency-and-draw-order.md)
-- two surfaces flicker where they overlap; decals or coplanar faces flicker in stripes; distant geometry shimmers when the camera moves; flicker gets worse far from the camera: [Z-fighting](../lessons/z-fighting.md)
+- two surfaces flicker where they overlap; decals or coplanar faces flicker in stripes; road markings or signs shimmer against the surface behind them; distant geometry shimmers when the camera moves; flicker gets worse far from the camera: [Z-fighting](../lessons/z-fighting.md)
 - blurry or noisy seams at triangle borders after moving shading to a compute pass: [The visibility buffer](../lessons/visibility-buffer.md)
 
 ## Textures & materials
@@ -95,6 +107,16 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - toon shadow edges are jagged or noisy on a character's face; toon bands shimmer when the light moves: [Toon and cel shading](../lessons/toon-shading.md)
 - focus pumps or flickers when the camera moves: [Depth of field and bokeh](../lessons/depth-of-field.md)
 - raymarched scene is slow or noisy at the edges: [Raymarching signed distance fields](../lessons/raymarching-sdf.md)
+
+## Effects
+
+- the bolt flickers like TV static: [Lightning and beams](../lessons/lightning-and-beams.md)
+- the edges crawl and shimmer: [Dissolve and burn](../lessons/dissolve-and-burn.md)
+- parts of the dome flicker in front of each other when the camera turns: [Energy shields](../lessons/energy-shields.md)
+- one clip flickers into another at the end: [Vertex animation textures](../lessons/vertex-animation-textures.md)
+- heat shimmer is invisible on a phone screen: [Distortion and heat haze](../lessons/distortion-and-heat-haze.md)
+- scan lines shimmer and make moire at a distance; the flicker hurts to look at: [Holograms and glitches](../lessons/holograms-and-glitches.md)
+- a thin flickering line appears where the UVs wrap: [Scrolling textures](../lessons/scrolling-textures.md)
 
 ## Environment rendering
 

@@ -2,6 +2,8 @@
 // One move of a campaign: its picture, then the whole story. A post plays where it stands, a trailer moment loops without sound.
 import type { LaunchStep } from '../lib/handbook';
 import { url } from '../lib/site';
+import FootageLoop from './FootageLoop.astro';
+import VideoStill from './VideoStill.astro';
 
 interface Props { step: LaunchStep; index: number; slug: string; text: (paragraph: string) => string; id: string }
 const { step, index, slug, text, id } = Astro.props;
@@ -11,7 +13,6 @@ const tiktok = step.watch?.map((post) => post.url.match(/tiktok\.com\/.*\/video\
 const youtube = step.watch?.map((post) => post.url.match(/youtube\.com\/watch\?v=([\w-]+)/)?.[1]).find(Boolean);
 const played = step.watch?.find((post) => post.url.includes(tiktok ?? youtube ?? ' '));
 const links = step.watch?.filter((post) => post !== played);
-const footage = (type: string) => url(`footage/${slug}/${index}.${type}`);
 ---
 
 <section class:list={['step', { tall: tiktok }]} aria-labelledby={id}>
@@ -24,21 +25,9 @@ const footage = (type: string) => url(`footage/${slug}/${index}.${type}`);
       allow="encrypted-media; fullscreen; picture-in-picture"
     />
   ) : youtube ? (
-    <div class="wide">
-      <button type="button" data-video={youtube}>
-        <img src={step.clip ? footage('webp') : `https://i.ytimg.com/vi/${youtube}/maxresdefault.jpg`} alt="" loading="lazy" />
-        <span class="btn btn-primary">▶ {played!.what}</span>
-      </button>
-    </div>
+    <div class="wide"><VideoStill video={youtube} title={played!.what} still={step.clip && url(`footage/${slug}/${index}.webp`)} /></div>
   ) : step.clip && (
-    <div class="wide loop" data-loop>
-      <video poster={footage('webp')} preload="none" muted loop playsinline aria-hidden="true">
-        <source src={footage('mp4')} type="video/mp4" />
-      </video>
-      <button type="button" aria-label={`Trailer moment: ${step.title}`} aria-pressed="true">
-        <span class="btn btn-primary">▶ Play</span>
-      </button>
-    </div>
+    <div class="wide"><FootageLoop slug={slug} index={index} title={step.title} /></div>
   )}
 
   <div class="mark">
@@ -55,41 +44,6 @@ const footage = (type: string) => url(`footage/${slug}/${index}.${type}`);
   </div>
 </section>
 
-<script>
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  document.querySelectorAll<HTMLElement>('[data-loop]').forEach((loop) => {
-    const video = loop.querySelector('video')!;
-    const button = loop.querySelector('button')!;
-    let wanted = true;
-    const want = (on: boolean) => {
-      wanted = on;
-      button.setAttribute('aria-pressed', String(on));
-      button.firstElementChild!.textContent = on ? '❚❚ Pause' : '▶ Play';
-      if (on) video.play().catch((error: DOMException) => error.name === 'NotAllowedError' && want(false));
-      else video.pause();
-    };
-    if (calm.matches) want(false);
-
-    new IntersectionObserver((entries) => {
-      if (!entries.at(-1)!.isIntersecting) video.pause();
-      else if (wanted) want(true);
-    }).observe(loop);
-    button.addEventListener('click', () => want(!wanted));
-  });
-
-  document.querySelectorAll<HTMLElement>('[data-video]').forEach((button) =>
-    button.addEventListener('click', () => {
-      const frame = Object.assign(document.createElement('iframe'), {
-        src: `https://www.youtube-nocookie.com/embed/${button.dataset.video}?autoplay=1&rel=0`,
-        title: button.textContent!.trim(),
-        allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture',
-      });
-      button.replaceWith(frame);
-      frame.focus();
-    }),
-  );
-</script>
-
 <style>
   .step {
     display: grid;
@@ -99,50 +53,6 @@ const footage = (type: string) => url(`footage/${slug}/${index}.${type}`);
 
   .wide {
     grid-column: 1 / -1;
-    overflow: hidden;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--radius-panel);
-    background: var(--color-stage);
-    object-fit: cover;
-  }
-
-  .loop {
-    position: relative;
-    aspect-ratio: 2 / 1;
-  }
-
-  .wide :is(button, img, video),
-  .wide :global(iframe) {
-    display: block;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: 0;
-    object-fit: cover;
-  }
-
-  .wide button {
-    position: relative;
-    cursor: pointer;
-  }
-
-  .wide.loop button {
-    position: absolute;
-    inset: 0;
-    background: none;
-  }
-
-  .loop button[aria-pressed='true']:not(:focus-visible) .btn {
-    opacity: 0;
-  }
-
-  .wide .btn {
-    position: absolute;
-    inset: 0;
-    width: max-content;
-    height: max-content;
-    margin: auto;
   }
 
   .post {
@@ -210,10 +120,6 @@ const footage = (type: string) => url(`footage/${slug}/${index}.${type}`);
     .post {
       max-width: var(--size-post);
       margin-inline: auto;
-    }
-
-    .loop {
-      aspect-ratio: 16 / 9;
     }
   }
 </style>

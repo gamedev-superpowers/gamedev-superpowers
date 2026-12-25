@@ -7,7 +7,7 @@ Make the way forward the thing they look at. Background for people (explanation 
 ## Symptoms
 
 - players don't know where to go
-- players miss the door
+- players don't notice the door or exit
 - testers walk in circles
 - players try to climb things that aren't climbable
 - I had to add a waypoint arrow
