@@ -1,25 +1,53 @@
+import { isSoundEnabled, playChime, setSoundEnabled } from '../progress';
 import {
-  FACT_ORDER, FACTS, type Fact, finished, type Game, GUESSES, type Hint, HINT_IDS, HINTS, type Known, known, load, MISS_COST, misses,
-  nameShown, nextFact, opensAt, points, type Puzzle, puzzleOf, readCalendar, type Run, save, type Secret, stats, verdict,
+  FACT_ORDER, FACTS, type Fact, finished, type Game, GUESSES, HINT_COST, load, MISS_COST, misses, nextHint, opensAt, points, type Puzzle,
+  puzzleOf, readCalendar, type Run, save, type Secret, shown, stats, verdict,
 } from './rules';
 import { createSearch } from './search';
 import { copyText, shareText } from './share';
 
-const SECRETS = 5;
-const NAME_SLOT = SECRETS;
+/** Five secrets, then the cover. */
+const COVER = GUESSES - 1;
 const COUNT_MS = 700;
-/** The tiles of a guess turn over before the next secret takes the stage. */
-const REVEAL_MS = 950;
-/** The cover comes into focus in these steps, in pixels across. */
-const FOCUS_STEPS = [6, 10, 16, 28, 52, 110, 420];
+const FLIP_MS = 170;
+const DEAL_MS = 420;
+/** The tiles of a guess turn over before the next card does. */
+const REVEAL_MS = 850;
+/** After the last guess, the table stays for a moment before the result takes its place. */
+const CELEBRATE_MS = 1500;
+const CASCADE_MS = 110;
+const CONFETTI = 60;
+/** The cover comes into focus in these steps, in pixels across. The last card shows the first. */
+const FOCUS_STEPS = [14, 20, 32, 64, 128, 420];
 const FOCUS_MS = 150;
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escape = (text: string) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const plain = (text: string) => text.replaceAll('*', '');
+const wait = (ms: number) => new Promise((done) => setTimeout(done, still ? 0 : ms));
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 /** The name without the year that tells two games apart. */
 const titleOf = (game: Game) => game.name.replace(/ \(.*\)$/, '');
+
+/** The order of the pictures in daily-icons.png, eight to a row. */
+const ICONS = [
+  'Shooter', 'RPG', 'Action', 'Strategy', 'Platform', 'Simulation', 'Horror', 'Puzzle',
+  'Story', 'Survival', 'Builder', 'Roguelike', 'Fighting', 'Racing', 'Arcade', 'Stealth',
+  'Sports', 'Rhythm', 'Party', 'Idle', 'Card game', 'Fantasy', 'Sci-fi', 'Space',
+  'Horror theme', 'War', 'History', 'Crime', 'Comedy', 'Mystery', 'After the end', 'Zombies',
+  'Cute', 'Animals', 'Everyday life', 'Abstract', 'Superheroes', 'Sea', 'First person', 'Third person',
+  'From above', 'Side view', 'Flat screen', 'Solo', 'Together',
+];
+const icon = (name: string, fact: Fact) => {
+  const at = ICONS.indexOf(name === 'Horror' && fact === 'themes' ? 'Horror theme' : name);
+  return at < 0 ? '' : `<i class="daily-icon" style="--x:${at % 8};--y:${Math.floor(at / 8)}"></i>`;
+};
+const HEART = '<svg viewBox="0 0 13 11" aria-hidden="true"><path d="M2 0h3v1h1v1h1V1h1V0h3v1h1v1h1v3h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1z"/><path d="M2 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1h-1v1H9v1H8v1H7v1H6V9H5V8H4V7H3V6H2V5H1V2h1z"/><path d="M2 2h2v1H3v1H2z"/></svg>';
+
+const said = (game: Game, fact: Fact) => shown(game, fact).filter(Boolean).join(', ') || 'On its own';
+/** The file name of a cover. tools/daily_covers.py makes the same one. */
+const slugOf = (name: string) =>
+  name.normalize('NFD').replace(/[^\x20-\x7e]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** Wraps each word, so the words can arrive one by one, and marks the part between asterisks. */
 function words(text: string) {
@@ -56,8 +84,8 @@ export async function mountDaily(root: HTMLElement) {
   // The dev server opens every day, to look at games that are still to come.
   if (import.meta.env.DEV) calendar.today = Math.max(calendar.today, calendar.count);
 
-  const games = (await read<[string, number, string, string, string, string][]>(`${base}games.json`)).map(
-    ([name, year, view, kind, players, studio]): Game => ({ name, year, view, kind, players, studio }),
+  const games = (await read<[string, number, string, string[], string, string, string[], string, 0 | 1][]>(`${base}games.json`)).map(
+    ([name, year, view, kinds, players, studio, themes, series, cover]): Game => ({ name, year, view, kinds, players, studio, themes, series, cover }),
   );
   const byName = new Map(games.map((game) => [game.name, game]));
   const find = (name: string) => byName.get(name)!;
@@ -70,7 +98,6 @@ export async function mountDaily(root: HTMLElement) {
   let puzzle: Puzzle;
   let answer: Game;
   let run: Run;
-  let slot = 0;
   let turn = 0;
 
   const part = <T extends HTMLElement = HTMLElement>(name: string) => view.querySelector<T>(`[data-${name}]`)!;
@@ -90,213 +117,258 @@ export async function mountDaily(root: HTMLElement) {
     puzzle = loaded;
     answer = find(puzzle.game);
     run = runs[day] ?? { guesses: [] };
-    slot = Math.min(run.guesses.length, NAME_SLOT);
     if (finished(run)) finish();
     else play();
   }
 
-  const top = (score = '') => `<div class="daily-top">
+  const top = (left = '') => `<div class="daily-top">
     <nav aria-label="Days">
       <button type="button" data-day="${day - 1}" ${day > 1 ? '' : 'disabled'} aria-label="Older day">‹</button>
       <span>Day ${day}</span>
       <button type="button" data-day="${day + 1}" ${day < calendar.today ? '' : 'disabled'} aria-label="Newer day">›</button>
-    </nav>${score}</div>`;
-
-  function nameShape() {
-    const shape = titleOf(answer).split(' ');
-    const label = shape.map((word) => `${plural(word.length, 'character', 'characters')}${run.letters ? ` starting with ${word[0]}` : ''}`).join(', ');
-    const box = (mark: string, index: number) =>
-      /[\p{L}\p{N}]/u.test(mark) ? `<i>${run.letters && !index ? escape(mark) : ''}</i>` : `<b>${escape(mark)}</b>`;
-    return `<div class="daily-name" role="img" aria-label="${escape(label)}">${shape.map((word) => `<span>${[...word].map(box).join('')}</span>`).join('')}</div>`;
-  }
-
-  function board(facts: Known, before?: Known) {
-    const textOf = (from: Known | undefined, fact: Fact) => from?.[fact] ?? (fact === 'year' ? from?.range : undefined);
-    return `<div class="daily-facts" role="group" aria-label="What you know">${FACT_ORDER.map((fact) => {
-      const text = textOf(facts, fact);
-      const state = facts[fact] ? 'known' : text ? 'narrowed' : 'unknown';
-      const fresh = before && text && text !== textOf(before, fact);
-      return `<div data-state="${state}" ${fresh ? 'data-fresh' : ''}><small>${FACTS[fact]}</small><span>${text ? escape(text) : '?'}</span></div>`;
-    }).join('')}</div>`;
-  }
+    </nav>${left}</div>`;
 
   function tile(guess: Game, fact: Fact, index: number) {
     const result = verdict(guess, answer, fact);
     const newer = guess.year < answer.year;
-    const arrow = fact === 'year' && result !== 'same';
-    const said = result === 'same' ? 'matches' : arrow ? `the answer is ${newer ? 'newer' : 'older'}` : 'no match';
-    return `<div data-verdict="${result}" style="--index:${index}"><span><span class="visually-hidden">${FACTS[fact]}: </span>${escape(String(guess[fact]))}${arrow ? ` <span aria-hidden="true">${newer ? '↑' : '↓'}</span>` : ''}<span class="visually-hidden">, ${said}</span></span></div>`;
+    const arrow = fact === 'year' && result !== 'same' ? `<svg viewBox="0 0 12 24" aria-hidden="true" ${newer ? '' : 'data-down'}><path d="M5 0h2v1h1v1h1v1h1v1h1v1h1v2H9v17H3V7H0V5h1V4h1V3h1V2h1V1h1z"/></svg>` : '';
+    const heard = result === 'same' ? 'right' : arrow ? `the answer is ${newer ? 'newer' : 'older'}` : result === 'near' ? 'partly right' : 'wrong';
+    const content = arrow || fact === 'year' || fact === 'studio' || fact === 'series'
+      ? `<b>${escape(said(guess, fact))}</b>`
+      : shown(guess, fact).map((part) => `<span>${icon(String(part), fact)}<b>${part}</b></span>`).join('');
+    return `<div data-verdict="${result}" data-fact="${fact}" style="--index:${index}"><small>${FACTS[fact]}</small>${arrow}<div>${content}</div><span class="visually-hidden">, ${heard}</span></div>`;
   }
 
+  const row = (name: string) =>
+    `<li class="daily-row"><div class="daily-guess">${find(name).cover ? `<img src="${base}games/${slugOf(name)}.webp" alt="">` : ''}<b>${escape(name)}</b></div>${FACT_ORDER.map((fact, index) => tile(find(name), fact, index)).join('')}</li>`;
   /** The guesses, newest first. */
-  const rows = (fresh = false) =>
-    run.guesses
-      .map((name, index) => {
-        if (!name) return '';
-        const turning = fresh && index === run.guesses.length - 1;
-        return `<li ${turning ? 'data-fresh' : ''}><b>${escape(name)}</b><div class="daily-tiles">${FACT_ORDER.map((fact, at) => tile(find(name), fact, at)).join('')}</div></li>`;
-      })
-      .reverse()
-      .join('');
+  const rows = () => run.guesses.filter((name) => name !== null).map(row).reverse().join('');
+  const table = (content: string) => `<div class="daily-table">
+      <div class="daily-row daily-head" aria-hidden="true"><small>Your guess</small>${FACT_ORDER.map((fact) => `<small>${FACTS[fact]}</small>`).join('')}</div>
+      <ol data-rows aria-label="Your guesses">${content}</ol>
+      <p class="daily-key" aria-hidden="true"><i data-verdict="same"></i>Right <i data-verdict="near"></i>Partly right, or a year within 3 <i data-verdict="other"></i>Wrong</p>
+    </div>`;
 
-  function slots() {
-    return Array.from({ length: GUESSES }, (_, index) => {
-      const last = index === NAME_SLOT;
-      const unlocked = last ? nameShown(run) : index <= run.guesses.length;
-      const label = `${last ? 'The shape of the name' : `Secret ${index + 1}`}${unlocked ? '' : ', locked'}`;
-      const picture = unlocked && !last ? `style="background-image:url(${clip(puzzle.secrets[index].clip, 'jpg')})"` : '';
-      return `<li><button type="button" data-slot="${index}" ${unlocked ? '' : 'disabled'} aria-label="${label}" ${picture}>${last ? 'A_ _' : unlocked ? '' : index + 1}</button></li>`;
-    }).join('');
+  const card = (index: number) => view.querySelector<HTMLButtonElement>(`[data-card="${index}"]`)!;
+  const cardName = (index: number) => (index === COVER ? 'The cover' : `Secret ${index + 1}`);
+  const line = (index: number) => (index === COVER ? 'This is its cover, *in very big pixels.*' : puzzle.secrets[index].text);
+
+  function fill(index: number) {
+    const node = card(index);
+    node.disabled = false;
+    node.dataset.open = '';
+    node.removeAttribute('aria-label');
+    node.innerHTML = `<b>${index === COVER ? '?' : index + 1}</b><span>${escape(plain(index === COVER ? 'The cover' : line(index)))}</span>`;
   }
 
-  function hints(facts: Known) {
-    return HINT_IDS.map((id) => {
-      const free = id === 'name' && !run.name && nameShown(run);
-      const spent = !!run[id] || free || (id === 'fact' && !nextFact(facts));
-      return `<button type="button" class="btn btn-secondary btn-sm" data-hint="${id}" ${spent ? 'disabled' : ''}>${HINTS[id].label} <span>${run[id] ? 'used' : free ? 'open' : `−${HINTS[id].cost}`}</span></button>`;
-    }).join('');
+  /** Turns a row of the list over. Says whether it is still on the page afterwards. */
+  async function flip(index: number) {
+    const node = card(index);
+    if (node.dataset.open !== undefined) return true;
+    node.dataset.open = 'turning';
+    if (!still) await node.animate({ transform: ['none', 'rotateX(90deg)'] }, { duration: FLIP_MS, easing: 'ease-in' }).finished;
+    if (!node.isConnected) return false;
+    fill(index);
+    if (!still) node.animate({ transform: ['rotateX(-90deg)', 'none'] }, { duration: FLIP_MS * 2, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+    return true;
   }
 
-  function legend() {
-    const left = plural(GUESSES - run.guesses.length, 'guess', 'guesses');
-    if (run.guesses.some(Boolean)) return '<i data-verdict="same"></i>Same <i data-verdict="near"></i>Within 3 years <span>↑ newer</span> <span>↓ older</span>';
-    if (run.guesses.length) return `${left} left`;
-    return `Every secret comes from how the game was made. You have ${left}. A miss costs ${MISS_COST} points and opens the next secret.`;
+  /** Puts one open secret on the stage: its clip, and its words one by one. */
+  function show(index: number) {
+    view.querySelectorAll<HTMLElement>('[data-card]').forEach((node, at) => node.setAttribute('aria-current', String(at === index)));
+    const stage = part('stage');
+    stage.toggleAttribute('data-cover', index === COVER);
+    stage.innerHTML = `<div class="daily-picture">${
+      index === COVER
+        ? '<canvas role="img" aria-label="The cover, too coarse to read"></canvas>'
+        : `${video(puzzle.secrets[index].clip)}<small>Our demo, not the game</small>`
+    }</div><p>${words(line(index))}</p>`;
+    if (index === COVER) drawCover(stage.querySelector('canvas')!, FOCUS_STEPS.slice(0, 1));
   }
 
-  interface Before {
-    facts: Known;
-    points: number;
-    slot: number;
-    guessed: boolean;
+  async function turnTo(index: number) {
+    if (await flip(index)) show(index);
   }
-  const snapshot = (guessed: boolean): Before => ({ facts: known(run, answer, find), points: points(run), slot, guessed });
 
-  function play(before?: Before) {
-    const facts = known(run, answer, find);
-    const typing = view.contains(document.activeElement) && matchMedia('(pointer: fine)').matches;
-    view.innerHTML = `${top(`<p class="daily-points"><b data-points>${points(run)}</b> points</p>`)}
-      <h1>Which game hides this?</h1>
-      <div class="daily-stage" data-stage></div>
-      <p class="daily-secret" data-secret></p>
-      <ol class="daily-slots">${slots()}</ol>
-      <form class="daily-form" autocomplete="off">
-        <input data-guess role="combobox" aria-expanded="false" aria-controls="daily-menu" aria-autocomplete="list" aria-label="Name the game" placeholder="Name the game" spellcheck="false">
-        <button type="button" class="btn btn-secondary btn-lg" data-skip>Skip</button>
+  const say = (text: string) => (part('say').innerHTML = words(text));
+
+  /** What a wrong guess taught, in a sentence. */
+  function lessonOf(name: string) {
+    const wrong = find(name);
+    const time = wrong.year === answer.year ? 'came out the same year' : `is ${wrong.year < answer.year ? 'newer' : 'older'}`;
+    const same = FACT_ORDER.filter((fact) => fact !== 'year' && verdict(wrong, answer, fact) === 'same' && shown(wrong, fact)[0]).map((fact) => FACTS[fact].toLowerCase());
+    const list = same.length > 1 ? `${same.slice(0, -1).join(', ')} and ${same.at(-1)}` : same[0];
+    return `Not *${titleOf(wrong)}.* The game you want ${time}${list ? `, with the same ${list}` : ''}.`;
+  }
+
+  function paint() {
+    const left = GUESSES - run.guesses.length;
+    const lives = part('left');
+    lives.setAttribute('aria-label', plural(left, 'guess left', 'guesses left'));
+    [...lives.children].forEach((heart, index) => heart.toggleAttribute('data-lost', index >= left));
+    part('facts').innerHTML = (run.hints ?? []).map((fact) => `<li>${FACTS[fact]}: ${shown(answer, fact).map((part) => `${icon(String(part), fact)}<b>${escape(String(part))}</b>`).join(' ')}</li>`).join('');
+    part<HTMLButtonElement>('hint').disabled = !nextHint(run, answer, find);
+    part('table').hidden = !run.guesses.some(Boolean);
+  }
+
+  function paintSound() {
+    const button = view.querySelector('[data-sound]');
+    if (!button) return;
+    button.textContent = isSoundEnabled() ? 'Sound on' : 'Sound off';
+    button.setAttribute('aria-pressed', String(isSoundEnabled()));
+  }
+
+  function play() {
+    const opened = run.guesses.length;
+    view.innerHTML = `${top(`<div><button type="button" class="daily-sound" data-sound></button><div class="daily-lives" role="img" data-left>${HEART.repeat(GUESSES)}</div></div>`)}
+      <h1>Which game hides these secrets?</h1>
+      <div class="daily-desk">
+        <div class="daily-stage" data-stage></div>
+        <ol class="daily-secrets" aria-label="Secrets">${Array.from({ length: GUESSES }, (_, index) => `<li style="--index:${index}"><button type="button" data-card="${index}" disabled aria-label="${cardName(index)}, closed"><b>${index === COVER ? '?' : index + 1}</b>${index === COVER ? '<span>The cover</span>' : '<i></i>'}</button></li>`).join('')}</ol>
+      </div>
+      <p class="daily-say" data-say></p>
+      <form class="daily-form" data-form autocomplete="off">
+        <input data-guess role="combobox" aria-expanded="false" aria-controls="daily-menu" aria-autocomplete="list" aria-label="Name the game" placeholder="Name the game" spellcheck="false" enterkeyhint="go">
+        <button type="submit" class="btn btn-lg btn-secondary" data-go>Skip</button>
         <ul class="daily-menu" id="daily-menu" role="listbox" aria-label="Games" data-menu hidden></ul>
       </form>
-      <div class="daily-hints" role="group" aria-label="Hints">${hints(facts)}</div>
-      ${board(facts, before?.facts)}
-      <p class="daily-legend">${legend()}</p>
-      <ol class="daily-rows" aria-label="Your guesses">${rows(before?.guessed)}</ol>`;
+      <div class="daily-hints"><button type="button" class="btn btn-secondary btn-sm" data-hint>Hint <span>−${HINT_COST} points</span></button><ul data-facts aria-label="Hints you opened"></ul></div>
+      <div data-table>${table(rows())}</div>`;
+    paint();
+    paintSound();
     mountGuess();
-    if (typing) part<HTMLInputElement>('guess').focus({ preventScroll: true });
-    if (before) countTo(part('points'), before.points, points(run));
-    if (!before?.guessed || still) return show(slot);
-    const mine = ++turn;
-    const next = slot;
-    show(before.slot, false);
-    setTimeout(() => mine === turn && show(next), run.guesses.at(-1) ? REVEAL_MS : FOCUS_MS);
+    for (let index = 0; index < opened; index++) fill(index);
+    const last = run.guesses.at(-1);
+    if (opened === COVER) say('Last guess. Here is the cover.');
+    else if (last) say(lessonOf(last));
+    else say('Every secret is about the same game. A miss or a skip opens the next one.');
+    if (opened) show(opened - 1);
+    const mine = turn;
+    void wait(opened ? 0 : DEAL_MS).then(() => (mine === turn ? turnTo(opened) : undefined));
   }
 
-  function show(index: number, enter = true) {
-    slot = index;
-    const stage = part('stage');
-    const secret = part('secret');
-    view.querySelectorAll<HTMLElement>('[data-slot]').forEach((button) => button.setAttribute('aria-current', String(Number(button.dataset.slot) === index)));
-    if (index === NAME_SLOT) {
-      stage.innerHTML = nameShape();
-      secret.innerHTML = words(`${run.guesses.length === GUESSES - 1 ? 'Last guess. ' : ''}This is the *shape of its name.*`);
-    } else {
-      stage.innerHTML = video(puzzle.secrets[index].clip, 'The secret at work in one of our demos');
-      secret.innerHTML = words(puzzle.secrets[index].text);
-    }
-    for (const node of [stage, secret]) node.toggleAttribute('data-enter', enter);
-  }
-
-  function guess(name: string | null) {
+  async function guess(name: string | null) {
     if (finished(run) || (name && run.guesses.includes(name))) return;
-    const before = snapshot(true);
+    const before = points(run);
+    const mine = ++turn;
     run.guesses.push(name);
     if (name === answer.name) run.won = true;
     keep();
-    if (finished(run)) {
-      status.textContent = '';
-      finish(before.points);
-      return;
+    paint();
+    if (name) {
+      const list = part('rows');
+      list.insertAdjacentHTML('afterbegin', row(name));
+      list.firstElementChild!.setAttribute('data-fresh', '');
     }
-    slot = run.guesses.length;
-    const next = slot < SECRETS ? `Secret ${slot + 1}: ${plain(puzzle.secrets[slot].text)}` : 'Last guess. The shape of the name is open.';
-    status.textContent = `${name ? `It isn’t ${name}.` : 'Skipped.'} ${points(run)} points. ${next}`;
-    play(before);
+    if (finished(run)) return end(mine, before);
+
+    const next = run.guesses.length;
+    const node = card(next);
+    if (name) {
+      playChime('miss');
+      if (!still) part('form').animate({ translate: ['0', '-0.5rem', '0.4rem', '-0.25rem', '0'] }, { duration: FLIP_MS * 2 });
+    }
+    const told = name ? lessonOf(name) : 'Skipped. Here is another one.';
+    say(next === COVER ? `${name ? `Not *${titleOf(find(name))}.* ` : ''}Last guess. Here is the cover.` : told);
+    status.textContent = `${plain(told)} ${cardName(next)}: ${plain(line(next))}`;
+    await wait(name ? REVEAL_MS : 0);
+    if (mine === turn) return turnTo(next);
+    // A quick player has guessed again: this card still opens, and the newest one becomes the big one.
+    if (node.isConnected) fill(next);
   }
 
-  function hint(id: Hint) {
-    const before = snapshot(false);
-    if (id === 'fact') run.fact = nextFact(before.facts);
-    else {
-      run[id] = true;
-      slot = NAME_SLOT;
+  /** The rest of the table turns over, then the result comes. */
+  async function end(mine: number, before: number) {
+    status.textContent = '';
+    playChime(run.won ? 'levelup' : 'miss');
+    say(run.won ? `Yes! *${titleOf(answer)}.*` : 'Out of guesses.');
+    part('form').inert = true;
+    for (let index = 0; index < COVER; index++) {
+      if (card(index).dataset.open !== undefined) continue;
+      void flip(index);
+      await wait(CASCADE_MS);
     }
+    await wait(CELEBRATE_MS);
+    if (mine === turn) finish(before);
+  }
+
+  function hint() {
+    const fact = nextHint(run, answer, find);
+    if (!fact || finished(run)) return;
+    run.hints = [...(run.hints ?? []), fact];
     keep();
-    play(before);
+    paint();
+    playChime('pass');
+    part('facts').lastElementChild!.setAttribute('data-fresh', '');
+    status.textContent = `${FACTS[fact]}: ${said(answer, fact)}`;
   }
 
   function mountGuess() {
     const input = part<HTMLInputElement>('guess');
     const menu = part('menu');
+    const go = part<HTMLButtonElement>('go');
     let found: Game[] = [];
     let active = 0;
-    const paint = () => {
+    const toggle = (shown: boolean) => {
+      menu.hidden = !shown;
+      input.setAttribute('aria-expanded', String(shown));
+    };
+    const paintMenu = () => {
       menu.innerHTML = found.length
         ? found.map((game, index) => `<li role="option" id="daily-option-${index}" data-game="${escape(game.name)}" aria-selected="${index === active}">${escape(game.name)}<small>${game.year}</small></li>`).join('')
         : '<li data-none>That game isn’t in the list. Try another.</li>';
       input.setAttribute('aria-activedescendant', found.length ? `daily-option-${active}` : '');
       menu.children[active]?.scrollIntoView({ block: 'nearest' });
     };
-    const toggle = (shown: boolean) => {
-      menu.hidden = !shown;
-      input.setAttribute('aria-expanded', String(shown));
-    };
     const look = () => {
       const any = input.value.trim() !== '';
-      toggle(any);
-      if (!any) return;
-      found = search(input.value, new Set(run.guesses));
+      found = any ? search(input.value, new Set(run.guesses)) : [];
       active = 0;
-      paint();
+      go.textContent = any ? 'Guess' : 'Skip';
+      go.disabled = any && !found.length;
+      go.classList.toggle('btn-primary', any);
+      go.classList.toggle('btn-secondary', !any);
+      toggle(any);
+      if (any) paintMenu();
+    };
+    const send = (name: string | null) => {
+      input.value = '';
+      look();
+      void guess(name);
     };
     input.addEventListener('input', look);
     input.addEventListener('click', () => menu.hidden && look());
     input.addEventListener('blur', () => toggle(false));
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') toggle(false);
+      // Enter guesses. It never skips, because a skip costs a guess.
+      if (event.key === 'Enter' && !found.length) event.preventDefault();
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
       event.preventDefault();
       if (menu.hidden) return look();
       if (!found.length) return;
       active = (active + (event.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length;
-      paint();
+      paintMenu();
     });
-    // The field keeps its focus while somebody picks from the list.
-    menu.addEventListener('pointerdown', (event) => event.preventDefault());
+    // The field keeps its focus while somebody picks from the list or presses the button.
+    for (const node of [menu, go]) node.addEventListener('pointerdown', (event) => event.preventDefault());
     menu.addEventListener('click', (event) => {
       const option = (event.target as HTMLElement).closest<HTMLElement>('[data-game]');
-      if (option) guess(option.dataset.game!);
+      if (option) send(option.dataset.game!);
     });
     input.form!.addEventListener('submit', (event) => {
       event.preventDefault();
-      if (!menu.hidden && found[active]) guess(found[active].name);
+      send(found[active]?.name ?? null);
     });
-    part('skip').addEventListener('click', () => guess(null));
   }
 
   function bill() {
-    if (!run.won) return [['Six guesses, no match', '0']];
+    if (!run.won) return [];
     const missed = misses(run);
     const lines = [['Start', '100']];
     if (missed) lines.push([plural(missed, 'miss', 'misses'), `−${missed * MISS_COST}`]);
-    for (const id of HINT_IDS) if (run[id]) lines.push([HINTS[id].label, `−${HINTS[id].cost}`]);
+    const hints = run.hints?.length ?? 0;
+    if (hints) lines.push([plural(hints, 'hint', 'hints'), `−${hints * HINT_COST}`]);
     return lines;
   }
 
@@ -321,8 +393,7 @@ export async function mountDaily(root: HTMLElement) {
     return links.filter(([address]) => address).map(([address, label]) => `<a href="${escape(address!)}" rel="noopener">${label}</a>`).join(' · ');
   }
 
-  function drawCover(steps: number[]) {
-    const canvas = part<HTMLCanvasElement>('cover');
+  function drawCover(canvas: HTMLCanvasElement, steps: number[]) {
     const picture = new Image();
     picture.onload = () =>
       steps.forEach((width, index) =>
@@ -338,6 +409,9 @@ export async function mountDaily(root: HTMLElement) {
     picture.src = `${root.dataset.covers}${puzzle.cover}.webp`;
   }
 
+  const confetti = () =>
+    `<div class="daily-confetti" aria-hidden="true">${Array.from({ length: CONFETTI }, () => `<i style="--x:${Math.random()};--turn:${Math.random()};--late:${Math.random()}"></i>`).join('')}</div>`;
+
   /** `from` is the score before the last guess, when the player has just made it. */
   function finish(from?: number) {
     turn++;
@@ -347,21 +421,26 @@ export async function mountDaily(root: HTMLElement) {
     const how = !run.won ? 'It was' : misses(run) ? `You got it on guess ${run.guesses.length}` : 'You got it on the first guess';
     const numbers = [['Days played', played], ['Average', average], ['Best', best], ['Wins in a row', streak]];
     view.innerHTML = `${top()}
-      <section class="daily-end">
+      <section class="daily-end" ${fresh ? 'data-fresh' : ''}>
         <canvas data-cover role="img" aria-label="Cover of ${escape(answer.name)}"></canvas>
-        <div><p>${how}</p><h1 tabindex="-1">${escape(answer.name)}</h1><p>${escape(puzzle.about)}</p></div>
-      </section>
-      <section class="daily-score" aria-label="Score" ${fresh ? 'data-fresh' : ''}>
-        <p><b data-total>${total}</b> points</p>
-        <dl>${bill().map(([label, value], index) => `<div style="--index:${index}"><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+        <div>
+          <p>${how}</p>
+          <h1 tabindex="-1">${escape(answer.name)}</h1>
+          <p>${escape(puzzle.about)}</p>
+          <div class="daily-score" role="group" aria-label="Score">
+            <p><b data-total>${total}</b> points</p>
+            <dl>${bill().map(([label, value], index) => `<div style="--index:${index}"><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+          </div>
+          <div class="daily-actions"><button type="button" class="btn btn-primary btn-lg" data-copy>Copy result</button>${nextStep()}</div>
+        </div>
+        ${fresh && run.won && !still ? confetti() : ''}
       </section>
       <dl class="daily-stats">${numbers.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <div class="daily-actions"><button type="button" class="btn btn-primary btn-lg" data-copy>Copy result</button>${nextStep()}</div>
       <h2>Now play its secrets</h2>
       <ol class="daily-lessons">${puzzle.secrets.map(lesson).join('')}</ol>
       <p class="daily-sources">The people behind it: ${escape(puzzle.by)}. ${sources()}</p>
-      ${run.guesses.some(Boolean) ? `<h2>Your guesses</h2><ol class="daily-rows">${rows()}</ol>` : ''}`;
-    drawCover(fresh && !still ? FOCUS_STEPS : FOCUS_STEPS.slice(-1));
+      ${run.guesses.some(Boolean) ? `<h2>Your guesses</h2>${table(rows())}` : ''}`;
+    drawCover(part<HTMLCanvasElement>('cover'), fresh && !still ? FOCUS_STEPS : FOCUS_STEPS.slice(-1));
     part('copy').addEventListener('click', async (event) => {
       const button = event.currentTarget as HTMLElement;
       const link = new URL(location.pathname, location.origin).href;
@@ -377,11 +456,13 @@ export async function mountDaily(root: HTMLElement) {
   view.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest('button');
     if (button?.dataset.day) void open(Number(button.dataset.day));
-    if (button?.dataset.slot) {
-      turn++;
-      show(Number(button.dataset.slot));
+    if (button?.dataset.card) show(Number(button.dataset.card));
+    if (button?.matches('[data-hint]')) hint();
+    if (button?.matches('[data-sound]')) {
+      setSoundEnabled(!isSoundEnabled());
+      paintSound();
+      playChime('pass');
     }
-    if (button?.dataset.hint) hint(button.dataset.hint as Hint);
   });
   await open(day);
 }

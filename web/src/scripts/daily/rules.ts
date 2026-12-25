@@ -21,41 +21,39 @@ export interface Puzzle {
 export interface Game {
   name: string;
   year: number;
+  kinds: string[];
+  themes: string[];
   view: string;
-  kind: string;
   players: string;
   studio: string;
+  /** Empty when no other game in the list belongs to it. */
+  series: string;
+  /** Whether there is a small cover under public/daily/games/. */
+  cover: 0 | 1;
 }
 
-export type Fact = Exclude<keyof Game, 'name'>;
-export type Hint = 'fact' | 'name' | 'letters';
+export type Fact = Exclude<keyof Game, 'name' | 'cover'>;
 
 export interface Run {
   /** The games named so far. A skipped turn is null. */
   guesses: (string | null)[];
-  fact?: Fact;
-  name?: true;
-  letters?: true;
+  /** The facts that hints have opened. */
+  hints?: Fact[];
   won?: true;
 }
 
 export type Runs = Record<number, Run>;
 
 export const GUESSES = 6;
+export const HINTS = 3;
 export const MISS_COST = 12;
+export const HINT_COST = 10;
 const NEAR_YEARS = 3;
 
-export const FACTS: Record<Fact, string> = { year: 'Year', view: 'View', kind: 'Kind', players: 'Players', studio: 'Studio' };
+export const FACTS: Record<Fact, string> = { year: 'Year', kinds: 'Kind', themes: 'Themes', view: 'View', players: 'Players', studio: 'Studio', series: 'Series' };
 export const FACT_ORDER = Object.keys(FACTS) as Fact[];
-/** The order in which the paid hint opens them: the ones that say least come first. */
-const HINT_ORDER: Fact[] = ['kind', 'view', 'year', 'players', 'studio'];
-
-export const HINTS: Record<Hint, { label: string; cost: number }> = {
-  fact: { label: 'Open a fact', cost: 5 },
-  name: { label: 'Shape of the name', cost: 10 },
-  letters: { label: 'First letters', cost: 15 },
-};
-export const HINT_IDS = Object.keys(HINTS) as Hint[];
+/** The order in which hints open them: the ones that say least come first. */
+const HINT_ORDER: Fact[] = ['themes', 'kinds', 'view', 'year', 'players', 'studio'];
 
 const DAY = 86_400_000;
 
@@ -75,45 +73,38 @@ export const opensAt = (day: number, launch: number) => launch + (day - 1) * DAY
 
 export const misses = (run: Run) => run.guesses.length - (run.won ? 1 : 0);
 export const finished = (run?: Run) => !!run && (!!run.won || run.guesses.length >= GUESSES);
-export const nameShown = (run: Run) => !!run.name || !!run.letters || run.guesses.length === GUESSES - 1;
-
 export function points(run: Run) {
   if (finished(run) && !run.won) return 0;
-  return 100 - misses(run) * MISS_COST - HINT_IDS.reduce((sum, id) => sum + (run[id] ? HINTS[id].cost : 0), 0);
+  return 100 - misses(run) * MISS_COST - (run.hints?.length ?? 0) * HINT_COST;
 }
 
 export type Verdict = 'same' | 'near' | 'other';
 
+/** What a fact holds, one by one. A game for one player or many counts as both. */
+const parts = (game: Game, fact: Fact): (string | number)[] => {
+  if (fact === 'players') return game.players === 'Both' ? ['Solo', 'Together'] : [game.players];
+  return [game[fact]].flat();
+};
+
+/** Near is a year close by, or a part of the list in common. */
 export function verdict(guess: Game, answer: Game, fact: Fact): Verdict {
-  if (guess[fact] === answer[fact]) return 'same';
-  return fact === 'year' && Math.abs(guess.year - answer.year) <= NEAR_YEARS ? 'near' : 'other';
+  if (fact === 'year' && guess.year !== answer.year) return Math.abs(guess.year - answer.year) <= NEAR_YEARS ? 'near' : 'other';
+  const mine = parts(guess, fact);
+  const theirs = parts(answer, fact);
+  const shared = mine.filter((part) => theirs.includes(part)).length;
+  if (shared === mine.length && shared === theirs.length) return 'same';
+  return shared ? 'near' : 'other';
 }
 
-/** What the guesses and hints have settled so far. `range` narrows the year until it is known. */
-export type Known = Partial<Record<Fact | 'range', string>>;
+/** The parts of a fact to show. */
+export const shown = parts;
 
-export function known(run: Run, answer: Game, find: (name: string) => Game): Known {
-  const facts: Known = {};
-  let from = -Infinity;
-  let to = Infinity;
-  for (const name of run.guesses) {
-    if (!name) continue;
-    const guess = find(name);
-    for (const fact of FACT_ORDER) if (guess[fact] === answer[fact]) facts[fact] = String(answer[fact]);
-    if (guess.year < answer.year) from = Math.max(from, guess.year + 1);
-    if (guess.year > answer.year) to = Math.min(to, guess.year - 1);
-  }
-  if (run.fact) facts[run.fact] = String(answer[run.fact]);
-  if (!facts.year) {
-    if (from === to) facts.range = String(from);
-    else if (Number.isFinite(from) && Number.isFinite(to)) facts.range = `${from} to ${to}`;
-    else if (Number.isFinite(from)) facts.range = `${from} or later`;
-    else if (Number.isFinite(to)) facts.range = `${to} or earlier`;
-  }
-  return facts;
+/** The fact the next hint opens. It skips what a guess has already matched. */
+export function nextHint(run: Run, answer: Game, find: (name: string) => Game) {
+  const guesses = run.guesses.filter((name) => name !== null).map(find);
+  if ((run.hints?.length ?? 0) >= HINTS) return undefined;
+  return HINT_ORDER.find((fact) => !run.hints?.includes(fact) && !guesses.some((guess) => verdict(guess, answer, fact) === 'same'));
 }
-
-export const nextFact = (facts: Known) => HINT_ORDER.find((fact) => !facts[fact]);
 
 export function stats(runs: Runs, day: number) {
   const scores = Object.values(runs).filter(finished).map(points);
