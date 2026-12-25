@@ -1,0 +1,179 @@
+{
+ "title": "How Uncharted's enemies got variety from small layers",
+ "tldr": {
+  "problem": "Naughty Dog expected ==10 to 20 times more animations== than on the previous consoles, with one animator and one programmer for every two characters.",
+  "trick": "Keep one base animation and ==add small differences on top==, such as a look direction, a breath or a one-frame pose.",
+  "price": "A badly chosen base makes the sum ==sway, float or push feet through the ground==, so the base clips need strict rules.",
+  "steal": "Animate the variation as a ==one-frame offset==, then add it to many base animations instead of animating each pairing."
+ },
+ "facts": [
+  [
+   "Team",
+   "1 animator, 1 programmer",
+   "That pair was planned for every two characters, so new animation had to be cheap to produce.",
+   "slides"
+  ],
+  [
+   "Time",
+   "About three years",
+   "One year of pre-production came first, then two of active production.",
+   "lemarchand"
+  ],
+  [
+   "Machine",
+   "PlayStation 3",
+   "Animation was blended on the SPUs, the console's side processors, with modules called Ice.",
+   "slides"
+  ],
+  [
+   "Capture",
+   "About 40% mocap",
+   "The rest was keyframed, according to notes on the animation team's talk.",
+   "gameanim"
+  ],
+  [
+   "Shipped",
+   "60+ deaths",
+   "Also 70+ hit reactions, 80+ poses with the gun out and 40+ ways of entering cover.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Give each action its own state",
+   "text": [
+    "A pirate runs to a crate, takes cover and comes out again. Each of those actions is an ==animation state== in Uncharted, a small blend tree that also lists every state it may move to. [[slides]]",
+    "Each transition carries a blend time, a curve and a condition, such as moving at more than 80 degrees to where the enemy faces. They live in script, so a new one needs no code change. The AI only asks for an action and waits. [[slides]]"
+   ],
+   "lesson": "state-machine"
+  },
+  {
+   "title": "Stack layers on the body",
+   "text": [
+    "Moving, breathing and the face run as ==separate layers==, each with its own state, and all are blended into one pose. A short run loop can carry a much longer layer of noise, 300 frames against 30, so the loop is harder to spot. [[slides]]",
+    "The hero gets the same treatment. At times Drake plays up to 25 layered animations at once. [[postmortem]]"
+   ],
+   "number": [
+    "25",
+    "animations layered on Drake at once"
+   ],
+   "lesson": "keyframe-animation"
+  },
+  {
+   "title": "Turn heads without breaking necks",
+   "text": [
+    "Enemies must look at Drake. Procedural IK, code that bends the neck and spine toward a target, made the ==neck skin deform oddly== in low poses. Replacing only the neck and spine with another clip made the body look stiff. [[slides]]",
+    "The answer was an additive clip: the difference between a neutral pose and a looking pose, added on top of whatever plays. The natural sway of arms and head survives, and animators draw a look for each pose. [[slides]]"
+   ],
+   "read": "skeletal-skinning"
+  },
+  {
+   "title": "One frame makes a new posture",
+   "text": [
+    "The same subtraction works with a single frame. Animators put several postures in one clip, one per frame, and subtract the base's first frame from each. The game ==picks a pose number== and adds it to the running animation. [[slides]]",
+    "Only the animation controllers may choose at random, which keeps the lower layers simple and testable. Poses can be reserved for certain kinds of enemy. [[slides]]"
+   ],
+   "read": "animation-blending-ik"
+  },
+  {
+   "title": "Rules for the base clip",
+   "text": [
+    "Adding is blind. Turn the hips in the base clip and the added pose turns with them, so hands miss the gun, the aim misses the target and ==feet sink or float==. [[slides]]",
+    "Gyrling's rules: no vertical movement on the hip joints, little or no hip rotation, and keep rotation off arms and shoulders. When a stance needs a turn, start from a base that is already rotated. [[slides]]"
+   ],
+   "read": "procedural-animation"
+  },
+  {
+   "title": "Clips small enough to pile up",
+   "text": [
+    "Each additive clip, once compressed, stayed ==under 1 KB==. A normal fight blended 9 clips with 9 blends in about 10 microseconds, and two or three times that while directions changed. [[slides]]",
+    "Making one took a couple of minutes when it lived in the same Maya file as its base animation. Gyrling's summary of additive animation is that it is cheap and gives animators more control. [[slides]]"
+   ],
+   "number": [
+    "<1 KB",
+    "per compressed additive clip"
+   ],
+   "lesson": "animation-compression"
+  }
+ ],
+ "tried": [
+  {
+   "text": "The first plans for animation and AI aimed at a general solution and proved too complex. The team switched to simpler systems built around what a character action game needs.",
+   "source": "postmortem"
+  },
+  {
+   "text": "The first pipeline used three skeleton rigs. Driving the offset rig from motion capture was too abstract to work with.",
+   "source": "workflow"
+  },
+  {
+   "text": "The team looked at MotionBuilder for capture work and dropped it, building the workflow inside Maya.",
+   "source": "gameanim"
+  }
+ ],
+ "copy": [
+  "Build a test room that shows a new animation in the game about a minute after it leaves the art tool.",
+  "Keep related animations in one source file so keys can be copied between them.",
+  "Make looking and posture additive layers, so the body keeps its sway.",
+  "Let one script layer make the random choices, so everything below it can be tested."
+ ],
+ "avoid": [
+  "The base animation swings the hips a lot. Added poses will move feet and hands off their marks.",
+  "A hand must land on an exact point, such as a ledge or a lever. Solve that contact directly instead.",
+  "Your character has only a handful of animations. Authoring each one whole is simpler than a layer system."
+ ],
+ "quotes": [
+  {
+   "text": "Build the simple stuff first.",
+   "by": "Richard Lemarchand",
+   "source": "lemarchand"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Creating a Character in Uncharted: Drake's Fortune",
+   "by": "Christian Gyrling",
+   "year": 2008,
+   "url": "https://media.gdcvault.com/gdc08/slides/S6169i1.pdf",
+   "why": "The architecture, the additive trick, its rules and its timings from the programmer who built the enemies.",
+   "first": true
+  },
+  {
+   "id": "workflow",
+   "kind": "slides",
+   "title": "Uncharted Animation Workflow",
+   "by": "Judd Simantov and Jeremy Yates",
+   "year": 2008,
+   "url": "https://www.slideshare.net/naughty_dog/uncharted-animation-workflow",
+   "why": "The animators' side: rigs, motion capture, keyframes and how the layers are used."
+  },
+  {
+   "id": "postmortem",
+   "kind": "postmortem",
+   "title": "Postmortem: Naughty Dog's Uncharted: Drake's Fortune",
+   "by": "Naughty Dog",
+   "year": 2008,
+   "url": "https://gamedeveloper.com/design/postmortem-naughty-dog-s-i-uncharted-drake-s-fortune-i-",
+   "why": "What the studio first planned for animation and AI, and why it cut back."
+  },
+  {
+   "id": "lemarchand",
+   "kind": "article",
+   "title": "Best Of GDC: The Nuance of Uncharted Character Design",
+   "by": "Gamasutra, on a talk by Richard Lemarchand",
+   "year": 2008,
+   "url": "https://gamedeveloper.com/game-platforms/best-of-gdc-the-nuance-of-i-uncharted-i-character-design",
+   "why": "The lead designer on schedule, collaboration and starting simple."
+  },
+  {
+   "id": "gameanim",
+   "kind": "article",
+   "title": "Uncharted Mocap",
+   "by": "Game Anim",
+   "year": 2008,
+   "url": "https://www.gameanim.com/2008/04/19/uncharted-mocap/",
+   "why": "An animator's notes from the room on capture, keyframes and pose layers."
+  }
+ ]
+}

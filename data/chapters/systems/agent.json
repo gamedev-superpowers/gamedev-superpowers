@@ -1053,5 +1053,273 @@
    "How much HUD each view keeps and which menus take the whole screen",
    "Level layout: how far apart players may get"
   ]
+ },
+ "autotiling": {
+  "prompt": "Keep terrain as data, one value per cell, and derive the art from it; never treat the chosen tiles as the truth. Pick the scheme first: 16 tiles (4 sides, or 4 corners on a display grid offset by half a cell) or 47 blob tiles (8 neighbors, clearing each diagonal bit unless both adjacent sides match). Build the mask with N=1, NE=2, E=4, SE=8, S=16, SW=32, W=64, NW=128 and a lookup table. On every edit, retile the changed cell and its 8 neighbors (or the 4 display tiles around it), once per frame for batched edits. Treat cells beyond the map edge as equal to the border cell. Choose variants by a hash of (x, y, seed), starting with the plain tile at 90%. Add a debug map that shows every neighborhood.",
+  "symptoms": [
+   "the wrong tile shows at inside corners",
+   "there are holes when terrain touches only diagonally",
+   "after digging one block the blocks around it keep their old edges",
+   "a coastline is drawn all around the edge of the map",
+   "the grass looks like a repeating grid",
+   "tile decorations change every time the chunk reloads",
+   "the artist cannot draw 47 tiles for every pair of terrains",
+   "three terrains meeting in one spot look broken",
+   "the player walks on water at the shore"
+  ],
+  "engines": {
+   "unity": "Tilemap with the 2D Tilemap Extras package: AutoTile takes a 2x2 mask (16 sprites) or a 3x3 mask (47 sprites), and Rule Tile has rules per neighbor and a Random output that picks by Perlin noise. For a half-offset grid, keep the data in code and write to a second Tilemap shifted by half a cell.",
+   "unreal": "Paper2D Tile Sets and Tile Maps are painted by hand, and the manual describes no neighbor rules: keep your own terrain array, compute the mask, and call Set Tile on a PaperTileMapComponent that owns its tile map, then RebuildCollision once after the edits of a frame.",
+   "godot": "TileSet terrain sets in Match Corners and Sides, Match Corners or Match Sides mode; TileMapLayer.set_cells_terrain_connect repaints cells and their transitions, and needs tiles for every required combination. TileData.probability weights random tiles; when a variant must be the same after every reload, choose it from your own hash and place it with set_cell."
+  },
+  "vr": "Pad the atlas and use mipmaps with anisotropic filtering, because a floor is mostly seen at a shallow angle, and check for seams in the headset. Walls within arm's reach want real geometry chosen by the same masks, not a flat picture.",
+  "avoid": "Do not autotile a few fixed screens that an artist can place once. Do not force free-angle walls or long smooth curves through a square mask: use splines or meshes. Do not write a custom rule system when the engine's terrain tool already covers one or two terrains. Do not promise transitions between every pair of many terrains before counting the art.",
+  "verify": "Paint a test map holding every case (all 256 neighborhoods for a blob set, all 16 for a corner set) and assert that no lookup misses. Make many random paint and erase edits, then compare the result with a full rebuild: they must match. Reload a chunk and assert identical variants. Zoom out and look for stripes, seams and repeated landmarks. Walk the shoreline with collision shapes drawn.",
+  "terms": [
+   "autotile",
+   "auto tiling",
+   "bitmask tiling",
+   "blob tileset",
+   "47 tile",
+   "marching squares",
+   "dual grid",
+   "rule tile",
+   "terrain tiles",
+   "Wang tiles",
+   "tile variants"
+  ],
+  "levers": [
+   "neighbors read (4 sides, 4 corners or 8): how many tiles exist and which corners can be drawn",
+   "which grid draws: borders fall on tile edges or through tile middles",
+   "whole tiles or quarter tiles: how much art is needed and how large a curve can be",
+   "terrain layering: whether each pair of terrains needs its own transitions",
+   "variant weights: whether a field looks like wallpaper or like static",
+   "larger 2x2 and 4x4 pieces: hides the period of the small tile",
+   "contrast inside a tile: a loud detail repeats visibly whatever the rules do",
+   "map edge rule: whether the border grows a shoreline",
+   "update area after an edit: correctness against cost when terrain changes fast",
+   "atlas padding and filtering: seams that look like a rule bug and are not one"
+  ],
+  "bar": {
+   "shipped": "Hides the square repeat on large surfaces with pieces of several sizes or a large material under small detail tiles, and shares transition masks between terrains instead of drawing each pair.",
+   "tells": [
+    "A visible grid across a large paved or grassy area",
+    "A hard, artificial line where two materials meet"
+   ],
+   "source": "Friday Facts #214 - Concrete rendering"
+  }
+ },
+ "conveyor-belts": {
+  "prompt": "Model each belt lane as a transport line that spans as many tiles as possible and holds its items in order with integer gaps between them. Each tick, shrink the first non-zero gap by the belt speed, pass any distance it could not use on to the next open gap, grow the gap at the entrance by the total and cache the index. Break lines only at splitters, side loads and a maximum length. Resolve splitters and merges in a fixed order by stable ids, with splitters alternating outputs. Let inserters and machines register on a line and sleep until something arrives. Use integers and a fixed iteration order so replays and peers match. Draw only visible lines by walking their gaps, interpolating between ticks. Add a debug view of line ids, gaps and sleeping entities.",
+  "symptoms": [
+   "the frame rate drops as the factory grows",
+   "items overlap or pass through each other on belts",
+   "items jump at the joint between two belt tiles",
+   "items disappear or double when a belt is edited",
+   "inserters stop picking up for no reason",
+   "the splitter favors one output",
+   "multiplayer desyncs after building belts",
+   "belts behave differently after loading a save",
+   "long conveyors use too much server bandwidth"
+  ],
+  "engines": {
+   "unity": "Simulate lines in plain arrays on the fixed update, apart from GameObjects, and draw the visible items with Graphics.RenderMeshInstanced, in batches, because one call takes 511 instances by default.",
+   "unreal": "Keep lines in your own structs and draw items as instances of an Instanced Static Mesh Component, not as one actor per item.",
+   "godot": "Run the lines in _physics_process over packed arrays and draw items with MultiMeshInstance2D or MultiMeshInstance3D; move hot loops to C# or GDExtension if the profiler says so."
+  },
+  "vr": "If players can reach a belt, turn a grabbed item into a real object, take it out of its line and merge the gaps. Instance the meshes and use simpler ones far away, since both eyes draw every item.",
+  "avoid": "Do not build gap compression for a few dozen items or for items that physics moves freely. Do not mix float positions into a lockstep simulation. Do not thread the belt update before profiling it. Do not hand items between lines inside parallel jobs without a fixed merge order.",
+  "verify": "Count items entering, on and leaving a closed loop over many ticks: the total must not change. Compare the gap version with a naive per-item version on random layouts, position by position. Time one tick with 20,000 items, flowing and blocked. Run the same inputs twice and compare a hash of the state every few hundred ticks. Save, load and compare again.",
+  "terms": [
+   "conveyor belt",
+   "transport belt",
+   "belt optimization",
+   "transport line",
+   "factory game",
+   "automation game",
+   "inserter",
+   "splitter",
+   "item transport",
+   "logistics"
+  ],
+  "levers": [
+   "line length: cost of hand-offs against cost of finding an item",
+   "item spacing: throughput and how full a belt looks",
+   "integer distance units: determinism and exact packing",
+   "tick rate and drawing interpolation: smoothness at high belt speed",
+   "splitter and side-load priority: what players can build with them",
+   "sleeping inserters and machines: the cost of an idle factory",
+   "threads over independent groups: speed against ordering bugs",
+   "drawing with instances, detail levels and culling: cost of items on screen",
+   "network model, lockstep inputs or server deltas: bandwidth and join time",
+   "items stacked per slot: more throughput without more moving things"
+  ],
+  "bar": {
+   "shipped": "Adjacent tiles merge into long lines, a blocked line remembers where its open gap is, idle inserters sleep until an item arrives, and threaded belt work runs in groups that cannot affect each other, with wake-ups applied in a fixed order.",
+   "tells": [
+    "Tick time grows with every item on a belt, even on belts that just flow",
+    "A splitter or merge behaves differently after a reload",
+    "Zooming out drops the frame rate"
+   ],
+   "cost": "Factorio reported belt update time falling from 4 ms to 1.6 ms on belt-heavy bases producing 10k science per minute, after running independent groups on threads.",
+   "source": "Friday Facts #364 - 1.1 stable"
+  }
+ },
+ "fog-of-war-and-line-of-sight": {
+  "prompt": "Keep visibility as game state per team on the simulation grid, apart from how it is drawn: per cell, a count of viewers and an explored flag. Compute each viewer's field of view with symmetric shadowcasting, with walls and higher ground blocking. Shadowcasting also reports the blockers it hits: leave cells higher than the viewer out of the counts, or units on the edge of a cliff are seen from below. Store the list of cells each viewer added and subtract that exact list before adding a new one. Update a viewer only when its cell, radius or height changes, or a blocker changes within its radius, and spread large batches over several ticks. Draw from a texture with one texel per cell, upscaled or filtered into a narrow soft edge. In multiplayer, have the server leave hidden enemies out of what it sends, with a margin for latency. Add a debug view of the counts.",
+  "symptoms": [
+   "units can see through walls",
+   "I get shot by an enemy I cannot see",
+   "the fog never closes again after a unit dies",
+   "the frame rate drops when a big army moves",
+   "the fog edges look like stair steps",
+   "enemies pop into view late around corners online",
+   "units on low ground can see up onto the cliff",
+   "a map hack shows the whole enemy army",
+   "the computer player knows where I am through the fog"
+  ],
+  "engines": {
+   "unity": "Keep the grid in a plain array, write it to a one-channel Texture2D with bilinear filtering and sample it by world position in the ground shader. With Netcode for GameObjects, NetworkObject.CheckObjectVisibility, NetworkShow and NetworkHide decide which clients receive an object.",
+   "unreal": "Compute the grid in your own code and upload it to a dynamic texture read by the terrain or a post-process material. For multiplayer, AActor::IsNetRelevantFor decides whether an actor is replicated to a connection; override it with your visibility table.",
+   "godot": "Keep the grid in an array, write it to an Image and update an ImageTexture sampled by a canvas or terrain shader. MultiplayerSynchronizer.set_visibility_for and add_visibility_filter limit which peers receive a node."
+  },
+  "vr": "On a tabletop board the player can lean in until each fog texel shows as a blob, so draw the fog finer than the rules grid. Fade cells in and out over a few tenths of a second, and check in the headset that changes to the side do not distract.",
+  "avoid": "Do not add fog to a game whose fun is reading the whole board, such as most puzzle games. Do not build a grid system for one guard looking for one player: use raycasts and an awareness meter. Do not rely on hiding units in the renderer in a competitive online game. Do not use a flood fill where walls must cast shadows.",
+  "verify": "Assert symmetry: for random pairs of floor cells at the same height, A sees B exactly when B sees A. After a long random run of moves, deaths and wall changes, rebuild the counts from zero and compare. Put one unit on the very edge of a cliff and one below: the upper one sees down, the lower one does not see up. Time the visibility pass with the largest army. In multiplayer, dump what one client received and confirm hidden units are absent.",
+  "terms": [
+   "fog of war",
+   "line of sight",
+   "field of view",
+   "FOV",
+   "shadowcasting",
+   "visibility",
+   "shroud",
+   "explored map",
+   "vision radius",
+   "maphack",
+   "wallhack"
+  ],
+  "levers": [
+   "sight radius: how much map a unit opens and what one update costs",
+   "grid resolution: smoother edges against more cells to update",
+   "algorithm, flood, rays or shadowcasting: which corners and gaps are visible",
+   "symmetry: whether anyone can be attacked by something unseen",
+   "height and blockers: where ambushes can happen",
+   "what explored cells remember: terrain only, buildings or last known units",
+   "update budget per tick: how late a newly seen cell lights up",
+   "upscaling, blur and fade time: whether the edge is smooth and still readable",
+   "server filtering and look-ahead: what a cheat can see against late pop-in",
+   "AI access: whether the computer player obeys the same fog"
+  ],
+  "bar": {
+   "shipped": "The server withholds hidden enemies, reveals them slightly before the player could see them so that latency causes no pop-in, and restores effects that started while a unit was hidden.",
+   "tells": [
+    "An enemy appears a moment after rounding the corner",
+    "A unit leaving the fog stands in the wrong pose or misses its effect",
+    "A wallhack shows units on the far side of the map"
+   ],
+   "cost": "Riot reported under 2% of server frame time for VALORANT's system, down from 50% in the first prototype, after replacing raycasts with a precomputed cell-to-cell visibility table and checking less often.",
+   "source": "Demolishing Wallhacks with VALORANT's Fog of War"
+  }
+ },
+ "interaction-prompts": {
+  "prompt": "Keep one current interactable and make the prompt, the highlight and the button all read it. Gather usable objects within reach, drop those outside a view or facing cone or with a wall in between, and score the rest by angle and distance to their nearest point, with the thing under the crosshair winning outright. Give the current one a bonus, 20% to start, so the choice does not flicker, and hide the prompt when nothing qualifies. On press, use exactly what is shown. Build the prompt from the action's current binding and the last device used, never from a typed key name, and refresh it when either changes. Use a press for cheap actions, a hold with visible progress for costly ones, and a setting that turns holds into presses. Draw each candidate's score in a debug view.",
+  "symptoms": [
+   "pressing interact picks up the wrong item",
+   "the prompt flickers between two objects",
+   "I can open doors through walls",
+   "I have to look at the exact spot to get the prompt",
+   "the prompt says E while I am using a controller",
+   "the prompt shows the old key after rebinding",
+   "players open doors by accident during fights",
+   "the character's hand grabs the air next to the handle"
+  ],
+  "engines": {
+   "unity": "Physics.OverlapSphereNonAlloc, Vector3.Angle and Physics.Linecast over your own interface for usable things; ignore a line that hits the target itself. Label with action.GetBindingDisplayString() or your own glyph sprites, drive the hold ring from the Hold interaction's started and canceled, and reach with Animator.MatchTarget.",
+   "unreal": "Sphere overlap, a dot product and a line trace over a Blueprint Interface. Use an Enhanced Input trigger that needs a hold, whose Ongoing state can fill the ring, and Motion Warping to step and turn the character onto a warp target on the object.",
+   "godot": "An Area3D for reach, Vector3.angle_to and intersect_ray. For keyboard prompts, turn a physical binding into the player's layout with DisplayServer.keyboard_get_label_from_physical (desktop systems only) and OS.get_keycode_string."
+  },
+  "vr": "Let the hand choose: highlight what the hand or its pointer is near, not what the head faces, and put any prompt on the object in the world. For small or distant targets, score pointer angle together with distance.",
+  "avoid": "Do not use a shared button for an action that is costly when it fires by mistake. Do not require a long hold for something done hundreds of times. Do not show a prompt for what happens by itself. Do not take control of the camera just to line up a pickup.",
+  "verify": "Place two objects side by side, one in front of another, one behind a wall and one behind glass, then walk and turn around them with the scores drawn: the prompt changes once per boundary and never names something hidden. Rebind use and switch between keyboard and gamepad with a prompt on screen. Finish the game with holds turned into presses. Press on the frame the target changes and confirm the action matches what was shown.",
+  "terms": [
+   "interaction system",
+   "interact prompt",
+   "press E to interact",
+   "context sensitive button",
+   "use key",
+   "interactable selection",
+   "hold to interact",
+   "button prompts",
+   "input glyphs",
+   "contextual action"
+  ],
+  "levers": [
+   "reach: how exact the player must be when approaching",
+   "cone angle: forgiveness against picking things off to the side",
+   "angle against distance weighting: near things or aimed things win",
+   "bonus for the current target: a steady prompt against a quick switch",
+   "crosshair override: precise aim always gets its way",
+   "hold time: protection from accidents against effort",
+   "separate buttons: fewer wrong actions against more to learn",
+   "highlight style: how clearly the choice reads in a cluttered room",
+   "approach warp distance: how far the game moves the character"
+  ]
+ },
+ "rewinding-time": {
+  "prompt": "Record state, not inputs, unless the simulation is already proven deterministic. On a fixed tick, write every field that affects play (position, velocity, animation time, timers, AI state, random stream positions) for the things that change. Store a keyframe every 2 seconds as differences from a new object and, in between, only the fields that differ from that keyframe. Each record lists the objects alive on that tick, so spawns and deaths reverse too. Keep static things once. Cap memory with a ring of whole keyframe blocks. While rewinding, stop simulation and gameplay events and apply recorded state; on release, discard the future. Derive particles and sounds from state, with timers on the game clock. Add a debug readout of bytes per second and seconds of history.",
+  "symptoms": [
+   "after rewinding I am slightly off and can skip part of a puzzle",
+   "rewinding uses too much memory",
+   "enemies come back in the wrong pose",
+   "a door stays open after rewinding past the switch",
+   "sounds and particles keep playing forward during rewind",
+   "playing again after a rewind gives a different result",
+   "achievements or autosaves trigger twice",
+   "the game hitches when rewind starts",
+   "physics explodes when control comes back"
+  ],
+  "engines": {
+   "unity": "Record your own structs in FixedUpdate. While rewinding, set each Rigidbody to isKinematic and write transforms; on release turn it off and set the recorded linearVelocity and angularVelocity.",
+   "unreal": "Record in your own component on a fixed tick. While rewinding, turn Set Simulate Physics off and apply the stored transforms, then turn it on again and restore velocities.",
+   "godot": "Record in _physics_process. While rewinding, set RigidBody2D.freeze and write positions, on release restore linear_velocity and angular_velocity, and drive AnimationPlayer with seek(time, true)."
+  },
+  "vr": "Rewind the world, never the player's head: keep the camera under head tracking, and if the body has to move back, fade out and in. Seeing yourself move while your body stands still can make you sick.",
+  "avoid": "Do not add rewind where the tension comes from living with a mistake. Do not rewind by replaying inputs in an engine that is not deterministic. Do not interpolate sparse snapshots where exact positions can be exploited. Do not copy whole engine objects each frame.",
+  "verify": "Store a hash of the state on each tick, rewind and compare it on every tick. Rewind 10 seconds, release, feed the same inputs and check the same result. Rewind past spawns, deaths, doors and pickups. Measure bytes per minute in the busiest level and the time of the worst seek. Check that no event, save or achievement fires twice.",
+  "terms": [
+   "rewind",
+   "time rewind",
+   "rewind mechanic",
+   "reverse time",
+   "undo time",
+   "Braid rewind",
+   "state recording",
+   "keyframe history",
+   "flashback",
+   "time manipulation"
+  ],
+  "levers": [
+   "what counts as state: what comes back correctly",
+   "recorded rate: smooth reverse against memory",
+   "keyframe interval: size of the differences against number of keyframes",
+   "memory budget: how far back the player can go",
+   "rewind speed and ramp: how long a retry takes",
+   "limited or unlimited use: how much risk players take",
+   "immune objects: new puzzles, and new cases to test",
+   "effects rebuilt from seeds: memory saved",
+   "sound and picture during rewind: whether it reads as time going back",
+   "release behavior: whether the player gets a moment before the world moves"
+  ],
+  "bar": {
+   "shipped": "Every frame is stored exactly, unchanging things are stored once, sounds and particles go backwards with the world, and the oldest history is dropped in whole blocks when the budget is full.",
+   "tells": [
+    "A retry lands in a slightly different place",
+    "Particles and sounds run forward while the world goes back",
+    "Memory grows without limit in a long session"
+   ],
+   "cost": "In Braid about 40 MB held 30 to 60 minutes of play on most levels on Xbox 360, at 60 frames per second.",
+   "source": "The Implementation of Rewind in Braid"
+  }
  }
 }

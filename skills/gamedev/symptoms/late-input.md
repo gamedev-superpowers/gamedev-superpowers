@@ -24,9 +24,23 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - turning around is sluggish: [Acceleration and friction](../lessons/acceleration-and-friction.md)
 - inputs pressed slightly early are ignored; combos drop; game feels unresponsive while landing or recovering: [Input buffering](../lessons/input-buffering.md)
 - attacks feel sluggish or unresponsive; a dodge pressed during an attack is ignored: [Attack phases and cancel windows](../lessons/attack-phases-and-cancel-windows.md)
+- turning feels floaty or laggy with the mouse: [Mouse look](../lessons/mouse-look.md)
+- controller aim feels sluggish: [Stick dead zones](../lessons/stick-dead-zones.md)
 - the game feels unresponsive on a phone but fine on a pad: [Touch controls](../lessons/touch-controls.md)
 - I pressed jump just after leaving the wall and nothing happened: [Wall jumps and wall slides](../lessons/wall-jumps.md)
+- I pressed dodge and nothing happened: [Dash and dodge roll](../lessons/dash-and-dodge-roll.md)
 - swimming feels sluggish: [Swimming](../lessons/swimming.md)
+
+## HUDs and menus
+
+- the interface feels dead and unresponsive: [Interface sounds](../lessons/interface-sounds.md)
+- menus feel slow and sluggish: [Menu motion](../lessons/menu-motion.md)
+- inventory with hundreds of items lags: [UI architecture](../lessons/ui-architecture.md)
+
+## Genres
+
+- the ship feels slippery or sluggish: [Bullet hell](../lessons/bullet-hell.md)
+- the server lags with many players: [Battle royale](../lessons/battle-royale.md)
 
 ## Visual foundations
 
@@ -40,6 +54,11 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the camera lags one frame behind the player; my input arrives a frame late: [What happens in a frame?](../lessons/anatomy-of-a-frame.md)
 - the mouse feels laggy with VSync on; controls feel delayed on some computers; Aim lags behind the mouse when the GPU queue fills: [From click to photon](../lessons/input-latency.md)
+
+## Math you can see
+
+- camera gets sluggish when the frame rate drops: [Smooth damping](../lessons/smooth-damping.md)
+- sword lags one frame behind the hand: [Transform hierarchies](../lessons/transform-hierarchies.md)
 
 ## Gameplay systems
 

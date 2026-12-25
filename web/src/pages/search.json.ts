@@ -4,7 +4,7 @@ import artWords from '../../../data/art/words.json';
 import { artAnchor } from '../lib/art';
 import { builds } from '../lib/builds';
 import { KIND_LABEL, releaseYear } from '../lib/consoles';
-import { cases, caseSlug, chapterTitle, consoles, courseOrder, launches } from '../lib/handbook';
+import { cases, caseSlug, caseTitle, chapterTitle, consoles, courseOrder, launches } from '../lib/handbook';
 import { stripMarks } from '../lib/markdown';
 import { peopleProfiles } from '../lib/people';
 import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl, personPageUrl, url } from '../lib/site';
@@ -50,9 +50,9 @@ export const entries: SearchEntry[] = [
   ...cases.map((study): SearchEntry => ({
     kind: 'case',
     name: study.game,
-    note: study.title,
+    note: caseTitle(study),
     url: casePageUrl(caseSlug(study)),
-    words: [study.title, study.by, study.studio, study.year].filter(Boolean).join(' ').toLowerCase(),
+    words: [caseTitle(study), study.title, study.by, study.studio, study.year].filter(Boolean).join(' ').toLowerCase(),
   })),
   ...launches.map((launch): SearchEntry => ({
     kind: 'case',

@@ -386,5 +386,94 @@
    "cost": "Age of Empires targeted a 16 MB Pentium 90 on a 28.8k modem at 15 frames per second, with turns typically 200 ms.",
    "source": "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond"
   }
+ },
+ "coroutines-and-timelines": {
+  "prompt": "Write multi-step timed behavior as one coroutine or async function per sequence instead of flags and timers in update. Give each a single owner and a handle, stop the old one before starting it again, and stop it when the owner dies, the level unloads or the player dies. After every wait, check that every object used next still exists. Put cleanup that restores input, camera and time scale on every exit path. Wait on game time so pause stops it. For save and load, record a named step at safe points and restart the sequence from that step; do not serialize the suspended function unless the engine supports it.",
+  "symptoms": [
+   "tutorial keeps playing after I die",
+   "error about a destroyed object a few seconds after a level change",
+   "door opens twice when I press the button fast",
+   "cutscene skip leaves controls locked",
+   "coroutine keeps running after I disable the script",
+   "loading a save replays the whole intro",
+   "script waits forever and the quest is stuck",
+   "boss gets stuck between attack phases",
+   "timers keep running while the game is paused"
+  ],
+  "engines": {
+   "unity": "StartCoroutine and yield, with StopCoroutine; a coroutine stops when its GameObject is deactivated or the script is destroyed, not when the script is only disabled. Awaitable with destroyCancellationToken for async code. Timeline and PlayableDirector for authored sequences.",
+   "unreal": "Gameplay timers for delayed calls, held by a timer handle that can be cleared. Sequencer and Level Sequence Actors for authored cinematics.",
+   "godot": "await on a signal or on another coroutine; a caller that needs its result or its end must await it too. For delays, await get_tree().create_timer(seconds, false).timeout: without the false, the timer keeps running while the game is paused. Check is_instance_valid after each await."
+  },
+  "vr": "A sequence may move the world or show prompts, but should not take the camera from the player's head. Wait for where the player is looking or standing, with a timeout, because they may be facing away.",
+  "avoid": "Do not use coroutines for continuous per-frame logic, or as a hidden state machine that other systems must inspect or save in detail.",
+  "verify": "Trigger the sequence twice in a row. Destroy each object it touches during each wait. Skip, pause, die and change level at every step and assert that input, camera and time scale come back. Save and load in the middle of each step and check where it resumes.",
+  "terms": [
+   "coroutine",
+   "async await",
+   "yield",
+   "latent action",
+   "sequencer",
+   "timeline",
+   "cutscene script",
+   "cancellation token",
+   "scripted event",
+   "wait for seconds"
+  ],
+  "levers": [
+   "Owner of the coroutine: decides when it is stopped automatically.",
+   "Cancellation path: whether a skip or death leaves the world clean.",
+   "Clock waited on: game time pauses, real time does not.",
+   "Wait condition: a time, an event or a predicate, with or without a timeout.",
+   "Re-entry rule: ignore, restart or queue a second trigger.",
+   "Validity checks after waits: whether dead objects are touched.",
+   "Save points: what survives a load.",
+   "Who authors it: code for branching, a timeline for timing.",
+   "State machine instead: easier to interrupt, inspect and store."
+  ]
+ },
+ "stable-handles": {
+  "prompt": "Wherever something keeps a reference to an object that may be destroyed or pooled before it, store an id that can be checked, not a bare pointer or index: an index plus a generation that rises on every release, or the engine's own tracked or weak reference. Resolve it at each use, handle the empty result with an explicit rule (retarget, continue to the last position, or cancel), and do not keep the resolved pointer across frames. Pools must raise the generation on return. For save files and networking, write a persistent id assigned by you and rebuild runtime handles after every object has loaded.",
+  "symptoms": [
+   "missile starts following a different enemy",
+   "null reference after the target dies",
+   "pooled bullet still belongs to the old owner",
+   "crash when an event fires for a destroyed object",
+   "turret keeps shooting at empty space",
+   "references are broken after loading a save",
+   "IsValid passes but it is the wrong object",
+   "health bar attaches to a new enemy",
+   "client applies damage to the wrong entity"
+  ],
+  "engines": {
+   "unity": "A destroyed UnityEngine.Object compares equal to null, through a custom == operator; a pooled, disabled object does not. Unity.Entities.Entity is an index and a version. GlobalObjectId is for authoring tools only, not for player builds.",
+   "unreal": "TWeakObjectPtr observes a UObject without keeping it alive and becomes null when it is destroyed. Epic's documentation says UPROPERTY references to a destroyed actor are nulled too, but test them with IsValid instead of only against null. Raw pointers stored elsewhere are never cleared.",
+   "godot": "A variable does not become null when its object is freed, so test it with is_instance_valid, not against null. weakref().get_ref() returns null once the object is gone. Resource UIDs keep resource references through renames."
+  },
+  "vr": "A hand holding or aiming at an object must let go cleanly when it is destroyed or recycled, or the grab stays attached to something elsewhere in the world. Check the handle every frame the hand is closed.",
+  "avoid": "Do not build a handle system over references the engine already tracks, unless pooling or saving needs it. Do not use handles to hide unclear ownership: something still has to destroy the object.",
+  "verify": "Destroy a target while a missile, a timer and a queued event refer to it. Spawn a replacement into the same slot and assert every old reference reads as empty. Return an object to its pool and take it out again with a holder waiting. Save with cross references, load in a fresh session and check they point at the right objects. Force the generation counter near its maximum.",
+  "terms": [
+   "generational index",
+   "handle",
+   "weak reference",
+   "dangling pointer",
+   "entity id",
+   "use after free",
+   "slot map",
+   "persistent id",
+   "GUID",
+   "stale reference"
+  ],
+  "levers": [
+   "Generation bumped on release: what makes an old handle fail.",
+   "Bits for the generation: how long before an old handle matches again.",
+   "Slot reuse order: first in, first out delays reuse of any one slot.",
+   "Reuse delay: keeps a slot empty while stale messages may arrive.",
+   "Lookup on every use: keeping the pointer brings the bug back.",
+   "Rule for a missing target: retarget, finish or cancel.",
+   "Persistent id: what survives saving and loading.",
+   "Pooling: objects that never die need their own validity check."
+  ]
  }
 }

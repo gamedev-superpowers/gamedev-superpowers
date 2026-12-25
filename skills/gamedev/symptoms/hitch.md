@@ -44,6 +44,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - opening one menu or spawning one item freezes the game for a moment: [Soft references and async loading](../lessons/async-asset-loading.md)
 - hitches when crossing area borders: [Chunk streaming](../lessons/chunk-streaming.md)
 - saving causes a visible hitch: [Save games](../lessons/save-games.md)
+- the game hitches when rewind starts: [Rewinding time](../lessons/rewinding-time.md)
 - the game hitches when a large group gets a move order: [Unit selection and orders](../lessons/unit-selection-and-orders.md)
 - one script with an endless loop freezes the game: [A tiny scripting VM](../lessons/script-vm.md)
 
@@ -69,6 +70,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Lighting & ray tracing
 
 - GPU frame time spikes when many skinned characters appear: [Real-time ray tracing](../lessons/ray-tracing.md)
+
+## Effects
+
+- the transition freezes when the game is paused: [Screen transitions](../lessons/screen-transitions.md)
 
 ## Performance
 

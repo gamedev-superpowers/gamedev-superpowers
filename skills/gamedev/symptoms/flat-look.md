@@ -17,7 +17,16 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Game feel
 
+- the gun looks pasted on top of the game: [First-person weapons](../lessons/weapon-viewmodels.md)
 - hands float above or inside the edge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
+
+## HUDs and menus
+
+- the health bar feels flat and lifeless: [Health bars](../lessons/health-bars.md)
+
+## Genres
+
+- the track is hard to read at high speed: [Arcade racers](../lessons/arcade-racers.md)
 
 ## Story & dialogue
 
@@ -92,8 +101,13 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - VR audio feels flat: [HRTF and spatial audio](../lessons/hrtf-spatial-audio.md)
 
+## Math you can see
+
+- back side of my characters is flat black: [Dot product](../lessons/dot-product.md)
+
 ## Collisions & queries
 
+- my character gets stuck on flat ground: [Tile collision](../lessons/tile-collisions.md)
 - The player sticks to a flat wall while moving diagonally: [Kinematic character movement](../lessons/kinematic-controller.md)
 
 ## Physics engines
@@ -109,6 +123,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - effects look uniform and fake: [Particle system](../lessons/particle-system.md)
+- the fog edges look like stair steps: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
 
 ## Procedural generation
 

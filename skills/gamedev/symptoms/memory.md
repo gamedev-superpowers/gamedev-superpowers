@@ -35,6 +35,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - GC spikes when many things spawn: [Object pooling](../lessons/object-pooling.md)
 - memory use is far higher than what is on screen: [Soft references and async loading](../lessons/async-asset-loading.md)
 - memory grows the further the player travels: [Chunk streaming](../lessons/chunk-streaming.md)
+- rewinding uses too much memory: [Rewinding time](../lessons/rewinding-time.md)
 
 ## Procedural generation
 
@@ -55,6 +56,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - textures use too much memory: [Texture block compression](../lessons/texture-compression.md)
 - one huge unique texture does not fit in memory: [Virtual texturing](../lessons/virtual-texturing.md)
 - material textures dominate download size or video memory: [Neural texture compression](../lessons/neural-texture-compression.md)
+
+## Effects
+
+- VFX textures use too much memory: [Flipbooks and motion vectors](../lessons/flipbooks-and-motion-vectors.md)
 
 ## Environment rendering
 

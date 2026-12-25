@@ -1,0 +1,172 @@
+{
+ "title": "How DOOM's monsters decide whether they can see you",
+ "searchTitle": "DOOM (1993): line of sight and the REJECT table",
+ "steam": 2280,
+ "tldr": {
+  "problem": "Monsters must keep asking ==whether they can see you==, and tracing each of those sightlines through a map ==costs time==.",
+  "trick": "Ask a ==table made in advance== first, and ==trace the line== only when the table cannot say no.",
+  "price": "The table ==grows with the square== of the number of areas, and can only rule out what ==never changes==.",
+  "steal": "Put the ==cheapest test first==: one lookup that answers no saves every calculation behind it."
+ },
+ "facts": [
+  [
+   "REJECT table",
+   "1 bit per sector pair",
+   "A set bit means the two areas cannot possibly see each other, so nothing else is computed.",
+   "sight"
+  ],
+  [
+   "Looker's eye",
+   "3/4 of its height",
+   "The sightline starts there and may end on any part of the target, from feet to head.",
+   "sight"
+  ],
+  [
+   "Grid cell",
+   "128 map units",
+   "Movement and collision look up nearby lines in a square grid called the blockmap.",
+   "local"
+  ],
+  [
+   "Players per look",
+   "at most 2",
+   "A monster searching for a target gives up after two candidates and carries on another time.",
+   "enemy"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Ask the table first",
+   "text": [
+    "A DOOM map is cut into ==sectors==, areas with one floor and ceiling height. Each map ships with a table holding one bit for every pair of them. [[sight]]",
+    "Before any geometry, the game finds the sector of the monster and the sector of the target and reads that bit. If it says they can never see each other, the answer is no. The source comments that this speeds up enemy AI. [[sight]] [[setup]]"
+   ],
+   "lesson": "potentially-visible-sets"
+  },
+  {
+   "title": "Walk only where the line goes",
+   "text": [
+    "If the table cannot say no, the game follows the line through the ==BSP tree==, the sorting of the map that the renderer also uses. It visits the side the looker is on first. [[sight]] [[readme]]",
+    "The far side of a split is visited only when the line actually crosses over. The first thing that blocks the view ends the whole search. [[sight]]"
+   ],
+   "lesson": "bsp-trees"
+  },
+  {
+   "title": "A solid wall ends it",
+   "text": [
+    "In each small region reached, the game tests whether the sightline and a wall segment ==cross each other== on the flat map. A wall with nothing behind it stops the search on the spot. [[sight]]",
+    "A wall can border several pieces of the tree, so each one is stamped when tested and skipped if it turns up again during the same check. [[sight]]"
+   ],
+   "lesson": "raycasting"
+  },
+  {
+   "title": "Height is a narrowing slot",
+   "text": [
+    "Lines with space behind them are windows, steps and doorways. The check keeps a ==vertical slot==, running from the looker's eye to the top and bottom of the target. [[sight]]",
+    "Every raised floor lifts the bottom of the slot and every low ceiling pulls down the top. When the two meet, the view is blocked. A closed door is caught by one quick comparison. [[sight]]"
+   ]
+  },
+  {
+   "title": "Seeing is not noticing",
+   "text": [
+    "A clear line is only one condition. A monster searching for players usually looks at what is ==in front of it==, and ignores a player behind its back unless that player is very close. [[enemy]]",
+    "It also checks no more than two players in one go. With four in a game, the others wait for a later look. [[enemy]]"
+   ],
+   "lesson": "perception-and-stealth"
+  },
+  {
+   "title": "A grid for bumps and bullets",
+   "text": [
+    "Walking into things asks a different question: what is near me? For that DOOM keeps the ==blockmap==, a grid of squares 128 units wide, each with a list of the walls that touch it. [[maputl]] [[local]]",
+    "A bullet arrives the instant it is fired. Its line steps through the same grid square by square, and the game tests only the walls and creatures listed there. [[map]] [[maputl]]"
+   ],
+   "number": [
+    "128",
+    "units on the side of a blockmap square"
+   ],
+   "lesson": "spatial-partitioning"
+  }
+ ],
+ "tried": [
+  {
+   "text": "In the release notes, Carmack regrets checking movement and sight against the lines, and says the BSP tree would have been simpler and faster. Yet the sight code in that release already walks the tree. The notes do not explain it, so the regret fits the movement code best.",
+   "source": "readme"
+  }
+ ],
+ "copy": [
+  "Precompute which areas can never see each other, and check that before casting any ray.",
+  "Reuse the structure your renderer or physics engine already built before writing a second one.",
+  "Count how often the cheap test says no, so you know it is earning its memory."
+ ],
+ "avoid": [
+  "Walls move or are destroyed. A table computed in advance keeps saying what used to be true.",
+  "The map is huge and open. One bit per pair of areas grows with the square of their number.",
+  "You already have a physics engine with a ray query. Measure that before building your own."
+ ],
+ "sources": [
+  {
+   "id": "sight",
+   "kind": "code",
+   "title": "DOOM source: p_sight.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/p_sight.c",
+   "why": "The whole sight check, from the table lookup to the vertical slot, in one short file.",
+   "first": true
+  },
+  {
+   "id": "readme",
+   "kind": "docs",
+   "title": "DOOM source release notes (README.TXT)",
+   "by": "John Carmack",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/README.TXT",
+   "why": "The programmer's own list of what they would do differently."
+  },
+  {
+   "id": "enemy",
+   "kind": "code",
+   "title": "DOOM source: p_enemy.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/p_enemy.c",
+   "why": "Where monsters ask the question, and what else must be true before they react."
+  },
+  {
+   "id": "setup",
+   "kind": "code",
+   "title": "DOOM source: p_setup.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/p_setup.c",
+   "why": "The table is loaded with the level, with a comment that says what it is for."
+  },
+  {
+   "id": "maputl",
+   "kind": "code",
+   "title": "DOOM source: p_maputl.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/p_maputl.c",
+   "why": "The grid lookups behind movement and gunfire."
+  },
+  {
+   "id": "map",
+   "kind": "code",
+   "title": "DOOM source: p_map.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/p_map.c",
+   "why": "Moving, shooting and what each of them asks the grid."
+  },
+  {
+   "id": "local",
+   "kind": "code",
+   "title": "DOOM source: p_local.h",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/p_local.h",
+   "why": "The size of a blockmap square."
+  }
+ ]
+}

@@ -10,6 +10,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - removing an item leaves part of its bonus behind: [Stat systems and modifiers](../lessons/stat-modifiers.md)
 
+## Genres
+
+- items are being duplicated: [Extraction loops](../lessons/extraction-loops.md)
+
 ## Retro hardware tricks
 
 - recoloring sprites duplicates the whole sprite sheet: [Indexed color and palette tricks](../lessons/palette-tricks.md)
@@ -17,6 +21,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - looping sounds restart from the beginning when you return to them: [Voice limiting and priority](../lessons/voice-limiting.md)
+
+## Physics engines
+
+- the multithreaded version duplicates or loses pixels: [Falling sand](../lessons/falling-sand.md)
 
 ## Gameplay systems
 
@@ -28,6 +36,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 ## Architecture
 
+- null reference after the target dies: [Stable handles](../lessons/stable-handles.md)
 - a value tweaked in Play Mode is still changed after stopping (Unity); saves break when an item is renamed: [Data-driven design](../lessons/data-driven-design.md)
 - null reference errors from callbacks on objects that were already destroyed; a sound or achievement fires twice, or not at all, depending on load order: [Event bus and observer](../lessons/event-bus.md)
 - undo leaves objects slightly off from where they started: [Command pattern](../lessons/command-pattern.md)
