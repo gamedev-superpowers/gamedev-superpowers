@@ -1,0 +1,168 @@
+{
+ "title": "How Quake lit a wall once and drew it many times",
+ "steam": 2310,
+ "tldr": {
+  "problem": "Quake's first smooth lighting ==shimmered and slid across the floor== whenever the player turned.",
+  "trick": "Light the wall's texture in memory first, ==keep the lit copy==, and draw it like any other texture.",
+  "price": "A light that changes forces the copy to be ==built again==, and the copies need memory of their own.",
+  "steal": "When an expensive result stays the same between frames, ==store it with everything it depends on== and check before rebuilding."
+ },
+ "facts": [
+  [
+   "Team",
+   "Carmack's engine, Abrash alongside",
+   "Michael Abrash spent a year and a half on the 3D engine with John Carmack.",
+   "abrash"
+  ],
+  [
+   "Machine",
+   "486 and Pentium, no accelerator",
+   "The renderer was software, with inner loops written in assembly and tuned to the processor cache.",
+   "abrash"
+  ],
+  [
+   "Memory",
+   "a game meant for 8 MB",
+   "The first estimate for the cache was several megabytes, too much for that machine.",
+   "abrash"
+  ],
+  [
+   "Budget",
+   "about 10 cycles per pixel",
+   "Building and drawing together were enough for 40 frames per second at 640 × 400 on a Pentium/100.",
+   "abrash"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A floor that would not hold still",
+   "text": [
+    "In an early build of Quake, turning on the spot made the light on the floor wobble, worst under spotlights and at shadows. The engine used smooth shading: it works out light at the corners of a polygon and blends between them. With four corners, the blend ==changes as the shape rotates on screen==. [[abrash]]",
+    "Triangles would hold still but not stay correct, and finer light would have meant many more polygons than the machine could draw. [[abrash]]"
+   ],
+   "lesson": "flat-smooth-shading"
+  },
+  {
+   "title": "Take the light away from the drawing",
+   "text": [
+    "Carmack came in one day with an idea: ==do lighting and drawing as two separate jobs==. While the level is being compiled, a tool casts light from nearby lamps onto a coarse grid on every wall, one value every 16 texels, the pixels of a texture. That grid is the light map. [[abrash]]",
+    "At 16 texels, about two feet in the game, and with the values filtered, shadows fade smoothly, and the light no longer depends on where the polygon corners are. [[abrash]]"
+   ],
+   "number": [
+    "16 texels",
+    "between light map values"
+   ],
+   "lesson": "lightmaps"
+  },
+  {
+   "title": "Bake the wall you are about to draw",
+   "text": [
+    "While the game runs, the wall texture is tiled into a buffer and every texel is darkened or brightened from the four nearest grid values. Abrash calls the result a ==surface==. It then goes to the ordinary texture mapper, which does no lighting at all. [[abrash]]",
+    "Two simple loops were each ==easier to make fast== than one loop doing both jobs. Building cost 2.25 cycles per texel and drawing 7.5 cycles per pixel on a Pentium. [[abrash]]"
+   ],
+   "number": [
+    "2.25 cycles",
+    "to light one texel"
+   ]
+  },
+  {
+   "title": "Keep it until something changes",
+   "text": [
+    "A wall you saw a moment ago probably looks the same now. Quake keeps the lit surface and reuses it, so most frames only pay for drawing. [[abrash]]",
+    "The code states what counts as the same: no moving light touched the wall, the animated texture is on the same frame, and each of up to ==four light styles==, the flickering and pulsing lamps, has the same brightness. Any one differs and the surface is rebuilt. [[code]]"
+   ],
+   "number": [
+    "4",
+    "light styles checked per surface"
+   ],
+   "lesson": "quake-surface-cache"
+  },
+  {
+   "title": "Fit it in 600K",
+   "text": [
+    "Every lit texel is unique, and a wall far away covers few pixels but many texels. Two things shrank the cache. Quake draws walls with no overdraw, so ==a hidden wall never gets built==. And each surface is built at one of four mip levels, smaller copies for greater distance. [[abrash]]",
+    "The result was 600K for the cache at 320 × 200, and a little over 1 MB at 640 × 480. [[abrash]]"
+   ],
+   "number": [
+    "600K",
+    "of surface cache at 320 × 200"
+   ],
+   "lesson": "mipmaps"
+  },
+  {
+   "title": "A ring that eats its own tail",
+   "text": [
+    "The cache is one block of memory with a pointer that moves through it. A new surface takes the next stretch, throwing out whatever was there, and at the end the pointer ==starts over from the front==. [[code]]",
+    "If one frame needs more than fits, the pointer comes around to surfaces built in that same frame. The code notices and sets a flag that says the cache is thrashing. [[code]]",
+    "The demo is not Quake's allocator: it shows why handing out blocks in order, from one buffer, is so cheap. [[code]]"
+   ],
+   "lesson": "memory-arenas-and-pools"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Carmack first added a vertex under each spotlight and cut new polygons around it. The highlights looked good and showed how tying light to geometry multiplies polygons.",
+   "source": "abrash"
+  },
+  {
+   "text": "For weeks the two weighed and rejected other lighting methods, all slower than smooth shading, and stayed with it for lack of anything better.",
+   "source": "abrash"
+  },
+  {
+   "text": "A surface takes its mip level from its nearest corner. A floor thousands of texels long would be built too fine all the way back, so surfaces were capped at 256 × 256.",
+   "source": "abrash"
+  },
+  {
+   "text": "For weeks it was uncertain whether moving lights would make it into Quake. Then Carmack bet on getting them to work in under an hour. It took one hour and nine minutes.",
+   "source": "post"
+  }
+ ],
+ "copy": [
+  "Separate the slow part of shading, which rarely changes, from the fast part you run for every pixel.",
+  "Store with each cached result every input it depends on, and compare them before reuse.",
+  "Give the cache a fixed size and record when one frame needs more than that.",
+  "Build the cached copy at the size the screen will show, not at full size."
+ ],
+ "avoid": [
+  "Most surfaces change light every frame. The cache then costs memory and saves nothing.",
+  "Your GPU already reads texture and light map in one shader. Caching the product costs texture memory for little gain.",
+  "Memory is tighter than speed. Drawing in two passes uses no surface copies, at the price of at least twice the fill rate."
+ ],
+ "quotes": [
+  {
+   "text": "John came into work and said, \"You know, I have an idea...\"",
+   "by": "Michael Abrash",
+   "source": "abrash"
+  }
+ ],
+ "sources": [
+  {
+   "id": "abrash",
+   "kind": "book-chapter",
+   "title": "Quake's Lighting Model: Surface Caching",
+   "by": "Michael Abrash",
+   "year": 1997,
+   "url": "https://valvedev.info/archives/abrash/chap68.html",
+   "why": "The whole decision, from the failed smooth shading to the memory numbers.",
+   "first": true
+  },
+  {
+   "id": "post",
+   "kind": "book-chapter",
+   "title": "Quake: A Post-Mortem and a Glimpse into the Future",
+   "by": "Michael Abrash",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/jagregory/abrash-black-book/master/src/chapter-70.md",
+   "why": "What happened to moving lights and how the cache behaved on a 3D accelerator."
+  },
+  {
+   "id": "code",
+   "kind": "code",
+   "title": "d_surf.c, the surface cache of WinQuake",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/d_surf.c",
+   "why": "The allocator and the reuse test in under three hundred lines."
+  }
+ ]
+}

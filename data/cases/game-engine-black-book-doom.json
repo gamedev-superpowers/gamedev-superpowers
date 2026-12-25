@@ -1,0 +1,197 @@
+{
+ "title": "How DOOM sent a whole game as button presses",
+ "steam": 2280,
+ "tldr": {
+  "problem": "Four computers had to show ==the same monsters, doors and bullets==, with ==no central machine== keeping the official version.",
+  "trick": "Send ==only what each player pressed==, and let every computer ==run the same game== from the same start.",
+  "price": "Everyone ==waits for the slowest== computer, and if two games drift apart, ==DOOM stops with an error==.",
+  "steal": "Make your game ==repeat exactly from its inputs==, then record them: a replay costs ==a few bytes per step==."
+ },
+ "facts": [
+  [
+   "Clock",
+   "35 tics a second",
+   "The game moves in fixed steps, whatever the speed of the computer that draws it.",
+   "defs"
+  ],
+  [
+   "Players",
+   "up to 4",
+   "The same limit is written into the source and into Romero's account of the network code.",
+   "defs"
+  ],
+  [
+   "Network",
+   "peer to peer",
+   "Each computer ran the whole game and traded updates with the others, with no server.",
+   "romero"
+  ],
+  [
+   "Demo file",
+   "4 bytes per tic",
+   "For each player a recording keeps forward, sideways, turn and buttons, and no positions at all.",
+   "game"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Cut time into equal slices",
+   "text": [
+    "DOOM does not move the world by however long the last frame took. It moves in ==tics==, 35 to a second, and each tic advances players and monsters by one step. [[defs]]",
+    "A computer that falls behind runs several tics before it draws the next picture. Fast and slow machines do the same work in the same order and differ only in how often you see it. [[net]]"
+   ],
+   "number": [
+    "35",
+    "tics of game time in every second"
+   ],
+   "lesson": "fixed-timestep"
+  },
+  {
+   "title": "Shrink a player to one record",
+   "text": [
+    "Before a tic runs, keyboard and mouse are boiled down to a ==tiny command==: walk forward or back, step sideways, turn, a chat letter and the buttons, plus a number used as a check. [[cmd]]",
+    "The same record drives your own marine when you play alone and travels to the other computers in multiplayer. The game reads commands, so it has no need to know where they came from. [[cmd]] [[game]]"
+   ],
+   "lesson": "command-pattern"
+  },
+  {
+   "title": "Draw chance from a fixed list",
+   "text": [
+    "Monsters still need to surprise you. The source holds a ==table of 256 numbers==, written out in the code, and each roll of the dice reads the next one. A new game rewinds to the top. [[rnd]] [[game]]",
+    "There are two read positions. Monster decisions use one; the random pitch of a sound and the twitching face on the status bar use the other. So when only one computer plays a sound, its monsters still roll the same numbers as everybody else's. [[rnd]] [[sound]] [[face]]"
+   ],
+   "lesson": "seeded-noise"
+  },
+  {
+   "title": "Wait for everybody",
+   "text": [
+    "A tic may not run until commands for it have arrived from ==every player==. This is called lockstep, and it is why the computers can stay together while sending so little. [[net]]",
+    "Networks lose packets. Each packet can repeat the commands of recent tics, and a computer that spots a gap stops and asks for the missing ones to be sent again. [[net]]"
+   ],
+   "lesson": "deterministic-lockstep"
+  },
+  {
+   "title": "Record the controls, not the game",
+   "text": [
+    "A demo is a short header, with the map, the skill level and the other settings, followed by ==four bytes for each player on each tic==. Playing it back runs the game again and reads the commands from the file. [[game]]",
+    "The turn is rounded to fit in one byte. So the game that is recording reads its own record back before using it, and the player moves exactly as the playback will. [[game]]"
+   ],
+   "number": [
+    "4 bytes",
+    "per player per tic in a demo"
+   ],
+   "lesson": "replay-systems"
+  },
+  {
+   "title": "Ask whether you still agree",
+   "text": [
+    "Determinism can break without anyone noticing. So in a network game each command carries a ==small check value== taken from that player's position some tics earlier. [[game]]",
+    "Every computer compares it with what it worked out itself. If the two differ, the game quits with a consistency failure message instead of letting the players drift into different fights. [[game]]"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Romero calls peer to peer the quick and dirty choice over a client and server. It was good for two players and fine for four, so id capped it there.",
+   "source": "romero"
+  },
+  {
+   "text": "Multiplayer came last. Romero writes that it was November, a month before release, and nothing had been done about it. Once it ran, every map had to be changed to suit the new modes.",
+   "source": "romero"
+  }
+ ],
+ "copy": [
+  "Advance gameplay in fixed steps, and let only the drawing run at the speed of the machine.",
+  "Give gameplay its own random generator, separate from the one sounds and particles use.",
+  "Feed the simulation a command record, so keyboard, network and replay file look the same to it.",
+  "Compare a small checksum between machines, so a desync is reported instead of played through."
+ ],
+ "avoid": [
+  "Players sit far apart on the internet. Lockstep makes everyone feel the worst connection.",
+  "Your physics or math differs between platforms. One tiny difference grows into a different game.",
+  "Players join or rejoin mid-match. Sending only inputs gives a late arrival nothing to start from."
+ ],
+ "quotes": [
+  {
+   "text": "Instead of one central computer controlling and monitoring all the action between two to four players, each computer would run the game and sync up with the others.",
+   "by": "John Romero",
+   "source": "romero"
+  }
+ ],
+ "sources": [
+  {
+   "id": "game",
+   "kind": "code",
+   "title": "DOOM source: g_game.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/g_game.c",
+   "why": "Demo recording, demo playback and the check that stops a game whose machines disagree.",
+   "first": true
+  },
+  {
+   "id": "net",
+   "kind": "code",
+   "title": "DOOM source: d_net.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/d_net.c",
+   "why": "The lockstep loop: when a tic may run, and what happens to a lost packet."
+  },
+  {
+   "id": "rnd",
+   "kind": "code",
+   "title": "DOOM source: m_random.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/m_random.c",
+   "why": "The whole random number generator fits on one screen."
+  },
+  {
+   "id": "sound",
+   "kind": "code",
+   "title": "DOOM source: s_sound.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/s_sound.c",
+   "why": "Each computer decides what its own player can hear, and rolls the pitch separately."
+  },
+  {
+   "id": "face",
+   "kind": "code",
+   "title": "DOOM source: st_stuff.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/st_stuff.c",
+   "why": "The status bar, with the face that uses the other roll."
+  },
+  {
+   "id": "cmd",
+   "kind": "code",
+   "title": "DOOM source: d_ticcmd.h",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/d_ticcmd.h",
+   "why": "The record of one player for one tic, with a comment saying what it is for."
+  },
+  {
+   "id": "defs",
+   "kind": "code",
+   "title": "DOOM source: doomdef.h",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/doomdef.h",
+   "why": "The tic rate and the player limit."
+  },
+  {
+   "id": "romero",
+   "kind": "book-chapter",
+   "title": "Hitting the Books: The programming trick that gave us DOOM multiplayer",
+   "by": "John Romero",
+   "year": 2023,
+   "venue": "excerpt from DOOM Guy, on Engadget",
+   "url": "https://www.engadget.com/hitting-the-books-doom-guy-john-romero-abrams-press-143005383.html",
+   "why": "A cofounder tells how the multiplayer was chosen and first worked."
+  }
+ ]
+}
