@@ -1,9 +1,9 @@
 {
-  "source": "3046e219843e",
+  "source": "135738fede16",
   "name": "Motion matching",
   "title": "O que é motion matching? Animação por busca",
-  "tagline": "pergunte ao banco de mocap que frame se parece com o agora e com aonde você quer ir",
-  "text": "Seu personagem entra em uma curva fechada com o pé errado. O ==motion matching== procura nos frames gravados um que combine com a pose atual e também com o caminho que você quer seguir. Duas passadas com a mesma velocidade podem ter pés opostos no chão. Gravar mais curvas melhora a cobertura, mas cada frame a mais ocupa espaço e pode somar trabalho de busca.",
+  "tagline": "Pergunte ao banco de mocap que frame se parece com o agora e com aonde você quer ir",
+  "text": "Uma corredora vira de repente e as pernas se cruzam, porque a animação da virada começa com o outro pé. No sistema clássico, alguém listou todas as animações e todos os saltos permitidos entre elas. Cada novo arranque, parada ou virada traz mais saltos para montar e ajustar.\n\nO ==motion matching== não tem essa lista. Ele tem uma grande coleção de movimentos gravados e a percorre umas dez vezes por segundo. Procura o frame que combina com duas coisas ao mesmo tempo: o corpo agora, ou seja, a posição e a velocidade dos pés e do quadril, e o caminho que o jogador quer para o próximo segundo. O jogo continua a partir do frame mais próximo, e um blending curto esconde o salto.\n\nAponte para algum lugar na demo e os dois robôs correm até lá. A pequena grade à direita é a coleção inteira, uma coluna por animação, e o amarelo marca o frame vencedor. Ligue “Straight walks only” para tirar as viradas dela. Aí o robô precisa girar de uma vez, porque a busca só devolve o que alguém gravou.\n\nEntão a qualidade se compra com gravações. Cada frame a mais ocupa memória e pode deixar a busca mais lenta, e cada personagem na tela faz a sua própria busca.",
   "sections": {
     "When to use it": "Use na locomoção em terceira pessoa com muitas arrancadas, paradas, curvas e passos laterais, em que uma máquina de estados precisaria de centenas de transições feitas à mão, e quando você tem (ou pode capturar) de 5 a 10 minutos de mocap planejado para começar. Quanto mais variados os dados, melhor o resultado, e criar animações significa somar dados, não lógica. Não use em um conjunto pequeno de movimentos, em personagens 2D ou estilizados, em combate com frame data apertado, em que cada ataque segue uma linha do tempo exata, nem em jogos que não podem pagar a memória de um banco de poses. Use um blend space com stride warping para locomoção simples, uma máquina de estados para ações e o Learned Motion Matching só quando o banco não couber na memória. O motion matching também não escolhe eventos de gameplay por você, então mantenha ataques, hitboxes e notifies em animações autorais.",
     "Implementation example": "```\n// montagem (offline)\nfor frame f in database:\n    F[f] = [ footPos(L,R), footVel(L,R), hipVel,          // no referencial da raiz\n             trajPos(+0.33, +0.67, +1.0 s), trajDir(...) ]\nmean, std = stats(F);  F = (F - mean) / std * weights     // por grupo de características\n\n// execução (a cada 0.1 s, não a cada frame)\nq = [ currentFootPos, currentFootVel, currentHipVel,\n      predictedTrajPos(springSmooth(stick)), predictedTrajDir ]\nq = (q - mean) / std * weights\nbest = argmin over f of |F[f] - q|^2        // força bruta; pule caixas com limite inferior > best\nif abs(best - playingFrame) > 0.2 * fps:    // não escolha de novo o frame em que já estamos\n    inertializeTransition(poseNow, velocityNow, poseAt(best))\n    playingFrame = best\n\n// a cada frame\nplayingFrame += 1\npose = inertializeUpdate(poseAt(playingFrame), halflife = 0.1, dt)\n```",
@@ -64,15 +64,15 @@
     "why": "Distâncias ao quadrado transformam uma diferença de escala de 100 vezes em um viés de 10.000 vezes. Confira as unidades antes de ajustar preferências artísticas.",
     "practice": [
       {
-        "question": "No seu controle com motion matching, curvas abertas são suaves, mas inverter o direcional rápido parece lento por meio segundo. Que ajuste mexe direto nessa troca?",
+        "question": "Um personagem com motion matching faz bem as curvas abertas. Quando o jogador empurra o analógico de repente para o outro lado, ele leva meio segundo para reagir. O que você muda?",
         "answers": [
-          "Dar mais peso à trajetória futura que à pose atual e permitir uma inercialização mais rápida",
-          "Aumentar o intervalo da busca de todo frame para a cada 15 frames, para reduzir a inércia",
-          "Tirar a velocidade do descritor da pose, para comparar só posições paradas dos ossos"
+          "Dar mais peso ao caminho desejado que à pose atual e encurtar os blendings",
+          "Buscar a cada 15 frames, e não em todos, para o personagem ter menos inércia",
+          "Tirar da busca a velocidade dos pés, para só as posições contarem"
         ],
-        "why": "O motion matching equilibra continuidade visual (combinar com a pose atual) e resposta ao comando (combinar com o caminho desejado). Com mais peso na trajetória, ele corta mais cedo para as animações de curva quando o direcional vira de repente."
+        "why": "A busca equilibra dois desejos: ficar perto da pose atual e seguir o jogador. Com mais peso no caminho, ela pode saltar antes para uma virada, ao preço de uma troca mais brusca. Buscar com menos frequência faz o personagem reagir ainda mais tarde, e sem as velocidades os frames escolhidos combinam menos com o movimento."
       }
     ]
   },
-  "hint": "Mire no sinal dourado. Os pontos brancos preveem o caminho pedido, os coloridos projetam a animação em curso. O amarelo marca o frame vencedor a cada 0,1 s. As barras mostram os erros de cada característica dele. O pico é medido a 60 Hz."
+  "hint": "Mire no sinal amarelo. Os pontos brancos preveem o caminho pedido, os coloridos projetam a animação em curso. O amarelo marca o frame vencedor a cada 0,1 s. As barras mostram os erros de cada característica dele. O pico é medido a 60 Hz."
 }
