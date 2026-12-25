@@ -270,7 +270,7 @@ export interface CaseStep {
   /** Slug of the lesson whose demo shows the idea. */
   lesson?: string;
   watch?: [source: string, at: string];
-  clip?: [trailer: number, second: number];
+  clip?: [trailer: number, second: number, length?: number];
 }
 
 /** How the makers of a game did one thing, from data/cases/. `[[id]]` in a step cites a source. */
