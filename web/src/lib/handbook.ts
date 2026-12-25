@@ -532,6 +532,18 @@ const demoScripts = new Map(
 
 const posters = new Set(readdirSync(resolve('public/posters')));
 
+/** The talk among the sources of a lesson that plays on the page, from the minute the lesson cites. */
+export function lessonTalk({ refs }: Lesson) {
+  const talks = refs.flatMap((ref) => {
+    const video = ref.url.match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]{11})/)?.[1];
+    if (!video) return [];
+    const at = ref.where?.match(/\b(?:\d+:)?\d+:\d\d\b/)?.[0];
+    const start = at?.split(':').reduce((total, part) => total * 60 + Number(part), 0) ?? Number(ref.url.match(/[?&]t=(\d+)/)?.[1] ?? 0);
+    return [{ video, start, at, title: ref.title, by: ref.by }];
+  });
+  return talks.find(({ start }) => start) ?? talks[0];
+}
+
 /** The still picture of a demo, or undefined when tools/posters.py has not made one yet. */
 export const posterUrl = (slug: string) => (posters.has(`${slug}.webp`) ? url(`posters/${slug}.webp`) : undefined);
 
