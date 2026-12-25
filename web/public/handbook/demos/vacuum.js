@@ -241,7 +241,7 @@
     play: { controls: 'arrows to move, Space to dash, or press where he should dash and hold to keep going', tap: 'Tap' },
     init(P) {
       open(); const S = { t: 0, lag: 0, acc: 0, P, random: U.rng(12), boss: newBoss(), bot: newBot(), events: [], bits: [], toys: [], knows: {}, tries: [], count: 1, fighting: 0, walking: 0, won: 0, loose: 0, fall: 0, back: 0, stop: 0, gulp: 0, zone: 0, news: null, cam: { x: 0, z: 0, shake: 0 }, mine: false, sound: false, by: null };
-      for (let k = 0; k < 8; k++) { const a = k * 2.4 + 0.5, d = 4.6 + (k % 3) * 1.3; S.toys.push({ x: Math.cos(a) * d, y: 0.4, z: Math.sin(a) * d, vx: 0, vy: 0, vz: 0, a: 0, b: k, c: 0, gone: false }); } S.tries.push({ n: 1, at: 1 / 8, by: 'sweep', t: 9 }); S.count = 2; S.knows = { slam: 1 }; S.boss.t = 0.9; S.bot.z = 3.4; for (let k = 0; k < 66; k++) { S.t += STEP; fight(S, P, pilot(S, P), STEP); S.events.length = 0; } return S;
+      for (let k = 0; k < 8; k++) { const a = k * 2.4 + 0.5, d = 4.6 + (k % 3) * 1.3; S.toys.push({ x: Math.cos(a) * d, y: 0.4, z: Math.sin(a) * d, vx: 0, vy: 0, vz: 0, a: 0, b: k, c: 0, gone: false }); } S.knows = { slam: 1 }; S.boss.t = 0.9; S.bot.z = 3.4; for (let k = 0; k < 66; k++) { S.t += STEP; fight(S, P, pilot(S, P), STEP); S.events.length = 0; } return S;
     },
     update(S, dt, P, I) {
       const m = I.mouse, r = S.bot; S.t += dt; S.lag += dt; if (!stage) return; if (S.mine === I.auto) { S.mine = !I.auto; if (S.mine) { again(S); S.tries = []; S.count = 1; S.fighting = S.walking = S.back = 0; } else S.knows = {}; } if (S.mine && P.sound && (m.down || I.keys.size)) Sound.wake(); S.sound = P.sound && S.mine && Sound.ready;
