@@ -8,6 +8,9 @@ Each folder is a language: `zh` (Simplified Chinese), `pt-br` (Brazilian Portugu
 | `interface.json` | Buttons, menus, the home page and the Learn page |
 | `chapters.json` | Names and descriptions of the chapters |
 | `cases.json` | What the case studies on translated lessons say |
+| `daily.json` | The days of the Daily, by game: what it is about, who made it and its five secrets, in the order of `data/daily.json`. One part of each secret stands between `*asterisks*` |
+| `techniques.json` | The names of the techniques the Daily shows, by the English name |
+| `games.json` | What games are called in Chinese and Japanese, so that players can type them. From Wikidata, under CC0. A game that keeps its English name is left out |
 | `lessons/<slug>.json` | One lesson: the text people read, its questions, and `hint`, the text beside the demo |
 
 ## Translate a lesson

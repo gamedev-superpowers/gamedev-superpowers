@@ -82,7 +82,7 @@ export const chaptersIn = (language: string) =>
     .filter(({ lessons }) => lessons.length > 0);
 
 const pages = new Map(
-  otherLanguages.map(({ id }) => [id, new Set(['', 'learn/', ...lessonsIn(id).map(({ slug }) => `lessons/${slug}/`)])]),
+  otherLanguages.map(({ id }) => [id, new Set(['', 'learn/', 'daily/', ...lessonsIn(id).map(({ slug }) => `lessons/${slug}/`)])]),
 );
 
 /** The address of a page in another language, or undefined when it has no translation. */
