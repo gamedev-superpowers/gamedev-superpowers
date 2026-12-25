@@ -28,11 +28,13 @@ export interface Game {
   studio: string;
   /** Empty when no other game in the list belongs to it. */
   series: string;
+  /** The name in the language of the page, when it has one of its own. */
+  local?: string;
   /** Whether there is a small cover under public/daily/games/. */
   cover: 0 | 1;
 }
 
-export type Fact = Exclude<keyof Game, 'name' | 'cover'>;
+export type Fact = Exclude<keyof Game, 'name' | 'local' | 'cover'>;
 
 export interface Run {
   /** The games named so far. A skipped turn is null. */
@@ -50,8 +52,7 @@ export const MISS_COST = 12;
 export const HINT_COST = 10;
 const NEAR_YEARS = 3;
 
-export const FACTS: Record<Fact, string> = { year: 'Year', kinds: 'Kind', themes: 'Themes', view: 'View', players: 'Players', studio: 'Studio', series: 'Series' };
-export const FACT_ORDER = Object.keys(FACTS) as Fact[];
+export const FACT_ORDER: Fact[] = ['year', 'kinds', 'themes', 'view', 'players', 'studio', 'series'];
 /** The order in which hints open them: the ones that say least come first. */
 const HINT_ORDER: Fact[] = ['themes', 'kinds', 'view', 'year', 'players', 'studio'];
 
