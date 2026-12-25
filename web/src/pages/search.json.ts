@@ -1,3 +1,7 @@
+import flaws from '../../../data/art/flaws.json';
+import paintings from '../../../data/art/paintings.json';
+import words from '../../../data/art/words.json';
+import { artAnchor } from '../lib/art';
 import { builds } from '../lib/builds';
 import { KIND_LABEL, releaseYear } from '../lib/consoles';
 import { cases, caseSlug, chapterTitle, consoles, courseOrder, launches } from '../lib/handbook';
@@ -6,7 +10,7 @@ import { peopleProfiles } from '../lib/people';
 import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl, personPageUrl, url } from '../lib/site';
 
 export interface SearchEntry {
-  kind: 'page' | 'lesson' | 'build' | 'case' | 'person' | 'console';
+  kind: 'page' | 'art' | 'lesson' | 'build' | 'case' | 'person' | 'console';
   name: string;
   note: string;
   url: string;
@@ -15,6 +19,7 @@ export interface SearchEntry {
 }
 
 const page = (name: string, note: string, path: string, words: string): SearchEntry => ({ kind: 'page', name, note, url: url(path), words });
+const art = (name: string, note: string, path: string, words: string): SearchEntry => ({ kind: 'art', name, note, url: url(path), words });
 
 const entries: SearchEntry[] = [
   page('Handbook', 'Every lesson, just to read', 'handbook/', 'read articles contents book'),
@@ -32,6 +37,12 @@ const entries: SearchEntry[] = [
   page('GameDev Daily', 'Name a game from the secrets of how it was made', 'daily/', 'game quiz guess puzzle'),
   page('Agent plugin', 'The lessons in your coding agent', '#install', 'claude code codex cursor skill install'),
   page('Roadmap', 'What comes next', 'roadmap/', ''),
+  page('Train your eye', 'Two pictures, one flaw: art practice', 'art/', 'art practice pairs drills seeing look'),
+  page('What looks wrong', 'Art that feels off, and the cause', 'art/flaws/', 'art flaws problems symptoms off bad'),
+  page('Paintings', 'Famous paintings and what games can steal', 'art/paintings/', 'art painters masters museum composition steal'),
+  page('Art words', 'Value, chroma, notan: the words, in plain language', 'art/words/', 'art glossary terms vocabulary meaning'),
+  page('Fix a weak picture', 'One decision at a time', 'art/fix/', 'art improve critique rescue weak'),
+  page('How artists work', 'Step lists and a 12-week art plan', 'art/process/', 'art workflow process plan schedule practice'),
   ...courseOrder.map((lesson): SearchEntry => ({
     kind: 'lesson',
     name: lesson.name,
@@ -67,6 +78,12 @@ const entries: SearchEntry[] = [
     url: personPageUrl(person.slug),
     words: [person.role, person.knownFor].join(' ').toLowerCase(),
   })),
+  ...(words as { term: string; text: string }[]).map((word): SearchEntry =>
+    art(word.term, 'Art word', `art/words/#${artAnchor(word.term)}`, word.text.toLowerCase())),
+  ...(paintings as { id: string; title: string; artist: string; ask: string }[]).map((painting): SearchEntry =>
+    art(painting.title, painting.artist, `art/paintings/#${painting.id}`, `painting ${painting.artist} ${painting.ask}`.toLowerCase())),
+  ...(flaws as { name: string; area: string }[]).map((flaw): SearchEntry =>
+    art(flaw.name, `What looks wrong · ${flaw.area}`, `art/flaws/#${artAnchor(flaw.name)}`, `flaw wrong ${flaw.area}`.toLowerCase())),
   ...consoles.map((item): SearchEntry => ({
     kind: 'console',
     name: item.name,

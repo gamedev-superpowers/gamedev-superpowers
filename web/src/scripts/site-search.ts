@@ -4,6 +4,7 @@ import { rankSymptoms, type SymptomEntry } from './symptom-search';
 const GROUPS: [SearchEntry['kind'] | 'symptom', string, number][] = [
   ['page', 'Go to', 3],
   ['lesson', 'Lessons', 6],
+  ['art', 'Art', 4],
   ['symptom', 'What it looks like when it goes wrong', 4],
   ['build', 'Build it', 3],
   ['case', 'Games', 4],
