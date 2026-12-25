@@ -1,0 +1,23 @@
+{
+  "source": "196a3efe0a58",
+  "name": "Limitado pela CPU ou pela GPU: para onde foi o meu frame",
+  "title": "Limitado pela CPU ou pela GPU? Como descobrir",
+  "tagline": "três trabalhadores passam cada frame adiante, e o mais lento define a taxa de quadros",
+  "text": "O jogo roda a 45 fps e alguém sugere baixar a qualidade das sombras. Nada muda. Outra pessoa tira metade da IA dos inimigos. Ainda 45. Antes de otimizar qualquer coisa, você precisa saber quem está atrasado, porque um frame não é feito por um trabalhador só, e sim por vários em fila.\n\nNa CPU, a ==game thread== cuida dos comandos, do gameplay, da física e da animação do frame 5. Enquanto isso, a ==render thread== transforma o frame 4 em draw calls, e a GPU desenha o frame 3. Eles funcionam como um ==pipeline==: cada um passa o seu frame ao próximo e começa outro. Sem limite de FPS e com o pipeline cheio, a etapa mais lenta define a taxa de quadros. Se a GPU precisa de 20 ms e as threads da CPU de 8 ms cada, você tem 50 fps, e cada etapa da CPU fica com 12 ms de folga. O jogo está ==limitado pela GPU== (GPU-bound), e cortar IA não economiza nada que dê para ver.\n\nPara descobrir qual é o caso, corte pela metade a largura e a altura da renderização, com a mesma vista e sem limite de FPS. Se o jogo acelerar, a GPU estava atrasada, e com trabalho que cresce com o número de pixels. Se nada mudar, ou é a CPU ou é um trabalho da GPU que ignora a resolução, como geometria. Leia então o tempo de cada etapa: stat unit na Unreal, Frame Timing Manager na Unity, Visual Profiler na Godot.\n\nA fila tem um segundo custo. A imagem na tela vem de comandos lidos alguns frames atrás, então frames esperando na frente da GPU deixam o controle lento mesmo quando a taxa de quadros parece boa.",
+  "sections": {
+    "When to use it": "Faça isto primeiro, sempre que o jogo estourar o orçamento do frame, e de novo depois de cada otimização, porque consertar uma etapa costuma passar o gargalo para outra. Olhe aqui também quando o jogo parecer lento com um FPS que parece bom: frames esperando na fila atrasam todos os comandos.",
+    "Implementation example": "```\n// Exemplo de diagnóstico na Unity. Em capturas longas, reaproveite o array e guarde os resultados.\nFrameTimingManager.CaptureFrameTimings();\nvar t = new FrameTiming[1];\nif (FrameTimingManager.GetLatestTimings(1, t) > 0) {\n    var f = t[0];\n    Debug.Log($\"frame {f.cpuFrameTime:F1} ms | main {f.cpuMainThreadFrameTime:F1} | \" +\n              $\"render {f.cpuRenderThreadFrameTime:F1} | gpu {f.gpuFrameTime:F1}\");\n}\n// Confira as esperas na linha do tempo antes de decidir que etapa está ocupada.\n```",
+    "Common mistakes": "Otimizar o que parece caro no profiler sem conferir que etapa está atrasada.\nMedir com VSync ligado, quando todas as etapas parecem ociosas porque todas esperam o monitor.\nLer o tempo da GPU como tempo ocupado quando ele inclui a espera pela CPU.\nMedir no editor, e não em um build.\nEsquecer que o gargalo muda de lugar: baixar a resolução de um jogo limitado pela GPU pode deixá-lo limitado pela CPU, com um FPS só um pouco maior.",
+    "Why it matters today": "Os jogos de hoje usam mais threads e pipelines mais longos do que nunca, e recursos como upscaling e geração de frames mudam a etapa que atrasa. Ao ligar o upscaling, confira se a CPU consegue alimentar a GPU no novo ritmo."
+  },
+  "question": {
+    "question": "O profiler mostra 22 ms por frame. `stat unit` indica Game 21 ms, Draw 6 ms, GPU 9 ms. A equipe de arte propõe cortar pela metade a resolução dos shadow maps. O que esperar?",
+    "answers": [
+      "Quase nenhuma mudança, porque quem limita o frame é a game thread, e a GPU já está esperando",
+      "Uns 50 por cento a mais de velocidade, porque shadow maps costumam ser a parte mais cara do frame",
+      "Um frame mais lento, porque com menos resolução a GPU precisa filtrar as sombras mais vezes"
+    ],
+    "why": "O tempo do frame é igual ao da game thread, então a GPU (9 ms) fica parada na maior parte dele. Baratear o trabalho da GPU só aumenta essa espera. Olhe para o código de gameplay, a animação ou a física na game thread."
+  },
+  "hint": "Os três trabalhadores por trás de cada frame, em câmera lenta. A game thread cuida do gameplay do frame 5 enquanto a render thread grava os draw calls do frame 4 e a GPU desenha o frame 3. O mais lento dos três define a taxa de quadros; os outros terminam antes e esperam (os espaços escuros). Corte a resolução pela metade: se o frame ficar mais rápido, o gargalo era a GPU. Se nada mudar, olhe para a CPU."
+}

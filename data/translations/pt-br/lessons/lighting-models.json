@@ -1,0 +1,78 @@
+{
+  "source": "4bac6b5b13ab",
+  "name": "Forward, deferred e clustered shading",
+  "title": "Forward ou deferred rendering, e o que é clustered",
+  "tagline": "quantas luzes podem tocar um pixel antes de o frame morrer",
+  "text": "Uma lanterna ilumina a porta, mas o seu shader verifica todos os postes da cidade. O ==tiled shading== lista as luzes por região da tela. Divida cada tile em faixas de profundidade e você tem o ==clustered shading==, em que o beco atrás da porta pode ter a própria lista. Montar e guardar as listas gasta tempo, e uma lista cheia precisa de um plano para o que não coube.",
+  "sections": {
+    "When to use it": "Forward para cenas pequenas, VR e celular, onde MSAA e banda importam mais que o número de luzes. Deferred quando você precisa de muitas luzes e de efeitos em espaço de tela que leem o G-buffer (SSAO, SSR, decals), no PC ou no console. Clustered ou tiled forward quando você quer muitas luzes e também transparência ou MSAA; é o padrão no URP Forward+ da Unity e no Forward+ da Godot.",
+    "Implementation example": "```\n// Monte listas de índices no espaço da câmera. Trate as luzes direcionais à parte.\nfor cluster in clusters:\n    ids = [i for i in visibleLocalLightIDs if overlaps(lights[i], cluster)]\n    cluster.overflow = len(ids) > MAX_PER_CLUSTER\n    cluster.ids = ids[:MAX_PER_CLUSTER]\n\n// pixel shader\nc = clusters[clusterIndex(floor(screenPos.xy / TILE_SIZE), sliceFromDepth(viewDepth))]\ncolor = ambient + directionalLighting\nfor i in (visibleLocalLightIDs if c.overflow else c.ids):\n    color += brdf(surface, lights[i]) * attenuation(lights[i], worldPos)\n```",
+    "Common mistakes": "Luzes com alcance infinito, que caem em todos os clusters e anulam o culling.\nFatias de profundidade lineares, que desperdiçam clusters ao longe e deixam faltar perto da câmera.\nUsar deferred em uma GPU com pouca banda (celular, VR standalone) e perder mais com o G-buffer do que se ganha.\nEsquecer que objetos transparentes em um renderizador deferred precisam do próprio caminho de iluminação forward.\nMedir com poucas luzes e lançar uma fase com 200."
+  },
+  "family": {
+    "intro": "A arquitetura de shading decide quando geometria, materiais e luzes se encontram. Ela troca suporte a transparência e MSAA por escala até centenas de luzes dinâmicas.",
+    "rows": [
+      {
+        "name": "Forward clássico",
+        "when": "anos 1990 →",
+        "idea": "Sombreie cada triângulo da malha direto com as luzes ativas enquanto ele é rasterizado.",
+        "cost": "O(pixels × luzes) + overdraw",
+        "good": "transparência trivial, MSAA completo, qualquer BRDF por material",
+        "bad": "poucas luzes por draw; pixels tapados desperdiçam shading"
+      },
+      {
+        "name": "Deferred shading",
+        "when": "1990 (G-buffer) em diante",
+        "idea": "Escreva primeiro albedo, normal, roughness e profundidade em um G-buffer; depois sombreie os pixels da tela uma vez por volume de luz.",
+        "cost": "muita banda, O(pixels iluminados)",
+        "good": "separa a geometria do número de luzes; escala bem para muitas luzes",
+        "bad": "superfícies transparentes precisam de um passe forward à parte; G-buffer pesado na banda; MSAA ruim"
+      },
+      {
+        "name": "Forward+ (tiled forward)",
+        "when": "2012, AMD",
+        "idea": "Um pré-passe de Z, um compute que distribui as luzes em tiles 2D da tela e um passe forward que percorre só a lista de cada tile.",
+        "cost": "passe de profundidade e montagem das listas, depois shading por luz sobreposta",
+        "good": "mantém MSAA, materiais próprios e transparência com muitas luzes",
+        "bad": "saltos de profundidade dentro de um tile incham a lista de luzes"
+      },
+      {
+        "name": "Clustered shading",
+        "when": "2012 → (DOOM 2016)",
+        "idea": "Estenda os tiles da tela para clusters 3D do frustum, fatiados de forma exponencial na profundidade, e distribua neles luzes, decals e probes.",
+        "cost": "rápido e previsível",
+        "good": "listas de luzes enxutas até nas silhuetas; serve para superfícies opacas e transparentes",
+        "bad": "exige um passe de compute para os clusters e a gestão de uma tabela de índices 3D"
+      },
+      {
+        "name": "Visibility buffer",
+        "when": "2013 → (Nanite, UE5)",
+        "idea": "Rasterize só o ID do triângulo e o da instância em um buffer minúsculo; depois reconstrua os atributos e sombreie em compute.",
+        "cost": "banda mínima na rasterização",
+        "good": "acaba com o quad overshading em microtriângulos e encolhe muito a memória do G-buffer",
+        "bad": "exige buffers bindless de malhas e materiais e derivadas calculadas à mão"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um tile cobre um corrimão próximo e um beco 80 m atrás dele. Os dois recebem uma lista longa de luzes que não têm nada a ver. O que reduz esse desperdício?",
+    "answers": [
+      "Dividir os tiles pela profundidade e limitar as luzes em clusters 3D",
+      "Ordenar a lista de cada tile por brilho e parar em oito luzes",
+      "Levar o mesmo laço de luzes por tile 2D para um passe de G-buffer deferred"
+    ],
+    "why": "A sobreposição na tela, sozinha, não separa luzes na mesma linha de visão. Clusters de profundidade distinguem as duas superfícies.",
+    "practice": [
+      {
+        "question": "Por que shaders tiled e clustered de luz pontual multiplicam a queda pelo inverso do quadrado por uma janela suave que chega a zero exato no raio da luz?",
+        "answers": [
+          "Sem ela, as luzes cortadas somem de repente nos limites do culling, onde 1/d^2 ainda não é zero",
+          "A queda pura pelo inverso do quadrado estoura os buffers half-float perto dos cantos dos tiles",
+          "A janela dispensa o passe de culling de guardar o raio de cada luz nas listas"
+        ],
+        "why": "1/d^2 nunca chega a zero. Sem uma janela suave que chegue a 0 no raio da esfera de culling, aparecem bordas duras em forma de círculo ou de tile."
+      }
+    ]
+  },
+  "hint": "Cada lanterna ilumina um pequeno círculo. Em cima, cada pixel percorre todas as lanternas. Embaixo, o chão é cortado em tiles, a CPU distribui as lanternas pelos tiles que elas tocam, e cada pixel percorre só a lista do seu. As duas imagens devem ser idênticas; o que muda é o custo. Ligue a visão de custo para ver quantas voltas cada fragmento deu de verdade."
+}

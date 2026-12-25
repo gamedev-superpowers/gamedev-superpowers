@@ -1,0 +1,70 @@
+{
+  "source": "0ad60645533c",
+  "name": "Distribuição procedural e biomas",
+  "title": "Distribuição procedural: árvores por regras de bioma",
+  "tagline": "ponha árvores, pedras e grama com regras e máscaras, e o mundo se preenche sozinho",
+  "text": "Um mundo aberto tem milhões de árvores, pedras e tufos de grama, e ninguém os coloca à mão. Mas espalhe tudo com números aleatórios comuns e você terá amontoados, clareiras, uma árvore no meio da estrada e uma pedra flutuando no penhasco. Pior: afaste-se, volte, e a floresta mudou de lugar, porque os números saíram em outra ordem.\n\nA solução é escrever regras, não posições. Primeiro, uma ==máscara de densidade== de 0 a 1 em cada ponto, feita da multiplicação de inclinação, altura, distância da estrada e um mapa pintado. Depois, transforme densidade em pontos com ==blue noise== (pontos em disco de Poisson, que mantêm um espaço mínimo). Dê a cada ponto uma posição fixa em um ranking e só o mantenha onde ranking < densidade, e assim aumentar a densidade cria árvores sem mover as antigas. As camadas grandes vêm antes (árvores, depois arbustos, pedras, grama), e cada camada menor evita o que já está lá. Horizon Zero Dawn, da Guerrilla, roda isso na GPU em volta do jogador: mais de 500 tipos de assets, mais de 100.000 objetos, cerca de 250 microssegundos de GPU.\n\nA propriedade que mais importa é a ==estabilidade==: o mesmo ponto precisa dar o mesmo resultado em qualquer ordem de visita. Tire a seed da célula do mundo, nunca de um fluxo aleatório que vai andando, ou o streaming, o multiplayer e os objetos de missão salvos quebram.",
+  "sections": {
+    "When to use it": "Use quando o mundo é grande demais para povoar à mão: florestas, campos de pedra, destroços, vegetação rasteira, lixo urbano. A arte mantém o controle pelas máscaras, e a técnica combina com streaming, porque cada tile nasce só da seed. Não use no que o jogador precisa achar ou de que depende: itens de missão, cobertura, marcos e layouts de arena devem ser postos à mão ou fixados, com uma máscara que os livra da distribuição. Em uma fase pequena, pôr à mão é mais rápido e fica melhor. Não use aleatório puro nem para um teste rápido: ele amontoa e sobrepõe, e uma grade com jitter ou uma tabela de blue noise quase não custa a mais.",
+    "Implementation example": "```\nfunction scatterTile(tile, layers, worldSeed):\n    margin = 2 * sum(layer.footprint for layer in layers)   // um arbusto daqui pode depender de uma árvore do vizinho\n    for layer in layers:                              // do maior para o menor\n        for p in blueNoisePoints(layer.spacing, tile.bounds.expand(margin)):\n            // p.id e p.rank são fixos pelo padrão e pela posição no mundo\n            d = layer.density(p.pos)                  // inclinação * altura * bioma * (1-estrada) * ruído\n            if d <= p.rank: continue                  // aumentar d só ACRESCENTA pontos a esta camada\n            // footprint = tronco ou pedra, não o espaçamento: a grama tem que caber entre árvores a 4 m\n            if exclusion.hit(p.pos, layer.footprint): continue\n            exclusion.insert(p.pos, layer.footprint)\n            rng = Random(hash(worldSeed, layer.id, p.id))\n            if tile.bounds.contains(p.pos):\n                emit(layer.pick(rng, biome(p.pos)), p.pos,\n                     yaw = rng.range(0, 360), scale = rng.range(0.8, 1.2))\n\nfunction biome(pos):\n    t = 1 - height01(pos) - 0.3 * latitude01(pos)    // temperatura\n    m = moisture01(pos)                              // ruído de baixa frequência\n    return table[bin(t)][bin(m)]                     // consulta no estilo de Whittaker\n```",
+    "Common mistakes": "Usar pontos aleatórios uniformes, que amontoam e deixam buracos; use disco de Poisson, grade com jitter ou uma tabela de blue noise.\nSortear de um fluxo que vai andando, e a floresta depende da ordem em que os tiles carregaram; tire a seed da célula do mundo, da camada e do ID do ponto.\nGerar cada tile sozinho, sem margem, e as emendas mostram densidade dobrada ou vãos; use pontos ancorados no mundo e rode também a margem.\nCortar biomas com limites secos, e a floresta acaba em linha reta; use faixas suaves e zonas de mistura.\nDeixar árvores nascerem na estrada e pedras dentro de árvores porque nenhuma camada excluiu a outra.\nMudar a ordem das camadas ou criar uma nova em um patch, o que sorteia tudo de novo; dê uma versão ao gerador e uma seed própria a cada camada."
+  },
+  "family": {
+    "intro": "Jeitos de transformar um mapa de densidade em pontos, do mais barato ao mais estruturado.",
+    "rows": [
+      {
+        "name": "Arremesso de dardos",
+        "when": "1986",
+        "idea": "Escolha pontos aleatórios e recuse os que caírem a menos de r de um que já existe.",
+        "cost": "Lento conforme o espaço enche, porque quase todo dardo erra.",
+        "good": "Simples, e dá a estatística real do disco de Poisson.",
+        "bad": "Muito lento perto da saturação e difícil de emendar entre tiles."
+      },
+      {
+        "name": "Grade e lista ativa (Bridson)",
+        "when": "2007",
+        "idea": "Mantenha uma grade de células de tamanho r/√n, em que n é o número de dimensões; cresça a partir de uma lista ativa testando k = 30 pontos no anel de r a 2r.",
+        "cost": "Tempo e memória O(n).",
+        "good": "Rápido, simples, funciona em qualquer dimensão.",
+        "bad": "Sequencial por natureza e dependente da ordem, então as bordas dos tiles pedem cuidado."
+      },
+      {
+        "name": "Blue noise com limiar",
+        "when": "2017",
+        "idea": "Gere antes um padrão que se repete, em que cada ponto tem um limiar; mantenha o ponto onde a densidade passa dele, na escala do espaço que o objeto ocupa.",
+        "cost": "Uma leitura de textura e uma comparação por ponto; roda todo em paralelo na GPU.",
+        "good": "Mudar a densidade só acrescenta pontos; determinístico e estável nas bordas.",
+        "bad": "Precisa de um bom padrão por tamanho de objeto e de testes por camada para evitar choques entre tamanhos."
+      },
+      {
+        "name": "Grafo de regras (PCG)",
+        "when": "2023",
+        "idea": "Um grafo de nós com amostradores, filtros de atributos, poda e spawners, dividido em grade e gerado em execução.",
+        "cost": "Depende do grafo e do tamanho das partições.",
+        "good": "Artistas editam as regras e veem o resultado na hora; grades hierárquicas para objetos de tamanhos diferentes.",
+        "bad": "Um framework grande para aprender; os plugins de bioma ainda são experimentais."
+      }
+    ]
+  },
+  "question": {
+    "question": "Subir a densidade do bioma de floresta de 0,4 para 0,6 faz toda árvore existente saltar para outra coordenada, o que quebra objetos de missão e a sincronia do multiplayer. Como o blue noise com ranking evita essas mudanças?",
+    "answers": [
+      "Dá a cada ponto um ranking fixo em [0, 1] e faz o spawn quando ranking < densidade",
+      "Refaz a seed do sorteio uniforme de cada chunk com a densidade desejada como sal",
+      "Faz antes o bake de cada faixa de densidade em camadas estáticas escolhidas à mão, por bioma"
+    ],
+    "why": "Se a quantidade de pontos muda a sequência de sorteios, mexer na densidade embaralha o mapa inteiro. No blue noise progressivo (ou em conjuntos de Halton/Poisson com ranking), a densidade menor é um subconjunto exato da maior, estável entre edições e LODs.",
+    "practice": [
+      {
+        "question": "Espalhar pedregulhos em uma encosta com coordenadas (x, y) aleatórias, uniformes e independentes cria pilhas feias ao lado de grandes vazios. Por quê, e que distribuição conserta o espaçamento?",
+        "answers": [
+          "O ruído branco uniforme se amontoa por acaso; use disco de Poisson (Bridson) ou blue noise com jitter",
+          "Geradores comuns de 32 bits correlacionam os eixos X e Y se cada coordenada não tiver o seu fluxo",
+          "Coordenadas uniformes se juntam nas bordas dos chunks se não forem pesadas com ruído de Perlin"
+        ],
+        "why": "Amostras uniformes independentes seguem um processo de Poisson, com muitos pares próximos e grandes vãos. O disco de Poisson impõe um raio mínimo `r` entre vizinhos e dá um espaçamento natural, sem amontoados."
+      }
+    ]
+  },
+  "hint": "As duas florestas têm o mesmo número de árvores por tile. Carregue primeiro o tile B: a floresta da esquerda é sorteada de novo, a da direita não se mexe. Aumente a densidade: a da direita só ganha árvores."
+}

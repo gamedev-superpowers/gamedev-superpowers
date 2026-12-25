@@ -1,0 +1,37 @@
+{
+  "source": "45fc2293d369",
+  "name": "Streaming de chunks",
+  "title": "Streaming de chunks: como mundos abertos carregam",
+  "tagline": "Carregar o mundo em volta do jogador",
+  "text": "Ande de um lado para o outro em uma ponte e a mesma vila carrega várias vezes. O ==streaming de chunks== mantém na memória os pedaços do mundo que estão por perto. Um raio de descarga maior que o de carga cria ==histerese==, e quem dá meia-volta reaproveita o que acabou de ver. Manter esse anel extra custa memória, principalmente nos cantos.",
+  "sections": {
+    "When to use it": "Use quando o mundo não cabe na memória ou demora demais para carregar de uma vez. Uma fase que carrega em dois segundos não precisa disso. Planeje cedo, porque saves, IA e missões precisam lidar com lugares que não estão carregados.",
+    "What survives eviction": [
+      "O que sobrevive à descarga",
+      "Resolva o ponto de spawn salvo antes de pedir o primeiro anel. Segure o movimento até o chão e os vizinhos estarem ativos. Guarde as mudanças em uma tabela pequena fora da cena, com a célula e um ID estável do objeto dentro dela como chave. Registre as mudanças quando acontecem ou recolha tudo antes de descarregar. Restaure a aparência, as colisões e as flags de interação antes de ligar a nova instância, sem repetir a ação nem as recompensas. Uma tabela só da sessão funciona sem um novo formato em disco. Se o inventário vai para o disco, salve junto as mudanças do mundo para os dois concordarem.\n\nDesativar cada chunk visitado ainda mantém o mundo todo na memória. Libere as instâncias distantes e os handles delas. Ignore e libere resultados que chegam tarde, de células que ninguém quer mais. Dê um orçamento à criação e à destruição na thread principal. Na Unity, Resources.LoadAsync pede em segundo plano um prefab que já está em Resources, mas o Instantiate ainda precisa do próprio orçamento."
+    ],
+    "Implementation example": "```\non playerEnteredChunk(center):\n    for c in chunksWithin(center, LOAD).sortedBy(distanceTo(center)):\n        if not world.has(c): loader.request(c)\n    for c in world.loaded:\n        if distance(c, center) > LOAD + 1: world.release(c)\n\nevery frame:\n    loader.activateFinished(maxTime: 1.5 ms)\n```",
+    "Common mistakes": "Carregar em segundo plano e depois criar quinhentos objetos em um frame, o que ainda trava.\nLiberar um chunk antes de salvar as mudanças dele.\nDeixar um veículo rápido correr mais que o carregamento; carregue mais longe na direção do movimento.\nPôr objetos longe da origem em precisão simples, onde eles começam a tremer depois de alguns quilômetros."
+  },
+  "question": {
+    "question": "Um carro anda a 40 m/s, e um chunk novo leva 0,75 s para ficar jogável. Qual é a menor antecedência que cobre esse carregamento em velocidade constante?",
+    "answers": [
+      "30 m antes da borda em que ele é necessário, mais uma margem para carregamentos que variam",
+      "10 m antes da borda em que ele é necessário, mantendo o chunk na memória por mais tempo",
+      "40 m depois de cruzar a borda, adiando a descarga"
+    ],
+    "why": "O carro percorre 30 m durante o carregamento. A histerese ajuda quem volta, mas não esconde uma primeira visita pedida tarde demais.",
+    "practice": [
+      {
+        "question": "Em um mundo aberto com floats de 32 bits, o streaming leva o jogador 18 km a leste da origem (0, 0, 0). Os vértices saltam, as sombras cintilam e raycasts finos erram paredes estreitas. O que deu errado?",
+        "answers": [
+          "O espaço entre floats de 32 bits passa de ~1 mm em 16 km; leve a origem para perto do jogador ou renderize relativo à câmera",
+          "O streaming do disco reduz os vértices das malhas de 32 para 16 bits quando o índice do chunk passa de 100",
+          "O frustum culling da GPU descarta triângulos quando o X do mundo passa do plano distante"
+        ],
+        "why": "O float32 do IEEE-754 tem só 24 bits de mantissa, então a resolução cai a cada potência de dois longe do zero. Mover a origem, ou simular em precisão dupla e renderizar relativo à câmera, mantém as contas nítidas perto dela em qualquer lugar."
+      }
+    ]
+  },
+  "hint": "Um mundo cortado em quadrados. Cada um leva tempo para carregar, e só alguns carregam ao mesmo tempo."
+}

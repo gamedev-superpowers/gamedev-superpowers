@@ -1,0 +1,22 @@
+{
+  "source": "da5eecb9ec10",
+  "name": "Bake de normal maps",
+  "title": "Como fazer o bake de normal maps do high poly ao low poly",
+  "tagline": "Manter o detalhe de uma escultura de um milhão de triângulos em um modelo que sai com alguns milhares",
+  "text": "Uma escultura com rebites, sulcos e arranhões pode ter milhões de triângulos; o jogo só pode pagar por alguns milhares. O ==bake de normal map== leva o detalhe da superfície para uma textura. Para cada texel da malha low poly, o programa dispara um raio a partir de um ==cage== (uma cópia do low poly um pouco inflada) em direção à malha, acha onde ele bate no high poly e guarda a direção daquela superfície. No jogo, a iluminação usa a direção guardada, e a face plana reage à luz como se tivesse os rebites.\n\nA demo faz isso em 2D. Um low poly de três segmentos fica embaixo de um perfil detalhado; a linha tracejada é o cage. Puxe o cage para dentro dos rebites, e os raios nascem embaixo deles e erram. Desligue as normais médias, e os raios se abrem nos cantos e deixam texels que não veem nada. Com um bom cage, a faixa do bake fica bem parecida com o sombreado do high poly.\n\nAs falhas clássicas são conhecidas: raios que erram ou batem na superfície errada, costuras onde as ilhas de UV se separam e diferenças de ==espaço tangente== (tangent space), quando o programa de bake e a engine calculam as tangentes de jeitos diferentes e a luz mostra vincos leves. O MikkTSpace virou o padrão comum para os dois lados concordarem.",
+  "sections": {
+    "When to use it": "Em qualquer asset que precise de mais detalhe de superfície do que o orçamento de polígonos permite: objetos hard-surface com chanfros e parafusos, personagens com rugas e tecido, pedras e relevo. Não serve para detalhe na silhueta, que um normal map não muda.",
+    "Implementation example": "```\nfor texel in low.uv_texels():\n    p, n = low.position_and_smooth_normal(texel)\n    origin = cage.position(texel)            # p + n * cage_distance\n    hit = raycast(high, origin, -n, max_dist=2 * cage_distance)\n    if not hit: mark_error(texel); continue\n    t, b = mikktspace_tangent_frame(low, texel)\n    nt = to_tangent_space(hit.normal, t, b, n)\n    write(texel, nt * 0.5 + 0.5)           # inverta o verde em engines DirectX\n```",
+    "Common mistakes": "Um cage que corta o high poly e deixa buracos e borrões.\nArestas duras no low poly sem separar a UV, o que grava uma costura em degradê bem visível.\nFazer o bake em um espaço tangente e renderizar em outro.\nCanal verde invertido, que vira todo relevo ao contrário.\nEsperar que um normal map conserte uma silhueta quadrada."
+  },
+  "question": {
+    "question": "Um caixote depois do bake mostra uma linha escura fina em cada aresta onde as faces do low poly se encontram a 90°, embora o high poly tenha chanfros suaves ali. O low poly usa arestas duras nesses cantos e uma única ilha de UV. Qual é a solução?",
+    "answers": [
+      "Separar as UVs em cada aresta dura (ou suavizar as arestas), para o bake registrar a virada brusca",
+      "Aumentar a distância do cage, para os raios passarem dos chanfros do high poly",
+      "Subir a resolução do bake de 1K para 4K, para o defeito ficar menor que um pixel"
+    ],
+    "why": "Uma aresta dura tem duas normais de vértice diferentes no mesmo ponto da UV. Sem separar a UV, o mapa interpola entre elas e mostra uma costura. Separar as UVs nas arestas duras (ou usar arestas suaves com a mesma base tangente) é a regra padrão; distância do cage e resolução não resolvem."
+  },
+  "hint": "Uma vista de lado. A linha fina é a superfície detalhada do high poly, com rebites e um sulco; a linha grossa é a malha low poly de três segmentos que vai para o jogo. Cada texel do normal map dispara um raio do cage (tracejado) em direção à malha e guarda a direção da superfície do high poly onde ele cai. Embaixo, a mesma luz no low poly sozinho, no low poly com o mapa e no high poly."
+}

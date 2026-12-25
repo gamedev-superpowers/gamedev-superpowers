@@ -1,0 +1,82 @@
+{
+  "source": "dd29bcf0f8b8",
+  "name": "Root motion e motion warping",
+  "title": "Root motion ou animação in-place, e motion warping",
+  "tagline": "Escolha quem move o personagem pelo mundo",
+  "text": "Uma bota apoiada desliza porque o código avança 96 cm em um passo que o animador desenhou com 80 cm. O ==root motion== tira o deslocamento da animação e deixa o sistema de movimento resolver o contato com as paredes. O ==motion warping== pode ajustar a parte final de um salto para encontrar a beirada. Ajustes grandes esticam a passada e trazem o deslize de volta.",
+  "sections": {
+    "When to use it": "Use root motion em ações em que o deslocamento exato importa: ataques com investida, rolamentos, saltos sobre obstáculos, subidas em beiradas, escaladas, finalizações, reações a golpes e qualquer movimento com um ponto de contato que precisa bater. Acrescente motion warping quando o alvo se move ou a distância varia. Mantenha a locomoção do jogador no código (uma cápsula que acelera, mais stride warping, blend spaces ou motion matching), para o comando parecer instantâneo: um passo de arrancada de 12 frames a 30 fps soma 0,4 segundo antes de o personagem se mover de verdade, e o jogador sente. Para a parte da sensação, ajuste a cápsula com a lição de aceleração e atrito e deixe a animação acompanhar. Não use root motion em arcos de pulo ou empurrões que cabem à física, nem em sprites 2D sem esqueleto. Se o único problema é o pé deslizando no ciclo de andar, iguale a velocidade da animação à da cápsula antes de mudar quem manda no movimento.",
+    "Keeping a planted foot still": [
+      "Como manter parado o pé apoiado",
+      "Na locomoção in-place, leia as notas de exportação ou meça as animações originais antes de chutar uma velocidade. Para cada tipo de passo, divida a distância por ciclo pela duração do ciclo (frames / fps). Escolha andar ou correr perto da velocidade natural de cada um e ajuste a reprodução para a distância horizontal realmente percorrida por segundo, dividida por essa velocidade. Volte em um limite um pouco menor, para não ficar alternando. Restaure a velocidade de reprodução fora da locomoção. Um andar acelerado não cobre toda corrida.\n\nAlinhe a fase de contato na troca. Marque nas duas animações quando cada pé toca o chão e comece a nova na mesma fração do caminho entre contatos equivalentes. Começar todo blending no frame zero pode deixar os dois pés no ar. Se os pés só flutuam em rampas, dispare um raio embaixo de cada pé, baixe o quadril para o contato mais baixo ficar ao alcance e misture um alvo de IK de dois ossos em cada ponto durante o apoio."
+    ],
+    "Implementation example": "```\n// a cada frame, depois de amostrar a pose\nrootNow   = sample(clip, t).root                      // no espaço da animação\ndelta     = inverse(rootPrev) * rootNow               // movimento desde o último frame\nif looped: delta = (rootEnd - rootPrev) then (rootNow - rootStart)   // volta do loop\nrootPrev  = rootNow\npose.root = identity                                  // a malha fica na cápsula\n\ntravel    = rotation * delta.pos                      // no espaço do mundo\n\n// motion warping, dentro da janela [t0, t1] e ANTES de mover\nif warping:\n    toTarget = target.pos - character.pos             // no plano do chão\n    clipLeft = rotation * rootTravel(clip, tPrev, t1) // o que a animação ainda percorreria\n    k        = clamp(length(toTarget) / max(length(clipLeft), eps), 0.5, 1.5)   // fora disso: escolha outra animação\n    travel   = turnFromTo(clipLeft, toTarget) * travel * k\n    delta.yaw += wrapAngle(targetYaw - character.yaw - clipYawLeft(tPrev, t1)) * (dt / (t1 - tPrev))\n\nif anim.owns_movement:\n    mover.move(travel / dt, collide=true)             // colisão, rampas, degraus\n    character.yaw += delta.yaw\nelse:                                                 // movido pelo código\n    mover.move(desiredVelocity, collide=true)\n    anim.playbackRate = speed / clipSpeed             // mantém a passada honesta\n\n// janela de motion warping [t0, t1] até um alvo\nk   = remainingDistance(target) / max(clipDistanceLeft(t, t1), eps)\nk   = clamp(k, 0.5, 1.5)                              // fora disso: escolha outra animação\ndelta.pos *= k\ndelta.yaw += wrapAngle(yawToTarget - yawNow) * (dt / (t1 - t))\n```",
+    "Common mistakes": "Mover o personagem direto pelo delta da raiz, sem passar pelo character mover, e ele atravessa paredes e ignora rampas.\nEsquecer a volta do loop, e o personagem salta para trás uma vez por ciclo.\nDeixar o deslocamento no osso raiz e também aplicá-lo à cápsula, e a malha corre na frente do colisor ou anda o dobro.\nDeformar a animação inteira em vez da janela de deslocamento, o que estica a antecipação e o golpe, e não limitar a escala, e aí um alvo distante gera uma investida que patina.\nMisturar animações com root motion sem misturar os deltas com os mesmos pesos e um tempo normalizado comum.\nTocar root motion só no cliente em um jogo online: o servidor nunca vê o mesmo movimento e fica corrigindo o dono."
+  },
+  "family": {
+    "intro": "Quem decide até onde o personagem vai e como os dois lados entram em acordo. As linhas vão do movimento todo no código ao movimento todo nos dados, com os métodos de correção no meio.",
+    "rows": [
+      {
+        "name": "Animação in-place, velocidade do código",
+        "when": "anos 1990",
+        "idea": "A raiz fica parada e o código move a cápsula; a velocidade de reprodução acompanha a do movimento.",
+        "cost": "O mais barato: sem extração e sem dados no osso raiz.",
+        "good": "Resposta instantânea e controle total de velocidade, viradas e aceleração.",
+        "bad": "Os pés deslizam sempre que a velocidade do código e a passada não batem."
+      },
+      {
+        "name": "Root motion",
+        "when": "anos 1990",
+        "idea": "O deslocamento da raiz é extraído a cada frame e move a cápsula pelo mover.",
+        "cost": "Barato por frame, mas na Unreal leva a atualização do grafo para a game thread.",
+        "good": "Pés firmes, investidas, saltos e rolamentos exatos, sem ajustar constantes de velocidade.",
+        "bad": "A cápsula obedece à animação, então arrancadas e paradas custam latência; mais difícil em rede."
+      },
+      {
+        "name": "Motion warping",
+        "when": "1995",
+        "idea": "Escale ou incline o delta da raiz dentro de uma janela marcada, para a animação terminar exatamente no alvo.",
+        "cost": "Barato: uma escala e uma rotação por frame.",
+        "good": "Uma animação de subida ou de ataque serve para muitas distâncias e alvos.",
+        "bad": "Fica estranho fora de cerca de 0,5 a 1,5 vez a distância original."
+      },
+      {
+        "name": "Stride e orientation warping",
+        "when": "anos 2020",
+        "idea": "Mantenha a cápsula no código e mude a pose: estique a passada e gire as pernas conforme a velocidade e a direção da cápsula.",
+        "cost": "Barato: IK nas pernas e uma torção da coluna por frame.",
+        "good": "Cobre o que falta nas animações e acaba com quase todo deslize sem mexer na resposta do controle.",
+        "bad": "Esticamento visível em excesso; as animações precisam de root motion para informar a velocidade."
+      },
+      {
+        "name": "Ajuste amortecido",
+        "when": "2021",
+        "idea": "Deixe a cápsula e o personagem se moverem cada um por si e puxe o personagem para a cápsula com um amortecedor de meia-vida, limitado pela velocidade dele.",
+        "cost": "Barato: um amortecedor para a posição e um para a rotação.",
+        "good": "Mantém a resposta e evita saltos; ajustável por eixo.",
+        "bad": "Sobra um pouco de deslize, e as duas meias-vidas precisam de ajuste."
+      }
+    ]
+  },
+  "question": {
+    "question": "Em espaço aberto, um salto sobre obstáculo percorre exatamente o dobro da distância original. Que par de valores você investiga primeiro?",
+    "answers": [
+      "O deslocamento extraído aplicado à cápsula e a translação que ficou na raiz visual",
+      "A altura do quadril antes do apoio e a altura da ponta do pé depois dele",
+      "O deslocamento da câmera no salto e a janela de blending do pouso"
+    ],
+    "why": "Aplicar à cápsula o deslocamento extraído enquanto a malha toca a mesma translação move duas vezes o corpo que se vê.",
+    "practice": [
+      {
+        "question": "Um personagem dispara a 2,1 m de distância uma animação de salto com 1,6 m de root motion, e as mãos agarram o ar meio metro antes da parede. Que técnica fecha essa distância sem emendas?",
+        "answers": [
+          "Motion warping, que escala os deltas da raiz durante a aproximação até a beirada medida",
+          "Avançar o personagem 0,5 m no frame 0 e depois tocar a animação original",
+          "Criar várias animações por faixa de distância e misturar as duas mais próximas"
+        ],
+        "why": "O motion warping distribui a diferença de posição e rotação pelos frames antes do marcador de sincronia. Mãos e pés se encaixam em qualquer geometria do mundo sem criar dezenas de animações."
+      }
+    ]
+  },
+  "hint": "O andar avança 112 pixels por ciclo. Iguale essa velocidade e os rastros pontilhados somem. Mude para Lunge para deformar um único golpe até um alvo."
+}
