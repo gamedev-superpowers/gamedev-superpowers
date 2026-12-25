@@ -16,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / "data/translations"
 LANGUAGES = ("zh", "pt-br", "ja")
+# Files with one text per entry, by the name or the English words of the thing.
+ENTRIES = ("cases", "chapters", "daily", "techniques")
 FAMILY_FIELDS = ("name", "when", "idea", "cost", "good", "bad")
 QUOTED = r"'((?:[^'\\]|\\.)+)'"
 
@@ -94,6 +96,15 @@ def merge(english, own, path, missing):
     return own
 
 
+def usable_day(day, english):
+    """Why a translated day of the Daily cannot be shown, or None."""
+    if not day.get("about") or not day.get("by") or len(day.get("secrets", [])) != len(english["secrets"]):
+        return "has no about, no by or another number of secrets"
+    if any(text.count("*") != 2 for text in day["secrets"]):
+        return "has a secret without one part between *asterisks*"
+    return None
+
+
 class Source:
     """The English text, in the pieces that are translated on their own."""
 
@@ -105,13 +116,17 @@ class Source:
             key: chapter["title"] for stage in load(ROOT / "data/chapters.json") for key, chapter in stage["chapters"].items()
         }
 
+        days = load(ROOT / "data/daily.json")["days"]
+        self.daily = {day["game"]: {"about": day["about"], "by": day["by"], "secrets": [secret["text"] for secret in day["secrets"]]} for day in days}
+        self.techniques = {secret["technique"]: secret["technique"] for day in days for secret in day["secrets"]}
+
     def prints(self, name, own):
         """The fingerprint a translated file should hold: one for a lesson, one per entry for the other files."""
         if name.startswith("lessons/"):
             return fingerprint(self.lessons[name.removeprefix("lessons/")])
         if name == "interface":
             return {f"{side}.{group}": fingerprint(words) for side in self.interface for group, words in self.interface[side].items()}
-        entries = {"cases": self.cases, "chapters": self.chapters}[name]
+        entries = {name: getattr(self, name) for name in ENTRIES}[name]
         return {key: fingerprint(entries[key]) for key in own.get("text", {}) if key in entries}
 
 
@@ -138,10 +153,17 @@ def compile_translations():
                 partial += [f"{slug}: {part}" for part in gaps(lesson, source.lessons[slug])]
                 lessons[slug] = {key: value for key, value in lesson.items() if key != "source"}
         texts = {}
-        for name in ("cases", "chapters"):
+        for name in ENTRIES:
             file = load(folder / f"{name}.json")
             texts[name] = file.get("text", {})
             old += [f"{name}: {key}" for key, value in source.prints(name, file).items() if file.get("source", {}).get(key) != value]
+        for game, day in list(texts["daily"].items()):
+            if problem := "is not a day of the Daily" if game not in source.daily else usable_day(day, source.daily[game]):
+                broken.append(f"daily: {game} {problem}")
+                del texts["daily"][game]
+        partial += [f"daily: {game}" for game in source.daily if game not in texts["daily"]]
+        partial += [f"techniques: {name}" for name in source.techniques if name not in texts["techniques"]]
+        texts["games"] = load(folder / "games.json")
         old += [f"interface: {key}" for key, value in source.prints("interface", words).items() if words.get("source", {}).get(key) != value]
         result[language] = {"interface": interface, "lessons": lessons, **texts}
         report.append(f"{language}: {len(lessons)} of {len(source.lessons)} lessons")

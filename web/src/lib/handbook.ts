@@ -234,6 +234,10 @@ export interface Translation {
   lessons: Record<string, LessonTranslation>;
   cases: Record<string, string>;
   chapters: Record<string, string>;
+  /** The Daily: the texts of each day by game, the techniques by their English name, and the names of games. */
+  daily: Record<string, { about: string; by: string; secrets: string[] }>;
+  techniques: Record<string, string>;
+  games: Record<string, string>;
 }
 
 export interface CaseStudy {

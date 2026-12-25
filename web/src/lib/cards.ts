@@ -77,6 +77,7 @@ const translatedCards = LATIN.flatMap(({ id }): [string, Card][] => {
   const { home: atHome, learn } = words(id).page;
   return [
     [id, { ...home, title: atHome.card, line: atHome.cardLine }],
+    [`${id}/daily`, { ...sections.daily, title: atHome.dailyTitle, line: atHome.dailyText }],
     [`${id}/learn`, { ...sections.learn, title: learn.card, line: learn.cardLine }],
     ...lessonsIn(id).map((lesson): [string, Card] => [`${id}/lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: demo(lesson.slug) }]),
   ];
