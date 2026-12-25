@@ -221,7 +221,7 @@ export async function mountDaily(root: HTMLElement) {
   function play() {
     const opened = run.guesses.length;
     view.innerHTML = `${top(`<div><button type="button" class="daily-sound" data-sound></button><div class="daily-lives" role="img" data-left>${HEART.repeat(GUESSES)}</div></div>`)}
-      <h1>Which game hides these secrets?</h1>
+      <h1>Guess the game from how it was made</h1>
       <div class="daily-desk">
         <div class="daily-stage" data-stage></div>
         <ol class="daily-secrets" aria-label="Secrets">${Array.from({ length: GUESSES }, (_, index) => `<li style="--index:${index}"><button type="button" data-card="${index}" disabled aria-label="${cardName(index)}, closed"><b>${index === COVER ? '?' : index + 1}</b>${index === COVER ? '<span>The cover</span>' : '<i></i>'}</button></li>`).join('')}</ol>
