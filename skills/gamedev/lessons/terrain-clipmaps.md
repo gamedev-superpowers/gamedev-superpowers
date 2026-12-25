@@ -79,4 +79,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **The Witcher 3: Wild Hunt**: Height, control and color data stream into clipmaps held as texture arrays. The working setup for Novigrad covers about 74 km² with five levels of 1024×1024 windows, and takes about 53 MB plus the material textures. [Landscape creation and rendering in REDengine 3](https://media.gdcvault.com/GDC2014/Presentations/Gollent_Marcin_Landscape_Creation_and.pdf)
+- **The Witcher 3: Wild Hunt**: Height, control and color data stream into clipmaps held as texture arrays. In 2014, before release, the working setup for Novigrad covered about 74 km² with five levels of 1024×1024 windows, and took about 53 MB plus the material textures. [Landscape creation and rendering in REDengine 3](https://media.gdcvault.com/GDC2014/Presentations/Gollent_Marcin_Landscape_Creation_and.pdf)

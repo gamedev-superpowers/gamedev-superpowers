@@ -1,0 +1,159 @@
+{
+ "title": "How Ghost of Tsushima draws its fields of grass",
+ "steam": 2215430,
+ "tldr": {
+  "problem": "Sucker Punch wanted thick fields that move in the wind, and ==flat cards with grass painted on them== gave neither.",
+  "trick": "The graphics chip ==invents each blade every frame== as a bendable curve, and gathers the blades into clumps.",
+  "price": "The blades never report how they move, so ==their soft shadowing is a preset value==, and raised ground casts most of their shadows.",
+  "steal": "Give neighboring blades ==a shared clump== that sets their height and facing, because random blades only look like noise."
+ },
+ "facts": [
+  [
+   "Machine",
+   "PlayStation 4",
+   "The game was built for this console, and the grass shares its frame with everything else.",
+   "wind"
+  ],
+  [
+   "Budget",
+   "About 2.5 ms",
+   "Wohllaib's figure for all the grass in one example scene, from start to finish.",
+   "talk"
+  ],
+  [
+   "Blades",
+   "About 83,000 drawn",
+   "Picked from just over a million candidates in the same scene.",
+   "talk"
+  ],
+  [
+   "Engine",
+   "Nearly all in-house",
+   "Sucker Punch builds its own engine, so the grass has a pipeline of its own.",
+   "wind"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Cards were not enough",
+   "text": [
+    "The usual way to fake a lawn is a card: a flat rectangle with many blades painted on it. Sucker Punch tried that very early. [[talk]]",
+    "The wind then moved the whole card at once. And at the density they wanted, the cards piled up and the same pixels were painted again and again, which is called ==overdraw==. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "0:46"
+   ],
+   "read": "overdraw"
+  },
+  {
+   "title": "Make the blades fresh each frame",
+   "text": [
+    "No blade is stored. The world is cut into tiles, and a small program on the graphics chip walks a grid on each one, nudging every point at random. [[talk]]",
+    "It throws away blades that are too far, out of view, hidden or on bare ground. Each survivor gets 16 numbers, such as position, facing, wind and shape, and the chip then draws them without asking the processor how many there are. [[talk]]"
+   ],
+   "number": [
+    "83,000",
+    "blades drawn out of just over a million"
+   ],
+   "watch": [
+    "talk",
+    "2:44"
+   ],
+   "read": "gpu-driven-rendering"
+  },
+  {
+   "title": "Grass grows in clumps",
+   "text": [
+    "The first fields looked like something ==you would play golf on==. More randomness per blade only made them look random. [[talk]]",
+    "So each blade now finds the nearest of a set of scattered points, checking nine around it. All blades of one point form a clump that can share a height and a direction, lean toward the middle or face away from it. [[talk]]"
+   ],
+   "lesson": "voronoi-and-worley"
+  },
+  {
+   "title": "A blade is one bent curve",
+   "text": [
+    "Each blade is a Bézier curve, a smooth line pulled into shape by a few control points. Moving them changes tilt and bend, which makes both new grass types and animation easy. [[talk]]",
+    "Near the camera a blade uses 15 points and farther away 7. Short grass folds the same points into two blades. A sine wave, offset per blade, makes them bob. [[talk]]"
+   ],
+   "number": [
+    "15 or 7",
+    "points per blade, near or far"
+   ],
+   "watch": [
+    "talk",
+    "10:21"
+   ],
+   "read": "level-of-detail"
+  },
+  {
+   "title": "Cheat so the field looks full",
+   "text": [
+    "A blade seen edge on almost vanishes. Instead of paying for more blades, the game nudges its points so it keeps some width on screen. [[talk]]",
+    "Far away the glossy blades glittered, especially in rain. There the game bends their lighting toward one direction per clump and ==turns down the shine==. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "13:45"
+   ]
+  },
+  {
+   "title": "Thin it out, then paint it",
+   "text": [
+    "Far tiles are twice as wide but hold the same number of blades. Before the switch, the near tile drops ==three out of every four== blades so the change does not show. [[talk]]",
+    "From high ground you can see almost the whole island, and blades that far are out of the question. The terrain there just wears a texture an artist painted to match. [[talk]]"
+   ],
+   "lesson": "grass-rendering"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Shading the far terrain from the clump settings was too expensive. It would also have turned distant fields of red spider lilies into green grass.",
+   "source": "talk"
+  },
+  {
+   "text": "The blades never tell the renderer how they moved, which its smoothed ambient shadowing needs. Even with that fixed, blades swaying over each other would have made it blotchy, so each blade carries its own darkening.",
+   "source": "talk"
+  },
+  {
+   "text": "Stealth first read the real grass height, which was inconsistent. Now each grass type is marked as hiding or decorative and reports one fixed height.",
+   "source": "talk"
+  },
+  {
+   "text": "Full grass shadows are possible but very costly. Mostly the terrain is raised in the shadow pass in a dotted pattern, with screen-based shadows for detail, which can leave hard edges.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Generate blades where the camera looks, from a few painted maps, and store none of them.",
+  "Assign every blade to a clump and let the clump decide height, facing and color.",
+  "Drop blades gradually before a tile switches to its coarser version.",
+  "Give gameplay a simpler grass of its own, with one height per type, for stealth checks."
+ ],
+ "avoid": [
+  "A lawn seen from above or far away. A painted ground texture does that job for almost nothing.",
+  "A few hand-placed tufts. Ordinary meshes are far less work than a compute pipeline.",
+  "A target without compute shaders or indirect draws. Use grass cards and accept the stiffer wind."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Procedural Grass in 'Ghost of Tsushima'",
+   "by": "Eric Wohllaib",
+   "year": 2021,
+   "url": "https://www.youtube.com/watch?v=Ibe1JBF5i5Y",
+   "why": "The whole grass pipeline from the person who worked on it, with what failed. 26 minutes.",
+   "first": true
+  },
+  {
+   "id": "wind",
+   "kind": "talk",
+   "title": "Blowing from the West: Simulating Wind in 'Ghost of Tsushima'",
+   "by": "Bill Rockenbeck",
+   "year": 2021,
+   "url": "https://www.youtube.com/watch?v=d61_o4CGQd8",
+   "why": "A second Sucker Punch engineer on how the same grass is generated, drawn and pushed by wind."
+  }
+ ]
+}

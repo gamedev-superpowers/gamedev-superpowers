@@ -1,0 +1,162 @@
+{
+ "title": "How Horizon Zero Dawn builds clouds that move and change",
+ "searchTitle": "How Horizon Zero Dawn draws its clouds",
+ "steam": 1151640,
+ "tldr": {
+  "problem": "An open world with a moving sun and changing weather ==outgrew the painted sky domes== Guerrilla had used for its shooters.",
+  "trick": "Nothing is stored as a cloud: ==rays march through layered noise==, shaped by a weather map and lit by a few cheap rules.",
+  "price": "Marching every pixel cost ==about 20 ms==, so each frame redraws only one pixel in sixteen.",
+  "steal": "Let ==most of the sky come from last frame==, and spend full detail only where a cheap sample finds cloud."
+ },
+ "facts": [
+  [
+   "Machine",
+   "PlayStation 4",
+   "All the images in the 2015 talk were captured on it.",
+   "talk"
+  ],
+  [
+   "Budget",
+   "About 2 ms",
+   "The 2015 target for the whole cloud system, with 20 MB of memory, while the game was still in the making.",
+   "talk"
+  ],
+  [
+   "Engine",
+   "Decima",
+   "Guerrilla's own engine, written here in C++ and the console's shader language.",
+   "nubis"
+  ],
+  [
+   "Two years later",
+   "1.2 ms on PS4",
+   "The render time given in 2017 for a typical view, with hidden sky skipped as well.",
+   "nubis"
+  ],
+  [
+   "Sky",
+   "Half of the screen",
+   "How much of the picture the sky often takes, and why it was worth the effort.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Painted skies stopped working",
+   "text": [
+    "Guerrilla's Killzone shooters kept you on a track under a sky that never changed. One artist painted domes and flat cloud cards, and the lighting was baked into them. [[talk]]",
+    "Horizon lets you walk anywhere you can see, with a day that passes and weather that turns. Clouds had to ==be art directed and also evolve==. [[talk]]"
+   ]
+  },
+  {
+   "title": "Noise with cauliflower tops",
+   "text": [
+    "Ordinary smooth noise gave wispy, shapeless clouds without the bulges that make them look like they are rising. [[talk]]",
+    "Worley noise, flipped, makes tightly packed round blobs. The team used it to puff up smooth Perlin noise, and called the mix ==Perlin-Worley==. A small second texture then eats detail into the edges. [[talk]]"
+   ],
+   "number": [
+    "128³",
+    "size of the 3D texture with the base shapes"
+   ],
+   "lesson": "voronoi-and-worley"
+  },
+  {
+   "title": "A weather map says where",
+   "text": [
+    "A map over the world drives the sky. One color channel is ==how much cloud==, one is rain, one is the type, from flat stratus to tall cumulus. [[talk]]",
+    "A simulation changes the map during play. For the game's reveal trailer the team overrode it and painted a custom sky for each shot. [[talk]]"
+   ],
+   "read": "weather-effects"
+  },
+  {
+   "title": "Dark edges like powdered sugar",
+   "text": [
+    "Light fading with depth is the textbook start, and a second rule adds the bright rim when you look toward the sun. [[talk]]",
+    "Real clouds also have dark edges when the sun is behind you, which neither rule gives. Schneider added a third term and named it after ==piles of powdered sugar==. [[talk]]"
+   ],
+   "lesson": "volumetric-clouds"
+  },
+  {
+   "title": "Cheap steps until something is there",
+   "text": [
+    "For every sky pixel the shader walks along the view ray. It takes large steps reading only the rough shape, and on touching a cloud steps back and switches to full detail. It stops once the pixel is opaque. [[talk]]",
+    "Together with a few samples toward the sun, this still cost about 20 ms. These are figures from 2015, before the game was out. [[talk]]"
+   ],
+   "number": [
+    "64 to 128",
+    "steps along one ray in the 2015 version"
+   ],
+   "lesson": "nubis-cubed"
+  },
+  {
+   "title": "One pixel in sixteen",
+   "text": [
+    "Vos proposed updating just one pixel of every 4 × 4 block each frame, and shifting the previous picture to where it belongs now. Where there is no previous pixel, such as at the screen edge, a low resolution result fills in. [[talk]]",
+    "That made the shader at least ten times faster, and Schneider calls it pretty much the whole reason the clouds could go in the game. [[talk]]",
+    "By 2017 the team also skipped sky below the horizon and behind the landscape, which brought the clouds ==from 3.34 to 1.2 ms==. [[nubis]]"
+   ],
+   "number": [
+    "10×",
+    "or more faster, with half resolution and upscaling"
+   ],
+   "read": "temporal-reprojection"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Clouds grown with a custom fluid solver looked nice, but artists without simulation experience found them hard to control.",
+   "source": "talk"
+  },
+  {
+   "text": "Cloud meshes, better billboards and voxel clouds baked into sky domes were all built. None evolved or passed overhead, and all cost a lot of memory and overdraw.",
+   "source": "talk"
+  },
+  {
+   "text": "An early ray marched prototype came close to the reference photos, fell apart once the clouds moved and took a second per frame.",
+   "source": "talk"
+  },
+  {
+   "text": "By 2017 the authoring tools had been rebuilt, because the 2015 prototype did not give artists enough control for a heavily art directed game.",
+   "source": "nubis"
+  }
+ ],
+ "copy": [
+  "Drive cloud cover, rain and type from a map that both the weather and an artist can write.",
+  "Sample the rough shape first, and pay for detail noise only where it is not empty.",
+  "Update a fraction of the pixels each frame and reproject the rest.",
+  "Before shaving steps, stop doing work behind the terrain and below the horizon."
+ ],
+ "avoid": [
+  "A fixed time of day and a camera on a track. A painted sky dome looks better for far less.",
+  "A game that flies through the clouds. This design assumes a layer overhead, and close up detail was still future work.",
+  "A machine with no spare frame time. Even reprojected it costs milliseconds that a scrolling texture does not."
+ ],
+ "quotes": [
+  {
+   "text": "Without care, you can make a procedural system that is excellent at generating ugly.",
+   "by": "Andrew Schneider",
+   "source": "nubis"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "The Real-time Volumetric Cloudscapes of Horizon: Zero Dawn",
+   "by": "Andrew Schneider and Nathan Vos",
+   "year": 2015,
+   "url": "https://advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf",
+   "why": "Slides with full speaker notes: what failed, the noise, the light and the trick that made it affordable.",
+   "first": true
+  },
+  {
+   "id": "nubis",
+   "kind": "slides",
+   "title": "Nubis: Authoring Real-Time Volumetric Cloudscapes with the Decima Engine",
+   "by": "Andrew Schneider and Nathan Vos",
+   "year": 2017,
+   "url": "https://advances.realtimerendering.com/s2017/Nubis%20-%20Authoring%20Realtime%20Volumetric%20Cloudscapes%20with%20the%20Decima%20Engine%20-%20Final%20.pdf",
+   "why": "The system two years later, with the authoring tools and the timing of each optimization."
+  }
+ ]
+}

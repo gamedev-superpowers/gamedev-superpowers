@@ -1,0 +1,146 @@
+{
+ "title": "How Red Dead Redemption 2 puts clouds and fog in one system",
+ "searchTitle": "How Red Dead Redemption 2 renders clouds and fog",
+ "steam": 1174180,
+ "tldr": {
+  "problem": "Sky, clouds, fog and light shafts had to change with time and weather, indoors and out, ==without popping==.",
+  "trick": "==One data and lighting model== covers them all, with a 3D grid near the camera and marched rays in the distance.",
+  "price": "Affording it takes ==shortcuts and history==: few rays, reused frames, and light shafts that are not physically correct.",
+  "steal": "Let fog, clouds and smoke ==share one lighting model==, and change only how you sample them with distance."
+ },
+ "facts": [
+  [
+   "Far rays",
+   "1.31 ms on PS4",
+   "The march through distant clouds and fog, the dearest single step on the timing slide.",
+   "talk"
+  ],
+  [
+   "Machines",
+   "PS4 and Xbox One",
+   "The console generation the sky was designed to take further, with room to scale up and down.",
+   "talk"
+  ],
+  [
+   "Cloud map",
+   "32 × 32 km",
+   "A 512 × 512 texture holding the density of two cloud layers over the world.",
+   "talk"
+  ],
+  [
+   "Near volume",
+   "Up to 160 m",
+   "How far the 3D grid around the camera reaches, less in some interiors.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Paintings of weather",
+   "text": [
+    "The artists looked at American landscape painters of the period, where huge clouds shape the light on the land. In an untamed country, the sky is the main light. [[talk]]",
+    "So clouds, fog and light shafts were to be ==one system==, working in open country and inside buildings, with no switch of lighting between them. [[talk]]"
+   ],
+   "read": "lighting-for-readability-and-mood"
+  },
+  {
+   "title": "Clouds from a map and a curve",
+   "text": [
+    "A top-down map says where clouds are, mixed from textures, weather and time of day. A small table then says ==how each kind rises with height==, flat stratus or puffy cumulus. [[talk]]",
+    "Finer shape is carved out with a 3D noise, pushed around by a 2D one and the wind, much as Horizon Zero Dawn did. [[talk]]"
+   ],
+   "number": [
+    "2",
+    "cloud layers in one texture"
+   ],
+   "lesson": "volumetric-clouds"
+  },
+  {
+   "title": "A grid for what is close",
+   "text": [
+    "Near the camera, the view is cut into a 3D grid of small cells. Fog, clouds and artist placed volumes pour their properties into it, and light is computed per cell. [[talk]]",
+    "Boxes and spheres can add fog at a hot spring or an explosion, or ==carve a clear interior== out of the weather around a building. [[talk]]"
+   ],
+   "lesson": "volumetric-fog"
+  },
+  {
+   "title": "One ray for four pixels",
+   "text": [
+    "Beyond the grid, rays march at half the screen resolution, and only one in each 2 × 2 block is new. The other three are ==reused from the last frame== and limited to what their neighbors now show. [[talk]]",
+    "Evenly spaced new rays could miss a whole depth, which flickered. The final pattern looks at the depth around each block before choosing which pixel gets the ray. [[talk]]"
+   ],
+   "number": [
+    "1 in 4",
+    "half resolution pixels get a new ray"
+   ],
+   "read": "temporal-reprojection"
+  },
+  {
+   "title": "Sky color and god rays for little",
+   "text": [
+    "Sky colors come from precomputed lookup tables, extended so the ==shadow of the earth== works, and refreshed over several frames. [[talk]]",
+    "Adding the sky's haze at every step of a ray would be correct and too slow. It is applied once per ray, with a separate tally of how much sun the ray saw, which keeps light shafts. [[talk]]"
+   ],
+   "lesson": "atmospheric-scattering"
+  },
+  {
+   "title": "Clouds light the ground",
+   "text": [
+    "An overcast day must feel overcast on a face and a wall, not only in the sky. A grid of 32 × 32 probes casts rays into the clouds and fog and updates the light coming from the sky. [[talk]]",
+    "Reflections get their own cheaper rays, without fine detail for the cube map, so the same weather shows up in water. [[talk]]",
+    "That is Rockstar's account. A programmer outside the studio captured frames of the PC version and saw a sky cube map built with cloud textures, then blurred for reflections. [[captures]]"
+   ],
+   "read": "image-based-lighting"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Rays spaced on a plain grid left depths uncovered and flickered. Shifting every other block helped, and still failed in some cases.",
+   "source": "talk"
+  },
+  {
+   "text": "Smoothing the lit fog grid over time was left out: moving lights ghosted, and dense directional fog left trails when the camera moved.",
+   "source": "talk"
+  },
+  {
+   "text": "The far rays dropped local lights, fog volumes and probe light, because the loop grew too expensive.",
+   "source": "talk"
+  },
+  {
+   "text": "More than two terms in the light scattering formula gave little for their cost.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Describe every foggy thing with the same few properties, then pick the sampling method by distance.",
+  "Blend additive volumes first and interior volumes after, so a few large shapes can clear buildings.",
+  "When you skip pixels, clamp the reused ones to the range of their fresh neighbors.",
+  "Feed the clouds back into ambient and reflected light, or an overcast scene will not look it."
+ ],
+ "avoid": [
+  "Fog that never changes within a level. Simple distance fog and a painted sky cost far less.",
+  "A stylized look with flat, hard edged clouds. Meshes or painted textures give you more control.",
+  "A small team that needs one effect. A single technique is far less to build and keep than this set."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "Creating the Atmospheric World of Red Dead Redemption 2",
+   "by": "Fabian Bauer",
+   "year": 2019,
+   "url": "https://advances.realtimerendering.com/s2019/slides_public_release.pptx",
+   "why": "The whole system with speaker notes, down to the ray patterns that failed.",
+   "first": true
+  },
+  {
+   "id": "captures",
+   "kind": "article",
+   "title": "Graphics study: Red Dead Redemption 2",
+   "by": "imgeself",
+   "year": 2020,
+   "url": "https://imgeself.github.io/posts/2020-06-19-graphics-study-rdr2/",
+   "why": "An outsider's look at captured frames from the PC version, showing where the sky work sits in a frame."
+  }
+ ]
+}
