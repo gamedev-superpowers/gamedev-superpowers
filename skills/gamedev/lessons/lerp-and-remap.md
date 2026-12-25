@@ -7,7 +7,7 @@ Go from here to there by a share, and let one number drive another. Background f
 ## Symptoms
 
 - health bar turns brown in the middle
-- explosion heals players who are far away
+- explosion heals players outside its radius
 - value overshoots past the maximum
 - volume goes negative when the player walks away
 - camera follow is faster on a faster computer
