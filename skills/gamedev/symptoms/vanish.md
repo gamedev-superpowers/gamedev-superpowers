@@ -27,6 +27,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - things pop in at the far edge: [When limits shape the design](../lessons/hardware-limits-as-creative-catalysts.md)
 
+## Story & dialogue
+
+- character pops after the cutscene: [Cutscenes](../lessons/cutscenes.md)
+
 ## Train your eye
 
 - make it pop: [Contrast and affinity](../lessons/contrast-and-affinity.md)
@@ -43,6 +47,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - far sounds are too loud then cut off suddenly: [Audio attenuation](../lessons/audio-attenuation.md)
+- a sound is fine alone and disappears in the game: [Making sound effects](../lessons/making-sound-effects.md)
 - sounds randomly drop out in big fights: [Voice limiting and priority](../lessons/voice-limiting.md)
 - audio crackles or pops: [Audio latency and buffer size](../lessons/audio-latency.md)
 
@@ -62,10 +67,13 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - an asset pops in late or appears untextured after being requested: [Soft references and async loading](../lessons/async-asset-loading.md)
 - loading a save shows the default state for a frame before the saved state pops in: [Save games](../lessons/save-games.md)
+- items duplicate or vanish when dragging and dropping: [Inventories](../lessons/inventories.md)
+- focus disappears after closing a popup or buying an item: [Menus with a controller](../lessons/controller-menus.md)
 
 ## 3D graphics
 
 - mesh disappears at the edge of the screen while part of it should still show: [From triangle to pixel](../lessons/triangle-to-pixel.md)
+- smoke shows through or pops in front of a window; leaves and fences disappear or thin out in the distance: [Transparency and draw order](../lessons/transparency-and-draw-order.md)
 
 ## Textures & materials
 
@@ -93,6 +101,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - grass disappears or turns see-through in the distance; grass blades vanish when seen edge-on: [Grass rendering and interaction](../lessons/grass-rendering.md)
 - visible popping ring where trees switch LOD: [Vegetation impostors](../lessons/vegetation-impostors.md)
 - god rays disappear when the sun leaves the screen: [Volumetric fog and light shafts](../lessons/volumetric-fog.md)
+- the lighting pops when the time changes: [Day and night cycle](../lessons/day-night-cycle.md)
 - terrain pops when the camera moves: [Terrain clipmaps](../lessons/terrain-clipmaps.md)
 
 ## Performance

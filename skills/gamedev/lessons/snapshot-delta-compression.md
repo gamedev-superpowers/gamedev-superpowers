@@ -33,7 +33,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Shipping bar
 
-What a shipped version does that a first working version leaves out: ["Each client's copy of an object has its own mask of changed state, and an update carries what that mask marks, not the whole object.", 'The sender keeps a record of what went into each packet and is told whether it arrived, so lost state is handled from that record and only the latest value matters.', 'Each client has a scope of objects it can care about, updated in order of priority until the packet is full.', "The packet rate and size follow the client's connection, and player input is written into three consecutive packets."]
+What a shipped version does that a first working version leaves out: Each client's copy of an object has its own mask of changed state, and an update carries what that mask marks, not the whole object. The sender keeps a record of what went into each packet and is told whether it arrived, so lost state is handled from that record and only the latest value matters. Each client has a scope of objects it can care about, updated in order of priority until the packet is full. The packet rate and size follow the client's connection, and player input is written into three consecutive packets.
 
 Signs of the first-try version, to look for in a render or a run:
 - Bytes per second stay the same when nothing on screen changes.

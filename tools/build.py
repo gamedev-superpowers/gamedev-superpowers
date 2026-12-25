@@ -9,8 +9,6 @@ import re
 from collections import Counter
 from pathlib import Path
 
-import daily
-
 ROOT = Path(__file__).resolve().parent.parent
 D = ROOT / "data"
 CHAPTERS_DIR = D / "chapters"
@@ -170,6 +168,7 @@ for stage in curriculum:
                 bar = dict(a["bar"])
                 assert not set(bar) - {"shipped", "tells", "cost", "source"}, f"{slug}: unknown bar keys {sorted(bar)}"
                 assert bar.get("shipped") and bar.get("source"), f"{slug}: a bar needs 'shipped' and 'source'"
+                assert isinstance(bar["shipped"], str), f"{slug}: 'shipped' is written as sentences, not a list"
                 assert isinstance(bar.get("tells", []), list), f"{slug}: 'tells' is a list with one sign in each entry"
                 source = next((r for r in refs if r["title"] == bar["source"]), None)
                 assert source, f"{slug}: bar source is not the title of one of its references: {bar['source']}"
@@ -356,6 +355,20 @@ for slug, quiz in questions.items():
         answers = item["answers"]
         assert item["question"].strip() and item["why"].strip(), slug
         assert len(answers) == len(set(answers)) == 3 and all(a.strip() for a in answers), slug
+
+# Validate the Daily
+daily = load(D / "daily.json")
+daily_games = {row[0] for row in load(D / "daily-games.json")}
+for day in daily["days"]:
+    place = f"data/daily.json: {day['game']}"
+    assert day["game"] in daily_games, f"{place}: missing from data/daily-games.json"
+    assert (ROOT / f"web/public/covers/{day['cover']}.webp").exists(), f"{place}: no cover {day['cover']}"
+    assert day.get("story") or day.get("wikipedia"), f"{place}: no source"
+    assert len(day["secrets"]) == 5, f"{place}: needs five secrets"
+    for secret in day["secrets"]:
+        assert secret["lesson"] in slugs, f"{place}: unknown lesson {secret['lesson']}"
+        assert secret["clip"] in daily["clips"], f"{place}: clip {secret['clip']} is not described under clips"
+        assert (ROOT / f"web/public/daily/{secret['clip']}.mp4").exists(), f"{place}: run python tools/daily_clips.py --only {secret['clip']}"
 
 # --- Canonical relational graph: People, Sources, Books ---
 people_raw = load(D / "people.json") if (D / "people.json").exists() else []
@@ -573,7 +586,6 @@ data = {
 out_json = ROOT / "web/src/generated/handbook.json"
 out_json.parent.mkdir(parents=True, exist_ok=True)
 out_json.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
-(out_json.parent / "daily.json").write_text(json.dumps(daily.rounds(), ensure_ascii=False) + "\n", encoding="utf-8")
 # Clean up the retired 3 MB public browser bundle if left over from an earlier build.
 legacy_bundle = ROOT / "web/public/handbook/data.js"
 if legacy_bundle.exists():

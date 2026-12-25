@@ -1,6 +1,6 @@
-"""Fetch the cover of every game in data/cases.json for its cartridge label.
+"""Fetch the cover of every game in data/cases.json for its cartridge label, and of the games of the Daily.
 
-    python tools/covers.py [--only "Half-Life 2 (2004)"]
+    python tools/covers.py [--only "Half-Life 2 (2004)"] [--missing]
 
 data/covers.json names one source per game: a Steam app id, a Microsoft Store product id,
 or the address of an image. `crop` (left, top, right, bottom, from 0 to 1) trims a store banner.
@@ -13,6 +13,8 @@ import colorsys
 import io
 import json
 import re
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -31,8 +33,14 @@ GRAPHITE = "#34363a"
 
 def fetch(url):
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (cover-fetch)"})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read()
+    for wait in (5, 15, 30, 0):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or not wait:
+                raise
+            time.sleep(wait)
 
 
 def steam_urls(ids):
@@ -101,11 +109,14 @@ def shells(image, count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", help="refresh one game")
+    parser.add_argument("--missing", action="store_true", help="fetch only the covers that are not in web/public/covers yet")
     options = parser.parse_args()
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     cases = Counter(case["game"] for case in json.loads((ROOT / "data/cases.json").read_text(encoding="utf-8")))
     cases.update(json.loads(path.read_text(encoding="utf-8"))["game"] for path in (ROOT / "data/launches").glob("*.json"))
     chosen = {game: entry for game, entry in sources.items() if options.only in (None, game)}
+    if options.missing:
+        chosen = {game: entry for game, entry in chosen.items() if not (OUT / f"{entry.get('slug')}.webp").exists()}
     steam = [entry["steam"] for entry in chosen.values() if "steam" in entry]
     microsoft = [entry["microsoft"] for entry in chosen.values() if "microsoft" in entry]
     urls = (steam_urls(steam) if steam else {}) | (microsoft_urls(microsoft) if microsoft else {})

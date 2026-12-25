@@ -15,6 +15,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - Curved walls look faceted up close: [Quake III shader scripts and Bézier patches](../lessons/quake3-shaders-patches.md)
 
+## Game feel
+
+- hands float above or inside the edge: [Ledge grabs and climbing](../lessons/ledge-grabs-and-climbing.md)
+
 ## Story & dialogue
 
 - interface feels pasted on top of the world: [Diegetic and non-diegetic cues](../lessons/diegetic-and-non-diegetic.md)

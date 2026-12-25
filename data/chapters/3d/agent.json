@@ -497,5 +497,117 @@
    ],
    "source": "Inside Quake: Visible-Surface Determination"
   }
+ },
+ "transparency-and-draw-order": {
+  "prompt": "First list every see-through material in the scene and put each in one of three groups: opaque (alpha always 1, or a pane that can be a solid with a reflection), cutout (alpha is 0 or 1 apart from edges: leaves, fences, grates, hair cards) and blended (glass, smoke, water, fades). Render opaque, then cutout, both with depth test and depth write on; then blended, back to front by view depth, with depth test on and depth write off, using premultiplied alpha. Split meshes so glass is its own material and object. Where two blended things still flip, give them explicit sort priorities (smoke inside a room behind its window, say) before reaching for anything heavier. For cutouts, turn on coverage-preserving mipmaps and, with MSAA, alpha to coverage. For distance fades, dither or hash the alpha so the surface stays in the opaque pass. Use order-independent transparency only after naming the overlap that sorting cannot solve, and measure its GPU time and memory on the target hardware.",
+  "symptoms": [
+   "transparent objects draw in the wrong order",
+   "objects flicker in front of and behind each other when i turn the camera",
+   "smoke shows through or pops in front of a window",
+   "i can see the back faces of my glass model through the front",
+   "leaves and fences disappear or thin out in the distance",
+   "dark or white fringe around the edges of cutout textures",
+   "jagged shimmering edges on foliage"
+  ],
+  "engines": {
+   "unity": "Render queues run Geometry (2000), AlphaTest (2450), Transparent (3000); queues above 2500 are sorted by distance. Set order with Renderer.sortingOrder, sorting layers or the material's Render Queue; change the sort mode with Camera.transparencySortMode. Use Alpha Clipping for cutouts, `AlphaToMask On` in ShaderLab for alpha to coverage, and Preserve Coverage in the texture's mipmap import settings.",
+   "unreal": "Masked blend mode for cutouts; Translucent for glass. Set Translucency Sort Priority on the component. For order independence, AVBOIT is r.OIT.Method=1 (add r.AVBOIT.NonNanite=1 for particles and ordinary meshes); it needs Shader Model 6, is not on mobile and turns off with MSAA. The sorted-pixels method is a separate experimental project setting that needs raster ordered views.",
+   "godot": "StandardMaterial3D Transparency: Alpha Scissor or Alpha Hash for cutouts, Depth Pre-Pass where a mostly solid surface needs soft parts. Sorting is by node position; adjust with the material's Render Priority or the node's Sorting Offset. Set Alpha Antialiasing with MSAA 3D at 2x or more, and turn on Preserve Alpha Test Coverage in the texture import. There is no built-in order-independent transparency."
+  },
+  "vr": "Alpha-tested edges shimmer more in a headset and differ between the eyes. Prefer MSAA with alpha to coverage for foliage and grilles, and keep blended layers few, since both eyes pay for each.",
+  "avoid": "Do not add order-independent transparency to fix a handful of panes; a sort priority or a split mesh is exact and free. Do not use weighted blended OIT for foliage or near-opaque surfaces: it has no real order, so a surface at alpha 1 does not fully cover what is behind it. Do not use alpha blending for hard-edged cutouts, or cutout for soft smoke.",
+  "verify": "Build a test view with two overlapping panes of different colors, a particle puff behind and in front of one, two intersecting blended quads and a cutout tree. Orbit the camera in 5 degree steps and record a clip: no surface may jump layers between frames. Log the draw order of the blended pass and check it is farthest first. View the tree from 2 m, 20 m and 200 m and count its covered pixels against screen area; a sharp fall means lost coverage. Look at cutout edges against a light and a dark background for fringes. Read the GPU time of the transparent pass at the worst view before and after any change.",
+  "terms": [
+   "transparency sorting",
+   "draw order",
+   "painter's algorithm",
+   "depth write",
+   "ZWrite",
+   "alpha test",
+   "alpha cutout",
+   "alpha clip",
+   "masked material",
+   "alpha blending",
+   "premultiplied alpha",
+   "alpha to coverage",
+   "alpha hash",
+   "dithered transparency",
+   "order-independent transparency",
+   "OIT",
+   "weighted blended",
+   "depth pre-pass",
+   "render queue",
+   "sorting layer"
+  ],
+  "levers": [
+   "Material type: opaque, cutout or blended decides whether order matters at all.",
+   "Mesh splitting: one object gets one place in the sort, so smaller pieces sort better.",
+   "Sort priority: a hand-set order that beats distance.",
+   "Depth write and pre-pass: hides a model's own back layers, and also whatever comes later behind it.",
+   "Mipmap coverage and cutoff: how full cutouts stay at distance.",
+   "Anti-aliasing method: MSAA enables alpha to coverage; temporal methods smooth dithered alpha.",
+   "Overdraw: the number of blended layers on screen, which sets the cost whatever the order."
+  ],
+  "bar": {
+   "shipped": "Effects, materials and meshes carry explicit sort orders, emitters can be sorted against each other, and the sorted path stays the fast one; exact per-pixel methods are brought in only where their measured cost is acceptable.",
+   "tells": [
+    "an effect jumps in front of glass as the camera turns",
+    "trees thin to sticks at the far end of the map",
+    "a character's inner layers show through its own transparent parts"
+   ],
+   "cost": "Black Ops 4 shipped a nine-layer A-buffer for exact sorting; Activision later reported it cost over 2.5 times their sorted path, with about 530 MB of buffers at 4K for monochrome transmittance.",
+   "source": "Adaptive Voxel-Based Order Independent Transparency"
+  }
+ },
+ "floating-origin": {
+  "prompt": "First measure the largest distance from the world origin that play can reach, find the engine's precision mode, and check whether the game is networked or saved. If everything stays within a few kilometers, change nothing but the level's placement. Otherwise choose one: the engine's large world coordinates, if it has them and the platforms can pay; or origin shifting. For shifting, pick a threshold and a grid-snapped offset, move every root object, camera, physics body, particle, trail, decal, navigation data and cached world point in one step between physics ticks, and keep the accumulated offset in doubles. Save, network and seed procedural content in absolute coordinates (cell index plus local position, or doubles), never in local ones. With several players, keep absolute coordinates on the server and give each client its own origin; one server simulating far-apart players needs separate spaces or double precision.",
+  "symptoms": [
+   "objects jitter or shake far from the start of the map",
+   "the character's hands vibrate when we are far away",
+   "physics goes wrong only in distant parts of the world",
+   "my spaceship teleports when flying far",
+   "shadows and textures swim at large distances",
+   "things snap to a grid far from the origin",
+   "after shifting the world particles jump"
+  ],
+  "engines": {
+   "unity": "Positions are single precision. HDRP renders camera-relative by default, which fixes drawing only; for physics shift the origin yourself (move root transforms, call Physics.SyncTransforms if needed, move particle simulation space).",
+   "unreal": "Unreal 5 uses double-precision world coordinates by default. Watch for code or Blueprint interfaces that cast to float, and for custom shaders that use absolute world position; Niagara stores a grid cell plus a float position.",
+   "godot": "Double precision needs the engine and export templates built with precision=double; rendering then emulates doubles for model-view math, but triplanar materials, world_vertex_coords shaders and GPUParticles3D with Local Coords off do not benefit. Otherwise shift the origin in script."
+  },
+  "vr": "Jitter shows first in the tracked hands and in near geometry, so shift earlier than on a flat screen, and do it without moving anything relative to the headset.",
+  "avoid": "Do not add a floating origin to a game with a small or level-based world. Do not switch to double precision only to fix a flicker that is really depth precision (z-fighting), which a larger near plane or reversed depth fixes. Do not shift a multiplayer server's single world per player.",
+  "verify": "Teleport to the farthest reachable point and record a clip of a slowly moving character up close: no vibration in hands, feet or camera. Shoot, stand on a small object and run a stacked-boxes test there. Then force a shift every few seconds during combat and particle effects and look for jumps, lost trails and AI walking to old places. Save far away, reload and compare positions. In multiplayer, put two clients far apart and check each sees the other in the right place.",
+  "terms": [
+   "floating origin",
+   "origin shifting",
+   "origin rebasing",
+   "large world coordinates",
+   "double precision",
+   "floating point precision",
+   "camera-relative rendering",
+   "jitter far from origin",
+   "world origin",
+   "planet-sized world",
+   "space game scale"
+  ],
+  "levers": [
+   "World layout: placing the playable area around zero, or splitting it into levels.",
+   "Coordinate type: single, double, or cell plus offset.",
+   "Rendering: camera-relative math removes visual shake without touching game logic.",
+   "Shift threshold: smaller is more precise and shifts more often.",
+   "Simulation space: local frames for vehicles or ships keep their physics stable anywhere.",
+   "Depth buffer setup: many distance artifacts are depth precision, a different fix."
+  ],
+  "bar": {
+   "shipped": "Nothing visible or physical changes with distance, the shift cannot be noticed, and saves and network messages use absolute positions.",
+   "tells": [
+    "hands trembling in a distant zone",
+    "particles or AI left behind after a shift",
+    "a save that loads the player into empty space"
+   ],
+   "cost": "Godot's guide suggests single precision up to about 4 km for first person and 8 km for third person, and says doubles usually become required past about 32 km (documentation, 2026).",
+   "source": "Large world coordinates"
+  }
  }
 }

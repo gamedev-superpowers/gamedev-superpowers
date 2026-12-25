@@ -19,6 +19,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - UI motion feels mechanical; tweens start or stop abruptly: [Easing](../lessons/easing.md)
 - the jump feels floaty: [Jump arcs from height and time](../lessons/jump-arcs-from-height-and-time.md)
 - hits feel weightless; combat feels floaty: [Hit stop](../lessons/hit-stop.md)
+- swinging feels floaty: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
 
 ## Light and dark
 
@@ -45,6 +46,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - gunfire sounds robotic: [Sound variation and footstep systems](../lessons/sound-variation.md)
+- the hits sound weak or cheap: [Making sound effects](../lessons/making-sound-effects.md)
 
 ## Physics engines
 
