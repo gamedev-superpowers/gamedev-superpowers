@@ -18,6 +18,31 @@ Use the three layers as a checklist when someone says the controls feel wrong bu
 
 Do not start with polish when the complaint is about control: measure latency and acceleration first. Do not copy another game's numbers blindly; they depend on its camera distance, character size and level scale.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Input-to-motion latency: input polling, buffering, the frame queue and the display all add to it.
+- Interrupt rules: which actions a dodge, a block or a jump can cancel, and from which frame.
+- Acceleration, turn and stop times: weight against control.
+- Forgiveness: coyote time, input buffers and hitboxes smaller than the picture.
+- Collision response: whether a contact is answered in the same frame.
+- Animation: start-up and blend lengths delay what the player sees, even when the logic has already reacted.
+- Camera: follow speed, look-ahead and shake.
+- Polish on contact: sound, particles, contact pause and controller vibration.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Dreamscaper starts an attack without a blend, straight in the anticipation pose, and uses almost no acceleration on movement. Actions follow a ranking of what can interrupt what: dodge and block break out of almost any action, while attacks keep start-up and recovery. Early presses are buffered into the next action. Screen shake is much weaker when the player is hit than when an enemy is.
+
+Signs of the first-try version, to look for in a render or a run:
+- Dodge or block waits for the end of an attack
+- A press during another action is lost
+- Being hit shakes the screen as much as landing a hit, so the player loses sight of the fight
+- Particles and shake were added while the controls still felt late
+
+From [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/watch?v=3Omb5exWpd4).
+
 ## Targets and checks
 
 Inject a press at a known frame, log the first frame in which the character's velocity and then its drawn position change, and assert the motion shows within 3 frames at 60 fps (50 ms). Log the time to top speed, the time to stop, the jump height and the time to apex, and compare them with the tuning record. Capture the same scripted input with each polish switch off and on. Ask the user to have two or three people play both versions without being told which is which: a log cannot say which one feels better. Runnable recipes: [feel](../../game-verify/feel.md).
@@ -49,6 +74,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Principles of Virtual Sensation](https://www.gamedeveloper.com/design/principles-of-virtual-sensation) (Steve Swink, 2006). Swink's earlier essay on how input, response and context combine into the feeling of handling a virtual object.
 - [Juice It or Lose It](https://www.gdcvault.com/play/1016487/Juice-It-or-Lose) (Martin Jonasson, Petri Purho, 2012). The classic live demo: one plain breakout clone gains feel one effect at a time.
 - [Platformer Toolkit](https://gmtk.itch.io/platformer-toolkit) (Mark Brown (Game Maker's Toolkit), 2022). Playable sandbox that changes acceleration, jump and gravity values while you play; the quickest way to feel what each number does.
+- [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/watch?v=3Omb5exWpd4) (Ian Cofino (Afterburner Studios), 2022, Minutes 20 to 26 on response, 30 to 40 on impact). A small team explains which animations it made instant, what may interrupt what, and where it held back the shake.
 
 Shipped games:
 

@@ -19,6 +19,31 @@ For any asset that needs surface detail beyond its polygon budget: hard-surface 
 
 Do not bake detail that changes the silhouette or that animates (open mouths, moving parts). Skip baking for very small or distant assets, where a plain material reads the same at a fraction of the work.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Low-poly shading before the bake: strong gradients here end up in the map.
+- Hard edges and UV cuts: every hard edge needs a cut, and each cut adds vertices.
+- Cage or ray distance: too small misses the detail, too large hits the neighbouring part.
+- Tangent space: the baker and the engine must use the same one.
+- Texture settings in the engine: linear, normal map type and the direction of green.
+- Bit depth: baking in 8 bits leaves steps on smooth surfaces.
+- Padding and resolution: seams appear in distant mip levels when islands are too close.
+- Geometry: a bevel or a few more triangles can be cheaper than fixing the bake.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Warframe's guide for artists who make items for the game asks for hard edges on every UV border, mirrored parts moved one unit over with their shared edge softened, and a bake through a cage at 16 bits. Corners sharper than 90 degrees, such as the thin edge of a blade, get a UV cut and a hard edge. A flat area with strong gradients in the map is a sign that the low poly needs more cuts, because gradients cause compression artifacts at any bit depth.
+
+Signs of the first-try version, to look for in a render or a run:
+- A flat panel shows a gradient in the map
+- Smooth surfaces show steps, and the 8-bit bake was only converted to 16
+- A seam runs down the middle of a mirrored model
+- Detail is skewed near corners because the rays followed hard normals
+
+From [Normal Map Baking (Warframe TennoGen)](https://www.warframe.com/en/steamworkshop/normal-map-baking).
+
 ## Targets and checks
 
 Render the low poly with the baked map next to the high poly under the same rotating light and compare; differences should be limited to the silhouette. Check every hard edge for a UV split. Load the map in the engine and confirm bumps point outward (no inverted green). Inspect at mip 0 for black or magenta miss texels. Runnable recipes: [visual](../../game-verify/visual.md).
@@ -50,3 +75,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [MikkTSpace](http://www.mikktspace.com/) (Morten S. Mikkelsen, site). The tangent space standard that bakers and engines share to avoid shading seams.
 - [Render Baking](https://docs.blender.org/manual/en/latest/render/cycles/baking.html) (Blender, manual). Selected-to-active baking with cage and extrusion settings.
 - [Real-Time Rendering, 4th ed.](https://www.realtimerendering.com/) (Akenine-Möller, Haines, Hoffman, Pesce, Iwanicki, Hillaire, 2018, Section 6.7, Bump Mapping). How tangent-space normal maps are sampled and lit at runtime.
+- [Normal Map Baking (Warframe TennoGen)](https://www.warframe.com/en/steamworkshop/normal-map-baking) (Digital Extremes). A shipped game's own checklist for bakes made by outside artists, with the usual causes of a bad one.

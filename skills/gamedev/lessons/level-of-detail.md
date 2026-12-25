@@ -18,6 +18,31 @@ Use it for trees, rocks, buildings, characters and anything that appears both ne
 
 Do not add LODs to a fixed camera, a small room, or objects that never appear small. Skip them for meshes under a few hundred triangles, and in Unreal for static meshes with Nanite on, which does it itself. LODs only cut vertex and triangle work (and bone or material cost if you lower those): if the capture shows you are CPU-bound on draw calls or pixel-bound (see overdraw and render scale), LODs will not change frame time. Check the triangle count and GPU vertex time first.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Switch size on the screen: how early the cheap version appears.
+- Triangles left in each version, and the shape they keep: outline first.
+- The swap: a fade or dither hides the pop, and drawing both versions for a moment costs more.
+- Materials: a distant version with the same number of materials keeps its draw calls.
+- Impostors: replace the last version when an object is only a few pixels wide.
+- Bones, animation rate and shadows: often cost more than the triangles of a distant character.
+- Number of objects: merging distant ones or culling them can save more than another version.
+- Who makes them: versions that somebody has to remember to build go missing.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Halo: Reach made low-detail models automatically, because in earlier Halo games artists could attach their own and mostly forgot to. Each asset got a default when it was updated, down to about 10% in one example: a character of around 10,000 vertices became about 1,000, with materials and skinning carried over so that it still animated. The team switched objects at about 30 times their bounding radius. Artists could turn it off for any part that came out badly or replace it by hand.
+
+Signs of the first-try version, to look for in a render or a run:
+- Some large assets have no low version and nobody noticed
+- The low version keeps every material, so the draw count does not fall
+- The outline changes at the switch
+- The switch uses a fixed distance for objects of every size
+
+From [Automated Level of Detail Generation for HALO: REACH](https://www.youtube.com/watch?v=tnzcuJOT1ek).
+
 ## Targets and checks
 
 At one fixed camera spot (for example 100 rocks spread near to far), log the triangle count and GPU ms with LODs off and on; the triangle count should fall by the ratio you designed (for instance 1,280 to 80 to 20 per rock far away) and the GPU time should follow. Take a screenshot at each switch distance and compare against the higher LOD; the difference should be small. Oscillate the camera distance about 3% around each threshold for 5 s and count LOD changes: with hysteresis of about 10% you should see one or two, not dozens. Check that shadows use the same LOD. Runnable recipes: [performance](../../game-verify/performance.md).
@@ -63,6 +88,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Unreal Engine Game Optimization on a Budget](https://tomlooman.com/unreal-engine-optimization-talk/) (Tom Looman, 2022). The animation section covers LOD for skeletal meshes, the part static-mesh LOD guides skip: Update Rate Optimization (URO) for distant characters, VisibilityBasedAnimTickOption, OnlyTickPoseWhenRendered, and the Animation Compression Library.
 - [GPU Gems 2: Programming Techniques for High-Performance Graphics and General-Purpose Computation](https://developer.nvidia.com/gpugems/gpugems2/copyright) (Matt Pharr (ed.), 2005, Ch. 2 Terrain Rendering Using GPU-Based Geometry Clipmaps). Nested rings of terrain detail around the camera, updated incrementally, as used for large height-map terrain.
 - [Introduction to Turing Mesh Shaders](https://developer.nvidia.com/blog/introduction-turing-mesh-shaders/) (Christoph Kubisch (NVIDIA), 2018). Meshlets and task/mesh shaders: per-cluster culling and LOD selection on the GPU, the model Nanite-style renderers build on.
+- [Automated Level of Detail Generation for HALO: REACH](https://www.youtube.com/watch?v=tnzcuJOT1ek) (Xi Wang (Bungie), 2011, Minutes 1 to 3 on the reasons, 5 to 16 on the method and its settings). Why a studio stopped relying on hand-made low versions, and the size and distance it shipped with.
 
 Shipped games:
 

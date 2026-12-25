@@ -18,6 +18,33 @@ In dense scenes with large occluders. Skip it in open fields, space scenes and t
 
 Skip it in open fields, space scenes, top-down cameras and small levels: little is hidden, so the test only adds cost. Signals: with the system toggled, the draw count barely changes in your busiest views. Do not mark every small prop as an occluder, only big opaque walls, buildings and terrain. A baked system does not fit procedurally generated or fully dynamic levels (use runtime hierarchical-Z culling there), and it does nothing for a GPU pixel bottleneck or CPU script cost.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Occluders: a few large, simple shapes hide more for each triangle than detailed ones.
+- Layout of the level: corners, doors and hills decide how much can be hidden at all.
+- Frustum and size culling before the test: fewer objects to check.
+- Bounds of the hidden objects: loose boxes stay visible.
+- Size of merged meshes: a merged street is visible as soon as one corner is.
+- Delay: a result from the last frame shows holes when the camera turns fast.
+- What else is tested: shadow casters, lights, particles and animation can use the same answer.
+- Draw cost: if draws are already cheap, the test may cost more than it saves.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Splinter Cell: Conviction draws a chosen set of simple occluders, mostly made by artists, into a 512 by 256 depth image and tests the bounds of every object against it on the GPU. The same system also culls lights, particles, decals and shadow casters. Battlefield: Bad Company does the same job on the CPU, so it can also skip the animation of characters that are hidden.
+
+Signs of the first-try version, to look for in a render or a run:
+- Objects appear late when the camera turns quickly
+- Every small prop is marked as an occluder
+- Hidden characters still animate and cast shadows
+- An occluder is larger than the wall it stands for, so things disappear in plain sight
+
+Measured cost: Conviction: 0.52 ms on Xbox 360 for one camera and about 22,000 objects. Bad Company: 2.3 ms of work for each of five SPUs on PS3 with about 6,000 occluder triangles and 3,000 tests.
+
+From [Practical, Dynamic Visibility for Games](https://blog.selfshadow.com/publications/practical-visibility/).
+
 ## Targets and checks
 
 Pick three to five fixed camera spots inside the densest area and record draw calls and CPU or GPU frame time with occlusion on and off. It is worth keeping only if net frame time is lower, not just the draw count. Use the engine view (Unreal `r.VisualizeOccludedPrimitives 1` and FreezeRendering, Godot's occlusion buffer debug draw, Unity's occlusion visualization). Take a screenshot with it on and off from the same spot: freeze animation and jitter, then check for missing visible surfaces. Walk through and open a door to check nothing pops in. Runnable recipes: [performance](../../game-verify/performance.md).
