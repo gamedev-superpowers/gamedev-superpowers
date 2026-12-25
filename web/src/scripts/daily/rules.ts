@@ -121,7 +121,7 @@ export function stats(runs: Runs, day: number) {
 
 const STORAGE = 'gds.daily';
 
-function valid(run: unknown): run is Run {
+export function isRun(run: unknown): run is Run {
   const { guesses } = (run ?? {}) as Run;
   return Array.isArray(guesses) && guesses.length <= GUESSES && guesses.every((name) => name === null || typeof name === 'string');
 }
@@ -129,7 +129,7 @@ function valid(run: unknown): run is Run {
 export function load(): Runs {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE) ?? '{}');
-    return Object.fromEntries(Object.entries(saved ?? {}).filter(([, run]) => valid(run)));
+    return Object.fromEntries(Object.entries(saved ?? {}).filter(([, run]) => isRun(run)));
   } catch {
     return {};
   }
