@@ -53,6 +53,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - large piles are too slow on the CPU: [SIMD contact solving](../lessons/simd-contact-solving.md)
 - deformables too slow on the GPU because of constraint colors: [Vertex Block Descent](../lessons/vertex-block-descent.md)
+- the frame rate drops when a building collapses: [Destruction and fracture](../lessons/destruction-and-fracture.md)
 
 ## Animation
 

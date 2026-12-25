@@ -36,6 +36,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - memory use is far higher than what is on screen: [Soft references and async loading](../lessons/async-asset-loading.md)
 - memory grows the further the player travels: [Chunk streaming](../lessons/chunk-streaming.md)
 
+## Procedural generation
+
+- voxel terrain uses too much memory: [Voxel meshing](../lessons/voxel-meshing.md)
+
 ## Architecture
 
 - memory keeps growing across level loads: [Event bus and observer](../lessons/event-bus.md)

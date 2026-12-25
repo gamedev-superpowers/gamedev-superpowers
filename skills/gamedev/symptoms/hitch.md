@@ -47,6 +47,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - the game hitches when a large group gets a move order: [Unit selection and orders](../lessons/unit-selection-and-orders.md)
 - one script with an endless loop freezes the game: [A tiny scripting VM](../lessons/script-vm.md)
 
+## Procedural generation
+
+- the game freezes when i break or place a block: [Voxel meshing](../lessons/voxel-meshing.md)
+
 ## AI & navigation
 
 - ai causes frame spikes when many enemies think: [Sense, think, act](../lessons/sense-think-act.md)

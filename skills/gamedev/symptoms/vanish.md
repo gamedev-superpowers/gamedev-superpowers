@@ -68,6 +68,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## 3D graphics
 
 - mesh disappears at the edge of the screen while part of it should still show: [From triangle to pixel](../lessons/triangle-to-pixel.md)
+- smoke shows through or pops in front of a window; leaves and fences disappear or thin out in the distance: [Transparency and draw order](../lessons/transparency-and-draw-order.md)
 
 ## Textures & materials
 
@@ -95,6 +96,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - grass disappears or turns see-through in the distance; grass blades vanish when seen edge-on: [Grass rendering and interaction](../lessons/grass-rendering.md)
 - visible popping ring where trees switch LOD: [Vegetation impostors](../lessons/vegetation-impostors.md)
 - god rays disappear when the sun leaves the screen: [Volumetric fog and light shafts](../lessons/volumetric-fog.md)
+- the lighting pops when the time changes: [Day and night cycle](../lessons/day-night-cycle.md)
 - terrain pops when the camera moves: [Terrain clipmaps](../lessons/terrain-clipmaps.md)
 
 ## Performance

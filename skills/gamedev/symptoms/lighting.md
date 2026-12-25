@@ -56,6 +56,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## 3D graphics
 
 - lighting looks faceted or inverted: [Normals](../lessons/normals.md)
+- dark or white fringe around the edges of cutout textures: [Transparency and draw order](../lessons/transparency-and-draw-order.md)
 - bright or dark diagonal line across a transparent quad: [Rasterization and barycentric coordinates](../lessons/rasterization.md)
 
 ## Textures & materials
@@ -104,6 +105,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Environment rendering
 
 - i want a planet seen from space with a glowing atmosphere: [Sky and atmospheric scattering](../lessons/atmospheric-scattering.md)
+- interiors stay bright at night; reflections show the wrong time of day: [Day and night cycle](../lessons/day-night-cycle.md)
 - clouds look like smoke or cotton wool, dark in the middle: [Volumetric clouds](../lessons/volumetric-clouds.md)
 
 ## VR

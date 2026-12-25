@@ -68,6 +68,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - camera or held object jitters while moving even at high frame rate; a weapon visibly lags one frame behind the hand; physics objects stutter against a smoothly moving camera: [Update order and tick groups](../lessons/update-order-and-tick-groups.md)
 - one slow player makes everyone stutter: [A simulation built for the network](../lessons/lockstep-architecture.md)
 
+## 3D graphics
+
+- objects jitter or shake far from the start of the map; my spaceship teleports when flying far: [Floating origin](../lessons/floating-origin.md)
+
 ## Textures & materials
 
 - blurry textures for a moment after a camera cut or teleport: [Texture streaming](../lessons/texture-streaming.md)

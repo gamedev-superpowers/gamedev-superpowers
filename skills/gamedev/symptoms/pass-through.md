@@ -40,6 +40,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - raycasts miss thin or fast targets; bullets go through walls when the gun touches them: [Raycasting](../lessons/raycasting.md)
 - bullets or fast objects pass through walls; thin colliders are ignored at high speed: [Tunneling](../lessons/tunneling.md)
 
+## Physics engines
+
+- smoke goes through walls: [Real-time water and smoke](../lessons/real-time-fluids.md)
+
 ## Gameplay systems
 
 - the camera clips through walls: [Third-person camera mistakes](../lessons/camera-mistakes.md)
