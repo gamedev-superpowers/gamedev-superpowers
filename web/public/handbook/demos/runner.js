@@ -199,7 +199,7 @@
     canvas.addEventListener('keyup', (e) => I.keys.delete(e.code));
     canvas.addEventListener('blur', () => I.keys.clear());
 
-    canvas.setAttribute('aria-label', (window.DATA?.concepts.find(c=>c.slug===slug)?.name || slug)+' demo');
+    canvas.setAttribute('aria-label', (host.dataset.name || slug) + ' demo');
     const modeBtn = host.querySelector('[data-a="mode"]');
     const modeLabel = modeBtn?.querySelector('[data-mode-label]');
     const captionsEl = host.querySelector('.demo-captions');
