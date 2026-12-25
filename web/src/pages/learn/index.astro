@@ -1,12 +1,17 @@
 ---
 // The start of the course: pick a path, build one, or open the full list.
 import Base from '../../layouts/Base.astro';
+import { fill } from '../../lib/fill';
 import { courseChapters, lessonMinutes, STAGE_THEMES, totals } from '../../lib/handbook';
-import { formatMinutes, lessonsOf, pathPageUrl, READY_PATHS } from '../../lib/paths';
+import { renderInline } from '../../lib/markdown';
+import { formatMinutes, lessonsOf, pathPageUrl, readyPathsIn } from '../../lib/paths';
 import { url } from '../../lib/site';
+import { chaptersIn, lessonAddress, pageLanguage } from '../../lib/translations';
 import '../../styles/learn.css';
 
-const paths = READY_PATHS.map((path) => ({
+const { language, t: { learn } } = pageLanguage(Astro.url.pathname);
+const translated = language === 'en' ? [] : chaptersIn(language);
+const paths = readyPathsIn(language).map((path) => ({
   ...path,
   url: pathPageUrl(path.id),
   minutes: lessonsOf(path).reduce((sum, lesson) => sum + lessonMinutes(lesson), 0),
@@ -15,8 +20,8 @@ const paths = READY_PATHS.map((path) => ({
 ---
 
 <Base
-  title="Learn game development: pick a path | GameDev Superpowers"
-  description={`Pick a short path through game development, build your own from ${totals.lessons} interactive lessons, or go through all ${courseChapters.length} chapters in order.`}
+  title={learn.title}
+  description={fill(learn.description, { lessons: totals.lessons, chapters: courseChapters.length })}
 >
   <script is:inline define:vars={{ learn: url('learn/'), lessons: url('lessons/') }}>
     // Addresses this page answered to before the lesson list and the path builder had their own.
@@ -32,20 +37,42 @@ const paths = READY_PATHS.map((path) => ({
     }
   </script>
 
-  <div class="container learn-hub" data-learn data-catalog={url('learn.json')}>
+  <div class="container learn-hub" data-learn data-catalog={url(language === 'en' ? 'learn.json' : `${language}/learn.json`)}>
     <header class="learn-head">
-      <h1 class="page-title">What do you want to <em>learn?</em></h1>
-      <p class="lead">Pick a path. Each one is a short run of lessons in an order that builds up.</p>
+      <h1 class="page-title" set:html={learn.headline} />
+      <p class="lead">{learn.lead}</p>
     </header>
 
-    <section class="resume" data-resume-card hidden aria-label="Continue">
+    <section class="resume" data-resume-card hidden aria-label={learn.continue}>
       <div>
-        <p class="kicker">Continue</p>
+        <p class="kicker">{learn.continue}</p>
         <h2 data-resume-name></h2>
         <p data-resume-place></p>
       </div>
-      <a class="cta-primary" href={url('lessons/')} data-resume-link>Pick up there <span aria-hidden="true">→</span></a>
+      <a class="cta-primary" href={url('lessons/')} data-resume-link>{learn.pickUp} <span aria-hidden="true">→</span></a>
     </section>
+
+    {translated.length > 0 && (
+      <section class="translated" id="lessons" aria-labelledby="translated-title">
+        <h2 id="translated-title">{learn.translated}</h2>
+        <p>{learn.translatedText}</p>
+        {translated.map((chapter) => (
+          <section aria-labelledby={`chapter-${chapter.id}`}>
+            <h3 id={`chapter-${chapter.id}`}>{chapter.title}</h3>
+            <ul>
+              {chapter.lessons.map((lesson) => (
+                <li data-lesson-slug={lesson.slug}>
+                  <a href={lessonAddress(language, lesson.slug)}>
+                    <strong>{lesson.name}</strong>
+                    <span set:html={renderInline(lesson.tagline)} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </section>
+    )}
 
     <ul class="path-grid">
       {paths.map((path, index) => (
@@ -56,7 +83,7 @@ const paths = READY_PATHS.map((path) => ({
               <strong>{path.name}</strong>
               <span>{path.pitch}</span>
               <small>
-                {path.lessons.length} lessons · {formatMinutes(path.minutes)}{' '}
+                {fill(learn.count, { count: path.lessons.length })} · {formatMinutes(path.minutes)}{' '}
                 <span data-progress-count={path.lessons.join(' ')}></span>
               </small>
             </span>
@@ -68,22 +95,22 @@ const paths = READY_PATHS.map((path) => ({
     <ul class="other-ways">
       <li>
         <a href={url('learn/build/')}>
-          <strong>Build your own path</strong>
-          <span>Choose the lessons and their order, then share the link.</span>
+          <strong>{learn.own}</strong>
+          <span>{learn.ownText}</span>
           <span aria-hidden="true">→</span>
         </a>
       </li>
       <li>
         <a href={url('handbook/')}>
-          <strong>Read the handbook</strong>
-          <span>Every lesson as plain reading, with all chapters beside it. No exercises.</span>
+          <strong>{learn.read}</strong>
+          <span>{learn.readText}</span>
           <span aria-hidden="true">→</span>
         </a>
       </li>
       <li>
         <a href={url('lessons/')}>
-          <strong>See all lessons</strong>
-          <span>All {courseChapters.length} chapters on one page. Go through them in order, or jump to any lesson.</span>
+          <strong>{learn.all}</strong>
+          <span>{fill(learn.allText, { chapters: courseChapters.length })}</span>
           <span aria-hidden="true">→</span>
         </a>
       </li>
@@ -91,8 +118,8 @@ const paths = READY_PATHS.map((path) => ({
 
     <p class="learn-stats" data-learn-stats hidden>
       <span><strong data-rank-level></strong> <span data-rank-title></span> · <span data-xp-total></span></span>
-      <a href={`${url('lessons/')}?show=review`} data-review-link><span data-review-count></span> to review</a>
-      <button type="button" data-reset-progress>Reset progress</button>
+      <a href={`${url('lessons/')}?show=review`} data-review-link><span data-review-count></span> {learn.toReview}</a>
+      <button type="button" data-reset-progress>{learn.reset}</button>
     </p>
   </div>
 </Base>

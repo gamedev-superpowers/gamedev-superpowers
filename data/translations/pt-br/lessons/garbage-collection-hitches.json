@@ -1,0 +1,33 @@
+{
+  "source": "b579cf1375c8",
+  "name": "Travadas do coletor de lixo",
+  "title": "Travadas do garbage collector: ache e elimine os picos",
+  "tagline": "pare de gerar lixo a cada frame",
+  "text": "Seu jogo roda cravado a 60 fps e, a cada poucos segundos, engasga por um frame. Em lutas grandes, os engasgos vêm mais vezes. Nada no profiler parece lento, a não ser um pico com a etiqueta GC.\n\nEm C#, Java, Lua ou no sistema de UObjects da Unreal, a memória de objetos que ninguém mais referencia é recuperada por um ==coletor de lixo== que roda de vez em quando. Cada lista, string ou closure nova criada no Update aumenta a pilha. Quando o coletor roda, pode ter que percorrer muitos objetos vivos e gastar vários milissegundos: uma ==travada==. Lutas grandes geram mais lixo, então as travadas vêm mais rápido.\n\nHá dois caminhos. Gerar menos lixo: reaproveite listas e buffers, use um ==pool== para os objetos que nascem e somem, e evite montar strings, boxing, LINQ e closures no código que roda todo frame; a coluna GC Alloc do profiler deve marcar zero na maioria dos frames. E controlar quando a coleta roda: ligue a coleta incremental, que espalha o trabalho por vários frames, e colete de propósito em pausas naturais, como telas de carregamento e menus.",
+  "sections": {
+    "When to use it": "Qualquer engine com uma camada de script que usa coletor de lixo: Unity (C#), Unreal (UObjects), Godot (C#), além de scripts em Lua/JS. Aparece mais em sessões longas, nos consoles e em celulares com pouca memória.",
+    "Implementation example": "```\n// antes: aloca todo frame -> contribui para coletas periódicas\nvoid Update() { var hits = Physics.RaycastAll(ray); label.text = \"HP \" + hp; }\n// depois: reaproveite um buffer, aumente e tente de novo se encher. Use um label do TextMeshPro.\nRaycastHit[] hitBuf = new RaycastHit[32];\nvoid Update() {\n    int n = Physics.RaycastNonAlloc(ray, hitBuf);\n    while (n == hitBuf.Length) {\n        hitBuf = new RaycastHit[hitBuf.Length * 2];\n        n = Physics.RaycastNonAlloc(ray, hitBuf);\n    }\n    if (hp != shownHp) { shownHp = hp; label.SetText(\"HP {0}\", hp); }   // só quando muda\n}\n// configuração: GC incremental ligado; GC.Collect() só em telas de carregamento\n```",
+    "Common mistakes": "Medir o GC só em testes curtos, quando a travada aparece depois de minutos.\nUsar pool e ainda alocar no código que reinicia os objetos.\nChamar uma coleta completa no meio do jogo para “fazer uma limpeza”.\nMontar strings todo frame para uma interface que não mudou.\nNa Unreal, ter uma quantidade enorme de UObjects que o coletor precisa percorrer toda vez."
+  },
+  "question": {
+    "question": "Seu jogo em C# roda cravado a 60 FPS por 40 segundos e congela por 18 ms, em um ritmo constante que acelera em batalhas grandes. O profiler mostra concatenação de strings e new List<Enemy>() no Update(). Por que isso causa picos periódicos, e não uma lentidão constante?",
+    "answers": [
+      "As alocações de cada frame enchem o heap gerenciado até a coleta parar tudo e pausar o jogo",
+      "Alocar novas instâncias de List esvazia a fila de comandos da GPU quando o heap passa de 64 MB",
+      "A concatenação de strings roda em uma thread de fundo que bloqueia o Update() a cada 40 segundos"
+    ],
+    "why": "Alocar pequenos objetos temporários é barato um a um, então o FPS médio parece ótimo. Até o heap gerenciado encher e o GC pausar o jogo para achar e varrer o lixo. Reaproveite listas e buffers para manter perto de zero as alocações por frame.",
+    "practice": [
+      {
+        "question": "Para evitar picos de 18 ms do coletor durante o combate, alguém chama GC.Collect() no fim de cada frame. Por que isso costuma ser uma má solução?",
+        "answers": [
+          "Percorrer o heap vivo a cada frame gasta ms sem parar; reaproveite buffers e colete nas transições",
+          "Chamar GC.Collect() no Update() desliga a coleta incremental até o fim da sessão",
+          "Runtimes gerenciados ignoram o GC.Collect() até o lixo alocado passar de 1 GB"
+        ],
+        "why": "Uma coleta completa percorre as referências vivas do heap toda vez que roda. Tirar as alocações do código mais executado (pools, arrays reaproveitados, nada de boxing ou LINQ) e limpar no carregamento das fases deixa o combate sem travadas."
+      }
+    ]
+  },
+  "hint": "Os blocos são a memória se enchendo de sobras. Quando ela enche, o jogo para e faz a limpeza."
+}

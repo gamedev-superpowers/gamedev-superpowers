@@ -1,3 +1,4 @@
+import { words } from '../words';
 import { LAP, SPEED, autoplayPresses, wrap } from './level';
 import { Runner, type Techniques } from './runner';
 import { loadEngine } from '../pixel-kit';
@@ -99,7 +100,7 @@ export function mountPlayground(root: HTMLElement) {
 
   const setPaused = (value: boolean) => {
     paused = value;
-    pauseButton.textContent = paused ? 'Play' : 'Pause';
+    pauseButton.textContent = paused ? words.playground.play : words.playground.pause;
     updateLoop();
   };
 

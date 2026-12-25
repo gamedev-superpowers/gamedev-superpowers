@@ -10,6 +10,7 @@ GameDev Superpowers is two products built from one body of lessons in `data/`: t
 | --- | --- |
 | `data/` | The source of everything: lessons, sources, case studies, people, build projects and the hand-written pages of the two skills |
 | `data/art/` | What the Art section of the site shows: topics, pictures to repair, flaws, paintings, processes and words. The picture pairs are in `web/public/handbook/demos/art-drills.js` |
+| `data/translations/` | The site in other languages. [Its README](data/translations/README.md) says how to translate a lesson |
 | `data/daily.json` | The days of the Daily: a game, five secrets from its development with a lesson each, and which part of a demo to film for each secret. `data/daily-games.json` lists every game a player can guess |
 | `skills/` | The plugin's skills, `gamedev` and `game-verify`. Generated |
 | `hooks/` | The plugin's session hook, hand-written |
@@ -110,6 +111,7 @@ Run the checks for what you changed, once, at the end. Do not run a passing chec
 | Anything in `data/` | `python tools/build.py`, then `python tools/build_skills.py` |
 | `web/`, or lesson text | In `web/`: `npm ci`, `npm run check`, `npm run build` |
 | A demo | `python tools/demo_shot.py <slug> out.png` and look at the PNG. Then `python tools/posters.py --only <slug>` saves the still picture the site shows until the demo runs |
+| A translation, or English text that has one | `python tools/translations.py` lists what is missing or out of date |
 | The look of a page | `python tools/page_shots.py <folder> --pages home,lessons/coyote-time` for desktop and phone, dark and light |
 | A game in `data/cases.json` or `data/launches/` | Name its cover in `data/covers.json`, then `python tools/covers.py --only "<game>"`. A game without a cover gets a printed label |
 | A `clip` in `data/launches/` | `python tools/footage.py --only <slug>` cuts the silent loop from the trailer on Steam. Look at it, because the second in the data can fall on a fade. Then publish `media/cdn/`, as the top of `tools/footage.py` says |

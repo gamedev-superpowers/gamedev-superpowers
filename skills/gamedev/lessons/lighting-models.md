@@ -20,6 +20,33 @@ Forward for small scenes, VR and mobile, where MSAA and bandwidth matter more th
 
 Don't change the rendering path (forward, deferred, clustered) unless a profile shows light count or G-buffer bandwidth as the cost; switching can break custom shaders, MSAA and transparency. With fewer than about 8 dynamic lights, or on mobile and standalone VR, plain forward is usually right. Don't write your own clustered renderer inside Unity, Unreal or Godot; use the engine's Forward+ or deferred path.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Number of lights that reach a pixel: radius and overlap cost more than the total in the scene.
+- Grid of clusters: smaller cells give shorter lists and take longer to fill.
+- Shadowed lights: the shadow maps usually cost more than the shading.
+- Overdraw: a depth pass first keeps hidden pixels from being lit.
+- Memory for each pixel: a wide G-buffer costs bandwidth on mobile and at high resolution.
+- Transparent surfaces: deferred paths need a second way to light them.
+- Baked light: a light that never changes does not need to be in the list.
+- Number of shader variants: compile time and hitches.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: DOOM (2016) sorts lights, decals and reflection probes into one grid of 16 by 8 by 24 cells, with the depth slices spaced logarithmically and one CPU job for each slice. Opaque surfaces, transparent ones and particles all read the same lists and share one lighting code path. A busy spot holds about 300 lights and 1,200 decals. The shader leaves a light early when it does not reach the pixel, which makes up for the coarse grid.
+
+Signs of the first-try version, to look for in a render or a run:
+- Glass and particles are lit differently from the wall behind them
+- Lights have a much larger radius than what you can see of them
+- The grid has equal slices in depth, so most lights land in the nearest ones
+- A light disappears when a cell reaches its limit, with no warning
+
+Measured cost: The opaque pass on PS4 at 1080p went from 8.9 ms to 6.2 ms when pixels that share a cell also shared the reading of its list.
+
+From [The devil is in the details: idTech 666](https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf).
+
 ## Targets and checks
 
 Time the same camera route with lights spread out and with their ranges overlapping. Record culling and shading time and the distribution of list lengths. Exceed the cap in one cluster and check that the overflow counter rises and the image still matches the uncapped reference, including transparent surfaces. Runnable recipes: [visual](../../game-verify/visual.md), [performance](../../game-verify/performance.md).

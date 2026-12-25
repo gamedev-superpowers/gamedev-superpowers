@@ -1,5 +1,6 @@
 import type { DemoParam } from './pixel-kit';
 import { playChime } from './progress';
+import { words } from './words';
 
 const MOST_MISSIONS = 3;
 /** How close to an end of its range a slider has to get. */
@@ -11,10 +12,13 @@ interface Mission {
   left: Set<string>;
 }
 
-function sentence(before: string, name: string, after = '') {
-  const strong = document.createElement('strong');
-  strong.textContent = name;
-  return [before, strong, after];
+/** A sentence with a control's name in bold. The name comes from the demo, so it goes in as text. */
+function sentence(text: string, name = '') {
+  const template = document.createElement('template');
+  template.innerHTML = text;
+  const strong = template.content.querySelector('strong')!;
+  strong.textContent = strong.textContent!.replace('{name}', () => name);
+  return template.content;
 }
 
 /** Asks the visitor to try the demo's own controls, shows where each one is, and ticks it off when used. */
@@ -44,14 +48,14 @@ export function mountMissions(host: HTMLElement, box: HTMLElement) {
   };
   host.addEventListener('focusout', unpoint);
 
-  const add = (key: string, parts: (string | Node)[], goals: string[]) => {
+  const add = (key: string, text: Node, goals: string[]) => {
     if (missions.size === MOST_MISSIONS) return;
     const item = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
-    button.title = 'Show me where';
+    button.title = words.lesson.where;
     const copy = document.createElement('span');
-    copy.append(...parts);
+    copy.append(text);
     button.append(copy);
     button.addEventListener('click', () => pointAt(key));
     item.append(button);
@@ -59,13 +63,13 @@ export function mountMissions(host: HTMLElement, box: HTMLElement) {
     missions.set(key, { item, left: new Set(goals) });
   };
 
-  if (definition.play) add('play', sentence('Press ', 'Take control', ' and play'), ['played']);
+  if (definition.play) add('play', sentence(words.lesson.play), ['played']);
   definition.params
     .filter((param) => !definition.visible || definition.visible(param, values))
     .forEach((param: DemoParam) => {
-      if (param.type === 'bool') add(param.k, sentence('Switch ', param.label), ['changed']);
-      else if (param.type === 'select') add(param.k, sentence('Try another ', param.label), ['changed']);
-      else add(param.k, sentence('Push ', param.label, ' to both ends'), ['low', 'high']);
+      if (param.type === 'bool') add(param.k, sentence(words.lesson.switch, param.label), ['changed']);
+      else if (param.type === 'select') add(param.k, sentence(words.lesson.select, param.label), ['changed']);
+      else add(param.k, sentence(words.lesson.push, param.label), ['low', 'high']);
     });
   if (!missions.size) return;
   box.hidden = false;

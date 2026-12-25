@@ -12,6 +12,7 @@ A named fix ("add ECS", "raise the buffer", "more solver iterations") is a guess
 
 - The game feels different on another device or refresh rate: `lessons/delta-time.md`, `lessons/fixed-timestep.md`
 - The world takes longer to load as the map grows: `lessons/chunk-streaming.md`, `lessons/async-asset-loading.md`
+- The loading screen is long, or opening the next level takes forever: `lessons/async-asset-loading.md`, `lessons/chunk-streaming.md`
 - Only other players stutter, online: `lessons/network-interpolation.md`
 - Your own character responds late, online: `lessons/client-prediction.md`
 - The frame rate is high but things that move on physics steps jitter: `lessons/fixed-timestep.md`
@@ -92,13 +93,23 @@ A named fix ("add ECS", "raise the buffer", "more solver iterations") is a guess
 
 ### The art feels off, messy or unreadable
 
-- Characters, hazards or pickups blend into the background (weak figure-ground separation or busy value contrast): `lessons/value-grouping.md`, `lessons/color-value-hierarchy.md`
+- Characters, enemies, hazards or pickups are hard to see or blend into the background (weak figure-ground separation or busy value contrast): `lessons/value-grouping.md`, `lessons/silhouette-readability.md`, `lessons/color-value-hierarchy.md`
+- The lighting looks boring, flat or aimless (one even light from the front, no clear light and dark side): `lessons/light-direction.md`, `lessons/key-to-fill-ratio.md`, `lessons/lighting-for-readability-and-mood.md`
+- Nothing in the scene leads the eye, or it looks empty or crowded: `lessons/visual-hierarchy.md`, `lessons/composition-and-focal-point.md`, `lessons/negative-space.md`, `lessons/big-medium-small.md`
 - Characters or props do not read at a glance or fail to signal their role (weak silhouette or shape language): `lessons/silhouette-readability.md`, `lessons/shape-language.md`
 - Colors look muddy, garish or shadows turn dirty gray (darkening values straight to black instead of shifting hue): `lessons/palette-ramps.md`, `lessons/color-value-hierarchy.md`, `lessons/color-harmony-and-saturation-budgets.md`, `lessons/color-grading.md`
 - Assets look mismatched in sharpness or scale next to each other (inconsistent texel density or modularity): `lessons/texel-density.md`, `lessons/modular-kits.md`
 - Animations feel stiff, floaty or evenly spaced (missing anticipation, ease or follow-through): `lessons/timing-and-spacing.md`, `lessons/squash-and-stretch.md`, `lessons/secondary-motion.md`
 - Character joints pinch, collapse or candy-wrapper when limbs bend: `lessons/topology-for-deformation.md`, `lessons/dual-quaternion-skinning.md`
 - Pixel art shimmers, mixes pixel sizes or smears when moving: `lessons/pixel-scaling.md`, `lessons/subpixel-animation.md`
+
+### The menu or interface looks ugly or amateur
+
+- Edges in the menu nearly line up, and the gaps are all different: `lessons/grids-and-alignment.md`, `lessons/spacing-systems.md`
+- Every text in the menu has the same weight, or there are too many sizes and fonts: `lessons/type-hierarchy.md`, `lessons/choosing-type.md`, `lessons/pairing-type.md`
+- Buttons, panels and states of the interface cannot be told apart by color: `lessons/interface-color.md`, `lessons/depth-and-shadows.md`
+- Interface icons do not look like one set: `lessons/icon-systems.md`
+- The menu is slow to use: too many choices at once, or small targets far apart: `lessons/hicks-law-choice.md`, `lessons/fitts-law.md`
 
 ### It looks ugly, flat or cheap
 
@@ -168,6 +179,8 @@ A named fix ("add ECS", "raise the buffer", "more solver iterations") is a guess
 
 ### The balance is off
 
+- A boss or fight is impossible to beat, or a wall of difficulty appears from nowhere: `lessons/flow-and-difficulty.md`, `lessons/telegraphing.md`, `lessons/encounter-design.md`, `lessons/dynamic-difficulty-adjustment.md`
+- Upgrades and better weapons make the rest of the game too easy: `lessons/progression-curves.md`, `lessons/damage-formulas.md`, `lessons/feedback-loops.md`
 - Leveling is too fast or too slow: `lessons/progression-curves.md`
 - Money is worthless or too scarce: `lessons/economy-sinks-and-faucets.md`
 - Armor or damage has extreme results: `lessons/damage-formulas.md`

@@ -1,0 +1,86 @@
+{
+  "source": "68df8d8d2716",
+  "name": "Nível de detalhe (LOD)",
+  "title": "Nível de detalhe (LOD): menos triângulos ao longe",
+  "tagline": "Modelos mais simples para o que está longe",
+  "text": "Uma pedra de 1.280 triângulos fica linda aos seus pés. A cem metros, ela cobre dez pixels, e a GPU ainda processa a malha detalhada e sombreia um monte de triângulos minúsculos, um desperdício.\n\nO ==nível de detalhe (LOD)== guarda de duas a quatro versões mais simples de um modelo e troca uma pela outra conforme ele encolhe na tela. Na demo, as pedras vão de 1.280 para 80 e depois 20 triângulos, e com o wireframe desligado é difícil notar a troca. Escolha a versão pelo ==tamanho na tela==, a parte da tela que o objeto cobre, e não só pela distância. Assim, o zoom de uma luneta traz o detalhe de volta.\n\nO custo é a troca que dá para ver, chamada de popping, mais a memória e o tempo de arte de cada versão. Volte para a versão detalhada em um tamanho um pouco maior que o da ida, cerca de 10%, para um objeto no limite não ficar piscando entre as duas, e use um crossfade onde a troca aparece. Ferramentas como o meshoptimizer geram as malhas simples sozinhas.",
+  "sections": {
+    "When to use it": "Use em árvores, pedras, prédios, personagens e tudo que aparece de perto e de longe. Reduza mais que triângulos: menos ossos, materiais mais baratos e animação atualizada menos vezes. Uma sala pequena ou uma câmera fixa raramente precisa. O Nanite, da Unreal, faz isso sozinho nas malhas compatíveis.",
+    "Implementation example": "```\nDOWN = [0.25, 0.08, 0.02]  // os níveis 0 a 2 desenham, o 3 fica escondido\n// Comece no nível 0. Continue testando os objetos escondidos.\n// Fração aproximada da altura da tela para uma esfera distante em perspectiva.\nsize = radius / (viewDepth * tan(verticalFov / 2))\nwhile level < len(DOWN) and size < DOWN[level]: level += 1\nwhile level > 0 and size > DOWN[level - 1] * 1.1: level -= 1\n```",
+    "Common mistakes": "Trocar em um valor exato, e o modelo pisca quando a câmera balança de leve.\nSimplificar até o contorno mudar, e o contorno é a primeira coisa que o olho nota.\nManter o esqueleto completo em um personagem de dez pixels de altura.\nFazer a primeira troca tarde demais, e a versão cara é usada em quase todo lugar.\nUsar na sombra uma versão diferente da do objeto, o que deixa manchas escuras na superfície dele."
+  },
+  "family": {
+    "intro": "As variantes de LOD diferem no que põem no lugar do modelo completo e em quão suave é a troca. As baratas trocam malhas pela distância, e as pesadas mudam o jeito de guardar a cena inteira.",
+    "rows": [
+      {
+        "name": "Malhas LOD discretas",
+        "when": "1976 →",
+        "idea": "Guarde de duas a quatro versões mais simples de cada modelo e troque pelo tamanho projetado na tela, com uma margem para não piscar no limite.",
+        "cost": "baixo; malhas extras na memória e um teste de tamanho por objeto",
+        "good": "simples, previsível, funciona em todo lugar e também corta ossos, materiais e animação",
+        "bad": "a troca aparece; cada LOD é mais um asset para fazer e manter"
+      },
+      {
+        "name": "Crossfade / transição com dither",
+        "when": "anos 2010 →",
+        "idea": "Desenhe os dois LODs durante a troca e misture com um valor de fade que a engine passa ao shader, em geral como um padrão de dither, para não precisar ordenar nada. O LOD Group da Unity tem um modo Cross Fade para isso.",
+        "cost": "baixo a médio; dois LODs desenhados na sobreposição, mais variantes de shader",
+        "good": "esconde a troca dos LODs discretos sem mexer nos assets",
+        "bad": "o dither aparece sem TAA ou upscaler; custo dobrado durante o fade; as sombras precisam fazer o fade do mesmo jeito"
+      },
+      {
+        "name": "Impostors",
+        "when": "1995 →",
+        "idea": "Troque um objeto distante (uma árvore, um prédio) por um quad com textura, ou por um conjunto de vistas capturadas, escolhidas pela direção do olhar. Dá para fazer o bake de um grupo inteiro em uma imagem.",
+        "cost": "muito baixo por objeto; dois triângulos e uma leitura de textura, mais a memória das vistas",
+        "good": "florestas e multidões distantes quase de graça; bom para agrupar em lote",
+        "bad": "é plano: erros de paralaxe de perto; a iluminação fica presa no bake se normais e profundidade não forem capturadas; saltos entre as vistas"
+      },
+      {
+        "name": "HLOD (malhas proxy juntas)",
+        "when": "2001 →",
+        "idea": "Junte um grupo de objetos próximos em uma malha simplificada com um material, que substitui todos de longe. As camadas HLOD do World Partition, na Unreal, fazem isso e também ocupam o lugar das células que ainda não carregaram.",
+        "cost": "baixo em execução; uma etapa de bake e espaço para os proxies",
+        "good": "corta draw calls além de triângulos, por juntar muitos objetos em um desenho",
+        "bad": "precisa ser refeito quando o conteúdo muda; materiais juntos perdem detalhe; a troca do grupo pelos objetos aparece"
+      },
+      {
+        "name": "Malhas progressivas (LOD contínuo)",
+        "when": "1996 →",
+        "idea": "Guarde uma malha base grosseira e uma lista ordenada de divisões de vértices. Aplique quantas couberem no orçamento, e a malha chega perto do número de triângulos desejado, até por vista.",
+        "cost": "médio; aplicar divisões e atualizar buffers a cada frame",
+        "good": "passos finos de detalhe e transições suaves quando os vértices se transformam entre os níveis",
+        "bad": "mudar a malha todo frame briga com buffers estáticos da GPU e com instancing; complicado com skinning, costuras de UV e arestas duras; raro em jogos"
+      },
+      {
+        "name": "Geometria virtualizada (Nanite)",
+        "when": "2021, Unreal Engine 5",
+        "idea": "Corte as malhas em pequenos clusters em uma hierarquia. A cada frame, escolha clusters com erro de cerca de um pixel, faça o culling na GPU e desenhe os triângulos minúsculos com um rasterizador por software.",
+        "cost": "custo fixo alto, que quase não muda quando a cena ganha detalhe",
+        "good": "sem criar LODs e sem popping, malhas com detalhe de cinema, e o detalhe acompanha a tela",
+        "bad": "aceita poucos tipos de malha e material, então mantenha outro LOD para o resto; muitos dados; um custo mínimo em GPUs fracas"
+      }
+    ]
+  },
+  "question": {
+    "question": "Seu LOD troca as malhas só pela distância no mundo (20 m, 50 m, 100 m). Em uma luneta de 6x, uma árvore a 80 m continua sendo um cartão feio de 40 triângulos, embora ocupe metade da tela. O que conserta a vista na luneta e ainda deixa baratas as árvores que cobrem poucos pixels?",
+    "answers": [
+      "Escolher o LOD pela cobertura projetada na tela (tamanho / FOV), e não pela distância no mundo",
+      "Forçar LOD 0 em todas as malhas do frustum sempre que a luneta estiver com zoom",
+      "Triplicar as distâncias globais de LOD de (20, 50, 100) para (60, 150, 300) metros"
+    ],
+    "why": "A cobertura na tela já inclui o FOV da câmera e a escala do objeto. Assim, o zoom com FOV estreito traz LODs detalhados para alvos distantes sem gastar triângulos no mapa inteiro.",
+    "practice": [
+      {
+        "question": "Uma estátua detalhada pisca sem parar entre LOD 1 e LOD 2 porque o balanço da câmera parada cruza o limite. Como acabar com as trocas repetidas sem desenhar as duas malhas?",
+        "answers": [
+          "Criar limites com histerese (por exemplo, descer para LOD 2 em 5% da altura e voltar para LOD 1 em 6%)",
+          "Avaliar as trocas de LOD uma vez por segundo, em um timer fixo, para todas as malhas da cena",
+          "Fazer um crossfade contínuo entre LOD 1 e LOD 2 com alpha blending perto do limite"
+        ],
+        "why": "Uma pequena folga (histerese) entre descer e voltar impede que oscilações mínimas da câmera em torno de um limite único troquem o LOD a cada frame."
+      }
+    ]
+  },
+  "hint": "A câmera desce devagar por uma trilha de pedras. As etiquetas mostram quantos triângulos têm as pedras próximas. Os totais vêm do renderizador."
+}

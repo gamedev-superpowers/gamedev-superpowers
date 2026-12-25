@@ -20,6 +20,31 @@ Any game with progress. Console certification requires handling failed and inter
 
 Do not build versioned migrations, slots, checksums and stable-ID registries for a game with no lasting progress (arcade, single session, jam game): a high score and settings go in PlayerPrefs, ConfigFile or one small JSON file. Do not serialize the live scene or engine objects to avoid writing a data structure; any code change breaks old saves. Add each extra only when the game needs it: a version number from day one, atomic write (temp file then rename) once the save holds more than a few values, stable IDs once the world has objects that change.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- What is saved: only the state that cannot be worked out again.
+- When it is saved: checkpoints, leaving, suspending and before a risky moment.
+- How it is written: temporary file and rename, or two slots, decide whether a crash loses progress.
+- Version and migrations: whether an old save opens after an update.
+- Identifiers: stable names for items and world objects survive a reordered list.
+- Cost of a save: gathering the state on the main thread hitches, and the write can run in the background.
+- Storage: free space, cloud conflicts and which user is signed in.
+- What the player sees: when it last saved, and what happens if a file cannot be read.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Xbox certification installs an update over an existing save and requires the updated game to load it. In the other direction, the original version either loads a save made by the updated game, hides it, or explains why it cannot open it. Settings survive closing and restarting the game, and saves move between the consoles of one generation.
+
+Signs of the first-try version, to look for in a render or a run:
+- A save from the previous build fails to load or loads with missing items
+- A newer save crashes an older build
+- Settings reset when the game restarts
+- A damaged file starts a new game with no message
+
+From [Certification tested Xbox requirements for Xbox games](https://learn.microsoft.com/en-us/gaming/gdk/docs/store/policies/console/certification-requirements).
+
 ## Targets and checks
 
 Round trip test: save, load, save again and assert both files are byte-identical (or the same hash). Keep a fixture save file from each shipped version in the repo and assert the current build loads and migrates every one. Simulate a crash by truncating the temp file mid-write and assert the previous save still loads, and corrupt one byte and assert the checksum rejects it. Time the save on the main thread: it should stay below one frame (16 ms) or run async with no frame above 2x the median. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
@@ -52,3 +77,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [JSON serialization](https://docs.unity3d.com/Manual/JSONSerialization.html) (Unity, 2026). JsonUtility for turning save-data classes into JSON and back, with its limits.
 - [Evolution](https://flatbuffers.dev/evolution/) (FlatBuffers). Compare appending, deprecating and assigning stable field IDs.
 - [All File Systems Are Not Created Equal: On the Complexity of Crafting Crash-Consistent Applications](https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-pillai.pdf) (Thanumalayan Sankaranarayana Pillai, Vijay Chidambaram, Ramnatthan Alagappan, Samer Al-Kiswany, Andrea C. Arpaci-Dusseau, Remzi H. Arpaci-Dusseau, 2014). Why a write that looks safe can lose data in a crash: the authors found 60 vulnerabilities in the update steps of 11 widely used programs, and the steps that are safe depend on the file system.
+- [Certification tested Xbox requirements for Xbox games](https://learn.microsoft.com/en-us/gaming/gdk/docs/store/policies/console/certification-requirements) (Microsoft, 2026, Title stability, content updates and save game roaming). Test steps for old saves in new versions, and new saves in old ones, that a console game must pass.

@@ -1,3 +1,5 @@
+import { matches, queryTerms, readyText } from './search-words';
+
 const SMALL_WORDS = new Set(
   ('a about add am an and any are as at be best build can create do does doing fix for from get gets give good have how i in into is it its like ' +
     'make making my need of on one or our please should so some that the their there this to use using want way we what when where which why will with you your').split(' '),
@@ -17,12 +19,17 @@ export interface Ranked<T> {
 
 /** The words of a question that say something. A question of small words only keeps them all. */
 export function searchTerms(query: string) {
-  const all = query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const all = queryTerms(query);
   const telling = all.filter((word) => !SMALL_WORDS.has(word));
   return [...new Set(telling.length ? telling : all)];
 }
 
-const split = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const texts = new WeakMap<Findable, Record<keyof Findable, ReturnType<typeof readyText>>>();
+function textOf(entry: Findable) {
+  const known = texts.get(entry) ?? { name: readyText(entry.name), words: readyText(entry.words) };
+  texts.set(entry, known);
+  return known;
+}
 const singular = (word: string) => (word.length > 3 ? word.replace(/s$/, '') : word);
 
 /**
@@ -33,12 +40,11 @@ export function rank<T extends Findable>(entries: T[], terms: string[]): Ranked<
   if (!terms.length) return [];
   const wanted = terms.map(singular);
   const hits = entries.map((entry) => {
-    const name = split(entry.name);
-    const words = split(entry.words);
+    const { name, words } = textOf(entry);
     return wanted.map((term) => {
-      if (name[0]?.startsWith(term)) return 4;
-      if (name.some((word) => word.startsWith(term))) return 3;
-      return words.some((word) => word.startsWith(term)) ? 1 : 0;
+      if (name.letters.startsWith(term)) return 4;
+      if (matches(name, term)) return 3;
+      return matches(words, term) ? 1 : 0;
     });
   });
   const counts = wanted.map((_, i) => hits.filter((hit) => hit[i]).length);
@@ -56,7 +62,7 @@ export function rank<T extends Findable>(entries: T[], terms: string[]): Ranked<
       if (share < ENOUGH) return { entry, points: 0 };
       const quality = found.reduce<number>((sum, hit, i) => sum + hit * weights[i], 0) / total;
       const complete = found.every(Boolean) ? 5 : 0;
-      return { entry, points: complete + quality * share + (split(entry.name).join(' ') === query ? 4 : 0) };
+      return { entry, points: complete + quality * share + (textOf(entry).name.words.join(' ') === query ? 4 : 0) };
     })
     .filter(({ points }) => points > 0)
     .sort((a, b) => b.points - a.points);

@@ -20,6 +20,31 @@ Use it when hand-made levels would cost too much or when replayability is the pr
 
 Do not use a random carver when the level must teach, pace difficulty or deliver a puzzle with keys, locks and bosses: random shapes carry no intent. Build the mission graph first (start, key, lock, exit, optional loops) and fit rooms to it, or stitch hand-authored rooms along a guaranteed path as Spelunky does. For a short game with a handful of levels, hand-made maps cost less than a generator plus its validators, and they play better. Never ship any carver without a reachability check.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Order of work: goals and path first, shapes second.
+- Size of a chunk: algorithms that look good in one room fall apart over a whole level.
+- Connections: fixed doors on a grid remove most of the bad corridors.
+- Share of hand-made parts: templates carry intent and random filling gives variety.
+- Repair or reject: fix a bad room, or throw it away and try the next seed.
+- Placement of enemies, loot and landmarks: decides whether two layouts feel different.
+- Loops: a tree of rooms makes players walk back through empty ones.
+- Number of templates and how they repeat: players learn them faster than layouts.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Galak-Z tried one large cellular-automata cave and then rooms from space partitioning joined by tunnels, and dropped both: the first could not be controlled, and the second gave corridors that were too long or cut into rooms badly. The shipped generator lays rooms of a fixed size on a grid, takes a path through them from a space-filling curve and removes some cells so that the curve cannot be recognised. Cellular automata only shape the inside of each room. Designers keep the shapes they like in a template editor, touch up single pixels, mark places for loot, enemies and goals, and tag rooms for a mission or for the end of a dungeon.
+
+Signs of the first-try version, to look for in a render or a run:
+- Corridors cross rooms or run a long way for no reason
+- The level is one organic shape with nowhere obvious to place a goal
+- A passage is one cell too narrow for the player
+- Every room is equally likely at the start and at the end
+
+From [Galak-Z: Forever: Building Space-Dungeons Organically](https://www.youtube.com/watch?v=38xLmlomvyE).
+
 ## Targets and checks
 
 Generate 1000 seeds and flood-fill each from the start. Assert that every floor cell you keep and the exit are reachable, and log the failure rate: target 0 after repair, and under 10% of attempts rejected before repair (the cave rule above gives about 4 to 5%). Print the start-to-exit path length and its minimum, median and maximum over all seeds (target: no seed below the minimum you chose, for example 30 steps). If the game has keys and locks, simulate a playthrough that picks up keys and opens locks, and assert it reaches the exit on every seed. Add a debug overlay that colors unreachable floor red. Runnable recipes: [determinism](../../game-verify/determinism.md).
@@ -66,6 +91,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Random Walk Cave Generation](https://www.roguebasin.com/index.php?title=Random_Walk_Cave_Generation) (RogueBasin, 2014). The drunkard walk: how long to walk and how to stop, and what the shapes look like.
 - [Procedural Content Generation in Games, Ch. 3 Constructive generation methods for dungeons and levels](https://www.pcgbook.com/chapter03.pdf) (Noor Shaker, Antonios Liapis, Julian Togelius, Ricardo Lopes, Rafael Bidarra, 2016). A free textbook chapter that compares the carving methods and shows how to combine them.
 - [Spelunky](https://bossfightbooks.com/products/spelunky-by-derek-yu) (Derek Yu, 2016, the chapters on prototyping and procedural room design). Derek Yu on how room templates, a guaranteed path and systemic traps made the levels both readable and surprising.
+- [Galak-Z: Forever: Building Space-Dungeons Organically](https://www.youtube.com/watch?v=38xLmlomvyE) (Zach Aikman (17-BIT), 2015, Minutes 4 to 18). Two approaches that failed, why they failed, and the mix of a grid, a curve and edited rooms that shipped.
 
 Shipped games:
 

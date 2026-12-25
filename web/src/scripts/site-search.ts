@@ -1,16 +1,18 @@
 import type { SearchEntry } from '../pages/search.json';
 import { rank, type Ranked, searchTerms } from './search-rank';
 import { rankSymptoms, type SymptomEntry } from './symptom-search';
+import { fill, isTranslated, lessonHref, words } from './words';
 
 const GROUPS: [SearchEntry['kind'] | 'symptom', string, number][] = [
-  ['page', 'Go to', 3],
-  ['lesson', 'Lessons', 6],
-  ['symptom', 'What it looks like when it goes wrong', 4],
-  ['build', 'Build it', 3],
-  ['case', 'Games', 4],
-  ['person', 'People', 3],
-  ['console', 'Consoles', 3],
-  ['source', 'Books, talks and papers', 4],
+  ['page', words.search.page, 3],
+  ['lesson', words.search.lesson, 6],
+  ['art', words.search.art, 4],
+  ['symptom', words.search.symptom, 4],
+  ['build', words.search.build, 3],
+  ['case', words.search.case, 4],
+  ['person', words.search.person, 3],
+  ['console', words.search.console, 3],
+  ['source', words.search.source, 4],
 ];
 const SYMPTOM_LETTERS = 4;
 /** Where symptoms stand between the groups: under a name that has every word, over one that has some. */
@@ -19,7 +21,7 @@ const SYMPTOM_POINTS = 5;
 /** How many lessons the matching symptoms may add to the lessons found by name. */
 const LESSONS_FROM_SYMPTOMS = 3;
 
-type Result = Pick<SearchEntry, 'name' | 'note' | 'url'>;
+type Result = Pick<SearchEntry, 'name' | 'note' | 'url' | 'english'>;
 
 export function mountSiteSearch(dialog: HTMLDialogElement) {
   const input = dialog.querySelector('input')!;
@@ -42,10 +44,12 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
     input.setAttribute('aria-activedescendant', all[active]?.id ?? '');
   }
 
-  function row({ name, note, url }: Result, id: string) {
+  function row({ name, note, url, english }: Result, id: string) {
     const link = document.createElement('a');
     Object.assign(link, { href: url, id, tabIndex: -1 });
     link.setAttribute('role', 'option');
+    if (english) link.hreflang = 'en';
+    if (link.origin !== location.origin) Object.assign(link, { target: '_blank', rel: 'noopener' });
     for (const [tag, text] of [['b', name], ['span', note]]) {
       const cell = document.createElement(tag);
       cell.textContent = text;
@@ -61,7 +65,7 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
       sourcesAsked = true;
       // The rest of the results do not wait for these.
       load<SearchEntry[]>(dialog.dataset.sources!).then((rows) => {
-        sources = rows;
+        sources = rows.map((row) => ({ ...row, words: `${row.note} ${row.words}`, english: isTranslated || undefined }));
         update();
       }, () => (sourcesAsked = false));
     }
@@ -73,7 +77,7 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
     const addFromSymptoms = (ranked: Ranked<SearchEntry>[], from: SearchEntry[]) => {
       if (terms.length < 2) return;
       for (const { slug } of wrong.slice(0, LESSONS_FROM_SYMPTOMS)) {
-        const url = `${dialog.dataset.lessons}${slug}/`;
+        const url = lessonHref(slug, dialog.dataset.lessons!);
         const known = ranked.find(({ entry }) => entry.url === url);
         const entry = known?.entry ?? from.find((lesson) => lesson.url === url);
         if (known) known.points += 1;
@@ -83,7 +87,7 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
     };
     const found = (kind: string): { best: number; results: Result[] } => {
       if (kind === 'symptom') {
-        return { best: wrong.length && terms.length > 1 ? SYMPTOM_POINTS : 0, results: wrong.map(({ symptom, lesson, slug }) => ({ name: symptom, note: lesson, url: `${dialog.dataset.lessons}${slug}/` })) };
+        return { best: wrong.length && terms.length > 1 ? SYMPTOM_POINTS : 0, results: wrong.map(({ symptom, lesson, slug }) => ({ name: symptom, note: lesson, url: lessonHref(slug, dialog.dataset.lessons!) })) };
       }
       if (!terms.length) return { best: 0, results: kind === 'page' ? all.filter((entry) => entry.kind === 'page') : [] };
       const ranked = rank(all.filter((entry) => entry.kind === kind), terms);
@@ -107,7 +111,7 @@ export function mountSiteSearch(dialog: HTMLDialogElement) {
       }),
     );
     dialog.querySelector<HTMLElement>('[data-none]')!.hidden = count > 0;
-    status.textContent = terms.length ? `${count} results` : '';
+    status.textContent = terms.length ? fill(words.search.results, { count }) : '';
     list.scrollTop = 0;
     point(0);
   }

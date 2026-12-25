@@ -1,0 +1,78 @@
+{
+  "source": "3046e219843e",
+  "name": "Motion matching",
+  "title": "O que é motion matching? Animação por busca",
+  "tagline": "pergunte ao banco de mocap que frame se parece com o agora e com aonde você quer ir",
+  "text": "Seu personagem entra em uma curva fechada com o pé errado. O ==motion matching== procura nos frames gravados um que combine com a pose atual e também com o caminho que você quer seguir. Duas passadas com a mesma velocidade podem ter pés opostos no chão. Gravar mais curvas melhora a cobertura, mas cada frame a mais ocupa espaço e pode somar trabalho de busca.",
+  "sections": {
+    "When to use it": "Use na locomoção em terceira pessoa com muitas arrancadas, paradas, curvas e passos laterais, em que uma máquina de estados precisaria de centenas de transições feitas à mão, e quando você tem (ou pode capturar) de 5 a 10 minutos de mocap planejado para começar. Quanto mais variados os dados, melhor o resultado, e criar animações significa somar dados, não lógica. Não use em um conjunto pequeno de movimentos, em personagens 2D ou estilizados, em combate com frame data apertado, em que cada ataque segue uma linha do tempo exata, nem em jogos que não podem pagar a memória de um banco de poses. Use um blend space com stride warping para locomoção simples, uma máquina de estados para ações e o Learned Motion Matching só quando o banco não couber na memória. O motion matching também não escolhe eventos de gameplay por você, então mantenha ataques, hitboxes e notifies em animações autorais.",
+    "Implementation example": "```\n// montagem (offline)\nfor frame f in database:\n    F[f] = [ footPos(L,R), footVel(L,R), hipVel,          // no referencial da raiz\n             trajPos(+0.33, +0.67, +1.0 s), trajDir(...) ]\nmean, std = stats(F);  F = (F - mean) / std * weights     // por grupo de características\n\n// execução (a cada 0.1 s, não a cada frame)\nq = [ currentFootPos, currentFootVel, currentHipVel,\n      predictedTrajPos(springSmooth(stick)), predictedTrajDir ]\nq = (q - mean) / std * weights\nbest = argmin over f of |F[f] - q|^2        // força bruta; pule caixas com limite inferior > best\nif abs(best - playingFrame) > 0.2 * fps:    // não escolha de novo o frame em que já estamos\n    inertializeTransition(poseNow, velocityNow, poseAt(best))\n    playingFrame = best\n\n// a cada frame\nplayingFrame += 1\npose = inertializeUpdate(poseAt(playingFrame), halflife = 0.1, dt)\n```",
+    "Common mistakes": "Comparar só a pose e não a trajetória futura, e o personagem escolhe um frame que parece certo, mas vai para outro lado; é a trajetória que dá o controle.\nNão normalizar os grupos de características, e os metros engolem as velocidades e os pesos perdem o sentido.\nBuscar todo frame sem preferir o que já está tocando, e ele fica pulando entre frames quase iguais.\nUsar um crossfade longo para esconder o salto, o que faz os pés deslizarem; inercialização ou um blending bem curto mantêm os pés firmes.\nUsar o direcional cru como trajetória, o que pede curvas e paradas que os dados não têm; preveja com uma mola ajustada à mesma velocidade e aceleração do mocap.\nUm banco cheio de gente parada e andando reto, e a primeira curva fechada não acha nada parecido e salta: planeje a captura para cobrir arrancadas, paradas, curvas, passos laterais e para trás."
+  },
+  "family": {
+    "intro": "Jeitos de escolher a próxima pose a partir de movimento capturado, do grafo offline às versões que aprendem. Todas reaproveitam o mocap e mudam onde a decisão é tomada.",
+    "rows": [
+      {
+        "name": "Motion graphs",
+        "when": "2002",
+        "idea": "Monte offline um grafo de transições permitidas entre trechos de mocap e percorra-o para seguir um caminho.",
+        "cost": "Montagem offline do grafo; barato em execução.",
+        "good": "Movimento realista de dados reais, com poucas transições feitas à mão.",
+        "bad": "Transições definidas antes; demora a reagir a comandos repentinos."
+      },
+      {
+        "name": "Motion fields",
+        "when": "2010",
+        "idea": "Trate o banco como um campo de poses alcançáveis, com uma função de valor já calculada, e o personagem reage a qualquer comando em tempo real.",
+        "cost": "Muito cálculo prévio e muita memória.",
+        "good": "Controle que reage direto da captura crua, um passo inicial rumo ao matching.",
+        "bad": "Complexo de montar e ajustar."
+      },
+      {
+        "name": "Motion matching",
+        "when": "2016",
+        "idea": "A cada poucos frames, procure no banco o frame cuja pose e cujo caminho futuro mais combinam com a consulta e faça o blending até ele.",
+        "cost": "Uma busca do vizinho mais próximo por personagem a cada 0,1 s; a memória cresce com o banco.",
+        "good": "Sem lógica de transição, responde muito bem, e a qualidade cresce com os dados.",
+        "bad": "Precisa de muitos dados com boa cobertura; difícil dirigir a arte de um único frame."
+      },
+      {
+        "name": "Phase-functioned neural network",
+        "when": "2017",
+        "idea": "Uma rede neural cujos pesos mudam com a fase da passada prevê a próxima pose a partir dos comandos.",
+        "cost": "Pouca memória e pouco tempo de execução, treinamento longo.",
+        "good": "Compacta e suave em terreno irregular.",
+        "bad": "Uma caixa-preta difícil de editar, e dados novos exigem novo treinamento."
+      },
+      {
+        "name": "Learned motion matching",
+        "when": "2020",
+        "idea": "Mantenha o comportamento do matching, mas troque a busca e o armazenamento do banco por três redes pequenas.",
+        "cost": "Treinamento offline; memória constante em execução.",
+        "good": "Escala para bancos enormes com a flexibilidade do motion matching.",
+        "bad": "Um pipeline de treinamento e um pouco menos de exatidão que o banco."
+      }
+    ]
+  },
+  "question": {
+    "question": "A busca escolhe o caminho certo, mas troca o pé de apoio. As características de trajetória usam centímetros e as dos pés usam metros. O que vem primeiro?",
+    "answers": [
+      "Normalizar os grupos de características e inspecionar os custos com pesos em uma curva ruim",
+      "Aumentar o peso da trajetória até o caminho seguir melhor o comando",
+      "Dobrar a frequência da busca e manter todas as unidades como estão"
+    ],
+    "why": "Distâncias ao quadrado transformam uma diferença de escala de 100 vezes em um viés de 10.000 vezes. Confira as unidades antes de ajustar preferências artísticas.",
+    "practice": [
+      {
+        "question": "No seu controle com motion matching, curvas abertas são suaves, mas inverter o direcional rápido parece lento por meio segundo. Que ajuste mexe direto nessa troca?",
+        "answers": [
+          "Dar mais peso à trajetória futura que à pose atual e permitir uma inercialização mais rápida",
+          "Aumentar o intervalo da busca de todo frame para a cada 15 frames, para reduzir a inércia",
+          "Tirar a velocidade do descritor da pose, para comparar só posições paradas dos ossos"
+        ],
+        "why": "O motion matching equilibra continuidade visual (combinar com a pose atual) e resposta ao comando (combinar com o caminho desejado). Com mais peso na trajetória, ele corta mais cedo para as animações de curva quando o direcional vira de repente."
+      }
+    ]
+  },
+  "hint": "Mire no sinal dourado. Os pontos brancos preveem o caminho pedido, os coloridos projetam a animação em curso. O amarelo marca o frame vencedor a cada 0,1 s. As barras mostram os erros de cada característica dele. O pico é medido a 60 Hz."
+}

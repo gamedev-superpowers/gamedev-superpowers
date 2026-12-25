@@ -1,0 +1,86 @@
+{
+  "source": "6e1dee4ee7eb",
+  "name": "Sistema de partículas",
+  "title": "Como funcionam os sistemas de partículas nos jogos",
+  "tagline": "Muitos sprites pequenos a partir de um conjunto de regras",
+  "text": "A fogueira fica sem faíscas no meio de uma rajada. Um ==sistema de partículas== cria pedacinhos de vida curta e atualiza cada um até o tempo dele acabar. Com 100 faíscas por segundo e dois segundos de vida, cerca de 200 existem ao mesmo tempo, sem contar as rajadas. Reservar mais vagas evita que faltem faíscas, mas pixels transparentes sobrepostos ainda podem ser a maior parte do custo na GPU.",
+  "sections": {
+    "When to use it": "Use em tudo que é solto e dura pouco: poeira, faíscas, fumaça, folhas, magia. Rode na GPU quando precisar de dezenas de milhares. Use um sprite animado para uma explosão que precisa ser igual toda vez, e objetos de verdade para destroços em que o jogador pode tocar.",
+    "Implementation example": "```\nowed += RATE * dt\nwhile owed >= 1:\n    owed -= 1\n    p = pool.takeFree()\n    if p: p.start(position, randomCone(SPREAD) * random(SPEED), random(LIFE))\n\nfor p in pool.alive:\n    p.velocity += (GRAVITY - p.velocity * DRAG) * dt\n    p.position += p.velocity * dt\n    p.age += dt\n    p.size = sizeOverLife(p.age / p.life)\n    if p.age >= p.life: pool.free(p)\n```",
+    "Common mistakes": "Criar um número fixo por frame, e o fogo fica duas vezes mais denso a 120 fps.\nPôr mais partículas quando texturas maiores ou melhores resolveriam.\nEncher a tela com sprites transparentes grandes, o que pesa na GPU muito mais que a simulação.\nDar a mesma duração a todas as partículas, e a nuvem inteira some de uma vez."
+  },
+  "family": {
+    "intro": "Um efeito de partículas tem duas escolhas separadas: onde a simulação roda e como cada partícula é desenhada. As linhas começam pela simulação e depois passam pelas opções de desenho.",
+    "rows": [
+      {
+        "name": "Partículas na CPU",
+        "when": "1983 →",
+        "idea": "A cada frame, a CPU cria, envelhece e move as partículas de um pool e envia as posições para desenhar como billboards.",
+        "cost": "baixo para centenas até alguns milhares; o tempo de CPU e o envio crescem com a quantidade",
+        "good": "controle total: colisão com o mundo, eventos e ligação com o gameplay, fácil de depurar",
+        "bad": "a quantidade é limitada pelo tempo de CPU e pelo envio a cada frame"
+      },
+      {
+        "name": "Partículas na GPU",
+        "when": "2014 (compute)",
+        "idea": "Guarde o estado das partículas em buffers da GPU. Um compute shader cria, integra e colide as partículas com o depth buffer, ordena com um bitonic sort e desenha com argumentos indiretos.",
+        "cost": "pouco custo na CPU; o tempo de GPU cresce com a quantidade, até dezenas de milhares e além",
+        "good": "quantidades enormes quase sem CPU e colisão com o depth buffer",
+        "bad": "a CPU não lê o estado de volta com facilidade para o gameplay; o mundo só é visto pela profundidade; ordenar para o blending custa"
+      },
+      {
+        "name": "Soft particles",
+        "when": "2007",
+        "idea": "No pixel shader do sprite, leia a profundidade da cena e reduza o alpha conforme a distância entre o sprite e a superfície de trás, para o quad não cortar uma linha dura no chão.",
+        "cost": "baixo; uma leitura de profundidade por pixel da partícula",
+        "good": "fumaça e névoa encontram paredes e chão sem mostrar as bordas do quad",
+        "bad": "precisa da profundidade da cena legível (muitas vezes uma cópia); não reduz o overdraw; sprites grandes que se cruzam ainda mostram linhas"
+      },
+      {
+        "name": "Flipbook com motion vectors",
+        "when": "anos 2010 →",
+        "idea": "Toque uma folha de sprites de uma simulação pronta. Entre dois frames, deforme cada um pelos motion vectors guardados e faça um crossfade, e uma folha com poucos frames ainda se move com suavidade. No VFX Graph da Unity, é o modo Flipbook Motion Blend UV.",
+        "cost": "baixo; algumas leituras de textura por pixel e memória para a folha e os vetores",
+        "good": "fogo, fumaça e explosões com qualidade de cinema e pouco custo, suaves com menos frames",
+        "bad": "aparência fixa, que não reage a vento, luzes nem gameplay; precisa de um pipeline de bake para os vetores"
+      },
+      {
+        "name": "Partículas de malha",
+        "when": "anos 2010 →",
+        "idea": "Cada partícula desenha uma pequena malha 3D (destroços, cacos, folhas, pedras) no lugar do billboard, com instancing dos mesmos dados.",
+        "cost": "médio; triângulos multiplicados pelo número de partículas",
+        "good": "perspectiva, rotação, profundidade e sombras corretas; parece um objeto sólido",
+        "bad": "bem mais pesadas que sprites; precisam do próprio LOD ou de pouca quantidade"
+      },
+      {
+        "name": "Partículas iluminadas (six-way lighting)",
+        "when": "2023, Unity VFX Graph",
+        "idea": "Faça o bake da fumaça iluminada por seis direções em texturas. Em execução, combine-as pelas direções das luzes da cena, e um sprite plano ganha o sombreado de um volume sob luzes em movimento.",
+        "cost": "baixo a médio; leituras de textura extras por pixel e uma etapa de bake",
+        "good": "fumaça, poeira e nuvens reagem a luzes de qualquer lado sem simular um volume",
+        "bad": "só difusa (reflection probes não a afetam); um bake por efeito; não é sombra de verdade"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um emissor constante dobra o tempo de vida de 1 para 2 segundos e continua criando 150 por segundo. Por que um pool de 200 vagas começa a perder faíscas?",
+    "answers": [
+      "A demanda constante sobe de 150 para cerca de 300 partículas vivas",
+      "A vida mais longa dobra o número criado a cada frame",
+      "Cada partícula que sobrevive passa a ocupar duas vagas por update"
+    ],
+    "why": "A taxa de criação vezes o tempo médio de vida dá a ocupação estimada. Rajadas e tempos aleatórios pedem uma folga acima disso.",
+    "practice": [
+      {
+        "question": "A explosão de fumaça de um chefe cria 400 billboards enormes, sobrepostos, com alpha blending, que cobrem a câmera toda. O tempo de GPU salta de 6 ms para 28 ms, embora sejam só 800 triângulos. Que gargalo é esse?",
+        "answers": [
+          "Overdraw enorme de pixels transparentes; recorte as margens, esmaeça perto da câmera ou renderize em meia resolução",
+          "Banda de transformação de vértices, porque 400 billboards dinâmicos refazem os vertex buffers a cada frame",
+          "Ordenar por profundidade 400 quads na CPU segurou a render thread antes do envio"
+        ],
+        "why": "400 quads transparentes de tela cheia obrigam a GPU a sombrear e misturar cada pixel centenas de vezes, e o fill rate e a banda não aguentam. Recortar as margens transparentes, esmaecer partículas perto da lente ou reduzir a resolução do alvo das partículas corta muito o overdraw."
+      }
+    ]
+  },
+  "hint": "Mova o ponteiro para mover o fogo. Os quadrados no chão são as partículas: as acesas estão em uso."
+}

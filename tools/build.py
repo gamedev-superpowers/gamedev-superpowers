@@ -9,6 +9,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from translations import compile_translations
+
 ROOT = Path(__file__).resolve().parent.parent
 D = ROOT / "data"
 CHAPTERS_DIR = D / "chapters"
@@ -567,6 +569,8 @@ for p in people_raw:
 
 canonical_people.sort(key=lambda p: (-len(p["lessonSlugs"]), -p["totalWorks"], p["name"]))
 
+translations, translation_report = compile_translations()
+
 data = {
     "stages": stages,
     "questions": questions,
@@ -580,6 +584,7 @@ data = {
     "books": canonical_books,
     "people": canonical_people,
     "consoles": consoles,
+    "translations": translations,
     "built": datetime.date.today().isoformat(),
 }
 
@@ -662,3 +667,5 @@ print(
     f"{len(concepts)} concepts, {n} references ({len(canonical_sources)} unique sources), "
     f"{len(library)} books, {len(canonical_people)} people, {len(consoles)} machines. Unverified: {bad or 'none'}"
 )
+if translation_report:
+    print("Translations\n" + "\n".join(translation_report))

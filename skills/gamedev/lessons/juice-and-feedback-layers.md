@@ -7,6 +7,7 @@ Same rules, eight layers of answer. Background for people (explanation and inter
 ## Symptoms
 
 - hits feel weak even though the damage numbers are right
+- shots and punches land but have no impact
 - the game feels like a spreadsheet
 - the screen is so busy that players miss bullets
 

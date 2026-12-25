@@ -2,25 +2,27 @@
 // The lesson's own sentences with the key terms taken out. The visitor puts them back
 // from a set of tiles that also holds a few terms from neighbouring lessons.
 import type { Recall } from '../lib/lesson-steps';
+import { pageLanguage } from '../lib/translations';
 
 interface Props {
   recall: Recall;
 }
 
 const { recall } = Astro.props;
+const { t: { recall: t } } = pageLanguage(Astro.url.pathname);
 const gapCount = recall.cards.reduce((sum, { terms }) => sum + terms.length, 0);
 ---
 
 <div class="recall" data-recall>
   <header class="step-head">
-    <p class="kicker">From memory</p>
-    <h2>{gapCount === 1 ? 'Fill the gap' : 'Fill the gaps'}</h2>
-    <p class="muted">Say the missing words to yourself first, then pick the tile.</p>
+    <p class="kicker">{t.kicker}</p>
+    <h2>{gapCount === 1 ? t.one : t.many}</h2>
+    <p class="muted">{t.text}</p>
   </header>
   <ol class="recall-cards">
     {recall.cards.map(({ html, terms }) => <li data-terms={JSON.stringify(terms)} set:html={html} />)}
   </ol>
-  <div class="recall-tiles" role="group" aria-label="Words to choose from" data-tiles>
+  <div class="recall-tiles" role="group" aria-label={t.words} data-tiles>
     {recall.tiles.map((tile) => <button type="button" data-tile={tile}>{tile}</button>)}
   </div>
   <p class="recall-note" role="status" data-recall-note></p>
@@ -28,6 +30,7 @@ const gapCount = recall.cards.reduce((sum, { terms }) => sum + terms.length, 0);
 
 <script>
   import { playChime } from '../scripts/progress';
+  import { fill, words } from '../scripts/words';
 
   document.querySelectorAll<HTMLElement>('[data-recall]').forEach((root) => {
     const note = root.querySelector<HTMLElement>('[data-recall-note]')!;
@@ -45,13 +48,13 @@ const gapCount = recall.cards.reduce((sum, { terms }) => sum + terms.length, 0);
     const focusGap = (gap: (typeof gaps)[number]) => {
       active = gap;
       gaps.forEach(({ button }) => button.toggleAttribute('data-active', button === gap.button));
-      gap.button.setAttribute('aria-label', 'Gap to fill now');
+      gap.button.setAttribute('aria-label', words.recall.gap);
     };
 
     const finish = () => {
       const clean = gaps.filter(({ missed }) => !missed).length;
       note.textContent =
-        clean === gaps.length ? 'All of it, first try.' : `Done. ${clean} of ${gaps.length} on the first try.`;
+        clean === gaps.length ? words.recall.clean : fill(words.recall.done, { clean, all: gaps.length });
       root.dataset.done = '';
       playChime('pass');
       root.dispatchEvent(new CustomEvent('lesson:recalled', { bubbles: true }));
@@ -70,7 +73,7 @@ const gapCount = recall.cards.reduce((sum, { terms }) => sum + terms.length, 0);
         if (tile.dataset.tile !== active.term) {
           active.missed = true;
           tile.dataset.wrong = '';
-          note.textContent = `Not “${tile.dataset.tile}”. Read the sentence again.`;
+          note.textContent = fill(words.recall.wrong, { word: tile.dataset.tile! });
           playChime('miss');
           return;
         }

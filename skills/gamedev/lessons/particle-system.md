@@ -18,6 +18,33 @@ Use it for anything loose and short-lived: dust, sparks, smoke, leaves, magic. R
 
 Do not write your own particle system when the engine has one; configure it. Use an animated sprite for one explosion that must look identical each time, and real physics objects for debris the player can touch. Do not move to GPU particles (VFX Graph, Niagara GPU) for a few hundred particles: the CPU system is simpler and supports collisions. If an effect is slow because of big transparent sprites, adding or removing particles will not help; that is overdraw, so check the overdraw view and test at 50% resolution before changing counts.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Pixels covered, many times over: large soft particles cost far more than many small ones.
+- Shader for each particle: lighting, soft edges and distortion multiply that cost.
+- Lifetime and rate: together they decide how many are alive.
+- Texture and flipbook: one good sprite can replace dozens of plain ones.
+- Curves over life: size, color and opacity carry the timing, and a linear fade looks cheap.
+- Layers: flash, core, debris and smoke at different times read as one event.
+- Simulation: collision and CPU updates cost by the particle, and the GPU handles more of them.
+- First use: the shader or texture of an effect can hitch the first time it appears.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: DOOM (2016) lights its particles with the same code as the world but not at every pixel. Each particle gets a small square in a shared image, 8, 16 or 32 pixels wide depending on its size on the screen, and the lighting is worked out there once. The particle itself is still drawn at full resolution and reads that result through a smooth filter, so the cost of its lighting no longer depends on the screen resolution.
+
+Signs of the first-try version, to look for in a render or a run:
+- Smoke stays bright in a dark room
+- The frame rate drops when the camera stands inside the effect
+- Every particle fades out in a straight line
+- Sprites cut a hard line where they meet the floor
+
+Measured cost: Usually about 0.1 ms and up to about 1 ms in the worst cases, from a 4096 by 4096 image. The slide does not name the hardware.
+
+From [The devil is in the details: idTech 666](https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf).
+
 ## Targets and checks
 
 Log the live particle count over time and assert the peak stays under the maximum you set. Run at 30 fps and 120 fps for 5 s and assert the number of particles spawned is equal within 2%. Fire 20 effects at once and check p99 frame time stays under budget, with GPU ms at the worst moment compared before and after. Take a screenshot of the effect at 1, 25, 50 and 100% of its life to check the size and opacity curves. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
@@ -59,6 +86,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [High-Speed, Off-Screen Particles (GPU Gems 3, Ch. 23)](https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-23-high-speed-screen-particles) (Iain Cantlay (NVIDIA), 2007). Rendering particles at reduced resolution to cut fill cost, and how to upsample without halos.
 - [Real-Time Rendering, 4th ed.](https://www.realtimerendering.com/) (Akenine-Möller, Haines, Hoffman, Pesce, Iwanicki, Hillaire, 2018, §13.8 Particle Systems). Sorting, soft particles, lighting particles, GPU simulation.
 - [Niagara Data Channels for Projectile Impacts](https://tomlooman.com/unreal-engine-niagara-data-channels/) (Tom Looman, 2026). Uses Niagara Data Channels so one or a few Niagara components render thousands of burst effects (impacts, decals) instead of one component per effect. Code from Project Orion.
+- [The devil is in the details: idTech 666](https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf) (Tiago Sousa, Jean Geffroy, 2016, Slides 28 to 31). How a shipped shooter lit large numbers of particles without paying for every pixel.
 
 Shipped games:
 

@@ -1,0 +1,33 @@
+{
+  "source": "149c6c1c5deb",
+  "name": "动画混合与 IK",
+  "title": "动画混合与脚部 IK 讲解",
+  "tagline": "让脚真正踩在地面上",
+  "text": "速度到了小跑时，腿从走路突然跳成跑步。==混合空间==按速度把几个姿势混在一起，但只有两段动画在同一时间踩下同一只脚，看起来才自然。之后==脚部 IK== 再调整结果，让脚贴合地面。每多一段动画、多一次地面检测，都会增加工作量，人群里尤其明显。",
+  "sections": {
+    "When to use it": "每套移动动画，以及动作之间的过渡，都要用混合。会走在不平地面上的角色都用脚部 IK；双手持武器、摸把手或扶墙时用手部 IK。",
+    "Implementation example": "```\nweights = blendSpace.evaluate(speed)                  // 例如走 0.4，跑 0.6\npose = blend(clips, weights, sharedStridePhase)\nfor foot in [left, right]:\n    hit = raycast(foot.position + up * 0.5, down, 1.0)\n    foot.target = hit.point + up * footHeight\n    foot.drop   = max(0, foot.position.y - foot.target.y)   // 地面比动画里低多少\npelvis.y -= smooth(max(left.drop, right.drop))        // 先降胯部，不然低的那条腿够不着\nfor foot in [left, right]:\n    (hipAngle, kneeAngle) = twoBoneIK(thigh, shin, foot.target, kneeHint)\n```",
+    "Common mistakes": "把步伐节奏不同的动画混在一起（双脚交叉、滑步）。\n从动画里的脚往下发射线，而脚已经在地面以下了。\n忘了降低骨盆，一条腿被拉得过长。\n跳跃时脚部 IK 的权重还是满的。\n没有阻尼，碰撞面不平整时脚抖个不停。"
+  },
+  "question": {
+    "question": "1 s 的走路动画和 0.6 s 的跑步动画都从左脚开始，混合时却越来越对不上。应该用什么驱动两者？",
+    "answers": [
+      "同一个步伐相位，并让两边的脚落地标记对齐",
+      "各自从开始播放起经过的相同秒数",
+      "每一刻都让两只脚用同一个地面目标点"
+    ],
+    "why": "到 0.6 s 时，一段动画已经循环了一遍，另一段才走到一半。对齐落地的相位，混合时取平均的才是对应的姿势。",
+    "practice": [
+      {
+        "question": "你的双骨骼解析 IK 能让脚准确踩在高低不平的石头上，但角色蹲得很低时，膝盖偶尔会像火烈鸟一样向后折。求解器缺了什么输入？",
+        "answers": [
+          "放在小腿前方的极向量（膝盖提示点），用来固定弯曲平面",
+          "在脚踝处再插入一根虚拟骨骼，让求解器做 CCD 迭代而不是三角计算",
+          "把脚部射线的距离从 1 m 加到 10 m，让脚踝目标永远不靠近髋部"
+        ],
+        "why": "只给髋部和脚踝的位置，这个双骨骼三角形可以绕髋踝连线朝任何方向折。极向量确定了唯一符合人体结构的朝前平面，膝盖和手肘就不会反折。"
+      }
+    ]
+  },
+  "hint": "机器人穿过一段楼梯，从走加速到跑，再慢下来。红条表示脚离地面有多高，或陷进去多深。关掉脚部 IK，只看混合的效果。"
+}

@@ -20,6 +20,31 @@ Use it for third-person locomotion with many starts, stops, turns and strafes, w
 
 Do not start here for a small move set, a 2D or stylized game, or frame-data combat: a blend space with a state machine is simpler, cheaper and exactly timed. Do not adopt it without mocap or another source of clean, varied locomotion data, because sparse data pops. Do not expect it to replace gameplay logic (attacks, hitboxes and notifies still belong in authored clips and a state machine), and if the only complaint is foot sliding, try stride warping first. The database is raw pose data, so a console or mobile memory budget may call for Learned Motion Matching or a smaller database.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Clips in the database: whether they match the speeds, turns and stops that the game asks for.
+- The movement model: a prediction that no human could follow has no good match.
+- Frames the search may enter: ignoring the ends and tails of clips stops it from looping a fragment.
+- Weights for pose against path: smoothness against response.
+- Time between searches: often enough to respond, not so often that it jitters.
+- Transition method: how the difference at a jump is hidden.
+- Playback speed and warping: close the last gap between the clip and the path.
+- Simpler options: a blend space covers a small move set for far less work.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Control keeps movement in code, so it works with no animation at all, and lets motion matching follow. With raw capture data, starts rarely worked, stops almost never did, and the character could stay stuck in one pose. The team edited its clips to the game's exact speeds and acceleration curves, and used a fairly traditional set of starts, stops and turns instead of a very large database. It also marked frames that the search may not jump to, such as the end of a turn, the tail after a transition and any frame where a stop has already planted both feet.
+
+Signs of the first-try version, to look for in a render or a run:
+- The character runs oddly because the search loops a short piece of the wrong clip
+- It freezes in one frame at the end of a turn
+- Feet slide although the matched pose looks right, because the clip's speed is not the game's speed
+- More capture data was added before anyone looked at which frames the search picks
+
+From [Take 'Control' of Animation](https://www.youtube.com/watch?v=JH69g7yA7QM).
+
 ## Targets and checks
 
 Log search cost in microseconds at database sizes of 10, 30 and 60 minutes (brute force over 100,000 frames of 27 floats is about 2.7 million multiply-adds per search, so budget 0.1 to 0.2 ms per character per frame, averaged over the frames between searches, and accelerate beyond that. For scale, Holden's paper measured 90 µs per search over 89,480 frames of 27 features on one thread of a 3.5 GHz Xeon). During a steady straight walk assert at most 1 transition per second, a mean predicted-trajectory error under 0.25 m one second ahead, and planted-foot speed under 5 cm/s. Assert the time from stick press to 90% of target speed fits your design number (for example 0.25 s). Flag every search whose best cost exceeds the 95th percentile of the database's own match costs: those are coverage holes to capture. Runnable recipes: [visual](../../game-verify/visual.md).
@@ -65,6 +90,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Dead Blending](https://www.theorangeduck.com/page/dead-blending) (Daniel Holden, 2023). A simpler alternative to offset inertialization: extrapolate the old pose forward and cross-fade. Includes working code and honest notes on where it fails.
 - [Motion graphs](https://doi.org/10.1145/566654.566605) (Lucas Kovar, Michael Gleicher, Frédéric Pighin, 2002). The offline ancestor: build a graph of allowed transitions between mocap clips and walk it. Read it to see what motion matching replaced with a runtime search.
 - [Motion Matching in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/motion-matching-in-unreal-engine) (Epic Games, 2026). A full reference for the Pose Search plugin: schema channels, database search modes, blend and search-throttle settings, and the advice to use as few channels and samples as possible.
+- [Take 'Control' of Animation](https://www.youtube.com/watch?v=JH69g7yA7QM) (Ilkka Kuusela, Ville Ruusutie (Remedy Entertainment), 2021, Minutes 3 to 7 and 15 to 22). What went wrong with motion matching in production, and the editing and markup that fixed it.
 
 Shipped games:
 

@@ -199,7 +199,8 @@ export interface Lesson {
   symptoms: string[];
   refs: Reference[];
   terms?: string[];
-  sections: [title: string, body: string][];
+  /** In a translation the title stays English, as the name of the section, and `shown` is what a reader sees. */
+  sections: [title: string, body: string, shown?: string][];
   engines: Record<'unity' | 'unreal' | 'godot', string>;
   vr?: string;
   avoid?: string;
@@ -208,6 +209,31 @@ export interface Lesson {
   family?: { intro: string; rows: FamilyRow[] };
   brain?: { fact: string; caveat?: string; source: Reference };
   personSlugs?: string[];
+  /** Only in a translation: its language, its question and what it says about the demo. */
+  language?: string;
+  question?: LessonQuestion;
+  hint?: string;
+}
+
+/** A lesson in another language, as data/translations/ holds it. */
+export interface LessonTranslation {
+  name: string;
+  title: string;
+  tagline: string;
+  text: string;
+  /** By the English title. A section with a title of its own has it first. */
+  sections: Record<string, string | [title: string, body: string]>;
+  brain?: { fact: string; caveat?: string };
+  family?: { intro: string; rows: Omit<FamilyRow, 'src'>[] };
+  question: LessonQuestion;
+  hint?: string;
+}
+
+export interface Translation {
+  interface: unknown;
+  lessons: Record<string, LessonTranslation>;
+  cases: Record<string, string>;
+  chapters: Record<string, string>;
 }
 
 export interface CaseStudy {
@@ -300,6 +326,7 @@ interface Handbook {
   books: BookRow[];
   people: PersonRecord[];
   consoles: ConsoleRecord[];
+  translations: Record<string, Translation>;
 }
 
 const wishlisted = ({ wishlists: { total } }: Launch) =>
@@ -317,6 +344,7 @@ export const canonicalSources = data.sources;
 export const canonicalBooks = data.books;
 export const peopleRecords = data.people;
 export const consoles = data.consoles;
+export const translations = data.translations;
 
 const lessonsBySlug = new Map(lessons.map((lesson) => [lesson.slug, lesson]));
 
@@ -413,16 +441,20 @@ export function firstSentences(text: string, count: number): string {
 const SNIPPET_LENGTH = 160;
 
 /** The description a search engine shows under the title: as many sentences as fit, and part of the next one if they are few. */
-export function searchDescription(text: string): string {
-  const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(stripMarks(text).replace(/\s+/g, ' '))].map(({ segment }) => segment.trim());
+export function searchDescription(text: string, language = 'en'): string {
+  const wide = /^(zh|ja)/.test(language);
+  const limit = wide ? SNIPPET_LENGTH / 2 : SNIPPET_LENGTH;
+  const sentences = [...new Intl.Segmenter(language, { granularity: 'sentence' }).segment(stripMarks(text).replace(/\s+/g, ' '))].map(({ segment }) => segment.trim());
   let shown = '';
   for (const sentence of sentences) {
-    const longer = `${shown} ${sentence}`.trim();
-    if (longer.length <= SNIPPET_LENGTH) {
+    const longer = `${shown}${wide ? '' : ' '}${sentence}`.trim();
+    if (longer.length <= limit) {
       shown = longer;
       continue;
     }
-    return shown.length >= SNIPPET_LENGTH * 0.7 ? shown : `${longer.slice(0, SNIPPET_LENGTH).replace(/[\s,;:.]*\s\S*$/, '')}…`;
+    if (shown.length >= limit * 0.7) return shown;
+    const cut = longer.slice(0, limit);
+    return `${wide ? cut : cut.replace(/[\s,;:.]*\s\S*$/, '')}…`;
   }
   return shown;
 }
@@ -578,9 +610,9 @@ export function chapterOf(lesson: Lesson) {
   return courseChapters.find((chapter) => chapter.id === lesson.category_id);
 }
 
-export function courseNeighbours(lesson: Lesson) {
-  const index = courseOrder.indexOf(lesson);
-  return { previous: courseOrder[index - 1], next: courseOrder[index + 1], index, total: courseOrder.length };
+export function courseNeighbours(lesson: Lesson, order = courseOrder) {
+  const index = order.indexOf(lesson);
+  return { previous: order[index - 1], next: order[index + 1], index, total: order.length };
 }
 
 /** Counts of each level in a list of lessons, in climb order; lessons without a level are counted apart. */
@@ -626,5 +658,6 @@ export function lessonWords(lesson: Lesson, deepDiveMarkdown = deepMarkdown(less
 
 /** Time a lesson takes: reading, plus a couple of minutes with the demo and one for the check question. */
 export function lessonMinutes(lesson: Lesson) {
-  return readingMinutes(lessonWords(lesson)) + (findDemoScripts(lesson.slug) ? 2 : 0) + (questions[lesson.slug] ? 1 : 0);
+  const words = lesson.language ? lessonWords(getLesson(lesson.slug), '') : lessonWords(lesson);
+  return readingMinutes(words) + (findDemoScripts(lesson.slug) ? 2 : 0) + (questions[lesson.slug] ? 1 : 0);
 }

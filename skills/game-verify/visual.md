@@ -6,7 +6,21 @@ Two different questions need two different checks. "Did my change do what I mean
 
 **Contents:** Check a frame you rendered · Measurements · Common flaws · Compare with a reference · What your own eye is worth · Before and after, with a tolerance · Golden images · Debug views · Z-fighting and flicker · Color banding · Sources
 
-How to get the pictures: [Godot](engines/godot.md), [Unity](engines/unity.md), [Unreal](engines/unreal.md), [web](engines/web.md). The scripts only need Python with `pillow` and `numpy`. Keep them and the pictures outside the project, or delete them when you finish. Lessons are named by slug: open `../gamedev/lessons/<slug>.md` when the gamedev skill is installed beside this one.
+How to get the pictures: [Godot](engines/godot.md), [Unity](engines/unity.md), [Unreal](engines/unreal.md), [web](engines/web.md). Take the pictures outside the project, or delete them when you finish.
+
+The scripts are in this skill's `scripts/` folder and run from any folder. Run one with the path to that folder in front, `python` or `python3`, whichever the machine has. They need `pillow` and `numpy`, and say how to install them when one is missing. Pictures they make go to a temporary folder, whose path they print, or to `--out FOLDER`.
+
+| Script | What it answers |
+| --- | --- |
+| `look.py frame.png [reference.png]` | How wide are the values, how much is vivid, what draws the eye? |
+| `crop.py frame.png X Y W H [--scale 4]` | What does this spot look like up close? |
+| `subject.py with.png without.png` | Does the object read as a black shape, separate from what is behind it, and end without a straight cut? |
+| `textbox.py frame.png X Y W H` | Is this line of text large enough, with enough contrast? |
+| `diff.py before.png after.png [--tolerance 8]` | What did my change alter, and where? |
+| `flicker.py FOLDER` | Which pixels change while nothing moves? |
+| `overdraw.py before.png after.png` | Did the overdraw view get darker? |
+| `banding.py ramp.png` | Does a gradient show steps? |
+ Lessons are named by slug: open `../gamedev/lessons/<slug>.md` when the gamedev skill is installed beside this one.
 
 ## Check a frame you rendered
 
@@ -40,85 +54,13 @@ Slow motion here means more frames for each second of game time, which shows the
 
 These lines were put together from the documentation and the recipe pages and have not been run at 240, so try one on a few frames first.
 
-```python
-# crop.py  usage: python crop.py frame.png x y w h [scale]
-import sys
-from PIL import Image
-x, y, w, h = map(int, sys.argv[2:6])
-k = int(sys.argv[6]) if len(sys.argv) > 6 else 4
-Image.open(sys.argv[1]).convert("RGB").crop((x, y, x + w, y + h)).resize((w * k, h * k), Image.NEAREST).save("crop.png")
-```
-
 ## Measurements
 
 A number here points at a place to look. It does not say that the picture is good: a flat poster and a foggy morning have a narrow value range on purpose. Trust the change between two versions of a frame, or the gap to a reference, more than any fixed limit.
 
 ### One frame: value, color and where the eye goes
 
-`frame.look.png` holds six views: the frame, the same with the strongest spots marked, gray, three tones, a tenth of the size, and color strength (white is vivid).
-
-```python
-# look.py  usage: python look.py frame.png [reference.png ...]   writes frame.look.png beside each
-import sys
-import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-
-def oklab(img):                                    # H x W x 3: L 0-1, a, b
-    c = np.asarray(img.convert("RGB")) / 255
-    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-    lms = np.cbrt(c @ np.array([[.4122214708, .2119034982, .0883024619],
-                                [.5363325363, .6806995451, .2817188376],
-                                [.0514459929, .1073969566, .6299787005]]))
-    return lms @ np.array([[.2104542553, 1.9779984951, .0259040371],
-                           [.7936177850, -2.4285922050, .7827717662],
-                           [-.0040720468, .4505937099, -.8086757660]])
-
-def gray(a):                                       # 0-1 array to an RGB picture
-    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert("RGB")
-
-def spots(img, count=3):                           # places that differ most from their surroundings
-    small = img.convert("RGB").resize((96, max(1, round(96 * img.height / img.width))), Image.BOX)
-    d = np.linalg.norm(oklab(small.filter(ImageFilter.GaussianBlur(1.5)))
-                       - oklab(small.filter(ImageFilter.GaussianBlur(9))), axis=2)
-    h, w = d.shape
-    yy, xx = np.mgrid[:h, :w]
-    found, top = [], max(d.max(), 1e-6)
-    for _ in range(count):
-        y, x = np.unravel_index(d.argmax(), d.shape)
-        found.append((x / w, y / h, d[y, x] / top))
-        d[(xx - x) ** 2 + (yy - y) ** 2 < (w * 0.12) ** 2] = 0
-    return found
-
-def look(path):
-    img = Image.open(path).convert("RGB")
-    lab = oklab(img)
-    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
-    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
-    lo, mid, hi = np.percentile(L, [5, 50, 95])
-    strong = np.histogram(hue[C > 0.1], 12, (0, 360))[0] / L.size
-    print(f"{path}  {img.width}x{img.height}")
-    print(f"  value   p5 {lo:.2f}  median {mid:.2f}  p95 {hi:.2f}  spread {hi - lo:.2f}"
-          f"  | black {np.mean(L < 0.02):.1%}  white {np.mean(L > 0.98):.1%}")
-    print(f"  chroma  mean {C.mean():.3f}  vivid (over 0.15) {np.mean(C > 0.15):.1%}"
-          f"  | strong hues (30 degree bins over 2% of the frame): {np.sum(strong > 0.02)}")
-    found = spots(img)
-    print("  spots   " + "   ".join(f"{i}: x {x:.2f} y {y:.2f} strength {s:.2f}" for i, (x, y, s) in enumerate(found, 1)))
-    marked, r = img.copy(), img.width // 25
-    for i, (x, y, s) in enumerate(found, 1):
-        px, py = x * img.width, y * img.height
-        ImageDraw.Draw(marked).ellipse((px - r, py - r, px + r, py + r), outline=(255, 0, 255), width=5 - i)
-    tiny = img.resize((max(1, img.width // 10), max(1, img.height // 10)), Image.BOX)
-    views = [marked, gray(L), gray(np.digitize(L, [0.4, 0.7]) / 2),
-             tiny.resize(img.size, Image.BICUBIC), gray(C / 0.3)]
-    sheet = Image.new("RGB", (img.width * 2, img.height * 3))
-    for i, view in enumerate([img] + views):
-        sheet.paste(view, (img.width * (i % 2), img.height * (i // 2)))
-    sheet.save(path.rsplit(".", 1)[0] + ".look.png")
-
-if __name__ == "__main__":
-    for path in sys.argv[1:]:
-        look(path)
-```
+`look.py` prints the numbers and makes one picture with six views: the frame, the same with the strongest spots marked, gray, three tones, a tenth of the size, and color strength (white is vivid).
 
 L and chroma are OKLab, where equal steps look about equal. How to read the output:
 
@@ -130,41 +72,7 @@ L and chroma are OKLab, where equal steps look about equal. How to read the outp
 
 ### One object or effect: silhouette, separation, cut edges
 
-Render the same frozen frame twice, with the object and without it. A cut in a glow is hard to see on a busy background and easy to find in the difference.
-
-```python
-# subject.py  usage: python subject.py with.png without.png   the same frozen frame, with and without one object or effect
-import sys
-import numpy as np
-from PIL import Image
-from look import oklab
-
-a, b = (oklab(Image.open(p)) for p in sys.argv[1:3])
-d = np.linalg.norm(a - b, axis=2)
-mask = d > 0.02
-assert mask.any(), "nothing changed: the subject is hidden, off screen or was not switched off"
-ys, xs = np.where(mask)
-print(f"covers {mask.mean():.1%} of the frame, x {xs.min()}-{xs.max()}  y {ys.min()}-{ys.max()}")
-Image.fromarray((~mask * 255).astype(np.uint8)).save("silhouette.png")
-
-def longest_run(row):
-    edges = np.flatnonzero(np.diff(np.concatenate(([0], row.astype(int), [0]))))
-    return max(edges[1::2] - edges[::2], default=0)
-
-# Outline: is the object lighter or darker than what is directly behind it?
-inner = mask.copy()
-inner[1:-1, 1:-1] &= mask[:-2, 1:-1] & mask[2:, 1:-1] & mask[1:-1, :-2] & mask[1:-1, 2:]
-rim = mask & ~inner
-print(f"outline within 0.05 lightness of the background: {np.mean(np.abs(a[..., 0] - b[..., 0])[rim] < 0.05):.0%}")
-
-# Cut: the change falls to nothing in one pixel along a straight horizontal or vertical line.
-for name, m, axis in (("vertical", mask, 0), ("horizontal", mask.T, 1)):
-    size = d if axis == 0 else d.T
-    step = (m[:, 1:] != m[:, :-1]) & (np.abs(np.diff(size, axis=1)) > 0.03)
-    runs = [longest_run(step[:, i]) for i in range(step.shape[1])]
-    at = int(np.argmax(runs))
-    print(f"longest straight {name} edge: {runs[at]} px at {'x' if axis == 0 else 'y'} {at}")
-```
+Render the same frozen frame twice, with the object and without it, and give both to `subject.py`. A cut in a glow is hard to see on a busy background and easy to find in the difference.
 
 - `silhouette.png` is the subject in black. If you cannot name the object or its action from it, neither can a player at a distance (`silhouette-readability`).
 - A high share of the **outline** close to the background in lightness means the object sinks into it there. Ignore this line for glows and smoke, which should fade out.
@@ -172,26 +80,7 @@ for name, m, axis in (("vertical", mask, 0), ("horizontal", mask.T, 1)):
 
 ### Text
 
-```python
-# textbox.py  usage: python textbox.py frame.png x y w h   a box around one line of text, a little background on every side
-import sys
-import numpy as np
-from PIL import Image
-
-x, y, w, h = map(int, sys.argv[2:6])
-img = Image.open(sys.argv[1]).convert("RGB")
-c = np.asarray(img.crop((x, y, x + w, y + h))) / 255
-lum = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) @ [0.2126, 0.7152, 0.0722]
-back = np.median(np.concatenate((lum[0], lum[-1], lum[:, 0], lum[:, -1])))
-far = np.abs(lum - back)
-assert far.max() > 0.01, "one flat color: the box holds no text"
-ink = far > far.max() / 2
-text = np.median(lum[ink])
-rows = np.flatnonzero(ink.any(axis=1))
-print(f"contrast {(max(text, back) + 0.05) / (min(text, back) + 0.05):.1f}:1   ink height {rows[-1] - rows[0] + 1} px of a {img.height} px frame")
-```
-
-Text that carries information needs at least 4.5:1 against its background, large text 3:1. Microsoft's guideline for the default size at 1080p is 26 px on console and 18 px on PC and VR, measured as body height, from the top of the tall letters to the bottom of the hanging ones. So box a word with both, such as "Ship". Over a moving background, measure the worst frame. The box needs a plain background: on a busy one the result means little, and that is a finding too.
+`textbox.py` takes a box around one line of text, with a little background on every side. Text that carries information needs at least 4.5:1 against its background, large text 3:1. Microsoft's guideline for the default size at 1080p is 26 px on console and 18 px on PC and VR, measured as body height, from the top of the tall letters to the bottom of the hanging ones. So box a word with both, such as "Ship". Over a moving background, measure the worst frame. The box needs a plain background: on a busy one the result means little, and that is a finding too.
 
 ## Common flaws
 
@@ -232,7 +121,7 @@ Set the bar before you build, so that the result does not choose it.
 1. **Pick for the same job.** A frame of a shipped game with a similar camera, subject size and time of day, or an earlier version of this game that people liked. Use two or three, so that you match a standard and do not copy one picture.
 2. **Match the conditions.** Same size, same crop, no interface in either one. A trailer or store image may be retouched, so prefer a frame from play.
 3. **Describe before you judge.** Write what the reference does in five parts: value groups, color shares, edges, level of detail, light. Then the same five for yours. The gaps are your list.
-4. **Measure both.** `python look.py mine.png reference.png` prints the same lines for each. Explain a large gap, or close it. Do not chase the numbers, because a different scene has different ones.
+4. **Measure both.** `look.py mine.png reference.png` prints the same lines for each. Explain a large gap, or close it. Do not chase the numbers, because a different scene has different ones.
 5. **Compare in both orders.** Ask which is better with yours first and then with yours second. If the answer changes with the order, there is no verdict.
 6. **Use an early clean frame as the reference for glitches.** The same place before the effect started, or before your change, shows what does not belong.
 
@@ -253,30 +142,9 @@ So use your eye to find and describe candidates, and a crop, a number, a referen
 
 ## Before and after, with a tolerance
 
-Keep the camera, the scene and the time fixed. Change one thing. Take a picture before and after.
+Keep the camera, the scene and the time fixed. Change one thing. Take a picture before and after, and compare them with `diff.py`.
 
-```python
-# diff.py  usage: python diff.py before.png after.png [tolerance]
-import sys
-import numpy as np
-from PIL import Image
-
-a = np.asarray(Image.open(sys.argv[1]).convert("RGB")).astype(int)
-b = np.asarray(Image.open(sys.argv[2]).convert("RGB")).astype(int)
-assert a.shape == b.shape, f"size differs: {a.shape} vs {b.shape}"
-tol = int(sys.argv[3]) if len(sys.argv) > 3 else 8         # per-channel, 0-255
-
-changed = (np.abs(a - b).max(axis=2) > tol)
-print(f"{changed.sum()} of {changed.size} pixels changed ({100 * changed.mean():.3f}%)")
-if changed.any():
-    ys, xs = np.where(changed)
-    print(f"changed area: x {xs.min()}-{xs.max()}, y {ys.min()}-{ys.max()}")
-out = a.copy().astype(np.uint8)
-out[changed] = (255, 0, 255)                                 # magenta where it differs
-Image.fromarray(out).save("diff.png")
-```
-
-Read the numbers, then open `diff.png` if you can. Three things to learn from it:
+Read the numbers, then open `diff.png`, which marks the changed pixels in magenta. Three things to learn from it:
 
 - **How much.** 0 pixels means the change had no visible effect. That can be good (a refactor) or bad (your fix did nothing).
 - **Where.** A box around the object you edited is expected. Changes far from it are side effects.
@@ -306,56 +174,21 @@ A normal screenshot hides the cause. Switch to a view that shows it, take a pict
 
 What each one tells you:
 
-- **Overdraw** (additive blending): brighter means more layers drawn on the same pixel. Compare mean brightness before and after. A particle or UI fix should lower it.
+- **Overdraw** (additive blending): brighter means more layers drawn on the same pixel. Compare the mean brightness before and after with `overdraw.py`. A particle or UI fix should lower it.
 - **Wireframe**: shows triangle density and stray geometry, such as a mesh hidden inside a wall.
 - **Normals**: flat color blocks where you expected a smooth gradient point to bad normals or smoothing groups.
 - **Unlit / base color only**: separates a texture problem from a lighting problem.
 - **Shader or light complexity**: a heat map. Count the red and white pixels before and after.
 
-```python
-# overdraw brightness as a single number
-import numpy as np
-from PIL import Image
-img = np.asarray(Image.open("overdraw.png").convert("L")).astype(float)
-print("mean overdraw brightness:", img.mean(), " bright (>200) share:", (img > 200).mean())
-```
-
 ## Z-fighting and flicker: diff consecutive frames of a still camera
 
-Put the camera where it shows the problem. Freeze everything that moves. Capture 30 frames and compare each one with the one before.
+Put the camera where it shows the problem. Freeze everything that moves. Capture 30 frames into one folder and run `flicker.py` on it. It compares each frame with the one before.
 
-```python
-# flicker.py  usage: python flicker.py frames/   (frame_000.png, frame_001.png, ...)
-import sys, glob
-import numpy as np
-from PIL import Image
-
-files = sorted(glob.glob(sys.argv[1] + "/*.png"))
-prev, flicker = None, None
-for f in files:
-    cur = np.asarray(Image.open(f).convert("RGB")).astype(int)
-    if prev is not None:
-        d = (np.abs(cur - prev).max(axis=2) > 8)
-        flicker = d if flicker is None else (flicker | d)
-        print(f"{f}: {d.sum()} pixels changed")
-    prev = cur
-print("pixels that ever changed:", int(flicker.sum()) if flicker is not None else 0)
-```
-
-A still scene should give 0. Anything above 0 is flicker, noise or something that is still moving. If it is not 0, find out which: look at where the changed pixels sit. A clean patch on the overlapping surfaces points to z-fighting. The edges of objects point to anti-aliasing jitter (temporal AA moves the sample each frame). Turn TAA off for the test, or the check will always fail. Save the "ever changed" mask as an image the same way `diff.py` does.
+A still scene should give 0. Anything above 0 is flicker, noise or something that is still moving. If it is not 0, find out which: look at where the changed pixels sit. A clean patch on the overlapping surfaces points to z-fighting. The edges of objects point to anti-aliasing jitter (temporal AA moves the sample each frame). Turn TAA off for the test, or the check will always fail. `flicker.png` shows every pixel that ever changed.
 
 ## Color banding on a gradient
 
-Draw a full-screen black-to-white ramp in the engine (a quad with a UV-based color, or a UI gradient). Take a screenshot. Count steps along one row:
-
-```python
-import numpy as np
-from PIL import Image
-row = np.asarray(Image.open("ramp.png").convert("L")).astype(int)[200]   # one scan line
-steps = np.count_nonzero(np.diff(row))                                    # number of value changes
-longest = max(len(r) for r in np.split(row, np.where(np.diff(row))[0] + 1))
-print(f"{steps} steps across {len(row)} px, longest flat run {longest} px")
-```
+Draw a full-screen black-to-white ramp in the engine (a quad with a UV-based color, or a UI gradient). Take a screenshot and run `banding.py` on it, which counts the steps along one row.
 
 A smooth 8-bit ramp across 1920 px has at most 256 steps, with flat runs of about 7 px. A longest run of 30 px or more shows visible bands. Dithering or noise added before output breaks flat runs into fine grain, so after a debanding fix the longest run should drop. Check the dark end of the ramp: it bands first.
 

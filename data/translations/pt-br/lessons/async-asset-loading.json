@@ -1,0 +1,37 @@
+{
+  "source": "4835f39c4f0b",
+  "name": "Soft references e carregamento assíncrono",
+  "title": "Carregamento assíncrono e soft references em jogos",
+  "tagline": "carregue antes de precisar, fora da thread principal",
+  "text": "A porta abre sem engasgar, a não ser que leve a um chefe que você nunca viu. Ler uma arena de 300 MB de um disco de 500 MB/s leva 0,6 segundo. Se o jogo esperar, são 36 frames perdidos a 60 fps, e a tela congela com a sua mão na porta.\n\nA leitura demora o mesmo tempo se começar antes, mas o jogador passa esse tempo andando. Um ==carregamento assíncrono== roda em segundo plano enquanto o jogo continua desenhando. O que torna isso possível é a ==soft reference==: ela guarda o nome ou o caminho do chefe, não o chefe. Uma referência comum puxa para a memória o modelo, as texturas e os sons assim que o objeto que a contém carrega.\n\nNa demo, os dois jogadores andam até a mesma porta, e só muda o momento do pedido. Troque o armazenamento para o HD de 100 MB/s. Agora a arena precisa de 3 segundos, o corredor dá um pouco menos, e a porta de baixo tem que esperar. Faça o pedido a 280 px de distância e ela abre na hora. Começar cedo tem o seu preço: um jogador que volta atrás encheu a memória à toa. E criar os atores e enviar as texturas para a GPU ainda pode causar uma travada depois que o arquivo foi lido.",
+  "sections": {
+    "When to use it": "Qualquer jogo maior que um protótipo: mundos abertos, troca de fases, personalização de personagem, VFX de habilidades e tudo que nasce sob demanda. Jogos pequenos que cabem na memória podem carregar tudo no início.",
+    "When the whole map loads at startup": [
+      "Quando o mapa inteiro carrega no início",
+      "Use streaming de chunks se o carregamento cresce junto com o mundo. Resolva primeiro o ponto de spawn, carregue os vizinhos antes de liberar o movimento, depois peça as células próximas de forma assíncrona e libere as que ficam além de um raio maior. Esvazie as filas de criação e de destruição dentro de um orçamento por frame. Guarde as mudanças fora das instâncias, por célula e ID estável do objeto, e restaure na volta. Só desligar cada célula visitada faz a memória crescer sem limite."
+    ],
+    "Implementation example": "```\n// soft reference: um caminho, não um objeto carregado\nSoftPtr<Mesh> bossMesh = \"/Game/Bosses/Dragon.Dragon\"\nonPlayerEntersArenaTrigger():                       // ~10 s antes de o chefe aparecer\n    handle = assetManager.loadAsync(bossMesh, priority = High)\nonBossSpawn():\n    if handle.done: spawn(boss, handle.get())\n    else: spawn(boss, placeholderMesh); handle.onDone(swapMesh)\nonArenaExit(): handle.release()\n```",
+    "Common mistakes": "Hard references no jogador ou no game mode que puxam quase o jogo todo para a memória.\nCarregar de forma síncrona durante o jogo (LoadObject / Resources.Load), o que trava.\nPedir o asset na hora em que ele é necessário, e não antes.\nNunca liberar os handles, e a memória só cresce.\nNão testar no armazenamento mais lento em que o jogo vai sair."
+  },
+  "question": {
+    "question": "Um jogador sai durante o carregamento e volta antes de terminar. Aparecem dois chefes. Que verificação evita o spawn vencido?",
+    "answers": [
+      "Ligar cada conclusão ao pedido ativo daquela sala e usá-la uma vez só",
+      "Fazer o spawn quando qualquer carregamento terminar, se o nome da sala ainda bater",
+      "Iniciar mais um carregamento na volta e manter os dois callbacks vivos"
+    ],
+    "why": "O nome da sala pode bater com duas visitas. Um token do pedido separa a visita atual de um callback que já não vale.",
+    "practice": [
+      {
+        "question": "Toda fase referencia um asset MasterCatalog, que tem hard references para as 200 armas e os 80 chefes. Até a salinha do tutorial usa 3,5 GB de RAM e leva 25 segundos para carregar. O que resolve?",
+        "answers": [
+          "Trocar os ponteiros diretos por soft references ou IDs e carregar só os assets da área ativa",
+          "Comprimir o MasterCatalog com LZ4, para os 280 itens ocuparem bem menos RAM",
+          "Mover a referência ao MasterCatalog para um filho desativado, que só carrega ao ser ativado"
+        ],
+        "why": "Ao carregar a cena, o serializador da engine puxa para a memória tudo que tem hard reference, até em objetos desativados. Soft references (Addressables / SoftObjectPtr) quebram essa cadeia, e só entra o conteúdo necessário."
+      }
+    ]
+  },
+  "hint": "O jogador anda até uma porta, e atrás dela há uma arena de 300 MB. A única diferença é quando o carregamento começa."
+}

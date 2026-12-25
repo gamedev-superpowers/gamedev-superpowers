@@ -1,0 +1,33 @@
+{
+  "source": "bb88d6327ede",
+  "name": "Saves",
+  "title": "Como salvar o jogo: o que guardar e quando",
+  "tagline": "Ter sempre um save que funciona, mesmo se a gravação for interrompida",
+  "text": "A energia cai durante o autosave, e o save de ontem some junto. Um ==snapshot== registra com IDs estáveis o estado do jogo que precisa durar. Grave um candidato separado, valide e só então publique com uma ==troca atômica== que a plataforma suporte. Assim uma gravação pela metade nunca toca no slot em uso. Você precisa de espaço para as duas cópias e de testes de durabilidade em cada plataforma.",
+  "sections": {
+    "When to use it": "Qualquer jogo com progresso. A certificação dos consoles exige lidar com saves que falham ou são interrompidos, e jogos que recebem atualizações precisam de migração de versões desde o primeiro dia.",
+    "Implementation example": "```\nstruct SaveV3 { int version = 3; Guid playerId; Vec3 pos; int gold; List<Guid> openedChests; Settings settings; }\nsave(state):\n    bytes = serialize(toSave(state)); bytes += checksum(bytes)\n    write(\"slot1.tmp\", bytes); flushToDisk()\n    if checksumOk(read(\"slot1.sav\")): copy(\"slot1.sav\", \"slot1.bak\")   // só um save bom vira backup\n    atomicRename(\"slot1.tmp\", \"slot1.sav\")       // o save antigo sobrevive a qualquer falha antes desta linha\nload():\n    d = read(\"slot1.sav\"); if not checksumOk(d): d = read(\"slot1.bak\")\n    while d.version < CURRENT: d = migrate[d.version](d)   // v1 -> v2 -> v3\n```",
+    "Common mistakes": "Serializar os objetos da engine direto, e qualquer mudança no código quebra os saves antigos.\nNão gravar um número de versão, o que torna a migração impossível.\nSobrescrever o único save no próprio arquivo.\nSalvar na thread principal, o que causa uma travada.\nGuardar ponteiros ou índices de spawn no lugar de IDs estáveis.\nNunca testar o carregamento de um save de uma versão antiga."
+  },
+  "question": {
+    "question": "Um save temporário passa na validação em memória, mas uma queda de energia ainda perde o último save depois da renomeação. O que você deve testar?",
+    "answers": [
+      "As garantias da plataforma ao gravar de fato o conteúdo do arquivo e a mudança no diretório",
+      "Uma espera maior entre fechar o arquivo temporário e abrir o menu de saves",
+      "Um segundo checksum calculado a partir do mesmo snapshot em memória"
+    ],
+    "why": "Uma renomeação pode ser atômica para quem lê e ainda assim não sobreviver à falta de energia. Teste o que o armazenamento da plataforma garante de verdade.",
+    "practice": [
+      {
+        "question": "O patch 1.3 cria o campo craftingRank e troca o nome de gold para credits. Quem carrega um save da v1.2 vê o jogo quebrar com erro de desserialização ou acorda com 0 credits. Que arquitetura de save evita isso?",
+        "answers": [
+          "Gravar um cabeçalho schemaVersion e rodar migrações em ordem (v1 -> v2 -> v3), com valores padrão",
+          "Manter gold e credits na memória para sempre e usar um quando faltar o outro",
+          "Gravar as structs C++ cruas, com bytes de sobra reservados para patches futuros"
+        ],
+        "why": "Cópias cruas da memória quebram com qualquer mudança de layout. Um formato com versão e migrações explícitas em sequência permite que cada patch atualize os saves antigos de um jeito confiável e testável."
+      }
+    ]
+  },
+  "hint": "Escolha quando a energia cai. Arraste para recarregar e compare o último save que ainda dá para ler. O modelo supõe uma troca atômica no mesmo sistema de arquivos e uma gravação durável."
+}

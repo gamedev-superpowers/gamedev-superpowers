@@ -1,8 +1,6 @@
 import { getBuild } from './builds';
 import {
-  chapterTitle,
   courseChapters,
-  courseOrder,
   findDemoScripts,
   isDeepDive,
   lessonMinutes,
@@ -12,6 +10,7 @@ import {
 } from './handbook';
 import { renderInline, stripMarks } from './markdown';
 import { url } from './site';
+import { chapterTitleIn, lessonsIn } from './translations';
 
 export const CHAPTER_CAPSTONES: Record<string, string> = {
   history: 'game-loop-arcade',
@@ -95,18 +94,18 @@ export const areas = stages.map((stage, index) => ({
 }));
 
 /** The catalog as /learn.json, for the scripts that look lessons up in the browser. */
-export function buildLearnPayload() {
+export function buildLearnPayload(language = 'en') {
   return {
-    lessonBaseUrl: url('lessons/'),
+    lessonBaseUrl: url(language === 'en' ? 'lessons/' : `${language}/lessons/`),
     chapters: courseChapters.map((chapter) => ({
       id: chapter.id,
       title: chapter.title,
       lessons: chapter.lessons.map((lesson) => lesson.slug),
     })),
-    lessons: courseOrder.map((lesson) => ({
+    lessons: lessonsIn(language).map((lesson) => ({
       slug: lesson.slug,
       name: lesson.name,
-      chapter: chapterTitle(lesson.category_id),
+      chapter: chapterTitleIn(language, lesson.category_id),
       minutes: lessonMinutes(lesson),
       taglineHtml: renderInline(lesson.tagline),
       searchText: lessonSearchText(lesson),
@@ -121,7 +120,7 @@ export function lessonSearchText(lesson: Lesson) {
   return [
     lesson.name,
     stripMarks(lesson.tagline),
-    chapterTitle(lesson.category_id),
+    chapterTitleIn('en', lesson.category_id),
     isDeepDive(lesson.slug) ? 'deep dive' : '',
     ...(lesson.terms ?? []),
   ]

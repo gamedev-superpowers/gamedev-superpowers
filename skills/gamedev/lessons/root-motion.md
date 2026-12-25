@@ -20,6 +20,30 @@ Use root motion for actions where the exact travel matters: melee attacks with a
 
 For responsive movement, keep the capsule under code control. Startup delay depends on the clip and transition. Measure it before changing control schemes. Do not use root motion for anything physics should own (jumps, knockback, ragdolls). Do not warp a clip beyond about 0.5 to 1.5 times its authored distance (author a second clip or snap instead), and do not add root motion to multiplayer before you know how your engine replicates it.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Who owns the movement at each moment: the clip, the code, or the clip only for part of its length.
+- Length and shape of start and stop clips: under root motion they are the input delay.
+- Playback rate matched to speed: fixes sliding while code keeps control.
+- Warping: bends the clip so that a hand or a foot reaches the real target.
+- Clips for more directions and speeds: less correction for each one.
+- When the player may leave the clip: early exits return control.
+- Networking: movement that comes from a clip has to be predicted and corrected like any other.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Horizon Zero Dawn marks in each directional start the part where the clip turns the body. Only that part moves the character, which ends in the right direction with less foot sliding, and normal movement code takes over afterwards. Stops driven by the clip took control away on short taps, so the team added single steps and shuffles that a start can turn into at marked moments. For vaults, the clip is stretched to the real obstacle one axis at a time, only inside marked windows so that planted feet do not slide, and the hand is placed exactly on the surface.
+
+Signs of the first-try version, to look for in a render or a run:
+- A short tap on the stick plays a full start and a full stop
+- Warping runs while both feet are on the ground, so they slide
+- A hand lands beside the ledge
+- The player cannot steer or cancel until the clip ends
+
+From [Player Traversal Mechanics in the Vast World of Horizon Zero Dawn](https://www.youtube.com/watch?v=LrLHsbTK5bM).
+
 ## Targets and checks
 
 Walk a straight 10 m with each method and log the planted foot's world speed during stance: assert it stays under 5 cm/s (root motion should give under 2 cm/s). Log input-to-motion latency, the frames from stick press until the capsule has moved 5 cm: code-driven should start on the first simulation step after the press and cover the 5 cm as fast as its own acceleration allows (about 70 ms at 20 m/s²), and a root-motion start should be reported with its number so you can compare it to your design target of about 100 ms. Test warping with 20 random targets between 0.5 and 1.5 times the authored distance and up to 45 degrees off the axis: assert final position error under 1 cm, yaw error under 1 degree, and the per-frame warp scale within the clamp. In a networked test with 100 ms ping, count server corrections during a root-motion move: it should be zero in normal play, and the final client and server positions should differ by under 2 cm. Runnable recipes: [visual](../../game-verify/visual.md).
@@ -72,6 +96,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Using AnimationTree: Root motion](https://docs.godotengine.org/en/stable/tutorials/animation/animation_tree.html) (Godot Engine, 2026). Pick a root bone track, then read position, rotation and scale deltas from the AnimationTree each frame.
 - [Pose Warping in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/pose-warping-in-unreal-engine) (Epic Games, 2026). Orientation Warping and Stride Warping change the pose to match the capsule, the middle path between in-place and fully data-driven movement.
 - [Game Engine Architecture, 3rd ed.](https://www.gameenginebook.com/) (Jason Gregory (Naughty Dog), 2018, Ch. 12 Animation Systems). How engines extract and apply the root transform and where the animation update sits relative to physics.
+- [Player Traversal Mechanics in the Vast World of Horizon Zero Dawn](https://www.youtube.com/watch?v=LrLHsbTK5bM) (Paul van Grinsven (Guerrilla), 2017, Minutes 8 to 12 on starts and stops, 22 to 28 on warping). Which part of a movement belongs to the clip and which to the code in a shipped game.
 
 Shipped games:
 

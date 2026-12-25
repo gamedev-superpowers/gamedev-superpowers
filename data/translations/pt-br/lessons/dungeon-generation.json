@@ -1,0 +1,78 @@
+{
+  "source": "f9a9b3cccadf",
+  "name": "Geração de masmorras e fases",
+  "title": "Geração procedural de masmorras: BSP, cavernas e salas",
+  "tagline": "cave salas e túneis, depois prove que dá para terminar",
+  "text": "Um gerador de cavernas faz um mapa lindo, e em um de cada onze seeds a escada de saída fica dentro de um bolsão de pedra fechado. O jogador roda por dez minutos e desiste. Todo gerador de masmorras corre esse risco, porque o jeito de cavar o espaço não sabe nada sobre dar ou não para terminar a fase.\n\nHá quatro jeitos comuns de cavar. A ==BSP== divide o mapa ao meio várias vezes, põe uma sala em cada folha e liga as irmãs com corredores: retângulos arrumados. Os ==autômatos celulares== começam com uns 45% de paredes aleatórias e transformam uma célula em parede se cinco ou mais das nove células em volta (contando ela mesma) forem parede; quatro passadas dão cavernas orgânicas. O passeio do bêbado solta um escavador sem rumo e gera túneis tortos. O método do grafo primeiro projeta a rota antes das salas: início, chave, fechadura, saída. O gerador cíclico de Joris Dormans em Unexplored monta loops, então há dois caminhos até um objetivo e um motivo para voltar.\n\nA verificação faz parte do algoritmo. Faça um ==flood fill== a partir do início, confirme que a saída e cada item obrigatório são alcançáveis e então cave um túnel de ligação, ou jogue o mapa fora e tente a próxima seed. Isso custa uma passada por uma grade de 60 por 40, bem menos de um milissegundo, e transforma “quase sempre funciona” em “sempre funciona”.",
+  "sections": {
+    "When to use it": "Use quando fases feitas à mão custariam demais ou quando a promessa é jogar muitas vezes: roguelikes, mapas de arena, corridas atrás de loot. Escolha o método pela forma que quer: BSP para salas e corredores, autômatos celulares para cavernas, passeio do bêbado para túneis rústicos, e grafo ou gramática primeiro quando a fase precisa de uma história com chaves, fechaduras e atalhos. Não cave de forma puramente aleatória quando o jogo depende de ritmo ou de puzzles, porque formas aleatórias não têm intenção nem curva de dificuldade. Com só cinco ou seis fases, faça à mão. Para dar cara de feito à mão a um layout aleatório, costure modelos de salas prontos ao longo de um caminho garantido, como faz Spelunky.",
+    "Implementation example": "```\nfunction generate(seed):\n    rng = Random(seed)\n    for attempt in 1..20:\n        grid = carve(rng)                  // BSP, cavernas ou passeio do bêbado\n        start = a random floor cell\n        dist = bfs(grid, start)            // -1 significa inalcançável\n        if count(dist >= 0) < 0.35 * count(grid floor): continue\n        wallOff(grid, cells where dist < 0)   // remove as ilhas\n        exit = cell with max dist\n        if dist[exit] < 30: continue\n        return grid, start, exit\n    return handMadeFallbackLevel()\n\nfunction bfs(grid, start):\n    dist = array filled with -1; dist[start] = 0; q = [start]\n    while q:\n        c = q.popFront()\n        for n in 4 neighbors of c:\n            if floor(n) and dist[n] < 0: dist[n] = dist[c] + 1; q.push(n)\n    return dist\n```",
+    "Common mistakes": "Verificar a conexão uma vez e depois pôr portas, fechaduras ou objetos que mudam as paredes; verifique de novo depois de cada etapa que mexe nelas.\nFazer o flood fill com oito vizinhos quando o jogador não passa por uma fresta na diagonal; use os mesmos movimentos dele.\nRodar os autômatos uma vez só, com muita parede, e lançar com as ilhas; fique com a maior região e ajuste a densidade perto de 45%.\nPôr a chave atrás da porta que ela abre; simule uma partida que pega as chaves em ordem.\nTentar para sempre quando a seed é difícil, o que trava o frame; limite as tentativas, gere fora da thread principal e tenha uma fase feita à mão de reserva.\nUsar um único fluxo aleatório global, e a mesma seed dá outra fase quando outro código sorteia; dê a cada fase o seu próprio gerador."
+  },
+  "family": {
+    "intro": "Jeitos de montar uma fase, dos escavadores mais antigos ao projeto que começa pelo grafo.",
+    "rows": [
+      {
+        "name": "Salas com BSP",
+        "when": "clássico",
+        "idea": "Divida o mapa ao meio várias vezes, ponha uma sala em cada folha e ligue as salas irmãs com corredores.",
+        "cost": "Barato, linear no número de salas",
+        "good": "Salas arrumadas; conectadas por construção quando cada par de irmãs é ligado",
+        "bad": "Parece uma grade; sem loops, a não ser que você os crie"
+      },
+      {
+        "name": "Cavernas com autômatos celulares",
+        "when": "clássico",
+        "idea": "Encha com uns 45% de paredes aleatórias e suavize com uma regra que conta vizinhos.",
+        "cost": "Barato; algumas passadas pela grade",
+        "good": "Cavernas orgânicas em poucas linhas",
+        "bad": "Pode deixar ilhas isoladas"
+      },
+      {
+        "name": "Passeio do bêbado",
+        "when": "clássico",
+        "idea": "Um escavador dá passos aleatórios e abre cada célula que visita até haver chão suficiente.",
+        "cost": "Barato, mas precisa de muitos passos",
+        "good": "Túneis tortos; sempre uma região conectada",
+        "bad": "Densidade desigual; pode ficar preso em um canto"
+      },
+      {
+        "name": "Caminho garantido com modelos de salas",
+        "when": "2008",
+        "idea": "Trace primeiro um caminho de cima a baixo por uma grade de salas e preencha o resto com modelos prontos.",
+        "cost": "Precisa de uma coleção de salas feitas à mão",
+        "good": "Sempre dá para terminar e ainda parece feito à mão",
+        "bad": "A grade fixa de salas limita as formas"
+      },
+      {
+        "name": "Gramática de grafos cíclicos",
+        "when": "2017",
+        "idea": "Monte um grafo de missão feito de loops com regras de reescrita e transforme cada nó em uma sala.",
+        "cost": "Precisa de um conjunto de regras e de uma ferramenta para criá-las",
+        "good": "Chaves, fechaduras e atalhos por projeto; as fases têm ritmo",
+        "bad": "Muito trabalho de design antes de começar"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um gerador com autômatos celulares cava cavernas naturais, mas em 9% das seeds a escada de saída nasce em um bolsão fechado que o jogador nunca alcança. Que etapa final garante que toda seed dê para jogar?",
+    "answers": [
+      "Um flood fill a partir do spawn e depois tapar os bolsões, cavar ligações ou recusar a seed",
+      "Mais dez passadas de suavização, até as paredes isoladas sumirem em uma caverna só",
+      "Uma sala central fixa na seed, para as regras crescerem sempre para fora do spawn"
+    ],
+    "why": "As regras locais não enxergam a conexão do mapa inteiro. Um BFS/flood fill rápido, O(V), verifica o alcance de forma determinística e permite manter a maior região, cavar ligações ou sortear de novo.",
+    "practice": [
+      {
+        "question": "Um gerador de salas com BSP liga tudo por uma árvore geradora mínima (MST). Dá para chegar a todas as salas, mas quem testa reclama de becos e de voltar pelo mesmo caminho. Que mudança no grafo conserta o ritmo?",
+        "answers": [
+          "Devolver algumas arestas curtas que a árvore deixou de fora (de uma triangulação de Delaunay, por exemplo) para criar loops",
+          "Cortar pela metade o comprimento dos becos, para o jogador voltar mais rápido às junções",
+          "Ligar as salas em um único caminho hamiltoniano, sempre em frente e sem ramos laterais"
+        ],
+        "why": "Uma árvore garante conexão sem nenhum ciclo, o que obriga a voltar de cada ramo. Devolver uma parte controlada das arestas cria loops táticos, rotas para flanquear e atalhos que dão gosto."
+      }
+    ]
+  },
+  "hint": "A água azul só anda para cima, para baixo, para a esquerda ou para a direita. O segundo mapa liga a entrada ao tesouro e testa o caminho de novo."
+}
