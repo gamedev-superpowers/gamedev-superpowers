@@ -18,6 +18,7 @@
   const font = (size, weight = 500, family = SANS) => `${weight} ${size}px ${family}`;
 
   function shape(ctx, x, y, w, h, fill, stroke) {
+    [x, y, w, h] = ctx.plate?.(x, y, w, h) || [x, y, w, h];
     ctx.beginPath();
     ctx.moveTo(x + 2, y); ctx.lineTo(x + w - 2, y); ctx.lineTo(x + w - 2, y + 2); ctx.lineTo(x + w, y + 2);
     ctx.lineTo(x + w, y + h - 2); ctx.lineTo(x + w - 2, y + h - 2); ctx.lineTo(x + w - 2, y + h); ctx.lineTo(x + 2, y + h);
@@ -47,11 +48,14 @@
   }
 
   // Where each view of a split demo sits, in canvas pixels, so the page can pause one view and let the other run.
-  const viewsOf = (ctx, items, box) => {
+  // Its head holds the words of its strips and their heights, for a phone, where phone.js draws them beside the picture (U.apart).
+  const viewsOf = (ctx, items, top, bottom, box) => {
     const m = ctx.getTransform();
     return items.map((item, i) => {
       const [x, y, w, h] = box(i);
-      return { label: (typeof item === 'string' ? item : item.label) || '', x: m.e + x * m.a, y: m.f + y * m.d, w: w * m.a, h: h * m.d };
+      const lane = typeof item === 'string' ? { label: item } : item || {}, { good, verdictGood = good } = lane;
+      const head = { label: lane.label || '', result: (lane.verdict || '').replace(/ ?[✓✗]/g, ''), good, resultGood: verdictGood, top: top * m.d, bottom: bottom * m.d };
+      return { label: head.label, head, x: m.e + x * m.a, y: m.f + y * m.d, w: w * m.a, h: h * m.d };
     });
   };
 
@@ -77,11 +81,11 @@
     // split canvas into n columns; fn(ctx, w, h, i) is called with translated/clipped context
     cols(ctx, H, labels, fn, { goodIndex = labels.length - 1 } = {}) {
       const n = labels.length, w = W / n;
-      U.views = viewsOf(ctx, labels, (i) => [i * w, 0, w, H]);
+      U.views = viewsOf(ctx, labels.map((label, i) => ({ label, good: n < 2 || goodIndex < 0 ? null : i === goodIndex })), 0, 0, (i) => [i * w, 0, w, H]);
       for (let i = 0; i < n; i++) {
         ctx.save(); ctx.translate(i * w, 0); ctx.beginPath(); ctx.rect(0, 0, w, H); ctx.clip();
         fn(ctx, w, H, i);
-        if (labels[i]) {
+        if (labels[i] && !U.apart) {
           const col = n < 2 || goodIndex < 0 ? C.ink : i === goodIndex ? C.good : C.bad;
           const tw = fitText(ctx, labels[i], w - 24, 12, 600) + 16;
           shape(ctx, w / 2 - tw / 2, 5, tw, 20, C.bg);
@@ -105,10 +109,11 @@
     // lanes = [{label, good:bool, verdict:'text'|null, caption:'text'}]; fn(ctx, w, h, i). Captions are shown by the page, below the canvas.
     lanes(ctx, H, lanes, fn) {
       const h = H / lanes.length;
-      U.views = viewsOf(ctx, lanes, (i) => [0, i * h, W, h]);
+      U.views = viewsOf(ctx, lanes, HEADER, FOOTER, (i) => [0, i * h, W, h]);
       lanes.forEach((lane, i) => {
         ctx.save(); ctx.translate(0, i * h); ctx.beginPath(); ctx.rect(0, 0, W, h); ctx.clip();
         fn(ctx, W, h, i);
+        if (U.apart) { ctx.restore(); return; }
         const { label = '', good, verdict, verdictGood = good } = lane;
         const result = (verdict || '').replace(/ ?[✓✗]/g, '');
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, HEADER); ctx.fillRect(0, h - FOOTER, W, FOOTER);
@@ -130,11 +135,12 @@
     // panels = same shape as lanes; fn(ctx, w, top, bottom, i) draws between the strips.
     pair(ctx, H, panels, fn) {
       const w = W / panels.length, base = H - HEADER;
-      U.views = viewsOf(ctx, panels, (i) => [i * w, 0, w, H]);
+      U.views = viewsOf(ctx, panels, HEADER, HEADER, (i) => [i * w, 0, w, H]);
       U.captions = panels.map(({ good, caption }) => ({ color: tone(good), caption }));
       panels.forEach(({ label = '', good, verdict = '', verdictGood = good }, i) => {
         ctx.save(); ctx.translate(i * w, 0); ctx.beginPath(); ctx.rect(0, 0, w, H); ctx.clip();
         fn(ctx, w, HEADER, base, i);
+        if (U.apart) { ctx.restore(); return; }
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, HEADER); ctx.fillRect(0, base, w, HEADER);
         if (i) ctx.fillRect(0, 0, 2, H);
         if (good != null) U.circle(ctx, 16, HEADER / 2, 3.5, tone(good));
