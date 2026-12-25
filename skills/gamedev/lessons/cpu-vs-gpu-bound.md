@@ -14,7 +14,7 @@ Three workers pass each frame along, and the slowest one sets the frame rate. Ba
 
 ## Use it when
 
-Use it first, every time a game misses its frame budget, and again after each optimisation, because fixing one stage often hands the bottleneck to another. Look here too when a game feels sluggish although the frame rate looks fine: frames waiting in the queue add delay to every input.
+Use it first, every time a game misses its frame budget, and again after each optimization, because fixing one stage often hands the bottleneck to another. Look here too when a game feels sluggish although the frame rate looks fine: frames waiting in the queue add delay to every input.
 
 ## Not when
 
@@ -60,7 +60,7 @@ Replay the slow scene uncapped with VSync off where supported. Record frame inte
 
 ## Traps
 
-Optimising whatever looks expensive in a profiler without checking which stage is late. Measuring with VSync on, where every stage looks idle because all of them wait for the display. Reading the GPU time as the time the GPU was busy when it includes waiting for the CPU. Profiling in the editor instead of a build. Forgetting that the bottleneck moves: lowering resolution on a GPU-bound game can leave it CPU-bound at a frame rate only slightly higher.
+Optimizing whatever looks expensive in a profiler without checking which stage is late. Measuring with VSync on, where every stage looks idle because all of them wait for the display. Reading the GPU time as the time the GPU was busy when it includes waiting for the CPU. Profiling in the editor instead of a build. Forgetting that the bottleneck moves: lowering resolution on a GPU-bound game can leave it CPU-bound at a frame rate only slightly higher.
 
 ## In VR
 

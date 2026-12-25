@@ -1,16 +1,16 @@
-## Why brute-force ray tracing hits a wall immediately
+## Why you cannot test every triangle
 
-Tracing a single primary ray through a 100,000-triangle mesh by testing every triangle costs 100,000 ray-triangle intersections. At 1920×1080 with 1 primary ray + 1 shadow ray + 1 bounce ray (~6.2 million rays/frame), that is **620 billion triangle tests per frame** before culling.
+Without any help, one ray through a mesh of 100,000 triangles takes 100,000 tests. At 1920×1080, with one camera ray, one shadow ray and one bounce ray per pixel, there are about 6.2 million rays per frame. That makes about 620 billion triangle tests per frame.
 
-A **Bounding Volume Hierarchy (BVH)** wraps groups of triangles in nested Axis-Aligned Bounding Boxes (AABBs). If a ray misses a parent box, it skips every triangle inside that entire subtree in one cheap test. Overlapping boxes can still force a ray to test every triangle.
+A ==bounding volume hierarchy== (BVH) packs the triangles into boxes, and the boxes into larger boxes. The sides of the boxes run along the x, y and z axes, so they are called axis-aligned bounding boxes (AABBs). When a ray misses a box, that one cheap test rules out every triangle inside it. Where boxes overlap, a ray has to enter several of them. In the worst case it still tests every triangle.
 
 ---
 
-## The two core math kernels
+## The two tests
 
-### 1. Ray–box slab test
+### Ray against box
 
-Intersect the ray interval with one slab per axis. Handle parallel rays explicitly because multiplying a zero boundary distance by an infinite reciprocal produces a NaN.
+A slab is the space between two parallel planes, and a box is the part where three slabs overlap, one for each axis. For each slab, find where the ray enters and leaves it, and keep the part of the ray that lies inside all three. If nothing is left, the ray misses the box. A ray that runs parallel to a slab needs a case of its own, because zero times infinity gives `NaN` (not a number).
 
 ```cpp
 struct Vec3 { float x, y, z; };
@@ -31,12 +31,19 @@ inline float hitAABB(Vec3 o, Vec3 d, const AABB& box, float tMax) {
     return lo < tMax ? lo : INFINITY;
 }
 ```
+```plain
+Checks whether a ray hits a box.
 
-Visit the nearer child first. A hit can reduce the best distance enough to skip more distant boxes.
+1. A box is the space between three pairs of parallel walls. For each pair, work out when the ray goes in and when it comes out.
+2. The ray is in the box while it is between all three pairs. So take the latest entry and the earliest exit. If the exit comes first, the ray misses the box.
+3. A ray that runs along a pair of walls never crosses them. For this pair, it only matters whether the ray starts between them.
+```
 
-### 2. Ray–Triangle Intersection (Möller–Trumbore)
+Visit the nearer child first. A hit in there shortens the ray, and then more distant boxes can often be skipped.
 
-Solves for barycentric coordinates `(u, v)` and ray distance `t` directly without precomputing triangle plane equations:
+### Ray against triangle (Möller–Trumbore)
+
+This test finds the distance `t` along the ray and the position `(u, v)` inside the triangle, its barycentric coordinates. It needs only the three corners, and no plane that was computed in advance:
 
 ```cpp
 bool hitTriangle(Vec3 orig, Vec3 dir, Vec3 v0, Vec3 v1, Vec3 v2, float& tOut, float& uOut, float& vOut) {
@@ -62,27 +69,37 @@ bool hitTriangle(Vec3 orig, Vec3 dir, Vec3 v0, Vec3 v1, Vec3 v2, float& tOut, fl
     return true;
 }
 ```
+```plain
+Checks whether a ray hits a triangle, and where.
+
+1. A ray that runs along the triangle cannot hit it.
+2. Work out how far along the first side the ray comes through. If this is outside, stop.
+3. Do the same for the second side. If the two together go past the third side, stop as well.
+4. Then work out the distance. A hit behind the start of the ray, or farther away than one already found, does not count.
+```
 
 ---
 
-## Building a fast BVH: why the Surface Area Heuristic (SAH) wins
+## Where to split the boxes
 
-The naive way to split a BVH node is to sort triangles along the longest axis and split down the middle (equal triangle count). That works poorly on real scenes where a huge floor triangle sits next to 2,000 tiny grass triangles: the children can inherit giant overlapping bounding boxes, so rays have to descend into *both* children.
+A simple builder sorts the triangles along the longest axis and puts half of them into each box. That works badly in real scenes, where one huge floor triangle lies next to 2,000 tiny triangles of grass. Both boxes can become huge and overlap, and then a ray has to go into both.
 
-The **Surface Area Heuristic (SAH)** models the actual probability that a random ray hitting parent box $P$ also hits child box $L$ or $R$—which is proportional to surface area:
+The ==surface area heuristic== (SAH) estimates what a split will cost. When a ray hits the parent box `P`, the chance that it also hits the child box `L` or `R` is the surface area of that child divided by the surface area of the parent:
 
 ```text
 Cost(split) = C_trav + (Area(L) / Area(P)) * Count(L) * C_tri
                      + (Area(R) / Area(P)) * Count(R) * C_tri
 ```
 
-Testing every triangle boundary is slow ($O(N \log N)$), so production builders use **binned SAH**: project triangle centroids into 8–16 bins along each axis (`x, y, z`), sweep left-to-right and right-to-left to evaluate for 16 bins, all `3 × 15 = 45` candidate splits in $O(N)$ time, and pick the lowest-cost split. Compare that cost with keeping a leaf.
+`C_trav` is the cost of one step down the tree, and `C_tri` the cost of one triangle test.
+
+Trying a split at every triangle takes `O(N log N)` time, because the triangles have to be sorted. Most builders use bins instead. They divide each axis into 8 to 16 bins and drop the center of each triangle into one of them. With 16 bins there are 15 places to split on each axis, so `3 × 15 = 45` candidates in all. One sweep over the bins from the left and one from the right give the cost of all of them in `O(N)` time. Take the cheapest split, and compare it with the cost of not splitting at all, which leaves a leaf.
 
 ---
 
-## Ordered stack traversal (GPU-friendly, zero recursion)
+## Walking through the tree with a stack
 
-GPUs hate recursion. Traverse the BVH with a small fixed-size stack (32–64 `uint32_t` indices in registers/local memory) and always push the **far** child first so the **near** child pops immediately:
+GPUs handle recursion badly, so the code keeps a small stack of its own: 32 to 64 node numbers (`uint32_t`) in registers or local memory. When a ray hits both children, it puts the far one on the stack and goes on with the near one:
 
 ```cpp
 bool traceBVH(const BVH& bvh, Vec3 orig, Vec3 dir, float& tBest, int& hitTri) {
@@ -126,20 +143,29 @@ bool traceBVH(const BVH& bvh, Vec3 orig, Vec3 dir, float& tBest, int& hitTri) {
     return hitTri >= 0;
 }
 ```
+```plain
+Finds the first thing that a ray hits, without testing every triangle. The triangles are packed into boxes, and the boxes into larger boxes.
+
+1. Start with the box that holds everything.
+2. If a box holds two smaller ones, test both. Go into the nearer one, and note the other for later.
+3. If a box holds triangles, test them, and remember the nearest hit.
+4. Then take the next box from the notes. Anything farther away than the best hit is skipped.
+```
 
 ---
 
-## Dynamic scenes: BLAS / TLAS and refit vs rebuild
+## Scenes that move
 
-Modern hardware ray tracing (DXR, Vulkan Ray Tracing, Metal) uses a **two-level hierarchy**:
-- **BLAS (Bottom-Level Acceleration Structure):** One BVH per mesh in local space. Built once at load time (or refitted cheaply for skinned characters).
-- **TLAS (Top-Level Acceleration Structure):** One small BVH over transformed mesh instances. Update or rebuild when instance bounds or transforms change. Measure this separately.
+Ray tracing hardware is programmed through DXR, Vulkan Ray Tracing or Metal, and all of them use two levels of trees:
 
-**Refitting** walks bottom-up and recomputes each parent box to enclose its moved children in $O(N)$ time—great for small deformations like skeletal animation, terrible if a mesh explodes across the map (boxes overlap massively and ray costs skyrocket until you rebuild).
+- The bottom level (BLAS, for bottom-level acceleration structure) holds one BVH per mesh, in the mesh's own space. It is built once at load time, or refitted for characters that bend.
+- The top level (TLAS) is a small BVH over all the meshes that are placed in the scene. Update or rebuild it when one of them moves, and measure that time separately.
 
-## Common failure modes
+==Refitting== keeps the tree and makes every box fit its moved contents again, from the bottom up, in `O(N)` time. That works well for small changes, such as the animation of a character. It works badly when the pieces of a mesh fly apart. The boxes then grow and overlap, and rays get slower until you rebuild the tree.
 
-- **Self-intersection ("shadow acne"):** Spawning a shadow or bounce ray directly at the hit point `P` often re-hits the exact same triangle at `t ≈ 1e-6`. Offset the origin along the geometric normal (`P + N * eps`, scaled by distance for large worlds) and check `t > 0`.
-- **Splitting on median count instead of SAH:** Can produce overlapping boxes when small detailed props sit next to large floor/wall triangles.
-- **Missing any-hit early exit on shadow rays:** A shadow ray does *not* need the closest intersection—the very first occluder inside `(0, distToLight)` terminates traversal immediately.
-- **Unaligned 32-byte nodes:** Packing a BVH node to exactly 32 bytes (`bmin` 12B + `leftOrFirst` 4B + `bmax` 12B + `triCount` 4B) fits two nodes per 64-byte cache line and dramatically cuts memory traffic.
+## What goes wrong
+
+- A surface that shadows itself, known as shadow acne. A shadow ray or bounce ray that starts exactly at the hit point `P` often hits the same triangle again at `t ≈ 1e-6`. Move its start a little along the geometric normal (`P + N * eps`, scaled by distance in large worlds) and check `t > 0`.
+- Boxes split by count. When small props sit next to large floor or wall triangles, equal halves can give boxes that overlap. SAH avoids that.
+- Shadow rays that search too long. A shadow ray does not need the nearest hit. It can stop at the first object between `0` and `distToLight`.
+- Nodes that do not fit the cache. A BVH node can be packed into exactly 32 bytes: `bmin` 12 B, `leftOrFirst` 4 B, `bmax` 12 B and `triCount` 4 B. Two of them then fill one 64-byte cache line, which reduces memory traffic.

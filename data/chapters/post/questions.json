@@ -9,62 +9,62 @@
   "why": "Bloom works on HDR values, where a lamp at 30 and white paint at 0.8 are far apart. Once the tone mapper compresses both to near 1, the bloom pass cannot tell them apart. Move it before tone mapping."
  },
  "hdr-bloom": {
-  "question": "You added bloom, and now a sword's specular glint becomes a blob of light that flickers on and off as the sword moves a few pixels. The bloom has no threshold. What fixes the flicker without losing the glow?",
+  "question": "You added bloom. Now a tiny, very bright glint on a sword becomes a big spot of light that flickers while the sword moves. What stops the flicker and keeps the glow?",
   "answers": [
-   "Weight pixels by 1 / (1 + brightness) in the first downsample so single hot pixels cannot dominate",
-   "Lower the render target from 16-bit float to 8-bit so the glint cannot exceed the value 1.0",
-   "Apply the bloom after tone mapping, where the glint is already clamped to white"
+   "Count each pixel with a weight of 1 / (1 + brightness) when the image is first shrunk",
+   "Store the image in 8 bits instead of 16, so that the glint cannot be brighter than 1.0",
+   "Add the bloom after tone mapping, when the glint has already been reduced to white"
   ],
-  "why": "One very bright pixel that appears and disappears as geometry moves gets spread by the mip chain into a large flickering blob (a firefly). Jimenez's Karis-average weighting in the first downsample tames such outliers while keeping real bright areas bright. Moving bloom after tone mapping or to 8-bit kills the glow you wanted.",
+  "why": "The glint is one pixel that comes and goes, and each time the bloom spreads it over a large area. With the lower weight, a single hot pixel can no longer outshine its neighbors, while a large lamp stays bright. With 8 bits, or after tone mapping, all lights are cut down to white before the bloom sees them, so the lamps lose their glow as well.",
   "practice": [
    {
-    "question": "With bloom at only 5 percent, a plain gray wall with no lamps gets a quarter brighter. The bloom adds six blurred levels together and mixes the sum over the scene. What is wrong?",
+    "question": "Your bloom adds up six blurred copies of the image and mixes 5 percent of the sum into the picture. A plain gray wall without lamps gets a quarter brighter. What is wrong?",
     "answers": [
-     "The sum is six times as bright as the wall, so it must be divided by the number of levels",
-     "The wall is above the bloom threshold, so it must rise until only the lamps can pass",
-     "The blur is too narrow, so it needs more levels until the extra light spreads out of view"
+     "The sum is six times as bright as the wall, so divide it by the number of copies",
+     "The wall counts as a bright light, so raise the limit until only lamps can glow",
+     "The blur is too narrow, so add more copies until the light spreads out of sight"
     ],
-    "why": "On a flat wall every blurred level looks like the wall, so six of them add up to six times its brightness: 0.95 + 0.05 × 6 = 1.25. Divided by six, the mix leaves flat areas alone. A threshold would only hide it on this wall, and more levels make the sum bigger."
+    "why": "On a flat wall every blurred copy looks like the wall, so six of them are six times as bright: 0.95 + 0.05 x 6 = 1.25. Divided by six, the mix leaves flat areas as they are. A limit would only hide the mistake on this wall, and more copies make the sum larger."
    }
   ]
  },
  "tone-mapping": {
-  "question": "Your night city looks right, but after a designer doubles the brightness of the neon signs, the orange signs turn yellow-white and the blue ones drift toward cyan. Exposure is unchanged. What is the likely cause?",
+  "question": "Your night city looked right until a designer made the neon signs twice as bright. Now the orange ones look yellow-white and the blue ones cyan, at the same exposure. What is the likely cause?",
   "answers": [
-   "Per-channel curves like ACES fit saturate channels separately, shifting hues at high brightness",
-   "Auto-exposure runs after the tone mapper, clipping bright neon before the curve can roll it off",
-   "Double sRGB encoding in the tone mapper and swapchain skews saturated orange and blue ratios"
+   "The curve squeezes red, green and blue separately, which shifts the hue of bright colors",
+   "The exposure is applied after the curve, so the signs are cut off before it can help them",
+   "The picture is converted to sRGB twice, which changes the balance of orange and blue"
   ],
-  "why": "Per-channel tone curves compress the brightest channel most, so a saturated color's channel ratios change as it gets brighter: orange skews yellow, then white, and blue skews cyan. Khronos PBR Neutral scales all three channels together and AgX mixes them before the curve, so both drift far less.",
+  "why": "A curve such as ACES squeezes the strongest channel most. In bright orange, red is held back while green catches up, so the sign turns yellow and then white. Khronos PBR Neutral scales all three channels together, and AgX mixes them before the curve, so both shift far less. The other mistakes would show in the whole picture, and it looked right before.",
   "practice": [
    {
-    "question": "Under simple per-channel Reinhard tone mapping, a vivid neon blue sign (0.0, 0.2, 12.0) shifts toward washed-out pastel cyan-white as intensity rises. Why does this happen?",
+    "question": "A blue neon sign has the color (0.0, 0.2, 12.0). After the Reinhard curve, x / (1 + x) for each channel, it looks pale and closer to cyan. Why?",
     "answers": [
-     "Per-channel curves compress bright blue harder than dim green, shrinking channel saturation",
-     "Reinhard tone mapping clips blue at 1.0 while boosting smaller red and green components",
-     "sRGB gamma encoding injects red and green cross-talk whenever linear blue exceeds 10.0"
+     "The curve presses the strong blue down far more than the weak green",
+     "The curve cuts blue off at 1.0 and makes red and green stronger",
+     "The conversion to sRGB adds red and green when blue is above 10.0"
     ],
-    "why": "Applying x / (1 + x) independently sends 12.0 -> 0.92 while 0.2 -> 0.17, narrowing the ratio between channels and shifting hue/saturation. A curve that scales all three channels together, such as Khronos PBR Neutral, keeps the hue and fades the color to white on purpose."
+    "why": "12.0 becomes 0.92, while 0.2 only falls to 0.17. Blue was 60 times as strong as green and is now less than 6 times as strong, so the color moves toward cyan. A curve that scales all three channels together, such as Khronos PBR Neutral, keeps the hue. Reinhard never reaches 1.0 and makes no value larger, and sRGB handles each channel by itself."
    }
   ]
  },
  "color-grading": {
-  "question": "Why must a 3D color-grading LUT texture be imported with sRGB turned off and lossy texture compression disabled?",
+  "question": "A color-grading LUT is a small texture that you load into the game. Why do you import it with sRGB off and without compression?",
   "answers": [
-   "Each texel stores an exact output color mapping, so compression blocks or extra gamma curves corrupt every pixel",
-   "Grading LUTs store tangent-space normals and require uncompressed 16-bit signed channels to avoid banding",
-   "Enabling BC1 compression inflates a 32x32x32 LUT beyond the GPU's texture cache size"
+   "It stores exact output colors, so any change to it changes every pixel of the game",
+   "It stores directions like a normal map, so it needs 16 bits and negative numbers",
+   "It would grow with compression and no longer fit into the texture cache of the GPU"
   ],
-  "why": "A grading LUT is a direct lookup table of color transforms. Block compression introduces cross-slice bleeding and artifacts, while unintended sRGB conversion warps the entire transfer curve—even a neutral LUT stops being an identity.",
+  "why": "The game replaces every color on the screen with one from this table. Compression changes the stored colors a little, and the sRGB setting bends all of them, so even a neutral LUT would change the picture. It stores colors and no directions, and compression makes a texture smaller.",
   "practice": [
    {
-    "question": "Your 32x32x32 grading LUT is applied directly to linear HDR values before tone mapping, causing harsh posterization in shadows and flat clipped highlights above 1.0. What fixes both?",
+    "question": "You look up linear HDR colors in a 32 x 32 x 32 LUT, before tone mapping. The shadows show hard steps, and everything brighter than 1.0 looks the same. What fixes both?",
     "answers": [
-     "Apply the LUT post-tonemap (or in log space) so the 0..1 cube resolves shadows and highlights",
-     "Switch LUT sampling from trilinear to nearest-neighbor so linear shadow slices stop banding",
-     "Scale linear HDR inputs by 0.01 before the LUT lookup and multiply the output by 100 afterward"
+     "Use the LUT after tone mapping, or turn the colors into a log scale first",
+     "Read only the nearest point of the LUT, and do not blend between its points",
+     "Divide the colors by 100 before the LUT, and multiply them by 100 after it"
     ],
-    "why": "A 32-step linear cube spends almost all slices on bright values and leaves barely 2-3 slices for dark shadows, while anything above 1.0 clamps at the cube boundary. Log encoding or post-tonemap sRGB distributes precision perceptually."
+    "why": "The LUT covers only 0 to 1, so all brighter values get its last color. With linear values, only 2 or 3 of its 32 steps fall into the dark shadows. After tone mapping, or on a log scale, everything fits and the shadows get more steps. Reading only the nearest point makes the steps harder. Dividing by 100 leaves the shadows almost no steps at all."
    }
   ]
  },
@@ -78,13 +78,13 @@
   "why": "Lens effects belong to the 3D image. If the UI is composited before the pass, its sharp edges get red and blue offsets like everything else. Draw the UI after the post stack."
  },
  "toon-shading": {
-  "question": "Your cel-shaded character has jagged, crawling stair-steps along the shadow terminator across their face whenever the camera moves. What replaces step(0.5, ndl) to anti-alias the edge cleanly?",
+  "question": "A toon shader uses step(0.5, ndl) to choose between light and shadow. When the camera moves, the edge of the shadow on a face shows small stairs that crawl. What do you use instead?",
   "answers": [
-   "smoothstep(0.5 - w, 0.5 + w, ndl) where w = fwidth(ndl) matches one screen pixel across any distance",
-   "A 4x4 blur kernel over the final lit character pass so harsh lighting bands soften everywhere",
-   "Computing step(0.5, ndl) in the vertex shader so rasterization interpolates the shadow edge smoothly"
+   "smoothstep(0.5 - w, 0.5 + w, ndl), where w = fwidth(ndl) is the change over one pixel",
+   "step(0.5, ndl) in the vertex shader, so that the GPU blends the result over each triangle",
+   "step(0.5, ndl) as before, and after it a blur of 4 x 4 pixels over the whole character"
   ],
-  "why": "Hard step() thresholds create raw aliasing inside triangles that MSAA cannot fix. Scaling a tight smoothstep band with fwidth(ndl) keeps the cel boundary crisp yet smoothly anti-aliased at every zoom level.",
+  "why": "step() jumps from shadow to light between two pixels, and that makes stairs. fwidth(ndl) tells you how much the value changes from one pixel to the next, so the soft edge stays a pixel or two wide, near and far. In the vertex shader the edge gets as wide as a triangle. A blur over the character also softens its lines and textures.",
   "practice": [
    {
     "question": "A toon shader multiplies albedo by 0.4 gray in the shadow band, making brightly colored skin and yellow armor look dirty and muddy. What stylization trick keeps cel shadows vibrant?",
@@ -98,98 +98,98 @@
   ]
  },
  "outline-rendering": {
-  "question": "Why does an inverted-hull outline tear open at the 90-degree corners of a hard-edged cube, and what fixes it?",
+  "question": "You outline a cube by drawing a second copy of it, pushed outward along its normals. At the corners the outline tears open. Why, and what fixes it?",
   "answers": [
-   "Hard edges split vertices with divergent face normals; extrude along baked smoothed normals",
-   "Inverted-hull backfaces fail depth testing along 90-degree edges; disable hull depth writes",
-   "Perspective projection shrinks hull extrusion near corners; scale offsets by clip-space z"
+   "Each corner has one vertex per face, and they drift apart. Push them along a shared normal",
+   "The copy fails the depth test at its corners. Do not let the copy write to the depth buffer",
+   "The copy gets thinner toward its corners. Make the push larger the farther away the cube is"
   ],
-  "why": "Hard edges split vertices so each face keeps its own normal. Pushing split copies along different directions opens gaps at every seam; storing averaged smooth normals in a spare UV/color channel keeps the extruded hull watertight.",
+  "why": "A hard edge needs a separate vertex for each face, each with its own normal. Pushed in different directions, they leave a gap. Store one averaged normal per corner in a spare UV or vertex color, and use it only for the outline. The gap is a hole in the copy itself, so neither the depth buffer nor the distance can close it.",
   "practice": [
    {
-    "question": "Your depth-based screen-space outline shader draws thick black scribbles across flat cobblestone floors whenever the player looks at a grazing angle. What fixes those false floor lines?",
+    "question": "An outline shader draws a line where the depth jumps between two pixels. On a floor seen at a flat angle, it covers the ground with black lines. What fixes this?",
     "answers": [
-     "Scale the depth-difference threshold up at grazing view angles using 1 - dot(N, V)",
-     "Switch the depth buffer from 24-bit integer to 32-bit float without changing the threshold",
-     "Run the Sobel edge filter on albedo color only and remove depth comparisons completely"
+     "Allow a larger jump in depth where the surface is seen at a flat angle",
+     "Store the depth with 32 bits instead of 24, and keep the limit as it is",
+     "Look only for jumps in the color of the surface, and ignore the depth"
     ],
-    "why": "Across a flat floor viewed at a shallow angle, neighboring screen pixels span large world-depth jumps that trip a fixed depth threshold. Relaxing the threshold as dot(N, V) approaches zero stops false grazing lines."
+    "why": "At a flat angle, two neighboring pixels of the same floor are far apart in depth, so the jump passes the limit. Raise the limit as the surface turns away from the camera, which dot(N, V) tells you. A more exact depth shows the same jump. Color alone draws a line around every pattern in a texture and misses objects of the same color."
    }
   ]
  },
  "depth-of-field": {
-  "question": "Cutscene feedback: a character in focus has a soft glowing halo where the blurred city behind them seems to leak over their shoulders. The DOF shader blurs every pixel by its own circle of confusion. What fixes it?",
+  "question": "A cutscene shows a sharp character in front of a blurred city, and a soft halo of city light covers the edges of the shoulders. The shader spreads every pixel over its own blur circle. What fixes it?",
   "answers": [
-   "Clamp background tap weights to the center pixel's CoC so far blur can't bleed forward",
-   "Increase scatter tap count per pixel so blurred background halos average out smoothly",
-   "Compute each pixel's circle of confusion after tone mapping to tame bright city halos"
+   "Limit how far a distant pixel spreads to the circle of the pixel it lands on",
+   "Take more samples for every pixel, so that the halo becomes smooth and fades",
+   "Calculate the circles after tone mapping, when the city lights are less bright"
   ],
-  "why": "A gather over neighbours picks up the blurred background around the character's edge. Scatter-as-gather compares each tap's own CoC and depth: a background tap may not contribute more than the sharp center pixel's circle allows, so the halo disappears. More taps only make the halo smoother."
+  "why": "The city is out of focus, so its pixels have wide circles that reach over the shoulders. But the character stands in front and should cover them. A pixel in focus has a tiny circle, so with this limit almost no city light lands on it. This is part of scatter-as-gather. More samples only make the halo smoother, and tone mapping makes it dimmer without moving it."
  },
  "motion-blur": {
-  "question": "A racing game's spinning wheels blur nicely inside the rims, but the blur stops sharply at the tyre's outline, as if the wheel were a sticker. Each pixel is blurred along its own velocity. What is the standard fix?",
+  "question": "A car shoots past the camera and its paint is smeared, but the blur stops at its outline, as if the car were a sticker. The shader blurs each pixel along its own motion. What is the standard fix?",
   "answers": [
-   "Gather along neighbor-tile max velocity using depth tests to smear moving edges outward",
-   "Double per-pixel velocity taps so interior wheel streaks extend past the tire silhouette",
-   "Encode wheel velocity into the depth pre-pass so post-processing dilates the tire rim"
+   "Blur along the largest motion nearby, and let depth decide what covers what",
+   "Take twice as many samples per pixel, so that the streaks reach past the car",
+   "Write the motion of the car into the depth buffer, so that its outline grows"
   ],
-  "why": "Background pixels around the wheel have zero velocity, so blurring each pixel by its own motion never spreads the wheel outward. The reconstruction filter uses the largest nearby velocity (TileMax and NeighborMax) and soft depth tests so the moving foreground smears over the still background."
+  "why": "The road beside the car does not move, so its pixels have no motion and stay sharp. With the largest motion of the tiles around it, a road pixel also looks along the path of the car and picks up its color. Depth makes sure that the car covers the road. More samples make the streaks smoother, and they still end at the outline. The depth buffer stores only distance."
  },
  "screen-space-reflections": {
-  "question": "In a top-down view of a polished marble hall, the SSR reflections of the chandeliers vanish completely, while at eye level they look great. What explains it?",
+  "question": "A polished marble floor reflects the chandeliers of a hall with SSR, and at eye level this looks great. When the player looks down at the floor, the reflections are gone. Why?",
   "answers": [
-   "Looking down sends reflected rays off the top edge where screen depth holds nothing",
-   "Marble floor roughness exceeds the grazing angle cutoff used by top-down SSR marches",
-   "Emissive chandeliers write outside the direct-lighting buffer that SSR marches sample"
+   "The chandeliers are no longer on the screen, so the rays find nothing to hit",
+   "The marble is too rough for SSR when the camera looks at it from above",
+   "The chandeliers glow by themselves, and SSR only finds objects that are lit"
   ],
-  "why": "SSR can only find what is already on screen. With the camera pointing down, the chandeliers above the camera are off screen, so the rays have nothing to hit and fall back to the probe. That is why games layer SSR over probes or ray tracing."
+  "why": "SSR searches for reflections in the picture that the game has already drawn. When the camera points down, the chandeliers above it are outside that picture, so the rays leave the screen and the shader falls back to a probe. This is why games use SSR together with probes or ray tracing. The marble and the chandeliers are the same as at eye level, where SSR worked."
  },
  "raymarching-sdf": {
-  "question": "Your SDF raymarcher runs at 2 ms on most of the screen, but the GPU profiler shows pixels along object silhouettes and grazing floors hitting the 128-step limit. Why there?",
+  "question": "Your SDF shader needs only 2 ms for most of the screen. But along the outlines of objects, and on floors seen at a flat angle, the rays use all of their 128 steps. Why there?",
   "answers": [
-   "Rays that skim past a surface keep getting tiny distances, so they crawl forward in many short steps",
-   "Silhouette pixels are shaded twice because the normal estimate samples both sides of the edge",
-   "The far plane is hit first at silhouettes, so the loop runs to the limit before it can exit"
+   "A ray that passes close to a surface gets small distances, so it takes short steps",
+   "A ray at an edge has to measure the normal on both sides, which doubles its steps",
+   "A ray that misses the object always has to run to the last step before it can stop"
   ],
-  "why": "Sphere tracing steps by the distance to the nearest surface. A ray passing close to a surface without hitting it gets small distances for a long stretch, so it takes many steps. Relaxed or over-relaxed stepping, a looser hit epsilon that grows with distance, and bounding volumes cut the cost.",
+  "why": "Each step is as long as the distance to the nearest surface. A ray that skims along a surface stays close to it for a long way, so it crawls. A ray that misses by a lot takes long steps and is soon done. The normal is measured once, after the hit. A hit limit that grows with distance, and a simple box around the object, make these rays cheaper.",
   "practice": [
    {
-    "question": "In an SDF raymarcher, you squash a sphere non-uniformly via map(vec3(p.x * 2.0, p.y, p.z)) without scaling the returned distance, and rays punch holes through the squashed side. Why?",
+    "question": "You squash a sphere to half its width with map(vec3(p.x * 2.0, p.y, p.z)) and use the distance it returns. Now there are holes in the squashed side. Why?",
     "answers": [
-     "The field now reports up to twice the real distance, so a step can jump past the surface",
-     "Multiplying p.x by 2 inverts the signed distance interior along the X axis at grazing angles",
-     "Screen-space derivatives break down whenever coordinates are scaled unevenly inside march loops"
+     "The distance can now be twice the real one, so a step can jump past the surface",
+     "The factor 2.0 swaps inside and outside along x, so rays start on the wrong side",
+     "The GPU cannot compare neighboring pixels any more when one axis is stretched"
     ],
-    "why": "Scaling space by 2x compresses distances by half in world space. Unless you divide the returned SDF by the largest scale factor (here 2.0), the ray oversteps and misses thin surfaces."
+    "why": "map() works in a space that is stretched 2 times along x, so its answer can be 2 times too large. Ray marching is only safe while the answer is never larger than the real distance. Divide the result by 2.0, the largest stretch, and the steps are safe again. A positive factor does not swap inside and outside, and map() does not look at other pixels."
    }
   ]
  },
  "contrast-adaptive-sharpening": {
-  "question": "After you turn on temporal anti-aliasing the picture is soft, so you add a plain sharpen pass. At a strength that restores the stone texture, bright signs get a light rim and a dark rim along their edges. Lowering the strength removes the rims but the stone goes soft again. What change fits?",
+  "question": "You sharpen a picture that anti-aliasing made soft. When the filter is strong enough for the stone walls, bright signs get a light and a dark rim, and when it is weaker, the stone is soft again. What do you change?",
   "answers": [
-   "Scale the strength per pixel by how much room the local contrast has before black or white",
-   "Move the sharpen pass before the anti-aliasing resolve so the history can smooth the rims away on later frames",
-   "Increase the radius of the sharpen filter so the rims spread out and become too faint to see"
+   "Set the strength for each pixel, and lower it where the contrast is already high",
+   "Sharpen before the anti-aliasing, so that it smooths the rims away over time",
+   "Make the filter wider, so that the rims spread out until they are too faint to see"
   ],
-  "why": "A fixed strength has to be a compromise: whatever restores faint texture overshoots at strong edges. Contrast adaptive sharpening lowers the weight where the neighbourhood is already contrasty and close to black or white, and keeps most of it in low-contrast detail. Sharpening before the resolve feeds the sharpening into the history and makes it flicker, and a wider radius spreads the halo rather than removing it.",
+  "why": "One strength cannot suit both the faint stone and the bright signs. Contrast adaptive sharpening looks at the neighbors of each pixel. Close to black or white there is little room, so it sharpens little there, and in faint detail it sharpens a lot. Before the anti-aliasing, the sharpening gets into the old frames and flickers. A wider filter makes a wider halo.",
   "practice": [
    {
-    "question": "A pixel's four neighbours and itself range from 0.2 to 0.8. What is the amplitude contrast adaptive sharpening computes, using amp = sqrt(min(min, 1 - max) / max)?",
+    "question": "A pixel and its four neighbors have values from 0.2 to 0.8. Contrast adaptive sharpening calculates amp = sqrt(min(lowest, 1 - highest) / highest). What is amp here?",
     "answers": [
-     "0.5, because min(0.2, 0.2) / 0.8 = 0.25 and its square root is 0.5",
-     "0.25, because min(0.2, 0.2) / 0.8 = 0.25 and the square root is only for display",
-     "0.75, because the contrast 0.8 - 0.2 = 0.6 divided by 0.8 gives 0.75"
+     "0.5, because 0.2 / 0.8 = 0.25, and the square root of 0.25 is 0.5",
+     "0.25, because the room before white is 0.2, and 0.2 / 0.8 = 0.25",
+     "0.75, because the contrast is 0.8 - 0.2 = 0.6, and 0.6 / 0.8 = 0.75"
     ],
-    "why": "The room before the signal limit is the smaller of the distance to black (0.2) and the distance to white (1 - 0.8 = 0.2), divided by the highest value 0.8, which is 0.25. The square root then raises it to 0.5, so this pixel gets half of the full weight. The contrast itself does not enter, only the headroom."
+    "why": "The lowest value is 0.2 away from black, and the highest is 1 - 0.8 = 0.2 away from white. The smaller of the two is the room that is left, and it is divided by the highest value. The root is part of the formula, so this pixel gets half of the full strength. The contrast itself is not in the formula, only the room before black or white."
    },
    {
-    "question": "The sharpened value is (w * (b + d + f + h) + e) / (1 + 4 * w) with w negative. Why divide by 1 + 4 * w?",
+    "question": "The filter returns (w * (b + d + f + h) + e) / (1 + 4 * w). Here e is the pixel, b, d, f and h are its neighbors, and w is negative. What is the division for?",
     "answers": [
-     "The weights add up to 1 + 4w, which is below 1, so dividing keeps flat areas at their original brightness",
-     "It scales the result into the 0 to 1 range so the final clamp is never needed",
-     "It averages the four neighbours so a lone bright pixel cannot dominate"
+     "The weights add up to 1 + 4w, so dividing by it keeps flat areas as bright as before",
+     "The result can leave the range from 0 to 1, so dividing by it brings every value back",
+     "The neighbors are added up, so dividing by it turns the sum into an average of them"
     ],
-    "why": "On a flat patch of value v the numerator is 4wv + v = v(1 + 4w), so dividing by 1 + 4w returns v: sharpening changes only the places where neighbours differ. The division does not keep results in range, which is why the code still clamps, and it is not an average of the neighbours."
+    "why": "Take a flat area where all five values are v. The top is then 4wv + v = v * (1 + 4w), and the division gives v back. Without it, flat areas would get darker, because w is negative. The neighbors are subtracted, so this is not an average of them. A strong edge can still end up outside 0 to 1, so the code clamps afterwards."
    }
   ]
  }

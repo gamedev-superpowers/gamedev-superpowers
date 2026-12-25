@@ -2,7 +2,7 @@
 
 Also called: SAT, minimum translation vector, convex polygon.
 
-Find the sliver of daylight between rotated shapes. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/separating-axis/
+Find the gap between two turned shapes. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/separating-axis/
 
 ## Symptoms
 

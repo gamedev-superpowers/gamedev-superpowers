@@ -36,7 +36,7 @@ When writing or reviewing GPU code, check occupancy and latency hiding. Read reg
 
 ## Traps
 
-Launching too few threads (a few hundred) and expecting GPU speed. Workgroup sizes that are not multiples of 32 or 64, leaving lanes idle in every warp. Large per-thread arrays that spill to slow memory or eat registers. Data-dependent branches that split warps, so both sides run. Uncoalesced memory access, where neighbouring threads read far-apart addresses and each warp makes 32 trips instead of one.
+Launching too few threads (a few hundred) and expecting GPU speed. Workgroup sizes that are not multiples of 32 or 64, leaving lanes idle in every warp. Large per-thread arrays that spill to slow memory or eat registers. Data-dependent branches that split warps, so both sides run. Uncoalesced memory access, where neighboring threads read far-apart addresses and each warp makes 32 trips instead of one.
 
 ## In VR
 

@@ -65,9 +65,9 @@ Choose what a hand can grab by the nearest point on each object, not its pivot, 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Box2D distance.c](https://raw.githubusercontent.com/erincatto/box2d/main/src/distance.c) (Box2D, b2ComputeSegmentDistance). The next step up, nearest points between two segments, with every zero-length case handled.
 - [Point, Line, Plane](https://paulbourke.net/geometry/pointlineplane/) (Paul Bourke, 1988, Minimum Distance between a Point and a Line). The line case worked out on one short page, with code in many languages.
 - [g_combat.c, Quake III Arena](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_combat.c) (id Software, 2005, G_RadiusDamage). A shipped splash damage routine that measures to the edge of a player's box and fades with distance.
+- [Box2D distance.c](https://raw.githubusercontent.com/erincatto/box2d/main/src/distance.c) (Box2D, b2ComputeSegmentDistance). The next step up, nearest points between two segments, with every zero-length case handled.
 - [Computing Distance](https://box2d.org/files/ErinCatto_GJK_GDC2010.pdf) (Erin Catto, 2010, Slides 11 to 41). Pictures of when a corner, an edge or the inside is nearest, first for a line and then for a triangle.
 - [Physics.ClosestPoint](https://docs.unity3d.com/ScriptReference/Physics.ClosestPoint.html) (Unity Technologies, 2026). Which colliders the engine can answer for, and what happens from inside one.
 - [Geometry3D](https://docs.godotengine.org/en/stable/classes/class_geometry3d.html) (Godot contributors, 2026, get_closest_point_to_segment). Ready-made segment queries, with and without the clamp.

@@ -1,19 +1,19 @@
-## Why sorting polygons at runtime breaks
+## Why sorting walls by distance fails
 
-Before GPUs had hardware depth buffers, drawing a 3D room meant solving visibility on the CPU: which wall hides which?
+Before graphics cards had a depth buffer, the processor had to work out which wall hides which.
 
-The naive fix is **painter's algorithm**—sort every wall by distance to its midpoint and draw far-to-near. That breaks in two ways:
+The simplest way is the ==painter's algorithm==. Sort the walls by the distance to their midpoints and draw them from far to near, so that near walls cover far ones. It goes wrong in two ways:
 
-1. **Long walls defeat midpoint sorting.** A long corridor wall whose midpoint is 20 meters away can still pass right in front of a short pillar 5 meters away. Sorting by center paints the pillar *under* the wall, or the wall *over* the pillar.
-2. **Overdraw wastes the entire frame budget.** On a 1993 486 CPU running DOOM at 320×200 (64,000 pixels), painting 4 layers of hidden walls per pixel burns 256,000 textured pixel writes when the screen only has 64,000 pixels.
+1. A long wall defeats the sorting. Its midpoint can be 20 meters away while one end of it passes right in front of a short pillar 5 meters away. The wall counts as the farther of the two, so it is painted first, and the pillar is painted on top of the wall that should hide it.
+2. Most of the painting is wasted. DOOM drew 320×200 pixels on a 486 processor in 1993, which is 64,000 pixels. With four layers of walls behind one another, the painter's algorithm writes 256,000 textured pixels to fill those 64,000.
 
-A **Binary Space Partitioning (BSP) tree** solves both problems by moving the sorting work *offline*, before the game ever ships.
+A ==binary space partition==, or BSP tree, solves both by doing the sorting before the game ships.
 
 ---
 
-## The geometric insight: half-spaces
+## Cutting space in two
 
-Every line (in 2D) or plane (in 3D) cuts all of space into two half-spaces using a single signed dot product:
+Every line on a flat map, and every plane in 3D, cuts space into two halves. The sign of one dot product says in which half a point lies:
 
 ```text
                 Front:  dot(n, p) - d > 0
@@ -21,24 +21,26 @@ Every line (in 2D) or plane (in 3D) cuts all of space into two half-spaces using
                 Back:   dot(n, p) - d < 0
 ```
 
-Pick one wall as a **splitter plane** and classify every other wall against it:
-- Entirely in front → goes to the `front` subtree.
-- Entirely behind → goes to the `back` subtree.
-- Straddles the plane → **split the wall into two segments** at the intersection point, sending each piece to its own side.
+Pick one wall as the splitter. The plane it lies in divides the level, and every other wall is compared with it:
 
-Repeat recursively until every leaf is a convex region (no wall inside a leaf can ever occlude another wall inside the same leaf).
+- A wall entirely in front goes into the `front` subtree.
+- A wall entirely behind goes into the `back` subtree.
+- A wall that crosses the plane is cut in two at that point, and each piece goes to its own side.
 
-Now here is the magic at runtime: for *any* camera position `cam`, evaluate `side = dot(node.n, cam) - node.d`:
-- Everything in the **near** subtree is guaranteed to lie in front of everything in the **far** subtree along every ray from `cam`.
-- Walking `near → node → far` visits every single wall in **exact front-to-back order** with zero sorting and zero depth buffer.
+Repeat this in each half. The areas that are left at the end are the leaves of the tree. Every leaf is convex, so no wall in it can hide another.
+
+When the game runs, the tree gives the order for any camera position `cam`. At each node, evaluate `side = dot(node.n, cam) - node.d` to see on which side the camera stands:
+
+- Everything in the near subtree lies in front of everything in the far subtree, along every ray from `cam`.
+- Visit the near subtree, then the walls on the plane itself, then the far subtree, and you get every wall in exact order from front to back. Nothing is sorted while the game runs, and no depth buffer is needed.
 
 ---
 
 ## Building the tree offline
 
-A bad splitter choice multiplies your geometry. If you pick a wall that cuts straight across the middle of the room, every wall it intersects gets split in two—and those splits cascade down the tree.
+A bad splitter multiplies the walls. If its line runs through the middle of the map, every wall it crosses is cut in two, and later splitters cut the pieces again.
 
-In practice (and in classic map compilers like `bsp` / `qbsp`), you score each candidate splitter by penalizing splits much more heavily than tree imbalance:
+So map compilers such as `bsp` and `qbsp` give every candidate a score, and a split costs much more than an uneven tree:
 
 ```cpp
 struct Vec2 { float x, y; };
@@ -78,22 +80,30 @@ int chooseSplitter(const std::vector<Seg>& segs) {
     return bestIdx;
 }
 ```
+```plain
+Picks the wall that divides the level in two. A wall whose line cuts through other walls is a bad choice, because each of those has to be split into two pieces.
 
-> [!NOTE] Consistent epsilons prevent leaks
-> Every `classify` and `split` call must use the exact same thickness band `[-EPS, +EPS]`. If one pass treats a near-collinear vertex as `FRONT` and the next treats it as `ON_PLANE`, you create T-junction cracks ("slime trails" in DOOM) or visibility leaks.
+1. Take one wall after another, and imagine that it goes on forever in both directions.
+2. Count how many other walls lie in front of this line, how many behind it, and how many it would cut.
+3. Give 8 points for each cut, and 1 point for each wall that one side has more than the other. A cut counts more, because it adds a wall for good.
+4. The wall with the fewest points wins.
+```
+
+> [!NOTE] Use the same tolerance everywhere
+> Every `classify` and `split` call has to use the same tolerance, `[-EPS, +EPS]`. If one pass calls a corner that almost touches the plane `FRONT` and the next calls it `ON_PLANE`, thin cracks open between walls, or the game draws the wrong rooms. In DOOM these cracks are known as "slime trails".
 
 ---
 
-## Front-to-back traversal + `solidsegs` occlusion (the DOOM trick)
+## Walking the tree from near to far
 
-Visiting walls front-to-back gives you something painter's algorithm never can: **early exit**.
+Drawing from front to back has a second advantage: you can stop early. The painter's algorithm cannot, because its nearest walls come last.
 
-DOOM maintained a 1D list of already-covered screen column intervals (`solidsegs`, in `r_bsp.c`). Because walls arrive nearest-first:
+DOOM kept a list of the screen columns that were already covered by a wall, called `solidsegs` (in `r_bsp.c`). It works like this:
 
-1. Before descending into a child node, project its 2D bounding box onto screen columns `[x0, x1]`.
-2. If every column in `[x0, x1]` is already covered in `solidsegs`, **skip the entire subtree** (`R_CheckBBox`).
-3. When drawing a solid wall, clip its screen span against `solidsegs`, draw only the uncovered columns, and merge those columns into `solidsegs`.
-4. The instant `[0, screenWidth - 1]` is solid, **stop walking the tree completely**.
+1. Before going into the far side of a node, project the box around that side onto the screen columns `[x0, x1]`.
+2. If all of those columns are covered already, skip the whole subtree (`R_CheckBBox`).
+3. To draw a solid wall, clip it against `solidsegs`, draw only the columns that are still free, and add them to the list.
+4. When every column from 0 to `screenWidth - 1` is covered, stop.
 
 ```cpp
 void renderBSP(const BSPNode* node, const Camera& cam, SolidSegs& occ) {
@@ -118,37 +128,45 @@ void renderBSP(const BSPNode* node, const Camera& cam, SolidSegs& occ) {
     }
 }
 ```
+```plain
+Draws a level from near to far, and stops when nothing more can be seen.
 
-Every pixel of opaque wall on screen is written **at most once**—zero depth buffer memory, zero overdraw.
+1. Each wall of the tree divides the level into two halves. Find out which half the player stands in, and draw that one first.
+2. Then draw the walls on the dividing line, but only in the columns of the screen that are still empty.
+3. Go into the far half only if a part of it can still be seen past the walls drawn so far.
+4. When the whole screen is covered, stop. All the rest is hidden.
+```
+
+Every pixel of a solid wall is written at most once, and no memory goes to a depth buffer.
 
 ---
 
 ## Why engines moved from BSPs to BVHs
 
-Quake (1996) extended BSPs to full 3D, adding a baked **Potentially Visible Set (PVS)** per leaf and separate expanded BSP hulls for player/monster collision. Source and early Unreal kept BSP brushes for world geometry.
+Quake (1996) took BSP trees to full 3D. Each leaf got a potentially visible set (PVS), a list made in advance of the leaves that can be seen from it. Players and monsters collided with extra trees in which every wall was thicker by the size of the body. The Source engine and early versions of Unreal kept BSP brushes, simple convex blocks, for the walls of a level.
 
-Then two hardware shifts changed the math:
+Then the hardware and the levels changed:
 
-| Factor | 1993–1999 (DOOM / Quake) | Modern GPU (2005–present) |
+| Factor | 1993–1999 (DOOM, Quake) | GPUs since about 2005 |
 | --- | --- | --- |
-| Depth test | None (CPU pixel writes) | Hardware Z-buffer + Hi-Z early reject |
-| World geometry | 500–5,000 planar walls/brushes | Millions of sculpted triangles (meshes) |
-| Dynamic world | Doors/lifts special-cased outside BSP | Moving meshes, destruction, streaming |
-| Acceleration structure | Static BSP tree (minutes to compile) | BVH (built in about 0.3 ms for 12,486 objects on a GTX 690) |
+| Depth test | None for walls. Quake tested only its models and particles | Depth buffer in hardware, with early rejection (Hi-Z) |
+| World geometry | 500–5,000 flat walls or brushes | Millions of sculpted triangles |
+| Moving parts | Doors and lifts as special cases | Moving meshes, destruction, streaming |
+| Search structure | BSP tree, minutes to compile | BVH, built in about 0.3 ms for 12,486 objects on a GTX 690 |
 
-Splitting a 50,000-triangle sculpted rock mesh by arbitrary planes explodes triangle counts and destroys vertex cache coherence. Modern engines use **BVHs** for ray/collision queries and **depth pre-pass + Hi-Z occlusion culling** to eliminate shading overdraw.
+Cutting a sculpted rock of 50,000 triangles along arbitrary planes multiplies its triangles, and it ruins the order in which the GPU reuses their corners. Engines now use a ==bounding volume hierarchy== (BVH), a tree of boxes around objects, to find what a ray or a body hits. To avoid shading hidden pixels, they draw the depth first and skip what lies behind it (a depth pre-pass and Hi-Z occlusion culling).
 
 ---
 
-## Where BSP trees are still the right tool
+## Where BSP trees are still used
 
-- **CSG level blockout tools** (TrenchBroom, Hammer, Unreal Geometry Brushes) where boolean union/subtraction of convex solids is native to plane-partitioned space.
-- **Software renderers and constrained retro hardware** with no hardware Z-buffer.
-- **Exact point-in-convex-region queries** (which acoustic zone or static room is this point inside?)—a single `O(log N)` dot-product descent with no floating-point overlap ambiguity.
+- Level editors that build rooms from simple blocks, such as TrenchBroom, Hammer and Unreal's Geometry Brushes. Adding and subtracting convex solids (CSG) fits a space that is divided by planes.
+- Software renderers and old hardware without a depth buffer.
+- Questions such as which room or sound zone a point is in. One walk down the tree answers that with `O(log N)` dot products, and the rooms never overlap.
 
 ## Common failure modes
 
-- **Optimizing only for tree balance:** Picking median splitters ignores polygon splits and can triple the segment count on indoor maps.
-- **Putting moving objects into the BSP:** Rebuilding a BSP at runtime stalls the frame; keep dynamic entities in a separate grid or BVH.
-- **Inconsistent epsilon classification:** Sliver polygons fall on both sides or neither, producing 1-pixel "hall of mirrors" cracks.
-- **Assuming a BSP eliminates GPU overdraw:** Without a depth pre-pass or frustum/Hi-Z culling, modern GPUs still shade occluded fragments if front-to-back order isn't paired with early-Z.
+- Choosing splitters only for a balanced tree. That ignores how many walls are cut, and can triple the number of segments on an indoor map.
+- Putting moving objects into the tree. Building a BSP again while the game runs stalls the frame. Keep moving things in a separate grid or BVH.
+- Using different tolerances in `classify` and `split`. Thin slivers then fall on both sides or on neither. They leave cracks one pixel wide that show old frames, the "hall of mirrors" effect.
+- Expecting a BSP to stop overdraw on a GPU. The order alone does not help. The GPU also has to reject hidden pixels before it shades them (early-Z), and you still have to cull what is hidden or out of view.

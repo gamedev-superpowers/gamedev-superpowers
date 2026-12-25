@@ -1,29 +1,29 @@
-## Why a running total is the GPU's most useful trick
+## How many living particles come before this one
 
-You have 1,000,000 particles and a compute shader that decides which ones are alive. Now you want the living ones packed into a tight buffer so one indirect draw can render them. Each living particle needs to know *where* to write: its slot is the number of living particles before it. That number, for every element at once, is a ==prefix sum== (or ==scan==).
+You have 1,000,000 particles and a compute shader that decides which ones are alive. The living ones should stand side by side in a buffer, so that one indirect draw can render them. Each living particle needs to know where to write: its slot is the number of living particles before it. That number, for every element at once, is a ==prefix sum==, or ==scan==.
 
-```
+```text
 alive:   1 0 1 1 0 0 1 1
 slot:    0 1 1 2 3 3 3 4     exclusive scan: sum of everything before me
 total:   5
 ```
 
-On a CPU this is a five-line loop. On a GPU with tens of thousands of threads it looks impossible, because every output depends on every input before it. Yet scan is the building block under stream compaction, radix sort, GPU particle emitters, light lists, GPU culling, histogram equalization and sparse voxel builds. Once you can scan, a huge class of "every thread needs a unique output slot" problems becomes a few short dispatches.
+On a CPU this is a five-line loop. On a GPU with tens of thousands of threads it looks impossible, because every output depends on every input before it. It can be done, and stream compaction, radix sort, GPU particle emitters, light lists, GPU culling, histogram equalization and sparse voxel builds all rest on it. In each of them, every thread needs an output slot of its own, and a scan finds all the slots in a few short dispatches.
 
 ---
 
 ## Three ways to add up a row
 
-**Sequential.** `n − 1` additions, `n − 1` steps. Perfect work, no parallelism.
+The plain loop needs `n − 1` additions in `n − 1` steps. It wastes no addition, and nothing runs in parallel.
 
-**Hillis–Steele (naive parallel).** In step `d`, every element adds the element `2^d` places to its left. After `log2(n)` steps each element holds its inclusive prefix. It is short (20 steps for a million elements) but wasteful: every step touches almost every element, so the total is about `n × log2(n)` additions, 20 million instead of 1 million.
+Hillis and Steele's version is the simplest parallel one. In step `d`, every element adds the element `2^d` places to its left. After `log2(n)` steps, each element holds the sum of everything up to and including itself. That is only 20 steps for a million elements. But every step touches almost every element, so the total is about `n × log2(n)` additions, 20 million instead of 1 million.
 
-**Blelloch (work-efficient).** Two sweeps over an implicit binary tree (Blelloch 1990):
+Blelloch's version (1990) is work-efficient, which means that it needs about as few additions as the loop. It treats the row as the bottom of a tree and goes through that tree twice:
 
-1. **Up-sweep (reduce).** Add pairs, then pairs of pairs, building partial sums in place. The last element ends up holding the total.
-2. **Down-sweep.** Clear the last element to 0, then walk back down the tree: each node passes its value to its left child and passes `value + old left child` to its right child.
+1. Up-sweep (reduce). Add pairs, then pairs of pairs, and store the partial sums in place. The last element ends up holding the total.
+2. Down-sweep. Set the last element to 0, then walk back down the tree. Each node passes its value to its left child, and passes `value + old left child` to its right child.
 
-That is `2 × log2(n)` steps and about `2n` additions: as little work as the CPU loop, times two, with all the parallelism of the tree.
+That is `2 × log2(n)` steps and about `2n` additions: twice the work of the loop, and all nodes on one level of the tree run in parallel.
 
 | n = 1,048,576 | Steps (depth) | Additions (work) |
 | --- | --- | --- |
@@ -31,11 +31,11 @@ That is `2 × log2(n)` steps and about `2n` additions: as little work as the CPU
 | Hillis–Steele | 20 | ≈ 19.9 million |
 | Blelloch | 40 | ≈ 2.1 million |
 
-On a GPU, work is what you pay for in bandwidth and power; depth is what you pay for in barriers. Inside one workgroup of 256 threads, Hillis–Steele's extra work is cheap and its simplicity often wins. Across a million elements, only work-efficient algorithms scale.
+On a GPU, additions cost bandwidth and power, and steps cost barriers. Inside one workgroup of 256 threads, the extra additions of Hillis and Steele are cheap, and the simpler code often wins. For a million elements, only a work-efficient version keeps up.
 
 ---
 
-## Runnable reference: Blelloch on the CPU
+## Blelloch's scan on the CPU
 
 Write the algorithm on the CPU first and test it against the plain loop. The GPU version is the same index math with a barrier between steps.
 
@@ -70,12 +70,20 @@ for (let trial = 0; trial < 200; trial++) {
 }
 console.log('blelloch scan matches the loop');
 ```
+```plain
+Turns a list of numbers into running totals: each place gets the sum of everything before it. It is written so that many workers could share the job.
+
+1. On the way up, add the numbers in pairs, then the pairs in pairs, until the last place holds the sum of all.
+2. Put this total aside, and write 0 in its place.
+3. On the way down, go from the largest groups to the smallest. In each group, two places swap and add. This spreads the right totals over the whole list.
+4. For comparison, there is the simple way: one number after another. The two agree on 200 random lists.
+```
 
 ---
 
-## On the GPU: one workgroup scans 512 elements
+## One workgroup scans 512 elements
 
-Each thread loads two elements into ==shared memory==, the tree runs there, and a barrier separates every level. This WGSL kernel scans 512 numbers per workgroup and writes each block's total to a second buffer:
+Each thread loads two elements into shared memory, the small fast memory of its workgroup. The tree runs there, and a barrier separates every level. This WGSL kernel scans 512 numbers per workgroup and writes each block's total to a second buffer:
 
 ```wgsl
 const N: u32 = 512u;                       // elements per workgroup, 2 per thread
@@ -121,8 +129,16 @@ fn scan_block(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) w
   if (base + 2u * li + 1u < len) { dst[base + 2u * li + 1u] = t[2u * li + 1u]; }
 }
 ```
+```plain
+The same on the graphics card. A team of 256 workers handles a block of 512 numbers.
 
-The index pattern is the GPU Gems 3 one (Harris, Sengupta and Owens 2007). On NVIDIA and AMD hardware, the strided accesses in the deep levels hit the same ==shared-memory bank== and serialize; the chapter's fix leaves one empty slot after every 16 elements, one per bank of its 2007 hardware, so neighboring threads land in different banks. With today's 32 banks that is `index + (index >> 5)`.
+1. Each worker loads two numbers. Past the end of the list it takes a 0 and stays, because everybody has to come to each meeting point.
+2. Go up, as before. In each round, half as many workers have something to do.
+3. Keep the total of the block, because the blocks after it need to know what came before them. Then set the last place to 0.
+4. Go down, as before, and write the results.
+```
+
+The index pattern is the GPU Gems 3 one (Harris, Sengupta and Owens 2007). On NVIDIA and AMD hardware, shared memory is divided into banks, and each bank serves one access at a time. In the deep levels of the tree, the elements in use lie a power of two apart. Many of them are then in the same bank, and the threads have to wait for each other. The chapter's fix leaves one empty slot after every 16 elements, because its 2007 hardware had 16 banks, so neighboring threads land in different ones. With today's 32 banks that is `index + (index >> 5)`.
 
 ---
 
@@ -130,37 +146,40 @@ The index pattern is the GPU Gems 3 one (Harris, Sengupta and Owens 2007). On NV
 
 A workgroup can scan its own block, but blocks cannot wait for each other inside one dispatch. The classic answer is three dispatches:
 
-1. **Scan blocks.** The kernel above: each block is scanned locally and writes its total to `sums`.
-2. **Scan the block totals.** 1,048,576 elements is 2,048 blocks of 512; one more workgroup (or a recursive call) scans those 2,048 totals.
-3. **Add.** Every element adds its block's scanned total.
+1. Scan the blocks. The kernel above scans each block on its own and writes its total to `sums`.
+2. Scan the block totals. 1,048,576 elements are 2,048 blocks of 512; one more workgroup (or a recursive call) scans those 2,048 totals.
+3. Add. Every element adds its block's scanned total.
 
-Memory traffic is what limits it: the data is read twice and written twice, about `4n` element moves, while a straight copy is `2n`. Merrill and Garland's ==decoupled look-back== (2016) gets to one pass: each block publishes its local total as soon as it has it, then looks back at its predecessors' published values, adding until it finds one that already carries an inclusive prefix. Their CUB implementation reaches about the speed of a memcpy of the same data.
+Memory traffic is what limits it: the data is read twice and written twice, about `4n` element moves, while a straight copy is `2n`. Merrill and Garland's ==decoupled look-back== (2016) gets to one pass. Each block publishes its own total as soon as it has it. Then it looks back at the values that the blocks before it have published and adds them, until it finds one that already includes everything before it. Their CUB implementation reaches about the speed of a memcpy of the same data.
 
-The catch is portability. Look-back has a block spin-waiting on a value another block will write, which assumes that block will eventually run. CUDA on NVIDIA guarantees that; Vulkan, Metal and WebGPU do not promise ==forward progress== between workgroups, and Raph Levien (2021) walks through why the look-back is not guaranteed to finish on every GPU and API, and what it takes to make it portable. For portable code, the three-dispatch version is the safe default; use single-pass scan where the platform guarantees progress and you have measured the win.
+The catch is portability. In a look-back, a block waits in a loop for a value that another block will write, so that other block has to run at some point. CUDA on NVIDIA guarantees this. Vulkan, Metal and WebGPU do not promise it (the term to search for is forward progress). Raph Levien (2021) walks through why the look-back is not guaranteed to finish on every GPU and API, and what it takes to make it portable. For portable code, the version with three dispatches is the safe default. Use the single pass where the platform guarantees progress and you have measured the win.
 
 ---
 
-## Using it: stream compaction in two lines
+## Packing the living particles
 
-With an exclusive scan of the "alive" flags, compaction is trivially parallel:
+Packing them is called stream compaction. With an exclusive scan of the "alive" flags it takes two lines:
 
 ```wgsl
 // after scanning alive[] into slot[]
 if (alive[i] == 1u) { packed[slot[i]] = particles[i]; }
 // the draw count is slot[n-1] + alive[n-1], written straight into the indirect args buffer
 ```
+```plain
+Closes the gaps in a list of particles. Each living particle knows how many living ones come before it, and this number is its new place. All of them can move at the same time, because no two get the same place.
+```
 
-No atomics, a stable order (survivors keep their relative order, which matters for transparent sorting and determinism), and a count that never leaves the GPU. Radix sort is the same move applied per digit: scan the digit histograms, and every key knows its output slot.
+This needs no atomics, and the count never leaves the GPU. The order is stable: survivors keep their places relative to each other, which matters for transparent sorting and determinism. Radix sort does the same for each digit: scan the digit histograms, and every key knows its output slot.
 
 ---
 
 ## Failure modes
 
-- **Inclusive versus exclusive off by one.** Compaction needs the exclusive scan. Using the inclusive one writes every survivor one slot to the right, leaves the first slot empty and runs one past the end.
-- **Early return before a barrier.** A thread that skips `workgroupBarrier()` because it is past the end of the array makes the whole group undefined; on some drivers it hangs. Pad with zeros instead, as above.
-- **Overflow.** 32-bit counts overflow after 4.29 billion. Summing byte sizes rather than counts reaches that quickly; use 64-bit or scan in a smaller unit.
-- **Reading results on the CPU.** Mapping `total` back to JavaScript or C++ the same frame stalls the pipeline. Write it into an indirect argument buffer instead.
-- **Workgroup size versus shared memory.** 512 u32 values are 2 KB, fine everywhere. 1,024 `vec4` values or 4,096 `u32` values already fill the 16 KB that WebGPU guarantees, and large blocks lower occupancy.
+- Mixing up inclusive and exclusive. An exclusive scan adds everything before an element, and an inclusive one adds the element itself as well. Compaction needs the exclusive scan. With the inclusive one, every survivor lands one slot too far to the right, the first slot stays empty, and the last write goes past the end.
+- Returning before a barrier. A thread that skips `workgroupBarrier()` because it is past the end of the array makes the whole group undefined; on some drivers it hangs. Pad with zeros instead, as above.
+- Overflow. 32-bit counts overflow after 4.29 billion. Sums of byte sizes reach that sooner than counts do. Use 64 bits, or count in a larger unit than bytes.
+- Reading results on the CPU. Mapping `total` back to JavaScript or C++ in the same frame stalls the pipeline. Write it into an indirect argument buffer instead.
+- Too much shared memory. 512 `u32` values are 2 KB, fine everywhere. 1,024 `vec4` values or 4,096 `u32` values already fill the 16 KB that WebGPU guarantees. Large blocks also mean that fewer workgroups fit on a core at the same time.
 
 ---
 

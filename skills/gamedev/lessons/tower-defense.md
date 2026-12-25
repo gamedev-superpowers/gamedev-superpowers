@@ -86,8 +86,8 @@ A board on a table in front of the player suits the genre: towers placed by hand
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [How I Got My Mom to Play Through Plants vs. Zombies](https://www.youtube.com/watch?v=fbzhHSexzpY) (George Fan (PopCap), 2012, Minutes 17 to 26). How a price change taught new players to build their economy first.
 - [Optimizing Tower Defense for FOCUS and THINKING - Defender's Quest](https://www.gamedeveloper.com/design/optimizing-tower-defense-for-focus-and-thinking---defender-s-quest) (Lars Doucet (Level Up Labs), 2014). A maker's rules for the genre, with reasons: information, time control, range, single counters and mazing.
+- [How I Got My Mom to Play Through Plants vs. Zombies](https://www.youtube.com/watch?v=fbzhHSexzpY) (George Fan (PopCap), 2012, Minutes 17 to 26). How a price change taught new players to build their economy first.
 - [Making a Hit Tower Defense Game: A Top App Dev Interview](https://www.kodeco.com/30636/top-developer-interviews-ironhide-game-studio) (Kodeco, interview with Alvaro Azofra (Ironhide), 2013). Why Kingdom Rush set out to keep the player busy during a fight.
 - [Kingdom Rush - the wonderful Campaign level design](https://www.gamedeveloper.com/design/kingdom-rush---the-wonderful-campaign-level-design) (Game Developer community blog). A level by level reading, with how calling a wave early pays.
 - [A Course About Game Balance](https://www.youtube.com/watch?v=tR-9oXiytsk) (Ian Schreiber, 2016, Minute 13). Desktop Tower Defense as an exercise in values that depend on the board and the next wave.

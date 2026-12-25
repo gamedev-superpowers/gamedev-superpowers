@@ -13,61 +13,114 @@ concurrency:
   group: site-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
 jobs:
+  # Pull requests can only be merged when the job with this name passes, so it runs for all of them.
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: python tools/build.py && python tools/build_skills.py
-      - name: Check that the committed skills match the data
-        run: git diff --exit-code -- skills
-      - run: npm ci
+          fetch-depth: 2
+          # The clips in footage/ are most of the repository, and only a publish needs them.
+          sparse-checkout: ${{ github.event_name == 'pull_request' && fromJSON('"/*\n!/web/public/footage/"') || '' }}
+          sparse-checkout-cone-mode: false
+
+      - name: Find out if the site changed
+        id: changed
+        run: |
+          echo "month=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- web data design/logo tools/build.py tools/translations.py .github; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - parallel:
+          - name: Compile the data and package the plugin
+            run: |
+              python tools/build.py
+              python tools/build_skills.py
+              git diff --exit-code -- skills || { echo "::error::skills/ does not match data/. Run python tools/build_skills.py and commit the result."; exit 1; }
+              python tools/package_plugin.py plugin-dist
+          - name: Restore the npm packages
+            id: packages
+            if: steps.changed.outputs.site
+            uses: actions/cache@v6
+            with:
+              path: web/node_modules
+              key: packages-${{ hashFiles('web/package-lock.json') }}
+          # A new month starts empty, so pictures no page uses any more do not pile up.
+          - name: Restore the pictures of earlier builds
+            id: pictures
+            if: steps.changed.outputs.site
+            uses: actions/cache/restore@v6
+            with:
+              path: web/.astro/cache
+              key: pictures-${{ steps.changed.outputs.month }}
+              restore-keys: pictures-${{ steps.changed.outputs.month }}-
+
+      - name: Install the npm packages
+        if: steps.changed.outputs.site && steps.packages.outputs.cache-hit != 'true'
+        run: npm ci
         working-directory: web
-      - run: npm run check
+      # The check and the build both start with this. Done once before them, they do not write the same files at the same time.
+      - name: Write the types
+        if: steps.changed.outputs.site
+        run: npx astro sync
         working-directory: web
-      - run: npm run build
-        working-directory: web
+
+      - parallel:
+          - name: Check the types
+            if: steps.changed.outputs.site
+            run: npm run check:types -- --noSync
+            working-directory: web
+          - name: Check the styles
+            if: steps.changed.outputs.site
+            run: npm run check:styles
+            working-directory: web
+          - name: Build the site
+            id: site
+            if: steps.changed.outputs.site
+            run: |
+              npm run build
+              echo "pictures=$(ls -R .astro/cache | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+            working-directory: web
+          - name: Download Wrangler
+            if: env.PUBLISH == 'true'
+            run: npx --yes wrangler@4 --version
+
       - name: Compare the pages with the ones that are live now
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: env.PUBLISH == 'true'
         continue-on-error: true
         run: python tools/indexnow.py compare web/dist changed.json
-      - name: Publish to Cloudflare Pages
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: d49500fca5185a192304e61cd2eb2a79
-        run: npx --yes wrangler@4 pages deploy web/dist --project-name gamedevsuperpowers --branch main
+
+      - parallel:
+          - name: Publish to Cloudflare Pages
+            if: env.PUBLISH == 'true'
+            env:
+              CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+              CLOUDFLARE_ACCOUNT_ID: d49500fca5185a192304e61cd2eb2a79
+            run: npx --yes wrangler@4 pages deploy web/dist --project-name gamedevsuperpowers --branch main
+          - name: Copy the plugin to its own repository
+            if: env.PUBLISH == 'true'
+            uses: peaceiris/actions-gh-pages@v4
+            with:
+              deploy_key: ${{ secrets.PLUGIN_DEPLOY_KEY }}
+              external_repository: gamedev-superpowers/gamedev-superpowers-plugin
+              publish_branch: main
+              publish_dir: plugin-dist
+              disable_nojekyll: true
+              full_commit_message: Build ${{ github.sha }}
+          - name: Keep the pictures for the next builds
+            if: env.PUBLISH == 'true' && !endsWith(steps.pictures.outputs.cache-matched-key, steps.site.outputs.pictures)
+            uses: actions/cache/save@v6
+            with:
+              path: web/.astro/cache
+              key: pictures-${{ steps.changed.outputs.month }}-${{ steps.site.outputs.pictures }}
+
       - name: Tell IndexNow which pages changed
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: env.PUBLISH == 'true'
         continue-on-error: true
         run: python tools/indexnow.py send web/dist changed.json
-
-  # A job of its own: the publish action cannot run twice in one job, because its SSH agent stays open.
-  plugin:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-      - name: Package the plugin
-        run: python tools/package_plugin.py plugin-dist
-      - name: Copy the plugin to its own repository
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          deploy_key: ${{ secrets.PLUGIN_DEPLOY_KEY }}
-          external_repository: gamedev-superpowers/gamedev-superpowers-plugin
-          publish_branch: main
-          publish_dir: plugin-dist
-          disable_nojekyll: true
-          full_commit_message: Build ${{ github.sha }}

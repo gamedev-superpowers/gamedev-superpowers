@@ -8,8 +8,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import { join, relative, resolve } from 'node:path';
 import os from 'node:os';
 
+const LAB = process.env.GDSP_LAB || 'F:/engine-lab';
 export const ENGINES = {
-  godot: process.env.GDSP_GODOT || 'C:/Users/Public/engine-lab/godot/Godot_v4.8-stable_win64_console.exe',
+  godot: process.env.GDSP_GODOT || `${LAB}/godot/Godot_v4.8-stable_win64_console.exe`,
   unity: process.env.GDSP_UNITY || 'C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe',
   unreal: process.env.GDSP_UNREAL || 'C:/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe',
 };

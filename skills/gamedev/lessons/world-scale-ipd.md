@@ -35,7 +35,7 @@ Author the world at 1 unit = 1 meter, never scale the XR rig or camera to make t
 
 ## Traps
 
-Scaling the camera rig to fix 'the player is too short'. Importing art in centimetres or inches into a meters engine. Adding a fixed eye height on top of a floor-level origin, so seated or tall players see the world from the wrong height. Hard-coding 64 mm between the cameras.
+Scaling the camera rig to fix 'the player is too short'. Importing art in centimeters or inches into a meters engine. Adding a fixed eye height on top of a floor-level origin, so seated or tall players see the world from the wrong height. Hard-coding 64 mm between the cameras.
 
 ## In VR
 

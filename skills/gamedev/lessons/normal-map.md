@@ -2,7 +2,7 @@
 
 Also called: normal mapping, bump mapping, tangent space, DirectX vs OpenGL normal, green channel flip, Flip Green Channel, bump map, fake surface detail, tangent space normal, normal map compression, lighting detail on flat surfaces.
 
-Painted light that makes a flat wall look rough. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/normal-map/
+A picture of directions that makes a flat wall look carved. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/normal-map/
 
 ## Symptoms
 

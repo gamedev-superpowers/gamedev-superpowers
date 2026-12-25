@@ -65,9 +65,9 @@ Large cards near the face look flat and are uncomfortable. Keep sparks small, us
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [The Art of Screenshake](https://www.youtube.com/watch?v=AJdEqssNZ-U) (Jan Willem Nijman (Vlambeer), 2013, Minutes 10 to 12). Muzzle flashes, impact effects and hit reactions added one at a time to a plain shooter.
 - [The Elementary Particles](https://www.youtube.com/watch?v=o7wFPkGmWdI) (Mickaelle Ruckert (Arkane Studios), 2018, Minutes 12 to 14 and 22 to 25). Spark textures that point somewhere, and why the camera changes which shapes you can see.
 - [Making Fluid and Powerful Animations For 'Skullgirls'](https://www.youtube.com/watch?v=Mw0h9WmBlsw) (Mariel Cartwright (Lab Zero Games), 2014, Minutes 2 to 7 and 14 to 15). Wind-up, smear, hit pose: how an attack reads in very few frames.
+- [The Art of Screenshake](https://www.youtube.com/watch?v=AJdEqssNZ-U) (Jan Willem Nijman (Vlambeer), 2013, Minutes 10 to 12). Muzzle flashes, impact effects and hit reactions added one at a time to a plain shooter.
 - [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/watch?v=3Omb5exWpd4) (Ian Cofino (Afterburner Studios), 2022, Minute 36). The same attack shown with and without its hit flash and other impact feedback.
 - [Quake III Arena source: cg_weapons.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_weapons.c) (id Software, 2005, CG_MissileHitWall). A shipped table of what each weapon leaves behind: explosion, mark, size and sound.
 - [Renderer module reference (Particle System)](https://docs.unity3d.com/6000.0/Documentation/Manual/PartSysRendererModule.html) (Unity Technologies, 2026, Stretched Billboard). The settings that stretch a particle along its velocity.

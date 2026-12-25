@@ -73,7 +73,7 @@
       const pct = (i) => { const log = S.log[i]; return log.length ? Math.round((log.filter((r) => r === 'dodged').length / log.length) * 100) : 0; };
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'a quick attack with no warning', good: false, verdict: `${pct(0)}% dodged`, caption: 'the red line is the hit, and every dot is a player reacting too late' },
+        { label: 'a quick attack with no warning', good: false, verdict: `${pct(0)}% dodged`, caption: 'the pink line is the hit, and every dot is a player reacting too late' },
         { label: P.flash ? 'a slow wind-up with a flash' : 'a slow wind-up', good: true, verdict: `${pct(1)}% dodged`, verdictGood: pct(1) >= 70, caption: 'players see it coming, so the fight is about timing and not about luck' },
       ], (ctx, w, h, i) => {
         const a = S.att[i], lane = this.lane(i, P), ground = h - 38, scene = 350, bx = 110, t = a ? S.t - a.t0 : -1;
@@ -294,7 +294,7 @@
       U.clear(ctx, H);
       U.lanes(ctx, H, [
         { label: 'the risk pays a little more', good: false, verdict: `${a.risky}% take the risk`, caption: 'losing hurts more than that, so almost everyone plays safe (blue)' },
-        { label: `the risk pays ${P.mult}×${P.bank ? ' and the checkpoint holds' : ''}`, good: true, verdict: `${b.risky}% take the risk`, verdictGood: fair, caption: 'now it is a real choice: green runs won, red runs fell' },
+        { label: `the risk pays ${P.mult}×${P.bank ? ' and the checkpoint holds' : ''}`, good: true, verdict: `${b.risky}% take the risk`, verdictGood: fair, caption: 'now it is a real choice: green runs won, pink runs fell' },
       ], (ctx, w, h, i) => {
         const run = S.run[i], set = this.setup(i, P), scene = 440, ground = h - 42, start = 168, safe = 66, risky = 384;
         U.world(ctx, 0, 0, scene, h, { theme: 'cavern', line: ground, ground: true, seed: 4 });

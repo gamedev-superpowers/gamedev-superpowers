@@ -14,7 +14,7 @@ Smooth curves through points, walked at constant speed. Background for people (e
 
 ## Use it when
 
-Use splines for anything that follows a smooth path: roads, rails, rivers, cables and pipes, camera dollies, patrol routes, fences and props placed along a line, and designer-editable paths in general. Do not use them for a physics trajectory (integrate it), for a route a pathfinder gives you (smooth the polyline afterwards if you must), or for a path that must stay inside a corridor: Catmull-Rom can overshoot, so use Bezier with explicit, clamped handles there. Lane edges are not splines of the centre line either: an offset of a Bezier is not a Bezier, and an inner offset self-intersects when the curve's radius is smaller than the offset, so sample and polyline the edges.
+Use splines for anything that follows a smooth path: roads, rails, rivers, cables and pipes, camera dollies, patrol routes, fences and props placed along a line, and designer-editable paths in general. Do not use them for a physics trajectory (integrate it), for a route a pathfinder gives you (smooth the polyline afterwards if you must), or for a path that must stay inside a corridor: Catmull-Rom can overshoot, so use Bezier with explicit, clamped handles there. Lane edges are not splines of the center line either: an offset of a Bezier is not a Bezier, and an inner offset self-intersects when the curve's radius is smaller than the offset, so sample and polyline the edges.
 
 ## Not when
 

@@ -1,19 +1,21 @@
-## Why treating PBR textures like raw colors turns plastic into glowing chalk
+## When a map is read as the wrong kind of data
 
-Most broken PBR shaders have perfect Cook-Torrance math — and completely wrong texture pipelines.
+Many PBR shaders have correct math and still look wrong, because their textures are loaded the wrong way.
 
-Take a single forgotten flag: uploading a **Roughness** texture as `sRGB` instead of `Linear` (`UNORM`). Suppose an artist paints a matte painted wall with roughness `0.50` (`128/255`). When the GPU hardware samples an `sRGB` texture, it automatically applies `x^2.2`:
+One wrong flag is enough. Colors are stored on a curve called ==sRGB==, and the GPU undoes that curve when it reads a texture marked `sRGB`. A roughness map holds plain numbers, so it has to be marked `Linear` (`UNORM`). If it is marked `sRGB` by mistake, the GPU applies about `x^2.2` to every value. Take a matte wall with a roughness of `0.50` (`128/255`):
 
-- Sampled roughness becomes `0.50^2.2 ≈ 0.217` instead of `0.50`!
-- Because the GGX microfacet distribution squares roughness (`α = roughness²`), `α` collapses from `0.25` to **`0.047`** — a **`5.3×` narrower, `28×` brighter specular spike**! Every matte brick and fabric in the game suddenly looks like wet shrink-wrapped plastic.
+- The shader gets `0.50^2.2 ≈ 0.218` and not `0.50`.
+- The highlight formula (GGX) squares the roughness (`α = roughness²`), so `α` drops from `0.25` to `0.047`. The highlight gets `5.3×` narrower and `28×` brighter. Every matte brick and fabric in the game looks like wet plastic.
 
-The exact inverse ruins lighting when you forget `sRGB` on **Albedo/BaseColor** (or skip tone mapping at the end): dark charcoal (`sRGB 50/255 ≈ 0.03` linear reflectance) is read as `0.20` linear reflectance — reflecting **6× too much light** and washing out every shadow in the scene. And storing uncompressed `2048 × 2048` `RGBA8` maps individually wastes **`80 MB` of VRAM per material** (5 maps × 16 MB) when GPU compression and channel packing shrink it to **`10 MB`**.
+The opposite mistake is to forget `sRGB` on the base color. Dark charcoal (`sRGB 50/255`, about `0.03` in linear light) is then read as `0.20`. It reflects 6× too much light, and the shadows of the scene look washed out.
+
+Memory goes wrong just as easily. Five `RGBA8` maps of `2048 × 2048` without compression take `80 MB` for one material (5 maps × 16 MB). With GPU compression, and with several maps in the channels of one texture (==channel packing==), the same material takes `10 MB`.
 
 ---
 
-## The physical & pipeline mental model: color spaces, packing, and microfacets
+## What each map means to the shader
 
-Every PBR map feeds one physical term in the energy-conserving **Cook-Torrance BRDF** (`f = k_d · albedo / π + (D · F · G) / (4 · N·V · N·L)`):
+Each map feeds one part of the formula for the reflected light, the Cook-Torrance BRDF: `f = k_d · albedo / π + (D · F · G) / (4 · N·V · N·L)`. The first half is light that scatters inside the material, and the second half is the highlight:
 
 ```text
   Disk Texture           GPU Format    Color Space     Shader Role
@@ -27,26 +29,28 @@ Every PBR map feeds one physical term in the energy-conserving **Cook-Torrance B
   [Linear HDR Lighting] ──► (Energy-Conserving BRDF) ──► [ACES / AgX Tone Map] ──► sRGB Display
 ```
 
-| Map | Color Space | Physical Value Range | Best GPU Format | Common Artist / Pipeline Mistake |
-| --- | --- | --- | --- | --- |
-| **BaseColor** | **sRGB** | Dielectrics `0.02–0.87` linear (`sRGB 40–240`); Metals `0.50–0.98` | `BC7_SRGB` (1 B/px) | Painting `0.0` black or `1.0` snow; baking shadows into albedo |
-| **Metallic** | **Linear** | Binary (`0.0` dielectric or `1.0` raw metal); avoid `0.2–0.8` | Packed in ORM `B` | Mid-grey metallic makes plastic look like muddy dark chrome |
-| **Roughness** | **Linear** | `0.045–1.0` (never exact `0.0`!) | Packed in ORM `G` | Marking as sRGB; `roughness = 0.0` causes `0/0` GGX NaNs |
-| **Normal** | **Linear** | Tangent XY `[-1, 1]`, `Z > 0` | `BC5_UNORM` (1 B/px) | Mixing DirectX (`-Y` green) and OpenGL (`+Y` green) conventions |
-| **AO** | **Linear** | `[0.0, 1.0]` cavity occlusion | Packed in ORM `R` | Multiplying direct sun light by AO (AO applies ONLY to ambient/IBL!) |
+In the packed map, ORM stands for occlusion, roughness and metallic. AO is ==ambient occlusion==, how much of the light from all around is kept out of a gap.
 
-Notice how **Metallic** works physically: pure dielectrics (wood, stone, skin, paint) reflect roughly **`4%` (`F0 = 0.04`)** of incoming light specularly with zero color tint, and scatter the rest diffusely (`BaseColor`). Conductors (gold, copper, steel) absorb all refracted light (**diffuse = `0.0`**) and tint their specular reflection (`F0 = BaseColor`). One line expresses both: `F0 = mix(vec3(0.04), baseColor, metallic)` and `kD = (1.0 - F) * (1.0 - metallic)`.
+| Map | Read as | Values | GPU format | Common mistake |
+| --- | --- | --- | --- | --- |
+| Base color | sRGB | Non-metals `0.02–0.87` linear (`sRGB 40–240`), metals `0.50–0.98` | `BC7_SRGB` (1 B/px) | Black at `0.0` or snow at `1.0`, shadows painted into the color |
+| Metallic | Linear | `0.0` for non-metal, `1.0` for bare metal, avoid `0.2–0.8` | `B` of the ORM map | Middle grays, which make plastic look like dirty chrome |
+| Roughness | Linear | `0.045–1.0`, never exactly `0.0` | `G` of the ORM map | Marked as sRGB, or `0.0`, which gives `0/0` and `NaN` |
+| Normal | Linear | X and Y in `[-1, 1]`, `Z > 0` | `BC5_UNORM` (1 B/px) | Mixing DirectX maps (`-Y` in green) with OpenGL maps (`+Y` in green) |
+| AO | Linear | `[0.0, 1.0]` | `R` of the ORM map | Darkening direct sunlight with it. AO belongs to ambient light only |
+
+Metal and non-metal treat light differently. Wood, stone, skin and paint reflect about `4%` of it at the surface without tinting it (`F0 = 0.04`), and scatter the rest in the base color. Gold, copper and steel scatter nothing (their diffuse part is `0.0`) and tint the reflection itself (`F0 = BaseColor`). Two formulas cover both cases: `F0 = mix(vec3(0.04), baseColor, metallic)` and `kD = (1.0 - F) * (1.0 - metallic)`.
 
 ---
 
-## Complete GLSL Metallic-Roughness PBR + BC5 Normal + Specular AA
+## A complete shader in GLSL
 
-This Vulkan/OpenGL GLSL 4.50 fragment shader reads packed ORM + 2-channel BC5 normal maps, applies **Kaplanyan/Hill normal-variance roughness filtering** (preventing shimmering highlights on distant edges), and uses the **height-correlated Smith GGX Visibility** form (which algebraically cancels `4 · N·V · N·L` to avoid divide-by-zero instability).
+This fragment shader reads a packed ORM map and a normal map with 2 channels (BC5). It adds two things to the basic formula. Where the normal changes a lot within one pixel, it raises the roughness, so that distant edges do not sparkle (filtering by Kaplanyan and Hill). And it uses the height-correlated Smith GGX term for visibility, which says how much light the tiny bumps of the surface block. There `4 · N·V · N·L` cancels out, so nothing is divided by zero.
 
 ```glsl
 #version 450
 
-layout(binding = 0) uniform sampler2D texBaseColor; // VK_FORMAT_BC7_SRGB_BLOCK (hardware linearizes!)
+layout(binding = 0) uniform sampler2D texBaseColor; // VK_FORMAT_BC7_SRGB_BLOCK (the GPU converts it to linear)
 layout(binding = 1) uniform sampler2D texORM;       // VK_FORMAT_BC7_UNORM_BLOCK (R=AO, G=Rough, B=Metal)
 layout(binding = 2) uniform sampler2D texNormalXY;  // VK_FORMAT_BC5_UNORM_BLOCK (2-channel XY only)
 
@@ -55,7 +59,7 @@ const float PI = 3.14159265359;
 // Reconstruct unit tangent-space normal from 2-channel BC5 map and transform by MikkTSpace TBN.
 vec3 decodeWorldNormal(vec2 uv, vec3 geomN, vec4 geomT) {
     vec2 xy = texture(texNormalXY, uv).rg * 2.0 - 1.0;
-    // Flip xy.y here ONLY if your normal map was authored for DirectX (-Y) on an OpenGL (+Y) pipeline.
+    // Flip xy.y here if the normal map was made for DirectX (-Y) and the pipeline is OpenGL (+Y).
     float z = sqrt(max(1.0 - dot(xy, xy), 0.0));
     vec3 nTS = vec3(xy, z);
 
@@ -85,7 +89,7 @@ float distributionGGX(float NoH, float alpha) {
 }
 
 // Height-Correlated Smith GGX Visibility term V = G / (4 * NoV * NoL).
-// Canceling 4*NoV*NoL eliminates grazing-angle NaN spikes!
+// Canceling 4*NoV*NoL avoids NaN at grazing angles.
 float visibilitySmithGGXCorrelated(float NoV, float NoL, float alpha) {
     float a2 = alpha * alpha;
     float lambdaV = NoL * sqrt(NoV * NoV * (1.0 - a2) + a2);
@@ -101,7 +105,7 @@ vec3 fresnelSchlick(float VoH, vec3 F0) {
 
 vec3 evaluateDirectPBR(vec2 uv, vec3 geomN, vec4 geomT,
                        vec3 V, vec3 L, vec3 lightRadiance, vec3 ambientIrradiance) {
-    vec3  baseColor = texture(texBaseColor, uv).rgb; // Already linear thanks to *_SRGB format!
+    vec3  baseColor = texture(texBaseColor, uv).rgb; // Already linear, thanks to the *_SRGB format.
     vec3  orm       = texture(texORM, uv).rgb;
     float ao        = orm.r;
     float roughRaw  = max(orm.g, 0.045);             // Floor for 32-bit math. Use 0.089 in half precision.
@@ -126,7 +130,7 @@ vec3 evaluateDirectPBR(vec2 uv, vec3 geomN, vec4 geomT,
     vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
     vec3 diffuse  = kD * (baseColor / PI);
 
-    // Direct light NEVER multiplies by AO; ambient/IBL DOES multiply by AO.
+    // AO applies to ambient light only, never to direct light.
     vec3 direct  = (diffuse + specular) * lightRadiance * NoL;
     // ambientIrradiance is already divided by PI, as most irradiance maps store it.
     // Add the environment reflection here too, or metal stays black away from the lights.
@@ -134,28 +138,37 @@ vec3 evaluateDirectPBR(vec2 uv, vec3 geomN, vec4 geomT,
     return direct + ambient;
 }
 ```
+```plain
+Works out the color of one point of a surface, from its textures and one light.
+
+1. Read the textures. They say which color the surface has, which way it faces, how rough it is, whether it is metal, and how much light its cracks lose.
+2. If the surface curves a lot within one pixel, make it a little rougher. Otherwise tiny bright dots would flicker as soon as something moves.
+3. The shine has three parts: how many tiny facets mirror the light toward the eye, how many of them block each other, and how much more a surface mirrors when you look along it.
+4. The light that is not mirrored takes on the color of the surface. Metal has no such part.
+5. Add the light that comes from all around. The cracks darken only this part, because the light from the lamp has shadows of its own.
+```
 
 > [!IMPORTANT] Why the shader clamps roughness
-> On GPUs that run the shader in half precision (`float16`), the smallest positive normal FP16 value is `6.1 × 10⁻⁵`. Since GGX evaluates `α² = roughness⁴`, a roughness of `0.02` gives `α² = 1.6 × 10⁻⁷`, which flushes straight to `0.0` in FP16 — turning `D = 0 / 0 = NaN` and exploding into giant black squares during bloom! Clamping `roughness >= 0.045` keeps `α² ≈ 4.1 × 10⁻⁶` safe in FP32 and `roughness >= 0.089` safe in pure FP16.
+> Some GPUs run the shader in half precision (`float16`), where the smallest value that keeps its precision is `6.1 × 10⁻⁵`. GGX works with `α² = roughness⁴`, so a roughness of `0.02` gives `α² = 1.6 × 10⁻⁷`, which is rounded to `0.0`. Then `D = 0 / 0 = NaN`, and bloom spreads it into large black squares. With `roughness >= 0.045`, `α² ≈ 4.1 × 10⁻⁶` is safe in 32-bit floats. In half precision use `roughness >= 0.089`.
 
 ---
 
-## Real VRAM, texture bandwidth, and mipmap math
+## What the maps cost
 
-Compare an amateur 5-texture RGBA8 material (`2048 × 2048` with full mipchain `× 1.33`) against a packed BCn production material:
+Compare five separate `RGBA8` maps (`2048 × 2048` with all mip levels, `× 1.33`) with the same material packed and compressed:
 
-| Layout | Texture fetches / pixel | VRAM per `2K` material | Bandwidth @ 4K (8.3M px) |
+| Layout | Texture reads per pixel | Memory per `2K` material | Read for one full 4K screen (8.3M px) |
 | --- | --- | --- | --- |
-| 5 × Uncompressed `RGBA8` | `5` fetches (`20 B/px`) | `~106.7 MB` | `~166 MB` per fullscreen pass |
-| 3 × Packed (`BC7` + `BC5` + `BC1` ORM) | `3` fetches (`2.5 B/px`) | **`~13.3 MB` (`8×` smaller!)** | **`~20.7 MB`** (`8×` less L2 traffic!) |
+| 5 uncompressed `RGBA8` maps | `5` (`20 B/px`) | `~106.7 MB` | `~166 MB` |
+| 3 packed maps (`BC7`, `BC5` and `BC1` for ORM) | `3` (`2.5 B/px`) | `~13.3 MB`, `8×` less | `~20.7 MB`, `8×` less |
 
-Packing **AO into `R`**, **Roughness into `G`**, and **Metallic into `B`** is not arbitrary: in `BC1` (5:6:5 RGB), the **Green channel gets 6 bits** instead of 5 , and roughness usually has the finest gradients of the three.
+The order of the packed channels has a reason. `BC1` stores 5 bits for red, 6 for green and 5 for blue. Roughness usually has the finest gradients of the three, so it goes into `G`, with AO in `R` and metallic in `B`.
 
 ---
 
-## Common failure modes and when NOT to use Metallic-Roughness PBR
+## Common failure modes, and when to skip PBR
 
-- **DirectX vs. OpenGL normal-map Y-flip:** Substance/Unreal default to DirectX (`-Y` green channel); Blender/Godot/glTF default to OpenGL (`+Y` green channel). Getting this backwards makes rivets look sunken and scratches look raised under overhead lights — always test with a simple overhead directional light on a hemisphere normal map.
-- **Mipmap bleeding across metal/dielectric seams:** When a metallic buckle sits next to dark leather in the same texture, bilinear filtering and mipmaps blend `metallic = 0.0` and `1.0` into `0.5` along the seam, creating a dark greasy halo. Increase UV island padding (`>= 8–16 px` at 2K) or use slightly higher roughness along transition edges.
-- **Uncompressed normal maps in `BC1`:** `BC1` quantizes RGB into a 1D line per 4×4 block, correlating X, Y, and Z and creating blocky stair-step specular highlights on curved metal. Always store normals in **`BC5`** (independent 8-bit endpoints for X and Y) and reconstruct `Z` in the shader.
-- **When NOT to use full Cook-Torrance PBR:** For cel-shaded anime/NPR art styles, unlit UI/VFX, or low-end mobile 2D games where fillrate and battery dominate, evaluating GGX + 3 texture maps + TBN per pixel wastes GPU cycles fighting the artistic look you actually want.
+- A normal map with the wrong green channel. Substance and Unreal use DirectX maps by default (`-Y` in green). Blender, Godot and glTF use OpenGL maps (`+Y` in green). With the wrong one, rivets look like dents and scratches stand out. To test it, light a normal map of a half sphere from above.
+- A dark rim between metal and non-metal. When a metal buckle and dark leather share a texture, filtering and mipmaps blend `metallic = 0.0` and `1.0` into `0.5` along the seam, and a greasy halo appears. Leave at least `8–16 px` between the pieces of the unwrapped mesh (UV islands) at 2K, or make the edge a little rougher.
+- Normal maps in `BC1`. `BC1` puts all colors of a 4×4 block on one line, so X, Y and Z can no longer change on their own, and highlights on curved metal break into steps. Store normals in `BC5`, which gives X and Y their own 8-bit endpoints, and compute `Z` in the shader.
+- PBR where the style does not need it. Cel-shaded art, unlit interface and effects, and 2D games on cheap phones gain little from GGX and 3 maps in every pixel. It costs time and battery, and it works against the look you want.

@@ -1,12 +1,12 @@
 {
  "sense-think-act": {
-  "question": "Testers say guards 'track you perfectly' after you break line of sight and hide in a side room. Perception correctly reports the player as not visible. What is the most likely bug?",
+  "question": "A guard chases you, and you hide in a side room. Its sense step correctly reports that it cannot see you anymore, yet it walks straight to you. What is the most likely bug?",
   "answers": [
-   "Chase reads live player position instead of the guard's stored last-known belief",
-   "A 5 Hz think tick lets the guard chase for one extra decision after sight breaks",
-   "A narrow view cone misses the doorway, making pathfinding fall back to true target"
+   "The chase uses your real position instead of the last place it saw you",
+   "It thinks only 5 times a second, so it goes on chasing for a moment",
+   "Its view cone is too narrow, so it loses you as you pass the doorway"
   ],
-  "why": "If perception is right but the guard still knows where you are, knowledge leaked past the sense step. Chase must steer toward beliefs.lastSeen; reading the true transform gives the AI wall-hacks.",
+  "why": "The sense step works, so the guard knows something that it never sensed. The chase should head for the last place it saw you. Thinking 5 times a second delays a decision by 0.2 seconds at most, and a narrow cone makes the guard lose you sooner. Neither tells it where you went.",
   "practice": [
    {
     "question": "Forty guards each think 5 times a second, and the frame graph shows a spike 5 times a second. What do you change?",
@@ -38,53 +38,53 @@
   ]
  },
  "steering-behaviors": {
-  "question": "A homing drone chases a stationary beacon using full-throttle Seek (desired = normalize(target - pos) * maxSpeed) and ends up perpetually orbiting and overshooting the beacon. What steering upgrade stops it?",
+  "question": "A drone flies toward a beacon. At every moment it tries to go straight there at top speed, so it shoots past, turns around and shoots past again. What stops this?",
   "answers": [
-   "Switch to Arrive steering inside a slowing radius, ramping desired speed smoothly down to zero near the target",
-   "Double the drone's maximum steering force so it can whip backward faster after every overshoot",
-   "Disable velocity integration completely and teleport the drone straight onto the beacon from 10 meters away"
+   "Lower the speed it wants near the beacon, down to zero when it arrives",
+   "Double its maximum force, so that it turns back faster after every miss",
+   "Put it straight onto the beacon as soon as it is within 10 meters"
   ],
-  "why": "Pure Seek demands full speed all the way to distance zero, so finite turning force makes the agent blow past the target and loop endlessly. Arrive scales desired velocity linearly inside a braking radius so the agent settles cleanly.",
+  "why": "This is the arrive behavior: inside a slowing radius the wanted speed drops, so the drone has almost no speed left when it gets there. With more force it still comes in at top speed, and only turns back sooner. Jumping the last 10 meters looks like a teleport.",
   "practice": [
    {
-    "question": "Thirty enemies all use Seek toward the player's position and rapidly collapse into a single overlapping stack sharing the exact same coordinate. What local steering force restores believable crowd volume?",
+    "question": "Thirty enemies all steer toward the player. Soon they stand on the same spot, one inside the other. What do you add?",
     "answers": [
-     "Blend in a short-range Separation force pushing inversely away from nearby neighbors inside a personal radius",
-     "Multiply every enemy's Seek speed by a random constant so faster units reach the player slightly earlier",
-     "Run individual A* pathfinding every frame for all thirty enemies using each other's dynamic bounding boxes"
+     "A push away from every neighbor that is closer than about two body widths",
+     "A slightly different top speed for each one, so that they arrive in turn",
+     "A new search for a path on every frame, with the other enemies as walls"
     ],
-    "why": "Identical Seek targets converge onto one point. Adding lightweight neighborhood Separation (queried via a spatial hash) spreads agents into a natural surrounding pack without expensive per-frame replanning."
+    "why": "They all want the same point, so something has to keep them apart. This push is called separation, and it only looks at neighbors that are close. Different speeds change when they arrive, and they still end up on one spot. Thirty searches on every frame cost far more, and the paths are wrong as soon as somebody moves."
    }
   ]
  },
  "pathfinding": {
-  "question": "To speed up A* across a giant open map, you weight the heuristic by 3.0 (f = g + 3*h). Search expands 5x fewer nodes, yet units now take noticeably longer winding detours instead of shortest paths. Why?",
+  "question": "To make A* search less, you multiply its estimate of the remaining cost by 3. It now opens 5 times fewer cells, but units take longer routes. Why?",
   "answers": [
-   "Weighting h by 3 makes it inadmissible (overestimating cost), losing A*'s optimality guarantee",
-   "Weighting h by 3 overrides tile traversal costs so A* cuts through high-cost terrain penalties",
-   "Inflating f-scores breaks binary-heap ordering whenever path cost exceeds straight-line distance"
+   "The estimate is now too high, and A* needs one that never overestimates",
+   "A* finds the shortest path only when it opens most of the map, like Dijkstra",
+   "The scores are now so large that the queue no longer sorts them correctly"
   ],
-  "why": "A* guarantees an optimal shortest path only when its heuristic never overestimates true remaining cost (admissible). Inflating `h` (Weighted A*) greedily chases the goal faster—a useful speed-vs-optimality trade-off, not a free lunch.",
+  "why": "A* is certain of the shortest path only while its estimate is never above the real remaining cost. Three times the estimate is usually far above it, so the search rushes toward the goal and accepts a longer route. With an estimate that is never too high, it can open few cells and still be right. A queue sorts large numbers as well as small ones. The weight is a trade: less searching for longer paths.",
   "practice": [
    {
-    "question": "On an 8-directional grid where cardinal steps cost 1.0 and diagonal steps cost sqrt(2) ≈ 1.414, using Manhattan distance (|dx| + |dy|) causes suboptimal jagged detours. Which heuristic is both admissible and tight?",
+    "question": "On a grid, a straight step costs 1 and a diagonal step costs 1.414. With Manhattan distance as the estimate, some paths come out too long. Which estimate is never too high and keeps the search smallest?",
     "answers": [
-     "Octile distance: max(|dx|, |dy|) + (sqrt(2) - 1) * min(|dx|, |dy|), matching exact unobstructed 8-way travel",
-     "Chebyshev distance multiplied by 2: 2 * max(|dx|, |dy|), which strongly penalizes diagonal movement",
-     "Zero heuristic (h = 0), which avoids diagonal bias by expanding the narrowest possible corridor toward the goal"
+     "Octile distance, the exact cost of the trip without any walls",
+     "Half the Manhattan distance, which is safe in every direction",
+     "Zero for every cell, so that A* prefers no direction at all"
     ],
-    "why": "Manhattan distance assumes only 4-way movement, so it overestimates diagonal travel by up to 41% (inadmissible on an 8-way grid!). Octile distance gives the exact lower bound for cardinal + diagonal moves while expanding far fewer nodes than Dijkstra (h = 0)."
+    "why": "Octile distance is the larger distance plus 0.414 times the smaller one. That is the real cost without walls, so it is never too high and never lower than it has to be. Manhattan distance counts a diagonal step as 2, which is 41% too much. Half of it is safe, but far too low on straight trips, so A* opens more cells. Zero turns A* into Dijkstra, which searches in every direction."
    }
   ]
  },
  "hierarchical-state-machines": {
-  "question": "Your guard HFSM has Calm (Patrol, Investigate) and Combat (Chase, Attack). A Stunned interrupt on the root works, but after the stun every guard goes back to Patrol, even those that were investigating. What is the fix?",
+  "question": "In a guard's state machine, Calm holds Patrol and Investigate, and Combat holds Chase and Attack. A hit stuns the guard in any state. After the stun every guard goes back to Patrol, even one that was investigating. What is the fix?",
   "answers": [
-   "Re-enter Calm with history so it resumes its last active child instead of its initial state",
-   "Move Stunned inside Calm so that it becomes a sibling of Patrol and Investigate",
-   "Add a transition from Stunned to each of the four leaf states and pick one at random"
+   "Remember the state that the stun interrupted, and return to that one",
+   "Make Investigate the first state of Calm, so that guards start there",
+   "Move Stunned into Calm, so that it sits beside Patrol and Investigate"
   ],
-  "why": "Entering a parent normally starts its initial child. A history transition remembers the last active child of Calm, so a guard that was investigating resumes investigating. Moving Stunned would break Combat interrupts, and many explicit transitions are what the hierarchy exists to avoid.",
+  "why": "Entering a parent state normally starts its first child, and for Calm that is Patrol. With history, the machine remembers which child was active and goes back to it. Starting in Investigate would send every patrolling guard to the wrong state instead. Inside Calm, Stunned could no longer interrupt a guard that is fighting.",
   "practice": [
    {
     "question": "A second hit during a stun leaves your guard stunned for good. After a stun the guard should go back to whatever it was doing. What do you change?",
@@ -116,33 +116,33 @@
   ]
  },
  "behavior-trees": {
-  "question": "A guard's Behavior Tree places Patrol (which stays Running continuously) as child 1 of a Selector and AttackPlayer as child 2. When the player shoots the guard, it calmly keeps patrolling forever. What broke?",
+  "question": "A guard's behavior tree has a selector with two children: Patrol, which never ends, and then Attack. The player shoots the guard, and it keeps patrolling. What is the fix?",
   "answers": [
-   "Selectors stop at the first Running child; put AttackPlayer before Patrol and use a conditional abort decorator",
-   "Selectors run all children in parallel, so Patrol and AttackPlayer canceled each other's movement vectors",
-   "Behavior Trees cannot interrupt any leaf node once it returns Running until the current level reloads"
+   "Put Attack first, and let its condition interrupt a running patrol",
+   "Use a sequence instead, so that the guard patrols and then attacks",
+   "Tick the tree more often, so that the guard notices the shot sooner"
   ],
-  "why": "Priority Selectors try branches left-to-right and return immediately on Running or Success. Putting higher-priority combat left of Patrol—backed by an observer/lower-priority abort decorator—lets threats preempt Patrol cleanly.",
+  "why": "A selector stops at the first child that succeeds or is still running. Patrol is always running, so Attack never gets a turn. Attack has to come first, and its condition must be able to stop a patrol that has already started. In a sequence, Attack would wait for Patrol to end, which never happens. More ticks only repeat the same choice.",
   "practice": [
    {
-    "question": "Ticking a deep 50-node Behavior Tree from the root every single frame across 250 NPCs burns 5.5 ms of CPU time even while 90% of guards are peacefully standing idle. How do engines cut tree overhead?",
+    "question": "250 guards each run a behavior tree of 50 nodes from the root on every frame. That takes 5.5 ms, although 90% of them are standing still. How do you cut the cost?",
     "answers": [
-     "Use blackboard observers to wake branches on state changes and stagger non-urgent AI ticks",
-     "Flatten the 50-node Behavior Tree into a compiled switch table polled every frame per guard",
-     "Cache each guard's last executed leaf node and skip ancestor condition checks until it finishes"
+     "Run a tree when something it watches changes, and spread out the other updates",
+     "Turn each tree into one large switch statement, and run that on every frame",
+     "Skip all the checks above the running action until that action has finished"
     ],
-    "why": "Polling unchanged conditions from root every tick wastes cycles linearly with tree depth and agent count. Event-driven aborts let active leaf tasks run directly while blackboard changes re-trigger condition checks on demand."
+    "why": "Most checks give the same answer as on the last frame. Engines let a branch sleep until a value that it watches changes, such as 'sees the player', and spread less urgent updates over several frames. A switch statement still makes all the useless checks. Without the checks above the running action, a guard on patrol would ignore being shot."
    }
   ]
  },
  "utility-ai": {
-  "question": "Your utility NPC switches between Eat and Rest every quarter second when both score about 0.55. Each re-evaluation is correct. What is the standard fix?",
+  "question": "An NPC scores its actions four times a second. Eat and Rest both score about 0.55, and both scores are correct, but the NPC keeps switching between them. What is the usual fix?",
   "answers": [
-   "Add a momentum bonus to the running action and optionally a minimum time before switching",
-   "Add the considerations instead of multiplying them so that the two scores separate",
-   "Re-evaluate every frame instead of four times a second so the choice settles faster"
+   "Give the action that is already running a small bonus, about 10%",
+   "Add the considerations together, so that the two scores move apart",
+   "Score the actions on every frame, so that the choice settles sooner"
   ],
-  "why": "Close scores that both drift a little will keep crossing. A momentum bonus (about 10%) for the current action, plus a minimum commitment time, adds hysteresis so the NPC switches only when another action is clearly better.",
+  "why": "Two close scores that drift a little will keep overtaking each other. With a momentum bonus the NPC switches only when another action is clearly better. A minimum time for each action helps as well. Adding does not separate the scores, and it lets an action win even when one consideration is zero. Scoring on every frame gives the NPC more chances to switch.",
   "practice": [
    {
     "question": "Attack multiplies six considerations and Wait has one. Attack rarely wins, even with all six near 0.9. Any zero should still block it. What do you change?",
@@ -212,22 +212,22 @@
   ]
  },
  "flow-fields": {
-  "question": "When an RTS player orders 600 units to attack one enemy base, launching 600 separate A* searches freezes the frame for 45 ms. Why do flow fields scale effortlessly here?",
+  "question": "A player sends 600 units to one enemy base. One A* search per unit freezes the game for 45 ms. Why is a flow field so much cheaper here?",
   "answers": [
-   "One shared Dijkstra cost pass from the goal produces a downhill direction grid that all 600 units sample in O(1)",
-   "Flow fields skip obstacle collision entirely so units march in a straight Euclidean line regardless of walls",
-   "Flow fields precompute every unit-to-unit pairwise route at map load and store them in a 4D lookup table"
+   "One search from the goal puts an arrow in every cell, and all units read those",
+   "The units walk in a straight line to the goal, so there is nothing to search",
+   "Every route on the map is worked out during loading, and then looked up"
   ],
-  "why": "A* cost scales with agent count; flow-field cost scales with unique destination count. Computing one integration + vector field per shared target lets thousands of units navigate complex terrain for microseconds per tick.",
+  "why": "The cost of a flow field depends on the number of goals, and here there is one. After a single search, each unit only reads the arrow in its own cell, so 600 units cost about as much as one. The arrows lead around walls, because the search did. Nothing is stored during loading: the search starts when the player clicks.",
   "practice": [
    {
-    "question": "Units following a grid flow field smoothly cross open plains, yet repeatedly snag on 90-degree wall corners because an adjacent cell's arrow points diagonally across the blocked corner. What fixes corner snagging?",
+    "question": "Units follow a flow field well on open ground, but they get stuck on the corners of walls. The arrow next to a corner points diagonally through it. What do you change?",
     "answers": [
-     "Forbid diagonal neighbor arrows across blocked wall corners and pad wall-adjacent integration costs slightly",
-     "Increase unit collision radius to match two full grid cells so agents bounce wildly off sharp walls",
-     "Switch the entire flow field from 8-direction vectors down to strictly 2-direction horizontal/vertical arrows"
+     "Forbid diagonal arrows past a wall, and make cells beside walls cost more",
+     "Give the units a larger radius, so that they keep away from the corner",
+     "Rebuild the field on every frame, so that the arrows can correct themselves"
     ],
-    "why": "Unconstrained diagonal flow arrows cut straight across corner vertices where units' physical radii collide. Blocking corner-cutting neighbor links (and adding a mild wall-clearance cost) curves streams cleanly around corners."
+    "why": "A diagonal step is safe only when the cells on both sides of it are free. A small extra cost beside walls also keeps the stream of units off the corner. A larger radius makes a unit catch on the corner sooner. Rebuilding gives the same arrow again, because the map has not changed."
    }
   ]
  },
@@ -384,51 +384,51 @@
   ]
  },
  "influence-maps": {
-  "question": "A tactics AI stamps each enemy's threat (falloff exponent 4, range 6 cells) into a grid, computes safe = 1 - threat for every cell, and sends the agent to the highest cell. In playtests the agent sometimes sprints to the far corner of the level even though empty ground is three cells away. What is missing?",
+  "question": "Enemies write their threat into a grid. An agent computes 1 − threat for every cell and walks to the highest one. Sometimes it runs to the far corner, although there is empty ground three cells away. What do you add?",
   "answers": [
-   "Multiply the safe map by an interest template that fades to zero at the agent's reach, so nearer cells outscore far ones",
-   "Shrink the threat range so more of the grid scores 1 and the corner is no longer the only empty ground",
-   "Add the ally threat map to the result so cells near allies score higher and pull the agent back toward the group"
+   "A factor that falls from 1 at the agent to 0 at the edge of its reach",
+   "A shorter threat range, so that more of the cells near the agent are safe",
+   "A map of its allies, so that the cells near its own group score higher"
   ],
-  "why": "Every cell outside all the threat circles scores exactly 1 after the inverse, so the highest value is a tie across all of them, and the scan order decides which one wins. Multiplying by a circle around the agent that falls from 1 at its feet to 0 at its reach breaks the tie toward the nearest empty cell. Shrinking the threat range only adds more tied cells, and the ally map answers a different question. This is the interest template in Dave Mark's tactical influence maps.",
+  "why": "Every cell outside the threat scores exactly 1, so near and far ones are tied, and the winner is the one that the scan finds first. Multiplying by this factor, called an interest template, lets the nearest empty cell win. A shorter threat range adds more cells to the tie. A map of allies answers another question: where the group is.",
   "practice": [
    {
-    "question": "A strong enemy has strength 2 and stamps a linear falloff (n = 1) over 8 cells. What value does it write into a cell whose centre is 2 cells away?",
+    "question": "A strong enemy has strength 2 and stamps a linear falloff (n = 1) over 8 cells. What value does it write into a cell whose center is 2 cells away?",
     "answers": [
      "1.5, from 2 × (1 − 2/8)",
      "0.75, from 1 × (1 − 2/8): the strength only changes the range",
      "About 1.99, from 2 × (1 − (2/8)⁴)"
     ],
-    "why": "The stamp is strength × (1 − (distance ÷ range)ⁿ). With n = 1 that is 2 × (1 − 0.25) = 1.5. Strength scales the values, not the radius, so a strong unit starts at 2 and still falls to 0 at 8 cells. The last answer uses n = 4, the exponent for threat, which stays near the top across most of the range."
+    "why": "The stamp is strength × (1 − (distance ÷ range)ⁿ). With n = 1 that is 2 × (1 − 0.25) = 1.5. Strength scales the values, not the radius, so a strong unit starts at 2 and still falls to 0 at 8 cells. About 1.99 comes from n = 4, the exponent for threat, which stays near the top across most of the range."
    },
    {
     "question": "Two enemies' threat circles overlap on one cell, each contributing 0.7. The safe-spot recipe computes 1 - threat for that cell and later multiplies it with another inverted map. What goes wrong, and what fixes it?",
     "answers": [
-     "The sum is 1.4, so 1 − 1.4 = −0.4; clamp or normalise the threat to 0 to 1 before inverting, or a negative times a negative becomes a high score",
+     "The sum is 1.4, so 1 − 1.4 = −0.4; clamp or normalize the threat to 0 to 1 before inverting, or a negative times a negative becomes a high score",
      "Nothing: negative scores simply rank below zero, so the cell is never chosen and the recipe is unaffected",
      "The cell is counted twice; divide by the number of overlapping enemies so each cell keeps a single enemy's value"
     ],
-    "why": "Overlapping circles add, so a cell can exceed 1 and the inverse can go below 0. Ranking negatives below zero works only until another multiplication: two negative factors give a positive product, and the most dangerous cell scores highly. Clamping or normalising keeps every map in the 0 to 1 range that the recipe assumes. Dividing by the overlap count would throw away the point of the map, which is that crowded ground is worse."
+    "why": "Overlapping circles add, so a cell can exceed 1 and the inverse can go below 0. Ranking negatives below zero works only until another multiplication: two negative factors give a positive product, and the most dangerous cell scores highly. Clamping or normalizing keeps every map in the 0 to 1 range that the recipe assumes. Dividing by the overlap count would throw away the point of the map, which is that crowded ground is worse."
    }
   ]
  },
  "htn-planning": {
-  "question": "In your HTN, Attack has two methods: (1) needs \"has ammo\" and is TakeCover, FireBurst, Reload; (2) has no condition and is Charge, MeleeHit. The guard has ammo but no free cover, so TakeCover's precondition fails when the planner reaches it. What should the planner do next?",
+  "question": "Attack has two methods. The first needs ammo: take cover, fire, reload. The second has no condition: charge and hit. The guard has ammo, but no cover is free, so planning fails at 'take cover'. What does the planner do next?",
   "answers": [
-   "Restore the world and stack saved when Attack chose method 1, and try method 2",
-   "Drop TakeCover from the plan and carry on with FireBurst and Reload",
-   "Report that there is no plan and try again from the root on the next frame"
+   "It restores the world it saved at the choice of method, and tries the second",
+   "It leaves out the step that failed, and plans to fire and reload without it",
+   "It reports that there is no plan, and starts from the root on the next frame"
   ],
-  "why": "A failed precondition means the method that produced the task cannot work here, so the planner rolls back to the last method choice, with the world and stack as they were, and tries the next method of that compound task. Dropping TakeCover would leave FireBurst with its own precondition unmet, since only TakeCover sets \"in cover\", and giving up from the root would repeat the same failure and leave the guard standing still. This rollback is the core of forward decomposition.",
+  "why": "A step that cannot run means that this method cannot work now. The planner goes back to its last choice, with the world and the list of tasks as they were, and tries the next method. Without cover, firing would fail too, because it needs 'in cover'. Starting from the root would meet the same failure again and leave the guard standing.",
   "practice": [
    {
-    "question": "While planning, the planner applies each primitive task's effects to its own copy of the world as it adds the task to the plan. Why?",
+    "question": "Each time the planner adds a step to the plan, it writes the effects of that step into its own copy of the world. Why?",
     "answers": [
-     "So later tasks check their preconditions against what the earlier tasks will have done, such as FireBurst needing the \"in cover\" that TakeCover sets",
-     "So the real world changes as soon as the plan is found and the character can skip the first step",
-     "So each task's cost can be added up and the cheapest plan chosen at the end"
+     "So that later steps can build on it, as firing needs the cover taken before",
+     "So that the guard can skip a step whose effects are already in the world",
+     "So that the planner can add up the costs and choose the cheapest plan"
     ],
-    "why": "The plan has not run yet, so the real world has not changed. The planner assumes each step will succeed and records its effects in a working copy, which lets a later precondition refer to an earlier step. There are no costs in this kind of planner: the order of the methods decides priority."
+    "why": "Nothing has happened yet, so the real world does not say that the guard is in cover. The copy does, and that lets 'fire' pass its check. The guard still has to carry out every step. This kind of planner has no costs: the order of the methods decides which plan wins."
    },
    {
     "question": "BeGuard's methods in order are (1) \"heard noise\" then Investigate, (2) \"sees enemy\" then Attack, (3) otherwise Patrol. The guard both hears a noise and sees an enemy. What does the planner choose, and what is the fix if that is wrong?",

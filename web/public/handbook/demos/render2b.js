@@ -409,7 +409,7 @@ void main(){
     h: 300,
     fidelity: 'live-gpu',
     tip: 'Drag to wipe between clean and lensed',
-    hint: 'Three camera flaws, each one short shader pass on the tone-mapped frame. Chromatic aberration samples red and blue a little in and out from the center, growing with the square of the distance, so fringes appear only toward the corners. The vignette darkens the edges with a smooth falloff. Grain adds fresh noise every frame, strongest in the midtones as film does. The verdict turns red when an effect reaches the point where most players read it as a broken screen rather than a camera.',
+    hint: 'Three camera flaws, each one short shader pass on the tone-mapped frame. Chromatic aberration samples red and blue a little in and out from the center, growing with the square of the distance, so fringes appear only toward the corners. The vignette darkens the edges with a smooth falloff. Grain adds fresh noise every frame, strongest in the midtones as film does. The verdict turns pink when an effect reaches the point where most players read it as a broken screen rather than a camera.',
     params: [
       { k: 'ca', label: 'Chromatic aberration', min: 0, max: 12, step: 0.5, v: 1.5, unit: ' px' },
       { k: 'vig', label: 'Vignette', min: 0, max: 2, step: 0.05, v: 0.4 },
@@ -771,7 +771,7 @@ void main(){
           verdict: `${now.toLocaleString('en-US')} triangles (all meshes: ${meshTris.toLocaleString('en-US')})`,
           caption: mode === 2 ? 'One captured view, turned to face you: fine from the side, flat as cardboard from above.' : mode === 3 ? 'Every tree costs its full triangle count, even when it covers a few pixels.' : 'Far trees are two triangles each and still show the side of the tree you are looking at.' },
         { label: `atlas · ${FR}×${FR} views of one tree`, good: true, verdict: `${FR * CELL}² texels · cell (${gx}, ${gy}) in use`,
-          caption: 'Each cell is the tree seen from one direction on a half-sphere. The orange cell is the one the center tree shows right now.' },
+          caption: 'Each cell is the tree seen from one direction on a half-sphere. The cell with the red frame is the one the center tree shows right now.' },
       ], () => {});
     },
   });
@@ -1098,7 +1098,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'Builds real meshlets (greedy by adjacency, with vertex and triangle limits) and their normal cones in JavaScript, and culls them per frame as a task shader would; the drawing is a 2D canvas, not a mesh-shader pipeline.',
     tip: 'Drag to turn the mesh',
-    hint: 'The torus is 4,608 triangles split into meshlets: small groups of up to 64 vertices and the triangle limit you choose, grown from neighbors so they share vertices. Each meshlet keeps a cone that bounds its normals. Before any vertex is touched, a task shader tests the cone: if every normal in it points away from the camera, the whole meshlet is skipped. Right: the same mesh seen from behind, with skipped meshlets in red and the ones outside the zoomed view in gray.',
+    hint: 'The torus is 4,608 triangles split into meshlets: small groups of up to 64 vertices and the triangle limit you choose, grown from neighbors so they share vertices. Each meshlet keeps a cone that bounds its normals. Before any vertex is touched, a task shader tests the cone: if every normal in it points away from the camera, the whole meshlet is skipped. Right: the same mesh seen from behind, with skipped meshlets in pink and the ones outside the zoomed view in gray.',
     params: [
       { k: 'maxT', label: 'Triangles per meshlet', type: 'select', options: ['32', '64', '124', '256'], v: '124' },
       { k: 'cone', label: 'Cone culling', type: 'bool', v: true },
@@ -1143,7 +1143,7 @@ void main(){
         { label: `${ML.list.length} meshlets of up to 64 vertices, ${P.maxT} triangles`, good: true, verdict: `${drawnT.toLocaleString('en-US')} of ${M.T.length.toLocaleString('en-US')} triangles reach the rasterizer · ${drawnV.toLocaleString('en-US')} vertices shaded`,
           caption: 'Each color is one meshlet. Only meshlets that pass the task-shader tests run their vertices.' },
         { label: 'the same mesh seen from behind', good: coneN > 0 || !P.cone, verdict: `${coneN} skipped by cone · ${frN} outside the view`,
-          caption: P.cone ? 'Red meshlets face away from the camera and never run a single vertex. Smaller meshlets have tighter cones, so more of them get skipped.' : 'Without cone culling every on-screen meshlet runs, and the back faces are only thrown away one triangle at a time by the rasterizer.' },
+          caption: P.cone ? 'Pink meshlets face away from the camera and never run a single vertex. Smaller meshlets have tighter cones, so more of them get skipped.' : 'Without cone culling every on-screen meshlet runs, and the back faces are only thrown away one triangle at a time by the rasterizer.' },
       ], (c, w, t, b, i) => {
         if (i === 0) { c.save(); c.beginPath(); c.rect(0, t, w, b - t); c.clip(); drawMesh(c, half, S.yaw, S.pitch, false); c.restore(); return; }
         drawMesh(c, w / 2, S.yaw, S.pitch, true);

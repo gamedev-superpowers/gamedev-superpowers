@@ -42,6 +42,14 @@ assert cast(0.8)[0] == "contact"
 assert cast(1.0)[0] == "unresolved"
 assert cast(1.2)[0] == "clear"
 ```
+```plain
+Moves a point toward a circle without ever jumping through it.
+
+1. Measure the gap to the circle. The point cannot touch the circle before it has moved that far, in whatever direction it goes. So this much is safe.
+2. Move that far, measure again and repeat. The steps get shorter as the gap closes.
+3. A gap under 0.0001 counts as contact. If the next safe step goes past the end of the path, the way is clear. After 24 steps without an answer, say so instead of guessing.
+4. Try five paths, from a hit in the middle to a clear miss, and compare them with the exact answer from geometry. The paths that only graze the circle run out of steps.
+```
 
 | Height | Analytic first hit | Result after at most 24 samples |
 | --- | --- | --- |

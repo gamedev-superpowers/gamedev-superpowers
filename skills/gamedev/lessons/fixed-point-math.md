@@ -2,7 +2,7 @@
 
 Also called: fixed point, fixed-point arithmetic, 16.16, fixed_t, FRACBITS, Q16.16, integer math determinism, cross-platform determinism, float vs fixed, FixedMath, deterministic floats.
 
-Trade range for predictable rounding. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/fixed-point-math/
+Whole numbers that give the same result on every machine. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/fixed-point-math/
 
 ## Symptoms
 

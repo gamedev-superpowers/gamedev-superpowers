@@ -27,11 +27,14 @@ DRAW = """async ([slug, seconds, width, often, arcade]) => {
   const mouse = { x: -1, y: -1, down: false, clicked: false, inside: false };
   const input = { keys: new Set(), pressed: new Set(), mouse, auto: true };
   canvas.width = 640; canvas.height = def.h ?? 300;
-  const state = def.init(params);
+  let state = def.init(params);
   const draw = () => def.draw(context, state, params, canvas.width, canvas.height, input);
-  Object.assign(state, arcade?.state);
   Demo._mouse = mouse;
-  await art.first(draw); // some demos measure their own picture before the first step
+  if (await art.first(draw)) { // the demo may have measured a picture that was not complete yet
+    def.dispose?.(state);
+    state = def.init(params);
+  }
+  Object.assign(state, arcade?.state);
   for (let step = 0; step < seconds * 60; step++) {
     def.update(state, 1 / 60, params, input);
     if (often && step % 4 === 0) draw(); // a picture that builds up over many frames

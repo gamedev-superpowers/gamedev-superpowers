@@ -2,7 +2,7 @@
 
 Also called: reflection probes, reflection captures, SSR, screen space reflections, planar reflections, cubemap reflections, box projection, parallax-corrected cubemaps, Lumen Reflections, ray-traced reflections, mirror rendering, stochastic SSR.
 
-Probes, screen space or rays: pick where it breaks. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/reflections/
+Reuse the screen, a stored picture or rays, and know where each one fails. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/reflections/
 
 ## Symptoms
 

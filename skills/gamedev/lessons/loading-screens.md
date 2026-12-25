@@ -76,11 +76,11 @@ Never let the picture freeze or stick to the head: use the engine's or platform'
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Autoplay policy in Chrome](https://developer.chrome.com/blog/autoplay) (Chrome for Developers). Why a web game is silent until the first click.
 - [The secret art of the video game loading screen, and why they won't be going away anytime soon](https://www.gamesradar.com/the-secret-art-of-the-video-game-loading-screen-and-why-they-wont-be-going-away-anytime-soon) (GamesRadar+). Developers of Jak and Daxter, American Wasteland and Spec Ops explain what they did with the wait.
 - [Progress Indicators Make a Slow System Less Insufferable](https://www.nngroup.com/articles/progress-indicators/) (Nielsen Norman Group). Which kind of indicator suits which length of wait.
 - [XR-001 Title Integrity](https://learn.microsoft.com/en-us/gaming/gdk/_content/gc/policies/xr/xr001) (Microsoft). The hard limits a console game is failed on.
 - [Mass Effect Legendary Edition Changes Iconic Elevator Sequences](https://gameinformer.com/2021/02/03/mass-effect-legendary-edition-changes-iconic-elevator-sequences) (Game Informer, with Kevin Meek and Mac Walters, 2021). How a studio went back to its most famous hidden load.
 - [Outriders developers explain why a tiny cutscene plays every time you open a door](https://www.pcgamer.com/uk/outriders-developers-explain-why-a-tiny-cutscene-plays-every-time-you-open-a-door) (PC Gamer). The cost of covering a load with a clip the player sits through every time.
 - [Fixing Your Game's Perceived Slowness with Elevators](https://gamedeveloper.com/design/fixing-your-game-s-perceived-slowness-with-elevators) (Kongregate developer blog). A catalog of things to do with a wait you cannot shorten.
+- [Autoplay policy in Chrome](https://developer.chrome.com/blog/autoplay) (Chrome for Developers). Why a web game is silent until the first click.
 - [AsyncOperation.allowSceneActivation](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AsyncOperation-allowSceneActivation.html) (Unity Technologies, docs). Explains the bar that stops at 0.9.

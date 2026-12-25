@@ -47,13 +47,13 @@
   "why": "After two original frames 81% remains. Exponentiating the retained fraction also works for half frames.",
   "practice": [
    {
-    "question": "A camera uses pos = lerp(pos, target, 0.1) every frame, so it feels sluggish at 30 FPS and twitchy at 144 FPS. Which blend factor is frame-rate independent?",
+    "question": "A camera moves 10% of the way to its target in every frame: pos = lerp(pos, target, 0.1). It feels slow at 30 fps and twitchy at 144 fps. Which blend factor feels the same at both?",
     "answers": [
-     "1 - exp(-rate * dt), which decays exponentially across any step size",
-     "clamp(0.1 * dt * 60, 0, 1), which matches exponential damping exactly",
-     "0.1 / dt, which scales the blend weight down on longer frames"
+     "1 - exp(-rate * dt), worked out from the time that has passed",
+     "clamp(0.1 * dt * 60, 0, 1), scaled from the rate at 60 fps",
+     "0.1 / dt, which gives long frames a smaller step"
     ],
-    "why": "Repeated linear blending decays as (1 - k)^n, which changes with frame rate. Using 1 - exp(-rate * dt) ensures the remaining error after T seconds is always exp(-rate * T) regardless of FPS."
+    "why": "Each blend leaves a part of the distance. With exp, the part left after one second is the same, however many frames it took. Multiplying by dt only comes close to that. Dividing by dt makes long frames move less, which is backwards."
    },
    {
     "question": "A background OS stall freezes the game for 400 ms, so the next frame receives dt = 0.4 s. Why should you clamp dt to around 0.1 s?",
@@ -85,13 +85,13 @@
     "why": "The GPU is finishing last at 21 ms, well over the 16.67 ms budget. Shaving CPU time that already finishes in 3 ms leaves the GPU bottleneck untouched."
    },
    {
-    "question": "Under double-buffered VSync on a 60 Hz display (16.67 ms per refresh), a frame begins at t = 0 ms and finishes rendering at 24 ms. When does it appear on screen?",
+    "question": "VSync is on, with two buffers, and the screen refreshes every 16.67 ms (60 Hz). A frame starts at 0 ms and is finished at 24 ms. When do you see it?",
     "answers": [
-     "At 33.3 ms, because it missed the 16.67 ms VSync and waits for the second refresh",
-     "At 24 ms, because double buffering flips the front buffer immediately on completion",
-     "At 16.67 ms, because the GPU presents the partial frame before finishing post-processing"
+     "At 33.3 ms, at the second refresh",
+     "At 24 ms, as soon as it is finished",
+     "At 16.67 ms, with part of it missing"
     ],
-    "why": "With VSync on, buffer swaps only happen on display refreshes. Missing the 16.67 ms deadline stalls presentation until the 33.33 ms refresh, halving effective refresh cadence."
+    "why": "With VSync the picture changes only when the screen refreshes. The frame missed the refresh at 16.67 ms, so it waits for the next one at 33.33 ms. An unfinished frame is never shown."
    }
   ]
  },
@@ -105,13 +105,13 @@
   "why": "All 33 ms count. Only whole fixed steps may change simulation state.",
   "practice": [
    {
-    "question": "Physics runs at a fixed 60 Hz, but on a 144 Hz monitor moving characters visibly stutter even with zero frame drops. What fixes the visual jitter?",
+    "question": "Physics runs at a fixed 60 Hz. On a 144 Hz screen, moving characters stutter although no frame is late. What makes them smooth?",
     "answers": [
-     "Interpolate rendered poses between previous and current physics states via accumulator / fixedDt",
-     "Switch physics to variable dt whenever the monitor refresh rate is not a multiple of 60 Hz",
-     "Run an extra physics step whenever the leftover accumulator exceeds half of fixedDt"
+     "Draw them between the last two physics positions, using the time left over",
+     "Let physics use the length of each frame when the two rates do not match",
+     "Run one more physics step when more than half a step is left over"
     ],
-    "why": "At 144 Hz, some render frames run 1 physics step and others run 0, creating uneven jumps. Interpolating between the last two fixed states using the leftover fraction alpha makes motion silky smooth."
+    "why": "At 144 Hz some pictures come after a new physics step and some do not, so the movement is uneven. Blending by accumulator / step fills the gaps. The other two change the physics, and the same jump would no longer give the same result."
    },
    {
     "question": "A 60 Hz local game starts with no time saved. A 110 ms frame hits a cap of five steps. The game drops excess whole steps while preserving the interpolation fraction. What remains?",

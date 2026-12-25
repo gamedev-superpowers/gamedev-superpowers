@@ -63,7 +63,7 @@ A camera-facing strip computed for one point between the eyes must be shared by 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Lightning Bolts](http://drilian.com/2009/02/25/lightning-bolts/) (JoshJers' Ramblings, 2009). The whole recipe in one short page: displacement, branches, joints and how to animate two bolts.
+- [Lightning Bolts](https://www.drilian.com/posts/2009.02.25-lightning-bolts/) (JoshJers' Ramblings, 2009). The whole recipe in one short page: displacement, branches, joints and how to animate two bolts.
 - [tr_surface.c, Quake III Arena](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/renderer/tr_surface.c) (id Software, 1999, DoRailCore and RB_SurfaceLightningBolt). How a shipped shooter gave a beam width from every angle with a few quads.
 - [Quake III Arena source: cg_weapons.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_weapons.c) (id Software, 2005, CG_LightningBolt and CG_AddPlayerWeapon). Tracing the beam to what it hits, the impact flare and the flickering light.
 - [How to Generate Shockingly Good 2D Lightning Effects](https://code.tutsplus.com/how-to-generate-shockingly-good-2d-lightning-effects--gamedev-2681t) (Envato Tuts+, tutorial). A step-by-step 2D version with glowing segments, additive blending and branches.

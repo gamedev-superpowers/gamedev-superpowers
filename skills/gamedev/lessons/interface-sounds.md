@@ -74,9 +74,9 @@ Play a sound from the position of the panel or button, not flat in both ears, an
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Ensure no essential information is conveyed by sounds alone](https://gameaccessibilityguidelines.com/ensure-no-essential-information-is-conveyed-by-sounds-alone/) (Game Accessibility Guidelines). A muted playthrough as the test for information that only sound carries.
 - [What Was That Noise: Mastering Creative UI Sound Design with Intention](https://www.youtube.com/watch?v=13jP9am-MK8) (Jonathan Bell (Formosa Interactive UK), 2025, Minutes 13 to 20, and 41 on small pitch changes). A sound designer's questions for deciding how big each sound is and where to find its material.
 - [Hearthstone: How to Create an Immersive User Interface](https://www.youtube.com/watch?v=axkPXCNjOh8) (Derek Sakamoto (Blizzard Entertainment), 2015, Minutes 8 to 15). How a shipped card game made its menus feel like an object you could touch.
 - [UI and Menu Sound Design for Shmups: Feedback Without Fatigue](https://flukz.org/devlog/ui-menu-sound-design-shmup/) (Flukz). Practical rules for sounds that must survive hundreds of repeats.
 - [A GameMaker Audio System for a Tactics Game](https://ironlizardgames.com/blog/gamemaker-audio-system-vinyl) (Iron Lizard Games, The ducking section). A team's menu ducking and variation setup, with its numbers.
 - [Xbox Accessibility Guideline 105](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/105) (Microsoft). Why players need to set the level of each kind of sound on its own.
+- [Ensure no essential information is conveyed by sounds alone](https://gameaccessibilityguidelines.com/ensure-no-essential-information-is-conveyed-by-sounds-alone/) (Game Accessibility Guidelines). A muted playthrough as the test for information that only sound carries.

@@ -65,8 +65,8 @@ Use the headset's forward vector for what the player is looking at, and allow a 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_ClipVelocity). A few lines that take away the part of a velocity that points into a surface.
 - [Math for Game Devs [2022, part 1] • Numbers, Vectors & Dot Product](https://www.youtube.com/watch?v=fjOdtSu4Lm4) (Freya Holmér, 2022, From 137:00 for the dot product, 175:00 for projecting one arrow onto another). Drags two arrows around in a game engine while the number changes, then uses it to project one onto the other.
 - [Team Fortress 2: tf_weapon_knife.cpp](https://raw.githubusercontent.com/ValveSoftware/source-sdk-2013/master/src/game/shared/tf/tf_weapon_knife.cpp) (Valve, 2025, IsBehindAndFacingTarget). The backstab rule as shipped: three dot products and three limits you can read in a minute.
+- [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_ClipVelocity). A few lines that take away the part of a velocity that points into a surface.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007, Half Lambert). How Valve reshaped the lighting dot product so characters keep their form on the dark side.
 - [Advanced vector math](https://docs.godotengine.org/en/stable/tutorials/math/vectors_advanced.html) (Godot contributors, 2026). Takes the dot product one step further, to planes and to asking which side of a wall a point is on.

@@ -35,7 +35,7 @@ Write the core loop as a cycle of player verb, challenge, feedback and reward, a
 
 ## Traps
 
-Adding verbs that never combine with the others, so each is a separate mini-game. A reward that does not feed back into the loop, such as points that buy nothing. A loop so long that the player forgets why they started it. Designing content before the core loop is fun in a grey box.
+Adding verbs that never combine with the others, so each is a separate mini-game. A reward that does not feed back into the loop, such as points that buy nothing. A loop so long that the player forgets why they started it. Designing content before the core loop is fun in a gray box.
 
 ## In VR
 

@@ -76,8 +76,8 @@ Do not bob, dip or shake the camera on landing. Use sound and controller vibrati
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), The collision callback for vertical hits). Squash, dust, rumble and surface sound, all scaled and none of them blocking.
 - [Animation Bootcamp: 2018 Tricks of the Trade](https://www.youtube.com/watch?v=o1tti636Kag) (Gwen Frey, Joe Han, Almudena Soria, Jalil Sadool, Kyle Chittenden, James Benson, 2018, Minutes 28 to 30). How to animate a landing from high up and drive its frames by distance to the floor.
+- [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), The collision callback for vertical hits). Squash, dust, rumble and surface sound, all scaled and none of them blocking.
 - [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_CrashLand). Impact speed solved from positions, so the result does not depend on the frame rate.
 - [g_active.c, Quake III Arena](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_active.c) (id Software, 2005, ClientEvents). Where the two heavy landing events turn into damage.
 - [Landing (3D Game Kit sample)](https://kybernetik.com.au/animancer/docs/samples/animator-controllers/3d-game-kit/landing) (Animancer). A small state that chooses between a soft landing you can steer and a hard one.

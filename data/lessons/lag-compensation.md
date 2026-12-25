@@ -1,21 +1,21 @@
-## Why checking shots against live server positions makes players miss
+## Why a well-aimed shot misses
 
-In a server-authoritative FPS, the server owns the truth so clients cannot fake hits. Suppose a naive server checks an incoming rifle shot against where the target is *right now* on the server.
+When the server decides about every hit in a shooter, no client can fake one. The simplest server tests an incoming shot against the place where the target is now.
 
-Plug in completely normal internet numbers for a player sprinting sideways at `6.0 m/s`:
+Take a player who sprints sideways at `6.0 m/s`, and ordinary numbers for the network:
 
-- Shooter's round-trip ping (`RTT`): `100 ms`. The snapshot takes `50 ms` to reach the shooter, and the shot takes another `50 ms` to travel back.
-- Client entity interpolation buffer (`T_interp`, needed to draw smooth motion between snapshots that arrive unevenly): `50 ms`, about three snapshots at `64 Hz`. Source games default to `100 ms`.
-- **Age of the picture the shooter aimed at when the shot reaches the server:** `100 ms + 50 ms = 150 ms` (`200 ms` with Source's default).
-- Distance the target moves during those `150 ms`: `6.0 m/s × 0.15 s = 0.90 meters`!
+- The shooter's round trip (RTT) is `100 ms`. The picture of the game takes `50 ms` to arrive, and the shot takes `50 ms` to travel back.
+- The client draws all other players another `50 ms` late. It needs this ==interpolation buffer==, about three snapshots at `64 Hz`, because snapshots do not arrive evenly. Source games use `100 ms` by default.
+- When the shot reaches the server, the picture that the shooter aimed at is `100 ms + 50 ms = 150 ms` old. With Source's default it is `200 ms` old.
+- In `150 ms`, the target has moved `6.0 m/s × 0.15 s = 0.90 meters`.
 
-A human torso is only **`~0.45 m` wide** and a head is **`~0.20 m` wide**. If the shooter places their crosshair dead-center on the enemy's head and clicks, the server's live target is nearly **one full meter away** — a guaranteed miss! Without lag compensation, players have to lead hitscan bullets into empty space ahead of running enemies, and the required lead changes with every millisecond of ping fluctuation.
+A torso is about `0.45 m` wide and a head about `0.20 m`. The shooter aims at the middle of the head, and on the server the target is almost a meter away. Without ==lag compensation==, players have to aim ahead of everybody who runs, and how far ahead changes with their ping.
 
 ---
 
-## The mental model: three timelines and historical hitbox rewind
+## Rewinding to what the shooter saw
 
-Every multiplayer shooter runs **three different clocks simultaneously**:
+Three moments matter for every shot: the present on the server, the newest one that the shooter has heard of, and the one that the shooter is looking at.
 
 ```text
   Time (ms)    0         50        100       150       200       250
@@ -30,22 +30,24 @@ Every multiplayer shooter runs **three different clocks simultaneously**:
   then RESTORES the live hitboxes of 250 ms. 250 - 100 = 150 ms = RTT + interpolation.
 ```
 
-When the shooter clicks Fire, the client stamps the `UserCmd` packet with the exact render timestamp it was displaying (typically `viewTick` + fractional `interpAlpha`, or the server computes `rewindTime = serverTime - RTT - clientInterpDelay`: the snapshot's trip down, the shot's trip up and the buffer).
+When the player fires, the client notes in its `UserCmd` packet which moment was on screen. That is usually the tick it was drawing (`viewTick`) and how far it had blended to the next one (`interpAlpha`). The server can also work it out itself: `rewindTime = serverTime - RTT - clientInterpDelay`.
 
-On the server, lag compensation works in four deterministic steps:
+The server then takes four steps:
 
-1. **Record:** At the end of every server simulation tick (`64 Hz` = `15.625 ms` or `128 Hz` = `7.8125 ms`), snapshot every player's pose/hitboxes into a fixed-size ring buffer covering the last `200–500 ms`.
-2. **Clamp:** Cap the requested rewind to `MAX_REWIND_MS` (typically `150–250 ms`) so a `600 ms` lagging client cannot kill players half a second after they retreated.
-3. **Rewind & Interpolate:** Find the two snapshots bracketing `rewindTime`, linearly interpolate every target's hitbox transforms (and slerp capsule orientations), and temporarily overwrite live hitboxes.
-4. **Test & Restore:** Run the exact same ray/capsule hit detection used everywhere else, record hits, and **unconditionally restore** live transforms before the tick continues.
+1. Record. At the end of every tick, it stores the pose and the hitboxes of every player in a ring buffer that holds the last `200–500 ms`. A tick takes `15.625 ms` at `64 Hz` and `7.8125 ms` at `128 Hz`.
+2. Limit. It goes back by `MAX_REWIND_MS` at most, typically `150–250 ms`. Otherwise a client with a delay of `600 ms` could kill players half a second after they reached cover.
+3. Rewind. It finds the two snapshots around `rewindTime`, blends the hitboxes of every target between them, and puts the result in place of the live ones.
+4. Test and restore. It runs the same hit test as everywhere else, notes the hits, and always puts the live hitboxes back before the tick goes on.
 
-Notice why **"I got shot around a corner!"** happens even in a bug-free engine: on the victim's own screen they stepped behind the brick wall a while ago. The shooter clicked at `t = 200 ms` on a picture of `t = 100 ms`, where the victim still stood in the open doorway. **Favoring the shooter** guarantees responsive aiming for everyone. The price is that a victim can die up to `RTT_shooter + RTT_victim + T_interp` after reaching cover on their own screen: the victim's step takes half their round trip to reach the server, and the news of the hit takes the other half to come back.
+This is also why players get "shot around a corner" in a game without bugs. On their own screen, the victim stepped behind the wall a while ago. The shooter clicked at `t = 200 ms` on a picture of `t = 100 ms`, and there the victim still stood in the open doorway. The server decides for the shooter, so that everybody can trust their aim.
+
+The price is that a victim can die up to `RTT_shooter + RTT_victim + T_interp` after reaching cover, where `T_interp` is the shooter's interpolation buffer. The victim's step takes half of their own round trip to reach the server, and the news of the hit takes the other half to come back.
 
 ---
 
-## Complete C++ server-side lag-compensation ring buffer
+## The code: a ring buffer of hitboxes
 
-This implementation records world-space capsule hitboxes into a zero-allocation ring buffer, interpolates accurately between bracketing snapshots, enforces a hard anti-cheat rewind cap, and uses an RAII guard so live hitboxes can never stay stuck in the past.
+The hitboxes are capsules in world space. They are recorded into a ring buffer of fixed size, so recording allocates no memory. `sampleAt` blends between the two snapshots around the wanted time. `RewindScope` limits the rewind, and its destructor puts the live hitboxes back, so they can never stay in the past.
 
 ```cpp
 #include <algorithm>
@@ -197,10 +199,19 @@ struct RewindScope {
     }
 };
 ```
+```plain
+Decides on the server whether a shot hits what the shooter saw. That was a little in the past, because the picture needed time to reach them.
 
-### Run it: a self-checking test for the code above
+1. In every tick, the server notes where the body of each player is. It keeps the last half second.
+2. When a shot arrives, work out which moment the shooter was looking at. It may be at most 200 ms ago, so that nobody can claim to shoot into the distant past.
+3. Put all other players back to where they were at this moment. If it lies between two notes, take the point in between.
+4. Test the line of the shot against each body. A body is made of tubes with round ends.
+5. Put everybody back to where they are now. This happens by itself at the end of the block, so nobody can forget it.
+```
 
-Paste this below the code above and compile it with C++17 (it was built with MSVC `/W4` and runs clean with and without `-DNDEBUG`). It records one second and a half of a target strafing at `6 m/s`, fires from the position the shooter saw `150 ms` ago, and checks four things: the shot misses without a rewind, hits inside `RewindScope`, leaves the live position untouched afterwards, and a forged `600 ms` view time is clamped to `200 ms`.
+### Run it: a test for the code above
+
+Paste this below the code above and compile it with C++17. It was built with MSVC `/W4`, and it passes with and without `-DNDEBUG`. It records 1.5 seconds of a target that runs sideways at `6 m/s` and fires at the place where the shooter saw it `150 ms` ago. Then it checks four things: the shot misses without a rewind, it hits inside `RewindScope`, the live position is the same afterwards, and a forged time of `600 ms` ago is cut to `200 ms`.
 
 ```cpp
 #include <cstdio>
@@ -250,30 +261,39 @@ int main() {
     }
 }
 ```
+```plain
+Four checks for the code above. A target runs sideways at 6 meters per second, and the shooter sees it 150 ms late.
+
+1. Without going back in time, the shot misses. The target is already 0.9 meters farther.
+2. With it, the shot hits.
+3. Afterwards, the target is back at its present place.
+4. A cheater who claims to see 600 ms into the past gets only 200.
+```
 
 ---
 
-## Real server memory, CPU, and bandwidth budgets
+## What it costs the server
 
-Lag compensation is remarkably cheap when stored as flat snapshots. These times were measured with the code above (MSVC `/O2`, one core of a Ryzen 7 5700X), rewinding every player and testing all 12 capsules of each:
+Plain snapshots keep this cheap. The times were measured with the code above (MSVC `/O2`, one core of a Ryzen 7 5700X). For every shot, all players were rewound and all 12 capsules of each were tested:
 
-| Metric | 16 players @ 64 Hz (250 ms) | 64 players @ 64 Hz (250 ms) | 128 players @ 30 Hz (300 ms) |
+| What | 16 players, 64 Hz, 250 ms of history | 64 players, 64 Hz, 250 ms | 128 players, 30 Hz, 300 ms |
 | --- | --- | --- | --- |
-| Snapshot size per player (12 capsules, bounds, time) | `424 bytes` | `424 bytes` | `424 bytes` |
-| Total history RAM per match | `~109 KB` | `~434 KB` | `~488 KB` |
-| One shot: rewind, trace, restore | `~3 µs` | `~12 µs` | `~25 µs` |
-| Extra upstream packet cost per `UserCmd` | `4–6 bytes` (`viewTick` + `interpMs`) | `4–6 bytes` | `4–6 bytes` |
+| One snapshot of one player (12 capsules, bounds, time) | `424 bytes` | `424 bytes` | `424 bytes` |
+| Memory for the whole history | `~109 KB` | `~434 KB` | `~488 KB` |
+| One shot: rewind, test, restore | `~3 µs` | `~12 µs` | `~25 µs` |
+| Extra bytes in every `UserCmd` | `4–6 bytes` (`viewTick` and `interpMs`) | `4–6 bytes` | `4–6 bytes` |
 
-At those costs, a hundred shots in one tick of a 64-player match take about `1.2 ms` of the `15.6 ms` a `64 Hz` tick has. When that is too much, test each player's **world-space bounding box** first and skip the 12 capsules of everyone the ray cannot touch.
+A hundred shots in one tick of a 64-player match take about `1.2 ms`, and a tick at `64 Hz` has `15.6 ms`. If that is too much, test the box around each player first, and skip the 12 capsules of everybody the shot cannot touch.
 
-> [!WARNING] Never trust a raw client timestamp blindly
-> A cheater can forge `clientViewTime = serverTime - 200ms` on every shot even at `10 ms` ping ("backtrack cheat"), letting them shoot where an enemy stood 200 ms ago on demand. Validate `clientViewTime` against the server's own smoothed RTT measurement (`expected = serverTime - rtt - clientInterp`), allowing only a tight jitter tolerance (`±30 ms`).
+> [!WARNING] Do not trust the client's time
+> A cheater can send `clientViewTime = serverTime - 200ms` with every shot, even at a ping of `10 ms`, and hit enemies where they stood 200 ms ago. This is called a backtrack cheat. The server measures the round trip itself, so it knows what to expect: `expected = serverTime - rtt - clientInterp`. Accept a difference of about `±30 ms`.
 
 ---
 
-## Common failure modes and when NOT to use lag compensation
+## Common mistakes, and when to do without
 
-- **Rewinding hitboxes but not moving world geometry:** If a sliding blast door closed 100 ms ago and you only rewind players, a lagging shooter fires straight through the closed door (or misses a player riding a moving train). Moving occluders must either live in the same history buffer or break rewind cleanly.
-- **Animating bones differently on client vs. server:** If the client blends a crouch or lean animation over 120 ms while the server snaps the hitbox instantly, the shooter's visual head does not match the server's rewound capsule. Drive hitbox bones from deterministic pose parameters replicated in snapshots.
-- **No maximum rewind cap:** Allowing `500–1000 ms` rewind rewards high-ping players ("ping abuse") and causes absurd deaths full seconds after taking cover. Cap rewind at `150–250 ms` (or scale strictly down for high-ping outliers).
-- **When NOT to use server-side hitbox rewind:** Do **not** use FPS-style lag compensation for 1v1 fighting games (use deterministic **rollback netcode / GGPO** so frame-exact parries and blocks stay fair), fast vehicle collisions (rewinding one car invalidates rigid-body momentum for everyone), or slow projectiles where spawning the projectile slightly forward in time ("forward lag compensation") feels much better than rewinding targets on impact.
+- Players are rewound, but the world is not. If a blast door closed 100 ms ago, a shooter with a delay fires straight through it. In the same way, a shot misses somebody who rides on a train. Put moving doors and platforms into the same history, or do not rewind while one of them is in the way.
+- Client and server animate differently. Say the client blends into a crouch over 120 ms, while the server moves the hitbox at once. Then the head on the shooter's screen is not where the server tests it. Send the values that drive the pose with the snapshots, so that both sides build the same one.
+- The rewind has no limit. With `500–1000 ms`, players with a high ping have an advantage, and others die long after they reached cover. Limit it to `150–250 ms`, and to less for players with a very high ping.
+
+Some games are better off without it. A 1v1 fighting game uses rollback, which keeps blocks and parries exact to the frame. When fast cars collide, moving one of them back would change the crash for everybody. And a slow projectile can start a little ahead in time ("forward lag compensation"), which feels better than moving the targets back when it hits.

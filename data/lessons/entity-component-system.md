@@ -1,6 +1,6 @@
-## The real reason ECS exists: CPU cache lines, not OOP elegance
+## Why the memory layout matters
 
-Most tutorials sell Entity Component Systems (ECS) as a cleaner alternative to inheritance hierarchies. That is the secondary benefit. The primary engineering reason high-entity-count games use data-oriented ECS is **memory latency**.
+An Entity Component System (ECS) is often taught as a tidier alternative to class inheritance. That is a useful side effect. Games with very many entities use one mainly because of ==memory latency==, the time the CPU waits for data to arrive.
 
 On a modern desktop CPU:
 
@@ -9,11 +9,11 @@ On a modern desktop CPU:
 | L1 data cache | 32–64 KB / core | ~1 ns (~4 cycles) | 1× |
 | L2 cache | 256 KB–2 MB / core | ~4 ns (~14 cycles) | 4× |
 | L3 cache | 16–96 MB shared | ~12 ns (~40 cycles) | 12× |
-| Main RAM (DRAM) | 16–64 GB | **~80–100 ns (~300 cycles)** | **~80–100×** |
+| Main RAM (DRAM) | 16–64 GB | ~80–100 ns (~300 cycles) | ~80–100× |
 
-CPUs do not fetch individual `float`s from RAM. They fetch **64-byte cache lines**.
+A CPU never fetches a single `float` from RAM. It fetches a ==cache line==, a block of 64 bytes.
 
-Now look at what happens when your movement system updates 100,000 entities stored as heap-allocated objects (Array of Structures / pointer graph):
+Suppose a movement system updates 100,000 entities, and each one is an object of its own somewhere on the heap. All the data of one entity sits together, as in an array of structures (AoS):
 
 ```text
 AoS / Pointer-chased Entity (~192 bytes per entity, scattered on heap):
@@ -25,7 +25,7 @@ Cache line 2 (64 B): [ flags 4B | cooldowns[12] 48B | padding 12B ]
    The next entity is somewhere else, so its line has to be fetched on its own.
 ```
 
-Now separate the components into contiguous **Structure of Arrays (SoA)** buffers:
+The other way gives each field an array of its own. This is a structure of arrays (SoA):
 
 ```text
 SoA / Archetype Chunks (64 bytes = 16 floats packed tightly):
@@ -36,7 +36,7 @@ vx[]: [ vx0| vx1| vx2| vx3| vx4| vx5| vx6| vx7| vx8| vx9| vx10| vx11| vx12| vx13
    Sequential access lets the CPU load ahead, and the compiler can use AVX2 (8 floats per instruction) or NEON (4).
 ```
 
-This is what the same movement step cost per entity in a small C++ test (192-byte objects behind shuffled pointers with a virtual `step`, MSVC `/O2`, Ryzen 7 5700X, three runs):
+The next table shows what the same movement step cost per entity in a small C++ test. The objects had 192 bytes and a virtual `step` function, and were reached through shuffled pointers. The test was compiled with MSVC `/O2` and run three times on a Ryzen 7 5700X.
 
 | Entities | Objects | Packed, one at a time | Packed, SIMD | Whole update |
 | --- | --- | --- | --- | --- |
@@ -44,13 +44,13 @@ This is what the same movement step cost per entity in a small C++ test (192-byt
 | 100,000 (19 MB) | 3.9 ns | 0.8 ns | 0.2 ns | 0.39 ms → 0.02 ms |
 | 400,000 (77 MB, larger than the L3 cache) | 14–16 ns | 0.8 ns | 0.2 ns | 6 ms → 0.08 ms |
 
-The average stays far below the 80–100 ns of a trip to RAM because the CPU starts several loads at once. The packed version costs the same per entity at any count; the object version gets worse as the data outgrows each cache.
+An object costs far less than the 80–100 ns of a trip to RAM, because the CPU has several loads on their way at the same time. The packed version costs the same per entity at any count. The object version gets slower each time the data outgrows a cache.
 
 ---
 
-## Implementing SoA movement in C++ (what the inner loop actually looks like)
+## Moving packed arrays in C++
 
-An **Entity** is just an integer ID (often packed with a generation counter to catch stale handles). A **Component** is plain-old-data with no virtual methods. A **System** is a tight loop over packed arrays:
+In an ECS, an entity is only an integer ID, often packed with a generation counter so that an old ID can be recognized. A component is plain data without virtual methods. A system is a loop over packed arrays:
 
 ```cpp
 struct MovementChunk {
@@ -79,28 +79,36 @@ void stepMovement(MovementChunk& c, float dt) {
     }
 }
 ```
+```plain
+Moves up to 1,024 things in one go.
 
-### Archetypes vs Sparse Sets (the two real ECS layouts)
+1. All x positions lie next to each other in memory. Then come all y positions, and then the speeds. In a list of whole objects, everything else about an object would lie in between.
+2. The loop adds speed times time to each position. Because the numbers lie in a row, the processor loads many at once and can work on eight at a time.
+```
+
+### Two ways to store components
+
+An ==archetype== is one exact set of components. Entities with the same set share a table, cut into chunks. A sparse set does it the other way around and keeps one array for each type of component.
 
 | Layout | Used by | Fast at | Costly at |
 | --- | --- | --- | --- |
-| **Archetype chunks** | Unity DOTS, Flecs, Bevy | Iteration speed (all matching components sit in the same chunk; zero indirection) | Adding/removing components at runtime (copies the entity into a new archetype table) |
-| **Sparse sets** | EnTT | Structural changes (`add`/`remove` component is O(1) swap-and-pop) | Multi-component queries need one sparse-index lookup per secondary component |
+| Archetype chunks | Unity DOTS, Flecs, Bevy | Going through entities, because all matching components sit in the same chunk | Adding or removing a component at runtime, which copies the entity into another table |
+| Sparse sets | EnTT | Adding and removing components (O(1), by swapping with the last one) | Queries over several components, which need one index lookup for each further component |
 
 ---
 
-## When NOT to rewrite your game in ECS
+## When an ECS does not pay off
 
-ECS is one of the most over-prescribed architectures in game development. Measure first:
+Measure before you rebuild a game around an ECS.
 
-- **Skip ECS** if your game has 300 entities and spends 12 ms of its 16.6 ms budget in fragment shaders or physics broadphase. In the test above, moving 500 objects took less than a microsecond, so there is nothing to win, and the rewrite makes UI, quests, dialogue, and one-off boss scripts harder to read and debug.
-- **You don't need a full ECS framework to get SoA speed.** Often one or two hot loops (bullets, boids, particles, animation transforms) take most of the CPU time. Put those two arrays in plain contiguous `std::vector` / `Float32Array` structs and leave the rest of the game simple!
-- **Watch out for hidden pointer-chasing inside ECS:** Storing a `std::string`, `GameObject*`, or managed heap object inside a component immediately re-introduces the exact cache misses you adopted ECS to avoid.
+- A game with 300 entities that spends 12 ms of its 16.6 ms in fragment shaders, or in the physics broadphase (the first, rough collision test), has nothing to win. In the test above, moving 500 objects took less than a microsecond. The rewrite would only make UI, quests, dialogue and one-off boss scripts harder to read and debug.
+- You can have the packed layout without an ECS framework. Often one or two loops (bullets, boids, particles, animation transforms) take most of the CPU time. Put their data in plain `std::vector` or `Float32Array` arrays and leave the rest of the game simple.
+- Pointers can come back inside an ECS. A `std::string`, a `GameObject*` or a managed heap object in a component brings back the cache misses you wanted to avoid.
 
 ---
 
 ## Common failure modes
 
-- **Structural changes inside an active iteration:** Adding or deleting components while looping over an archetype invalidates chunk indices and causes skipped entities or crashes. Queue mutations into a command buffer and flush between systems.
-- **Tiny fragmented archetypes:** Adding 20 boolean "tag" components (`IsPoisoned`, `IsStunned`, `IsWet`...) creates $2^{20}$ possible archetypes, shattering chunks down to 1–2 entities each and destroying cache locality. Use bitmask flags for transient states instead of separate archetypes.
-- **Benchmarking in Debug builds or with 500 entities:** At 500 entities the packed version was already eight times faster in our test, and it saved 0.8 microseconds. A ratio tells you nothing until you see the milliseconds, at the entity count you will ship, in an optimized build.
+- Changing components inside a loop. Adding or removing them while you go through an archetype makes the chunk indices invalid. Entities are skipped, or the game crashes. Write the changes into a command buffer and apply them between two systems.
+- Too many small archetypes. 20 yes-or-no tag components (`IsPoisoned`, `IsStunned`, `IsWet`...) allow 2²⁰ combinations, about a million. Every combination that occurs gets its own chunks, and each chunk may hold only one or two entities. The loop is then back to jumping through memory. Keep states that change often as bits in one field.
+- Measuring a debug build, or 500 entities. At 500 entities the packed version was already eight times faster in our test, and it saved 0.8 microseconds. A ratio tells you nothing until you see the milliseconds, at the entity count you will ship, in an optimized build.

@@ -19,7 +19,7 @@ Projects that teach a piece of game technology by building it, in learning order
 | [A procedural world](builds/procedural-world.md) | intermediate | noise terrain, endless chunks, dungeons and tile-constraint levels from a seed |
 | [A 2D physics engine](builds/2d-physics-engine.md) | advanced | integrators, collision, impulses and joints, written from scratch |
 | [Networked multiplayer with prediction and rollback](builds/networked-multiplayer.md) | advanced | a game that stays responsive at 150 ms ping, with an optional rollback mode |
-| [A GPU particle system and simulation in WebGPU](builds/gpu-particles-webgpu.md) | advanced | a million particles updated by compute shaders, with neighbour search |
+| [A GPU particle system and simulation in WebGPU](builds/gpu-particles-webgpu.md) | advanced | a million particles updated by compute shaders, with neighbor search |
 | [Capstone: 3D where it shouldn't run](builds/3d-where-it-shouldnt-run.md) | advanced | render a scene offline, squeeze it into a tile budget and play it back on tiny hardware |
 
 ## People who teach by building

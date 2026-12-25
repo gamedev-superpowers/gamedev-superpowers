@@ -154,10 +154,18 @@ int main(void) {
     return (int)(sink & 0);
 }
 ```
+```plain
+Three ways to hand out memory, and a race between them.
+
+1. The arena is like a notepad. It gives out the next free part of the page, and never takes a single part back. At the end of the frame, the whole page is wiped at once.
+2. The pool is a rack of equal boxes, for things that come and go, such as enemies. A box that comes back is used again. Each box counts how often that has happened, so an old claim to it is recognized and refused.
+3. The heap gives out parts of any size, and searches for a gap every time. After a while the free memory lies in many small gaps, and a large part fits in none of them.
+4. The program times the arena against the usual `malloc`, counts how often the heap fails although there is enough free memory, and checks that the pool refuses an old claim.
+```
 
 ### What it printed
 
-```
+```text
 malloc+free: 370.8 ns per allocation
 arena:       14.3 ns per allocation (peak 292 KB)
 first failure, frame 527: wanted 46 blocks, 195 of 2560 free, largest run 28

@@ -4,7 +4,7 @@ import {
   relatedLessons,
   type Lesson,
 } from './handbook';
-import { loadDeepDive, codeBlock, renderCodeBlock, renderInline, renderMarkdown, splitIntoBullets, stripMarks } from './markdown';
+import { loadDeepDive, renderCodeBlock, renderInline, renderMarkdown, splitIntoBullets, stripMarks } from './markdown';
 import { casesIn, lessonIn, lessonsIn, questionOf, words } from './translations';
 
 export type Act = 'learn' | 'try' | 'deeper' | 'check' | 'done';
@@ -64,11 +64,10 @@ export function lessonContent(lesson: Lesson) {
 
 function readContent(lesson: Lesson) {
   const t = words(lesson.language).page.lesson;
-  // The long reads and the plain-language side of the code are in English only.
-  const render = (body: string) =>
-    renderMarkdown(body, lesson.language ? (code, lang) => codeBlock(code, lang === 'pseudo' ? t.pseudocode : lang || t.code, t.copy) : undefined).html;
-  const deepDive = lesson.language ? null : loadDeepDive(lesson.slug, (code, lang) =>
-    lesson.slug === 'shadow-maps' && lang === 'text' && code.includes('C0') ? GEOMETRY_MARKER : renderCodeBlock(code, lang),
+  const render = (body: string) => renderMarkdown(body, (code, lang, plain) => renderCodeBlock(code, lang, plain, t)).html;
+  // The long reads are in English only.
+  const deepDive = lesson.language ? null : loadDeepDive(lesson.slug, (code, lang, plain) =>
+    lesson.slug === 'shadow-maps' && lang === 'text' && code.includes('C0') ? GEOMETRY_MARKER : renderCodeBlock(code, lang, plain),
   );
   const chunks = deepDive ? safeIds(deepDive.html).split(/(?=<h2[\s>])/) : [];
 

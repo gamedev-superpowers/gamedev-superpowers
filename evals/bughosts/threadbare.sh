@@ -2,10 +2,10 @@
 # Prints the folder holding the host game at <commit>, prepared and imported, creating it on first use.
 # The game is not stored in this repository (parts of its art may not be redistributed): it is cloned from
 # its official repository into the engine lab once, and every case copies from there.
-#   bash threadbare.sh <commit>        -> prints C:/Users/Public/engine-lab/bughosts/threadbare/<commit12>
+#   bash threadbare.sh <commit>        -> prints F:/engine-lab/bughosts/threadbare/<commit12>
 set -euo pipefail
 commit="$1"
-lab="${GDSP_LAB:-C:/Users/Public/engine-lab}"
+lab="${GDSP_LAB:-F:/engine-lab}"
 godot="${GDSP_GODOT:-$lab/godot/Godot_v4.8-stable_win64_console.exe}"
 clone="$lab/bugsrc/threadbare"
 out="$lab/bughosts/threadbare/${commit:0:12}"

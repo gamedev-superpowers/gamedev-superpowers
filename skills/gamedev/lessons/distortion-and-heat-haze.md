@@ -66,8 +66,8 @@ Distortion over much of the view may be uncomfortable, so test it early. Keep it
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [DOOM (2016) - Graphics Study](https://www.adriancourreges.com/blog/2016/09/09/doom-2016-graphics-study/) (Adrian Courrèges, 2016, Distortion Map and Post-Process). Where distortion sits in the frame of a shipped shooter.
 - [GPU Gems 2, chapter 19: Generic Refraction Simulation](https://developer.nvidia.com/gpugems/gpugems2/part-ii-shading-lighting-and-shadows/chapter-19-generic-refraction-simulation) (Tiago Sousa (Crytek), 2005). The screen-copy method, the leak it causes, shown in pictures, and a mask that stops it.
+- [DOOM (2016) - Graphics Study](https://www.adriancourreges.com/blog/2016/09/09/doom-2016-graphics-study/) (Adrian Courrèges, 2016, Distortion Map and Post-Process). Where distortion sits in the frame of a shipped shooter.
 - [Universal Render Pipeline asset reference for URP](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/universalrp-asset.html) (Unity Technologies, docs, Opaque Texture and Opaque Downsampling). What the screen copy contains and the cheaper sizes you can ask for.
 - [Screen-reading shaders (Godot 4)](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html) (Godot Engine contributors, 2025). Reading the screen and depth in Godot, and the objects that will be missing.
 - [Refraction Using Pixel Normal Offset in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/refraction-using-pixel-normal-offset-in-unreal-engine) (Epic Games, docs). Why large flat surfaces need a different offset from a glass ball.

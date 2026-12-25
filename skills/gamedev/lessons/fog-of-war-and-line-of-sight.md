@@ -78,9 +78,9 @@ On a tabletop board the player can lean in until each fog texel shows as a blob,
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [A Story of Fog and War](https://www.riotgames.com/en/news/story-fog-and-war) (Riot Games, 2016). How League of Legends got smooth fog edges from a coarse grid without making the rules finer.
 - [Symmetric Shadowcasting](https://www.albertford.com/shadowcasting/) (Albert Ford). A short symmetric field of view algorithm you can step through line by line, with full code at the end.
 - [Roguelike Vision Algorithms](https://www.adammil.net/blog/v125_roguelike_vision_algorithms.html) (Adam Milazzo). Names six things a field of view can get wrong and pictures how each common algorithm does on them.
+- [A Story of Fog and War](https://www.riotgames.com/en/news/story-fog-and-war) (Riot Games, 2016). How League of Legends got smooth fog edges from a coarse grid without making the rules finer.
 - [Demolishing Wallhacks with VALORANT's Fog of War](https://www.riotgames.com/en/news/demolishing-wallhacks-valorants-fog-war) (Paul Chamberlain, 2020). Hiding enemy positions on the server: the pop-in, latency, cost and state bugs that followed.
 - [Whose bug is this anyway?!?](https://www.codeofhonor.com/blog/whose-bug-is-this-anyway) (Patrick Wyatt, 2012, Opening section, before the bug stories). The programmer of StarCraft's fog on what it was meant to do with high ground and corners.
 - [RTS Fog of War](https://www.jdxdev.com/blog/2022/06/08/rts-fog-of-war/) (jdxdev, 2022). An RTS developer's version with counts per cell and a stored list per unit, so that only units that changed cell are updated.

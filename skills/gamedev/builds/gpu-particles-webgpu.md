@@ -1,10 +1,10 @@
 # A GPU particle system and simulation in WebGPU
 
-*a million particles updated by compute shaders, with neighbour search* · advanced · a week
+*a million particles updated by compute shaders, with neighbor search* · advanced · a week
 
 Compute shaders move the work and the data to the GPU and change how you think about loops, memory and synchronisation. A particle system is the best first target: it is parallel by nature, easy to check on the CPU and it grows into flocking and fluids.
 
-**You end up with:** A WebGPU page that simulates and draws one million particles with emission, forces and collisions with a distance field, plus a neighbour-grid flocking mode with per-pass GPU timings.
+**You end up with:** A WebGPU page that simulates and draws one million particles with emission, forces and collisions with a distance field, plus a neighbor-grid flocking mode with per-pass GPU timings.
 
 **Build first:** [sdf-raymarcher](sdf-raymarcher.md), [2d-physics-engine](2d-physics-engine.md)
 
@@ -62,17 +62,17 @@ Sample an analytic distance function of the scene (the same one from your raymar
 
 - [Distance functions](https://iquilezles.org/articles/distfunctions/) (Inigo Quilez, 2013). Distance functions to reuse as the collision shape.
 
-## 6. Find neighbours with a grid
+## 6. Find neighbors with a grid
 
 Bin particles into a uniform grid with counting and a prefix sum, then let each particle read only nearby cells. Use it for boids first, then try fluid pressure.
 
-**Check:** 20,000 boids run at 60 fps. The grid search finds the same neighbour counts as an O(n squared) check on a 2,000 particle test and is at least 10 times faster at 20,000.
+**Check:** 20,000 boids run at 60 fps. The grid search finds the same neighbor counts as an O(n squared) check on a 2,000 particle test and is at least 10 times faster at 20,000.
 
 **Lessons:** [Spatial partitioning](../lessons/spatial-partitioning.md), [Steering behaviors](../lessons/steering-behaviors.md), [Compute shaders](../lessons/compute-shaders.md)
 
 - [WebGPU Samples: computeBoids](https://webgpu.github.io/webgpu-samples/?sample=computeBoids) (WebGPU Samples contributors). A compute flocking sample to read and compare.
 - [Fast N-Body Simulation with CUDA (GPU Gems 3, chapter 31)](https://developer.nvidia.com/gpugems/gpugems3/part-v-physics-simulation/chapter-31-fast-n-body-simulation-cuda) (Lars Nyland, Mark Harris, Jan Prins, 2007). How to tile an all-pairs force computation through shared memory.
-- [Coding Adventure: Simulating Fluids](https://www.youtube.com/watch?v=rSKMYc1CQHE) (Sebastian Lague, 2023). Grid-based neighbour search in a particle fluid with a clear walk through.
+- [Coding Adventure: Simulating Fluids](https://www.youtube.com/watch?v=rSKMYc1CQHE) (Sebastian Lague, 2023). Grid-based neighbor search in a particle fluid with a clear walk through.
 
 ## 7. Measure and polish
 

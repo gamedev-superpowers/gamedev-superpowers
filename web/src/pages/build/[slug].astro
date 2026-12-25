@@ -2,10 +2,9 @@
 import DemoPreview from '../../components/DemoPreview.astro';
 import ReportMistake from '../../components/ReportMistake.astro';
 import Base from '../../layouts/Base.astro';
-import { buildScaffolds } from '../../lib/build-scaffolds';
-import { buildPreviewSlug, builds, getBuild } from '../../lib/builds';
+import { buildPreviewSlug, builds, getBuild, readStarter } from '../../lib/builds';
 import { findDemoScripts, getLesson } from '../../lib/handbook';
-import { renderCodeBlock } from '../../lib/markdown';
+import { renderCodeBlock, renderInline } from '../../lib/markdown';
 import { buildPageUrl, lessonPageUrl, url } from '../../lib/site';
 
 export function getStaticPaths() {
@@ -13,14 +12,13 @@ export function getStaticPaths() {
 }
 
 const build = getBuild(Astro.params.slug!)!;
-const scaffold = buildScaffolds[build.slug];
-const scaffoldHtml = scaffold ? renderCodeBlock(scaffold.code, scaffold.lang) : '';
+const { starter } = build;
 const position = builds.indexOf(build);
 const previous = builds[position - 1];
 const next = builds[position + 1];
 const slides = [
   { id: 'overview', title: 'Overview', number: '◇' },
-  ...(scaffold ? [{ id: 'starter', title: 'Starter file', number: '↳' }] : []),
+  ...(starter ? [{ id: 'starter', title: 'Starter file', number: '↳' }] : []),
   ...build.steps.map((step, i) => ({ id: 'step-' + (i + 1), title: step.title, number: String(i + 1).padStart(2, '0') })),
   { id: 'finish', title: 'Review', number: '◎' },
 ];
@@ -77,12 +75,12 @@ const schema = {
           <p>{build.why}</p>
           {build.prereqs?.length ? <div class="links">Build first {build.prereqs.map(slug => <a href={buildPageUrl(slug)}>{getBuild(slug)?.name ?? slug}</a>)}</div> : null}
         </section>
-        {scaffold && (
-          <section class="scaffold" id="starter" data-slide tabindex="-1">
+        {starter && (
+          <section id="starter" data-slide tabindex="-1">
             <p class="kicker">Project files</p>
-            <h2>{scaffold.filename}</h2>
-            <p>{scaffold.runNote}</p>
-            <div set:html={scaffoldHtml} />
+            <h2>{starter.file}</h2>
+            <p set:html={renderInline(starter.note)} />
+            <div set:html={renderCodeBlock(readStarter(starter.file), starter.file.split('.').pop(), starter.plain)} />
           </section>
         )}
         {build.steps.map((step, index) => {
@@ -140,24 +138,12 @@ const schema = {
 </Base>
 
 <script>
+  import { mountCodeBlocks } from '../../scripts/code-blocks';
 
   const root = document.querySelector<HTMLElement>('[data-build-slug]')!;
   const slug = root.dataset.buildSlug!;
   const storageKey = `gfg.build.${slug}`;
-
-
-  root.querySelectorAll<HTMLButtonElement>('[data-copy-code]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      const code = button.closest('.code-block')?.querySelector('pre')?.textContent ?? '';
-      try {
-        await navigator.clipboard.writeText(code);
-        button.textContent = 'Copied';
-        window.setTimeout(() => (button.textContent = 'Copy'), 1800);
-      } catch {
-        button.textContent = 'Failed';
-      }
-    });
-  });
+  mountCodeBlocks(root);
 
   const slides = [...root.querySelectorAll<HTMLElement>('[data-slide]')];
   const links = [...root.querySelectorAll<HTMLAnchorElement>('[data-slide-link]')];

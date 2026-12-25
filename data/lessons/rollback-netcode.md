@@ -1,19 +1,19 @@
-## The problem: one frame decides the round
+## One frame can decide a round
 
-A fighting game runs at 60 frames per second, so a frame lasts **16.7 ms**. Many moves are punishable by a window of 2–4 frames. Now put the two players 80 ms apart on the internet. The opponent's input for frame *f* reaches you about **5 frames** later.
+A fighting game runs at 60 frames per second, so a frame lasts 16.7 ms. Many moves can be punished only within 2 to 4 frames. Now put the two players 80 ms apart on the internet. The opponent's input for a frame reaches you about 5 frames later.
 
-There are only two honest options:
+There are two ways to deal with that:
 
-1. **Wait** until you know the opponent's input for every frame before simulating it. That is ==delay-based netcode==.
-2. **Guess** the opponent's input, simulate now, and fix the past when the guess turns out wrong. That is ==rollback netcode==.
+1. Wait. Simulate a frame only when you know the opponent's input for it. This is ==delay-based netcode==.
+2. Guess. Simulate now, and repair the past when the guess turns out wrong. This is ==rollback netcode==.
 
-Delay-based netcode delays *both* players' inputs by the same number of frames so both machines simulate identical frames. At 5 frames of delay every jab arrives 83 ms after the press, and the delay changes whenever the ping changes, which ruins muscle memory. Rollback keeps your own input instant and hides the opponent's latency instead.
+Waiting delays the inputs of both players by the same number of frames, so that both machines simulate the same thing. With 5 frames of delay, every jab comes 83 ms after the press. The delay also changes with the ping, so the timing that a player knows by heart stops working. Rollback shows your own input at once, and hides the delay of the opponent.
 
 ---
 
 ## Why guessing works
 
-Players do not change their input every frame. They hold *forward* for 20 frames, crouch for 30, press a button once. The simplest prediction, ==repeat the last confirmed input==, is right on most frames. When it is wrong, the game has a few frames of the opponent's real input that it did not know about, and those are the frames it must redo.
+Players do not change their input in every frame. They hold forward for 20 frames, crouch for 30, or press a button once. So the simplest guess is right in most frames: the opponent keeps doing what the last input said. When it is wrong, the game has to redo the frames in which it did not know the real input.
 
 ```text
 frame:        100 101 102 103 104 105 106
@@ -27,28 +27,28 @@ At frame 108 the input for 103 arrives: ↓ ≠ →
   -> continue at 108 as if nothing happened
 ```
 
-The re-simulated frames are never shown; only the corrected present is drawn. If the opponent's crouch changed little in 5 frames, the player sees a small correction. If the guess hid a whole attack, the opponent pops into the middle of it, which is why rollback games still add 1–3 frames of ==input delay== to shorten rollbacks.
+The frames that are simulated again are never shown. Only the corrected present is drawn. If the crouch changed little in 5 frames, the player sees a small correction. If the guess hid a whole attack, the opponent jumps into the middle of it. That is why games with rollback still add 1 to 3 frames of ==input delay==, which makes the rollbacks shorter.
 
 ---
 
-## What the simulation must provide
+## What the simulation has to provide
 
-Rollback is a contract between the netcode and the game simulation. The simulation must be:
+Rollback only works when the simulation of the game meets these conditions:
 
-| Requirement | Why | Typical cost |
+| The simulation has to be | Why | What it takes |
 | --- | --- | --- |
-| ==Deterministic== | Two machines must get the same result from the same inputs, or rollbacks desync | Fixed timestep, integer or fixed-point maths, seeded RNG, stable iteration order |
-| Cheap to save and load | A snapshot is taken every frame and loaded on every rollback | Plain arrays and structs; NetherRealm spent one to two man-years on saving and restoring state, and leaned on memory copies and buffer swaps instead of fixing up pointers |
-| Cheap to step | Up to *N* extra frames per rendered frame | With an 8-frame window, simulation must run in about 1/9 of the frame |
-| Separate from presentation | Sounds and particles must not fire again during re-simulation | Effects are triggered from confirmed state, or de-duplicated by event id |
+| Deterministic | The same inputs must give the same result on both machines, or they drift apart after a rollback | A fixed time step, whole numbers or fixed point, random numbers from a known seed, lists that are always read in the same order |
+| Cheap to save and load | A snapshot is taken in every frame and loaded in every rollback | Plain arrays and structs. NetherRealm spent one to two person-years on saving and restoring state, and relied on memory copies and swapped buffers instead of repairing pointers |
+| Cheap to step | Every drawn frame can need up to *N* extra steps | With a window of 8 frames, one step has about 1/9 of the frame |
+| Separate from sound and picture | Sounds and particles must not start again when a frame is simulated again | Effects start from confirmed frames, or each one has an ID and plays only once |
 
-The title of NetherRealm's GDC 2018 talk states the budget plainly: re-simulating **8 frames inside a 16 ms frame** for Mortal Kombat and Injustice 2.
+NetherRealm gave a talk about this at GDC 2018. Its title names the budget for Mortal Kombat and Injustice 2: 8 frames in 16 ms.
 
 ---
 
 ## A complete rollback loop
 
-This is a full, runnable rollback core in Python for a two-player game. The simulation is a tiny integer fighting game (the same one the demo runs). Inputs are bit masks: 1 = left, 2 = right, 4 = attack.
+This is a whole rollback core in Python for a game with two players. The simulation is a tiny fighting game that uses only whole numbers, the same one that the demo runs. Inputs are bit masks: 1 is left, 2 is right, 4 is attack.
 
 ```python
 from dataclasses import dataclass, field
@@ -129,8 +129,17 @@ class Rollback:
         for f in [f for f in self.saved if f < self.frame - self.window - 2]:
             del self.saved[f]
 ```
+```plain
+A small fighting game for two players that does not wait for the network.
 
-And a test that proves it is correct: run it against a simulated opponent with latency, then compare the state at every confirmed frame with a simulation that knew all inputs from the start.
+1. The rules use only whole numbers, so both computers get the same result.
+2. Your own button counts a few frames late. This gives it time to reach the other side.
+3. If the button of the other player has not arrived, guess that they still do the same as before, and play on. Keep a copy of each frame.
+4. If the real button arrives and the guess was wrong, go back to that frame, and play everything up to now again. The players see only the result.
+5. If the other side is more than 8 frames behind, wait. Copies that are too old to go back to are deleted.
+```
+
+The test below plays against a simulated opponent with latency. At every confirmed frame, it compares the state with a simulation that knew all inputs from the start.
 
 ```python
 import random
@@ -159,39 +168,43 @@ for F in range(3000):
         assert rb.saved[c + 1] == truth_at[c + 1], F
 print("rollbacks:", rb.rollbacks, "state matched at every confirmed frame")
 ```
+```plain
+A test with 3,000 frames, in which every button of the other player takes 5 frames to arrive. A second copy of the game gets all buttons at once, so it knows the truth. Every frame that can no longer change has to match this copy.
+```
 
-With 5 frames of latency and 2 of input delay, only 3 frames are ever predicted, so rollbacks are at most 3 frames deep.
+With 5 frames of latency and 2 of input delay, only 3 frames are ever guessed. So no rollback goes back more than 3 frames.
 
 ---
 
 ## Choosing the input delay
 
-Every frame of input delay removes a frame of prediction. The table shows the trade for a one-way latency of 5 frames (about 83 ms):
+Every frame of input delay is one frame less to guess. This is the trade for a latency of 5 frames one way, which is about 83 ms:
 
-| Input delay | Frames predicted | Feel of your own input | Worst visible correction |
+| Input delay | Frames guessed | Your own input | Largest correction you can see |
 | --- | --- | --- | --- |
-| 0 | 5 | instant | opponent jumps 5 frames of motion |
-| 2 | 3 | 33 ms, rarely noticed | 3 frames |
-| 5 | 0 | 83 ms, heavy | none (this is delay-based) |
+| 0 | 5 | at once | the opponent jumps by 5 frames of movement |
+| 2 | 3 | after 33 ms, rarely noticed | 3 frames |
+| 5 | 0 | after 83 ms, heavy | none (this is delay-based) |
 
-Most rollback games choose 1–3 frames and let players see the setting. Some adapt it to the measured ping, which trades consistency for smaller rollbacks; competitive players usually prefer a fixed value.
+Most games with rollback choose 1 to 3 frames and show players the setting. Some change it with the measured ping. That keeps rollbacks short, but the delay is no longer always the same, and competitive players usually prefer a fixed value.
 
 ---
 
-## Common failure modes
+## Common mistakes
 
-- **Desync after a rollback.** The re-simulated frames gave a different result than the first time, because something outside the saved state changed: a static variable, a cached physics query, an RNG that was not saved, a hash map iterated in a different order. Exchange a checksum of the state every confirmed frame and log the first frame that differs.
-- **Effects play twice.** A hit spark fired at frame 103, then the rollback re-simulated frame 103 and fired it again. Spawn presentation from confirmed frames, or give every event an id (frame + source) and skip ids already played.
-- **Rollback too deep.** On a bad connection the guess window grows past what the CPU can re-simulate, and the game hitches. Cap the window and stall (freeze one frame) instead of rolling back further.
-- **Time drift.** If one machine runs slightly ahead, it always predicts more frames than the other. Compare how far ahead each side is and slow the faster one by a frame now and then, as GGPO does.
-- **Floating point.** Even with a fixed timestep, different compilers and CPUs can round differently. Fighting games commonly use integers or fixed-point for anything that affects gameplay.
+- The machines desync after a rollback. A frame that was simulated again gave another result than the first time, because something outside the saved state had changed. That can be a static variable, a stored physics result, a random generator that was not saved, or a hash map read in another order. Exchange a checksum of every confirmed frame, and log the first one that differs.
+- Effects play twice. A hit spark started in frame 103, then the rollback simulated frame 103 again and started another one. Start effects from confirmed frames, or give each one an ID (frame and source) and skip the IDs that have already played.
+- Rollbacks get too long. On a bad connection, the game has to redo more frames than the processor can simulate in time, and the picture stutters. Limit the window, and freeze for one frame when it is full.
+- One machine runs ahead. It then always has to guess more frames than the other. Compare how far ahead each side is, and slow the faster one down by a frame now and then, as GGPO does.
+- Floating-point numbers round differently. Even with a fixed time step, another compiler or processor can give another last digit. Fighting games commonly use whole numbers or fixed point for everything that affects the match.
 
 ---
 
 ## When to use it, and when not to
 
-- **Use it for** fighting games, platform fighters, sports and racing games with few players, and any peer-to-peer game where inputs are small and the state is compact.
-- **Skip it for** large-player-count games, big physics worlds and RTS games with thousands of units, where saving and re-simulating the state every frame is too expensive; use client/server prediction with an authoritative server, or deterministic lockstep with input delay.
+Use it for fighting games, platform fighters, and sports and racing games with few players. It also suits other games in which two machines are connected directly, the inputs are small and the state is compact.
+
+Do without it when there are many players, a large physics world or thousands of units. Saving all of that and simulating it again in every frame is too expensive. Use prediction with a server that has the last word, or deterministic lockstep with input delay.
 
 ---
 
