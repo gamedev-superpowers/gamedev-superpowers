@@ -1,0 +1,74 @@
+---
+// A still of a YouTube video. It plays where it stands, and nothing of the player loads before that.
+interface Props {
+  video: string;
+  title: string;
+  /** Second to start at. */
+  start?: number;
+  /** YouTube's own cover, or one of the three moments it keeps of every video. */
+  frame?: 'default' | 1 | 2 | 3;
+  still?: string;
+}
+const { video, title, start = 0, frame = 'default', still = `https://i.ytimg.com/vi/${video}/maxres${frame}.jpg` } = Astro.props;
+---
+
+<div class="screen">
+  <button type="button" data-video={video} data-start={start}>
+    <img src={still} alt="" loading="lazy" />
+    <span class="btn btn-primary">▶ {title}</span>
+  </button>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-video]').forEach((button) => {
+    // For a video without a large still YouTube sends a gray one, 120 pixels wide.
+    const still = button.querySelector('img')!;
+    const check = () => still.naturalWidth === 120 && (still.src = still.src.replace('maxres', 'hq'));
+    if (still.complete) check();
+    else still.addEventListener('load', check, { once: true });
+
+    button.addEventListener('click', () => {
+      const { video, start } = button.dataset;
+      const frame = Object.assign(document.createElement('iframe'), {
+        src: `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&rel=0&start=${start}`,
+        title: button.textContent!.trim(),
+        allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture',
+      });
+      button.replaceWith(frame);
+      frame.focus();
+    });
+  });
+</script>
+
+<style>
+  .screen {
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--radius-panel);
+    background: var(--color-stage);
+  }
+
+  .screen :is(button, img),
+  .screen :global(iframe) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    object-fit: cover;
+  }
+
+  button {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .btn {
+    position: absolute;
+    inset: 0;
+    width: max-content;
+    max-width: 90%;
+    height: max-content;
+    margin: auto;
+  }
+</style>

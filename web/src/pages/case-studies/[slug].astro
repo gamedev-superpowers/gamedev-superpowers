@@ -2,6 +2,7 @@
 import Button from '../../components/Button.astro';
 import Cartridge from '../../components/Cartridge.astro';
 import CaseShelf from '../../components/CaseShelf.astro';
+import CaseStory from '../../components/CaseStory.astro';
 import ConsolePhoto from '../../components/ConsolePhoto.astro';
 import LevelBadge from '../../components/LevelBadge.astro';
 import DemoPreview from '../../components/DemoPreview.astro';
@@ -37,6 +38,7 @@ export function getStaticPaths() {
 
 const sortedCases = [...cases].sort((a, b) => a.game.localeCompare(b.game) || a.title.localeCompare(b.title));
 const study = sortedCases.find((item) => caseSlug(item) === Astro.params.slug)!;
+const { story } = study;
 const currentIndex = sortedCases.indexOf(study);
 const previous = sortedCases[currentIndex - 1];
 const next = sortedCases[currentIndex + 1];
@@ -45,7 +47,9 @@ const machine = study.console ? getConsole(study.console) : undefined;
 
 const engineLabels: Record<string, string> = { unity: 'Unity', unreal: 'Unreal Engine', godot: 'Godot' };
 
-const techniques = study.concepts.map((slug) => {
+// A step of the story already shows the demo of its lesson and links to it.
+const shown = new Set(story?.steps.map((step) => step.lesson));
+const techniques = study.concepts.filter((slug) => !shown.has(slug)).map((slug) => {
   const lesson = getLesson(slug);
   const chapter = chapterOf(lesson);
   const whenToUse = lessonSection(lesson, 'When to use it');
@@ -65,8 +69,9 @@ const symptoms = techniques
   .flatMap(({ lesson, tone }) => lesson.symptoms.slice(0, 2).map((text) => ({ text, lesson, tone })))
   .slice(0, 6);
 
-const primaryStage = techniques[0]?.chapter?.stage ?? 1;
-const primaryStageName = techniques[0]?.chapter?.stageName ?? stages[0].name;
+const primaryChapter = chapterOf(getLesson(study.concepts[0]));
+const primaryStage = primaryChapter?.stage ?? 1;
+const primaryStageName = primaryChapter?.stageName ?? stages[0].name;
 const primaryTone = stageTone(primaryStage);
 
 const related = sortedCases
@@ -80,30 +85,23 @@ const related = sortedCases
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'Article',
-  headline: `${study.game}: ${study.title}`,
+  headline: story?.title ?? `${study.game}: ${study.title}`,
   description: study.takeaway,
   url: new URL(Astro.url.pathname, Astro.site).href,
   about: { '@type': 'VideoGame', name: study.game },
-  citation: { '@type': 'CreativeWork', name: study.title, author: study.by, url: study.url },
+  citation: (story?.sources ?? [study]).map((source) => ({ '@type': 'CreativeWork', name: source.title, author: source.by, url: source.url })),
   inLanguage: 'en',
 };
 // Each fact once: a speaker who is also the studio, or a venue that already names the year, is not repeated.
+// A story names its speakers and years in the list of sources.
+const talk = [study.by, study.studio, study.venue, study.year && !String(study.venue ?? '').includes(String(study.year)) && String(study.year)];
 const bylinePills = [
-  ...new Set(
-    [
-      primaryStageName,
-      study.by,
-      study.studio,
-      study.engine ? engineLabels[study.engine] : undefined,
-      study.venue,
-      study.year && !String(study.venue ?? '').includes(String(study.year)) ? String(study.year) : undefined,
-    ].filter(Boolean) as string[],
-  ),
+  ...new Set([primaryStageName, study.engine && engineLabels[study.engine], ...(story ? [study.studio] : talk)].filter(Boolean) as string[]),
 ];
 ---
 
-<Base title={`${study.searchTitle ?? (study.title.includes(study.game) ? study.title : `${study.game}: ${study.title}`)} | GameDev Superpowers`} description={study.takeaway} type="article" schema={schema}>
-  <article class="container study" data-case-detail data-stage={primaryTone}>
+<Base title={`${story ? story.searchTitle ?? story.title : study.searchTitle ?? (study.title.includes(study.game) ? study.title : `${study.game}: ${study.title}`)} | GameDev Superpowers`} description={study.takeaway} type="article" schema={schema}>
+  <article class:list={['container study', { told: story }]} data-case-detail data-stage={primaryTone}>
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href={url('case-studies/')}>Case studies</a>
       <span aria-hidden="true">/</span>
@@ -113,13 +111,14 @@ const bylinePills = [
 
     <header class="study-hero" style={study.cartridge && `--art: url(${url(`covers/${study.cartridge.cover}.webp`)})`}>
       <div class="study-hero-body">
-        <p class="kicker">How {study.game} did it</p>
-        <h1 class="page-title">{study.title}</h1>
+        <p class="kicker">{story ? study.game : `How ${study.game} did it`}</p>
+        <h1 class="page-title">{story?.title ?? study.title}</h1>
         <ul class="byline-pills" aria-label="Source details">
           {bylinePills.map((pill) => <li>{pill}</li>)}
         </ul>
         <div class="hero-actions">
-          <Button href={study.url} target="_blank">Watch or read the original ↗</Button>
+          {story && <Button href="#story">How it works ↓</Button>}
+          <Button href={study.url} target="_blank" variant={story ? 'secondary' : 'primary'}>Watch or read the original ↗</Button>
           {machine && (
             <a class="machine" href={consolePageUrl(machine.slug)}>
               <span class="machine-photo"><ConsolePhoto item={machine} widths={[320]} sizes="5rem" eager /></span>
@@ -131,94 +130,100 @@ const bylinePills = [
       <Cartridge study={study} eager spin />
     </header>
 
-    <section class="breakdown" aria-label="Engineering breakdown">
-      {
-        study.problem && (
-          <div class="breakdown-card">
-            <p class="kicker">The problem</p>
-            <p class="breakdown-body">{study.problem}</p>
+    {story ? <CaseStory story={story} slug={caseSlug(study)} /> : (
+      <Fragment>
+        <section class="breakdown" aria-label="Engineering breakdown">
+          {
+            study.problem && (
+              <div class="breakdown-card">
+                <p class="kicker">The problem</p>
+                <p class="breakdown-body">{study.problem}</p>
+              </div>
+            )
+          }
+          <div class="breakdown-card breakdown-highlight">
+            <p class="kicker">What they built</p>
+            <p class="breakdown-body">{study.takeaway}</p>
           </div>
-        )
-      }
-      <div class="breakdown-card breakdown-highlight">
-        <p class="kicker">What they built</p>
-        <p class="breakdown-body">{study.takeaway}</p>
-      </div>
-      {
-        study.tradeoff && (
-          <div class="breakdown-card">
-            <p class="kicker">The trade-off</p>
-            <p class="breakdown-body">{study.tradeoff}</p>
-          </div>
-        )
-      }
-    </section>
-
-    {
-      symptoms.length > 0 && (
-        <section class="symptoms-strip" aria-labelledby="symptoms-title">
-          <div class="strip-head">
-            <p class="kicker">When to study this</p>
-            <h2 id="symptoms-title">Real bugs and problems this talk solves</h2>
-          </div>
-          <ul class="symptom-list">
-            {symptoms.map(({ text, lesson, tone }) => (
-              <li data-stage={tone}>
-                <a href={lessonPageUrl(lesson.slug)}>
-                  <i class="stage-dot" aria-hidden="true" />
-                  <span class="symptom-copy">{text.charAt(0).toUpperCase() + text.slice(1)}</span>
-                  <span class="symptom-link">{lesson.name} →</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          {
+            study.tradeoff && (
+              <div class="breakdown-card">
+                <p class="kicker">The trade-off</p>
+                <p class="breakdown-body">{study.tradeoff}</p>
+              </div>
+            )
+          }
         </section>
-      )
-    }
 
-    <section class="section-block" aria-labelledby="techniques-title">
-      <div class="section-block-head">
-        <p class="kicker">Interactive lessons</p>
-        <h2 id="techniques-title">The techniques behind it ({techniques.length})</h2>
-      </div>
-      <ul class="tech-grid">
         {
-          techniques.map(({ lesson, chapter, tone, level, deep, minutes, scripts, whenToUse }) => (
-            <li class="tech-card" data-stage={tone}>
-              <div class="tech-surface">
-                {scripts && (
-                  <a class="tech-media" href={lessonPageUrl(lesson.slug)} aria-hidden="true" tabindex="-1">
-                    <DemoPreview slug={lesson.slug} />
-                  </a>
-                )}
-                <div class="tech-body">
-                  {chapter && <span class="tech-chapter">{chapter.title}</span>}
-                  <h3>
-                    <a href={lessonPageUrl(lesson.slug)}>{lesson.name}</a>
-                  </h3>
-                  <p class="tech-tagline" set:html={renderInline(lesson.tagline)} />
-                  <p class="tech-excerpt" set:html={renderInline(firstSentences(lesson.text, 2))} />
-                  {whenToUse && (
-                    <p class="tech-when">
-                      <strong>Use it when:</strong> <span set:html={renderInline(whenToUse)} />
-                    </p>
+          symptoms.length > 0 && (
+            <section class="symptoms-strip" aria-labelledby="symptoms-title">
+              <div class="strip-head">
+                <p class="kicker">When to study this</p>
+                <h2 id="symptoms-title">Real bugs and problems this talk solves</h2>
+              </div>
+              <ul class="symptom-list">
+                {symptoms.map(({ text, lesson, tone }) => (
+                  <li data-stage={tone}>
+                    <a href={lessonPageUrl(lesson.slug)}>
+                      <i class="stage-dot" aria-hidden="true" />
+                      <span class="symptom-copy">{text.charAt(0).toUpperCase() + text.slice(1)}</span>
+                      <span class="symptom-link">{lesson.name} →</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        }
+      </Fragment>
+    )}
+
+    {techniques.length > 0 && (
+      <section class="section-block" aria-labelledby="techniques-title">
+        <div class="section-block-head">
+          <p class="kicker">Interactive lessons</p>
+          <h2 id="techniques-title">{story ? 'Also in this game' : `The techniques behind it (${techniques.length})`}</h2>
+        </div>
+        <ul class="tech-grid">
+          {
+            techniques.map(({ lesson, chapter, tone, level, deep, minutes, scripts, whenToUse }) => (
+              <li class="tech-card" data-stage={tone}>
+                <div class="tech-surface">
+                  {scripts && (
+                    <a class="tech-media" href={lessonPageUrl(lesson.slug)} aria-hidden="true" tabindex="-1">
+                      <DemoPreview slug={lesson.slug} />
+                    </a>
                   )}
-                  <div class="tech-foot">
-                    <LevelBadge level={level} />
-                    {deep && <span class="tag tag-deep">Deep dive</span>}
-                    <span class="tech-time">{minutes} min</span>
-                    <div class="tech-links">
-                      <a class="tech-go" href={lessonPageUrl(lesson.slug)}>Read lesson →</a>
-                      <a class="tech-study" href={`${lessonPageUrl(lesson.slug)}#prove`}>Quiz yourself</a>
+                  <div class="tech-body">
+                    {chapter && <span class="tech-chapter">{chapter.title}</span>}
+                    <h3>
+                      <a href={lessonPageUrl(lesson.slug)}>{lesson.name}</a>
+                    </h3>
+                    <p class="tech-tagline" set:html={renderInline(lesson.tagline)} />
+                    <p class="tech-excerpt" set:html={renderInline(firstSentences(lesson.text, 2))} />
+                    {whenToUse && (
+                      <p class="tech-when">
+                        <strong>Use it when:</strong> <span set:html={renderInline(whenToUse)} />
+                      </p>
+                    )}
+                    <div class="tech-foot">
+                      <LevelBadge level={level} />
+                      {deep && <span class="tag tag-deep">Deep dive</span>}
+                      <span class="tech-time">{minutes} min</span>
+                      <div class="tech-links">
+                        <a class="tech-go" href={lessonPageUrl(lesson.slug)}>Read lesson →</a>
+                        <a class="tech-study" href={`${lessonPageUrl(lesson.slug)}#prove`}>Quiz yourself</a>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            </li>
-          ))
-        }
-      </ul>
-    </section>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    )}
 
     {
       related.length > 0 && (

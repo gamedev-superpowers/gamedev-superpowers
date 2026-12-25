@@ -259,17 +259,45 @@ export interface CaseStudy {
   console?: string;
   personSlugs?: string[];
   cartridge?: { cover: string; shell: string };
+  story?: CaseStory;
+}
+
+/** One part of a case study, with a demo to play, a minute of a talk or a moment of a trailer to watch. */
+export interface CaseStep {
+  title: string;
+  text: string[];
+  number?: [big: string, unit: string];
+  /** Slug of the lesson whose demo shows the idea. */
+  lesson?: string;
+  watch?: [source: string, at: string];
+  clip?: [trailer: number, second: number];
+}
+
+/** How the makers of a game did one thing, from data/cases/. `[[id]]` in a step cites a source. */
+export interface CaseStory {
+  title: string;
+  searchTitle?: string;
+  tldr: { problem: string; trick: string; price: string; steal: string };
+  facts: [label: string, value: string, detail: string, source: string][];
+  steps: CaseStep[];
+  tried?: { text: string; source: string }[];
+  copy: string[];
+  avoid: string[];
+  quotes?: { text: string; by: string; source: string }[];
+  steam?: number;
+  sources: Source[];
 }
 
 /** A total that was published, on the day it was true or about then. */
 export type WishlistPoint = [date: string, total: number, source: string, event?: string, about?: boolean];
 
-export interface LaunchSource {
+/** A source of a case study, which the text cites by its id. */
+export interface Source {
   id: string;
   kind: string;
   title: string;
   by: string;
-  year: number;
+  year?: number;
   url: string;
   why: string;
   first?: boolean;
@@ -310,7 +338,7 @@ export interface Launch {
   copy: string[];
   quotes?: { text: string; by: string; source: string }[];
   lessons: string[];
-  sources: LaunchSource[];
+  sources: Source[];
   cartridge: { cover: string; shell: string };
 }
 

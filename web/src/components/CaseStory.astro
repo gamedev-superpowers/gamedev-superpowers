@@ -1,0 +1,195 @@
+---
+// The long story of a case study, from its file in data/cases/. A step shows the demo of its lesson, else the game in motion, else the talk.
+import '../styles/demo.css';
+import '../styles/prose.css';
+import '../styles/story.css';
+import { citer } from '../lib/cite';
+import { findDemoScripts, getLesson, posterShape, posterUrl, type CaseStep, type CaseStory } from '../lib/handbook';
+import { renderInline } from '../lib/markdown';
+import { lessonPageUrl } from '../lib/site';
+import FootageLoop from './FootageLoop.astro';
+import VideoStill from './VideoStill.astro';
+
+interface Props { story: CaseStory; slug: string }
+const { story, slug } = Astro.props;
+const { cite, text } = citer(story.sources);
+
+const brief = [
+  ['The problem', story.tldr.problem],
+  ['The trick', story.tldr.trick],
+  ['The price', story.tldr.price],
+  ['Steal this', story.tldr.steal],
+];
+
+const still = async (lesson: string) => posterUrl(lesson) && `--poster: url(${posterUrl(lesson)}); --poster-shape: ${await posterShape(lesson)}`;
+// A talk that comes back shows another of its moments.
+const frames = ['default', 2, 3, 1] as const;
+const talk = ([id, at]: NonNullable<CaseStep['watch']>, step: number) => {
+  const source = story.sources.find((item) => item.id === id)!;
+  const video = source.url.match(/(?:[?&]v=|youtu\.be\/)([\w-]+)/)![1];
+  const start = at.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+  const earlier = story.steps.slice(0, step).filter(({ watch }) => watch?.[0] === id);
+  return {
+    source,
+    video,
+    start,
+    frame: frames[earlier.length % frames.length],
+    title: `Watch from ${at}`,
+    link: `https://www.youtube.com/watch?v=${video}&t=${start}s`,
+  };
+};
+const steps = await Promise.all(story.steps.map(async (step, index) => ({
+  ...step,
+  lesson: step.lesson ? { ...getLesson(step.lesson), scripts: findDemoScripts(step.lesson), still: await still(step.lesson) } : undefined,
+  watch: step.watch && talk(step.watch, index),
+})));
+---
+
+<section class="block" aria-labelledby="tldr">
+  <h2 id="tldr">TL;DR</h2>
+  <dl class="tldr">{brief.map(([label, line]) => <div><dt>{label}</dt><dd set:html={renderInline(line)} /></div>)}</dl>
+</section>
+
+<section class="block" aria-labelledby="setup">
+  <h2 id="setup">Who made it, and with what</h2>
+  <dl class="setup">
+    {story.facts.map(([label, value, detail, source]) => (
+      <div>
+        <dt>{label}</dt>
+        <dd><strong>{value}</strong> <span set:html={text(`${detail} [[${source}]]`)} /></dd>
+      </div>
+    ))}
+  </dl>
+</section>
+
+<section class="story" aria-labelledby="story">
+  <h2 id="story">How it works</h2>
+  {steps.map(({ title, text: paragraphs, number, lesson, watch, clip }, index) => (
+    <section class="step" aria-labelledby={`step-${index + 1}`}>
+      <header>
+        <h3 id={`step-${index + 1}`}>{title}</h3>
+        {number && <p><strong>{number[0]}</strong> {number[1]}</p>}
+      </header>
+      {lesson?.scripts ? (
+        <div class="picture demo" style={lesson.still} data-slug={lesson.slug} data-scripts={lesson.scripts} />
+      ) : clip ? (
+        <div class="picture"><FootageLoop slug={slug} index={index + 1} title={title} /></div>
+      ) : watch && (
+        <div class="picture"><VideoStill video={watch.video} start={watch.start} frame={watch.frame} title={watch.title} /></div>
+      )}
+      <div class="prose">
+        {paragraphs.map((paragraph) => <p set:html={text(paragraph)} />)}
+        {lesson && <p><a href={lessonPageUrl(lesson.slug)}>Learn it: {lesson.name} →</a></p>}
+        {watch && (
+          <p class="from">{lesson?.scripts || clip
+            ? <a href={watch.link} target="_blank" rel="noopener noreferrer">{watch.title}: {watch.source.title} ↗</a>
+            : `${watch.source.by}, ${watch.source.title}`}</p>
+        )}
+      </div>
+    </section>
+  ))}
+</section>
+
+{story.quotes?.map((quote) => (
+  <figure class="said">
+    <blockquote>“{quote.text}”</blockquote>
+    <figcaption>{quote.by} <Fragment set:html={cite(quote.source)} /></figcaption>
+  </figure>
+))}
+
+<div class="lists">
+  <section aria-labelledby="copy">
+    <h2 id="copy">Worth copying</h2>
+    <ol>{story.copy.map((item) => <li set:html={renderInline(item)} />)}</ol>
+    <h2>Leave it out when</h2>
+    <ul>{story.avoid.map((item) => <li set:html={renderInline(item)} />)}</ul>
+  </section>
+  {story.tried && (
+    <section aria-labelledby="tried">
+      <h2 id="tried">What they would do differently</h2>
+      <ul>{story.tried.map((item) => <li set:html={text(`${item.text} [[${item.source}]]`)} />)}</ul>
+    </section>
+  )}
+</div>
+
+<section class="block" aria-labelledby="sources">
+  <h2 id="sources">Where this comes from</h2>
+  <ol class="origins">
+    {story.sources.map((source, index) => (
+      <li id={`source-${index + 1}`}>
+        <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+        <span>{[source.by, source.year].filter(Boolean).join(', ')}{source.first && ' · Start here'}</span>
+        <span>{source.why}</span>
+      </li>
+    ))}
+  </ol>
+  {story.steam && story.steps.some((step) => step.clip) && (
+    <p class="credit">Footage from the trailers on the <a href={`https://store.steampowered.com/app/${story.steam}/`} target="_blank" rel="noopener noreferrer">Steam page</a>.</p>
+  )}
+</section>
+
+<script>
+  import { mountDemo } from '../scripts/demo-player';
+
+  // A demo loads its scripts when the reader is about to reach it.
+  const near = new IntersectionObserver((entries) => entries.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    near.unobserve(target);
+    mountDemo(target as HTMLElement).catch(console.error);
+  }), { rootMargin: '50%' });
+  document.querySelectorAll('.step > .demo').forEach((demo) => near.observe(demo));
+</script>
+
+<style>
+  .step {
+    display: grid;
+    grid-template: 'picture head' auto 'picture text' 1fr / minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-4) var(--space-7);
+  }
+
+  .step:not(:has(.picture)) {
+    grid-template: 'head' auto 'text' auto / minmax(0, 1fr);
+  }
+
+  header {
+    grid-area: head;
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  header p {
+    color: var(--color-text-muted);
+  }
+
+  header strong {
+    display: block;
+    color: var(--color-text);
+    font: var(--weight-medium) var(--text-display) / var(--leading-display) var(--font-serif);
+    letter-spacing: var(--tracking-display);
+  }
+
+  h3 {
+    font: var(--weight-strong) var(--text-heading) / var(--leading-heading) var(--font-serif);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .picture {
+    grid-area: picture;
+    align-self: start;
+  }
+
+  .prose {
+    grid-area: text;
+  }
+
+  .from {
+    color: var(--color-text-muted);
+    font-size: var(--text-body);
+  }
+
+  @media (width < 56rem) {
+    .step {
+      grid-template: 'head' auto 'picture' auto 'text' auto / minmax(0, 1fr);
+    }
+  }
+</style>
