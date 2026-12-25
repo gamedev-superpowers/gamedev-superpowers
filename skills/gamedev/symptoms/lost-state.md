@@ -49,6 +49,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - link is saturated but half the objects are stale: [State sync with a priority accumulator](../lessons/state-sync-priority.md)
 - server handoff duplicates inventory: [Server transfer](../lessons/server-transfer.md)
 - progress rolls back after disconnect; two hosts after reconnect: [Host migration](../lessons/host-migration.md)
+- duplicated items: [Anti-cheat](../lessons/anti-cheat.md)
 
 ## VR
 
