@@ -36,6 +36,7 @@ PLACED_SECTIONS = {"When to use it": "Use it when", "Common mistakes": "Traps"}
 
 MARK = re.compile(r"==([^=\n]+?)==")
 LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(([^)\s]+)\)")
+WRITTEN = set()
 BLOCK_RE = re.compile(r"<!-- if ([a-z-]+) -->\n?(.*?)<!-- end -->\n?", re.S)
 
 
@@ -45,8 +46,20 @@ def load(path):
 
 def write(path, text):
     # ==term== is a reader-facing highlight on the website; agents get plain text.
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(MARK.sub(r"\1", text), encoding="utf-8", newline="\n")
+    # A file that has not changed is left alone, because writing hundreds of small files is most of a build.
+    WRITTEN.add(path)
+    data = MARK.sub(r"\1", text).encode("utf-8")
+    if not path.is_file() or path.read_bytes() != data:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+
+def remove_stale(folder):
+    for path in sorted(folder.rglob("*"), reverse=True):
+        if path.is_file() and path not in WRITTEN:
+            path.unlink()
+        elif path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
 
 
 def citation(ref):
@@ -226,7 +239,16 @@ def slug_map(chapters):
     return "\n".join(f"- **{title}:** " + ", ".join(f"`{lesson['slug']}`" for lesson in lessons) for title, lessons in chapters)
 
 
-def search_index(lessons):
+def search_index(lessons, translator):
+    """What the search reads. `asks` are the causes of the translator, in the words people complain in."""
+    asks = {}
+    for phrase in translator["phrases"]:
+        for check, slugs in phrase["checks"]:
+            for slug in slugs:
+                asks.setdefault(slug, []).append(check)
+    for said, _, slugs in translator["examples"]:
+        for slug in slugs:
+            asks.setdefault(slug, []).append(said)
     entries = []
     for lesson in lessons:
         bar = lesson.get("bar")
@@ -239,6 +261,7 @@ def search_index(lessons):
             "path": f"lessons/{lesson['slug']}.md",
             "terms": lesson.get("terms", []),
             "symptoms": lesson.get("symptoms", []),
+            **({"asks": asks[lesson["slug"]]} if lesson["slug"] in asks else {}),
             "tagline": lesson.get("tagline", ""),
             "avoid": lesson.get("avoid", ""),
             "engines": lesson.get("engines", {}),
@@ -394,7 +417,7 @@ def build_gamedev(data, output, variants):
     write(folder / "lessons.md", index_page(chapters))
     write(folder / "map.md", "# Lesson map\n\nEvery lesson by area. A slug is the file `lessons/<slug>.md`.\n\n" + slug_map(chapters) + "\n")
 
-    write(folder / "data" / "index.json", json.dumps(search_index(lessons), ensure_ascii=False, separators=(",", ":")) + "\n")
+    write(folder / "data" / "index.json", json.dumps(search_index(lessons, translator), ensure_ascii=False, separators=(",", ":")) + "\n")
     write(folder / "scripts" / "find.py", (source / "find.py").read_text(encoding="utf-8").replace("\r\n", "\n"))
 
     guides = load("data/builds.json")
@@ -414,6 +437,8 @@ def build_verify(output):
     for page in sorted(source.rglob("*.md")):
         text = page.read_text(encoding="utf-8").replace("\r\n", "\n")
         write(output / "game-verify" / page.relative_to(source), text if page.name == "SKILL.md" else with_contents(text))
+    for script in sorted((source / "scripts").glob("*.py")):
+        write(output / "game-verify/scripts" / script.name, script.read_text(encoding="utf-8"))
 
 
 def validate_skills(output):
@@ -477,9 +502,9 @@ def main():
     output = args.plugin_dir / "skills" if args.plugin_dir else args.out or ROOT / "skills"
 
     data = load("web/src/generated/handbook.json")
-    shutil.rmtree(output, ignore_errors=True)
     families, builds = build_gamedev(data, output, variants)
     build_verify(output)
+    remove_stale(output)
     if args.plugin_dir:
         # Older callers passed --layout unified and expect that suffix in the plugin name.
         suffix = [args.layout] if args.layout else []
