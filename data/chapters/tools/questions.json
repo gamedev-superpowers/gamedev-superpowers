@@ -1,70 +1,70 @@
 {
  "in-game-console": {
-  "question": "A tester's video shows a player flying through walls in your live multiplayer game. Your console has 'noclip' for QA. What is the most likely gap?",
+  "question": "A video shows a player flying through walls in your live multiplayer game. Your console has a noclip command for testers. What is the most likely gap?",
   "answers": [
-   "Cheat commands are not flagged and checked on the server, so the client can run them in a release build",
-   "The console should be hidden behind a key combination so that ordinary players cannot open it",
-   "Noclip must be removed entirely, because any cheat command in the code can be triggered by players"
+   "The server runs cheat commands without checking if they are allowed",
+   "The console opens with a key that ordinary players can find out",
+   "The game has a noclip command at all, even for its own testers"
   ],
-  "why": "Hiding the console does not stop a modified client. Cheats must be flagged, compiled out or disabled in release, and checked by the server in multiplayer. Removing QA tools entirely costs testers far more time than it saves."
+  "why": "A player with a changed copy of the game can reach any console, hidden or not. Mark the cheat commands, switch them off in released builds, and let the server refuse them. Removing them altogether takes a daily tool away from your testers."
  },
  "debug-visualization": {
-  "question": "Your green debug sphere clearly intersects the enemy on screen, yet zero damage registers—you discover the visualizer drew transform.position with hardcoded radius 1.5 while combat queried socketPos with weapon.reach. What rule was violated?",
+  "question": "A green debug sphere touches the enemy, but the hit does no damage. The sphere is drawn at the character with a fixed radius of 1.5, while the attack tests from the weapon with the weapon's reach. Which rule was broken?",
   "answers": [
-   "Debug visuals must consume the exact live structs and query parameters used by gameplay",
-   "Debug spheres should draw slightly inside the real hitbox so edge grazes read conservatively",
-   "Gameplay hit checks should query the debug primitive mesh directly so visuals and physics match"
+   "Draw the values that the attack really uses, never a copy of them",
+   "Draw the sphere a little smaller than the area that can be hit",
+   "Let the attack test against the debug sphere, so that both agree"
   ],
-  "why": "A debug drawing built from copied constants actively misleads engineers into chasing phantom bugs. Emit draw primitives straight from the exact same parameters and transforms passed into the live gameplay check.",
+  "why": "A drawing with its own numbers shows something that does not happen, and you look for the bug in the wrong place. Pass the position and the radius of the real test to the drawing. A smaller sphere is still a second set of numbers. And the game must not depend on debug drawing, because released builds leave it out.",
   "practice": [
    {
-    "question": "A ground-check raycast misfires on one single 8 ms frame during a fast 120 FPS dash—flashing on screen far too briefly for anyone to see which surface it hit. How do debug visualizers capture transient bugs?",
+    "question": "During a fast dash at 120 fps, a ground check goes wrong in a single frame. Its line is on screen for 8 ms, so nobody can see what it hit. What helps?",
     "answers": [
-     "Add timed persistence (e.g. 2 s decay) with hit/miss colors, plus frame-step pause and free-cam",
-     "Drop timeScale to 0.05 automatically whenever a dash raycast misses so testers can inspect it",
-     "Dump all 120 raycast origin/direction tuples per second to a CSV file for offline plotting"
+     "Keep the line on screen for 2 seconds, colored by hit or miss, and add a pause",
+     "Slow the game down to 5% by itself whenever a ground check misses in a dash",
+     "Write all 120 checks of every second to a file, and plot them afterwards"
     ],
-    "why": "At 120 FPS one frame lasts 8 ms: you may catch a flash, but not what the ray hit. Giving debug shapes configurable duration, contact-normal ticks, and a pause/step free camera turns elusive 1-frame bugs into obvious visual proofs."
+    "why": "The check lasts one frame, but its drawing may stay longer. With a color for hit or miss, a pause and a camera you can move, there is time to look. Slowing down after the miss comes too late, and a file of numbers is much harder to read than a line in the scene."
    }
   ]
  },
  "hot-reload": {
-  "question": "You add live C++ gameplay DLL hot-reloading so designers can iterate on combat code without restarting, yet every reload resets the player back to the start menu with empty health and inventory. What boundary was missed?",
+  "question": "You can load new combat code into the running game. But after each reload the player is back in the start menu, with no health and no items. What has to change?",
   "answers": [
-   "Keep long-lived game state inside host-owned memory passed to the DLL rather than inside static globals inside the DLL",
-   "Compile the hot-reloaded gameplay DLL with -O3 optimizations disabled so local stack variables persist across reloads",
-   "Pause the OS filesystem watcher for five seconds after compiling so the host reloads memory before code"
+   "Keep the game's state in memory that the main program owns",
+   "Build the new code without optimizations, so that it keeps its variables",
+   "Wait five seconds after compiling, so that the memory is loaded first"
   ],
-  "why": "Unloading a shared library wipes its static/global data segment. Separating state (persistent arena owned by the host executable) from behavior (swappable code module) lets the live world keep running seamlessly across reloads.",
+  "why": "Unloading a code library throws its global variables away. If the main program owns the state and only passes it in, the new code goes on where the old code stopped. Optimization settings do not save variables from being unloaded, and waiting only delays the loss.",
   "practice": [
    {
-    "question": "After hot-reloading your combat DLL, triggering a previously registered OnHit delegate immediately crashes with an access violation even though all game state memory stayed intact. What went stale?",
+    "question": "After a reload, all health and items are still there. But the next hit crashes the game, because it calls a function that was registered for OnHit before the reload. What is out of date?",
     "answers": [
-     "Raw function pointers in live callbacks still pointed into unmapped pages of the unloaded DLL",
-     "The CPU instruction cache kept executing stale delegate thunks from the previous module layout",
-     "Unloading the DLL freed heap-allocated structs created by constructors inside the old module"
+     "The stored address of the function, which points into the old library",
+     "The processor's cache, which still holds instructions of the old library",
+     "The objects in memory, which were freed together with the old library"
     ],
-    "why": "Code addresses shift whenever a module reloads. Storing raw function pointers or vtable pointers across reloads dangles into freed address space; bind callbacks via stable symbol/enum IDs or refresh dispatch tables immediately on reload."
+    "why": "The new library usually sits at another address, so the saved pointer leads into memory that is gone. Register the functions again after each reload, or store a name or number and look the function up. The processor's cache follows by itself, and the objects are still there, because health and items survived."
    }
   ]
  },
  "asset-pipeline": {
-  "question": "Switching git branches updates file modification timestamps on 3,500 unchanged art files, triggering a 40-minute full asset re-bake every time engineers switch tasks. What makes incremental builds fast and reliable?",
+  "question": "You switch to another git branch. 3,500 art files get a new modification time, although nothing in them changed, and the game rebuilds them all for 40 minutes. How should the pipeline decide what to rebuild?",
   "answers": [
-   "Key build outputs by a content hash of source bytes, importer settings, and tool version",
-   "Maintain a tracked manifest file where artists check in modified asset paths per commit",
-   "Run a post-checkout git hook that restores each asset's modification time from commit history"
+   "By a hash of the file's content, its settings and the tool's version",
+   "By a list in which artists write down which files they have changed",
+   "By the modification time, which a script restores after every switch"
   ],
-  "why": "Timestamps lie after branch switches, re-saves, or tool upgrades—causing both unnecessary rebuilds and stale outputs. Content-addressed hashing detects true semantic changes deterministically and lets teams share pre-baked artifacts across machines.",
+  "why": "A time says when a file was written, and nothing about whether it is different. A hash changes only when something that matters has changed, so the whole team can share finished results. A list depends on people remembering it, and restored times miss a new version of the tool.",
   "practice": [
    {
-    "question": "A 4K PNG UI background is 2 MB on disk, yet expands to 64 MB of uncompressed RGBA8 VRAM in the shipped mobile build and causes an out-of-memory crash. What stage of the asset pipeline was bypassed?",
+    "question": "A menu background is a 4K PNG of 2 MB. In your mobile game it takes 64 MB of graphics memory, and the game runs out of memory. Which step was left out?",
     "answers": [
-     "Offline cooking into a GPU block-compressed format (ASTC on mobile) instead of shipping the raw PNG",
-     "Re-encoding the PNG with aggressive lossless zlib compression before packing the mobile bundle",
-     "Converting the 4K UI asset to 16-bit half-float format so the mobile GPU decodes it faster"
+     "Converting it to a format the graphics chip can read, such as ASTC",
+     "Compressing the PNG harder before it goes into the mobile build",
+     "Converting it to 16 bits per channel, so that it is read faster"
     ],
-    "why": "GPUs cannot sample PNG/JPG directly—engines decompress them into full uncompressed RGBA8 in VRAM (4096*4096*4 = 64 MB). Offline baking encodes textures into blocks the GPU reads directly: ASTC with 4x4 blocks takes 1 byte per pixel, so this image falls from 64 MB to 16 MB, and larger blocks go lower."
+    "why": "A graphics chip cannot read a PNG, so the game unpacks it to 4 bytes per pixel: 4,096 × 4,096 × 4 is 64 MB. ASTC stays packed in memory. With blocks of 4 × 4 pixels it takes 1 byte per pixel, or 16 MB, and larger blocks take less. A smaller PNG unpacks to the same 64 MB, and 16 bits per channel would double it."
    }
   ]
  },
@@ -87,13 +87,13 @@
     "why": "Stores patch by finding chunks that match the last build. Compression across asset boundaries and reshuffled contents make unchanged data look new."
    },
    {
-    "question": "Compressing all level data cuts your download by 30%, but weak machines now stutter while streaming. What is a sound next step?",
+    "question": "You compress all level data, and the download shrinks by 30%. But weak machines now stutter when levels load during play. What do you try next?",
     "answers": [
-     "Leave the data streamed during play less compressed, and keep heavy compression for the rest",
-     "Keep the compression and ask players with weaker machines to lower the render resolution",
-     "Store two copies of every level, one compressed to download and one unpacked beside it"
+     "Use less compression for what loads during play, and keep the rest",
+     "Keep it all, and ask these players to lower the render resolution",
+     "Install every level twice, once compressed and once unpacked"
     ],
-    "why": "Decompression spends CPU time that the slowest target may not have. IO Interactive made this trade in Hitman 2 by leaving some files uncompressed. A lower resolution helps the GPU, not the unpacking."
+    "why": "Unpacking takes processor time, and weak machines have none to spare during play. IO Interactive left some files of Hitman 2 uncompressed for that reason. A lower resolution helps the graphics chip and does nothing for unpacking, and two copies fill the drive."
    }
   ]
  },
@@ -127,13 +127,13 @@
   ]
  },
  "telemetry-heatmaps": {
-  "question": "Your death heatmap shows one bright red blob at the boss arena and nothing anywhere else, though testers complain about a trap corridor. What change makes the corridor visible?",
+  "question": "Your map of player deaths shows one bright spot at the boss and nothing else. But testers complain about a corridor full of traps. How do you make the corridor visible?",
   "answers": [
-   "Use a log color scale or per-area normalization so moderate hot spots stay visible",
-   "Disable Gaussian smoothing so the boss arena peak stops spilling across the corridor",
-   "Downsample boss death events 10:1 so rarer corridor traps share the same color range"
+   "Use a logarithmic color scale, so that smaller counts show up too",
+   "Turn off the blur, so that the boss's spot does not hide the corridor",
+   "Count only one in 10 boss deaths, so that the numbers are closer"
   ],
-  "why": "A linear scale normalized to the maximum maps everything far below the boss peak to near-black. A log scale (or per-area normalization) keeps the corridor's real counts visible. Sampling only one event type distorts the data, and the blur is not what hides it."
+  "why": "An ordinary scale measures every color against the highest count, so the corridor comes out almost black. A logarithmic scale gives small counts a color of their own, and changes no data. Coloring each area by its own maximum works as well. The blur reaches only a few cells, and leaving out boss deaths makes the map wrong."
  },
  "automated-playtest-bots": {
   "question": "Your reachability bot passed every level for months, but players now report that two levels can't be finished after a movement tweak. The bot reads jump height from a constant in its own code. What is the fix?",

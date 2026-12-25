@@ -27,13 +27,13 @@
   "why": "Swapping the two updates changes only the integrator. Damping can hide energy growth and a different step changes stability.",
   "practice": [
    {
-    "question": "A stiff suspension spring with angular frequency w = 150 rad/s explodes under semi-implicit Euler at dt = 1/60 s even though the method is symplectic. Why?",
+    "question": "A stiff suspension spring explodes at 60 Hz, although the code uses semi-implicit Euler. Its angular frequency is 150 rad/s, about 24 swings per second. What is wrong?",
     "answers": [
-     "Its dimensionless step w * dt = 2.5 exceeds semi-implicit Euler's stability limit of 2",
-     "Symplectic integrators are unconditionally unstable for springs without explicit air drag",
-     "Semi-implicit Euler requires double-precision floats whenever stiffness exceeds 100"
+     "The step is too long: 150 / 60 = 2.5, and the method only holds below 2",
+     "The method explodes with every spring that has no air drag",
+     "The spring is too stiff for normal floats and needs double precision"
     ],
-    "why": "Symplectic Euler is only stable when w * dt < 2. At w = 150 rad/s and dt = 1/60 s, w * dt = 2.5, causing oscillations to blow up; substepping or implicit damping fixes it."
+    "why": "Semi-implicit Euler is stable only while the angular frequency times the step stays below 2, which is about three steps per swing. Shorter steps or a softer spring fix it. A softer spring needs no drag to stay stable, and more exact numbers do not move the limit."
    }
   ]
  },
@@ -114,13 +114,13 @@
   ]
  },
  "multicore-physics": {
-  "question": "Moving from 4 to 16 cores barely helps your demolition scene, where one collapsed tower touches everything. What is the likely limit?",
+  "question": "Your demolition scene runs hardly faster on 16 cores than on 4. One tower has collapsed, and all of its pieces touch each other. What holds it back?",
   "answers": [
-   "The tower is one island, so its constraints need splitting into batches",
-   "The broadphase is one tree, so its pairs cannot be found on other cores",
-   "The islands are numbered serially, so that loop now fills the whole step"
+   "The pile is one island, and one island is a job for one core",
+   "All pairs are found in one tree, so only one core can search",
+   "One thread numbers the islands, and that fills most of the step"
   ],
-  "why": "Island-level jobs give nothing when there is one island. Split it into groups of constraints that write different bodies, or break the contact between parts of the pile.",
+  "why": "Each island is solved as one job, so a single pile keeps one core busy while the others wait. Split its constraints into batches that share no body. Many threads can search the tree at once, and numbering the islands is one short loop.",
   "practice": [
    {
     "question": "AI raycasts on worker threads stall while a streamed block is added to the world. What change addresses the cause?",
@@ -210,13 +210,13 @@
   ]
  },
  "cloth-simulation": {
-  "question": "A flag collapses sideways although every horizontal and vertical thread is the right length. What is underconstrained?",
+  "question": "A flag collapses sideways, although all of its horizontal and vertical threads have the right length. What is missing?",
   "answers": [
-   "Cell shear, which can change the diagonal lengths",
-   "Gravity, which should be applied once per solver pass",
-   "The pinned edge, which must have infinite compliance"
+   "Threads from corner to corner, so that no square can lean over",
+   "More solver passes, so that each thread keeps its length better",
+   "A second row of pins, so that the edge at the pole stays put"
   ],
-  "why": "A rhombus can preserve four edges while changing both diagonals. Bracing targets the missing freedom.",
+  "why": "A square can lean into a diamond while its four sides keep their length, and only its diagonals change. More passes correct sides that are already right. Extra pins hold one edge and leave the rest free to lean.",
   "practice": [
    {
     "question": "Two neighboring squares keep their edge and diagonal lengths but fold like a book. Which change resists the fold?",
@@ -286,22 +286,22 @@
   "why": "Nothing falls unless something notices it has lost its path to the ground. A flood fill from the anchors finds it. Mass changes nothing on a piece that is still static.",
   "practice": [
    {
-    "question": "A co-op game syncs destruction by sending the position of every debris piece. A collapsing tower floods the connection. What do you change first?",
+    "question": "In a co-op game, the position of every piece of debris is sent to the other players. When a tower collapses, the connection cannot keep up. What do you change first?",
     "answers": [
-     "Send the hit as a command every machine applies the same way, and sync only bodies that affect play",
-     "Compress each piece's position and rotation harder, so that all of them still fit in every update",
-     "Lower the send rate for the whole session while anything is collapsing, then raise it again after"
+     "Send the hit, let each machine break the tower, and sync only pieces that matter",
+     "Compress the position of each piece, so that all of them fit in every update",
+     "Send updates less often during a collapse, and catch up when it is over"
     ],
-    "why": "The command stays small however large the collapse. Loose debris can differ between screens; the holes and the things players collide with cannot."
+    "why": "One hit is a small message, however large the collapse, as long as every machine applies it in the same way. Loose debris may differ between screens, but holes and pieces that players can bump into may not. The other two still send every piece."
    },
    {
-    "question": "Playtesters love breaking walls, then finish a stealth mission by blowing a straight line to the target. The team wants to keep destruction. What is worth trying?",
+    "question": "In your stealth game, players blow a straight line through the walls to the target. The team wants to keep the destruction. What is worth trying?",
     "answers": [
-     "Keep some surfaces solid or costly to break, and make breaking them alert the guards nearby",
-     "Give the walls much more health, so that every single one of them takes a long time to break",
-     "Replace runtime cutting with pre-fractured walls, so that each one always breaks the same way"
+     "Keep some walls solid, and let each explosion alert the guards nearby",
+     "Give the walls much more health, so that each one takes longer to break",
+     "Cut the walls ahead of time, so that they always break in the same way"
     ],
-    "why": "The problem is that destruction removed the decision. Limits and consequences bring it back. More health only makes the same line slower."
+    "why": "Breaking walls took away the decision about how to get in. Solid walls and alarmed guards bring it back. More health leaves the same straight line and makes it slower, and a wall that always breaks in the same way still opens it."
    }
   ]
  },
@@ -315,13 +315,13 @@
   "why": "Only the lake is pushed by the player, and a height field covers wakes. Falls and horizon look right with sprites and shader waves. A 3D grid's cost grows with its volume.",
   "practice": [
    {
-    "question": "In a tactical shooter, smoke grenades use a GPU fluid simulation, and two players report seeing each other through smoke on one screen and not the other. What is the fix in design terms?",
+    "question": "Smoke grenades in a tactical shooter run a fluid simulation on each player's graphics card. Through the same smoke, one player can see the other, who sees only smoke. How do you fix that?",
     "answers": [
-     "Decide what blocks sight with a shared coarse shape, and let the detailed smoke be decoration",
-     "Raise the grid resolution on both machines, so that the small differences become invisible",
-     "Read the GPU density back each frame and send it from one player to all of the others"
+     "Let one simple shape, shared by all machines, decide what the smoke hides",
+     "Use a finer grid on both machines, so that the differences get too small to see",
+     "Read the smoke back from one graphics card each frame and send it to everyone"
     ],
-    "why": "Rules need one answer. A coarse deterministic volume can give it, while detail on each screen may differ. Resolution does not make two simulations agree."
+    "why": "Who can see whom is a rule, so all machines need one answer. A simple shared shape gives it, and the detailed smoke is only decoration. A finer grid does not make two simulations agree, and sending all the smoke in every frame is late and a lot of data."
    },
    {
     "question": "Ripple water behaves well on the development PC but turns into growing spikes on a slower laptop. Where do you look first?",

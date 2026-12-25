@@ -88,7 +88,7 @@
   "title": "Bullets through walls: tunneling and continuous collision",
   "level": "core",
   "tagline": "A fast object skips through a thin wall",
-  "text": "A bolt crosses 50 pixels per tick. It can miss a six-pixel wall even when both endpoint tests are perfect. This is ==tunneling==. A ==sweep== checks the path and returns the first contact along it. Casting the whole bolt catches grazes a center ray misses, at extra cost for each fast object.",
+  "text": "A bullet hits the crate behind a wall, and the wall has no mark. The collision test works, and so does the wall's collider. The game never looked at the right moment.\n\nA bullet in a game moves in jumps, one per physics step. At 1,500 pixels per second and 30 steps per second, each jump is 50 pixels long. After every jump the game checks whether the bullet overlaps something. ==Tunneling== is when one jump ends in front of a thin wall and the next one ends behind it, so that neither check finds the wall.\n\nA ==sweep== moves the whole shape of the bullet along its path and returns the first thing it touches. Engines call this continuous collision detection, or CCD. In the demo the lower bullet does it and stops at the wall. Raise the physics rate to 120 Hz and the upper one stops too, because its jumps are now about 13 pixels, shorter than the wall and the bullet together. That works until somebody makes a faster bullet.\n\nA sweep costs more than a check at one place. Most objects are too slow to jump over anything, so save it for the few that are fast.",
   "sections": [
    [
     "When to use it",
@@ -125,7 +125,7 @@
   "title": "Spatial partitioning: grids, hashes and quadtrees",
   "level": "core",
   "tagline": "Only compare things that are close together",
-  "text": "Two hundred fireflies give you 19,900 possible pairs. Most are on opposite sides of the field. A ==spatial grid== groups nearby objects so a firefly only searches cells its reach overlaps. Smaller cells hold fewer candidates but cost more visits. A swarm packed into one cell still pays for every pair.",
+  "text": "A game with two hundred fireflies runs well. With two thousand it becomes slow, because every firefly checks every other one to see who is near. That makes 19,900 pairs for 200 fireflies and almost 2 million for 2,000. Nearly all of them are far apart.\n\n==Spatial partitioning== sorts objects by where they are, so that each one is compared only with those nearby. The simplest kind is a ==spatial grid==: divide the field into cells and note which fireflies are in each. A firefly then checks its own cell and the eight around it. It misses nobody, as long as a cell is at least as wide as the distance it searches.\n\nPoint at a firefly in the demo. The lines show everyone it is compared with: the whole field in the upper picture, nine cells in the lower one. With 200 objects the total falls from 19,900 checks to about 2,100.\n\nThings move, so the grid has to be filled again in every step. For 1,000 objects that took 0.012 ms on a desktop PC. The cell size needs more thought: big cells hold too many objects, and small ones mean more cells to visit. When the whole swarm flies into one cell, the grid cannot help.",
   "sections": [
    [
     "When to use it",
@@ -211,7 +211,7 @@
   "title": "Sweep and prune: broad-phase collision detection",
   "level": "core",
   "tagline": "Reject distant boxes before testing their shapes",
-  "text": "A hundred moving crates give you 4,950 pairs before you inspect a single shape. ==Sweep and prune== sorts their left and right edges. A left edge only needs to meet boxes whose right edges have yet to pass. This ==active set== stays short on a spread-out road but grows in a crowded elevator.",
+  "text": "A hundred crates slide down a road, and the game has to find the ones that touch. Comparing each crate with all the others makes 4,950 pairs. Most of those crates are nowhere near each other.\n\nImagine that you walk along the road with a notebook. When you reach the front of a crate, you write it down. When you pass its back, you cross it out. A new crate can only touch the ones that are still in your notebook. ==Sweep and prune== does the same: it sorts the edges of all boxes along one line and goes through them in order. The notebook is the ==active set==, the boxes that have started and not yet ended. Only the pairs it finds get a closer test.\n\nThe demo sweeps the same 15 crates twice. From left to right (Sweep X), about 20 of the 105 pairs are left. From top to bottom (Sweep Y) it is about 70, because the crates are spread over a much shorter distance. Both find the same overlaps.\n\nSo the direction matters. Crates in a tower all stand above the same piece of floor, and a sweep along the floor would compare every one of them with every other. Sweep in the direction in which things are most spread out.",
   "sections": [
    [
     "Implementation example",
@@ -239,8 +239,8 @@
   "name": "Separating axis test",
   "title": "Separating axis test (SAT): polygon collision",
   "level": "core",
-  "tagline": "Find the sliver of daylight between rotated shapes",
-  "text": "The corners of two crates look clear yet their axis-aligned boxes overlap. Imagine shining a light to cast each crate’s shadow onto a line. A gap on any ==separating axis== proves the shapes are apart. For two ==convex polygons==, testing every edge normal from both shapes is enough. More edges mean more projections.",
+  "tagline": "Find the gap between two turned shapes",
+  "text": "Put a straight box around a crate that is turned by 45 degrees, and the four corners of that box are empty. Two such boxes can overlap while the crates inside them are clearly apart. The player bumps into air.\n\nIf you can see a gap between two things from any side, they do not touch. The code does this with shadows. It casts the shadows of both crates onto a line and looks for a gap. A line on which the shadows have a gap is a ==separating axis==, and one is enough to prove that the crates are apart. For shapes without dents, called ==convex== shapes, you only have to try the directions that their sides face. Two boxes in 2D need only four lines.\n\nIf no line has a gap, the crates touch. The line on which the shadows are easiest to pull apart then tells you which way to push the crates. In the demo the two bars on the right are the shadows. Drag the red box away until a gap opens between them.\n\nEvery side adds a line to test, so this suits boxes and simple polygons. For round shapes, or shapes with many sides, another method such as GJK does less work.",
   "sections": [
    [
     "Implementation example",
@@ -269,7 +269,7 @@
   "title": "Kinematic character controller: collide and slide",
   "level": "core",
   "tagline": "Keep moving along a wall when a step is blocked",
-  "text": "Push diagonally into a wall and your character sticks. A ==kinematic controller== asks how far the requested step can travel. At a hit, ==collide and slide== removes the part of the remaining motion pointing into the wall. The tangential part still moves you. A corner can require another sweep, so each step may cost several.",
+  "text": "Run into a wall at an angle, and a good game lets you slide along it. In a first version the character often stops and sticks to the wall. The code asked whether the whole move was possible, the answer was no, and so the character stayed where it was.\n\nA ==kinematic controller== is code that moves a character directly, without forces from the physics engine. It sweeps the character's shape: it moves the shape along the wanted path and stops at the first thing it meets. Part of the move is then left over, and only part of that rest points into the wall. ==Collide and slide== drops the part that points into the wall and makes another move with what remains. In a corner the new move can meet another wall, and the same thing happens again.\n\nIn the demo, drag the destination behind the wall. The pink character stays where it first touched. The green one slides on, as far as it can get.\n\nEach slide is another sweep, so set a limit, such as four per step. And you now have to build what the physics engine did for you: gravity, stairs, slopes, moving platforms and pushing crates.",
   "sections": [
    [
     "Implementation example",
@@ -298,7 +298,7 @@
   "title": "Conservative advancement: time of impact for CCD",
   "level": "deep",
   "tagline": "Approach first contact without stepping past it",
-  "text": "A center ray misses the rim of a fast puck. ==Conservative advancement== asks how far the shapes are apart, then divides that gap by a bound on how quickly it can close. Advance by that safe time and measure again. Near a graze, reaching the ==time of impact== may take many small advances.",
+  "text": "A spinning blade passes through a post between two physics steps, and nothing is hit. A ray cannot find the contact, because the tip of the blade moves on a curve. For shapes that move and turn at the same time there is rarely a formula for the moment they first touch.\n\nWhat you can always measure is the gap between them right now. Say it is 10 cm, and it cannot close faster than 10 m/s. Then nothing can touch for the next 10 ms. ==Conservative advancement== moves time forward only as far as is safe, measures the gap again and repeats. No jump can go past the contact. When the gap is almost zero, you have the ==time of impact==, the moment when the shapes first touch.\n\nIn the demo each circle is one safe jump. Drag the purple post until the puck only grazes it. Beside the post the gap stays small for a long time, so the circles crowd together, and the search can run out of jumps before it has an answer.\n\nEvery jump costs a new distance measurement, so set a limit. Running out of jumps does not mean a miss. Stop the object at the last safe place.",
   "sections": [
    [
     "Implementation example",
@@ -326,8 +326,8 @@
   "name": "GJK and EPA",
   "title": "GJK and EPA collision detection explained",
   "level": "deep",
-  "tagline": "Turn two convex shapes into a search around the origin",
-  "text": "A new convex shield needs to collide with every existing weapon. A ==support point== is the farthest point in a chosen direction. Subtract the other shape’s farthest point in the opposite direction. ==GJK== builds a small simplex of these differences around the origin. If it encloses zero, the shapes intersect. ==EPA== expands the enclosing polygon to estimate an escape direction and depth.",
+  "tagline": "One collision test for every shape without dents",
+  "text": "Boxes, capsules, barrels and rocks with forty corners all have to collide with each other. If you write one test for each pair of shapes, ten kinds of shape need 55 tests. One test for all of them would be better.\n\nThe idea is a subtraction. Subtract each point of one shape from each point of the other, and the differences form a new shape. If the two shapes overlap, they share a point, and that point minus itself is zero. So the shapes touch when zero lies inside the new shape.\n\nNobody builds that shape, because it would have far too many points. It is enough to ask each shape for its ==support point==, the point that lies farthest in a given direction. ==GJK== takes a few of these points and tries to close a triangle around zero, or a pyramid with four corners in 3D. If that works, ==EPA== grows the triangle outward until it finds the shortest way to push the shapes apart.\n\nIn the demo the right side shows the differences, and the small cross is zero. Drag the red box away and the cross ends up outside. GJK and EPA repeat until they are sure. Shapes that only just touch can keep them going forever, so they need a limit. The method also fills every dent, so the opening of a U counts as solid. For two boxes, the separating axis test is shorter and easier to check.",
   "sections": [
    [
     "Implementation example",

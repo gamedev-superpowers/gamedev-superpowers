@@ -18,13 +18,13 @@
   "why": "A callback can outlive the state that started it. An instance token also rejects completion from an earlier attack of the same type.",
   "practice": [
    {
-    "question": "A boss FSM has 16 combat states, and every single one duplicates identical transitions for 'HP <= 0 -> Dead' and 'Poise == 0 -> Staggered', creating 32 fragile arrows. How does an HFSM simplify it?",
+    "question": "A boss has 16 combat states. Each one has its own copy of two rules: no health leads to Dead, and no balance leads to Staggered. How do you get rid of the 32 copies?",
     "answers": [
-     "Group combat states under a shared Alive/Combat parent that owns Dead and Staggered transitions",
-     "Move Dead and Staggered checks into a post-Update polling guard outside the state machine",
-     "Keep the 16 states flat and share a macro-generated transition table copied into every state"
+     "Put the 16 states inside one parent state that owns both rules",
+     "Test for both rules outside the machine, after each update",
+     "Keep all 32 copies, but let a script generate them from a table"
     ],
-    "why": "Hierarchical State Machines let child states inherit transitions and behavior from parent super-states, cutting boilerplate transitions dramatically while keeping local state logic clean."
+    "why": "States inside a parent share its rules, so each one is written once. This is called a hierarchical state machine. A test outside the machine skips the code that a state runs when it ends, and generated copies are still 32 places to debug."
    }
   ]
  },
@@ -47,33 +47,33 @@
   "why": "Birth rate times mean lifetime estimates occupancy. Bursts and random lifetimes need headroom above that estimate.",
   "practice": [
    {
-    "question": "A boss's smoke explosion spawns 400 huge overlapping alpha-blended billboards covering the whole camera; GPU frame time jumps from 6 ms to 28 ms even though total triangle count is only 800. What bottleneck hit?",
+    "question": "A boss explodes into 400 puffs of smoke, and each one covers most of the screen. GPU time jumps from 6 ms to 28 ms, although the smoke is only 800 triangles. What takes so long?",
     "answers": [
-     "Massive transparent pixel overdraw; trim tight opaque hulls, fade near camera, or render half-res",
-     "Vertex transform bandwidth stalled because 400 dynamic billboards rebuild vertex buffers each frame",
-     "Back-to-front CPU depth sorting of 400 billboard quads stalled the render thread before submission"
+     "The same pixels are painted hundreds of times, once for each puff",
+     "The 400 puffs have to be sorted from back to front in every frame",
+     "The GPU needs that long to place 800 extra triangles on the screen"
     ],
-    "why": "400 full-screen blended quads force the GPU to shade and blend every screen pixel hundreds of times (fill-rate/bandwidth collapse). Trimming transparent quad margins, fading particles near the lens, or downscaling particle render targets fixes overdraw dramatically."
+    "why": "Every see-through puff paints over the pixels behind it, so 400 large ones mean hundreds of full screens of work. This is called overdraw. Fewer and smaller puffs help, and so does drawing the smoke at half resolution or fading out puffs near the camera. Sorting 400 puffs and placing 800 triangles are both little work."
    }
   ]
  },
  "object-pooling": {
-  "question": "A timer from a previous bullet destroys its replacement in the same slot. Which fix survives rapid reuse?",
+  "question": "A bullet hits a wall early, goes back to the pool and is fired again. Then its old timer goes off and removes the new shot. What fixes this for good?",
   "answers": [
-   "Check a generation number captured when the timer was scheduled",
-   "Increase the number of slots until reuse usually takes longer",
-   "Clear the projectile’s current target before returning the slot"
+   "Count the uses of each slot, and let a timer act only if the count is the same",
+   "Make the pool larger, so that a slot rests longer before it is used again",
+   "Clear the bullet's target and speed before the slot goes back to the pool"
   ],
-  "why": "A slot identifies storage. Pairing it with a generation identifies the particular lifetime the callback belongs to.",
+  "why": "The slot is the same, but the shot in it is a new one. A number that goes up with every use, called a generation, tells them apart. A larger pool only makes the bug rarer, and clearing the target does not stop the timer.",
   "practice": [
    {
-    "question": "Mid-combat, freshly acquired bullets from your projectile pool occasionally spawn flying sideways with half-drawn smoke trails left over from five seconds ago. What pooling discipline was violated?",
+    "question": "Some bullets from your pool appear flying sideways, with half a smoke trail from a shot five seconds ago. What was forgotten?",
     "answers": [
-     "Mutable state (velocity, lifetime, trail history, delegates) wasn't deterministically wiped on acquire/release",
-     "The pool's initial pre-warm capacity was set too low, causing memory corruption across neighboring slots",
-     "Pooled bullets must be disabled for at least two physics ticks before their transform can be moved"
+     "To reset every field of a bullet before it is used again",
+     "To build enough bullets at the start, so that slots do not overlap",
+     "To wait two physics steps before a reused bullet may move"
     ],
-    "why": "Pool reuse skips constructors, so any forgotten field, residual physics velocity, trail buffer, or event subscription leaks straight into the next spawn. Centralize a strict Reset() routine executed every cycle."
+    "why": "A reused bullet keeps whatever the last shot left behind, such as its speed, its age and its trail. Put all of that into one reset function and call it every time. A larger pool or a pause before moving does not clear old values."
    }
   ]
  },
@@ -107,13 +107,13 @@
   "why": "Separate grants let the effective tag survive until its last owner releases it.",
   "practice": [
    {
-    "question": "Every time designers add a new crowd-control effect (Freeze, Silence, Root, Polymorph), engineers must edit 40 ability classes to add new boolean guards. What data-driven pattern eliminates that churn?",
+    "question": "Your game has 40 abilities. Each time designers add an effect such as freeze or silence, a programmer has to add a check to all 40. How do you stop that?",
     "answers": [
-     "Check hierarchical gameplay tags (e.g. State.CC.Silence) against each ability's blocked tags",
-     "Share a deep CanCast() base-class hierarchy where each CC type overrides a virtual hook",
-     "Store a central CC bitmask enum checked by a shared switch statement inside the input router"
+     "Effects give the character tags, and each ability lists the tags that block it",
+     "All abilities inherit one large CanCast function, with an override for each effect",
+     "The input code keeps one switch with every effect, and decides which button works"
     ],
-    "why": "Tag containers decouple effects from abilities: a Silence debuff simply grants `State.CC.Silence`, and every spell declares `BlockedBy: State.CC.Silence` in data—zero code edits required across existing abilities."
+    "why": "A new effect only has to give out a tag that the abilities already list, so no ability changes. A deep base class and a switch in the input code both have to be edited for each new effect. The input code also misses abilities that start without a button."
    }
   ]
  },
@@ -127,13 +127,13 @@
   "why": "At 0.6 s one clip has looped and the other is partway through. Matching contact phase aligns what the blend averages.",
   "practice": [
    {
-    "question": "Your two-bone analytical leg IK lands feet accurately on uneven rocks, yet the character's knees occasionally snap backward like a flamingo when crouching low. What input is missing from the solver?",
+    "question": "Your leg IK puts each foot exactly on the rocks. But when the character crouches, a knee sometimes bends backward. What does the solver still need?",
     "answers": [
-     "An anatomical pole vector (knee hint target) placed in front of the shin to constrain the bend plane",
-     "A third virtual bone inserted at the ankle so the solver runs CCD iterations instead of trigonometry",
-     "Increasing the foot raycast distance from 1 m to 10 m so the ankle target never nears the hip"
+     "A point in front of the knee that shows which way it should bend",
+     "A third bone at the ankle, so that it can search for a better pose",
+     "A longer ray from the foot to the ground, such as 10 m in place of 1 m"
     ],
-    "why": "Given only hip and ankle positions, a 2-bone triangle can hinge in any direction around the hip-ankle axis. A pole vector defines the unique anatomical forward plane so knees and elbows never invert."
+    "why": "The hip, the foot and two bone lengths still let the knee swing around the line from hip to foot. The extra point, called a pole vector or knee hint, picks one side. The foot already lands in the right place, so another bone or a longer ray changes nothing."
    }
   ]
  },
@@ -147,13 +147,13 @@
   "why": "A room name can match two visits. A request token distinguishes the current visit from an obsolete callback.",
   "practice": [
    {
-    "question": "Every level references a shared MasterCatalog asset holding direct hard references to all 200 weapons and 80 bosses, causing 3.5 GB RAM usage and 25-second loads even in the tiny tutorial room. What fixes it?",
+    "question": "Every level points to one list, which holds ordinary references to all 200 weapons and 80 bosses. Even the small tutorial room takes 25 seconds to load and 3.5 GB of memory. What helps?",
     "answers": [
-     "Replace hard pointers with soft asset references/IDs and stream only the active zone's assets",
-     "Compress the MasterCatalog asset with LZ4 so serializing all 280 entries takes far less RAM",
-     "Move the MasterCatalog reference onto a disabled child object so it loads lazily on enable"
+     "Store paths or IDs in the list, and load only what the level needs",
+     "Compress the list, so that its 280 entries take up less memory",
+     "Put the list on an object that is switched off, so that it loads later"
     ],
-    "why": "Engine serializers transitively pull every hard-referenced asset into memory at scene load—even on disabled objects. Soft references (Addressables / SoftObjectPtr) break the dependency graph so only needed content streams in."
+    "why": "An ordinary reference loads the thing it points to, even from an object that is switched off. A path or ID, also called a soft reference, loads nothing until you ask for it. The list itself is small, so compressing it saves almost nothing."
    }
   ]
  },
@@ -167,13 +167,13 @@
   "why": "The car covers 30 m during the load. Hysteresis helps backtracking but cannot hide a first visit requested too late.",
   "practice": [
    {
-    "question": "After streaming 18 km east of the world origin (0, 0, 0) in a 32-bit float open world, vertex positions snap visibly, shadows shimmer, and fine raycasts miss thin walls. What caused the breakdown?",
+    "question": "Your world stores positions as 32-bit floats. At 18 km from its center, the weapon in the player's hands shakes, shadows flicker and some shots pass through thin walls. What is wrong, and what helps?",
     "answers": [
-     "32-bit float spacing coarsens past ~1 mm at 16 km; shift the world origin near the player or render camera-relative",
-     "Disk streaming degrades mesh vertex bit depth from 32-bit to 16-bit once chunk indices exceed 100",
-     "GPU frustum culling discards triangles whenever world-space X coordinates grow larger than the far clip plane"
+     "Floats have steps of about 2 mm there. Move the center of the world to the player",
+     "Streaming has lowered the detail of the meshes. Load chunks in full detail again",
+     "The GPU drops triangles far from the center. Set the far clip plane farther away"
     ],
-    "why": "IEEE-754 float32 has only 24 bits of mantissa precision, so resolution drops every power of two away from zero. Floating-origin rebasing or double-precision simulation with camera-relative rendering keeps near-camera math crisp everywhere."
+    "why": "A 32-bit float has 24 binary digits, so its steps grow with the distance from zero: about 2 mm between 16.4 km and 32.8 km. Move everything back toward zero now and then, or subtract the camera's position in 64 bits before drawing. Streaming does not change the precision of a mesh, and the GPU drops what the camera cannot see, wherever the center is."
    }
   ]
  },
@@ -187,13 +187,13 @@
   "why": "A rename can be atomic to readers without being durable after power loss. Exercise the platform’s actual storage contract.",
   "practice": [
    {
-    "question": "Patch 1.3 adds a craftingRank field and renames gold to credits; players loading v1.2 saves crash with deserialization errors or wake up with 0 credits. What save architecture prevents patch breakage?",
+    "question": "Update 1.3 renames gold to credits and adds a crafting rank. When a player loads a save from 1.2, the game crashes or the player has 0 credits. What should the save system have had?",
     "answers": [
-     "Store a schemaVersion header and run ordered migrations (v1 -> v2 -> v3) supplying defaults",
-     "Keep both gold and credits fields permanently in runtime memory and fall back on missing keys",
-     "Serialize raw C++ struct dumps with fixed padding bytes reserved for future patch additions"
+     "A version number in the file, and a step from each version to the next",
+     "Both names in the game for good, and a guess when one of them is missing",
+     "A raw copy of the game's memory, with spare bytes for later fields"
     ],
-    "why": "Raw memory dumps shatter on any layout change. Versioned schemas paired with explicit sequential migrations let every future patch upgrade historical saves reliably and testably."
+    "why": "The version says that this file still uses the name gold. The step moves the amount to credits and gives crafting rank a starting value. With both names, the game drags every old change along forever, and a raw copy of memory breaks as soon as the layout changes."
    }
   ]
  },
@@ -216,22 +216,22 @@
   "why": "The render frame cannot start while the loop holds control. Counting branches as well as actions bounds dispatch even without a wait."
  },
  "fixed-point-math": {
-  "question": "Two signed 16.16 values representing 2 multiply to zero in a 32-bit intermediate. What preserves the result?",
+  "question": "You multiply 2 by 2 in 16.16 fixed point, with 32-bit numbers only, and get 0. How do you get 4?",
   "answers": [
-   "Multiply in 64 bits, rescale once and range-check before narrowing",
-   "Shift both operands right by 16 before multiplying their integer parts",
-   "Multiply in 32 bits and widen the wrapped product before rescaling"
+   "Multiply in 64 bits, divide by 65,536 once, and check that the result fits",
+   "Divide both numbers by 65,536 first, then multiply what is left of them",
+   "Multiply in 32 bits, then copy the result into 64 bits and divide it"
   ],
-  "why": "The raw product is 2 to the 34th power. Widening after overflow cannot recover it, and discarding fractions first breaks non-integer inputs.",
+  "why": "In 16.16, 2 is stored as 131,072. That number times itself is 2 to the 34th power, which does not fit in 32 bits, and the 32 bits that are kept are all 0. Copying them into 64 bits brings nothing back. Dividing first works for 2, but it throws away every fraction, such as the half in 2.5.",
   "practice": [
    {
-    "question": "A slow drifting fog volume moves at 0.00001 m per tick in Q16.16 fixed-point (smallest step 1/65,536 ≈ 0.0000153 m) and stays completely frozen in place. Why does it never move?",
+    "question": "A fog bank should drift 0.00001 m per tick. In 16.16, the smallest step is 1/65,536 m, which is about 0.0000153 m. The fog never moves. Why?",
     "answers": [
-     "Per-tick motion below 1 LSB truncates to 0; accumulate sub-step remainder or add fractional bits",
-     "Fixed-point integrators ignore sub-unit velocity steps unless speed exceeds 1.0 meter per second",
-     "Q16.16 coordinates require converting delta time to fixed-point before multiplying position deltas"
+     "The movement is smaller than one step, so it becomes 0 in every tick",
+     "Fixed-point numbers ignore any movement slower than 1 m per second",
+     "The time step was not turned into fixed point before the multiplication"
     ],
-    "why": "Fixed-point precision is uniform with a hard floor at 2^(-F). A step of 0.00001 is only about two thirds of a unit, so cutting it to a whole number gives zero, every tick. (Rounding would not help much: it would move one whole unit, half again too fast.) Carry the remainder in an accumulator or choose a finer scale."
+    "why": "0.00001 m is about two thirds of the smallest step. Cut to a whole number of steps, that is 0, every time. Rounding up is no help, because the fog would then move one whole step and be about 50% too fast. Save what was cut off and add it to the next tick, or use more bits for the fraction."
    }
   ]
  },

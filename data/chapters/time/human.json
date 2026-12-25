@@ -6,7 +6,7 @@
   "title": "What happens in a frame? The game loop explained",
   "level": "intro",
   "tagline": "Follow a button press into the next picture",
-  "text": "You press right. When does the hero actually move? The game reads ==input==, updates the world, then draws one picture called a ==frame==. A 60 Hz screen starts a refresh about every 16.67 ms. If the picture arrives too late, you may see the old pose again. And a press that comes just after the game has read the input waits a whole extra turn.",
+  "text": "You press right and the hero moves. It looks like one event, but the game does three jobs in between, and it does them again for every picture you see.\n\nFirst it reads the ==input==: which buttons are down right now. Then it updates the world, so the hero takes a step, enemies move and timers count down. Last, it draws the result. One round makes one picture, called a ==frame==, and then the next round starts. A 60 Hz screen can show a new picture every 16.67 ms, so a round should take no longer than that.\n\nWorking in rounds has a price. A press that comes just after the input was read has to wait for the next round. And when a round takes longer than the screen allows, the old picture stays up, and the movement seems to stick for a moment.\n\nThe demo runs the rounds in slow motion, with a bar for each job. The solid hero moves only when the last bar is full. Hold one side of the picture to change the hero's direction.",
   "sections": [
    [
     "Implementation example",
@@ -72,7 +72,7 @@
   "title": "Frame budget: 16.6 ms at 60 fps, and where it goes",
   "level": "core",
   "tagline": "How much time one frame can spend",
-  "text": "A 60 fps average can hide a missed landing cue. On a 60 Hz display the screen refreshes every 16.67 ms, and that is your ==frame budget==: input, game logic, physics and drawing all have to fit. With VSync on, a frame that takes 19 ms has missed its refresh, so the previous picture stays up for 33 ms. You were 2.3 ms late, and the player saw one picture for twice as long.\n\nThe budget shrinks quickly: 11.1 ms at 90 Hz, 8.3 ms at 120 Hz. The CPU and the GPU usually work side by side, so the slower one sets the pace. Averages hide the trouble. Put two 40 ms frames among 98 that take 10 ms and the average is a healthy 10.6 ms. The ==99th percentile==, the time that 99 of 100 frames stay within, reports 40 ms.\n\nThe demo starts with about 10.4 ms of work against an 11.1 ms budget. Tap to add a 6 ms spike and a red mark shows the repeated picture, while the average barely moves. Now lower Update and Render until the same tap causes no repeat. That empty space is the cost of a steady game: a typical frame has to use much less than the budget allows.",
+  "text": "A 60 fps average can hide a missed landing cue. On a 60 Hz display the screen refreshes every 16.67 ms, and that is your ==frame budget==: input, game logic, physics and drawing all have to fit. With VSync on, a frame that takes 19 ms has missed its refresh, so the previous picture stays up for 33 ms. You were 2.3 ms late, and the player saw one picture for twice as long.\n\nThe budget shrinks quickly: 11.1 ms at 90 Hz, 8.3 ms at 120 Hz. The CPU and the GPU usually work side by side, so the slower one sets the pace. Averages hide the trouble. Put two 40 ms frames among 98 that take 10 ms and the average is a healthy 10.6 ms. The ==99th percentile==, the time that 99 of 100 frames stay within, reports 40 ms.\n\nThe demo starts with about 10.4 ms of work against an 11.1 ms budget. Tap to add a 6 ms spike and a pink mark shows the repeated picture, while the average barely moves. Now lower Update and Render until the same tap causes no repeat. That empty space is the cost of a steady game: a typical frame has to use much less than the budget allows.",
   "sections": [
    [
     "When to use it",
@@ -126,7 +126,7 @@
   "title": "Fixed timestep: why physics needs its own clock",
   "level": "core",
   "tagline": "Physics that ticks at a steady rate",
-  "text": "A jump clears the wall until a slow frame changes the arc. Even when speed uses seconds, gravity applied in one large step gives a different path from two small ones. A ==fixed timestep== spends time from an ==accumulator== in equal pieces. A 40 ms frame buys two 16.67 ms steps and leaves about 6.67 ms. Catching up costs CPU time and can itself delay the next frame.",
+  "text": "A jump clears the wall on one PC and hits it on another. The code multiplies the movement by delta time, so both games run at the right speed. The path is still different, because gravity keeps changing the speed of a jump, and the game updates that speed only once per step. One long step and two short ones do not end in the same place.\n\nIn the demo, the top robot takes one physics step for every drawn frame. At 24 frames a second it jumps past the dashed line, and each jump is a little different. The bottom robot has a ==fixed timestep==: its physics always moves in steps of the same length, here 60 a second, however often the game draws.\n\nBetween the two clocks sits an ==accumulator==, which collects the time that each frame took and spends it in whole steps. A frame of 40 ms pays for two steps of 16.67 ms, and the remaining 6.67 ms is saved for the next frame.\n\nThe price shows after a slow frame. The game has to run several steps before it can draw again, and those steps take time as well. The drawn picture also falls between two steps now, which the next lesson deals with. Tap the demo to hold up one frame for 100 ms and watch both robots.",
   "sections": [
    [
     "When to use it",
@@ -171,7 +171,7 @@
   "title": "Physics interpolation: smooth movement between ticks",
   "level": "core",
   "tagline": "Smooth a moving body without moving its collider",
-  "text": "A 120 Hz screen shows the same 30 Hz platform four times, then it jumps. ==Interpolation== draws between the last two completed physics poses. The ==remainder== of the simulation clock tells you how far to blend. The result is smooth but trails the simulation timeline by one tick.",
+  "text": "Your physics runs 30 times a second and the screen shows 120 pictures. A moving platform then shows each position four times and jumps to the next. The frame counter says 120, and the movement still looks like 30.\n\nRunning the physics more often would fix it and cost CPU time. The cheaper way is ==interpolation==: draw the platform between two positions that are already known, where it was after the last step and where it was one step before. The time left over in the accumulator, the ==remainder==, says how far to go from one to the other. With half a step left over, draw it halfway.\n\nIn the demo, the faint outlines mark the two positions. The upper robot waits at the newest one. The lower one glides from the older to the newer. Raise the simulation rate and the difference shrinks.\n\nThe price is a delay. The platform on the screen is always on its way to a place that the physics has already reached, so it is up to one step late. At 30 steps a second that is up to 33 ms.",
   "sections": [
    [
     "Implementation example",
@@ -200,7 +200,7 @@
   "title": "Time slicing: spread heavy work over many frames",
   "level": "core",
   "tagline": "Spread heavy work over several frames",
-  "text": "Ninety guards reconsider their routes together and the camera skips every sixth frame. At 40 microseconds per decision that burst costs 3.6 ms. With ==time slicing==, fifteen guards think each frame for 0.6 ms. Movement still runs every frame. A guard may wait five frames for a turn, so urgent alarms need a faster path.",
+  "text": "Ninety guards decide where to go, and they all do it in the same frame. One decision takes 40 microseconds, so together they take 3.6 ms. Every sixth frame the camera stutters, while the five frames in between have time to spare.\n\nNobody would notice if a guard made up its mind a few frames later. So split the guards into six groups and let one group think in each frame: fifteen guards, 0.6 ms. This is called ==time slicing==: the total work stays the same, but it is spread over several frames. Walking still happens in every frame for everyone, because you would notice a guard that moves only now and then.\n\nThe price is waiting. A guard may have to wait five frames for its turn, about 83 ms at 60 frames a second, and one who has just been shot should not. Urgent events need a way to jump the queue.\n\nIn the demo, a robot turns red when it decides. The upper group flashes all at once and goes over the 2 ms line. The lower group flashes a few at a time and stays far below it. Hold the pointer down to raise an alarm, and the robots near it wake early.",
   "sections": [
    [
     "When to use it",
@@ -241,7 +241,7 @@
   "title": "Frame pacing: VSync, FIFO and mailbox explained",
   "level": "core",
   "tagline": "See which finished picture reaches the screen",
-  "text": "A pan stutters even when the frame counter looks healthy. ==Frame pacing== describes the spacing between pictures you actually see. With presentation synchronized to refresh (VSync), ==FIFO== shows queued images in order and ==mailbox== replaces a waiting image with a newer one. Immediate presentation can change the image during scanout, leaving a visible tear. Each choice costs something: a full FIFO queue adds delay, and mailbox throws finished pictures away.",
+  "text": "Pan the camera slowly along a wall. The counter says 60 frames a second, and the picture still stutters. A counter only tells you how many pictures were made. What you see depends on when each one reaches the screen, and that is called ==frame pacing==. When one picture stays up twice as long as the next, the movement jerks.\n\nA 60 Hz screen can change its picture at 60 fixed moments a second, called refreshes, and the game chooses how finished pictures wait for one. With ==FIFO==, the usual VSync, they stand in line and each gets its turn. With ==mailbox== there is one place, and a newer picture replaces the one that was waiting. The third way, immediate, does not wait. The picture then changes while the screen is still drawing the old one, and you see a cut across it, called tearing.\n\nEach has a price. A full line means that you see pictures made a while ago, so your input feels late. Mailbox throws finished pictures away, with the work and the battery that went into them.\n\nIn the demo, the blocks under the runner are the waiting pictures, and each lane says how old the picture on the screen is. At the start, the line shows pictures about 50 ms old, and the mailbox about 13 ms.",
   "sections": [
    [
     "Implementation example",
@@ -270,7 +270,7 @@
   "title": "Click to photon latency: where input lag comes from",
   "level": "deep",
   "tagline": "Find the delay hidden behind a high frame rate",
-  "text": "Your aim feels heavy at a steady 120 fps. ==Input latency== includes the wait to sample a device, CPU work, queued GPU work, rendering and display scanout. Two frames waiting in a ==render queue== at 120 fps can add about 16.7 ms. Sampling closer to when the GPU can work reduces stale input but leaves less slack.",
+  "text": "You move the mouse, and the crosshair follows a moment later. The game runs at a steady 120 fps, so the frame rate looks fine. But that number only says how often a new picture arrives. It says nothing about how old the picture is.\n\nA click passes through several stages before you see it. The game reads the mouse once per frame, the CPU prepares the frame, the GPU draws it, and the display lights up line by line. The time from the click to the new picture is called ==input latency==, or click to photon.\n\nOne stage is easy to miss. When the GPU is slower than the CPU, prepared frames wait for it in a ==render queue==. The queue keeps the GPU busy, which is good for the frame rate, but every waiting frame holds input that is already old. Two waiting frames at 120 fps add about 16.7 ms, and the frame counter does not change. In the demo, three waiting frames bring the total to 43 ms. With none it is 18 ms.\n\nThe cure is to start later: read the input just before the GPU is ready for the frame, so that no queue forms. The price is margin. When a frame then takes longer than expected, the GPU runs out of work, and a picture comes late.",
   "sections": [
    [
     "Implementation example",

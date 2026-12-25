@@ -9,51 +9,51 @@
   "why": "Consoles of that era output non-square pixels, but artists did not all compensate for it, so the correct look varies by game. Offering both is standard in emulators; forcing one breaks the other half of the library."
  },
  "crt-blending": {
-  "question": "Your retro remaster shows a dithered checkerboard 'shadow' under every character. Players on modern monitors say it looks like a chessboard, but old footage shows a soft shadow. Which explanation and fix are right?",
+  "question": "In your remaster of an old game, every character stands on a small chessboard. On old televisions the same pixels looked like a soft, see-through shadow. What happened, and what do you do?",
   "answers": [
-   "Art relied on analog horizontal blur; add a CRT blur pass or swap dither for real alpha",
-   "The original console blended checkerboards via hardware alpha that the emulator omitted",
-   "Non-integer viewport scaling aliased the shadow pattern; lock integer nearest-neighbor scaling"
+   "The TV blurred the pattern. Add that blur, or draw a transparent shadow",
+   "The console mixed the pixels itself. Fix the emulator, which leaves that out",
+   "The window size bends the pattern. Scale the picture by whole numbers only"
   ],
-  "why": "Composite video and CRT phosphors blurred neighboring pixels, so the checkerboard read as a half-transparent shadow. Sharp displays show the pattern raw; either model the blur or replace the dither with real transparency."
+  "why": "The artists drew a pattern and let the cable and the screen mix it. A modern monitor shows each pixel as it was drawn. The console itself mixed nothing, so there is nothing to fix in the emulator. Scaling by whole numbers gives you a cleaner chessboard."
  },
  "palette-tricks": {
-  "question": "You pack retro sprites as 8-bit palette index textures and look up colors from a 1D palette LUT in the fragment shader, yet sprite outlines turn into noisy rainbow speckles. What texture setting broke it?",
+  "question": "Your sprites store a color number in each pixel, and a shader looks up the color in a palette. The outlines of the sprites are full of dots in wrong colors. Which texture setting causes this?",
   "answers": [
-   "Bilinear filtering or mipmaps blended adjacent indices (e.g. 2 and 10 -> 6) into wrong colors",
-   "The 1D palette LUT needs sRGB mipmapping enabled so color lookups interpolate cleanly on edges",
-   "Fragment shaders need a texture barrier before sampling the 1D palette from an index texture"
+   "Filtering is on, so numbers 2 and 10 are blended into 6",
+   "Filtering is off, so the outlines are not smoothed",
+   "The palette has no smaller copies for sprites that are far away"
   ],
-  "why": "Palette indices are discrete IDs, not continuous brightness values—averaging index 2 (blue) and index 10 (tan) produces index 6 (bright magenta). Index maps require point (nearest) sampling, zero mipmaps, and lossless uncompressed storage.",
+  "why": "A color number is a name and not an amount. Halfway between 2 (blue) and 10 (tan) lies 6, which may be bright magenta. Read the number texture with nearest filtering, without smaller copies or lossy compression. Smoothing the numbers is what creates the wrong colors.",
   "practice": [
    {
-    "question": "You want 8 faction color variants and shimmering animated waterfalls across 400 pixel-art sprites without multiplying VRAM by 8x or drawing extra frames. How do indexed palettes achieve both?",
+    "question": "Your game has 400 sprites. You want them in the colors of 8 factions, and you want waterfalls that flow. Memory must not grow 8 times, and there is no time to draw extra frames. What do indexed sprites let you do?",
     "answers": [
-     "Share one index sheet, swap a tiny 1D palette per faction, and cycle water palette slots",
-     "Bake 8 separate RGBA8 atlases and scroll vertical UVs across water strips every frame",
-     "Multiply the RGB sprite by a per-faction tint color so armor and water shift together"
+     "Give each faction a palette, and rotate the water colors in it",
+     "Store 8 colored copies of each sprite, and scroll the water picture",
+     "Multiply each sprite, water included, by the faction's color"
     ],
-    "why": "Palette indirection decouples shape from color: swapping a palette of 256 colors (1 KB) recolors specific material bands (like armor without tinting skin), and cycling 4-6 consecutive palette slots animates water or fire at near-zero memory cost."
+    "why": "Every drawing is stored once, as color numbers. A palette of 256 colors takes 1 KB, and it can change the armor and leave the skin alone. Moving 4 to 6 water colors along by one place at a time makes the water flow. Copies need 8 times the memory, and multiplying tints everything."
    }
   ]
  },
  "ordered-dithering": {
-  "question": "Your 3D game uses a 4x4 screen-space Bayer threshold matrix to cross-fade LOD meshes without alpha sorting, yet fading trees crawl with distracting static whenever the camera pans slowly. Why?",
+  "question": "Distant trees in your 3D game fade out through a 4×4 dot pattern that is fixed to the screen. When the camera turns slowly, the fading trees shimmer. Why?",
   "answers": [
-   "Screen-locked Bayer patterns stay still while geometry moves; pair animated blue noise with TAA",
-   "A 4x4 Bayer matrix holds only 4 distinct opacity steps, causing visible snapping during cross-fades",
-   "Screen-space dithering disables early-Z depth writes, letting background branches bleed through"
+   "The pattern stays in place while the trees move behind it",
+   "A 4×4 pattern has only 4 steps, so the fade jumps",
+   "The dots switch off the depth test, so back branches show through"
   ],
-  "why": "Static screen-locked ordered dithering creates a 'screen-door' shimmer when sub-pixel edges slide across fixed thresholds. Animating a blue-noise mask per frame and resolving it through TAA (or locking pattern UVs) eliminates the crawl.",
+  "why": "Each dot decides whether its pixel is drawn. As a tree slides past, its edges keep switching on and off. A 4×4 pattern has 16 steps, and it leaves the depth test alone. Tie the pattern to the tree, or change a blue noise pattern every frame and let temporal anti-aliasing (TAA) average it.",
   "practice": [
    {
-    "question": "To eliminate 8-bit banding in a dark volumetric fog gradient, you add +/-0.5 LSB of white noise vs blue noise before quantization. Why does blue noise look noticeably cleaner at the same amplitude?",
+    "question": "Dark fog shows bands of gray, because 8 bits have too few steps. You hide them with a little noise, at most half a step (±0.5). Why does blue noise look cleaner than plain random noise of the same strength?",
     "answers": [
-     "Blue noise suppresses low-frequency clumping so every small pixel neighborhood averages closer to the true tone",
-     "Blue noise requires half as many color bits per channel, allowing 4-bit framebuffers to match 8-bit quality",
-     "White noise cannot be generated deterministically in fragment shaders without stalling the GPU pipeline"
+     "Its dots are spread evenly, so each small area keeps the right average",
+     "Its dots are blue, and the eye is bad at seeing fine detail in blue light",
+     "It needs half as many bits, so 4 bits look as good as 8 bits"
     ],
-    "why": "White noise has equal energy at all frequencies, creating visible dark/bright clumps and holes. Blue noise packs its variance into high spatial frequencies that the human eye effortlessly integrates into a smooth gradient."
+    "why": "Random noise forms clumps and holes, and the eye sees those as blotches. Blue noise keeps its dots evenly spaced and fine enough to blend into a smooth tone. The name describes how fine the pattern is, and has nothing to do with color. The number of bits stays the same."
    },
    {
     "question": "A dark sky gradient in your game shows visible steps. What is the cheapest fix?",
@@ -67,42 +67,42 @@
   ]
  },
  "tile-reuse": {
-  "question": "A retro-styled 2D dungeon uses 240x160 resolution (600 8x8 tiles per screen), yet you must fit 12 unique biomes into a tight 4 KB tile pattern budget. What authoring discipline maximizes variety?",
+  "question": "Your retro dungeon fills the screen (240×160) with 600 tiles of 8×8 pixels. All 12 areas of the game share 4 KB of tile pictures. How do you still make the areas look different?",
   "answers": [
-   "Exploit horizontal/vertical tile flips, palette swaps, and shared edge/corner tiles across multiple rooms",
-   "Save every room as a unique full-screen PNG and stream raw pixels from disk on every camera step",
-   "Shrink every gameplay sprite to 2x2 pixels so background tiles can claim the remaining sprite memory"
+   "Mirror tiles, change their palettes, and share edges and corners",
+   "Save each room as one picture and load it while the player walks",
+   "Shrink the characters to 2×2 pixels to free memory for tiles"
   ],
-  "why": "Tilemaps compress worlds by factoring out repetition: mirroring asymmetrical pieces with hardware flip bits, re-tinting shared brickwork via palette slots, and clustering near-identical patches let tiny tile libraries paint vast worlds.",
+  "why": "A mirrored or recolored tile needs no new picture, so a few bricks can build many places. One full-screen picture is already larger than 4 KB. Tiny characters free a little memory and spoil the game.",
   "practice": [
    {
-    "question": "When auto-compressing 32 pre-rendered views of a rotating island into an NES-sized 8x8 tile library, you merge tiles whose pixel error is below a small threshold. What visual trade-off controls quality?",
+    "question": "A tool packs 32 views of an island into one small library of 8×8 tiles. It merges two tiles when they differ by less than a limit that you set. What happens when you move the limit?",
     "answers": [
-     "Too strict overflows the tile budget; too loose merges distinct edges into blocky artifacts",
-     "Lowering the pixel error threshold makes the tilemap nametable grow quadratically with width",
-     "Merging similar 8x8 tiles increases runtime draw calls because shared tiles split batch order"
+     "Too low, and the library overflows. Too high, and edges turn into blocks",
+     "Too low, and the map of tile numbers grows with the square of the width",
+     "Too high, and sharing tiles forces the game to make many more draw calls"
     ],
-    "why": "Tile deduplication is essentially vector quantization: tuning the similarity threshold balances pattern-table capacity against crisp silhouette fidelity across all stored views."
+    "why": "A low limit keeps almost every tile, and they do not fit. A high limit swaps a tile for one that is only similar, and outlines break into blocks. The map holds one number per position either way, and sharing tiles adds no draw calls."
    }
   ]
  },
  "prerendered-views": {
-  "question": "In a classic fixed-camera adventure, your live 3D character walks behind a pre-rendered marble column—yet renders completely in front of the column, destroying depth. What extra asset fixes occlusion?",
+  "question": "An adventure game draws a live 3D character over a finished picture of a temple. She walks behind a marble column and is drawn in front of it. What is missing?",
   "answers": [
-   "A camera-matched depth map (or Z-sorted foreground mask) baked alongside the background for that view",
-   "A 4K supersampled diffuse background image so the renderer can infer pillar depth from edge sharpness",
-   "Sorting the live character mesh behind the entire background quad whenever its Z coordinate is negative"
+   "A depth image or a mask of the column, made for this camera",
+   "A picture in 4K, so that the game can recognize the column in it",
+   "A rule that draws the character behind the whole picture"
   ],
-  "why": "A flat painted RGB backdrop has no per-pixel depth for the GPU's Z-buffer to test against. Baking a matching depth buffer (or layered depth cutouts) from the offline render camera lets live 3D actors pass cleanly behind foreground props.",
+  "why": "A picture holds only colors, so the game cannot know that the column is closer than she is. A depth image from the same camera tells it, and so does a cut-out of the column. More pixels add no depth, and behind the whole picture she would vanish.",
   "practice": [
    {
-    "question": "After changing the runtime engine camera from 45 deg vertical FOV to 50 deg, the live 3D character's feet align near the center of a pre-rendered staircase but float off the steps near the screen edges. Why?",
+    "question": "A background was rendered with a field of view of 45°. Then somebody sets the game camera to 50°. The live character stands correctly in the middle of the stairs and floats beside the steps near the edges. Why?",
     "answers": [
-     "Runtime FOV, aspect ratio, and camera pose must match the offline render camera identically",
-     "Pre-rendered depth maps lose precision near viewport edges unless encoded in 32-bit floats",
-     "Fixed-camera characters require orthographic projection so feet stay locked to painted steps"
+     "The game camera no longer matches the one that made the picture",
+     "The depth image is less precise near the edges of the screen",
+     "A camera that never moves needs a projection without perspective"
     ],
-    "why": "Pre-rendered backgrounds freeze one exact projection matrix into pixels. Any mismatch in FOV, focal length, sensor fit, or camera transform warps the live 3D collision mesh relative to the painted geometry."
+    "why": "The picture has one camera frozen into it: its position, its field of view and its shape. At 50° everything live shrinks toward the middle, and the error grows toward the edges. Depth is as precise there as anywhere else, and a picture with perspective needs a camera with perspective."
    }
   ]
  }
