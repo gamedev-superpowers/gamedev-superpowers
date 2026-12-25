@@ -20,6 +20,31 @@ Use it when the world is too big to place by hand: forests, rock fields, debris,
 
 Do not scatter anything the player must find or rely on; pin it by hand and subtract it from the masks. Do not build a biome graph for a small, fixed level. If you only need variety on a handful of props, hand-place with a few random yaw and scale values. And do not use the engine's unseeded random function anywhere in the pipeline, because the world will differ for each player and each streaming order.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- What decides where a species grows: slope, height, water flow and shade give patterns that noise does not.
+- Competition between species: priority and radius decide who keeps the space.
+- Size and age: plants that grow larger where conditions suit them make a believable edge.
+- Spacing against density: the same count can look like rows, clumps or a carpet.
+- Ground texture: grass under trees and earth under rocks tie objects to the terrain.
+- Exclusion: roads, buildings, water and power lines need clear space.
+- Hand-made areas: what an artist placed has to survive the next run.
+- Drawing cost: instancing, culling distance and level of detail set how much you can afford.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Far Cry 5 gives each species a preferred range of terrain data, such as shade, water flow and height, and at every point the species with the best score wins. A priority with its own smaller radius lets a bush grow near a trunk without letting a second tree in. The score also sets the size of the plant, so a tree is large where it suits and small at the edge. Roads, rivers, cliffs and power lines are masked out, and artists steer with painted biomes. Work is done in sectors of 64 by 64 m, and the same input always gives the same result on any build machine.
+
+Signs of the first-try version, to look for in a render or a run:
+- Trees of random sizes stand side by side with no pattern
+- Plants grow on roads or in the path of the water
+- Changing the terrain leaves the old forest behind
+- The border between two tiles shows as a line
+
+From [Procedural World Generation of 'Far Cry 5'](https://www.gdcvault.com/play/1025557/Procedural-World-Generation-of-Far).
+
 ## Targets and checks
 
 Generate tile A then tile B, then B then A, and diff the instance lists: they must be identical, and a 2 x 2 block generated at once must match four separate tiles, seams included. Set every density to 0.5 and check that all layers still place something between the trees. Check the minimum distance between any two points of the same layer with a grid: it must be at least r within 1 percent. Raise the density of a layer from 0.2 to 1.0 in steps: the count must rise and no existing point may move. Time one tile on the target hardware and keep it under 2 ms off the main thread. Runnable recipes: [determinism](../../game-verify/determinism.md).

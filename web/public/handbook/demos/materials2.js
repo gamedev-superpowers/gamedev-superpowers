@@ -488,16 +488,16 @@
     }
   }
 
-  let WG; // weathering G-buffer and baked masks
-  function weatherGBuffer() {
-    if (WG) return WG;
+  // weathering G-buffer and baked masks
+  const weatherGBuffer = Demo.art.inParts(function* () {
     const f = (n = 1) => new Float32Array(NPX * n);
     const G = { id: new Uint8Array(NPX), N: f(3), V: f(3), alb: f(3), rough: f(), metal: f(), worn: f(3), wrough: f(), wmetal: f(),
       curv: f(), ao: f(), shadow: f(), shelter: f(), height: f(), noise: f(), noise2: f(), refl: f(3), fog: f(), sky: f(3) };
     const d = [0, 0, 0], o = WCAM.pos, sc = [0, 0, 0];
     const e = 0.0015, ce = 0.025;
-    for (let py = 0; py < PH; py++) for (let px = 0; px < PW; px++) {
-      const i = py * PW + px, j = i * 3; WCAM.ray(px, py, d);
+    for (let i = 0; i < NPX; i++) {
+      const px = i % PW, py = floor(i / PW), j = i * 3; if (!px) yield;
+      WCAM.ray(px, py, d);
       G.V.set([-d[0], -d[1], -d[2]], j);
       skyAt(d[1] + 0.1, sc); G.sky.set(sc, j);
       const t = march(o[0], o[1], o[2], d[0], d[1], d[2], 16, 140);
@@ -541,8 +541,8 @@
         } else { skyAt(ry, sc); G.refl.set(sc, j); }
       }
     }
-    return (WG = G);
-  }
+    return G;
+  });
 
   const SNOW = lin('#eef3f6'), SUNW = [1.25, 1.12, 0.92], AMBW = [0.3, 0.36, 0.44], WGRAY = lin(C.bg), WINK = lin(C.ink);
   const VIEWS = ['Shaded', 'Edge wear', 'Grime', 'Wetness', 'Puddles', 'Snow'];
@@ -644,13 +644,12 @@
       { k: 'show', label: 'Show mask', type: 'select', options: VIEWS, v: 'Shaded' },
     ],
     init() {
-      weatherGBuffer();
       return { t: 0, img: buffer(PW * 2, PH), keyL: '', keyR: '', stats: {}, pool: new Uint8Array(NPX) };
     },
     update(S, dt) { S.t += dt; },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const G = weatherGBuffer(), view = P.show;
+      const G = weatherGBuffer(), view = P.show; if (!G) return;
       let wet = P.wet, snow = P.snow, phase = 'manual';
       if (P.cycle) {
         const bt = U.beat(S.t, PHASES); phase = bt.name;

@@ -20,6 +20,33 @@ Any game larger than a prototype: open worlds, level transitions, character cust
 
 Do not turn a small game into soft references and handle management if everything fits in memory and the load screen is under a few seconds: load it all up front. Keep hard references for what is always resident (player, core UI). Check that the freeze really is loading before building this: it stalls on first use only, and the capture shows Resources.Load, LoadObject, a synchronous scene or texture load or a texture upload on the main thread. If the stall comes back on every use it is garbage collection or instantiation, and if the assets are already loaded but the first draw of a new material still stalls it is shader compilation. Neither is fixed by async loading.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- What is referenced: one hard reference can pull in a whole chain of assets.
+- When the request starts: a trigger, a menu hover or a camera cut that is known in advance.
+- Order: what the camera sees first, then what it may see next.
+- What shows until it arrives: a small version kept in memory is better than a gap.
+- Work on the main thread after the read: creating objects can hitch even when the file was read in the background.
+- Size and compression on disk: less to read shortens every load.
+- Memory budget: what is thrown away, and whether it is needed again a moment later.
+- Shader and pipeline compilation: looks like a loading hitch and needs its own warm-up.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Ghost of Tsushima always keeps the smallest versions of its textures, so everything can be drawn blurry at once and sharpen as data arrives. Camera cuts and characters about to appear are requested in advance, because a face that sharpens on screen is the kind of pop the team could not accept. Textures have a budget of about 1 GB. When requests go over it, quality drops everywhere a little more each frame until they fit. Reloads after a death became so short that the loading tips are held for a minimum time so that people can read them.
+
+Signs of the first-try version, to look for in a render or a run:
+- An object is missing until its full version arrives
+- A character's face sharpens after the camera cuts to it
+- The file is read in the background but creating the object still hitches
+- Going over the memory budget crashes the game or drops random assets
+
+Measured cost: In a development test that jumps about 200 m, the important content near the camera arrived in about 3 seconds. A cold start took about 44 seconds. Both are figures from the PS4 game's team, the first on development hardware.
+
+From [Zen of Streaming: Building and Loading 'Ghost of Tsushima'](https://gdcvault.com/play/1027205/Zen-of-Streaming-Building-and).
+
 ## Targets and checks
 
 Log elapsed time from cold launch to the first controllable frame. Compare medians over five runs at the same spawn before and after, then double the distant content and check startup stays within 10%. Log the time of the load call and the frame times around it: with async loading no frame during the load should be above 2x the median, and the log should show request time, ready time and the frame it was used. Log resident memory before and after entering and leaving an area; it should return to within about 5% of the baseline, which proves handles are released. In Unreal, check the Size Map of the player class stays under your memory budget. Test with the slowest storage you ship on (or throttle the disk) and confirm the placeholder or delay still covers the wait. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
@@ -56,6 +83,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Addressables package](https://docs.unity3d.com/Packages/com.unity.addressables@2.3/manual/index.html) (Unity, 2026). Unity's address-based async loading with reference counting and remote content.
 - [Background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html) (Godot Engine, 2026). ResourceLoader.load_threaded_request and polling for completion.
 - [Asset Dependency Chains: The Hidden Danger](https://www.youtube.com/watch?v=4-oRyDLfo7M) (Mark Craig, 2022). How hard references chain together until loading one asset loads half the game, and how to find and break those chains.
+- [Zen of Streaming: Building and Loading 'Ghost of Tsushima'](https://gdcvault.com/play/1027205/Zen-of-Streaming-Building-and) (Adrian Bentley (Sucker Punch Productions), 2021, Minutes 37 to 51 of the recording). How a shipped open world draws something at once, asks early for what a cut will show and stays inside a memory budget.
 
 Shipped games:
 

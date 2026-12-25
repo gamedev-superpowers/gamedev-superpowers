@@ -20,6 +20,31 @@ Drops, chests, crits and procs, gacha banners, card packs, random rewards. Use P
 
 Don't add pity or PRD to drops where variance is the point (common trash loot, cosmetic rolls) or where players don't farm for the item. Don't use pity on real-money loot boxes to drive spending. Under about 100 entries a cumulative-weight scan is fast enough, so skip the alias method. In multiplayer, keep the rolls and pity counters on the server, not the client.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Drop chance: the average wait.
+- Number of attempts in an hour: turns a chance into a time, which is what players feel.
+- Limit on bad luck: a rising chance, a guarantee or a bag of outcomes cuts off the worst waits.
+- Nested tables: choose the rarity first, then the item, so one can be tuned without the other.
+- Duplicates: a drop the player already owns feels like a miss.
+- Other ways to get it: crafting, trading or a vendor for people with no luck.
+- What is shown: published odds and a visible counter change how the same chance is judged.
+- Supply in a shared economy: more drops lower the price of the item.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Diablo III added a pity timer so that a legendary item does drop in the end, because with enough players even a very unlikely run of bad luck happens to somebody. In the version Shay Pierce recommends, tables hold other tables and a weight can be a function: the legendary entry grows heavier with each miss and resets when it drops, and a table inside it adjusts the share of each class without touching the rest.
+
+Signs of the first-try version, to look for in a render or a run:
+- All items sit in one flat list, so adding one changes the chance of every other
+- The counter for bad luck is lost when the game is saved or restarted
+- A shuffled bag gives the same item at the end of one bag and the start of the next
+- The random generator is seeded with the time, so players can find a pattern
+
+From [Math for Game Programmers: Dark Secrets of the RNG](https://www.youtube.com/watch?v=J5qnnxFoBss).
+
 ## Targets and checks
 
 Run 1,000,000 rolls with a fixed seed and print the observed rate (within about 0.2 percentage points of nominal for a 25% drop) and the longest miss streak. With pure random at 25% expect roughly 40 to 50; with pity it must never exceed the hard-pity limit. For PRD, assert that the solved constant gives an average rate equal to the nominal rate (about 8.5% for 25%). For hard pity, assert that the average including the guarantee equals the promised rate. Save and load mid-streak and check the counter survives. Print the effective percentage of every entry after any table edit.
@@ -52,3 +77,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Darts, Dice, and Coins: Sampling from a Discrete Distribution](https://www.keithschwarz.com/darts-dice-coins/) (Keith Schwarz, 2011). Clear walkthrough of weighted-sampling methods up to a numerically stable Vose alias method.
 - [Calculate Pseudo Random for Dota 2](https://gist.github.com/SiAce/0a5ffadc0b58023ece037de16eb91c99) (SiAce, 2019). Code that solves the PRD constant C for a given nominal probability.
 - [Video game loot boxes are linked to problem gambling: Results of a large-scale survey](https://doi.org/10.1371/journal.pone.0206767) (David Zendle, Paul Cairns, 2018). Survey evidence linking loot box spending to problem gambling, the ethical limit on paid random rewards.
+- [Math for Game Programmers: Dark Secrets of the RNG](https://www.youtube.com/watch?v=J5qnnxFoBss) (Shay Pierce (Dire Wolf Digital), 2017, Minutes 1 to 16). Bags, pity timers and nested weighted tables, with bugs that reached live games.

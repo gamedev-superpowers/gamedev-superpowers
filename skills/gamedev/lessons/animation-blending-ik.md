@@ -19,6 +19,31 @@ Blending for every locomotion set and for transitions between actions. Foot IK f
 
 Do not add foot IK for flat ground, a side-view or top-down camera where feet are small or hidden, or characters far from the camera. Each foot costs a raycast and a solve every frame, so limit it by distance or significance for crowds rather than running it for 100 NPCs. Do not blend clips whose footfalls do not line up by lengthening the blend; fix the clips or sync them by normalized time. The signal that you need IK is feet floating or sinking on stairs and slopes.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Speed of the clip against speed of the character: most foot sliding starts here, not in the IK.
+- Foot timing between clips: a blend of a left step and a right step crosses the legs.
+- Length of the transition: short feels quick, long hides the change and adds delay.
+- How a transition is made: a crossfade evaluates two animations, and inertialization evaluates one.
+- Smoothing of the ground height: raw raycasts make the hips shake on stairs.
+- Pelvis height: without it the lower leg stretches or the other foot floats.
+- When IK is on: off in the air, and faded in as the foot plants.
+- Shape of the collision: a smooth ramp over the stairs changes what the rays hit.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Gears of War replaced most crossfades with inertialization. When the state changes, only the new animation runs. The difference in pose and speed from the old one is stored for each joint and faded out along a curve, so the old animation is no longer evaluated and the motion keeps its momentum. The curve is limited so that a joint never goes past the target pose, and the transition is shortened if it would.
+
+Signs of the first-try version, to look for in a render or a run:
+- Movement slows down and speeds up again in the middle of a transition
+- A fast transition swings a weapon through the body
+- Both animations are evaluated for the whole blend on every character
+- The hips jump by a full step on stairs
+
+From [Inertialization: High-Performance Animation Transitions in 'Gears of War'](https://www.gdcvault.com/play/1025331/Inertialization-High-Performance-Animation).
+
 ## Targets and checks
 
 Walk a test course with stairs, a 30 degree slope and flat ground. Log the gap between each planted foot and the ground and assert it is under about 2 cm, the planted foot's world speed is under about 5 cm/s, and the pelvis height changes smoothly (no frame-to-frame jump above a small threshold). Sweep speed from walk to run and assert footfall phases of the blended clips differ by under about 0.05 of a cycle. Assert IK weight is zero while airborne. Measure IK cost per character at 50 characters. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).

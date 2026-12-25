@@ -13,6 +13,31 @@ Find the blocker before choosing a blur radius. Background for people (explanati
 
 Use fixed PCF when contact width barely changes or the search dominates GPU cost.
 
+## Levers
+
+Everything that moves this result. A complaint usually involves more than one, so check each against the project before choosing.
+
+- Size of the light: decides how fast the shadow softens with distance.
+- Samples in the blocker search: too few leave holes in the soft edge.
+- Samples in the filter: noise or banding against cost.
+- Sample pattern and rotation: turns bands into noise, which temporal anti-aliasing can clean up.
+- Resolution and cascades of the shadow map: a coarse map hides the sharp contact.
+- Bias: too much separates the shadow from its object, too little gives acne.
+- Largest allowed width: a very wide filter leaks light and costs the most.
+- Baked, traced or contact shadows: may fit a static scene or fine contact detail better.
+
+## Shipping bar
+
+What a shipped version does that a first working version leaves out: Hellgate: London used shadows that are sharp where an object touches the ground and soften with distance. The integration guide stores depth in a 32-bit float map, swaps only the shadow lookup in the shader and then sets the size of the light in the game's own units. It gives 16 samples for the blocker search and 16 for the filter as common, about what games of the time already spent on uniformly soft shadows. Detailed textures hide what noise is left.
+
+Signs of the first-try version, to look for in a render or a run:
+- The shadow is equally soft at the feet and far away, so characters seem to float
+- Bands or holes show inside the soft edge
+- The size of the light was left at the sample's default and does not match the scene's units
+- The blocker search counts the receiving surface itself, so flat ground darkens
+
+From [Integrating Realistic Soft Shadows Into Your Game Engine](https://developer.download.nvidia.com/assets/gamedev/docs/PCSS_Integration.pdf).
+
 ## Targets and checks
 
 Check that a search with no blockers returns fully lit. At contact the estimated width should approach zero. Away from contact, doubling source width should double the estimated width before clamping. Runnable recipes: [visual](../../game-verify/visual.md), [performance](../../game-verify/performance.md).
