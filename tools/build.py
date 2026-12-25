@@ -6,6 +6,7 @@ Usage: python tools/build.py"""
 import datetime
 import json
 import re
+import subprocess
 import unicodedata
 from collections import Counter
 from pathlib import Path
@@ -247,6 +248,8 @@ def case_slug(title):
 
 
 case_pages = {case_slug(k["title"]): k for k in cases}
+# CI checks a pull request without the clips on disk, but git still knows them.
+clips = set(subprocess.run(["git", "ls-files", "web/public/footage"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines())
 for path in sorted((D / "cases").glob("*.json")):
     where = f"data/cases/{path.name}"
     assert path.stem in case_pages, f"{where}: no case in data/cases.json has this address"
@@ -267,8 +270,8 @@ for path in sorted((D / "cases").glob("*.json")):
         if "watch" in step:
             assert "youtu" in links[step["watch"][0]], f"{where}: step {number} plays a source that is not on YouTube"
         if "clip" in step:
-            footage = ROOT / f"web/public/footage/{path.stem}/{number}.mp4"
-            assert footage.exists(), f"{where}: run python tools/footage.py --only {path.stem} for step {number}"
+            clip = f"web/public/footage/{path.stem}/{number}.mp4"
+            assert clip in clips or (ROOT / clip).exists(), f"{where}: run python tools/footage.py --only {path.stem} for step {number}"
     for source in story["sources"]:
         source["check"] = status(source["url"])
     case_pages[path.stem]["story"] = story
