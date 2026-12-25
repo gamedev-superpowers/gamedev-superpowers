@@ -155,7 +155,36 @@
    "Increase anisotropy without rebuilding the texture blocks",
    "Change the sprite draw order and keep the same encoded bytes"
   ],
-  "why": "A one-texel shift changes which colors compete for endpoints. A block-aligned error moves with that grouping."
+  "why": "A one-texel shift changes which colors compete for endpoints. A block-aligned error moves with that grouping.",
+  "practice": [
+   {
+    "question": "Your pixel art hero gets muddy colors along the outline after the build turns on BC7 and BC1 for every texture. The sprite sheet is small. What do you change?",
+    "answers": [
+     "Leave the sprite sheet without compression",
+     "Move the sprite sheet from BC1 to BC7",
+     "Draw the sprite sheet at double size first"
+    ],
+    "why": "In pixel art a small color error breaks an edge, and a small sheet costs little memory as it is. BC7 still approximates each block, and a doubled sheet takes more memory only to be approximated too."
+   },
+   {
+    "question": "Your phone game uses ASTC 8x8 for everything and has little memory to spare. Testers say the small text on signs is hard to read. What do you change?",
+    "answers": [
+     "Switch only the text textures to 4x4 blocks",
+     "Switch every texture in the game to 4x4 blocks",
+     "Save the text textures as full quality PNG"
+    ],
+    "why": "A 4x4 block spends the same 16 bytes on a quarter of the texels, and only the text needs that. Doing it everywhere costs about four times the memory, and PNG quality affects the download, not what the GPU holds."
+   },
+   {
+    "question": "A normal map packed as BC1 shows square steps across a smooth car door. You target desktop. Which format do you use?",
+    "answers": [
+     "BC5, which stores two separate channels",
+     "BC4, which stores a single channel",
+     "BC6H, which stores high range color"
+    ],
+    "why": "A normal map needs two well-kept channels, from which the shader rebuilds the third. One channel cannot hold a direction, and BC6H is for HDR images such as a bright sky."
+   }
+  ]
  },
  "texture-streaming": {
   "question": "A cut always reveals blurry signs for six frames. The pool has ample space and the upload queue starts only after the cut. What helps?",
@@ -164,7 +193,36 @@
    "Increase the pool again and preserve demand-only requests",
    "Lower the eviction threshold for textures behind the camera"
   ],
-  "why": "Spare capacity cannot make a late request arrive early. Preloading overlaps the transfer with the old shot."
+  "why": "Spare capacity cannot make a late request arrive early. Preloading overlaps the transfer with the old shot.",
+  "practice": [
+   {
+    "question": "Your profiler shows the same wall textures loading, leaving and loading again while the player stands in a doorway turning left and right. The pool has room for both views, but a level is evicted as soon as it is out of sight. What do you change?",
+    "answers": [
+     "Hold a level for a while after it leaves view",
+     "Raise the number of uploads allowed per frame",
+     "Enlarge the pool so that more levels will fit"
+    ],
+    "why": "Each turn throws out what the next turn needs, and a short hold stops that. Faster uploads just repeat the churn faster, and a larger pool is no help while levels leave a pool that still has room."
+   },
+   {
+    "question": "Your texture pool is 3 MiB and two signs side by side each need a 2048 x 2048 BC1 top level. One is always blurry, even after standing still. What fixes it?",
+    "answers": [
+     "Make room for both, or settle for a smaller mip",
+     "Load from a faster disk with a shorter queue",
+     "Request both signs earlier, before they are seen"
+    ],
+    "why": "Each top level is 2 MiB, so 4 MiB can never fit in 3. A faster disk and earlier requests help with lateness, and this is a lack of room."
+   },
+   {
+    "question": "After a teleport, frames stutter as dozens of textures arrive at once. Memory has room and every request is for something on screen. What do you change?",
+    "answers": [
+     "Cap how much is uploaded in each frame",
+     "Enlarge the pool for resident textures",
+     "Evict the old area's textures at once"
+    ],
+    "why": "Spreading the uploads keeps each frame short while sharp levels arrive over a few frames. Pool size and eviction change what fits in memory, not how much work lands in one frame."
+   }
+  ]
  },
  "signed-distance-fields": {
   "question": "A distance-field label looks clean at one scale and develops a broad fuzzy rim when enlarged. Corners are fine. What should change?",
@@ -193,7 +251,36 @@
    "Increase the tile border width before applying anisotropic filtering",
    "Switch feedback to a coarser mip while retaining the same mappings"
   ],
-  "why": "A stale address can point to perfectly valid bytes belonging to a different page. Parent fallback is safe while a new upload runs."
+  "why": "A stale address can point to perfectly valid bytes belonging to a different page. Parent fallback is safe while a new upload runs.",
+  "practice": [
+   {
+    "question": "Your virtual textured ground shows thin lines of wrong color along page edges, mostly when seen at a shallow angle with anisotropic filtering. What do you change?",
+    "answers": [
+     "Give every page a wider border of texels",
+     "Give the physical cache more page slots",
+     "Give the feedback pass more resolution"
+    ],
+    "why": "Filtering reads past the edge of a page into an unrelated neighbor in the cache, and stronger anisotropy reaches farther. More slots or finer feedback change which pages are loaded, not what lies beside them."
+   },
+   {
+    "question": "Your game tiles one brick texture across every wall, and most of it is visible at once. A teammate wants virtual texturing to save memory. What do you choose?",
+    "answers": [
+     "Plain streaming of whole mip levels",
+     "Virtual pages with a small cache",
+     "Virtual pages with a larger cache"
+    ],
+    "why": "Virtual texturing saves memory when only small parts of a huge surface are read. Here nearly the whole texture is needed, so you would pay for page tables, borders and an extra read and save little."
+   },
+   {
+    "question": "After a fast turn, one corner of the terrain turns sharp while large areas stay very blurry for seconds. Uploads are limited per frame. What do you change?",
+    "answers": [
+     "Load the coarse parents of visible pages first",
+     "Load the finest pages of the center first",
+     "Load pages in the order feedback listed them"
+    ],
+    "why": "A few coarse parents cover the whole view at once, then detail fills in. Fine pages first spend the budget on small patches, wherever they happen to be."
+   }
+  ]
  },
  "stochastic-texture-filtering": {
   "question": "A renderer switches a normal-mapped floor to stochastic filtering. After many frames the glint at a distance looks different from hardware filtering. What does that most likely mean?",

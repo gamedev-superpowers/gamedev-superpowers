@@ -1,0 +1,532 @@
+[
+ {
+  "slug": "vectors",
+  "num": "732",
+  "name": "Vectors",
+  "title": "Vectors in games: direction, length and normalizing",
+  "level": "intro",
+  "tagline": "An arrow is a step: which way, and how far",
+  "text": "Hold up and right at once in a homemade top-down game and your hero can suddenly run faster. Nobody asked for that. The game added a step up to a step right, and the step that came out is longer than either one.\n\nA ==vector== is that step: an arrow with a direction and a length. On screen it is two numbers, how far across and how far up. Add two arrows by walking one and then the other. Subtract to get from me to you: your position minus mine is the arrow that starts at my feet and ends at yours.\n\nThe ==length== comes from the right triangle the two numbers draw. An arrow 3 across and 4 up is 5 long, because 9 plus 16 is 25, and the square root of 25 is 5. An arrow 1 across and 1 up is about 1.41 long. That is the extra speed on the diagonal.\n\nTo ==normalize== an arrow, divide both numbers by its length. The direction stays, the length becomes 1, and now you can multiply by any speed you like. Quake III works out one scale from all the movement keys you hold, so two keys ask for the same top speed as one.\n\nThere is a trap. When a monster stands exactly on you, your position minus its own is zero across and zero up. Its length is 0, and there is no direction to divide out. Check for that, and decide what the monster does then.",
+  "sections": [
+   [
+    "When to use it",
+    "Any time something on screen has a position and has to get somewhere: chasing, shooting, knockback, a camera that leans ahead. When movement is locked to a grid, counting tiles is the honest distance. When all you need is which way a door is turned, one angle is simpler than an arrow."
+   ],
+   [
+    "Implementation example",
+    "```\ntoYou = you.pos - me.pos        // (4, 6) - (1, 2) = (3, 4)\ndist  = sqrt(toYou.x^2 + toYou.y^2)   // sqrt(9 + 16) = 5\nif dist > 0.001:\n    dir  = toYou / dist         // (0.6, 0.8), length 1\n    step = min(speed * dt, dist)      // never walk past\n    me.pos += dir * step\n\nmove = (right - left, up - down)      // up + right = (1, 1)\nlen  = sqrt(move.x^2 + move.y^2)      // 1.41\nif len > 1: move = move / len         // (0.71, 0.71)\nplayer.pos += move * speed * dt\n\nnear = toYou.x^2 + toYou.y^2 <= 5^2   // 25 <= 25, no square root\n```"
+   ],
+   [
+    "Common mistakes",
+    "Subtracting the wrong way round, so the enemy runs away. Normalizing a stick that is barely tilted, which turns a nudge into a sprint: shorten only arrows longer than 1. Normalizing a velocity and losing the speed that was in it. Dividing by a length of zero. Comparing a squared distance with a plain radius."
+   ],
+   [
+    "Practice",
+    "On squared paper put yourself at (2, 1) and a chest at (8, 9). Draw the arrow to the chest and find its length. Shrink it to length 1, then take three steps of that size from where you stand. You should land at (3.8, 3.4)."
+   ]
+  ],
+  "related": [
+   [
+    "angles-and-rotation",
+    "Angles and rotation"
+   ],
+   [
+    "dot-product",
+    "Dot product"
+   ],
+   [
+    "coordinate-spaces",
+    "Coordinate spaces"
+   ],
+   [
+    "acceleration-and-friction",
+    "Acceleration and friction"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ]
+  ]
+ },
+ {
+  "slug": "angles-and-rotation",
+  "num": "737",
+  "name": "Angles and rotation",
+  "title": "Angles in games: atan2, radians and turning to face",
+  "level": "intro",
+  "tagline": "Turn toward a target without spinning the long way round",
+  "text": "Your turret tracks a ship smoothly. Then the ship slips behind it, and the barrel swings almost a full circle to arrive a few degrees from where it was.\n\nAn angle says how far something has turned. You can count it in degrees, 360 to a full turn, or in ==radians==, about 6.28 to a full turn, which is what most math functions expect. A barrel at 90 degrees and one at 1.57 radians point the same way.\n\nPicture a wheel of radius 1 with a dot on its rim. At any angle, the ==cosine== says how far across the dot is, and the ==sine== says how far up. That turns an angle into an arrow. To go back, ==atan2== takes the up part and the across part of an arrow, usually in that order, and returns its angle.\n\nAngles go in circles, so plain subtraction can mislead you. From 350 degrees to 10 degrees the numbers say minus 340, but the barrel only needs plus 20. Add or remove full turns until the difference lands between minus 180 and 180, then turn that way. This is called ==wrapping== the angle.\n\nQuake III uses that short difference on its player bodies. While you stand and look around, your torso waits until you are more than 25 degrees away before it follows. Your legs wait until 40. Neither is left more than 90 degrees behind, so the body never twists off your head.\n\nOne angle is enough for one hinge. For a ship that can point anywhere in 3D, keeping three separate angles gets tangled, and quaternions do that job better.",
+  "sections": [
+   [
+    "When to use it",
+    "Turrets, enemies that turn to face you, compass needles, clock hands, anything that orbits or swings on one axis. If you only need to know whether something is in front of you, stay with arrows and use the dot product. If the object tumbles freely in 3D, use quaternions."
+   ],
+   [
+    "Implementation example",
+    "```\nto    = target.pos - turret.pos     // (0, -5)\nwant  = degrees(atan2(to.y, to.x))  // -90\ndiff  = want - turret.angle         // -90 - 170 = -260\ndiff  = mod(diff + 180, 360) - 180  // 100, the short way\nstep  = turnSpeed * dt              // 180 * 0.1 = 18\nturret.angle += clamp(diff, -step, step)    // 188, same as -172\n\nr = radians(turret.angle)\nbarrel = (cos(r), sin(r)) * barrelLength\n\n// mod must return 0 up to 360, also for negative input.\n// In C-like languages % does not: add 360 and take % again.\n```"
+   ],
+   [
+    "Common mistakes",
+    "Writing atan2(x, y) when the function wants y first. Passing degrees to a function that expects radians. Blending 350 toward 10 as ordinary numbers. Turning by a fixed step and shaking around the target instead of stopping on it. Forgetting that on screens where y grows downward, a positive angle turns clockwise. Using art drawn facing up as if it faced right."
+   ],
+   [
+    "Practice",
+    "Write the wrap function and test it on three pairs: 350 to 10 should give plus 20, 10 to 350 should give minus 20, and 0 to 180 should give a half turn. Then draw an arrow that chases your mouse at 90 degrees per second and circle the mouse around it."
+   ]
+  ],
+  "related": [
+   [
+    "vectors",
+    "Vectors"
+   ],
+   [
+    "dot-product",
+    "Dot product"
+   ],
+   [
+    "quaternions",
+    "Quaternions"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ]
+  ]
+ },
+ {
+  "slug": "dot-product",
+  "num": "738",
+  "name": "Dot product",
+  "title": "Dot product in games: front, behind and view cones",
+  "level": "core",
+  "tagline": "One number for how much two arrows agree",
+  "text": "In Team Fortress 2, a Spy can backstab you only from behind. When the knife reaches you, the game has to decide where behind is, and it never has to measure an angle.\n\nThe ==dot product== takes two arrows and returns one number that says how much they agree. Multiply the two across parts, multiply the two up parts, and add. When both arrows have length 1, the number reads like a dial. It is 1 when they point the same way, 0 at a right angle and minus 1 when they point apart.\n\nGive a guard two arrows: the one they look along, and the one from them to you. A positive number means you are in front, a negative one means behind. For a ==cone of view==, ask for more than 0.5, which is 60 degrees to each side.\n\nValve's knife code asks three such questions. Is the Spy behind the target? Is the Spy facing them, with a number above 0.5? And are the two not looking in opposite directions? There the number has to stay above minus 0.3.\n\nThe same sum does more. Dot your velocity with the arrow of length 1 that sticks out of a wall. A negative number is the speed that pushes into the wall. Remove that part and you ==slide==, which is what Quake III does. Dot a surface's arrow with the direction to a lamp and you get its ==brightness==. Valve bends that one so the dark side of a character keeps its shape.\n\nIt cannot tell you left from right. That takes the cross product.",
+  "sections": [
+   [
+    "When to use it",
+    "Any question about facing: who is behind whom, whether a guard can see you, which side of a doorway you are on, how head-on a crash was. When you need to know which way to turn, use the cross product or atan2. A cone says nothing about walls in between, which takes a raycast."
+   ],
+   [
+    "Implementation example",
+    "```\n// guard at (0, 0) looks up: look = (0, 1)\nto = normalize(you.pos - guard.pos)   // (1, 1) -> (0.71, 0.71)\nd  = to.x*look.x + to.y*look.y        // 0.71: in front\nseen = d >= cos(radians(60))          // 0.71 >= 0.5: yes\n\n// slide: the wall's normal (0, 1) points out of it\ninto = dot(velocity, normal)          // (3, -4) . (0, 1) = -4\nif into < 0:\n    velocity -= normal * into         // (3, 0)\n\n// light on a surface turned 60 degrees from the lamp\nlit  = max(0, dot(normal, toLight))           // 0.5\nsoft = (dot(normal, toLight)*0.5 + 0.5) ^ 2   // about 0.56\n```"
+   ],
+   [
+    "Common mistakes",
+    "Forgetting to normalize, so a far target passes a cone test that a near one fails. Passing degrees to a cosine that wants radians. Using the whole cone angle where the half belongs: a 120 degree view compares with the cosine of 60. Subtracting in the wrong order, which swaps front and back. Removing the wall part of a velocity even when it already points away, which glues things to walls."
+   ],
+   [
+    "Practice",
+    "A guard at (0, 0) looks along (0, 1) with a cone 90 degrees wide, so the limit is about 0.71. Work out the dot product for friends at (0, 5), (2, 3) and (4, 1). The first two are seen, at 1 and 0.83. The third is not, at 0.24."
+   ]
+  ],
+  "related": [
+   [
+    "vectors",
+    "Vectors"
+   ],
+   [
+    "cross-product",
+    "Cross product"
+   ],
+   [
+    "normals",
+    "Normals"
+   ],
+   [
+    "perception-and-stealth",
+    "Perception and stealth"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ],
+   [
+    "separating-axis",
+    "Separating axis test"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ]
+  ]
+ },
+ {
+  "slug": "cross-product",
+  "num": "742",
+  "name": "Cross product",
+  "title": "Cross product in games: left or right, normals, area",
+  "level": "core",
+  "tagline": "Which side you are on, which way is up, and how big",
+  "text": "A homing missile is sliding past its target. It knows it is off course. What it needs now is a side: turn left, or turn right?\n\nTake the arrow the missile points along and the arrow from the missile to the target. Multiply the first one's across part by the second one's up part, then subtract the first one's up times the second one's across. That is the ==cross product== on a flat map, and its sign is the side. With y pointing up, positive means the target is to the left. On a screen where y points down, positive means right.\n\nIn 3D the answer is a whole arrow, ==perpendicular== to both, standing up from the flat surface they span. Give it two edges of a triangle and you get the way the triangle faces. Its length is the area of the slanted box the two arrows make, so half of it is the triangle's area.\n\nOrder matters. Swap the two arrows and the result points the opposite way. That is why the ==winding order== of a triangle, the order its corners are listed in, can say which side is the front. Sony's PlayStation library had a call named NormalClip that took three points on screen and returned this number, so a game could tell a triangle facing away.\n\nIt goes quiet in one case. Arrows that lie along the same line give zero, whether the target is dead ahead or dead behind. A missile that trusts the sign alone flies straight on, away from a target right behind it. Check the dot product too.",
+  "sections": [
+   [
+    "When to use it",
+    "Steering left or right, which side of a line a point is on, the sideways axis of a camera or of a turret standing on a slope, the direction a face points, the area of a triangle. If front or back is the whole question, the dot product is enough. If you need the signed angle, give atan2 the cross result first and the dot result second."
+   ],
+   [
+    "Implementation example",
+    "```\n// 2D, y points up\nfwd  = (1, 0)                   // missile heads east\nto   = target.pos - missile.pos         // (3, 4)\nside = fwd.x*to.y - fwd.y*to.x          // 1*4 - 0*3 = 4: left\nturn = sign(side)\nif abs(side) < 0.001 and dot(fwd, to) < 0:\n    turn = 1                    // dead behind: pick one\nmissile.angle += turn * turnRate * dt\n\n// triangle (0,0) (4,0) (0,3)\narea = abs(4*3 - 0*0) / 2               // 6\n\n// 3D: the way a triangle faces\nn = normalize(cross(b - a, c - a))      // swap b and c: -n\n```"
+   ],
+   [
+    "Common mistakes",
+    "Swapping the order and steering away from the target. Expecting a result of length 1: it shrinks as the two arrows line up, so normalize it. Feeding it two parallel arrows, such as forward and world up while the camera looks straight down, and getting zero. Copying a side test from a y-up world onto a y-down screen. Assuming two engines use the same handedness, which is whether the third arrow follows your left hand or your right."
+   ],
+   [
+    "Practice",
+    "Draw a line from (0, 0) to (4, 0). Work out the cross product of the line with the arrow to (2, 1), to (2, -1) and to (6, 0). You should get 4, -4 and 0. The last point lies on the line, past its end."
+   ]
+  ],
+  "related": [
+   [
+    "dot-product",
+    "Dot product"
+   ],
+   [
+    "vectors",
+    "Vectors"
+   ],
+   [
+    "normals",
+    "Normals"
+   ],
+   [
+    "steering-behaviors",
+    "Steering behaviors"
+   ],
+   [
+    "rasterization",
+    "Rasterization and barycentric coordinates"
+   ],
+   [
+    "quaternions",
+    "Quaternions"
+   ]
+  ]
+ },
+ {
+  "slug": "lerp-and-remap",
+  "num": "743",
+  "name": "Lerp and remap",
+  "title": "Lerp, inverse lerp and remap explained for games",
+  "level": "core",
+  "tagline": "Go from here to there by a share, and let one number drive another",
+  "text": "Your health bar is green when full and red near death. You take a hit. Which color is it now, exactly?\n\nA ==lerp==, short for linear interpolation, goes from one value to another by a share. Take the start, then add the difference times a number from 0 to 1. From 10 to 20 with a share of 0.25 gives 12.5. The same line can move a door, fade a sound or blend two colors.\n\n==Inverse lerp== asks the question backward: how far along is this value? Freya Holmér shows it with a bar that is red at 20 hit points and green at 50. At 35 you are halfway, so the share is 0.5. Feed that share to a color lerp and you have joined the two steps. The pair is called ==remap==: a number in one range comes out in another.\n\nThen ==clamp== the share, which means holding it between 0 and 1. Past the end, a plain lerp keeps going. A blast that fades from full damage to none would start healing people who stand farther away.\n\nTeam Fortress 2 does a color version on its characters. How lit a spot is picks a color from a strip an artist painted, so the path from shadow to light is whatever the artist wants.\n\nColors need that care. Halfway between pure red and pure green, channel by channel, is a murky olive. Angles need care too, because halfway from 350 degrees to 10 is not 180.",
+  "sections": [
+   [
+    "When to use it",
+    "Whenever one number should drive another: health to color, distance to volume or damage, level to strength, how long a button was held to how fast the arrow flies. For a move with a fixed start, end and duration, bend the share with an easing curve. For following a target that keeps moving, use smoothing that accounts for the frame time."
+   ],
+   [
+    "Implementation example",
+    "```\nlerp(a, b, t)        = a + (b - a) * t\ninverseLerp(a, b, v) = (v - a) / (b - a)    // a != b\nremap(v, a, b, c, d) =\n    lerp(c, d, clamp(inverseLerp(a, b, v), 0, 1))\n\n// health bar: red at 20, yellow at 35, green at 50\nt = clamp(inverseLerp(20, 50, hp), 0, 1)    // hp 27.5 -> 0.25\nif t < 0.5: color = lerp(RED, YELLOW, t * 2)\nelse:       color = lerp(YELLOW, GREEN, t * 2 - 1)\n\n// blast: 100 damage at the center, 0 from 120 out\ndamage = remap(dist, 0, 120, 100, 0)        // dist 30 -> 75\n```"
+   ],
+   [
+    "Common mistakes",
+    "Forgetting to clamp. Writing lerp(current, target, 0.1) every frame, which arrives sooner at higher frame rates. Dividing by zero when both input ends are equal. Passing the arguments in the wrong order, so the share sits where an end belongs. Blending two angles as ordinary numbers. Expecting a straight blend of two strong colors to stay bright."
+   ],
+   [
+    "Practice",
+    "A bow charges for 1.5 seconds and shoots from 10 to 30 meters per second. Write the arrow speed for a release after 0.6 seconds, using one inverse lerp and one lerp. You should get 18. Then make short taps weaker by squaring the share."
+   ]
+  ],
+  "related": [
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ],
+   [
+    "angles-and-rotation",
+    "Angles and rotation"
+   ],
+   [
+    "audio-attenuation",
+    "Audio attenuation"
+   ],
+   [
+    "gamma-linear",
+    "Gamma and linear color"
+   ],
+   [
+    "beautiful-gradients",
+    "Gradients that glow"
+   ]
+  ]
+ },
+ {
+  "slug": "closest-point",
+  "num": "747",
+  "name": "Closest point",
+  "title": "Closest point on a line, box or circle for games",
+  "level": "core",
+  "tagline": "Find the nearest spot, and hitting, snapping and aim help follow",
+  "text": "A rocket hits the floor beside your boot. How far were you from the blast? Measured to your middle, about half your height. Measured to your boot, next to nothing.\n\nQuake III takes the second answer. For splash damage it finds the ==closest point== of your bounding box, the invisible box around you, and measures from there. For a box that takes one small step per direction. If the blast is left of the box, use the left edge. If it is right of the box, use the right edge. If it is in between, keep its own value. Holding a number between two limits like that is a ==clamp==.\n\nA line works much the same way. Picture a bead on a stick from A to B, tied to you with a rubber band. The bead comes to rest where the band meets the stick at a right angle. A dot product says how far along that is, from 0 at A to 1 at B. Clamp that share so the bead cannot slide off either end. On a ==triangle==, drop straight onto its surface. If you land outside, the nearest spot is on an edge or a corner.\n\nThat one spot solves a lot. A ==capsule==, the pill shape games wrap around characters, is a stick with thickness: you touch it when the bead is nearer than the radius. The same spot is where a wire snaps onto a wall edge. On a circle, walk from the center toward you by one radius. For aim help, measure from the crosshair to the nearest part of a target, so a tall or long enemy is not judged by its middle.\n\nWhen you only need to know what is nearer, skip the square root and compare squared distances.",
+  "sections": [
+   [
+    "When to use it",
+    "Hits against capsules and rounded shapes, splash damage, snapping a cursor or a building piece to an edge, playing a river's sound from the bank nearest the listener, aim help, how far a character has strayed from a path. A raycast answers a different question: what a line hits first. For two complex meshes, ask the physics engine."
+   ],
+   [
+    "Implementation example",
+    "```\n// on a segment from a = (0, 0) to b = (10, 0)\nab = b - a\nt  = dot(p - a, ab) / dot(ab, ab)   // p = (7, 4): 70/100 = 0.7\nt  = clamp(t, 0, 1)                 // a == b: use a instead\nq  = a + ab * t                     // (7, 0), 4 away from p\n\n// on a box: one clamp per axis\nq = (clamp(p.x, min.x, max.x), clamp(p.y, min.y, max.y))\n\n// on the rim of a circle, p not at the center\nto = p - center\nq  = center + to * (radius / length(to))\n\n// ball against capsule, no square root\nd   = p - closestOnSegment(a, b, p)\nhit = dot(d, d) <= (capR + ballR)^2   // 16 <= (3 + 1)^2: yes\n```"
+   ],
+   [
+    "Common mistakes",
+    "Forgetting to clamp, so the line goes on past both ends. Dividing by zero when both ends are the same point. Judging a big enemy by its center. Comparing a squared distance with a plain radius. Clamping a rotated box along the world axes. Expecting an engine call to give a surface point when you start inside the shape: some give your own point back."
+   ],
+   [
+    "Practice",
+    "Take a stick from (0, 0) to (10, 0). Find the nearest spot for (7, 4), (-3, 4) and (13, 4). You should get (7, 0), (0, 0) and (10, 0), at distances 4, 5 and 5."
+   ]
+  ],
+  "related": [
+   [
+    "dot-product",
+    "Dot product"
+   ],
+   [
+    "vectors",
+    "Vectors"
+   ],
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "gjk-epa",
+    "GJK and EPA"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ],
+   [
+    "fitts-law",
+    "Fitts's law and aim assist"
+   ]
+  ]
+ },
+ {
+  "slug": "smooth-damping",
+  "num": "783",
+  "name": "Smooth damping",
+  "title": "Smooth follow in games: lerp smoothing and half-life",
+  "level": "core",
+  "tagline": "Chase a moving thing softly, and get the same chase on every screen",
+  "text": "Your camera follows the hero with one line: every frame, move a tenth of the way there. On your machine it feels soft and right. A friend plays on a 144 Hz screen and says the camera is glued to the hero.\n\nPicture the gap between them as a bar, and drag the hero away. Each frame cuts off a tenth of what is left. The first cuts are big and the last ones tiny, so the camera slows down on arrival by itself and does not pass a target that holds still. This is called ==lerp smoothing==. The catch is that it counts frames. After one second, a 30 fps game still has 4% of the gap. A 60 fps game has 0.2%, and at 144 there is nothing you could see.\n\nAsk a different question: how long should it take to close half the gap? That time is the ==half-life==. Give it 0.1 seconds and a gap of 100 pixels is 50 after a tenth of a second, 25 after two, 12.5 after three. The share to keep after any frame is 2 to the power of minus the frame time over the half-life, and every frame rate lands in the same place.\n\nThe price is that you trail behind. A hero running 600 pixels a second stays about 80 pixels ahead of that camera. The camera also jumps to full speed the moment the target jumps. A ==critically damped spring== remembers its own velocity, so it starts gently, and from a standstill it settles without bouncing. Unity's SmoothDamp works this way.\n\nThe amount can change during play. In Mushroom 11, where you steer a growing blob, Itay Keren made the camera tight when the blob moves fast and lazy when you trim it gently.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for anything that chases a value that keeps changing: a follow camera, a health bar that drains after a hit, a turret's aim, a name tag, a correction to a networked player. The plain half-life version is enough when a sudden start is fine. Use a critically damped spring when the start has to be soft. For a move with a known start, end and duration, use an easing curve instead. Leave direct input alone, because lag on a mouse or a dragged card reads as a slow game."
+   ],
+   [
+    "Implementation example",
+    "```\n// halfLife: seconds to close half the gap\nfunction damp(x, target, halfLife, dt):\n    keep = 2 ^ (-dt / halfLife)\n    return target + (x - target) * keep\n\n// every frame, after the hero has moved\ncamera.x = damp(camera.x, hero.x, 0.1, dt)\n\n// gap of 100, halfLife 0.1\n// one frame of 0.1 s:    keep = 0.5            -> 50 left\n// two frames of 0.05 s:  keep = 0.707, twice   -> 50 left\n```"
+   ],
+   [
+    "Common mistakes",
+    "Using lerp(x, target, 0.1) every frame. Writing lerp(x, target, speed * dt), which is close for small values and jumps past the target when speed * dt goes over 1, unless the lerp clamps. Reading SmoothDamp's smoothTime as the arrival time: with 0.3, about 40% of the gap is still there after 0.3 seconds. Sharing one velocity variable between two followers. Following before the target has moved in that frame. Smoothing angles as plain numbers, so the aim goes the long way around. Smoothing a value that is already smoothed, which adds a second delay."
+   ],
+   [
+    "Practice",
+    "Put two dots on screen that chase your mouse, one with lerp(x, mouse, 0.1) and one with damp(x, mouse, 0.11, dt). At 60 fps they move almost together. Switch to 30 fps and then 120 and flick the mouse. One dot changes its character and the other does not."
+   ]
+  ],
+  "related": [
+   [
+    "delta-time",
+    "Delta time"
+   ],
+   [
+    "damped-springs",
+    "Damped springs"
+   ],
+   [
+    "lerp-and-remap",
+    "Lerp and remap"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "camera-look-ahead",
+    "Camera look-ahead and forward focus"
+   ],
+   [
+    "inertialization",
+    "Inertialization"
+   ],
+   [
+    "secondary-motion",
+    "Secondary motion: spring bones, cloth and hair"
+   ]
+  ]
+ },
+ {
+  "slug": "damped-springs",
+  "num": "788",
+  "name": "Damped springs",
+  "title": "Damped springs for games: stiffness, damping and bounce",
+  "level": "core",
+  "tagline": "Motion that keeps its speed, overshoots on purpose and survives a change of mind",
+  "text": "A menu slides in on a fixed curve. You press Back while it is halfway, and a new curve starts from zero speed. The panel stops dead for an instant before it leaves, and your thumb notices.\n\nPicture the panel tied to its resting place by a rubber band, and dragged through honey. Pull it away and let go. The band pulls harder the farther you go: that is ==stiffness==. The honey resists harder the faster you move: that is ==damping==. The panel remembers its ==velocity==, so when you move the resting place mid-flight it curves around. Nothing jumps.\n\nThose two numbers are awkward to tune, so turn them into two others. ==Frequency== says how fast it swings. The ==damping ratio== says how bouncy it is. At 1 it is ==critically damped==: from a standstill it arrives without passing the mark. At 0.5 an ideal spring goes about 16% too far, comes back and settles. At 0.2 it goes more than 50% too far and wobbles like jelly.\n\nSprings are good for things that may be interrupted. Ryan Juckett used them for third-person cameras. In Very Very Valet, Toyful Games floats each character above the ground on a spring, so landing on a car makes the car bounce. A second, twisting spring pulls a knocked character upright again.\n\nYou pay for this. A spring has no exact finishing time, and bounce makes it take longer to go quiet. A cheap step-by-step version can also explode when the spring is stiff and a frame runs long.",
+  "sections": [
+   [
+    "When to use it",
+    "Use a spring when something follows a target that can change at any moment, or when you want overshoot: a camera, a menu or button that may be canceled, a punch on a score counter, a tail or antenna, a vehicle or character that rides above the ground. Use ratio 1 for cameras and anything the player reads, and below 1 for things that should feel physical or playful. When a move has a fixed end time, such as a door synced to a sound, use an easing curve. When you only need a soft follow with no speed to keep, smooth damping is simpler. When the thing must collide and push others, give it to the physics engine as a force or a joint."
+   ],
+   [
+    "Implementation example",
+    "```\n// keep x and v between frames\n// hz: swings per second, ratio: 1 = no overshoot\nfunction spring(x, v, target, hz, ratio, dt):\n    w = 2 * pi * hz\n    k = w * w            // stiffness\n    c = 2 * ratio * w    // damping\n    steps = ceil(dt * 120)\n    h = dt / steps\n    repeat steps times:\n        v += (k * (target - x) - c * v) * h\n        x += v * h       // uses the new v\n    return x, v\n\n// this stepped version overshoots a little less than an exact\n// spring: 13 to 15% at ratio 0.5 and 2 to 5 Hz, not 16%\n\n// by hand: k = 100, c = 10, h = 0.05, target = 100\n// start    v = 0       x = 0\n// step 1   v = 500     x = 25\n// step 2   v = 625     x = 56.25\n// step 3   v = 531.25  x = 82.8\n// a button punch: keep x, add to v\n```"
+   ],
+   [
+    "Common mistakes",
+    "Creating the velocity inside the function, so it resets every frame and the spring never swings. Sharing one velocity between two values. Writing v *= 0.9 for damping, which changes with the frame rate. Stepping a stiff spring with the raw frame time, so one hitch sends it flying. Restarting the spring on every new target: change the target and leave x and v alone. Springing an angle without taking the short way around. Leaving bounce on a gameplay camera. Ending a follow-up event when the spring first touches the target, although it is still moving fast."
+   ],
+   [
+    "Practice",
+    "Make a square chase your mouse with the function above at 2 Hz and ratio 1. Lower the ratio to 0.5, then 0.2, and flick the mouse. Add a key that does v += 800. Then set steps to 1, force one frame of 0.25 seconds, and watch the square leave the screen."
+   ]
+  ],
+  "related": [
+   [
+    "smooth-damping",
+    "Smooth damping"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "integrators",
+    "Numerical integration"
+   ],
+   [
+    "secondary-motion",
+    "Secondary motion: spring bones, cloth and hair"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ],
+   [
+    "car-suspension",
+    "Springs, dampers and roll bars"
+   ]
+  ]
+ },
+ {
+  "slug": "transform-hierarchies",
+  "num": "789",
+  "name": "Transform hierarchies",
+  "title": "Parent and child transforms in games: attach without a jump",
+  "level": "core",
+  "tagline": "Move the arm and the hand, the sword and the spark on its tip come along",
+  "text": "Swing your character's arm. The hand goes with it, the sword goes with the hand, and you wrote code for none of that. Then the hero drops the sword and it flies across the room.\n\nThe arm, hand and sword form a ==hierarchy==: a chain of parents and children. A child stores its ==local== position, measured from its parent along the parent's own directions. Its ==world== position, the one on the map, is worked out from the chain. Say a body stands at (10, 5) and has turned a quarter turn, so its \"forward\" now points up the map. A child 3 ahead of it is at (10, 8).\n\nPicking something up runs that sum backwards. A sword lying at (12, 8) must get a new local position that lands it on the same spot: here (3, -2). Skip that step and the old map numbers are read as distances from the hand. The sword jumps.\n\nQuake III builds each player this way from separate models. The torso hangs on a named point on the legs, and the head on a point on the torso, so the legs can run one way while you look another.\n\nThe catch is ==scale==. Stretch a parent twice as wide and turn a child 45 degrees inside it. The child's square corners open to about 127 degrees. That slant is called ==shear==, and position, rotation and size cannot describe it. The other cost is work: when a parent moves, everything under it has to be recalculated.",
+  "sections": [
+   [
+    "When to use it",
+    "Use a hierarchy when one thing should ride on another: a hand on an arm, a hat on a head, a turret on a tank, a passenger on a moving platform, a marker above a car. Do not parent things that only need to stay near each other, such as a follow camera that should lag, or a bullet after it leaves the gun. Do not use folders of moving transforms just to keep the editor tidy. For a physics link that can swing or break, use a joint."
+   ],
+   [
+    "Implementation example",
+    "```\n// a node stores pos, angle and scale relative to its parent\nfunction toWorld(parent, local):\n    return parent.pos + rotate(local * parent.scale, parent.angle)\n\nfunction toLocal(parent, world):\n    return rotate(world - parent.pos, -parent.angle) / parent.scale\n\n// parent at (10, 5), turned 90 degrees, scale 1\n// child local (3, 0)     -> world (10, 8)\n// sword at world (12, 8) -> local (3, -2)\n\n// attach without a jump (scale left out)\nsword.pos   = toLocal(hand, swordWorldPos)\nsword.angle = swordWorldAngle - hand.angle\n// detach: write the world values back, then clear the parent\n```"
+   ],
+   [
+    "Common mistakes",
+    "Assigning a new parent without converting, so the object teleports. Scaling a character or platform unevenly and parenting rotating things to it. Scaling the visual and the attachment points together: put the scale on a child that holds only the mesh. Destroying a parent and losing the children that should have survived. Reading a child's world position before the parent has moved this frame. Recalculating the whole tree when one leaf moved. Parenting every spawned enemy under its spawner."
+   ],
+   [
+    "Practice",
+    "Draw a body, an arm and a hand as three boxes, each a child of the last. Turn the body with the arrow keys. Add a key that drops the hand box and picks it up again, and make sure it never moves on screen when you press it. Then scale the body to (2, 1) and turn the arm."
+   ]
+  ],
+  "related": [
+   [
+    "coordinate-spaces",
+    "Coordinate spaces"
+   ],
+   [
+    "vectors",
+    "Vectors"
+   ],
+   [
+    "angles-and-rotation",
+    "Angles and rotation"
+   ],
+   [
+    "quaternions",
+    "Quaternions"
+   ],
+   [
+    "floating-origin",
+    "Floating origin"
+   ],
+   [
+    "component-composition",
+    "Component composition over inheritance"
+   ]
+  ]
+ },
+ {
+  "slug": "floating-point-errors",
+  "num": "790",
+  "name": "Floating-point errors",
+  "title": "Floating-point errors in games: why 0.1 + 0.2 is not 0.3",
+  "level": "core",
+  "tagline": "Numbers that are almost right, and the places where almost breaks a game",
+  "text": "A door opens when a charge meter reaches 1. You add 0.1 ten times, the bar looks full, and the door stays shut. The total is 0.9999999999999999.\n\nA computer stores a ==float==, its usual number with a decimal point, in binary. There 0.1 never ends, just as one third never ends in decimal, so it keeps the nearest value it can.\n\nPicture the number line as a ruler whose ticks spread apart as you slide away from zero. In a 32-bit float the next tick after 1 is about 0.0000001 away. At 86,400, the seconds in a day, the ticks are 0.0078 apart. At 16,777,216 they are 2 apart, and adding 1 does nothing.\n\nThat bites a game clock. In a test, a 32-bit clock gained 1/60 on every frame at 60 frames per second. After one hour it was almost 3 seconds slow. After eight hours it was more than 10 minutes fast. Bruce Dawson's advice is to keep elapsed time in a ==double==, the 64-bit float. Counting whole frames in an integer is exact too.\n\nThe same trap has killed people. A Patriot missile battery counted time in tenths of a second and converted it with too few bits. After more than 100 hours of running it looked in the wrong place for a missile, which struck a barracks.\n\nSo do not ask whether two floats are equal. Ask whether they are close enough, and decide how close from what the number means. A character within 0.01 meters of a door has arrived. The cost is that you have to choose that number, and no single value suits every case.",
+  "sections": [
+   [
+    "When to use it",
+    "Read this when a comparison fails for no visible reason, when something drifts over a long session, or when two machines disagree. Use floats for positions, speeds and most math. Use integers for money, scores, item counts, tile coordinates and tick numbers, where every unit must be exact. Use a double for time since start. Use fixed point when every machine must get identical results."
+   ],
+   [
+    "Implementation example",
+    "```\n// close enough: a floor for values near zero,\n// a relative part for large ones\nfunction nearly(a, b, absTol, relTol):\n    return abs(a - b) <= max(absTol, relTol * max(abs(a), abs(b)))\n\n// 0.1 added ten times in 64-bit floats: 0.9999999999999999\n// (in 32-bit floats: 1.0000001)\nnearly(charge, 1.0, 1e-6, 1e-6)      // true\n\n// a threshold you cross once: >= , never ==\nif charge >= 1.0 - 1e-6: open()\n\n// time: count ticks, derive seconds when needed\nticks += 1                          // exact\nseconds = ticks * STEP              // one rounding, no pile-up\nticksLeft = endTick - ticks\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing floats with ==. Using the machine epsilon as a tolerance for large numbers, where it is smaller than one tick. Using only a relative tolerance when the answer should be zero. Adding a small step to a large total many thousands of times. Subtracting two large, nearly equal values and trusting the result. Converting a float clock to a double later, which cannot bring back the lost digits. Passing 1.0000001 to acos, which returns NaN: clamp to -1..1 first. Letting one NaN spread into positions, where it never goes away."
+   ],
+   [
+    "Practice",
+    "Add 0.1 ten times in a 64-bit float and print the total with 17 digits. Then add 1/60 to a 32-bit float 216,000 times, one hour of frames, and compare it with 3600. Do the same with a 64-bit float and with an integer frame counter."
+   ]
+  ],
+  "related": [
+   [
+    "floating-origin",
+    "Floating origin"
+   ],
+   [
+    "fixed-point-math",
+    "Fixed-point math"
+   ],
+   [
+    "simulation-determinism",
+    "Deterministic simulation"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ],
+   [
+    "dot-product",
+    "Dot product"
+   ]
+  ]
+ }
+]

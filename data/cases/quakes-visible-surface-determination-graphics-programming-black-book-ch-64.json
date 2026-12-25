@@ -1,0 +1,164 @@
+{
+ "title": "How Quake learned what you can see before you looked",
+ "steam": 2310,
+ "tldr": {
+  "problem": "In a big 3D level most walls are hidden, and drawing them anyway made the ==frame rate swing wildly== as you moved.",
+  "trick": "Work out ahead of time ==which parts of the level can see each other==, and at run time just look it up.",
+  "price": "Levels took ==10 to 30 minutes to process==, and the lists still included walls that no player could see.",
+  "steal": "When a calculation is too slow in the worst case, ask whether you can ==do it before the game runs==."
+ },
+ "facts": [
+  [
+   "Team",
+   "Carmack, joined by Abrash",
+   "John Carmack already had an engine prototype when Michael Abrash arrived in March 1995.",
+   "abrash"
+  ],
+  [
+   "Level size",
+   "about 10,000 polygons",
+   "That was about three times as many as a comparable DOOM level.",
+   "abrash"
+  ],
+  [
+   "Memory",
+   "about 20 KB of visibility",
+   "The list for a good-size level started at several megabytes before it was compressed.",
+   "abrash"
+  ],
+  [
+   "Build time",
+   "10 to 30 minutes",
+   "That is one Quake level on a computer with four Alpha processors.",
+   "post"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Ten walls behind every pixel",
+   "text": [
+    "Quake lets you look up, down and through rooms stacked on rooms. The level is stored as a ==BSP tree==, space cut again and again by walls, so drawing from far to near is easy. That is the painter's way: paint everything, and nearer walls cover farther ones. [[abrash]]",
+    "In the worst views of a big level, pixels could be painted 10 times over or more. Worse, a quiet corridor and a long view cost wildly different amounts. [[abrash]]"
+   ],
+   "number": [
+    "10×",
+    "overdraw in a bad view"
+   ],
+   "lesson": "overdraw"
+  },
+  {
+   "title": "A second tree for the screen",
+   "text": [
+    "Carmack's first design drew from near to far and kept a ==beam tree==: wedges of view from your eye, marked as filled or empty. When every wedge was filled, drawing could stop. [[abrash]]",
+    "It did not cap the worst case. From some spots you could see clear to the sky, so every polygon still had to be tested, and across the top of a level the frame rate slowed to a crawl. [[abrash]]"
+   ],
+   "lesson": "bsp-trees"
+  },
+  {
+   "title": "A new idea every week",
+   "text": [
+    "Carmack would walk in having lain awake with another idea. Some were coded and some only talked through. Rays cast on a grid: small walls slipped between them. A bit per pixel marking what was drawn: complex and slow. ==Portals==, seeing only through openings: a lot of clipping. [[abrash]]",
+    "Then a week went into reading visibility straight from the level's tree. It gave a clean answer for a flat, DOOM-style map and kept glitching in full 3D. [[abrash]]"
+   ],
+   "lesson": "portal-rendering"
+  },
+  {
+   "title": "Monday, 3:30 in the morning",
+   "text": [
+    "Lying in bed, Carmack thought of storing, for every small room of the tree, called a leaf, a list of ==all the leaves visible from it==. The game would find your leaf and draw only that list. This is the potentially visible set, or PVS. [[abrash]]",
+    "One bit per leaf, with the long runs of zeros squeezed out, plus a tree built with fewer leaves and the outside of the level removed, brought it to about 20 KB. [[abrash]] [[post]]"
+   ],
+   "number": [
+    "20 KB",
+    "for a good-size level"
+   ],
+   "lesson": "potentially-visible-sets"
+  },
+  {
+   "title": "A good list is still too long",
+   "text": [
+    "The list answers for anywhere in your leaf, not for where you stand, so it includes too much. Overdraw was typically about 50%, and in some real spots the list held ==five times more polygons than were visible==. The frame rate sagged there. [[abrash]] [[spans]]",
+    "So the last stage changed too. Instead of painting over, Quake sorted the edges on the screen and drew only the nearest piece of each line, with no pixel drawn twice. [[spans]]"
+   ],
+   "number": [
+    "5×",
+    "too many polygons in hot spots"
+   ],
+   "lesson": "occlusion-culling"
+  },
+  {
+   "title": "The designers pay",
+   "text": [
+    "The answers are computed by a tool, and a level has to be ==sealed== for it: a solid shell around every place a player can go. [[post]]",
+    "Processing took 10 to 30 minutes a level, and on Quake 2 up to an hour, with lighting included. Even Carmack, who likes moving work into tools, thought Quake may have pushed that so far that it got in the way of making levels. [[post]]"
+   ],
+   "number": [
+    "10–30 min",
+    "to process one level"
+   ],
+   "lesson": "quake-pvs-build"
+  }
+ ],
+ "tried": [
+  {
+   "text": "In the last month before release, Carmack rebuilt visibility in a weekend around stored passages between openings. It sped up the best views and slowed down the worst ones, so Quake kept its list.",
+   "source": "post"
+  },
+  {
+   "text": "Lists of spans, horizontal strips of a polygon, clipped against each other removed overdraw but cost a lot of arithmetic. The sorted edges that shipped beside the PVS came later.",
+   "source": "abrash"
+  },
+  {
+   "text": "Carmack also looked into an exactly visible set, a list with nothing extra in it. When Abrash wrote about it, the math did not work yet at any reasonable speed.",
+   "source": "post"
+  }
+ ],
+ "copy": [
+  "Judge a renderer by its slowest view, not by its average.",
+  "Precompute visibility for the parts of the world that never move.",
+  "Shrink the data by changing how it is built, such as fewer leaves and no outside faces, before tuning code.",
+  "Keep trying different designs on the same problem instead of polishing the first one."
+ ],
+ "avoid": [
+  "Walls open, move or break during play. A list computed in advance knows only the world it was built from.",
+  "Your levels are wide open outdoors. When almost everything sees almost everything, the list removes little.",
+  "Designers need to walk a change within seconds. Long preprocessing costs you iterations."
+ ],
+ "quotes": [
+  {
+   "text": "It would be better to average 15 fps 100 percent of the time, even though the average drawing speed is only half as much.",
+   "by": "Michael Abrash",
+   "source": "spans"
+  }
+ ],
+ "sources": [
+  {
+   "id": "abrash",
+   "kind": "book-chapter",
+   "title": "Quake's Visible-Surface Determination (Graphics Programming Black Book, Ch. 64)",
+   "by": "Michael Abrash",
+   "year": 1997,
+   "url": "https://github.com/jagregory/abrash-black-book/blob/master/src/chapter-64.md",
+   "why": "The search from beam tree to PVS, told while it was happening, dead ends included.",
+   "first": true
+  },
+  {
+   "id": "spans",
+   "kind": "book-chapter",
+   "title": "Quake's Hidden-Surface Removal",
+   "by": "Michael Abrash",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/jagregory/abrash-black-book/master/src/chapter-66.md",
+   "why": "Why the PVS was not enough and how sorted spans finished the job."
+  },
+  {
+   "id": "post",
+   "kind": "book-chapter",
+   "title": "Quake: A Post-Mortem and a Glimpse into the Future",
+   "by": "Michael Abrash",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/jagregory/abrash-black-book/master/src/chapter-70.md",
+   "why": "What the preprocessing cost the people who built levels."
+  }
+ ]
+}

@@ -6,7 +6,36 @@
    "The sprite is filtered, so small camera movements turn into a blur",
    "Short frames move the player by less than a pixel, which gets rounded"
   ],
-  "why": "The camera is always one frame behind, and that distance is speed × frame time, so it changes when frame times do. Move the camera after the player, in LateUpdate or a tick group after physics. Filtering does not move a sprite, and rounding is off by less than one pixel."
+  "why": "The camera is always one frame behind, and that distance is speed × frame time, so it changes when frame times do. Move the camera after the player, in LateUpdate or a tick group after physics. Filtering does not move a sprite, and rounding is off by less than one pixel.",
+  "practice": [
+   {
+    "question": "When an enemy is destroyed during your update loop, the enemy after it in the list sometimes misses its update. What do you change?",
+    "answers": [
+     "Queue removals and apply them after the loop",
+     "Move dead enemies to the end of the list at once",
+     "Let an enemy be removed only by its own update"
+    ],
+    "why": "Changing a list while walking it shifts what sits at the current index. Moving the dead one, or letting it remove itself, still changes the list mid-walk."
+   },
+   {
+    "question": "Your camera follows inside the fixed 60 Hz step, together with gameplay and physics. On screens of other rates the view moves in jerks. What do you change?",
+    "answers": [
+     "Run it once a frame on interpolated positions",
+     "Raise the fixed step to 144 Hz for everything",
+     "Run it first in each step, before the player"
+    ],
+    "why": "Some frames get no step and others two, so the camera has to run per frame and read positions blended between steps. A new step rate matches one screen at best, and going first adds a step of lag."
+   },
+   {
+    "question": "Your gameplay phase now runs on several threads, and a follower sometimes reads its leader halfway through a move. What do you change?",
+    "answers": [
+     "Have followers read in a phase after the move",
+     "Give the leader a higher priority in the phase",
+     "Create the leader before any of its followers"
+    ],
+    "why": "Within a phase that runs in parallel there is no order to rely on, so the write and the read need a phase boundary between them. A priority number or creation order was only ever about a single list."
+   }
+  ]
  },
  "component-composition": {
   "question": "Health and explosion code sit deep in your class tree: Actor, LivingActor, FlyingLivingActor, ExplodingBoss. Now a barrel should explode, but it is not a LivingActor. How do you avoid copying the code?",
@@ -95,7 +124,36 @@
    "Have the inventory write paused = true every frame while it is open, so it overrides the unpause",
    "Use Time.timeScale for the inventory and a separate true or false flag for the pause menu"
   ],
-  "why": "Two screens each writing one global flag will always disagree in some order. A stack gives one answer: gameplay runs only if no state above it blocks updates. Rewriting the flag every frame or splitting it hides the race."
+  "why": "Two screens each writing one global flag will always disagree in some order. A stack gives one answer: gameplay runs only if no state above it blocks updates. Rewriting the flag every frame or splitting it hides the race.",
+  "practice": [
+   {
+    "question": "A chat window opens over your online match. The match must go on and stay visible, and typing must not steer the hero. How do you add it?",
+    "answers": [
+     "Push it, blocking neither updates nor the drawing",
+     "Keep it off the stack, the same way as the HUD",
+     "Push it, blocking updates but not the drawing"
+    ],
+    "why": "Only the top of the stack gets input, so the hero ignores the typing while the match runs and draws underneath. Off the stack the hero still hears the keys, and blocking updates freezes the match."
+   },
+   {
+    "question": "Your inventory builds its item list when pushed. A player buys a potion in a dialog on top, closes it, and the list has no potion. What do you change?",
+    "answers": [
+     "Rebuild the list when the inventory is resumed",
+     "Let the inventory keep updating under the dialog",
+     "Push a new inventory when the dialog closes"
+    ],
+    "why": "Closing the dialog uncovers the inventory, which is the moment to refresh it. Updating does not rebuild a list made on entry, and a second inventory leaves the stale one underneath."
+   },
+   {
+    "question": "Players drink a potion, open the pause menu, wait a minute and return with the potion ready again. The stack stops gameplay updates. What do you change?",
+    "answers": [
+     "Count cooldowns in time that only gameplay advances",
+     "Restart all cooldowns when the pause menu closes",
+     "Make the pause menu block drawing below it too"
+    ],
+    "why": "A cooldown read from the real clock runs on while gameplay is stopped. Restarting punishes every pause, and what gets drawn has nothing to do with time."
+   }
+  ]
  },
  "update-order-and-tick-groups": {
   "question": "Your game runs at a steady 120 fps. The sword in the player's hand is always one frame behind the hand, and you see it when the character turns. What is the cause?",
@@ -184,7 +242,36 @@
    "Compact the heap before each level, so that the free space is in one piece",
    "Make the heap 40 MB larger, because the game needs more than it has"
   ],
-  "why": "The 300 MB are free, but in small holes between blocks that are still in use. Short-lived buffers make those holes, so keep them out of the heap. A C or C++ heap cannot be compacted, because pointers would stop working. More memory only delays the failure."
+  "why": "The 300 MB are free, but in small holes between blocks that are still in use. Short-lived buffers make those holes, so keep them out of the heap. A C or C++ heap cannot be compacted, because pointers would stop working. More memory only delays the failure.",
+  "practice": [
+   {
+    "question": "Your enemy keeps a pointer to a path built in the frame arena. It walks the path fine at first, then heads off to nonsense points. What do you change?",
+    "answers": [
+     "Copy the path into memory owned by the enemy",
+     "Reset the frame arena every second frame",
+     "Make the frame arena four times as large"
+    ],
+    "why": "The reset hands the same bytes to the next user, so anything kept longer has to move out. A second frame or a bigger block does not stop a path that is followed for seconds from being overwritten."
+   },
+   {
+    "question": "Your homing missile holds a pointer to a pooled enemy. The enemy dies, its slot is reused, and the missile turns to chase the newcomer. What do you change?",
+    "answers": [
+     "Compare a slot generation before each use",
+     "Hand out the oldest free slot first instead",
+     "Fill a slot with zeros when it is freed"
+    ],
+    "why": "A handle that carries the generation can tell that the slot now holds someone else. Reusing old slots later only delays the mix-up, and zeros are gone once the new enemy moves in."
+   },
+   {
+    "question": "Bullets in your shooter are all the same size, live from a few frames to several seconds and die in any order. What do you allocate them from?",
+    "answers": [
+     "A pool of equal slots with a free list",
+     "The frame arena that resets each frame",
+     "A level arena that resets on unload"
+    ],
+    "why": "A pool reuses each slot as soon as its bullet dies. A frame reset kills bullets still in flight, and a level arena never gets the space back while you play."
+   }
+  ]
  },
  "lockstep-architecture": {
   "question": "Your lockstep strategy game answers orders in 100 ms on good turns and 500 ms on bad ones, and players call it broken. What do you try first?",
@@ -212,6 +299,64 @@
      "More frequent full-state transfers, so that the difference is soon overwritten"
     ],
     "why": "The cause is usually far from the symptom. A checksum says that they differ; an ordered record of what each system did says where."
+   }
+  ]
+ },
+ "coroutines-and-timelines": {
+  "question": "A trap waits two seconds, then damages the knight who stepped on it. If the knight dies first, the game crashes. What would you do?",
+  "answers": [
+   "Check after the wait that the knight still exists and is alive",
+   "Shorten the wait so the knight has less time to disappear",
+   "Run the damage check every frame for the whole two seconds"
+  ],
+  "why": "Anything can happen during a wait, so check on the far side of it. A shorter wait only makes the crash rarer, and checking every frame still has to handle a knight who is gone.",
+  "practice": [
+   {
+    "question": "Players who save during a long tutorial find it starting over after loading. What is the sturdiest fix?",
+    "answers": [
+     "Record each finished step and start the script at that step",
+     "Block saving from the first prompt until the tutorial ends",
+     "Store the elapsed seconds and skip ahead by that amount"
+    ],
+    "why": "Named steps survive patches and say what the player has done. Blocking saves takes something away, and elapsed time says nothing about which actions the player completed."
+   },
+   {
+    "question": "A designer wants to nudge when a camera cuts and a roar plays during a boss intro. What do you give them?",
+    "answers": [
+     "A timeline where both sit on tracks they can drag and scrub",
+     "A coroutine with the delays written as constants at the top",
+     "A state machine with one state for each cut and each sound"
+    ],
+    "why": "Dragging and scrubbing shows timing immediately. Constants need a restart and mental arithmetic, and a state per cut buries timing in transitions."
+   }
+  ]
+ },
+ "stable-handles": {
+  "question": "Your turret stores the slot number of its target. After the target dies, the turret tracks a crate that spawned in that slot. What fixes it for everything that aims?",
+  "answers": [
+   "Store the slot's generation too and compare it on each use",
+   "Check on each frame that the stored slot holds a live object",
+   "Have the dying target clear the turret that was aiming at it"
+  ],
+  "why": "Only the generation tells the old tenant from the new one. The crate is alive, so a liveness check passes. Clearing by hand works until another holder is added and forgotten.",
+  "practice": [
+   {
+    "question": "You pool bullets and enemies, and an enemy's poison timer later damages a newly spawned one. What would you change?",
+    "answers": [
+     "Raise a generation when an object returns, and check it",
+     "Test the stored enemy against null when the timer fires",
+     "Destroy enemies for real so that the references break"
+    ],
+    "why": "A pooled object still exists, so a null test passes. A generation marks each life separately. Dropping the pool brings back the cost it was added to avoid."
+   },
+   {
+    "question": "A saved squad must remember which unit each medic is healing. What do you write to the file?",
+    "answers": [
+     "A persistent id for the unit, turned into a handle on load",
+     "The unit's handle as it is, with its slot and generation",
+     "The unit's position, then pick the nearest unit on load"
+    ],
+    "why": "Slots and counters can differ after loading, unless the whole table is restored exactly. Position is ambiguous when units stand together."
    }
   ]
  }

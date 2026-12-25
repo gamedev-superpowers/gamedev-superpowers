@@ -1042,5 +1042,628 @@
    "cost": "In Leap of Fate full deflection takes about 1 cm of thumb travel, each of two ability buttons covers about 15% of the screen, and targeting on mobile slows the game to 10% speed.",
    "source": "The Challenges of Developing for PC and Mobile. Part 1: Controls"
   }
+ },
+ "air-control": {
+  "prompt": "Steer in the air with the same approach-toward-target step as on the ground, with its own rate. Start at 0.65 of ground acceleration (Celeste), then tune. Choose on purpose what a released stick does: at Celeste's rate a running jump stops in 0.14 s, while a game about momentum needs a much lower rate. While horizontal speed is above run speed and the stick points the same way, drain the excess more slowly (Celeste: 400 against 1000 px/s^2) instead of clamping, so dash, platform and launch speed survive. Clamp downward speed to a fall limit; for a fast fall, ramp the limit up while down is held (Celeste: 160 to 240 px/s at 300 px/s^2, scaled to the project's units). Lock steering briefly after a wall jump (Celeste: 0.16 s) or a knockback. Measure the longest reachable gap before and after, and name the levels that depend on it.",
+  "symptoms": [
+   "I can't steer my jump",
+   "the jump feels stiff, like it's on rails",
+   "the character drops straight down when I let go of the stick in the air",
+   "I lose all my speed the moment I jump out of a dash",
+   "long falls are too fast to see where I'm going",
+   "jumps are so easy to correct that gaps don't matter",
+   "air movement feels floaty and slippery"
+  ],
+  "engines": {
+   "unity": "CharacterController.Move applies no gravity, so keep your own velocity, choose the horizontal rate by grounded state, use Mathf.MoveTowards, and clamp the downward component yourself. With Rigidbody2D, set linearVelocity in FixedUpdate the same way.",
+   "unreal": "CharacterMovementComponent: AirControl (0 none, 1 full at MaxWalkSpeed), AirControlBoostMultiplier with AirControlBoostVelocityThreshold (raises control at low lateral speed, 0 disables it), FallingLateralFriction and BrakingDecelerationFalling for how speed bleeds off. The fall limit is TerminalVelocity on the physics volume.",
+   "godot": "CharacterBody2D and 3D have no air control setting: in _physics_process pick the move_toward rate with is_on_floor(), and cap velocity.y with minf (2D, y down) or velocity.y with maxf (3D, y up) before move_and_slide()."
+  },
+  "vr": "Steering a jump in first person moves the view while the body stays still, which is a comfort risk. Keep artificial jumps short with little or no steering, and offer teleport.",
+  "avoid": "Do not add steering to a game built on committed jumps, whose gaps and enemies assume the takeoff decides. Do not steer jumps that must reach an authored target such as a pole or a grapple point: follow a computed arc instead. Leave physics-driven characters alone when keeping momentum is the skill.",
+  "verify": "Record position and horizontal speed at every physics step for three jumps: stick held, released and reversed. A full reversal in the air should take twice run speed divided by the air acceleration (0.28 s with Celeste's values). Assert that a boost drains over many steps while the stick is held that way (240 to 90 px/s takes 0.58 s with Celeste's values), and that fall speed never passes its limit. Measure the longest reachable gap and replay the tightest level gaps. Results must match at 30, 60 and 144 fps.",
+  "terms": [
+   "air control",
+   "air acceleration",
+   "air strafing",
+   "fast fall",
+   "terminal velocity",
+   "max fall speed",
+   "committed jump",
+   "momentum conservation",
+   "mid-air steering",
+   "air friction",
+   "AirControl"
+  ],
+  "levers": [
+   "Air acceleration: how fast a correction or a reversal takes effect.",
+   "Deceleration with the stick released: whether letting go stops you over the gap.",
+   "Drain rate above run speed: how long a boost lasts.",
+   "Fall speed limit: how readable and survivable a long drop is.",
+   "Fast fall: whether the player can choose to come down sooner.",
+   "Gravity and time near the apex: more air time means more correction with the same rate.",
+   "Ground speed at takeoff: often sets the reach more than anything done in the air.",
+   "Steering lock after a wall jump or a hit: whether the push away actually carries the character.",
+   "Camera during falls: a camera that does not look down hides the landing.",
+   "Level gap widths: the same control feels generous or cruel depending on them."
+  ],
+  "bar": {
+   "shipped": "Celeste keeps speed above run speed on a slower drain while the stick is held that way, raises the fall limit only while down is held, ramping toward it, and stretches the sprite as the fast fall builds.",
+   "tells": [
+    "Nobody can say what letting go of the stick in the air is meant to do",
+    "A boost vanishes on the first frame in the air",
+    "Falls keep speeding up for as long as they last",
+    "A fast fall looks exactly like a normal one"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "dash-and-dodge-roll": {
+  "prompt": "Make the dash its own state with a fixed duration and a speed or distance curve stepped on the fixed timestep, overriding acceleration and gravity. For a dash, start at 0.15 s and 2.5 to 3 times run speed (Celeste: 240 against 90), then hand back at a reduced speed, not zero. For a dodge roll, protect from the first frame for a time set in data, separate from the animation length: try 0.3 s, then tune (one designer measured 0.43 s in Dark Souls 3). Direction is the stick, or the facing direction when the stick is inside its dead zone. Buffer the press during attacks and recovery. Give the move one cost: cooldown, stamina, charges refilled on landing, or an exposed recovery. Decide what happens at ledges, at walls and inside enemies, and sweep the movement so a fast dash cannot cross a wall.",
+  "symptoms": [
+   "I pressed dodge and nothing happened",
+   "I got hit even though I rolled",
+   "the dash goes the wrong way",
+   "the dash goes through walls",
+   "players just spam roll and nothing can touch them",
+   "the roll carries me off the platform",
+   "the dash feels slow and floaty",
+   "I get stuck inside the enemy after rolling",
+   "dash distance changes with the frame rate"
+  ],
+  "engines": {
+   "unity": "Drive CharacterController.Move or Rigidbody.linearVelocity from an AnimationCurve of distance over time, sampled in FixedUpdate for a Rigidbody. Set gravity to zero for an air dash and restore it after. Put the safe window on the hurtbox layer, not on the collider that stands on the floor.",
+   "unreal": "LaunchCharacter with XYOverride and ZOverride for a burst, or a root motion montage for an authored roll. bCanWalkOffLedges decides whether a ground move may leave an edge. Use a gameplay tag or SetCanBeDamaged for the safe window.",
+   "godot": "In _physics_process, override velocity for the dash duration (a Curve resource can shape it) and call move_and_slide(). Toggle the hurtbox Area with set_deferred on monitorable for the safe window."
+  },
+  "vr": "A forced fast slide of the view causes discomfort. Use a short blink (fade or instant move) and never rotate the camera with a roll.",
+  "avoid": "Do not add an invincible dodge where blocking, spacing or positioning is meant to be the skill, or where it lets players skip the hazards a level is built on. Do not ship a free, uncooled, fully invincible roll. Do not add a dash before checking the level's gaps and walls against its reach.",
+  "verify": "Log dash distance and duration at 30, 60 and 144 fps and assert they match within one physics step. Assert that an attack landing on the first step after the press does no damage and one just after the safe window does. Press dash in every attack phase and in the air and compare the result with a table. Dash into a thin wall, off a ledge and through an enemy, and assert no overlap at the end.",
+  "terms": [
+   "dodge roll",
+   "evade",
+   "air dash",
+   "i-frames",
+   "dash cooldown",
+   "stamina",
+   "roll catch",
+   "delayed attack",
+   "dash cancel",
+   "sidestep",
+   "blink dodge"
+  ],
+  "levers": [
+   "Distance: what the move can escape and which gaps it crosses.",
+   "Duration and speed curve: whether it reads as a snap, a slide or a tumble.",
+   "Safe window start and length: how late a player may react.",
+   "Recovery: how exposed a badly timed dodge leaves the character.",
+   "Cost (cooldown, stamina, charges): how often it can answer a threat.",
+   "Direction source (stick, facing, camera or lock-on): whether it goes where the player meant.",
+   "Buffer and cancel rules: whether a press during another action comes out.",
+   "Speed handed back at the end: whether the dash flows into running or stops dead.",
+   "Ledge, wall and enemy collision rules: where the move can strand the character.",
+   "Enemy timing, tracking and hitbox duration: whether one early roll beats every attack."
+  ],
+  "bar": {
+   "shipped": "Celeste pauses as the dash starts and reads the direction after the pause, keeps a faster horizontal speed if you already had one, nudges a sideways dash up onto a ledge it would clip, snaps a level dash down onto a floor just below, and adds rumble and camera shake.",
+   "tells": [
+    "A dash pressed a moment before the stick goes the old way",
+    "Dashing while already moving fast slows the character down",
+    "A dash that clips a corner stops dead",
+    "Only the position changes: no pause, sound, trail or rumble"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "knockback-and-launch": {
+  "prompt": "Give each attack its own knockback data: direction (a launch angle, not just the line between centers), strength, stun time and reaction (flinch, stagger, launch, knockdown). Choose one motion model: an impulse divided by the target's mass, or a curve when combos and ledges need predictable stops. For human-sized targets try 0.5 m for a light hit and 1.5 m for a heavy one, both over 0.2 s and easing out, then tune by eye. While stunned, movement input must not overwrite the push: cut friction and input strength, then restore them. On the player, do not restart a running stun, or cap the total lockout (try 0.5 s). On enemies a fresh stun per hit is what makes combos work, so give it an end too. Sweep the motion, and define what a wall, a ledge, a slope and another body do to a launched target.",
+  "symptoms": [
+   "hits don't move the enemy at all",
+   "knockback gets canceled on the next frame",
+   "enemies fly across the whole room",
+   "I keep getting knocked into pits",
+   "I'm stunlocked and can't do anything",
+   "enemies get pushed through walls",
+   "enemies slide forever after a hit",
+   "every enemy flies the same way whatever hits it"
+  ],
+  "engines": {
+   "unity": "Rigidbody.AddForce with ForceMode.Impulse (scaled by mass) or VelocityChange (ignores mass). With CharacterController, keep a separate knockback velocity, decay it and add it to the Move call.",
+   "unreal": "LaunchCharacter(LaunchVelocity, bXYOverride, bZOverride) throws a Character; for a fixed distance and time use a root motion montage or root motion source.",
+   "godot": "CharacterBody2D/3D: add the push to your own velocity and skip the input step while stunned, before move_and_slide(). RigidBody2D/3D: apply_central_impulse()."
+  },
+  "vr": "Do not throw the player's camera. Show a hit with controller vibration, sound and a directional cue; if the position must change, fade and move.",
+  "avoid": "Do not add large player knockback to precision platforming or beside pits unless falling is the point of the fight. Do not push bosses or heavy enemies that must hold a spot. Do not rely on a free physics impulse where a combo, a cutscene or a network rollback needs the same landing spot every time.",
+  "verify": "For each attack, log distance moved and time until the target acts again, at 30, 60 and 144 fps; they must match within one physics step. Hit a target three times in quick succession and assert the lockout stays under the cap. Launch targets into a wall, off a ledge, up a slope and into another body: no overlap, and the chosen reaction fires each time. Compare the lightest and heaviest targets.",
+  "terms": [
+   "knockback",
+   "pushback",
+   "launch angle",
+   "hit stun",
+   "stagger",
+   "juggle",
+   "wall bounce",
+   "wall splat",
+   "stun lock",
+   "impulse",
+   "LaunchCharacter"
+  ],
+  "levers": [
+   "Push strength or distance: how much space a hit makes.",
+   "Curve shape: a sharp start that eases out reads as a blow, a constant speed reads as a conveyor belt.",
+   "Launch angle: whether the target slides, pops up for a follow-up or leaves.",
+   "Target weight and fall speed: the same attack reads differently on each body.",
+   "Friction and input strength while stunned: whether the victim can fight the push.",
+   "Stun length and reaction state: when either side may act again.",
+   "Repeat-hit rule: whether several attackers can hold one victim.",
+   "Walls, ledges and other bodies: bonus damage, rebounds or deaths.",
+   "Contact pause before the launch: a freeze makes the same push look stronger.",
+   "Invincibility after the hit: whether the next attack can catch a victim who has not recovered."
+  ],
+  "bar": {
+   "shipped": "Dreamscaper separates stagger, flyback, pop-up and knockdown reactions. A flying enemy knocks aside and damages those in its path and takes extra damage and rebounds off walls, juggle hits add to the damage on landing, and a knockdown splashes onto enemies nearby.",
+   "tells": [
+    "Every hit produces the same small slide",
+    "A launched enemy stops dead against a wall",
+    "Flying bodies pass through other enemies",
+    "Heavy and light targets move the same distance"
+   ],
+   "source": "Dreamscaper: Killer Combat on an Indie Budget"
+  }
+ },
+ "landing-and-footing": {
+  "prompt": "Detect landing as the step where the character goes from airborne to grounded, and take the impact speed from before the collision zeroes it. Ignore anything below a threshold, so steps and slopes stay silent. Above it, scale squash or camera dip, sound volume, dust and rumble with impact speed, and choose the sound by surface. Keep control on ordinary landings. Only past a higher threshold play a recovery (try 0.2 to 0.35 s and tune; one Unity sample asks for 10 m/s down and 5 m/s forward), buffer jump and dodge through it, and let a roll carry forward speed. If there is fall damage, compute it from impact speed with a safe band above the highest normal jump.",
+  "symptoms": [
+   "the character stops dead after every jump",
+   "landing feels weightless",
+   "falling from high up has no impact",
+   "the landing sound plays over and over going down stairs",
+   "fall damage seems random",
+   "fall damage is different at another frame rate",
+   "my jump is ignored right after I land",
+   "the feet pop or slide on landing"
+  ],
+  "engines": {
+   "unity": "With CharacterController, save your vertical velocity before Move and compare isGrounded with the last step. Step Offset lets it climb small ledges. With Rigidbody, read the contact's relative velocity in OnCollisionEnter.",
+   "unreal": "Override ACharacter OnLanded (or bind LandedDelegate) and read the fall speed from the character or the hit there. MaxStepHeight sets the steps walked up without leaving the floor.",
+   "godot": "Store velocity.y before move_and_slide() and react when is_on_floor() turns true. floor_snap_length keeps the body on the floor down slopes and steps."
+  },
+  "vr": "Do not bob, dip or shake the camera on landing. Use sound and controller vibration, and keep any recovery from turning or slowing the view.",
+  "avoid": "Do not add recovery frames to a fast platformer or an arena shooter where flow is the point. Do not add fall damage to a game that asks players to climb high and experiment, or where the drop cannot be seen from the jump-off point.",
+  "verify": "Drop the character from a list of heights at 30, 60 and 144 fps and log impact speed, tier and damage: they must match. Walk down stairs and ramps at full speed and assert zero landing events. Assert the highest normal jump is below the damage tier. Press jump a few frames before touchdown and during recovery, and check that it comes out.",
+  "terms": [
+   "landing",
+   "hard landing",
+   "landing recovery",
+   "landing lag",
+   "fall damage",
+   "impact velocity",
+   "distance matching",
+   "squash on landing",
+   "ground snapping",
+   "OnLanded"
+  ],
+  "levers": [
+   "Silent threshold: whether stairs and bumps trigger anything.",
+   "Squash, camera dip and pose depth: how much weight the body shows.",
+   "Sound by surface and by speed: what was hit and how hard.",
+   "Dust and decals: where and how large the impact was.",
+   "Recovery length and which actions break it: the price of the drop.",
+   "Forward speed kept: whether a landing ends a run or flows into it.",
+   "Input buffer before touchdown: whether chained jumps come out.",
+   "Fall speed limit: the hardest landing that can happen.",
+   "Damage thresholds: which drops are routes and which are walls.",
+   "Animation timing against the floor: feet arriving early or late."
+  ],
+  "bar": {
+   "shipped": "Celeste scales a squash of the sprite with impact speed, raises dust only past half the fall limit, adds a stumble after a long drop at full run speed, picks the landing sound from the surface and taps the rumble, without locking movement.",
+   "tells": [
+    "A step and a tower drop look and sound the same",
+    "Every landing freezes the character",
+    "Landing effects fire on each stair",
+    "One landing sound on every surface"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "slow-motion": {
+  "prompt": "Put one time controller in charge of scale: requests carry a target, a duration in real seconds and a priority, and only the controller writes the engine's time scale. As values to start from, ramp in over 0.1 s and out over 0.2 s. For a hit or an explosion, try starting a split second after it; for a dodge or a choice, start at once. Decide for every system whether it follows game time or real time: input, menus, the effect's own countdown and usually camera input stay real; world, animation and particles follow game time; audio is its own choice with its own pitch. Keep physics smooth by shrinking the fixed step with the scale or by interpolating. To leave the player faster than the world, give actors their own multiplier.",
+  "symptoms": [
+   "slow motion never ends",
+   "the menu is frozen or crawling during slow-mo",
+   "slow motion looks choppy",
+   "the sound goes horribly deep and slurred",
+   "the player feels stuck in mud during bullet time",
+   "some particles keep moving at full speed",
+   "the game stays slow after two effects overlap",
+   "jumps and physics behave differently in slow motion"
+  ],
+  "engines": {
+   "unity": "Time.timeScale, with Time.fixedDeltaTime multiplied by the same scale if physics must stay smooth; use Time.unscaledDeltaTime for the controller and Animator.updateMode = UnscaledTime for what must not slow. AudioSource.pitch is set by you.",
+   "unreal": "UGameplayStatics SetGlobalTimeDilation for the world and each actor's CustomTimeDilation for exceptions; SetGlobalPitchModulation shifts non-UI sounds.",
+   "godot": "Engine.time_scale. It does not change audio (AudioServer.playback_speed_scale does) or physics_ticks_per_second, so raise the ticks or turn on physics interpolation for smooth slow motion. Use create_timer with ignore_time_scale = true to end the effect."
+  },
+  "vr": "Never slow the headset view or the tracked hands, which must follow the body at full rate. Slow the world around the player, keep head motion real, and test the sound for discomfort.",
+  "avoid": "Do not use a global time scale in a competitive online game, where one player cannot slow the others' clocks; slow specific actors by rules everyone's simulation agrees on, or do a local visual effect only. Do not trigger it on empty moments, or so often that it becomes the normal speed.",
+  "verify": "Log real and game duration of each slow-motion window at 30, 60 and 144 fps: real duration must match the request. Open the menu during the effect and check that it animates at full speed. Trigger two effects that overlap and assert the scale returns to 1. Record a jump at scale 1 and at 0.2: height and distance must match within a small tolerance. Listen to weapons and music at the target speed.",
+  "terms": [
+   "bullet time",
+   "slow-mo",
+   "time scale",
+   "time dilation",
+   "unscaled time",
+   "Witch Time",
+   "Zed Time",
+   "time manipulation",
+   "CustomTimeDilation",
+   "Engine.time_scale"
+  ],
+  "levers": [
+   "Target scale: how much extra thinking time the player gets.",
+   "Duration in real seconds: whether it is a beat or a mode.",
+   "Delay after the trigger: whether there is anything to look at when time slows.",
+   "Ramp in and out: whether it reads as a choice of the game or a hitch.",
+   "Who is slowed: a shared breather or an advantage for one side.",
+   "Player's own multiplier: how powerful the player feels.",
+   "Audio pitch and mix: most of what sells the effect, and the first thing to sound broken.",
+   "Physics step or interpolation: smoothness at low speed.",
+   "Camera and color treatment: whether the player knows the rules have changed.",
+   "Trigger and cost (meter, chance, skill): how often it happens."
+  ],
+  "bar": {
+   "shipped": "Killing Floor 2 lets players with no enemies nearby carry on at normal speed during Zed Time, and makes the effect likelier for kills worth watching and the longer it has been since the last one.",
+   "tells": [
+    "Slow motion starts on empty moments",
+    "The sound is simply pitched down to the same factor as the picture",
+    "Time snaps down and back with no ramp",
+    "It triggers at fixed intervals, whatever is happening"
+   ],
+   "source": "How Killing Floor's coolest mechanic made it in at the last minute"
+  }
+ },
+ "mouse-look": {
+  "prompt": "Turn the camera from relative mouse counts. Lock the cursor, add every motion report of the frame into one vector, and apply it once per rendered frame, after input is read and before the camera is used. Never multiply it by delta time. Keep yaw and pitch as two numbers, wrap yaw, clamp pitch to plus or minus 89 degrees, and rebuild the rotation from them. Degrees per count = user sensitivity x 0.022, default sensitivity 2.5. When the field of view narrows, multiply by tan(current/2) / tan(base/2), and offer a per-zoom multiplier on top. Offer invert Y. Leave smoothing and acceleration off by default. Accept decimal sensitivity, save it, and show the centimeters per full turn for the player's DPI: 360 / degrees per count / DPI x 2.54.",
+  "symptoms": [
+   "mouse sensitivity changes with the frame rate",
+   "turning feels floaty or laggy with the mouse",
+   "the camera flips over when I look straight up",
+   "sensitivity is different at another resolution or window size",
+   "aiming down sights is way too fast",
+   "fast flicks fall short",
+   "the game stutters while I move my high polling rate mouse",
+   "the horizon slowly tilts after looking around",
+   "my sensitivity from other games does not match"
+  ],
+  "engines": {
+   "unity": "With the Input System read Mouse.current.delta, or a Value action bound to <Mouse>/delta, in Update. It already accumulates the frame's reports, so no Time.deltaTime. Set Cursor.lockState to CursorLockMode.Locked. Put the stick on its own action, because only the stick value is multiplied by time.",
+   "unreal": "With Enhanced Input bind a 2D axis action to Mouse XY and feed AddControllerYawInput and AddControllerPitchInput. Look at Enable Mouse Smoothing and Enable FOV Scaling in the input settings. FOV scaling multiplies by the angle itself, which is not the tangent ratio, so turn it off when you scale for zoom in code. Do not put the Scale By Delta Time modifier on the mouse. Pitch limits are ViewPitchMin and ViewPitchMax on the PlayerCameraManager.",
+   "godot": "Set Input.mouse_mode to Input.MOUSE_MODE_CAPTURED and add InputEventMouseMotion.screen_relative in _unhandled_input, not relative, which follows the stretch settings. Turn Input.use_accumulated_input off only if every report matters, and keep that handler cheap. Use 4.7.2 or later for high polling rate mice on Windows. Rotate the body for yaw and a child pivot for pitch, and clamp the pivot."
+  },
+  "vr": "The headset owns the view: never let the mouse tilt or pitch it. If a mouse or stick turns the player, turn the whole rig around the vertical axis, in snaps by default.",
+  "avoid": "Do not convert counts to angles for a visible cursor, a strategy map or menus. Do not add smoothing to hide stutter: fix frame pacing. Do not change the sensitivity formula of a shipped game without converting saved values.",
+  "verify": "Feed the same recorded counts at 30, 60 and 240 frames per second and compare the final yaw and pitch: they must match. At sensitivity 2.5 feed 6545 counts and check the view comes back to within 0.03 degrees of where it started. Change resolution and window size and repeat. At two zoom levels feed a small movement and measure how many pixels the picture moves at the center: equal with the tangent ratio. Move a mouse at 1000 Hz and higher while logging frame times.",
+  "terms": [
+   "mouse look",
+   "raw input",
+   "DPI",
+   "CPI",
+   "cm/360",
+   "polling rate",
+   "mouse acceleration",
+   "mouse smoothing",
+   "yaw and pitch",
+   "sensitivity converter",
+   "focal length scaling",
+   "ADS sensitivity",
+   "visuomotor gain"
+  ],
+  "levers": [
+   "degrees per count and sensitivity: how far the view turns for a hand movement",
+   "zoom sensitivity factor: whether a scope keeps the same feel",
+   "mouse smoothing: steadier motion for extra delay",
+   "mouse acceleration, from the game or the system: whether speed changes distance",
+   "where input is read: a fixed physics step adds delay and jitter",
+   "field of view: how large the target is and how fast the picture seems to move",
+   "frame pacing: uneven frames read as a jumpy mouse",
+   "render queue and VSync: delay that no sensitivity fixes",
+   "report handling cost: stutter while a fast mouse moves",
+   "pitch limits: what the player can look at",
+   "camera bob, sway and kick: motion the player did not make"
+  ],
+  "bar": {
+   "shipped": "A separate sensitivity for each zoom level, with a neutral default that keeps the same hand movement for the same distance on the monitor at every zoom.",
+   "tells": [
+    "Turn speed changes with the frame rate",
+    "One aim multiplier for every scope",
+    "Sensitivity changes with the window size"
+   ],
+   "source": "Guide to ADS Sensitivity in Y5S3"
+  }
+ },
+ "stick-dead-zones": {
+  "prompt": "Treat each stick as one 2D vector. Check first whether the engine or platform already applies a dead zone, so it is not applied twice. Below the inner radius output zero; between inner and outer, remap the length to 0..1 and keep the direction; past outer output 1. The numbers here are our own starting points, to tune by playing: inner 0.2 and outer 0.95, both in the settings. Apply the response curve to the length only, starting with a square. For the camera multiply by a maximum turn speed in degrees per second (start near 240 yaw and 170 pitch) and by delta time, let the speed climb at 1200 degrees per second squared (full speed in 0.2 s), drop to a slower speed at once, and never delay a change of direction. For movement use the dead zone without the ramp. Add a debug view of raw and processed stick.",
+  "symptoms": [
+   "the camera drifts when I am not touching the controller",
+   "aim jumps when I start to move the stick",
+   "sweeping the stick snaps to straight lines",
+   "small corrections are impossible with a controller",
+   "turning around with a controller takes forever",
+   "controller aim feels sluggish",
+   "the character never reaches full speed",
+   "works on my controller but drifts on another",
+   "diagonal aim moves faster or slower than straight"
+  ],
+  "engines": {
+   "unity": "Gamepad.leftStick and rightStick arrive with a dead zone already applied, using InputSystem.settings.defaultDeadzoneMin and defaultDeadzoneMax (0.125 and 0.925 by default). Change those two settings, or read the raw stick with ReadUnprocessedValue() and do all of it yourself. Do not add a stickDeadzone processor to the binding: it runs on top of the one on the stick, so the zone is applied twice.",
+   "unreal": "Put the Dead Zone modifier on the stick mapping with the smoothed Radial type and set Lower and Upper Threshold. Axial is per axis and Unscaled Radial does not stretch. Response Curve Exponential works per axis, so curve the vector length in your own modifier. Add Scale By Delta Time to the stick mapping only. The older Axis Config entries in the project's input settings hold a dead zone per axis too: check that they do not add a second one.",
+   "godot": "Input.get_vector() applies a circular dead zone and takes it as its fifth argument. Without it, it averages the four actions' dead zones from the Input Map, which the manual says default to 0.5, so check those values. Subtracting two get_action_strength calls gives a square zone. Read the raw stick with Input.get_joy_axis to build your own."
+  },
+  "vr": "Controller sticks in VR need the same radial dead zone. For snap turns use a high threshold (we start at 0.7) and require the stick to return to the middle before the next snap.",
+  "avoid": "No dead zone, curve or turn acceleration on mouse or gyro input. No stretched radial zone for four-way grid movement, where picking one direction fits better.",
+  "verify": "Log the raw stick at rest for a minute on several controllers, a worn one included: the inner radius must exceed the largest value. Roll the stick in a slow circle at half tilt and plot the output: a circle with no flats on the axes. Push slowly from the center and confirm output starts at zero, with no step. Push into eight directions and confirm length 1. Time a half turn at full tilt at 30 and 120 frames per second: equal to within one frame. Flick from full up to full right: the view stops rising at once.",
+  "terms": [
+   "dead zone",
+   "deadzone",
+   "scaled radial dead zone",
+   "axial dead zone",
+   "outer dead zone",
+   "stick drift",
+   "response curve",
+   "turn acceleration",
+   "look acceleration",
+   "max input threshold",
+   "thumbstick"
+  ],
+  "levers": [
+   "inner radius: drift against small corrections",
+   "outer radius: whether every stick reaches full speed",
+   "shape of the zone (per axis, radial, bow tie): how straight lines and circles behave",
+   "stretching the live range: whether output starts from zero",
+   "response curve: how much of the tilt is left for fine aim",
+   "maximum turn speed per axis: how long a turn around takes",
+   "turn acceleration: calm starts against response time",
+   "zoom sensitivity: aim speed through a scope",
+   "aim assist: help near targets",
+   "frame time and input latency: consistency and felt delay",
+   "dead zones added by engine, driver or platform: a doubled zone"
+  ],
+  "bar": {
+   "shipped": "Settings for the center dead zone, the axial dead zone and the outer input threshold of the sticks, and for look acceleration.",
+   "tells": [
+    "One hard-coded dead zone and no setting",
+    "Separate if statements for x and y on the camera stick",
+    "Output jumps from zero to the dead zone value"
+   ],
+   "source": "Guide to Halo Infinite Game Settings"
+  }
+ },
+ "controller-rumble": {
+  "prompt": "Route all rumble through one service holding a table of named patterns: low motor, high motor, duration. As values to start from, try a landing tap (0.4 low, 120 ms), a hurt thud (0.8 low and 0.3 high, 250 ms) and a ready tick (0.6 high, 100 ms). Spinning motors need time to get going, so tune on real pads. Combine overlapping effects by taking the maximum, always give a duration, run the timers on real time, and stop everything on pause, focus loss, controller swap and scene change. Multiply by a player strength setting that reaches zero. Never let rumble be the only signal. Skip quietly when the device has no motors.",
+  "symptoms": [
+   "the controller keeps vibrating in the pause menu",
+   "the vibration never stops",
+   "everything feels like the same buzz",
+   "rumble is constant and annoying",
+   "there is no way to turn vibration off",
+   "light events can't be felt at all",
+   "rumble works on one controller and not another"
+  ],
+  "engines": {
+   "unity": "Input System: Gamepad.current.SetMotorSpeeds(low, high) runs until changed, so time it yourself; InputSystem.PauseHaptics, ResumeHaptics and ResetHaptics act on all devices. Support depends on controller and platform.",
+   "unreal": "ForceFeedbackEffect assets with a curve per channel (left and right, large and small motors); play with ClientPlayForceFeedback and set ignore-time-dilation and play-while-paused on purpose. PlayerController has a force feedback enable flag.",
+   "godot": "Input.start_joy_vibration(device, weak, strong, duration) with stop_joy_vibration. A duration of 0 runs for about 65 seconds, so always pass one. Check has_joy_vibration."
+  },
+  "vr": "Use the hand that did the thing, one short effect at a time, with an off switch; see the haptics lesson for VR controllers.",
+  "avoid": "Do not rumble for ambient events the player did not cause, during long stretches of normal movement, or in menus. Do not hide required information in vibration. Do not lock the trigger resistance into an action the player repeats hundreds of times without a setting to turn it off.",
+  "verify": "With a fake device, assert the motor values and durations for each pattern, that two overlapping patterns never exceed 1.0, that pause, death and unplugging send zero, and that strength 0 sends nothing. Then on hardware, ask a tester with eyes closed to name each pattern. Log seconds of vibration per minute of play and look for long continuous runs.",
+  "terms": [
+   "rumble",
+   "vibration",
+   "force feedback",
+   "gamepad haptics",
+   "impulse triggers",
+   "adaptive triggers",
+   "DualSense",
+   "SetMotorSpeeds",
+   "start_joy_vibration",
+   "Force Feedback Effect",
+   "vibration intensity setting"
+  ],
+  "levers": [
+   "Low against high motor: a heavy thud or a light tick.",
+   "Strength: how urgent it is, and whether it is felt at all on a weak pad.",
+   "Duration: a tap, a thud or a state that continues.",
+   "Envelope: a sharp start reads as contact, a ramp reads as charging.",
+   "Mixing rule: whether a big event survives many small ones.",
+   "Timing against sound and picture: a late pulse feels like a different event.",
+   "How often it fires: rare cues are noticed, constant ones are turned off.",
+   "Player strength setting: comfort, pain and preference.",
+   "Device support: trigger motors, adaptive triggers or nothing at all."
+  ],
+  "bar": {
+   "shipped": "Returnal synthesizes raindrop taps at runtime, weights a dash toward the side it goes, scales a landing with how hard it was, gives a recharged weapon its own pulse and keeps the most intense effects for the worst threats and strongest tools.",
+   "tells": [
+    "Every event is the same buzz at the same strength",
+    "A soft step off a curb and a long fall feel alike",
+    "Vibration carries on in the pause menu",
+    "No strength setting"
+   ],
+   "source": "How Housemarque created Returnal’s immersive DualSense controller effects"
+  }
+ },
+ "aim-assist": {
+  "prompt": "Add aim assist for stick input only, as three parts with separate strengths: friction (scale the turn rate down near a target), tracking (add part of the target's angular motion to the view, only while the player moves a stick) and shot bending at fire time. Pick one target: hostile, alive, visible, in range, closest to the crosshair by angle, and keep it until another is clearly closer. Make the zone 1.5 times the target's angular radius, so it covers the same space around the target at every range. These are our own starting values, to tune in playtests: friction 0.4 at the center, tracking 0.3, and at most 1 degree of bend, only for shots already inside the zone. Drop all three the moment mouse input arrives, give stick players a strength slider, and log the assist weight with each shot.",
+  "symptoms": [
+   "controller players cannot hit moving enemies",
+   "the crosshair sticks to enemies I am not aiming at",
+   "aim assist drags me off the target I wanted",
+   "it feels like the game aims for me",
+   "mouse players say controller players have an aimbot",
+   "aim assist works through walls",
+   "the aim keeps following a dead enemy",
+   "assist is too strong up close and useless far away",
+   "aim assist stays on when I switch to the mouse"
+  ],
+  "engines": {
+   "unity": "Unity has no built-in aim assist. Compute it where look input is read: keep a registry of targets, check sight with Physics.Raycast, and scale or add to the stick's turn rate before applying it. Gate it on PlayerInput.currentControlScheme.",
+   "unreal": "Write it as an Enhanced Input modifier on the look action, which is how the Lyra sample applies aim assist, or in the PlayerController's look handling. Trace to the target for sight, and gate on the current input type from the Common Input subsystem.",
+   "godot": "Do it in the script that turns the camera from Input.get_vector: keep enemies in a group, compare each angle from the Camera3D's forward, cast a ray with PhysicsDirectSpaceState3D.intersect_ray for sight, and remember whether the last event was an InputEventMouseMotion or an InputEventJoypadMotion beyond the dead zone, because a resting stick can send small events."
+  },
+  "vr": "Never turn a headset view toward a target. If help is needed, widen the hit volume or bend the projectile slightly, keeping it mild because the player can see where the hand points.",
+  "avoid": "No assist for mouse play. Do not use it to hide a bad dead zone, response curve, sensitivity or input delay: fix those first. Do not ship one strength for every weapon and range. Do not mix inputs in ranked play without measuring who wins.",
+  "verify": "Replay recorded stick input against scripted targets with assist on and off: hits rise and stay well under all of them. With the stick at rest the view must not move, whatever the target does. Put a target behind a wall: no assist. Cross two targets and check which one is held. Move the mouse during a fight and confirm the assist weight drops to zero. In playtests compare hit rate and win rate by input device and by range.",
+  "terms": [
+   "aim assist",
+   "aim friction",
+   "sticky aim",
+   "aim slowdown",
+   "rotational aim assist",
+   "magnetism",
+   "bullet magnetism",
+   "auto-aim",
+   "aim snapping",
+   "input-based matchmaking",
+   "crossplay",
+   "controller vs mouse"
+  ],
+  "levers": [
+   "friction strength: how easy it is to stay on a target",
+   "tracking strength: how much of a strafe the game follows for you",
+   "shot bend angle: which near misses count",
+   "zone size: how early help starts",
+   "target choice and stickiness: whose aim gets helped",
+   "activation rule: whether a resting stick gets help",
+   "reaction delay: how fast tracking follows a change of direction",
+   "falloff with range: close fights against long ones",
+   "strength per weapon: which weapons the assist carries",
+   "stick feel (dead zone, curve, sensitivity): how much help is needed at all",
+   "target size, speed and time to kill: difficulty with no assist",
+   "matchmaking by input: who meets whom"
+  ],
+  "bar": {
+   "shipped": "Full tracking strength only while the aim stick follows the target, a reduced minimum otherwise, and a strength that changes with range.",
+   "tells": [
+    "Assist turns the view while the stick rests",
+    "The same cone angle at every distance",
+    "Assist through walls or on dead enemies"
+   ],
+   "source": "Call of Duty: Black Ops 7 Preseason Patch Notes"
+  }
+ },
+ "weapon-viewmodels": {
+  "prompt": "Draw the first-person arms and weapon as a viewmodel with its own field of view, set to the value the model was animated for and unchanged by the player's world FOV. Keep world geometry from covering it: a separate pass with its own depth, or a scale toward the camera that stays inside the player capsule. Light it with the world's lights, let it receive world shadows and cast the player's shadow from a full body in the world. Add idle drift, bob driven by distance walked, sway that eases toward the view direction, computed in camera axes (Source uses a rate of 5 per second; our own start for the limit is 3 cm), and a landing dip. None of them may move the camera or the shot. Cast shots from the camera and start tracers at the muzzle, converted from viewmodel FOV to world FOV.",
+  "symptoms": [
+   "my gun clips through walls",
+   "the weapon looks stretched at a high FOV",
+   "the gun looks pasted on top of the game",
+   "the weapon glows in dark rooms",
+   "shots do not go where the gun points",
+   "muzzle flash and tracers are not on the barrel",
+   "the weapon feels glued to the screen",
+   "weapon bob makes me motion sick",
+   "my shadow is holding no gun",
+   "the gun covers the enemy"
+  ],
+  "engines": {
+   "unity": "In URP put the viewmodel on its own layer, take that layer out of the renderer's default layer masks and draw it with a Render Objects renderer feature: its Camera override sets another Field Of View, and its Depth override controls how it tests against the world. Check how shadows reach the layer.",
+   "unreal": "Set First Person Primitive Type to First Person on arms and weapon, enable First Person Field Of View and First Person Scale on the camera, and add a World Space Representation mesh to cast the shadow. r.FirstPerson.SelfShadow turns on self shadowing. Both kinds of shadow need Allow Static Lighting off and do not work in the mobile or forward renderer; the one on the ground also needs Virtual Shadow Maps or ray-traced shadows.",
+   "godot": "In the viewmodel's StandardMaterial3D turn on use_fov_override with fov_override, and use_z_clip_scale with z_clip_scale to pull it toward the camera. Shader materials need the same in the shader, or render the gun in a SubViewport with its own Camera3D."
+  },
+  "vr": "No second field of view and no draw-on-top: the hands are objects at true scale, and drawing them over a wall breaks depth. Stop or fade the weapon at the wall and fire from the visible barrel.",
+  "avoid": "No viewmodel pass in third person or VR. Do not cure clipping by shrinking the near plane to almost nothing. Where hands must touch the world, as in climbing or a full visible body, blend those parts back to world space.",
+  "verify": "Walk into a wall, a corner and an enemy while looking up, down and sideways: no part of the weapon disappears. Change world FOV from minimum to maximum: the weapon keeps the same outline on screen. Stand in shade and in sun: the weapon darkens and brightens with the room. Shoot a wall from 1 m and 30 m: holes are under the crosshair and tracers leave the barrel. Turn bob and sway off and confirm nothing else changes.",
+  "terms": [
+   "viewmodel",
+   "view model",
+   "weapon FOV",
+   "viewmodel_fov",
+   "weapon clipping",
+   "gun through wall",
+   "weapon sway",
+   "weapon bob",
+   "view bob",
+   "first person rendering",
+   "tracer origin",
+   "combat corridor"
+  ],
+  "levers": [
+   "viewmodel field of view: size and stretch of gun and hands",
+   "gun position offset: how much of the screen it covers",
+   "draw-on-top method (pass, scale, pulling the gun back): clipping and shadows",
+   "near clip plane: how close geometry comes before it is cut",
+   "player capsule radius: how close a wall can get",
+   "sway rate and limit: weight against floating",
+   "bob size and rate: sense of walking against nausea",
+   "landing and jump offsets: how hard the ground feels",
+   "lights and received shadows: whether the gun belongs to the room",
+   "shot origin: whether the crosshair tells the truth",
+   "tracer and flash placement: whether the barrel looks like the source"
+  ],
+  "bar": {
+   "shipped": "The first-person meshes receive the scene's shadows and shadow themselves, and a separate world-space body casts the player's shadow and shows in reflections.",
+   "tells": [
+    "The gun is lit the same in a cellar and in the sun",
+    "No gun in the player's shadow",
+    "The barrel disappears into a wall"
+   ],
+   "source": "First Person Rendering"
+  }
+ },
+ "crosshairs": {
+  "prompt": "Draw the crosshair in UI space at the exact screen center as four short lines and an optional dot, each a light core with a dark outline. Every frame set the gap from the same spread value the weapon fires with: pixels = screen_height / 2 * tan(half_angle) / tan(vertical_fov / 2), never below a minimum. Our own starting values on a screen 1080 pixels tall, scaled with its height: a minimum gap of 4 pixels and an outline of 1. Open it the moment spread grows and close it at the weapon's recovery rate. Draw the tracer and a small impact spark at once. Show a hit marker only when the authority confirms the hit, with another shape for a kill. Put color, size, thickness, outline, dot and off in the settings. Mark the crosshair when the path from the muzzle to the aim point is blocked.",
+  "symptoms": [
+   "I lose my crosshair against bright walls and snow",
+   "bullets land outside the crosshair",
+   "the crosshair gap is wrong after zooming in",
+   "the reticle is tiny on a 4K monitor",
+   "I cannot tell whether my shots hit",
+   "hit marker appears but the enemy takes no damage",
+   "crosshair is on the enemy but the shot hits the wall beside me",
+   "the crosshair jumps around and distracts me",
+   "players get motion sick without a dot in the middle"
+  ],
+  "engines": {
+   "unity": "Draw it on a Canvas in Screen Space - Overlay, or with UI Toolkit. Camera.fieldOfView is the vertical angle and Screen.height the pixel height; divide by the canvas scaleFactor if a Canvas Scaler is in use.",
+   "unreal": "Use a UMG widget anchored at the center, or draw in AHUD::DrawHUD. The camera's Field Of View is horizontal, so use the viewport width in the formula, and divide UMG sizes by the viewport scale.",
+   "godot": "A Control at the center that overrides _draw() and calls queue_redraw() when the gap changes. Camera3D.fov is vertical with the default keep_aspect, KEEP_HEIGHT."
+  },
+  "vr": "Do not pin a crosshair to the screen: each eye sees it at a different place than the target. Draw it in the world at the depth of what it points at, or use sights on the held weapon.",
+  "avoid": "No gap that opens for decoration only. No color or lock cue on target where the shot can still easily miss, as with slow or dropping projectiles.",
+  "verify": "Fire 100 shots standing and 100 moving at a wall and overlay the holes on a capture of the crosshair: they should fall inside the circle that touches the inner ends of the lines. Repeat zoomed and at a second resolution. Move the reticle over white, black and middle gray and check that one of its two tones reads on each. With 150 ms of added lag, check that no hit marker appears for a shot the server rejects.",
+  "terms": [
+   "crosshair",
+   "reticle",
+   "dynamic crosshair",
+   "static crosshair",
+   "bloom",
+   "center dot",
+   "hit marker",
+   "hit confirm",
+   "crosshair outline",
+   "crosshair customization",
+   "contrast ratio"
+  ],
+  "levers": [
+   "gap formula: whether the reticle tells the truth about spread",
+   "minimum gap: whether the aim point stays clear on accurate weapons",
+   "line length and thickness: how fast it is found against how much it hides",
+   "center dot: precision on small far targets",
+   "outline: whether it reads on bright and dark places",
+   "color: personal preference and color vision",
+   "closing rate: whether players can time the next shot by eye",
+   "color change on target: confirms aim, and misleads with slow projectiles",
+   "hit and kill markers: what the player believes happened",
+   "shape per weapon: knowing the gun in hand without looking away",
+   "state icons for reload or blocked muzzle: fewer glances at the HUD"
+  ],
+  "bar": {
+   "shipped": "VALORANT lets players keep several crosshair profiles, switch between them and pass them to each other as codes.",
+   "tells": [
+    "One fixed crosshair with no settings",
+    "A thin white cross that disappears on bright walls",
+    "Shots landing well outside the gap after zooming"
+   ],
+   "source": "VALORANT Patch Notes 4.05"
+  }
  }
 }

@@ -259,17 +259,47 @@ export interface CaseStudy {
   console?: string;
   personSlugs?: string[];
   cartridge?: { cover: string; shell: string };
+  story?: CaseStory;
+}
+
+/** One part of a case study, with a demo to play, a minute of a talk or a moment of a trailer to watch. */
+export interface CaseStep {
+  title: string;
+  text: string[];
+  number?: [big: string, unit: string];
+  /** Slug of the lesson whose demo shows the idea. */
+  lesson?: string;
+  /** Slug of a lesson to link whose demo shows something else. */
+  read?: string;
+  watch?: [source: string, at: string];
+  clip?: [trailer: number, second: number, length?: number];
+}
+
+/** How the makers of a game did one thing, from data/cases/. `[[id]]` in a step cites a source. */
+export interface CaseStory {
+  title: string;
+  searchTitle?: string;
+  tldr: { problem: string; trick: string; price: string; steal: string };
+  facts: [label: string, value: string, detail: string, source: string][];
+  steps: CaseStep[];
+  tried?: { text: string; source: string }[];
+  copy: string[];
+  avoid: string[];
+  quotes?: { text: string; by: string; source: string }[];
+  steam?: number;
+  sources: Source[];
 }
 
 /** A total that was published, on the day it was true or about then. */
 export type WishlistPoint = [date: string, total: number, source: string, event?: string, about?: boolean];
 
-export interface LaunchSource {
+/** A source of a case study, which the text cites by its id. */
+export interface Source {
   id: string;
   kind: string;
   title: string;
   by: string;
-  year: number;
+  year?: number;
   url: string;
   why: string;
   first?: boolean;
@@ -310,7 +340,7 @@ export interface Launch {
   copy: string[];
   quotes?: { text: string; by: string; source: string }[];
   lessons: string[];
-  sources: LaunchSource[];
+  sources: Source[];
   cartridge: { cover: string; shell: string };
 }
 
@@ -387,6 +417,9 @@ export const launchStudy = (launch: Launch): CaseStudy => ({
   concepts: launch.lessons,
   cartridge: launch.cartridge,
 });
+
+/** What the game did, or the name of the talk while nobody has told its story yet. */
+export const caseTitle = (study: CaseStudy) => study.story?.title ?? study.title;
 
 export const caseSlug = (study: CaseStudy) =>
   study.title
@@ -500,6 +533,18 @@ const demoScripts = new Map(
 );
 
 const posters = new Set(readdirSync(resolve('public/posters')));
+
+/** The talk among the sources of a lesson that plays on the page, from the minute the lesson cites. */
+export function lessonTalk({ refs }: Lesson) {
+  const talks = refs.flatMap((ref) => {
+    const video = ref.url.match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]{11})/)?.[1];
+    if (!video) return [];
+    const at = ref.where?.match(/\b(?:\d+:)?\d+:\d\d\b/)?.[0];
+    const start = at?.split(':').reduce((total, part) => total * 60 + Number(part), 0) ?? Number(ref.url.match(/[?&]t=(\d+)/)?.[1] ?? 0);
+    return [{ video, start, at, title: ref.title, by: ref.by }];
+  });
+  return talks.find(({ start }) => start) ?? talks[0];
+}
 
 /** The still picture of a demo, or undefined when tools/posters.py has not made one yet. */
 export const posterUrl = (slug: string) => (posters.has(`${slug}.webp`) ? url(`posters/${slug}.webp`) : undefined);

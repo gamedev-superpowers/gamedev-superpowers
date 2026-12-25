@@ -86,7 +86,36 @@
    "Keep the direction, and count every pair that is left as touching",
    "Keep the direction, and make the boxes smaller until fewer of them overlap"
   ],
-  "why": "Across the width almost all crates share the same space. Along the length they are spread out, so fewer pairs are left and the result stays the same. Without the second check, crates that are far apart count as touching, and smaller boxes miss real contacts."
+  "why": "Across the width almost all crates share the same space. Along the length they are spread out, so fewer pairs are left and the result stays the same. Without the second check, crates that are far apart count as touching, and smaller boxes miss real contacts.",
+  "practice": [
+   {
+    "question": "Two crates that rest edge to edge never show up in your pair list, although your contact rule says that touching counts. What do you fix?",
+    "answers": [
+     "Treat equal coordinates as overlap, and order starts before ends",
+     "Sweep along the other axis, where the two edges do not line up",
+     "Sort the list from scratch each step so that equal values settle"
+    ],
+    "why": "An end handled before a start at the same value drops the touching pair, so ties need a fixed rule. Another axis only moves the problem to other crates, and a fresh sort does not define the tie."
+   },
+   {
+    "question": "Your broad phase spends most of its time sorting. Boxes move only a little per step, and each step copies them in ID order and sorts that list. What do you change?",
+    "answers": [
+     "Keep last step's order and repair it with an insertion sort",
+     "Keep the ID-order copy and switch to a faster general sort",
+     "Sweep both axes each step and keep the pairs that both report"
+    ],
+    "why": "Small moves leave the old order almost right, and insertion sort is nearly free on such a list. A faster sort still rebuilds the order from nothing, and a second sweep adds work."
+   },
+   {
+    "question": "Your level has pebbles, cars and whole buildings spread in every direction, and bullets need ray casts against all of them. Which broad phase do you build?",
+    "answers": [
+     "A bounding volume tree that answers both pairs and rays",
+     "A uniform grid with cells sized to fit the pebbles",
+     "Sweep and prune, walking its sorted list for every ray"
+    ],
+    "why": "A tree copes with mixed sizes and lets a ray skip whole branches. Buildings would fill huge numbers of pebble-sized cells, and a list sorted on one axis gives a ray little to skip."
+   }
+  ]
  },
  "separating-axis": {
   "question": "A small crate is stuck inside a big one. You push it out by the length over which their shadows overlap, and it is still inside. Why?",
@@ -95,7 +124,36 @@
    "It has to be pushed along every line on which the shadows overlap",
    "It has to be pushed by the length of its shortest side"
   ],
-  "why": "When one shadow lies inside the other, the overlap is only as long as the small shadow. To get out, the crate must also cross the space up to the nearer end. One line is enough to separate two shapes, and the length of a side says nothing about depth."
+  "why": "When one shadow lies inside the other, the overlap is only as long as the small shadow. To get out, the crate must also cross the space up to the nearer end. One line is enough to separate two shapes, and the length of a side says nothing about depth.",
+  "practice": [
+   {
+    "question": "Your doorway frame is one U-shaped polygon. A player standing clear in the opening is reported as colliding by your separating axis test. What do you do?",
+    "answers": [
+     "Split the frame into convex pieces and test each one",
+     "Add more test axes taken from the frame's diagonals",
+     "Test the player's edge normals before those of the frame"
+    ],
+    "why": "The test only holds for convex shapes, and a concave frame casts a shadow over its own opening. No extra axis or test order finds a gap that the projections cannot show."
+   },
+   {
+    "question": "Two tilted 3D boxes pass close by edge against edge. Your test uses the 3 face normals of each box and reports contact, although they are apart. What is missing?",
+    "answers": [
+     "The 9 axes from cross products of one box's edges with the other's",
+     "The 8 axes that run from one box's center to the other's corners",
+     "A small margin subtracted from the overlap on all 6 face normals"
+    ],
+    "why": "Two boxes need 15 axes, because the gap between two edges may only show on their cross product. Center-to-corner lines are not those directions, and a margin hides real contacts."
+   },
+   {
+    "question": "Your overlap test says yes or no correctly, but the push-out sometimes picks the wrong side of a crate with one very long edge. The axes are the raw edge normals. What do you change?",
+    "answers": [
+     "Normalize every axis before comparing the overlaps",
+     "Push along the line that joins the two shapes' centers",
+     "Keep the largest overlap found instead of the smallest"
+    ],
+    "why": "A long edge gives a long normal, which scales its overlap, so depths from different axes cannot be compared. The shortest way out is the smallest overlap once all share one unit, and on a long crate the line between centers need not match it."
+   }
+  ]
  },
  "kinematic-controller": {
   "question": "Your character slides along walls, but it moves faster there than in the open. After a hit, the code slides with the whole move of this step. What should it use?",
@@ -104,7 +162,36 @@
    "The whole move, cut to half its length",
    "The direction of the wall, times the full speed"
   ],
-  "why": "The character has used part of the move to reach the wall, so sliding with the whole move counts that part twice. Half the move is right only when the hit comes halfway. Full speed along the wall ignores how much of the move pointed into it."
+  "why": "The character has used part of the move to reach the wall, so sliding with the whole move counts that part twice. Half the move is right only when the hit comes halfway. Full speed along the wall ignores how much of the move pointed into it.",
+  "practice": [
+   {
+    "question": "A platform in your game carries its rider upward under a low beam, and the rider ends up inside the beam. The carry adds the platform's displacement to the rider's position. What is the fix?",
+    "answers": [
+     "Apply the carry through the same swept move that walking uses",
+     "Widen the skin so the rider stops farther away from the beam",
+     "Freeze the platform's collider while the rider is standing on it"
+    ],
+    "why": "A swept carry stops at the beam like any other motion. A skin is a tiny stand-off that a teleport jumps past, and the platform's collider has nothing to do with the beam."
+   },
+   {
+    "question": "In your 3D game, a character pushed into a narrow V-shaped corner trembles: it slides off one upright wall into the other, then back again. What do you change?",
+    "answers": [
+     "After a second wall, move only along the line where both meet",
+     "Raise the number of slide iterations from 4 to 20 per step",
+     "Keep the original request and reapply it after every slide"
+    ],
+    "why": "Clipping against one wall at a time bounces the motion between them, so respect both at once. Here their shared line is vertical, and the character comes to rest. More iterations repeat the bounce, and reusing the request pushes back into the walls."
+   },
+   {
+    "question": "A moving block presses your character against a wall, and the character ends up inside one of them. Carry and push already use swept moves. What is left to decide?",
+    "answers": [
+     "A crush rule, such as stopping the block or defeating the character",
+     "A higher slide limit, so that the character can find a way out",
+     "A wider skin, so that there is room left between block and wall"
+    ],
+    "why": "No amount of sliding creates space that is not there, so the game has to choose what gives. A skin only delays the moment the two close on the character."
+   }
+  ]
  },
  "conservative-advancement": {
   "question": "A rotating blade has a stationary center. A translational speed bound reports no possible hit. What is missing?",
@@ -113,7 +200,36 @@
    "Extra precision in the starting center coordinates",
    "A shorter distance tolerance at the stationary pivot"
   ],
-  "why": "The tip can travel even when the center is fixed. A bound must cover every point of both moving shapes."
+  "why": "The tip can travel even when the center is fixed. A bound must cover every point of both moving shapes.",
+  "practice": [
+   {
+    "question": "A puck is 5 cm from a wall, your bound says the gap closes at 10 m/s at most, and 16.7 ms of the step are left. What does the loop do next?",
+    "answers": [
+     "Advance about 5 ms, then measure the gap again",
+     "Advance all 16.7 ms, then push the puck back out",
+     "Advance about 5 ms, then finish the step in one go"
+    ],
+    "why": "5 cm at 10 m/s cannot close in less than 5 ms, so that much is safe. Beyond it nothing is promised until the gap has been measured again."
+   },
+   {
+    "question": "Your loop allows 24 advances. On grazing shots it runs out and returns clear, and now and then a puck passes through a post. What should it return?",
+    "answers": [
+     "Unresolved, so the puck can be stopped at the last safe time",
+     "Clear, after raising the limit to a thousand small advances",
+     "A hit at the end of the step, where the puck is placed anyway"
+    ],
+    "why": "Running out proves nothing about the rest of the step. A higher limit only makes the false answer rarer, and a hit at the end lets the puck travel the part that was never checked."
+   },
+   {
+    "question": "Your game only has round balls moving in straight lines into round, fixed pegs. A teammate is writing conservative advancement for them. What do you suggest?",
+    "answers": [
+     "Solve the time of impact directly with a swept circle formula",
+     "Keep the loop and raise its limit for the grazing cases",
+     "Cut each step into four and test for overlap after each part"
+    ],
+    "why": "For simple shapes like these, one formula gives the exact time with no loop. More iterations are still approximate, and four overlap tests can still skip a fast ball past a peg."
+   }
+  ]
  },
  "gjk-epa": {
   "question": "GJK finds contact across the open notch of a U-shaped collider. Why does increasing iterations fail?",
@@ -122,6 +238,180 @@
    "The support direction needs to be normalized twice per query",
    "EPA must expand the simplex before the first GJK iteration"
   ],
-  "why": "A support mapping cannot see interior concavities. Decompose the U into convex pieces or use a different query."
+  "why": "A support mapping cannot see interior concavities. Decompose the U into convex pieces or use a different query.",
+  "practice": [
+   {
+    "question": "Your 2D puzzle game has only boxes and a few small convex tiles. You have to push overlapping pieces apart, and a teammate proposes GJK with EPA. What do you suggest?",
+    "answers": [
+     "A separating axis test, which is shorter and easier to debug",
+     "GJK and EPA, since it pays to be ready for any convex shape",
+     "A distance check between centers, using a radius for each piece"
+    ],
+    "why": "For a few simple polygons SAT gives both the answer and the push with less code. GJK and EPA add simplex handling that nothing here needs, and circles misjudge boxes."
+   },
+   {
+    "question": "GJK reports that two convex shields overlap. You now have to move one out by the shortest distance. How do you find it?",
+    "answers": [
+     "Grow GJK's triangle with EPA toward the edge nearest the origin",
+     "Move it along the last search direction that GJK happened to use",
+     "Push it along the line between centers until GJK reports apart"
+    ],
+    "why": "EPA expands the triangle until it finds the closest edge of the difference shape, which gives direction and depth. GJK's last direction and the line of centers need not be the short way out."
+   },
+   {
+    "question": "Your GJK sometimes spins forever when two shapes exactly touch, asking for the same support point again and again. What do you add?",
+    "answers": [
+     "A tolerance, a round limit and a rule for what touching means",
+     "Double precision, so the exact test for zero can finally succeed",
+     "A new random start direction each time that a point comes back"
+    ],
+    "why": "Touching and nearly flat simplices need a stated cutoff and a way to stop. More precision keeps the knife edge, and a new direction does not decide whether contact counts."
+   }
+  ]
+ },
+ "tile-collisions": {
+  "question": "Your box slides along a floor built from one collider per tile and sometimes stops dead at a joint. What do you try first?",
+  "answers": [
+   "Merge the floor tiles into longer shapes so the inner edges are gone",
+   "Raise the physics rate so the box sinks into the floor a little less",
+   "Set the floor's friction to zero so the box can slip past the joint"
+  ],
+  "why": "The box trips on the side of the next tile, so the fix is to remove that side. A faster rate leaves some overlap, and friction has nothing to do with a hit against an edge.",
+  "practice": [
+   {
+    "question": "Pushing diagonally into a wall stops the player completely. The code moves both axes and undoes the move if anything overlaps. What do you change?",
+    "answers": [
+     "Move and test x, then move and test y, keeping whichever part is free",
+     "Undo only half of the move and try again until the box is free of it",
+     "Make the wall's collision box a little thinner than the art drawn there"
+    ],
+    "why": "Testing each axis alone throws away only the blocked half. Halving the move still points into the wall, and a thinner wall moves the problem a few pixels."
+   },
+   {
+    "question": "Positions are whole pixels and a slow crate moves 0.4 pixels per step. It never moves at all. What fixes it?",
+    "answers": [
+     "Add each step to a stored remainder and move once it rounds to a pixel",
+     "Round every step up to one whole pixel before testing it against tiles",
+     "Multiply all speeds by three so that each step reaches at least a pixel"
+    ],
+    "why": "The remainder keeps what rounding would drop. Rounding up makes the crate move 2.5 times as fast as it should, and scaling speeds changes the game to hide an arithmetic problem."
+   }
+  ]
+ },
+ "one-way-platforms": {
+  "question": "A jump falls just short of a one-way ledge: the head passes it, the feet don't. On the way down the game yanks the player onto it. What is wrong?",
+  "answers": [
+   "It catches any falling overlap instead of checking where the feet were",
+   "The ledge's collider is too thick, so the feet count as touching its top",
+   "Gravity is too weak at the peak, so the player hangs inside the ledge"
+  ],
+  "why": "Falling and overlapping is true at the top of a short jump. Only the old position tells a landing from a miss. Thickness and gravity change how often it happens, not why.",
+  "practice": [
+   {
+    "question": "Down plus jump turns the ledge's collider off for a tenth of a second. Sometimes the player is caught again. What is sturdier?",
+    "answers": [
+     "Ignore that ledge for that player until they are below or beside it",
+     "Lengthen the timer to a full second so the player is surely clear",
+     "Switch off every one-way ledge in the level while down is held"
+    ],
+    "why": "Being clear is what matters, and it takes longer for a tall character or weak gravity. A long timer drops them through the next ledge, and switching all ledges off affects everyone."
+   },
+   {
+    "question": "A one-way elevator sometimes passes up through a player who jumped just before it arrived. What do you change?",
+    "answers": [
+     "Compare the feet with the platform top as both were before the step",
+     "Make the platform solid on every side for as long as it is rising",
+     "Slow the elevator so that the player has more time to land on it"
+    ],
+    "why": "The platform moves too, so both old positions belong in the test. Solid sides would let it hit heads from below, and slowing it only makes the miss rarer."
+   }
+  ]
+ },
+ "slopes-and-stairs": {
+  "question": "Your character runs down a ramp and hops the whole way, landing sound and all. Jumping works fine. What do you change?",
+  "answers": [
+   "Reach down a short way and stay grounded whenever it has not jumped",
+   "Make gravity far stronger for as long as the character is on a ramp",
+   "Slow the character down whenever the ground ahead tilts downward"
+  ],
+  "why": "The ground falls away faster than gravity follows, so the game has to reach for it. Strong gravity changes jumps from ramps, and slowing down hides the hop only at low speed.",
+  "practice": [
+   {
+    "question": "A hero walking up a tile ramp snags at the top, where the ramp meets a full block. What is the likely cause?",
+    "answers": [
+     "The block's side is hit before the feet have climbed level with it",
+     "The ramp's last column is too short and leaves a gap to fall into",
+     "Gravity pulls harder at the top of a ramp than it does elsewhere"
+    ],
+    "why": "The feet are measured at the middle, so the front of the box reaches the block while still below its top. Ignore a full tile that continues the ramp you are standing on."
+   },
+   {
+    "question": "Climbing stairs in a first-person game, the view jolts on each step. The body moves correctly. What do you change?",
+    "answers": [
+     "Let the body step at once and ease the camera height after it",
+     "Lower the step height so that stairs have to be jumped up",
+     "Slide the body up each step over half a second without gravity"
+    ],
+    "why": "The jolt is in what the player sees, so smooth the camera and keep the collision exact. Jumping every stair is worse, and a slow body lags behind the input."
+   }
+  ]
+ },
+ "moving-platforms": {
+  "question": "A platform rushes sideways. Players jump off it, drop straight down and complain. What do you change?",
+  "answers": [
+   "Add the platform's velocity to the jump, up to a cap that you tune",
+   "Raise the jump height whenever the player stands on a platform",
+   "Slow the platform down so that its speed matters less to the jump"
+  ],
+  "why": "People expect to keep the speed they were moving with. A higher jump adds nothing sideways, and a slower platform hides the gap without closing it.",
+  "practice": [
+   {
+    "question": "A platform carries its rider past a wall and the rider ends up inside the wall. What is the fix?",
+    "answers": [
+     "Carry the rider with a collision-checked move that the wall can stop",
+     "Stop the platform whenever a rider comes within one tile of a wall",
+     "Let the rider overlap and push them out again on the next update"
+    ],
+    "why": "The platform may go on while the rider stays. Stopping it breaks the level's timing, and pushing out later can pick the wrong side of the wall."
+   },
+   {
+    "question": "Riders shake on an elevator. The character updates before the elevator does. What do you try first?",
+    "answers": [
+     "Move the platform first, carry the riders, then run their input",
+     "Raise gravity so that riders are pressed harder onto the floor",
+     "Average the rider's drawn position over the last several frames"
+    ],
+    "why": "With the wrong order the rider is always one step behind. Gravity cannot keep up on the way down, and averaging hides the shake while adding lag."
+   }
+  ]
+ },
+ "collision-layers-and-triggers": {
+  "question": "Your rocket explodes as it leaves the launcher, on you. Rockets must still hurt other players, who share your layer. What do you do?",
+  "answers": [
+   "Give the rocket an owner and skip that one body in its hit test",
+   "Set rockets to ignore the whole player layer in the collision table",
+   "Spawn the rocket far enough ahead that it starts outside your body"
+  ],
+  "why": "Only one player should be skipped, and a table works on whole groups. Spawning far ahead can start the rocket on the other side of a wall.",
+  "practice": [
+   {
+    "question": "A door stays open while crates rest on a plate. When a crate on the plate explodes, the door never closes. What fixes it?",
+    "answers": [
+     "Keep a list of what is inside and drop anything that gets destroyed",
+     "Make the plate's trigger larger so that crates cannot slip past it",
+     "Count every exit twice so that a lost one is made up the next time"
+    ],
+    "why": "A destroyed object may send no exit, so the plate has to notice by itself. A bigger trigger changes nothing about that, and double counting goes wrong on the first normal exit."
+   },
+   {
+    "question": "A coin sometimes scores twice. The hero has a body shape and a feet shape. What is the sturdiest fix?",
+    "answers": [
+     "Mark the coin as taken on its first touch and ignore later ones",
+     "Delete the feet shape so that just one shape can touch any coin",
+     "Make the score counter refuse new points for half a second"
+    ],
+    "why": "The coin knows it was taken however many shapes arrive. The feet shape has its own job, and a delay on the counter also loses honest points from two coins in a row."
+   }
+  ]
  }
 }

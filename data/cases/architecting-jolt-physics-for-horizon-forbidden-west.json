@@ -1,0 +1,157 @@
+{
+ "title": "How Horizon Forbidden West stopped waiting on its physics",
+ "steam": 2420110,
+ "tldr": {
+  "problem": "The physics world sat behind a lock, so game threads ==stood in line==, and adding streamed tiles stalled frames by 5 to 10 ms.",
+  "trick": "Rouwe's Jolt engine lets threads ==query and change the world at once==, with a tree that only ever grows its boxes between rebuilds.",
+  "price": "The tree ==gets worse as things move== until it is rebuilt, and bodies themselves still need locks.",
+  "steal": "Make updates that are ==safe even when slightly stale==, then clean up once per frame at a point you choose."
+ },
+ "facts": [
+  [
+   "Machine",
+   "PS4 and PS5",
+   "The PS5 has many more cores, which made the waiting much worse.",
+   "slides"
+  ],
+  [
+   "World",
+   "About 20,000 bodies",
+   "In tens of scripted scenes and 28 streamed tiles at once.",
+   "slides"
+  ],
+  [
+   "Time",
+   "Since 2014",
+   "Rouwe began the engine in spare time, and by May 2021 it covered what the game used.",
+   "slides"
+  ],
+  [
+   "License",
+   "MIT, open source",
+   "The engine is on GitHub, so you can read every part of it.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Threads waiting in line",
+   "text": [
+    "Physics engines of the time could simulate thousands of objects across cores, but ==only one thread at a time could touch them== from game code. Guerrilla found physics among its worst sources of lock waits. [[slides]]",
+    "Entities update in parallel, so an arrow's ray and a robot's sight check hit the same lock. Adding a tile rebuilt the tree under a full lock. [[slides]]"
+   ],
+   "number": [
+    "5–10 ms",
+    "stall from adding objects"
+   ],
+   "read": "multithreading"
+  },
+  {
+   "title": "A tree that only grows",
+   "text": [
+    "The broad phase is the quick first test for which pairs might touch. Jolt's is a ==quad tree==, four children per node, so one processor instruction tests all four. [[slides]]",
+    "A moving body only widens the boxes above it, using atomic operations. A query in flight can never miss a collision, though the tree slowly gets looser and is rebuilt. [[slides]]"
+   ],
+   "lesson": "bvh-construction"
+  },
+  {
+   "title": "Add a tile in one move",
+   "text": [
+    "The loading thread builds a small tree for the whole tile or scene first. The main thread then ==hangs that branch on the root== in one atomic step. Removing a body takes about 0.5 µs on PS4. [[slides]]",
+    "The price is a rule: adding bodies one at a time is very bad, because the tree turns into a long chain. The public documentation says to use batch adding whenever you can. [[docs]]"
+   ],
+   "number": [
+    "0.5 µs",
+    "to remove a body on PS4"
+   ],
+   "read": "chunk-streaming"
+  },
+  {
+   "title": "Islands without shared state",
+   "text": [
+    "Touching bodies form an ==island==, which one job solves. Building islands ran on one core while the others waited. [[slides]]",
+    "Jolt links bodies while contacts are found, on many threads, each pointing to the lowest number it knows. Two short loops then make the islands. Keeping bodies unaware of contacts means no locks. [[slides]]"
+   ],
+   "number": [
+    "80%",
+    "less single-threaded island time"
+   ],
+   "lesson": "simulation-islands"
+  },
+  {
+   "title": "Where more cores stop helping",
+   "text": [
+    "After the lock changes, the work does spread. Each island is its own job, and finding contacts runs in parallel. In a test on a 32-core machine the whole physics update ==scales well up to about 16 threads==. [[slides]]",
+    "Past that the memory bus cannot keep up, because collision tests jump all over memory. [[slides]]"
+   ],
+   "number": [
+    "16",
+    "threads before it levels off"
+   ],
+   "lesson": "multicore-physics"
+  },
+  {
+   "title": "What the switch bought",
+   "text": [
+    "The game went from physics at 30 Hz to ==two steps of 60 Hz== and still spent less time. Physics memory fell 25 percent. [[slides]]",
+    "One boss, a long snake, had spiked past 20 ms. After the switch its average dropped from 3.3 to 2.1 ms, with a peak of 10. [[slides]]"
+   ],
+   "number": [
+    "21 → 10 ms",
+    "worst spike on one boss"
+   ],
+   "read": "fixed-timestep"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Keeping islands from the last frame and splitting or merging them was rejected: moving one body could mean updating many others, which brings locks back.",
+   "source": "slides"
+  },
+  {
+   "text": "Flood filling from each body's contact list, as Box2D does, was rejected too. It ties bodies to each other and cannot be split across cores.",
+   "source": "slides"
+  },
+  {
+   "text": "Removing a whole tile's branch at once was left out, because rebuilds mix its bodies with others.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Batch every object of a streamed chunk and insert them as one group.",
+  "Let writers only widen bounds, so readers are never wrong, and tighten them later.",
+  "Keep separate trees for things that never move and things that move."
+ ],
+ "avoid": [
+  "Your game thread is the only one that touches physics. A global lock then costs you almost nothing.",
+  "You add bodies one by one all day. Jolt's tree degrades into a chain unless you rebuild it."
+ ],
+ "quotes": [
+  {
+   "text": "In May last year, it had gotten to a point where it implemented everything that Horizon was using.",
+   "by": "Jorrit Rouwe",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Architecting Jolt Physics for Horizon Forbidden West",
+   "by": "Jorrit Rouwe",
+   "year": 2022,
+   "url": "https://jrouwe.nl/architectingjolt/ArchitectingJoltPhysics_Rouwe_Jorrit_Notes.pdf",
+   "why": "The slides with speaker notes, so every diagram comes with its explanation.",
+   "first": true
+  },
+  {
+   "id": "docs",
+   "kind": "docs",
+   "title": "Jolt Physics architecture",
+   "by": "Jorrit Rouwe",
+   "year": 2022,
+   "url": "https://raw.githubusercontent.com/jrouwe/JoltPhysics/master/Docs/Architecture.md",
+   "why": "How to use it from your own threads, with the batch adding rule."
+  }
+ ]
+}

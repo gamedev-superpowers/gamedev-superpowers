@@ -1,0 +1,183 @@
+{
+ "title": "How For Honor picks its next move from motion capture",
+ "steam": 304390,
+ "tldr": {
+  "problem": "Hand-built animation trees kept growing, and some captured moves ==had no obvious place== to go in them.",
+  "trick": "Search the captured motion again and again for the frame that ==matches the pose now and the path wanted==, then blend there.",
+  "price": "It needs a planned shoot and ==a lot of capture data==, and a character takes about a meter to stop.",
+  "steal": "Write the choice of animation as a ==cost to minimize==: how badly the pose fits, plus how far it misses the goal."
+ },
+ "facts": [
+  [
+   "Team",
+   "Ubisoft Montreal",
+   "Simon Clavet, an animation programmer there, presented the system at GDC 2016, before the game was out.",
+   "slides"
+  ],
+  [
+   "Capture",
+   "5 or 10 minutes",
+   "For walking and running, that much recording of a person moving around goes straight into the engine.",
+   "vault"
+  ],
+  [
+   "Search",
+   "Every frame",
+   "The slides describe it as looking at all the capture data every frame and jumping to the best place.",
+   "slides"
+  ],
+  [
+   "Crowd",
+   "Over 100 characters",
+   "Distant characters are not updated every frame, which keeps that many affordable, according to notes on the talk.",
+   "gameanim"
+  ],
+  [
+   "Game logic",
+   "A timed state machine",
+   "Attacks and combos are still decided by a simple state machine that could run with no animation at all.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Where would this clip go?",
+   "text": [
+    "A character starts, strafes, turns 45 degrees on the spot and stops. Clavet puts that one captured take on screen and asks ==where in the animation tree== it belongs. [[slides]]",
+    "Code that plays a start, a loop and a stop works for one walk. Add speeds, slopes, stances and turns, and it becomes blend trees full of files that somebody has to cut and wire. [[slides]]"
+   ],
+   "read": "state-machine"
+  },
+  {
+   "title": "Jump anywhere, any time",
+   "text": [
+    "The answer drops the structure. The data stays in ==long takes==, and the game may jump to any frame in them. Every candidate gets a cost, and the cheapest wins. [[slides]]",
+    "If the winner lies in the same take, within 0.2 seconds of where playback already is, nothing changes. Otherwise the game blends across. That can happen several times a second. [[slides]]"
+   ],
+   "number": [
+    "0.2 s",
+    "closer than this, do not jump"
+   ],
+   "lesson": "motion-matching"
+  },
+  {
+   "title": "Compare only what shows",
+   "text": [
+    "The cost has two halves. One asks whether the candidate looks like the body now: a few bones, the local velocity, the feet, the weapon. The other asks where that piece of motion ==will take the character==. [[gameanim]]",
+    "A weight on that second half sets the feel, from faithful to the capture to quick to obey. Kristjan Zadziuk of Ubisoft Toronto, whose team had its own prototype, describes sliders from zero to one for such weights. [[slides]] [[zadziuk]]"
+   ],
+   "watch": [
+    "zadziuk",
+    "17:33"
+   ]
+  },
+  {
+   "title": "Record with a dance card",
+   "text": [
+    "The system can only find what somebody performed. Clavet's shooting list asks for walks and runs, small steps, starts and stops, circles, plants and turns at several angles, and strafes. [[gameanim]]",
+    "In Toronto a single take could run past four minutes and wear the actor out, so the card was ==split into smaller files==. [[zadziuk]]",
+    "For Honor's animators then mark the takes with events such as stance changes. [[gameanim]]"
+   ],
+   "watch": [
+    "zadziuk",
+    "10:20"
+   ]
+  },
+  {
+   "title": "The code leads, the body follows",
+   "text": [
+    "For Honor moves an invisible point with a spring on the wanted velocity, and picks animation that follows it. The body travels by that animation, but may stray only ==15 cm from the point==. [[slides]]",
+    "Running the same code forward predicts the future path, including stops at walls and ledges, so the search can prepare for them. [[slides]]",
+    "Stopping still takes about a meter. Players accept the delay because it is the same every time. [[gameanim]]"
+   ],
+   "number": [
+    "15 cm",
+    "of leash around the simulated point"
+   ],
+   "read": "root-motion"
+  },
+  {
+   "title": "Clean up what the search missed",
+   "text": [
+    "The chosen take rarely fits exactly. The game turns the body a little over time, locks a planted toe so it cannot skate, and on slopes pulls the hips down to the lower foot. It ==never hyper-extends the knee==. [[slides]] [[gameanim]]",
+    "To change speed, Clavet advises against playing a clip more than 10% faster or 20% slower. Past that, slide the character and let IK, which solves the leg from the foot up, hide it. [[gameanim]] [[slides]]"
+   ],
+   "lesson": "procedural-animation"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Motion Fields, an earlier research method that could move to any frame, had equations that Clavet calls scary. The team kept its main idea and replaced the rest with brute force.",
+   "source": "slides"
+  },
+  {
+   "text": "Bending arms to line up two swords on a slope was not general enough. Pitching the spine moves the whole upper body and keeps the fighters in step.",
+   "source": "slides"
+  },
+  {
+   "text": "In Toronto, feeding the system every bit of data muddied the choice. It did better with the right data than with all of it.",
+   "source": "zadziuk"
+  },
+  {
+   "text": "Also in Toronto, mirroring the motion to get more out of the data did not work, and Zadziuk could not say why.",
+   "source": "zadziuk"
+  }
+ ],
+ "copy": [
+  "Start with a brute force loop over every pose, and speed it up only when the profiler says so.",
+  "Keep gameplay in charge of position and let animation chase it within a fixed distance.",
+  "Plan the shoot from a list of starts, stops, turns and strafes before anybody puts on a suit.",
+  "Tune one weight between realism and response while somebody holds the stick."
+ ],
+ "avoid": [
+  "You have a handful of clips and no capture budget. A small state machine is easier to build and to debug.",
+  "The character must answer within a frame or two, as in a tight platformer. Captured weight gets in the way.",
+  "Memory is very limited. The database grows with every style and weapon you add."
+ ],
+ "quotes": [
+  {
+   "text": "A ridiculously brute-force approach to animation selection",
+   "by": "Simon Clavet",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Motion Matching and The Road to Next-Gen Animation",
+   "by": "Simon Clavet",
+   "year": 2016,
+   "url": "https://archive.org/stream/GDC2016Clavet/GDC2016-Clavet_djvu.txt",
+   "why": "The slide text, with the pseudocode of the search and the touch-ups.",
+   "first": true
+  },
+  {
+   "id": "vault",
+   "kind": "talk",
+   "title": "Motion Matching and The Road to Next-Gen Animation (GDC Vault)",
+   "by": "Simon Clavet",
+   "year": 2016,
+   "url": "https://www.gdcvault.com/play/1022985/Motion-Matching-and-The-Road",
+   "why": "The speaker's own summary of the method."
+  },
+  {
+   "id": "gameanim",
+   "kind": "article",
+   "title": "Motion Matching: Ubisoft's For Honor",
+   "by": "Game Anim",
+   "year": 2016,
+   "url": "http://www.gameanim.com/2016/05/03/motion-matching-ubisofts-honor/",
+   "why": "Detailed notes on Clavet's talk, with numbers that are not on the slides."
+  },
+  {
+   "id": "zadziuk",
+   "kind": "talk",
+   "title": "Motion Matching, The Future of Games Animation... Today",
+   "by": "Kristjan Zadziuk",
+   "year": 2016,
+   "url": "https://www.youtube.com/watch?v=KSTn3ePDt50",
+   "why": "An animation director at Ubisoft Toronto on shooting the data and what went wrong."
+  }
+ ]
+}

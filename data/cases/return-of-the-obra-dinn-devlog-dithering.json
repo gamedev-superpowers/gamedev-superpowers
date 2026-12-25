@@ -1,0 +1,155 @@
+{
+ "title": "How Obra Dinn stopped its 1-bit picture from swimming",
+ "steam": 653530,
+ "tldr": {
+  "problem": "Obra Dinn shades with black and white dots, and the ==dots crawled== over everything that moved, which was uncomfortable at full screen.",
+  "trick": "Lucas Pope wrapped the dot pattern ==on a sphere around the camera==, so it stays on the scene while you turn.",
+  "price": "It took ==about 100 hours==, the dots grow toward the screen edges, and the pattern still slides when you walk.",
+  "steal": "Shift a screen dither ==with the camera's rotation==, one whole screen for each field of view you turn."
+ },
+ "facts": [
+  [
+   "Team",
+   "a solo developer",
+   "Lucas Pope made the game alone.",
+   "qa"
+  ],
+  [
+   "Engine",
+   "Unity",
+   "It was the first game Pope made with it, after years of writing custom C++ engines.",
+   "qa"
+  ],
+  [
+   "Screen",
+   "800 × 450, one bit",
+   "The scene is rendered at this size, up from 640 × 360 before the fix.",
+   "devlog"
+  ],
+  [
+   "Time",
+   "4.5 years",
+   "The title screen, the first thing built in Unity, stayed unchanged for that long.",
+   "qa"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "An outline around everything",
+   "text": [
+    "Pope wanted the look of the black and white Macintosh games of childhood. Some modern 1-bit games take a 3D render and dither it, which looks cool and leaves you unable to make out anything. [[qa]]",
+    "The answer was an outline on every shape, ==always in the opposite tone==: black against white, white against black. That removes all mystery about where you are. A horror game would want to hide things, and this one did not need to. [[qa]]"
+   ],
+   "lesson": "outline-rendering"
+  },
+  {
+   "title": "Gray first, black and white last",
+   "text": [
+    "The game renders in ordinary 8-bit grayscale and ==converts at the very end==. Each pixel is compared with the matching dot of a tiled pattern. Brighter than the dot, it turns white. Otherwise it turns black. Your eye blends the dots back into shades. [[devlog]]",
+    "There are two patterns. An 8×8 Bayer grid gives smoother ranges, and a 128×128 field of blue noise, random-looking dots without clumps, gives a less ordered surface. [[devlog]]",
+    "Both can be compared pixel by pixel in a shader, which is what a moving 3D scene needs. [[surma]]"
+   ],
+   "number": [
+    "128×128",
+    "the blue noise tile"
+   ],
+   "lesson": "ordered-dithering"
+  },
+  {
+   "title": "A picture that gave people headaches",
+   "text": [
+    "A still frame looked fine. In motion, the pattern stayed ==glued to the screen== while the objects slid beneath it, so solid shapes turned into a wriggling mess. Making a four hour game comfortable to look at became the real problem. [[qa]]",
+    "Pope put it off for years. A first cure replaced the soft shading with a woodcut style of lines. Pope thought it looked okay, and the readers of the development log hated it. [[qa]]"
+   ],
+   "watch": [
+    "qa",
+    "7:37"
+   ]
+  },
+  {
+   "title": "Gluing dots to the objects",
+   "text": [
+    "Pope first tried to dither each object's texture instead of the finished picture. The dots stayed put, but patterns on different objects came out at different sizes, and resampling them to the screen shimmered in its own way. [[devlog]]",
+    "Next Pope moved the pattern along with each pixel's motion, frame to frame. It half worked. A dither pattern only reads as a neighborhood of dots, and moving them one by one ==tore it apart==. [[devlog]]"
+   ],
+   "lesson": "uv-mapping"
+  },
+  {
+   "title": "One line of camera math",
+   "text": [
+    "The cheap idea fell out of those equations: slide the screen pattern by exactly one screen when the camera turns by ==one field of view==. The code is screen size times rotation divided by field of view. [[devlog]]",
+    "It matches the scene only at the center of the view, and floors stay a mess. It was still close enough for the eye to follow dots and shapes together, and it keeps the output pure 1-bit. [[devlog]]"
+   ],
+   "lesson": "camera-projection"
+  },
+  {
+   "title": "A sphere, thresholded at double size",
+   "text": [
+    "For a perfect fit, Pope mapped the pattern onto a sphere that moves with the camera but never turns with it. The dots on it are almost the size of screen pixels, which makes moiré, a false striped pattern. So the game dithers at ==twice the resolution== and shrinks the result. [[devlog]]",
+    "Shrinking adds grays. One more cut at 50 percent would bring back pure black and white, and still look better than no doubling. The plan was two display modes: the cheap offset in a bordered window, and the softer sphere for full screen. [[devlog]]"
+   ],
+   "number": [
+    "2×",
+    "resolution for the dither pass"
+   ],
+   "lesson": "anti-aliasing"
+  }
+ ],
+ "tried": [
+  {
+   "text": "The pattern mapped onto a cube around the camera. It held well when looking straight into a face and poorly toward a corner.",
+   "source": "devlog"
+  },
+  {
+   "text": "Trailers were hard too. One-bit dots compress badly in video, the regular Bayer grid worst of all, and noise only made it less bad.",
+   "source": "qa"
+  }
+ ],
+ "copy": [
+  "With only two tones, outline shapes in the opposite tone before you shade anything.",
+  "Try the camera rotation offset first. It is one line and keeps your output 1-bit.",
+  "Judge a dither in motion, at full screen, for as long as a player would sit with it."
+ ],
+ "avoid": [
+  "Your image holds still. A plain screen pattern is fine there.",
+  "Your camera mostly moves instead of turning. Neither fix holds the pattern when the camera travels.",
+  "You can raise the resolution. Small enough pixels blend into tones by themselves, but Pope wanted them big."
+ ],
+ "quotes": [
+  {
+   "text": "It feels a little weird to put 100 hours into something that won't be noticed by its absence.",
+   "by": "Lucas Pope",
+   "source": "devlog"
+  }
+ ],
+ "sources": [
+  {
+   "id": "devlog",
+   "kind": "article",
+   "title": "Return of the Obra Dinn devlog: dithering",
+   "by": "Lucas Pope",
+   "year": 2017,
+   "url": "https://forums.tigsource.com/index.php?topic=40832.msg1363742#msg1363742",
+   "why": "Every attempt in order, with the failures and the camera formula.",
+   "first": true
+  },
+  {
+   "id": "qa",
+   "kind": "video",
+   "title": "GDC Live Q&A: Lucas Pope and Return of the Obra Dinn",
+   "by": "Lucas Pope with GDC",
+   "year": 2018,
+   "url": "https://www.youtube.com/watch?v=eTUMnE6gzoE",
+   "why": "Why outlines, why low resolution, and how comfort drove the dither work."
+  },
+  {
+   "id": "surma",
+   "kind": "article",
+   "title": "Ditherpunk: The article I wish I had about monochrome image dithering",
+   "by": "Surma",
+   "year": 2021,
+   "url": "https://surma.dev/things/ditherpunk/",
+   "why": "Builds Bayer and blue noise dithering step by step, starting from this game."
+  }
+ ]
+}

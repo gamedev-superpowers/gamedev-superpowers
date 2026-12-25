@@ -1,0 +1,141 @@
+{
+ "title": "How Diablo III's dying monsters keep their spin",
+ "tldr": {
+  "problem": "A ragdoll spawned from a pose alone ==drops the motion== of the death animation, and may start with a foot stuck under the ground.",
+  "trick": "Read two animation frames to give every body its ==speed and spin== at the moment physics takes over.",
+  "price": "The physics engine does not do this for you, and ==hard creatures need tuning== until they stop jittering and fall asleep.",
+  "steal": "Hand your ragdoll ==velocities, not just a pose==, then check that no limb spawned inside a wall."
+ },
+ "facts": [
+  [
+   "Physics",
+   "Havok, then Domino",
+   "The ragdoll system was first written on Havok, and the team later switched to an in-house engine.",
+   "slides"
+  ],
+  [
+   "Authoring",
+   "Maya and Axe",
+   "A technical artist built shapes and joints in Maya, and artists tested them in the game's own editor.",
+   "slides"
+  ],
+  [
+   "Collision shapes",
+   "Spheres, capsules, hulls",
+   "There is no special case for boxes, and the cheaper round shapes are used where they fit.",
+   "slides"
+  ],
+  [
+   "Scope",
+   "Monsters and moving props",
+   "Catto wanted ragdolls on every creature. Physics props are built as ragdolls too, even a wagon that breaks apart.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Hand over the speed with the pose",
+   "text": [
+    "A zombie spins as it dies. Physics takes over, and if the new bodies start at rest, the spin is simply gone. Erin Catto, who wrote the system, creates each body where its bone is and then ==sets its starting velocity== from the animation. [[slides]]",
+    "Two frames are enough. The difference in position gives linear velocity, and the difference between two rotations gives spin. Catto warns to check that both quaternions, the numbers that store a rotation, have the same sign. Animators can also shape that first velocity through the death animation. [[slides]]"
+   ],
+   "number": [
+    "2 frames",
+    "of animation to recover velocity"
+   ],
+   "lesson": "ragdolls"
+  },
+  {
+   "title": "Push the corpse out of the floor",
+   "text": [
+    "The animation does not care about terrain, so a dying monster can hand physics a foot that is already underground. A triangle mesh floor has no inside, so the foot cannot climb back out, and the corpse twitches. [[slides]]",
+    "Diablo III assumes the pelvis is in a legal place, fires rays outward along the bones, and ==shifts the whole ragdoll== until the hits are gone or a retry limit is reached. Catto also suggests dropping collision on hands and feet, which add little to the picture. [[slides]]"
+   ]
+  },
+  {
+   "title": "Build it like a bridge",
+   "text": [
+    "A monster with two heavy halves joined by a thin link will shake. Catto's rule is to never hold ==heavy bodies with light ones==, because the solver, the part that enforces joints, cannot push large forces through small pieces. [[slides]]",
+    "Gaps between shapes get closed, even if that means overlapping upper and lower arm. Long thin bodies spin too much, so the skinny staff of a monster called the fallen was made fat. [[slides]]"
+   ],
+   "read": "constraint-solvers"
+  },
+  {
+   "title": "Hit the near side, not the middle",
+   "text": [
+    "Explosions look for the point of each shape closest to the blast and push there. An off-center push also turns the body, so ==corpses spin away== instead of sliding. A door facing the blast catches more of it than a door seen edge on. [[slides]]",
+    "Some blasts are aimed. On the frame where the Barbarian's swing does damage, a straight-line explosion fires along the blade. [[slides]]"
+   ],
+   "lesson": "rigid-bodies"
+  },
+  {
+   "title": "Keep flying corpses inside the world",
+   "text": [
+    "Attacks in Diablo III can throw bodies and debris very fast, fast enough to pass through a wall between two physics steps. Domino works out the moment of impact and steps the motion up to it. [[ccd]]",
+    "That costs time, so the check runs only for ==moving objects against static ones==. Two flying corpses are not tested against each other this way. [[ccd]]"
+   ],
+   "lesson": "tunneling"
+  },
+  {
+   "title": "A ponytail on a living wizard",
+   "text": [
+    "The same system swings the wizard's ponytail. Solid bodies that follow the animation keep the loose ones from passing through her. But characters turn 180 degrees in an instant, and joints tear. [[slides]]",
+    "Capping the speed stops the tearing but leaves the tail behind. So the anchor ==jumps part of the way== to the next pose and travels the rest, and the whole tail is moved along with that jump. [[slides]]"
+   ],
+   "read": "secondary-motion"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Making the pit flyer's wing shapes lighter was not the fix for its restless ragdoll. Riggers find mass hard to tune, so shapes use one density per material, and fatter shapes help more.",
+   "source": "slides"
+  },
+  {
+   "text": "Thigh capsules that overlapped each other fought the joints. In Domino the ragdoll jittered and skated across the ground.",
+   "source": "slides"
+  },
+  {
+   "text": "Catto found no single cure for limbs stuck in terrain, only several tricks that each catch some cases.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Spawn every ragdoll body with linear and angular velocity taken from the last two animation frames.",
+  "Before the first physics step, move the whole ragdoll until its limbs are out of the walls.",
+  "Draw the collision shapes on screen and drag the ragdoll with the mouse to find bad joint limits.",
+  "Turn on continuous collision only where something fast can leave the world."
+ ],
+ "avoid": [
+  "A character who takes a small hit and keeps walking. A short hit animation costs less and cannot collapse.",
+  "A body that decides who is hit or blocked in multiplayer. A locally simulated ragdoll can land differently on each screen.",
+  "A creature whose shape is all thin parts and tiny links. It may need more tuning than a hand-animated death."
+ ],
+ "quotes": [
+  {
+   "text": "Dead guys should not be sitting on their knees!",
+   "by": "Erin Catto",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Diablo 3 Ragdolls",
+   "by": "Erin Catto",
+   "year": 2012,
+   "url": "https://media.gdcvault.com/gdc2012/slides/Programming%20Track/Catto_Erin_Diablo%203%20Ragdolls.pdf",
+   "why": "The whole system with speaker notes, from the art pipeline to the ponytail.",
+   "first": true
+  },
+  {
+   "id": "ccd",
+   "kind": "slides",
+   "title": "Continuous Collision",
+   "by": "Erin Catto",
+   "year": 2013,
+   "url": "https://box2d.org/files/ErinCatto_ContinuousCollision_GDC2013.pdf",
+   "why": "Opens with why Diablo III needs continuous collision and where it is switched on."
+  }
+ ]
+}

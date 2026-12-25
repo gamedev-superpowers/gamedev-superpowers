@@ -89,7 +89,7 @@ def main():
     cp = ROOT / "data/cases.json"
     for k in (json.loads(cp.read_text(encoding="utf-8")) if cp.exists() else []):
         jobs.setdefault(k.get("doi") or k["url"], k)
-    for path in sorted((ROOT / "data/launches").glob("*.json")):
+    for path in [*sorted((ROOT / "data/launches").glob("*.json")), *sorted((ROOT / "data/cases").glob("*.json"))]:
         for r in json.loads(path.read_text(encoding="utf-8"))["sources"]:
             jobs.setdefault(r["url"], r)
     for console in json.loads((ROOT / "data/consoles.json").read_text(encoding="utf-8")):
@@ -104,6 +104,7 @@ def main():
             jobs.setdefault(url, {"title": title})
     store = ROOT / "data/verification.json"
     out = json.loads(store.read_text(encoding="utf-8")) if "--new" in sys.argv else {}
+    out = {k: v for k, v in out.items() if k in jobs}  # forget the sources nothing cites any more
     jobs = {k: r for k, r in jobs.items() if k not in out}
     with cf.ThreadPoolExecutor(12) as ex:
         futs = {ex.submit(check_doi if (r.get("doi") == k) else check_url, r if r.get("doi") == k else k): k for k, r in jobs.items()}
@@ -114,7 +115,7 @@ def main():
         for k, v in json.loads(man.read_text(encoding="utf-8")).items():
             if k in out and not out[k]["ok"]:
                 out[k] = v
-    store.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    store.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     bad = {k: v for k, v in out.items() if not v["ok"]}
     print(f"{len(out)} checked, {len(out)-len(bad)} ok, {len(bad)} not ok")
     for k, v in sorted(bad.items()):

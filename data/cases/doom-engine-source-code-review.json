@@ -1,0 +1,157 @@
+{
+ "title": "How DOOM paints the nearest wall first",
+ "steam": 2280,
+ "tldr": {
+  "problem": "Behind each wall of a map stand more walls, and drawing them all spends time on ==pixels nobody will see==.",
+  "trick": "Draw walls ==from near to far==, note which screen columns are already full, and ==never paint a wall there again==.",
+  "price": "The map is ==sorted before the game runs==, and floors need a second system with a ==hard limit==.",
+  "steal": "Work ==front to back== and remember ==what is already covered==, so hidden work is never started."
+ },
+ "facts": [
+  [
+   "Frame order",
+   "walls, flats, then things",
+   "One function calls the three stages in that order for every picture.",
+   "review"
+  ],
+  [
+   "Floor limit",
+   "128 visplanes",
+   "A scene that needed more stopped the game and dropped the player back to DOS.",
+   "review"
+  ],
+  [
+   "Arithmetic",
+   "16.16 fixed point",
+   "Whole numbers stand in for fractions, because few PCs of 1993 had a floating point unit.",
+   "review"
+  ],
+  [
+   "Map data",
+   "walls drawn in 2D",
+   "Designers drew closed areas seen from above and gave each one a floor and ceiling height.",
+   "review"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Cut the map ahead of time",
+   "text": [
+    "A finished map is sliced again and again along its own walls into a ==binary space partition==, a tree of splits ending in small convex pieces. This happens before anyone plays. [[review]]",
+    "At run time the game asks at each split which side the viewer is on, and walks that side first. Walls come out ==nearest first== from anywhere in the map, at the price of one small sum per split. [[bsp]] [[review]]"
+   ],
+   "lesson": "bsp-trees"
+  },
+  {
+   "title": "Keep a list of full columns",
+   "text": [
+    "Each wall becomes a run of upright pixel columns. The renderer keeps a short list of the ==column ranges already sealed== by solid walls. [[bsp]] [[review]]",
+    "A new wall is compared with that list, and only the gaps still open are drawn. Because nearer walls arrived first, a sealed column can never need repainting by a wall behind. [[bsp]]"
+   ],
+   "lesson": "doom-renderer"
+  },
+  {
+   "title": "Skip what hides behind them",
+   "text": [
+    "Every branch of the tree carries a ==bounding box== around what is inside. Before entering the far branch, the game projects that box onto the screen. [[bsp]]",
+    "If the box is out of view, or every column it could touch is already sealed, the whole branch is skipped. None of its walls is even looked at. [[bsp]]"
+   ],
+   "lesson": "occlusion-culling"
+  },
+  {
+   "title": "Collect floors, paint them later",
+   "text": [
+    "Drawing a wall column also marks where floor shows below it and ceiling above. These areas are gathered into ==visplanes==, at least one for each mix of height, texture and light. [[review]] [[plane]]",
+    "After all the walls, each visplane is turned from columns into horizontal lines and painted. The game searched the list one entry at a time and allowed 128 of them. [[review]] [[plane]]"
+   ],
+   "number": [
+    "128",
+    "floor and ceiling areas per picture, at most"
+   ]
+  },
+  {
+   "title": "Store walls lying on their side",
+   "text": [
+    "Walls are painted column by column, so their textures were kept in memory ==turned 90 degrees==. The pixels the processor needs next then sit side by side. [[review]]",
+    "Sanglard explains that reading one texel also pulled its neighbors into the processor cache, so the following reads waited far less. [[review]]"
+   ],
+   "lesson": "data-oriented-design"
+  },
+  {
+   "title": "Monsters go on last",
+   "text": [
+    "Monsters, objects and see-through walls are drawn after everything solid, and this time ==from far to near==, so closer ones cover farther ones. [[review]]",
+    "That brings back some repainting. In the worst scenes of Sanglard's videos, some pixels are written three times. [[review]]"
+   ],
+   "lesson": "overdraw"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Releasing the source, Carmack listed clipping in polar coordinates among the things that now looked silly.",
+   "source": "readme"
+  },
+  {
+   "text": "Carmack also wrote that walls, floors and sprites could have been collected in one walk of the tree, with floors and ceilings treated as polygons instead of gaps between walls.",
+   "source": "readme"
+  }
+ ],
+ "copy": [
+  "Sort static geometry once, offline, so the game never sorts it again.",
+  "For anything opaque, draw near objects first and test each later one against what is covered.",
+  "Put a bounding box on every group, so one test can throw away everything inside.",
+  "Lay out data in the order your loop reads it."
+ ],
+ "avoid": [
+  "Your world moves or breaks apart. A tree built in advance no longer matches it.",
+  "The graphics card already rejects hidden pixels for you. Measure before adding your own bookkeeping.",
+  "A fixed limit looks generous today. Players and modders will build the scene that passes it."
+ ],
+ "quotes": [
+  {
+   "text": "The basic rendering concept -- horizontal and vertical lines of constant Z with fixed light shading per band was dead-on",
+   "by": "John Carmack",
+   "source": "readme"
+  }
+ ],
+ "sources": [
+  {
+   "id": "review",
+   "kind": "article",
+   "title": "Doom Engine source code review",
+   "by": "Fabien Sanglard",
+   "year": 2010,
+   "venue": "fabiensanglard.net",
+   "url": "https://fabiensanglard.net/doomIphone/doomClassicRenderer.php",
+   "why": "The whole frame explained with drawings, videos and a profile.",
+   "first": true
+  },
+  {
+   "id": "bsp",
+   "kind": "code",
+   "title": "DOOM source: r_bsp.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/r_bsp.c",
+   "why": "The tree walk, the list of sealed columns and the box test."
+  },
+  {
+   "id": "plane",
+   "kind": "code",
+   "title": "DOOM source: r_plane.c",
+   "by": "id Software",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/r_plane.c",
+   "why": "How floor and ceiling areas are gathered, and where the limit sits."
+  },
+  {
+   "id": "readme",
+   "kind": "docs",
+   "title": "DOOM source release notes (README.TXT)",
+   "by": "John Carmack",
+   "year": 1997,
+   "url": "https://raw.githubusercontent.com/id-Software/DOOM/master/README.TXT",
+   "why": "What the programmer would keep and what they would change."
+  }
+ ]
+}

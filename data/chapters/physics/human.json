@@ -167,6 +167,51 @@
   }
  },
  {
+  "slug": "gravity-fields",
+  "num": "719",
+  "name": "Gravity fields",
+  "title": "Planet gravity: how to walk around small worlds",
+  "level": "core",
+  "tagline": "Let every place decide which way is down",
+  "text": "You run to the edge of a floating rock, expecting to fall, and instead you curve around to the underside and keep running. Super Mario Galaxy is built on that moment. Behind it is one change with a long list of consequences: down is no longer a constant.\n\nWrite one function that takes a position and returns the ==gravity== there. On a small planet it points at the center, on a floating slab straight down through the slab. The character asks it every step and uses the opposite as ==up==: which way to jump, what counts as floor, how to stand. Every line that assumed y is up has to change.\n\nWhere two fields meet you have to choose. Adding them is smooth, but halfway between two equal planets they cancel and a jumper can hang there. Letting one win by ==priority== avoids that, and flips you at once unless the body turns gradually. Manifold Garden goes its own way. Each colored box falls toward its own surface, and only boxes matching the floor you stand on can move.\n\nThe hard part is the ==camera==. Nintendo's team said that in the first Galaxy a Mario on the bottom of a planet was shown upside down, which reversed left and right and probably confused some players. For the sequel they mostly kept Mario's head toward the top of the screen, and set several hundred camera types by hand.\n\nThe price is that jumps, cameras and planet sizes now have to be tuned together. Run too fast on a small planet and you leave the ground: at 8 meters per second, a planet with a 2 meter radius needs a pull of 32 m/s², over three times Earth's, to hold you.",
+  "sections": [
+   [
+    "When to use it",
+    "Use fields for small planets, walls you can walk on, rotating stations and puzzle rooms where down changes. If only one whole level is upside down or sideways, change the global gravity or turn the level instead."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction gravityAt(p, previous):\n    best = none\n    for f in fields where f.contains(p):\n        if best == none or f.priority > best.priority: best = f\n    if best == none: return previous\n    if best.isPlanet: return normalize(best.center - p) * best.strength\n    return best.down * best.strength\n\n// every fixed step\ng = gravityAt(body.pos, body.g)\nbody.g = g\nup = -normalize(g)                   // the floor test and the jump use this at once\n// body and camera follow lean; if up is exactly opposite, turn around body.forward\nbody.lean = turnToward(body.lean, up, 360 * dt)   // degrees\nright = normalize(onPlane(camera.right, body.lean))\nforward = normalize(onPlane(camera.forward, body.lean))\nbody.vel += g * dt\n```"
+   ],
+   [
+    "Common mistakes",
+    "Leaving a fixed up direction somewhere in the ground check, the jump or the camera. Real inverse-square falloff on a tiny planet, so one jump goes into orbit. A running speed the planet cannot hold: speed squared divided by radius has to stay below the gravity. Giving the winning field a range that reaches its neighbor's ground. Snapping the camera to the new up in a single frame. Adding two fields where a route passes between them and leaving a dead spot. Remapping the stick in the middle of a flip, so the character turns back on itself."
+   ]
+  ],
+  "related": [
+   [
+    "integrators",
+    "Numerical integration"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ],
+   [
+    "slopes-and-stairs",
+    "Slopes and stairs"
+   ],
+   [
+    "moving-platforms",
+    "Moving platforms"
+   ],
+   [
+    "camera-system",
+    "Camera selection and blending"
+   ]
+  ]
+ },
+ {
   "slug": "physics-joints",
   "num": "302",
   "name": "Joints and limits",
@@ -785,6 +830,51 @@
    "position-based-dynamics",
    "gpu-particles",
    "flow-maps"
+  ]
+ },
+ {
+  "slug": "falling-sand",
+  "num": "764",
+  "name": "Falling sand",
+  "title": "Falling sand simulation: rules, update order, chunks",
+  "level": "core",
+  "tagline": "One rule per material, run on every pixel in the right order",
+  "text": "In Noita you walk under a wooden plank with lava on it. The plank catches fire, the lava drops on your head, and nobody scripted any of it. The world is a grid in which every pixel is a material that follows a ==rule== about its neighbors.\n\nThe rules are tiny. Sand looks below: if that is empty it falls, and if not it tries down to the left or right. Water does the same and then also slides sideways. Gas works like water upside down. Petri Purho of Nolla Games showed the sand rule as first written in QuickBASIC and called it about 95 percent of Noita's tech.\n\nThe catch is ==update order==. Work from the bottom row up, or a falling column stretches apart. Read every row from the left and a grain can step into a space its neighbor just left, which only works in one direction. In our test a block of sand 11 cells wide fell over and spread 16 cells one way and 28 the other. Water ran to one side. Alternate the direction, flip a coin for which side a grain tries first, and mark each grain that has moved so it cannot move twice.\n\nTesting every pixel every frame is too slow. Noita cuts the world into 64 by 64 ==chunks==, and each keeps a ==dirty rectangle== around whatever is still moving, so a settled cave costs little. Threads take every fourth chunk, in four passes, which lets a pixel cross 32 cells into a neighbor without meeting another thread.\n\nThe harder part was the game. Solid chunks become rigid bodies, stamped into the grid and lifted out every frame. Loose physics also wrecked levels and killed players for reasons nobody could see. Wobbling bodies could hit with huge force, so at the time of the 2019 talk they hurt enemies and not the player.",
+  "sections": [
+   [
+    "When to use it",
+    "Games where the material is the toy or the level: digging, burning, flooding, melting, sandbox building, snow that piles up and can be walked on. A splash or a smoke puff that never changes play is cheaper with particles or a shader. Levels whose layout must survive are a poor fit, because a wall that can turn to dust takes your design with it."
+   ],
+   [
+    "Implementation example",
+    "```\n// y grows downward, one material per cell\nstep(frame):\n    for y from bottom to top:\n        for x in (frame is even ? left to right : right to left):\n            if moved[x,y] == frame: continue\n            s = random(-1, +1)                 // which side first\n            SAND:  try (0,+1) (s,+1) (-s,+1)\n            WATER: try (0,+1) (s,+1) (-s,+1) (s,0) (-s,0)\n            GAS:   try (0,-1) (s,-1) (-s,-1) (s,0) (-s,0)\n\ntry(dx, dy):\n    if canDisplace(cell[x,y], cell[x+dx,y+dy]):   // by density\n        swap them; moved[both] = frame\n        wake(x, y); wake(x+dx, y+dy)   // may be another chunk\n        stop\n```"
+   ],
+   [
+    "Common mistakes",
+    "Updating from the top down, so a column falls in a stretched trail. Reading every row in the same direction, so water drifts and heavy falls spread to one side. Trying the same diagonal first every time, which a neat pile on flat ground hides and a narrow ledge shows. Letting a grain that moved ahead of the scan move again in the same step. Waking only the cell that moved, so sand hangs in the air at a chunk border. Running two threads on neighboring chunks at once. Writing a special case for every pair of materials where density and flammability would do. Letting the simulation kill the player with nothing on screen to explain it."
+   ],
+   [
+    "Practice",
+    "Write sand and wall only, on a 100 by 100 array drawn as pixels. Tip a block 11 wide and 40 high onto the floor with every row read from the left, then with alternating rows, and measure how far it spreads on each side. Then drip sand onto a narrow ledge, always trying the left diagonal first, and count what falls off each end."
+   ]
+  ],
+  "related": [
+   [
+    "real-time-fluids",
+    "Real-time water and smoke"
+   ],
+   [
+    "destruction-and-fracture",
+    "Destruction and fracture"
+   ],
+   [
+    "chunk-streaming",
+    "Chunk streaming"
+   ],
+   [
+    "simulation-determinism",
+    "Deterministic simulation"
+   ]
   ]
  }
 ]

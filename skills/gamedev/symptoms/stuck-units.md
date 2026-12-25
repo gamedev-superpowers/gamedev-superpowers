@@ -10,9 +10,17 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the AI seems to know where my hidden units are: [From tabletop to code](../lessons/tabletop-roots-of-video-games.md)
 
+## HUDs and menus
+
+- players walk into walls following the marker: [Objective markers](../lessons/objective-markers.md)
+
 ## Design problems
 
 - one build or unit is used in every match: [Players optimize the fun out](../lessons/optimizing-the-fun-out.md)
+
+## Genres
+
+- I never find the unit I need: [Autobattlers](../lessons/autobattlers.md)
 
 ## Story & dialogue
 
@@ -22,10 +30,15 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players attack the friendly NPC: [Shape language](../lessons/shape-language.md)
 
+## Math you can see
+
+- mirrored level makes NPCs steer the wrong way: [Cross product](../lessons/cross-product.md)
+
 ## Gameplay systems
 
 - killing an NPC breaks the main quest: [Quests and objectives](../lessons/quests-and-objectives.md)
 - a unit slips between two walls that touch at the corner; two units end up on the same tile when ordered quickly: [Square and hex grids](../lessons/grid-and-hex-movement.md)
+- units can see through walls; the fog never closes again after a unit dies; units on low ground can see up onto the cliff: [Fog of war](../lessons/fog-of-war-and-line-of-sight.md)
 - a unit gets two turns in a row and nobody knows why; the game softlocks when a unit dies during its own turn: [Turn order](../lessons/turn-order.md)
 - units jostle forever at the destination; some units never arrive and stand at a bridge or doorway; dead units stay in control groups: [Unit selection and orders](../lessons/unit-selection-and-orders.md)
 

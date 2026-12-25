@@ -6,7 +6,36 @@
    "Sample the same straight blend twice as often",
    "Lengthen playback without changing the pose curve"
   ],
-  "why": "Changing timing or sample count does not change the geometric route. A new pose can bend it."
+  "why": "Changing timing or sample count does not change the geometric route. A new pose can bend it.",
+  "practice": [
+   {
+    "question": "Your robot blends from a salute to a point, and both poses look fine. Halfway through, the shoulder swings into a pose nobody drew. Your code blends the three Euler angles one by one. What do you change?",
+    "answers": [
+     "Blend each joint's rotation as a whole, using quaternions",
+     "Ease all three angles in and out with one smooth curve",
+     "Spread the blend over more time so the swing is less visible"
+    ],
+    "why": "Three angles changed separately do not follow a sensible rotation from one pose to the other. Easing and a longer blend change the timing along the same strange path."
+   },
+   {
+    "question": "You want an even mix of a walk and a limping walk, but the legs cross and shuffle. Each clip looks right alone, but they start on different feet. What is the fix?",
+    "answers": [
+     "Line the two clips up by footfall before mixing them",
+     "Ease the weight up to the even mix over a longer time",
+     "Add keys in both clips at the moment the legs cross"
+    ],
+    "why": "Mixing samples both clips at the same moment, so a left step can be averaged with a right one. Matching the footfalls gives the mix two poses that mean the same thing. A slower fade still ends in the same bad mix."
+   },
+   {
+    "question": "A footstep sound keyed at 0.30 s plays on some loops and is skipped on others. Your code plays it when the clip time equals 0.30. What do you change?",
+    "answers": [
+     "Play it when the key time falls between last frame and this one",
+     "Play it when the clip time is within one millisecond of the key",
+     "Move the key to a time that is a whole number of 60 fps frames"
+    ],
+    "why": "Frames rarely land exactly on a time, so check the interval that just passed. A narrow tolerance is still jumped over, and frame rates other than 60 miss the moved key."
+   }
+  ]
  },
  "skeletal-skinning": {
   "question": "A mesh deforms even when every joint is at its bind pose. What should be identity in mesh space?",
@@ -215,7 +244,36 @@
    "Zero residual after relaxing the base without reporting it",
    "A smaller tolerance followed by unbounded extra passes"
   ],
-  "why": "The sum of link lengths bounds tip distance. More iterations cannot extend rigid links."
+  "why": "The sum of link lengths bounds tip distance. More iterations cannot extend rigid links.",
+  "practice": [
+   {
+    "question": "Your tentacle is perfectly straight and its target moves closer, directly along the line of the chain. The tentacle never bends to reach it. What do you add?",
+    "answers": [
+     "A small sideways nudge to the middle joints before solving",
+     "A much higher pass limit for targets that lie on that line",
+     "A looser tolerance so that the solver accepts a near miss"
+    ],
+    "why": "Every pass moves points along their own links, so a straight chain aimed along itself stays straight. More passes repeat the same line, and tolerance does not create a bend."
+   },
+   {
+    "question": "A character's arm has two links and must reach door handles, and the animator insists the elbow bends outward. What do you use?",
+    "answers": [
+     "A closed-form two-bone solve that lets you pick the bend side",
+     "FABRIK with a high pass limit so that the result is exact",
+     "CCD from the wrist up, run until the elbow stops moving"
+    ],
+    "why": "Two links can be solved exactly in one step, with the bend direction as an input. Iterative solvers cost more and leave the elbow's side to wherever they started."
+   },
+   {
+    "question": "A crane arm follows a target that drifts in and out of reach, and it keeps snapping straight. Its links must keep their length. What softens this?",
+    "answers": [
+     "Ease the target back so it stays just inside full reach",
+     "Run more passes while the target is near the end of reach",
+     "Switch the solver off whenever the target is out of reach"
+    ],
+    "why": "A chain goes rigid and straight as the target reaches its total length, so hold the goal at about 98%. Extra passes cannot add length, and switching off pops to another pose."
+   }
+  ]
  },
  "dual-quaternion-skinning": {
   "question": "You flip the signs of one joint's quaternion before blending. The sleeve still turns the right way, but it moves to the side. What did you forget?",
@@ -224,7 +282,36 @@
    "To reverse the weights of all vertices that follow this joint",
    "To invert the rest position of every vertex that the joint moves"
   ],
-  "why": "A dual quaternion has two halves, and the movement comes from multiplying them. When only one half changes its sign, the movement points the other way. The weights and the rest positions were right before the flip, and they still are."
+  "why": "A dual quaternion has two halves, and the movement comes from multiplying them. When only one half changes its sign, the movement points the other way. The weights and the rest positions were right before the flip, and they still are.",
+  "practice": [
+   {
+    "question": "You moved a character to dual quaternion skinning. Wrists now twist cleanly, but the bent elbows swell. What do you do?",
+    "answers": [
+     "Blend those vertices back toward linear skinning with a mask",
+     "Add two twist bones at the elbow to spread the bend out",
+     "Pick a different reference bone for the signs at the elbow"
+    ],
+    "why": "Dual quaternions keep volume and can bulge at bends, so choose the method per vertex or use a corrective shape. Twist bones spread a twist, not a bend, and the sign choice does not cause swelling."
+   },
+   {
+    "question": "Your mobile game's sleeves pinch when wrists turn. The rig has no twist bones, and you rely on the engine's own skinning and batching. What do you try first?",
+    "answers": [
+     "Add one or two twist bones along each forearm to the rig",
+     "Write a dual quaternion skinner to replace the engine's",
+     "Add edge loops at the wrist so the pinch has more vertices"
+    ],
+    "why": "Twist bones work with everything the engine already does. A custom skinner gives that up, and more vertices blended the same way pinch the same way."
+   },
+   {
+    "question": "Your dual quaternion forearm looks good until the hand turns past 180 degrees from the elbow, when the sleeve flips to the other side. What is the fix?",
+    "answers": [
+     "Spread the turn over helper bones along the forearm",
+     "Negate the dual half of the hand bone past that angle",
+     "Normalize the blended pair a second time for the sleeve"
+    ],
+    "why": "Past half a turn the shortest way round is the opposite one, so the blend changes sides. Helper bones keep each step small, while sign tricks and normalizing keep the same shortest path."
+   }
+  ]
  },
  "animation-compression": {
   "question": "A wrist track meets its local angle tolerance but a long tool visibly jitters. Which error should drive the bit budget?",
@@ -233,7 +320,36 @@
    "Mean quaternion component error over all skeleton joints",
    "Number of retained keys averaged across the entire clip"
   ],
-  "why": "Forward kinematics turns local rotation error into position error at distant points. A global mean can hide one bad socket."
+  "why": "Forward kinematics turns local rotation error into position error at distant points. A global mean can hide one bad socket.",
+  "practice": [
+   {
+    "question": "With 8 bits over a 180 degree range, the tip of a 1 m blade can be off by about 6 mm. You give the character a 2 m spear with the same track settings. What tip error do you expect?",
+    "answers": [
+     "About 12 mm, since the lever is twice as long",
+     "About 6 mm, since the angle error has not changed",
+     "About 3 mm, since a longer prop averages it out"
+    ],
+    "why": "The same angle error moves a point farther the farther it is from the joint. That is why the error test uses the real length of the prop."
+   },
+   {
+    "question": "A clip with a 2 degree finger curl looks steppy. Every track is quantized over the full 360 degrees with 8 bits, and animation memory is already tight. What do you change?",
+    "answers": [
+     "Store each track's own range and spend the 8 bits inside it",
+     "Raise every track in the game to 19 bits to be safe from steps",
+     "Sample the finger track at twice the frame rate it has now"
+    ],
+    "why": "Over 360 degrees, one 8-bit step is about 1.4 degrees, most of the whole curl. Fitting the levels to the track fixes that for almost no memory. Using 19 bits everywhere more than doubles the size, and more samples round to the same steps."
+   },
+   {
+    "question": "Your animation memory is over budget. The clips are sampled at 60 fps, and many tracks never move at all. What do you try before adding a custom codec?",
+    "answers": [
+     "Store still tracks once and keep 30 fps where it holds up",
+     "Lower the bit count on every track until the total fits",
+     "Round all event times to whole frames at 30 per second"
+    ],
+    "why": "Constant tracks and needless samples cost memory for nothing. Cutting bits everywhere makes long props shake, and event times are too small to matter and should stay exact."
+   }
+  ]
  },
  "inertialization": {
   "question": "The first interruption looks smooth. The second one comes in the middle of the fade, and the arm jumps. Where should the new offset start?",
@@ -242,7 +358,36 @@
    "At the pose of the raw clip, without any correction",
    "At the first frame of the old clip, with the speed it had there"
   ],
-  "why": "The player sees the corrected pose, so the next blend has to begin exactly there. Any other starting point differs from the last picture on the screen, and that difference is the jump."
+  "why": "The player sees the corrected pose, so the next blend has to begin exactly there. Any other starting point differs from the last picture on the screen, and that difference is the jump.",
+  "practice": [
+   {
+    "question": "Your reload clip adds the ammo with an event near its end. Players dodge out of it a second before that event, through inertialization, and the ammo never arrives. It should count anyway, and the dodge must start at once. What do you change?",
+    "answers": [
+     "Move the ammo logic out of the old clip into game code",
+     "Lengthen the half-life so the reload keeps playing longer",
+     "Use a 0.2 s crossfade so the reload can still fire events"
+    ],
+    "why": "After the cut only the new clip is evaluated, so the old clip's later events never fire. The half-life only fades an offset, and a 0.2 s crossfade is over long before the event is due."
+   },
+   {
+    "question": "Your transitions still pop. At each cut you compute the offset and speed from the old clip's curves and the new clip's curves. What should replace the old clip's curves?",
+    "answers": [
+     "The poses that were actually shown on the last two frames",
+     "The first two frames of the new clip, played ahead of time",
+     "The average of the old clip over the half second before"
+    ],
+    "why": "What the player saw may include IK and an unfinished correction that the old clip does not. The offset has to start from the screen, or the first frame after the cut jumps."
+   },
+   {
+    "question": "After a quick cut, a hand swings well past the new pose before coming back. The hand was moving fast, away from where the new clip wants it. What do you change?",
+    "answers": [
+     "Zero the speed that points away, or shorten the fade",
+     "Lengthen the half-life so the hand drifts back gently",
+     "Double the stored speed so that the hand settles sooner"
+    ],
+    "why": "That incoming speed carries the offset farther from the new pose before the decay wins. A longer fade lets it travel more, and more speed makes the overshoot larger."
+   }
+  ]
  },
  "motion-matching": {
   "question": "A search picks the right route but swaps support feet. Trajectory features use centimeters and feet use meters. What comes first?",
@@ -271,7 +416,36 @@
    "Rebuild each recorded pose on its own and average the errors of the single frames",
    "Check only the first steps of each clip that was kept out of the training"
   ],
-  "why": "In the game the network works from its own last answer, so a small error feeds the next one. Only a long run on its own output shows that. Tests that start from a recorded pose, or stop after a few steps, end before the errors can grow."
+  "why": "In the game the network works from its own last answer, so a small error feeds the next one. Only a long run on its own output shows that. Tests that start from a recorded pose, or stop after a few steps, end before the errors can grow.",
+  "practice": [
+   {
+    "question": "Your motion database holds 8 minutes of movement, and animators change clips every day. A programmer wants to start the learned version now. What do you say?",
+    "answers": [
+     "Stay with plain motion matching until the clips settle",
+     "Train the three networks every night on the new clips",
+     "Ship the learned decompressor now and add the rest later"
+    ],
+    "why": "Every change to the clips means training again, and a small database gains almost nothing. The searchable version also shows which recorded frame is on screen."
+   },
+   {
+    "question": "Your database is a little over its memory budget, and there is no CPU time to spare. What do you try?",
+    "answers": [
+     "Compress the stored poses and prune the matching features",
+     "Replace search and table with the three learned networks",
+     "Keep the database and run the projector every other frame"
+    ],
+    "why": "Ordinary compression saves a lot of memory at little cost. The networks spend far more time per frame than the search, and a projector added beside the database frees no memory."
+   },
+   {
+    "question": "Your learned controller follows input well and stays stable for long runs, but planted feet drift by about a centimeter. What do you add?",
+    "answers": [
+     "A foot lock with IK after the networks have produced the pose",
+     "More training steps until the average joint error reaches zero",
+     "A projector run on every frame instead of every tenth frame"
+    ],
+    "why": "A little drift remains even when the training goes well, so fix it at the end of the pipeline. A network does not reach zero error, and projecting more often does not pin a foot."
+   }
+  ]
  },
  "phase-functioned-nn": {
   "question": "Your own network gets the phase as one extra input and the character still floats. What does the phase function change?",
