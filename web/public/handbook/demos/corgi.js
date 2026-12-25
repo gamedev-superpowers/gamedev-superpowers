@@ -342,7 +342,7 @@
     hint: 'Drag the picture, or use the left and right arrow keys, to turn the camera. Hold a peacock in view and it opens its tail. Tap a rule to switch it off. The words beside each rule are counted over one whole lap, run out of sight with the same pushes of the camera every time.',
     modelNote: 'The rules follow John Nesky’s talk. The distances, speeds and delays are chosen for this palace, and the six rules are far from his whole list. A count of a jump means the camera moved closer by more than 45 cm in one frame.',
     play: { controls: 'drag to look for peacocks', tap: 'Look' },
-    init() { return { t: 0, lag: 0, s: START, rig: newRig(START), on: all(true), tour: 0, laps: 0, hot: {}, note: null, bits: [], birds: BIRDS.map(() => ({ open: 0, look: 0, seen: false })), hover: -1, push: 0, flash: 0 }; },
+    init() { const on = all(true), rig = newRig(START); stepRig(rig, START, 0, on, 1 / 60); return { t: 0, lag: 0, s: START, rig, on, tour: 0, laps: 0, hot: {}, note: null, bits: [], birds: BIRDS.map(() => ({ open: 0, look: 0, seen: false })), hover: -1, push: 0, flash: 0 }; },
     update(S, dt, P, I) {
       const m = I.mouse; S.t += dt; S.lag += dt; S.hover = m.inside ? RULES.findIndex((_, k) => inside(ROW(k), m)) : -1;
       if (m.clicked && !I.auto) { if (S.hover >= 0) { const k = RULES[S.hover].k; S.on = { ...S.on, [k]: !S.on[k] }; S.mine = true; S.note = null; } else if (m.y < VIEW) { S.drag = m.x; S.mine = true; } }
