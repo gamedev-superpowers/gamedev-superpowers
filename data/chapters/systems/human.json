@@ -662,5 +662,440 @@
     "Audio attenuation"
    ]
   ]
+ },
+ {
+  "slug": "lock-on-targeting",
+  "num": "660",
+  "name": "Lock-on targeting",
+  "title": "Lock-on targeting: pick, switch and frame a target",
+  "level": "core",
+  "tagline": "Choose the enemy the player meant, and keep the camera with them",
+  "text": "Three bandits close in. You press lock-on and the camera swings to the one at the back, past the one raising an axe in front of you. You flick the stick to switch and it jumps to a third. The fight is now against the camera.\n\n==Lock-on== holds one enemy as the current target. Your character faces it, moves and attacks are read in relation to it, and the camera keeps it in view. Nintendo's Z-targeting in Ocarina of Time is the well-known early 3D example. Yoshiaki Koizumi recalled a sword show where the attackers took turns, and saw in it that flagging one enemy could also tell the others to wait.\n\nThe hard part is ==target selection==, deciding which enemy the player meant. Santa Monica Studio's God of War team asked: the closest, the one in the middle of the screen, or the one the character faces? Screen center alone felt clunky. The answer was a mix of both sticks and other weighted factors, and nobody off screen could be chosen. When lock-on was added, a flick of the right stick picked the next enemy by its direction on screen rather than stepping through a list.\n\nThe cost is that the fight narrows to a line between you and one enemy while others attack from the side. Sucker Punch left lock-on out of Ghost of Tsushima so that players could keep changing targets as a group closed in. God of War was built to be played without it and added it late, because playtesters expected it.",
+  "sections": [
+   [
+    "When to use it",
+    "Third-person fights against one strong enemy or a few, where a camera must be steered while attacking: duels, action RPGs, large bosses. In crowd brawlers and top-down games, soft targeting that only turns attacks toward a likely enemy is often enough. In shooters, aim assist usually does this job."
+   ],
+   [
+    "Implementation example",
+    "```\n# pick on press: score every candidate that is in range, visible and on screen\nfor e in enemies_in_range:\n    if not on_screen(e) or not line_of_sight(e): continue\n    score = w_stick * dot(stick_world_dir, dir_to(e))\n          + w_view  * dot(camera_forward, dir_to(e))\n          - w_dist  * distance(e) / max_range\n# switch: among enemies in the flick's screen direction, take the nearest to the current one\n# keep: drop the lock only past break_range, or after the target is hidden for a while\n```"
+   ],
+   [
+    "Common mistakes",
+    "Picking the nearest enemy even when it is behind the camera. Switching by walking a list sorted by distance, so the same flick goes left one time and right the next. Dropping the lock the instant a pillar crosses the view. Swinging the camera across half a turn in one frame. Locking the camera's height, so the player cannot look up at a ledge or a large enemy's head."
+   ]
+  ],
+  "related": [
+   [
+    "camera-system",
+    "Choosing and blending cameras"
+   ],
+   [
+    "camera-mistakes",
+    "Camera mistakes"
+   ],
+   [
+    "melee-enemy-behaviour",
+    "Designing melee enemies"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "fitts-law",
+    "Fitts's law and target size"
+   ]
+  ]
+ },
+ {
+  "slug": "projectiles-and-ballistics",
+  "num": "661",
+  "name": "Projectiles and ballistics",
+  "title": "Hitscan or projectiles: arcs, leading and fast bullets",
+  "level": "core",
+  "tagline": "Decide what travels, then make it arrive where it should",
+  "text": "You fire at a running soldier and the shot feels perfect, so you lower the muzzle speed to make it look like a weapon with weight. Now every shot lands behind them, a few pass through a fence, and in multiplayer the other screen shows something else again.\n\nThere are two basic ways to shoot. ==Hitscan== asks one question the instant the trigger is pulled: what does this line touch? A ==projectile== is a small thing with a position and a velocity that you move every step and test along the way. Hitscan is cheap and exact. A projectile can be seen, dodged and dropped by gravity, and you pay for that every frame it is in the air. You can also mix them: decide the hit at once and let a visible tracer fly to it afterwards.\n\nA fast projectile moves several meters between two updates, so testing only where it ends up misses walls. Cast a ray or a sweep from the old position to the new one. An enemy that shoots at a moving target has to ==lead== it: guess where the target will be when the shot arrives. Chris Stark of Robot Entertainment showed how Orcs Must Die solves this with a quadratic equation, and then deliberately adds error, because an archer that never misses is no fun to play against.\n\nThe cost is in the edges. Arcs complicate aiming, pooled bullets must be wiped clean before reuse, and a network has to agree on who was hit while each player sees a slightly different past.",
+  "sections": [
+   [
+    "When to use it",
+    "Hitscan suits rifles and short-range fights where travel time would not be noticed. Simulated projectiles suit anything the player should see, dodge or aim above: arrows, rockets, grenades, long-range rounds. Hazards from enemies usually want to be slow and visible."
+   ],
+   [
+    "Implementation example",
+    "```\n// one fixed step for a bullet: sweep the path, then move\nvelocity += gravity * dt\nnext = position + velocity * dt\nif cast(position, next, radius, mask) -> hit:\n    apply(hit); release(bullet)\nelse:\n    position = next\n\n// lead a straight shot: smallest t > 0 with |p + v*t| = s*t\n// p = target - muzzle, v = target velocity, s = bullet speed\na = dot(v, v) - s*s;  b = 2*dot(p, v);  c = dot(p, p)\n// handle a == 0 (linear), a negative discriminant, two roots\n// no solution: aim at the current position\n```"
+   ],
+   [
+    "Common mistakes",
+    "Moving a fast bullet and then testing for overlap. Leading with the velocity of this one frame, so a strafing target makes the aim jitter. Aiming at the target's feet because its origin is there. Firing from the muzzle while the crosshair is on the camera, so near cover blocks shots that looked clear. Spawning a networked object for every bullet of an automatic weapon."
+   ]
+  ],
+  "family": {
+   "intro": "Four ways to get a shot to its target, from cheapest to most physical.",
+   "rows": [
+    {
+     "name": "Hitscan",
+     "when": "trigger pull",
+     "idea": "One ray decides the hit the instant the shot is fired.",
+     "cost": "one query per shot",
+     "good": "exact and simple to send over a network",
+     "bad": "nothing to see or dodge",
+     "src": {
+      "ref": "g_weapon.c, Quake III Arena"
+     }
+    },
+    {
+     "name": "Hitscan with a flying visual",
+     "when": "trigger pull",
+     "idea": "Decide the hit at once, then animate a tracer to the point.",
+     "cost": "one query and one visual",
+     "good": "looks like a bullet without simulating one",
+     "bad": "the picture can arrive after the damage",
+     "src": {
+      "ref": "Fusion Projectiles: projectile types"
+     }
+    },
+    {
+     "name": "Kinematic projectile",
+     "when": "every step",
+     "idea": "Move a point yourself and cast from the old position to the new one.",
+     "cost": "one query per bullet per step",
+     "good": "arcs, travel time, full control",
+     "bad": "leading, pooling and networking are yours to write",
+     "src": {
+      "ref": "Fusion Projectiles: projectile types"
+     }
+    },
+    {
+     "name": "Physics body",
+     "when": "every step",
+     "idea": "Give the object a rigid body and let the engine move and collide it.",
+     "cost": "a body in the solver for each one",
+     "good": "rolling, bouncing and pushing other objects",
+     "bad": "tunnels when fast unless continuous detection is on",
+     "src": {
+      "ref": "CollisionDetectionMode.Continuous"
+     }
+    }
+   ]
+  },
+  "related": [
+   [
+    "tunneling",
+    "Tunneling"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ],
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "lag-compensation",
+    "Lag compensation"
+   ],
+   [
+    "integrators",
+    "Integrators"
+   ],
+   [
+    "recoil-and-spread",
+    "Recoil and spread"
+   ]
+  ]
+ },
+ {
+  "slug": "grid-and-hex-movement",
+  "num": "676",
+  "name": "Square and hex grids",
+  "title": "Hex and square grid movement: distance, range, steps",
+  "level": "core",
+  "tagline": "Count steps the way the board connects, then draw the walk",
+  "text": "A unit may walk three tiles. Which tiles are those? On a square board the answer depends on a rule you may not have written down: can it step diagonally, and can it squeeze between two walls that touch at a corner? Four directions make a diamond, eight make a square, and the player will count tiles on screen and notice when your highlight disagrees.\n\n==Hexagons== remove the diagonal question, because all six neighbors touch along an edge and are one step away. The price is that rows and columns no longer line up. Store a hex map as a plain array if you like, but do the math in ==cube coordinates==: three numbers that always add to zero. Distance, neighbors, rings and lines then work like ordinary vector arithmetic. Soren Johnson has written that hexes were considered for Civilization IV and held back over a belief at Firaxis that they would scare off mainstream players. Civilization V adopted them. Into the Breach stayed square, partly because it began as a game about city blocks, and pushing enemies along a row reads well there.\n\nThe other half is time. The rules should move the unit the moment the order is accepted, so the tile is taken and nobody else can claim it. The picture then walks there. Keep those two apart and a fast player, an undo or a save in mid-step stays simple.",
+  "sections": [
+   [
+    "When to use it",
+    "Tactics, strategy, roguelikes, puzzles and builders where the player counts spaces. Choose squares for cities, rooms, pushing in straight lines and four-way controls. Choose hexes when movement and ranged threat should spread evenly in every direction. If the player steers freely with a stick, use ordinary movement and keep the grid for building or pathfinding only."
+   ],
+   [
+    "Implementation example",
+    "```\n// axial hex: store q, r. s is derived.\ns = -q - r\ndistance(a, b) = max(|a.q-b.q|, |a.r-b.r|, |a.s-b.s|)\n\n// movement range with walls and costs: flood, do not measure\nbest[start] = 0; open = [start]\nwhile open:\n    cell = pop_cheapest(open)\n    for n in neighbors(cell):\n        cost = best[cell] + enter_cost(n)\n        if can_pass(n) and cost <= budget and cost < best.get(n, inf):\n            best[n] = cost; came_from[n] = cell; open.push(n)\nreachable = [c for c in best if can_stop(c)]\n```"
+   ],
+   [
+    "Common mistakes",
+    "Using distance to show movement range, so the highlight goes through walls. Rounding fractional hex coordinates one by one, which can pick the wrong tile. Mixing up which rows are shifted between the art and the math. Letting a unit cut a corner between two diagonal walls by accident. Treating the tile a unit walks through and the tile it may stop on as the same test."
+   ]
+  ],
+  "related": [
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ]
+  ]
+ },
+ {
+  "slug": "turn-order",
+  "num": "677",
+  "name": "Turn order",
+  "title": "Turn order: initiative, timelines, action points, undo",
+  "level": "core",
+  "tagline": "Decide who acts next, and let a player take a step back",
+  "text": "Your side moves, then theirs. It takes ten minutes to write, and it asks a dull question every turn: each of your units has a move, so of course you use all of them. Turn order decides what the player has to give up, so it is worth choosing on purpose.\n\n==Initiative== gives each unit its own place in line. A ==timeline== goes further: every action has a time cost, and whoever has the smallest clock acts next, so a heavy swing really does push your next turn back. ==Action points== give a unit a budget to split between moving and hitting. Old World shares one pool of Orders across your whole army, which Soren Johnson describes as turning a list of obvious moves into a real choice of what to leave undone.\n\nMore rules are not better. Subset Games built a timeline for Into the Breach where acting more sent you further back, and cut it: players mostly spent the same time each turn, so it behaved like plain turns in a complicated costume. Cogmind ran for years on a system where a fast actor could chain actions uninterrupted, until a few players learned to use that to peek around corners unseen. It was replaced with a plain queue.\n\nWhatever you pick, show the order before it happens. And if a player can misclick, keep each move as a ==command== that knows how to reverse itself.",
+  "sections": [
+   [
+    "When to use it",
+    "Alternating sides suits small squads and puzzle-like fights, where the player plans several units together. Per-unit initiative or a timeline suits games where speed is a build choice worth showing. A shared action pool suits large armies. Real time with pause is the other answer when waiting for turns is the problem."
+   ],
+   [
+    "Implementation example",
+    "```\n// timeline: one queue, smallest time first, ties broken by insertion order\nqueue = priority_queue(by=(time, sequence))\n\nloop:\n    actor = queue.pop()\n    if actor is ROUND_MARKER: tick_statuses(); queue.push(actor, time + 100); continue\n    action = await choose(actor)        // player input or AI\n    result = apply(action)              // rules only, no animation\n    for r in reactions_to(result):      // overwatch, counters\n        apply(r)                        // a reaction cannot react again\n    queue.push(actor, actor.time + action.cost)\n    history.push(command(action, before, after))\n```"
+   ],
+   [
+    "Common mistakes",
+    "Waiting for an animation to finish before the rules advance, so skipping or saving breaks. Ties decided by the order of a dictionary, which changes between runs. Reactions that trigger each other forever. Undo that moves the unit back but forgets the trap it set off, the fog it lifted or the random number it used."
+   ]
+  ],
+  "related": [
+   [
+    "grid-and-hex-movement",
+    "Square and hex grids"
+   ],
+   [
+    "input-actions",
+    "Input actions and bindings"
+   ]
+  ]
+ },
+ {
+  "slug": "building-placement",
+  "num": "678",
+  "name": "Building placement",
+  "title": "Building placement: ghosts, snapping, valid spots, undo",
+  "level": "core",
+  "tagline": "Show what will happen before the click, and take it back after",
+  "text": "You drag a house to the only free corner, it turns red, and the game does not say why. You nudge it, rotate it, try again, and give up on the corner.\n\nPlacement has three parts. A ==ghost== is the preview that follows the pointer. A ==footprint== is the set of cells or the shape the building will really occupy, which is often not the outline of its art. And a ==validity check== asks of that footprint: is the ground flat enough, is anything there, can a worker reach the door, can you pay? When the answer is no, show which cell failed and why.\n\nSmall choices decide how it feels. Parkitect drew see-through previews from the start, then moved to solid ones with shadows once players could stamp whole blueprints of thousands of objects and the ghosts became a mess. It also dropped a toggle between snapping to tile centers and corners, which new players often missed, and snaps to both. Factorio found that building ghosts for robots to construct later felt awkward until it could do what building by hand did: replace in place, rotate, drag.\n\nThen comes the mistake. ==Undo== has to take back everything the action did. Factorio's undo of a pasted blueprint long left recipes, wires and rotations behind.",
+  "sections": [
+   [
+    "When to use it",
+    "Builders, colony and factory games, tower defense, decoration modes and level editors. A fixed set of build slots is enough when position barely matters, and it avoids the whole problem."
+   ],
+   [
+    "Implementation example",
+    "```\nfootprint(def, anchor, rot) -> cells            // rotate offsets, then add anchor\n\ncheck(def, anchor, rot) -> [(cell, reason)]     // empty list means valid\n    for c in footprint(...):\n        if not in_bounds(c):       out.add(c, 'outside')\n        elif occupied[c]:          out.add(c, 'blocked')\n        elif slope(c) > def.slope: out.add(c, 'too steep')\n\nupdate():                                      // every frame, ghost only\n    anchor = snap(pointer_on_ground)\n    errors = check(def, anchor, rot)\n    draw_ghost(anchor, rot, errors)\n\nconfirm():\n    if check(def, anchor, rot) or not can_pay(def): return   // check again\n    id = next_id(); pay(def)\n    buildings[id] = {type: def.id, anchor, rot}\n    for c in footprint(...): occupied[c] = id\n    history.push(Built(id, cost))\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing validity with the art mesh, so decorations block doors. Trusting the check from the last frame at the moment of the click. Red and green with no other cue. Placing on the frame the menu button was released. Saving scene objects in place of type, cell and rotation, then breaking old saves when a model changes. Undo that returns the building but not the money."
+   ]
+  ],
+  "related": [
+   [
+    "grid-and-hex-movement",
+    "Square and hex grids"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "turn-order",
+    "Turn order"
+   ]
+  ]
+ },
+ {
+  "slug": "unit-selection-and-orders",
+  "num": "679",
+  "name": "Unit selection and orders",
+  "title": "RTS unit selection, control groups and order queues",
+  "level": "core",
+  "tagline": "Let one player command forty units without fighting them",
+  "text": "You drag a box around your army and right-click across the river. Half of it arrives. The rest is wedged at the bridge, one archer has run back for no reason, and the group you meant to keep on key 1 now includes a worker.\n\nThe parts look small: a ==selection box==, ==control groups== on the number keys, orders that can be ==queued== with Shift, and a shape for the group to hold when it arrives. The trouble is in the edges. What wins when a box touches soldiers and workers? What happens to a queued order when its target dies? Where do forty units stand when the clicked spot fits four?\n\nSelection size is a design choice too. Warcraft first let you box any number of units. The team then capped it at four so players would think about their deployments, and raised the cap to nine in Warcraft II, while Command and Conquer had none. Moving together is its own problem. Dave Pottinger, writing from work on real-time strategy games, separates a group, which only shares an order, from a ==formation==, where each unit has a place and the whole shape may need to shrink to pass a gap.",
+  "sections": [
+   [
+    "When to use it",
+    "Strategy, tactics with real-time movement, colony games where you direct several workers, and party games where a squad follows one command. If the player only ever controls one or two characters, a click to select and a click to move is enough."
+   ],
+   [
+    "Implementation example",
+    "```\nonDragEnd(a, b, shift):\n    if distance(a, b) < dragThreshold: hits = [topUnitAt(b)]\n    else: hits = units where screenRect(a, b).overlaps(screenBounds(u)) and u.owner == me\n    hits = highestPriorityClass(hits)          // soldiers beat workers beat buildings\n    selection = toggle_or_add(selection, hits) if shift else hits\n\nonRightClick(target, shift):\n    slots = formationSlots(target, facing, len(selection))   // on walkable ground\n    for unit, slot in assignNearest(selection, slots):\n        order = Order(kind_for(target), target_id, slot)\n        if shift: unit.queue.append(order) else: unit.queue = [order]\n\nupdate(unit):\n    if unit.queue and not valid(unit.queue[0]): unit.queue.pop(0)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing only the center point of a unit against the box. Selecting enemies and buildings together with your army. Keeping dead units in a control group. Giving every unit the same destination, so they shove each other forever. Re-pathing the whole army on the same frame. Making the click wait for the pathfinder before anything acknowledges it."
+   ]
+  ],
+  "related": [
+   [
+    "pathfinding",
+    "A* pathfinding"
+   ],
+   [
+    "steering-behaviors",
+    "Steering behaviors"
+   ],
+   [
+    "input-actions",
+    "Input actions and bindings"
+   ],
+   [
+    "grid-and-hex-movement",
+    "Square and hex grids"
+   ]
+  ]
+ },
+ {
+  "slug": "inventories",
+  "num": "683",
+  "name": "Inventories",
+  "title": "Inventory systems: grids, stacks and drag and drop",
+  "level": "core",
+  "tagline": "One set of rules moves the items, whatever moved the cursor",
+  "text": "You drag 30 arrows onto a stack of 80 and the limit is 99. Do 19 move and 11 stay in your hand? Do the two stacks swap? Does the drag cancel? Now close the menu halfway through, or do the same thing with a gamepad. An inventory that answers these separately in each button handler ends up losing items or copying them.\n\nThe usual cure is to separate the data from the screen. A ==container== holds slots. A slot holds a ==stack==: which item, how many, and anything that makes this one different, such as wear or a name. Every change goes through one ==move== operation, which checks the rules, changes both ends together and says how much did not fit. A mouse drag, two clicks and a button press on a controller all ask for that same move. The engine of the open game platform Luanti works this way: adding to a list returns the leftover, and game code can allow only part of a transfer.\n\nThe shape of the inventory is a design choice with a cost. Unexplored 2 gave bulky items extra slots in a space of 18, and two weeks after release its designer Joris Dormans wrote that players found it too restrictive: a great find in a dungeon forced them to throw something away on the spot. The fix let overflow items sit in penalty slots, so you could pick the thing up now and decide later.\n\nMoving between two containers needs a rule too. Factorio's developers complained that a shift-click could send an item to any of several places, and proposed letting the open tab decide. And a screen made for a pointer may not survive a stick: Blizzard rebuilt Diablo III's inventory for consoles around radial menus instead of carrying the PC screen over.",
+  "sections": [
+   [
+    "When to use it",
+    "Any game where the player keeps, compares or trades things. Skip the grid and the drag and drop when the player carries a handful of fixed items: a list, a row of quick slots or a weapon wheel is faster to build and faster to use. A grid where items have shapes is worth it only when arranging them is part of the game."
+   ],
+   [
+    "Implementation example",
+    "```\nmove(from, to, count):                 // the only code that changes containers\n    a = from.slot;  b = to.slot\n    n = min(count, a.count)\n    if b is empty or canStack(a, b):\n        n = min(n, maxStack(a.item) - b.count, to.container.accepts(a.item))\n        if n <= 0: return 0\n        b.item = a.item;  b.count += n;  a.count -= n\n    else if n == a.count and both containers accept the other stack:\n        swap(a, b)\n    else: return 0\n    emit changed(from.container, to.container)   // screens redraw from data\n    return n\n\ncanStack(a, b): a.item == b.item and a.instanceData == b.instanceData\n```"
+   ],
+   [
+    "Common mistakes",
+    "Keeping the items in the slot widgets, so closing the screen loses the one being dragged. Writing drag and drop, double-click and the controller buttons as three separate transfers with three sets of rules. Merging two stacks that differ in wear or enchantment. Picking up an item when there is no room and destroying it. Showing what an item does only on mouse hover."
+   ]
+  ],
+  "related": [
+   [
+    "controller-menus",
+    "Menus with a controller"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "crafting-systems",
+    "Crafting systems"
+   ]
+  ]
+ },
+ {
+  "slug": "controller-menus",
+  "num": "684",
+  "name": "Menus with a controller",
+  "title": "Controller menu navigation: focus, back and switching",
+  "level": "core",
+  "tagline": "Always show where the player is, and take them back there",
+  "text": "You plug in a gamepad, open the pause menu, press down and nothing happens. A click gets you into the settings, a popup closes, and now no button is highlighted at all. A mouse can go anywhere, so a menu built for one never had to remember where you were.\n\nA controller needs ==focus==: exactly one element that the confirm button will act on, clearly marked. The directions move it to a neighbor, and something has to give it a first home. Engines will guess the neighbors from the layout, and Godot's documentation warns that the guess can surprise you in an irregular screen. Xbox's accessibility guidance asks for a list to loop from its last item to its first, while a grid that moves in all directions does not need to.\n\nScreens stack. Settings open over the pause menu, a confirmation opens over settings. Only the top layer should hear the buttons, one press of ==back== should close one layer, and focus should return to the control that opened it. Unreal's Common UI plugin, which began as the menu system of Fortnite, exists to handle that routing.\n\nMany PC players use both. The game should follow the last device used: show the matching button icons, and show or hide the focus mark. The trap is flicker when a resting stick drifts or a desk bumps the mouse, which is why Unreal's input subsystem can lock out rapid switching. Steam asks Deck Verified games to show no mouse or keyboard icons while the built-in controls are in use.\n\nFocus is not the only answer. Bungie gave Destiny a free cursor on consoles, moved with the stick. That frees the layout from rows and columns and costs custom work to make small targets easy to hit.",
+  "sections": [
+   [
+    "When to use it",
+    "Every game that accepts a gamepad, including one that is mainly played with a mouse, since keyboard-only players and Steam Deck players use the same paths. A mouse-only strategy or point-and-click game can skip it, but should say so on its store page. A map or a freeform canvas may want a cursor instead of focus."
+   ],
+   [
+    "Implementation example",
+    "```\nstack = []                               // top = the only screen that gets input\n\nopen(screen):\n    if stack: stack.top.saved = focused\n    stack.push(screen);  focus(screen.firstChoice)\n\nback():\n    if stack.top.onBack(): return        // e.g. close a dropdown first\n    stack.pop()\n    if stack: focus(stack.top.saved if stillValid else stack.top.firstChoice)\n\nevery frame:\n    if stack and focused is null or hidden or disabled: focus(nearestValid)\n\nonInput(event):\n    if event is button, key, or stick past deadzone, or mouse moved > threshold:\n        device = event.device            // changes icons and focus mark\n```"
+   ],
+   [
+    "Common mistakes",
+    "No control focused when a screen opens. Focus left on a hidden or deleted item, such as a sold object. Back closing the whole menu from three levels deep. Information that only appears on mouse hover. Treating a tiny stick movement or a single pixel of mouse travel as a change of device. Telling players to press E while they hold a gamepad. A list that does not scroll to keep the focused row in view."
+   ]
+  ],
+  "related": [
+   [
+    "input-actions",
+    "Input actions and bindings"
+   ],
+   [
+    "inventories",
+    "Inventories"
+   ],
+   [
+    "game-state-stack",
+    "Game state stack"
+   ]
+  ]
+ },
+ {
+  "slug": "quests-and-objectives",
+  "num": "685",
+  "name": "Quests and objectives",
+  "title": "Quest systems: state, tracking, saving and bugs",
+  "level": "core",
+  "tagline": "The player will not do it in your order",
+  "text": "The quest says: talk to the miller, fetch the key, open the cellar. A player finds the key first, or kills the miller, or never hears the offer and clears the cellar anyway. A quest written as a line of triggers waits forever for an event that already happened.\n\nThe fix is to treat a quest as ==state== that the world can change from anywhere. Tim Cain describes the form he has used across several RPGs: unknown, mentioned, accepted, achieved, completed, moving only forward, plus a ==botched== flag for a quest that can no longer be finished. Dialogue, triggers and deaths all set it through the same calls. Guerrilla built the quests of Horizon Zero Dawn as a graph, where each step is an action such as obtain, kill or converse and finishing one opens or closes others. Their open problem was taking a step back: a story graph has no way to say that something unhappened.\n\nPlanning for the player to misbehave is the larger job. Larian's scripters for Baldur's Gate 3 work from a list that assumes people can die or be knocked out, items can be stolen or destroyed, dialogue can fail to start and quests can be done in any order, with the aim that the game can always be finished. That costs writing and testing that most players never see.\n\nWhen it goes wrong, it shows up late. On The Outer Worlds, companions were sometimes marked dead while alive, which failed their personal quests hours before anyone noticed. A conversation started while a companion was still climbing a ladder turned out to be the cause.",
+  "sections": [
+   [
+    "When to use it",
+    "When progress spans several places or sessions and the player should be able to check what comes next. For a linear level, a handful of flags and a line of text is enough. Do not build a quest editor before you have written three quests by hand and seen what they share."
+   ],
+   [
+    "Implementation example",
+    "```\nquest: id, state, botched, done = set of objective ids\nobjective: id, condition(world), needs = [objective ids], optional\n\nevaluate(quest):              // on any event it cares about, and after loading\n    if quest.state == COMPLETED: return\n    for o in objectives whose needs are all in done:\n        if o.id not in done and o.condition(world):   // ask the world,\n            done.add(o.id)                            // not \"did I see the event\"\n    if all required objectives in done: advance(quest, ACHIEVED)\n    else if no path can still reach them: quest.botched = true\n\nadvance(quest, s): if s > quest.state: quest.state = s; notify(log, markers)\nsave: {id, state, botched, done}      // ids, never list positions\n```"
+   ],
+   [
+    "Common mistakes",
+    "Listening only for the pickup event, so an item already in the bag does not count. Saving the position in a list of steps, so adding a step in a patch moves every player. Letting a marker, a log line and the real condition be edited separately. Failing a quest with no way for the player to find out. A main quest that one dead character can end."
+   ]
+  ],
+  "related": [
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "save-migrations",
+    "Save formats and migrations"
+   ],
+   [
+    "maps-and-minimaps",
+    "Maps and minimaps"
+   ]
+  ]
+ },
+ {
+  "slug": "split-screen",
+  "num": "697",
+  "name": "Split-screen and couch co-op",
+  "title": "Split-screen in games: cameras, joining and cost",
+  "level": "core",
+  "tagline": "Two people, one television, and a game drawn twice",
+  "text": "A friend sits down next to you and picks up the second controller. Your game has one camera, one health bar in the corner, one pause menu and one idea of who “the player” is. All four are now wrong.\n\nThe first choice is whether to split at all. A ==shared screen== draws the world once and keeps people looking at the same thing, but somebody has to stay inside the frame. Traveller’s Tales kept both Lego heroes on one screen at first: the frame rate held, and level height did not work, because players kept dropping off the bottom. From Lego Indiana Jones 2 on, the screen divides when the two walk apart and joins when they meet. A ==dynamic split== like this can turn its dividing line to match where the players stand. A fixed split is simpler and never surprises anybody.\n\nSplitting means the world is ==drawn twice==. Each view culls its own objects and issues its own draw calls, so the processor pays as well as the graphics chip. Epic’s notes on Gears of War 3 show a level costing 50 ms of rendering-thread time on Xbox 360 in split-screen, against a budget of 33. The cures were shorter draw distances, decorations left out of split-screen and fewer particles. Hazelight, which builds whole games this way, adds a second cost: your partner watches you from another angle, so tricks that only hold up from your own camera, a hidden teleport or sliding feet, are on show.\n\nThen come the parts nobody budgets. Each person needs their own ==prompts, menus and aim==, in a space half the size. Terraria’s console version moved its inventory, crafting and equipment onto separate tabs, because the PC layout would have been crushed into a quarter of a television. And people arrive late and leave early, so joining and leaving in the middle of play is a feature to design, with a rule for where the newcomer appears and what happens to their things.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it when playing in the same room is part of why someone would choose your game: co-op campaigns, party games, racing, sandboxes. Keep one shared camera when the space is flat or small and the players fight the same things. Decide before levels are built, because level width, puzzle design and the performance budget all depend on it."
+   ],
+   [
+    "Implementation example",
+    "```\non button press from an unclaimed device:\n    if joining_allowed and count < MAX:\n        player = spawn_near(leader)\n        player.device = device\n        layout(players)\n\nlayout(players):\n    rects = [full] if n == 1 else [left, right] if n == 2 else quadrants\n    for p, r in zip(players, rects):\n        p.camera.viewport = r\n        p.camera.fov = vertical_fov_that_keeps(horizontal_minimum, r.aspect)\n        p.hud.anchor_to(r)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Adding the second view at the end of production, when levels already use the whole frame budget. A global “the player” that every enemy, trigger and sound reads. One menu that pauses both people, or that either controller can steer. Shrinking the single-player interface until nobody can read it. One audio listener, so the second person hears the first one’s surroundings."
+   ]
+  ],
+  "related": [
+   [
+    "camera-system",
+    "Camera selection and blending"
+   ],
+   [
+    "input-actions",
+    "Input actions and bindings"
+   ],
+   [
+    "occlusion-culling",
+    "Occlusion culling"
+   ]
+  ]
  }
 ]

@@ -23,7 +23,7 @@ It covers hundreds of game development techniques, from coyote time and hit-stop
 - **You want to learn the craft.** [Learn](https://gamedevsuperpowers.com/learn/) offers short paths, or you can build your own. [All lessons](https://gamedevsuperpowers.com/lessons/) has every chapter in order, on one page.
 - **You understand things by making them.** Pick one of the [projects to build from scratch](https://gamedevsuperpowers.com/build/), such as a raycaster, a physics engine or rollback multiplayer. Every step ends in a check.
 - **You want to know who shipped it.** Read the [case studies](https://gamedevsuperpowers.com/case-studies/), each with the problem, the trade-off and the source.
-- **You have five minutes.** [GameDev Daily](https://gamedevsuperpowers.com/daily/) is five new rounds a day: compare two scenes, tune a number, find the bug.
+- **You have five minutes.** [GameDev Daily](https://gamedevsuperpowers.com/daily/) hides a famous game behind five secrets of how it was made. Name it in six guesses.
 
 Three good first lessons: [coyote time](https://gamedevsuperpowers.com/lessons/coyote-time/), [hit-stop](https://gamedevsuperpowers.com/lessons/hit-stop/) and [wave function collapse](https://gamedevsuperpowers.com/lessons/wave-function-collapse/).
 

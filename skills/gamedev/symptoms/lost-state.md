@@ -22,6 +22,8 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - jump fires twice when two bound buttons overlap: [Input actions and bindings](../lessons/input-actions.md)
 - opened chests or killed bosses reset after loading; a patch breaks existing saves; loading a save shows the default state for a frame before the saved state pops in; a crash or power loss during save corrupts the file: [Save games](../lessons/save-games.md)
+- items duplicate or vanish when dragging and dropping: [Inventories](../lessons/inventories.md)
+- patch broke quests in existing saves: [Quests and objectives](../lessons/quests-and-objectives.md)
 - renaming a field wiped it from existing saves: [Save formats and migrations](../lessons/save-migrations.md)
 
 ## Architecture
@@ -47,6 +49,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - link is saturated but half the objects are stale: [State sync with a priority accumulator](../lessons/state-sync-priority.md)
 - server handoff duplicates inventory: [Server transfer](../lessons/server-transfer.md)
 - progress rolls back after disconnect; two hosts after reconnect: [Host migration](../lessons/host-migration.md)
+- duplicated items: [Anti-cheat](../lessons/anti-cheat.md)
 
 ## VR
 

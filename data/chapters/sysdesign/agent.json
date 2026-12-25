@@ -390,5 +390,178 @@
    "information shown: whether players understand the result",
    "matchmaking: whether the match starts even"
   ]
+ },
+ "deckbuilders": {
+  "prompt": "Keep cards as data: id, cost, tags, and a list of small effects that a resolver applies in order; the UI reads the same data. Model draw pile, hand, discard and exhaust as lists of card instances (instance id separate from card id). Shuffle only when a draw finds the pile empty, with a seeded generator used only for the deck. Give a way to remove cards and always allow skipping a reward. Set a hard limit on cards resolved per turn or detect a repeated state, so a loop cannot hang the game. Log every offer, pick, removal and result with the floor it happened on. Build a headless runner that plays turns with a simple bot, so a new card can be tried thousands of times with the existing ones.",
+  "symptoms": [
+   "decks get worse the more cards the player takes",
+   "one combination wins every run",
+   "the game freezes when two cards trigger each other",
+   "some cards are never picked",
+   "a card looks overpowered in the statistics but weak in play",
+   "the same seed gives a different shuffle after an unrelated change"
+  ],
+  "engines": {
+   "unity": "ScriptableObject per card for data, with a list of serialized effect objects; keep the runtime card as a plain instance so upgrades do not write into the asset.",
+   "unreal": "PrimaryDataAsset or a DataTable row per card; keep per-run changes in a separate struct, not on the asset.",
+   "godot": "A custom Resource per card with an Array of effect Resources; call duplicate() on anything a run changes. RandomNumberGenerator with its own seed for the deck."
+  },
+  "vr": "Hold the hand as a fan on the off hand and read one card by bringing it closer. Keep card text large and short, since a full hand of paragraphs cannot be read in a headset.",
+  "avoid": "Do not balance cards one at a time by cost formula and expect combinations to follow. Do not remove every strong combination: rare, hard-to-assemble power is a reward in a single-player game, while the same combination in a competitive game has a victim. Do not use a deck where a few fixed abilities with cooldowns would do; shuffling adds luck and reading that must pay for themselves.",
+  "verify": "Test that draw, discard, reshuffle and exhaust keep the total card count constant over 1,000 random turns. Replay a seed and compare the logs. Simulate the starting deck and each archetype for at least 1,000 fights and report win rate, turns per fight and turns with no playable card. Search for loops: play until the turn limit with every pair of draw or energy cards and flag any that does not end. Watch a new player read a hand and time the first turn.",
+  "terms": [
+   "deckbuilder",
+   "deck building",
+   "card game",
+   "roguelike deckbuilder",
+   "draw pile",
+   "discard pile",
+   "energy",
+   "mana",
+   "deck thinning",
+   "card removal",
+   "card synergy",
+   "infinite combo"
+  ],
+  "levers": [
+   "hand size and draw: how reliably the engine appears",
+   "energy per turn: how much of a hand can be used",
+   "card removal and skipping: how sharp a deck can get",
+   "rarity and offer rules: how often combinations assemble",
+   "starting deck: what the player wants to leave behind",
+   "enemy design: which strategies are punished"
+  ],
+  "bar": {
+   "shipped": "Cards are data whose effects combine, rewards can be skipped and cards removed, pick rate and presence in winning runs are tracked per card and can be filtered by context, and infinite loops are rare on purpose.",
+   "tells": [
+    "every reward must be taken",
+    "the same five cards in every winning deck",
+    "a turn that never ends"
+   ],
+   "cost": "Mega Crit ran their own metrics server from early prototypes, with at least 90 graphs by the time of the interview.",
+   "source": "How Slay the Spire's devs use data to balance their roguelike deck-builder"
+  }
+ },
+ "idle-and-offline-progress": {
+  "prompt": "Advance the economy with a function update(dt) that works for any dt, or with closed-form income where rates are constant, so the same code serves a frame and a day away. Save a UTC timestamp with the state on every autosave and when the app is paused or loses focus, not only on quit. On resume, take elapsed = clamp(now - lastSeen, 0, maxAway), simulate in a bounded number of steps with events (queue finished, storage full) applied at their times, and show a summary. Use a monotonic clock while the game runs and the wall clock only across sessions. Pick a number type from the largest value the curves reach: integers or doubles with stated limits, or a mantissa and exponent library. Keep growth rates, prestige formula and offline cap in data, and script a bot that buys greedily to print time-to-each-milestone.",
+  "symptoms": [
+   "numbers show Infinity or NaN late in the game",
+   "players gain resources by changing the device clock",
+   "nothing is earned while the game is closed on phones",
+   "the game hangs after a long absence",
+   "prestige is never worth pressing or always worth pressing",
+   "progress differs between a fast and a slow device"
+  ],
+  "engines": {
+   "unity": "Save DateTime.UtcNow in OnApplicationPause(true) as well as on autosave; Time.unscaledDeltaTime while running. BreakInfinity.cs is a C# big-number port. On Android SystemClock.elapsedRealtime counts from boot, including sleep, and resets on reboot.",
+   "unreal": "FDateTime::UtcNow for the saved stamp, FPlatformTime::Seconds while running; bind the application deactivate and background delegates to save.",
+   "godot": "Time.get_unix_time_from_system for the saved stamp (it follows the system clock, which the user can set) and Time.get_ticks_msec while running; save on NOTIFICATION_APPLICATION_PAUSED and focus out."
+  },
+  "vr": "Show what was earned on a surface in the room when the player returns, and let them collect it by touching it, in place of a popup that blocks the view.",
+  "avoid": "Do not build a big-number system for an economy that ends below a billion. Do not add an anti-cheat clock server to a single-player game with no purchases or leaderboards: a clamp is enough, and a player who moves their clock spoils only their own game. Do not cap time away so low that players must return on a schedule unless that pressure is the design.",
+  "verify": "Assert update(3600) once and update(1) 3,600 times agree within a stated tolerance. Load saves with lastSeen in the future, one year ago and missing, and check nothing is negative, infinite or slow. Time a resume after 30 days on the slowest target device. Run the buying bot and plot minutes to each milestone and to each prestige, looking for any wait far longer than the one before. Kill the app from the task switcher and check the time away still counts.",
+  "terms": [
+   "idle game",
+   "incremental game",
+   "clicker",
+   "offline progress",
+   "offline earnings",
+   "prestige",
+   "big numbers",
+   "cost curve",
+   "exponential growth",
+   "time away",
+   "clock cheating",
+   "last seen timestamp"
+  ],
+  "levers": [
+   "cost growth rate: how soon a wall appears",
+   "production shape and milestone multipliers: how the wall is broken",
+   "prestige formula: how much more a run must earn",
+   "offline cap and rate: how often a player should return",
+   "number type: how far the game can go",
+   "summary on return: whether the time away feels like a reward"
+  ]
+ },
+ "skill-trees": {
+  "prompt": "Store the tree as data: nodes with stable ids, cost, prerequisites, optional points-spent gates and effects expressed through the game's stat and ability system. Derive the character's stats from the owned set every time, never by adding and subtracting on click, so refunds cannot drift. Save ids; when a patch changes a node, refund the points. Write a validator for cycles, unreachable nodes and effects that depend on something no path grants. Let players preview a node's effect with real numbers and try before committing where possible. Offer a refund, and ask the user what it should cost and why; refund for free after balance changes. Prefer fewer nodes that change what the player does over many small percentages. Make the screen work with a controller and at the smallest text size.",
+  "symptoms": [
+   "everyone picks the same build",
+   "players cannot tell what a skill point changed",
+   "a player is stuck with a bad build and restarts",
+   "respec leaves the character with wrong stats",
+   "some skills are never taken",
+   "players hoard points because they are afraid to choose"
+  ],
+  "engines": {
+   "unity": "Nodes as ScriptableObjects referencing prerequisite nodes; an editor script validates the graph; save ids.",
+   "unreal": "Nodes as Data Assets or a DataTable; grant effects through the Gameplay Ability System, removing the granted effects on refund.",
+   "godot": "Nodes as Resources with an array of prerequisite ids; a @tool script validates the graph."
+  },
+  "vr": "Show a few choices at a time on a panel in the world rather than a whole tree in small text; large trees are tiring to read in a headset.",
+  "avoid": "Do not add a tree because the genre has one. Do not use nodes that only raise numbers if the player cannot feel the difference. Do not make refunds impossible in a game whose balance will keep changing.",
+  "verify": "Run the validator. In a test, take and refund random nodes many times and assert stats equal those of a fresh character with the same set. Simulate builds, or log playtests, and list nodes taken by nearly everyone or nearly no one. Ask players what the last point did.",
+  "levers": [
+   "points available compared with total cost: how much is given up",
+   "number and size of nodes: readable picks against fine tuning",
+   "prerequisites and gates: how early a build takes shape",
+   "respec price and where it can be done",
+   "exclusive branches against collecting everything eventually",
+   "skills as equippable slots instead of a permanent tree",
+   "enemy variety: whether different builds are needed at all"
+  ],
+  "terms": [
+   "skill tree",
+   "talent tree",
+   "tech tree",
+   "perks",
+   "respec",
+   "build diversity",
+   "character progression",
+   "skill points",
+   "cookie cutter build",
+   "upgrade tree"
+  ]
+ },
+ "crafting-systems": {
+  "prompt": "Define recipes as data (inputs, outputs, station, unlock condition) and check all inputs and output space before removing anything, so a craft is all or nothing. Before adding a recipe, state which decision or trip it creates; if none, fold it into another or make it an unlock. Unlock recipes when they become relevant: found with their ingredients, scanned or learned, not all at once. In the menu show what can be made now, what is missing and where the missing item is found; offer craft-many and crafting intermediates automatically; let materials in nearby storage count if the design does not rely on carrying them. Treat discovery by experiment as optional, with hints. Simulate the recipe graph for exploits and unreachable inputs. Ask the user what the player should feel short of.",
+  "symptoms": [
+   "crafting feels like a chore",
+   "players look up every recipe on a wiki",
+   "inventory fills with materials nobody uses",
+   "players are overwhelmed by the recipe list",
+   "players make infinite money by crafting and selling",
+   "nothing new happens in crafting after the first hour"
+  ],
+  "engines": {
+   "unity": "Recipes as ScriptableObjects referencing item definitions; an editor test walks the graph.",
+   "unreal": "Recipes as rows of a DataTable or as Data Assets; run the graph check as an automation test.",
+   "godot": "Recipes as Resources with arrays of input and output entries; a @tool script checks the graph."
+  },
+  "vr": "Physical assembly, placing parts by hand, is pleasant the first times and slow the fiftieth. Keep it for rare or meaningful items and give common ones a quick button on the bench.",
+  "avoid": "Do not add crafting because survival games have it. Do not add intermediate materials to make the chain look deep. Do not require the player to guess combinations to progress.",
+  "verify": "Count actions and seconds from opening the menu to holding the most common item. Run the graph test for value loops, orphan materials and inputs not obtainable at unlock time. Log what is crafted and in what order in playtests, and remove or merge recipes nobody makes. Ask testers what they are gathering and why.",
+  "levers": [
+   "number of intermediate steps",
+   "how recipes unlock: all at once, by finding, by scanning, by experiment",
+   "where each material comes from: a reason to travel",
+   "materials shared between recipes: the source of trade-offs",
+   "batch crafting, automatic intermediates and crafting from storage",
+   "crafting time and station location: waiting and walking",
+   "dismantling return and sale price: exploits and regret",
+   "stack size and inventory limits for materials"
+  ],
+  "terms": [
+   "crafting system",
+   "recipes",
+   "crafting table",
+   "tech tree",
+   "blueprints",
+   "resource gathering",
+   "survival crafting",
+   "recipe discovery",
+   "materials",
+   "disassembly"
+  ]
  }
 }

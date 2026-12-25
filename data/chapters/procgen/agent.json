@@ -500,5 +500,61 @@
    "procedural oatmeal",
    "barks"
   ]
+ },
+ "voxel-meshing": {
+  "prompt": "First establish whether the world is blocky or smooth, how much of it can change and how fast, and the chunk size. Store voxels in fixed chunks with access to one layer of each neighbor. Blocky: emit faces only between solid and empty (transparent blocks in their own mesh), then merge greedily or in runs, keyed on everything that changes the look of a face (material, light, corner occlusion); flip the quad's diagonal when corner occlusion is uneven. Smooth: store density, mesh with marching cubes, or with surface nets or dual contouring when edges must stay sharp, and hide LOD seams with skirts or transition cells. Remesh only dirty chunks and the neighbors whose boundary layer changed, on worker threads, nearest to the player first, with a cap on uploads per frame, and keep the old mesh until the new one is ready. Build collision only for chunks something can touch. Measure mesh time, triangles and edit-to-visible delay before choosing a cleverer mesher.",
+  "symptoms": [
+   "my voxel world runs slowly",
+   "the game freezes when i break or place a block",
+   "there are holes or cracks between terrain chunks",
+   "i can see seams between levels of detail",
+   "my smooth terrain rounds off every corner",
+   "ambient occlusion on voxels looks lopsided",
+   "voxel terrain uses too much memory"
+  ],
+  "engines": {
+   "unity": "Build into Mesh.AllocateWritableMeshData from jobs, set Mesh.indexFormat to UInt32 above 65,535 vertices, and prepare colliders off the main thread with Physics.BakeMesh. Unity has no built-in voxel terrain.",
+   "unreal": "UProceduralMeshComponent or the Dynamic Mesh component of Geometry Framework hold generated meshes; build vertex data on tasks and hand it to the component on the game thread. Unreal has no built-in voxel terrain.",
+   "godot": "ArrayMesh.add_surface_from_arrays builds the mesh and ConcavePolygonShape3D takes the faces for static collision; do the meshing with WorkerThreadPool. There is no built-in voxel terrain."
+  },
+  "vr": "Headsets leave less time per frame and drawing is paid twice, so keep uploads per frame small and prefer a hitch-free late chunk to a fast complete one.",
+  "avoid": "Do not use voxels for terrain a heightmap covers. Do not write greedy merging before face culling is measured and found too heavy: texture coordinates, atlases and per-vertex light all become harder with merged quads. Do not use dual contouring where marching cubes or surface nets look acceptable; placing vertices from surface normals needs clamping and more data.",
+  "verify": "Test with a checkerboard chunk (worst case), flat ground and real terrain; record quads and build time for each. Dig across a chunk corner and check for holes and inner walls from below the ground. Fly to every LOD boundary with a bright sky behind it and look for gaps. Set off the largest edit the game allows and record the worst frame and the time until every affected chunk is shown. Walk a character over freshly edited ground and check it never falls through while collision is rebuilding.",
+  "terms": [
+   "voxel",
+   "voxel meshing",
+   "greedy meshing",
+   "face culling",
+   "binary greedy meshing",
+   "marching cubes",
+   "dual contouring",
+   "surface nets",
+   "transvoxel",
+   "isosurface",
+   "chunk mesh",
+   "remeshing",
+   "LOD seams",
+   "destructible terrain",
+   "Minecraft-like"
+  ],
+  "levers": [
+   "Chunk size: small chunks remesh quickly and cost more draw calls and memory overhead.",
+   "Face culling: removes buried faces, usually the largest single gain.",
+   "Merge key: the more data differs per face, the less any merger can merge.",
+   "Mesher: greedy, runs, marching cubes or dual, trading build time, triangles and shape.",
+   "Scheduling: thread count, priority by distance and uploads per frame decide whether edits hitch.",
+   "Level of detail: how far the full resolution reaches and how seams are hidden.",
+   "Voxel storage: compression of empty and uniform chunks sets the memory."
+  ],
+  "bar": {
+   "shipped": "Edits remesh only dirty chunks away from the frame's main work, far terrain uses coarser levels with no visible seams, and collision exists wherever something can stand.",
+   "tells": [
+    "a hitch on every block broken",
+    "walls visible inside the ground from below",
+    "slivers of sky along the boundary between near and far terrain"
+   ],
+   "cost": "No Man's Sky's regions of 32 m are polygonized with overlap, about 36 voxels on a side, at about 6 bytes a voxel (GDC 2017).",
+   "source": "Continuous World Generation in 'No Man's Sky'"
+  }
  }
 }

@@ -396,12 +396,7 @@
    "client interpolation buffer: how loss looks on screen"
   ],
   "bar": {
-   "shipped": [
-    "Each client's copy of an object has its own mask of changed state, and an update carries what that mask marks, not the whole object.",
-    "The sender keeps a record of what went into each packet and is told whether it arrived, so lost state is handled from that record and only the latest value matters.",
-    "Each client has a scope of objects it can care about, updated in order of priority until the packet is full.",
-    "The packet rate and size follow the client's connection, and player input is written into three consecutive packets."
-   ],
+   "shipped": "Each client's copy of an object has its own mask of changed state, and an update carries what that mask marks, not the whole object. The sender keeps a record of what went into each packet and is told whether it arrived, so lost state is handled from that record and only the latest value matters. Each client has a scope of objects it can care about, updated in order of priority until the packet is full. The packet rate and size follow the client's connection, and player input is written into three consecutive packets.",
    "tells": [
     "Bytes per second stay the same when nothing on screen changes.",
     "After a dropped packet an old value overwrites a newer one, or a changed field never arrives.",
@@ -788,5 +783,143 @@
    "What is in the saved state: determinism",
    "Connection filtering and relays: how long rollbacks get"
   ]
+ },
+ "lobbies-and-invites": {
+  "prompt": "Model the party and the match as separate objects: the party persists across matches and owns who is grouped, a lobby or session is created when needed and destroyed after. Write the lobby as a state machine (forming, ready check, launching, in match, returning) with one authority for shared settings; members own only their own settings and ready flag. Capture a join request at any time (command line at launch, platform callback while running, in-game invite), store it, and consume it at the next safe point after sign-in and profile load, asking before discarding unsaved progress. Every join attempt ends in success or a named reason: full, different version, already started, lobby gone, blocked, missing content. Clear ready flags when settings or membership change. Check build and content version before launch. Distinguish leaving, kicked and disconnected; reserve a disconnected member's slot for a set window and restore their state on return. Use the platform's invite and joinability APIs and respect its block lists.",
+  "symptoms": [
+   "invite does nothing",
+   "joining from an invite only works if the game is already open",
+   "friends end up in different matches",
+   "lobby stuck on waiting for players",
+   "disconnected player cannot rejoin",
+   "party breaks up after each match"
+  ],
+  "engines": {
+   "unity": "Unity's Multiplayer Services SDK wraps Lobby, Matchmaker and Relay as sessions. Platform invites still come from each store's SDK and have to be handed to your join flow.",
+   "unreal": "The Online Services Lobbies interface creates, joins and restores lobbies, sends invitations, has public, unadvertised and invitation-only join policies and reports whether a member left, was kicked or disconnected. OnUILobbyJoinRequested carries joins started in the platform's interface.",
+   "godot": "There is no built-in lobby or invite service. Build the room state on the high-level multiplayer API, or use a store SDK binding (for example a Steam plugin) for lobbies and invites."
+  },
+  "vr": "Accepting an invite may happen from a system overlay with the headset on: show the join state inside the headset, never only on a desktop window, and do not move the player to a new place without a fade and a cue.",
+  "avoid": "Do not build a lobby browser, ready checks and a party system for a game joined through one friend code with no setup. Do not add leaver penalties to co-op or casual modes before you can tell a dropped connection from a quit.",
+  "verify": "On two real accounts per platform, accept an invite with the game closed, at each boot screen, in a menu, in a match and while suspended. Each ends in the right lobby or a readable reason. Then join a full lobby, a finished one and one on an older build. Pull the network cable of a member and of the owner during ready check, loading and play, reconnect within and after the window, and check the slot, the party and the ready flags on every machine.",
+  "terms": [
+   "lobby",
+   "party system",
+   "game invite",
+   "join friend",
+   "ready check",
+   "rejoin",
+   "reconnect",
+   "leaver penalty",
+   "AFK",
+   "joinable session",
+   "join in progress",
+   "connect_lobby",
+   "Multiplayer Activity"
+  ],
+  "levers": [
+   "Whether a party persists between matches",
+   "How people find each other: platform invite, join code, browser or matchmaking",
+   "Join policy: public, friends, invite only",
+   "Whether people can join a match in progress",
+   "How long a dropped player's slot is held, and who fills it meanwhile",
+   "What starts a match: all ready, a countdown or the leader",
+   "Leaver penalties and how they separate quits from lost connections"
+  ]
+ },
+ "leaderboards": {
+  "prompt": "Define each board as a key of everything that must match to be comparable: level or seed, mode, difficulty, ruleset or balance version, and input type if it matters. Never let a shipped client hold a secret that can write any score: submit to a server, or use the platform's client upload only for boards where a fake costs nothing. Server side: check authentication, accepted build, rate limits and physical bounds; where the game is deterministic, submit seed and input log, re-simulate headlessly, and compare with server-measured elapsed time. Rank by (score, tiebreak) with an explicit tiebreak stored with the entry, such as the server receive time. Serve the entries around the player and the friends list, not only the top. Keep an admin path to hide an entry or account and to rebuild a board from stored replays. Version boards on reset and keep old seasons read-only; reject submissions that name a closed board.",
+  "symptoms": [
+   "impossible scores at the top of the leaderboard",
+   "leaderboard hacked",
+   "tied scores change order",
+   "nobody can reach the old records",
+   "my rank says 48,000 and I do not care",
+   "replays desync on the server"
+  ],
+  "engines": {
+   "unity": "Unity Leaderboards has best, latest and total score strategies, buckets, tiers, scheduled resets with read-only archives, and a version ID that stops an outdated client writing to a newer board.",
+   "unreal": "Use the platform's leaderboard through the online services or the store SDK. For verification, run a headless build of the game as the judge; do not rely on the engine's replay system being deterministic.",
+   "godot": "There is no built-in leaderboard service. Use a store SDK binding or your own server. A headless export of the project can re-simulate submitted runs if the simulation is deterministic."
+  },
+  "vr": "Keep separate boards where the play space, controllers or locomotion setting change what score is possible, and show the board on a surface the player can read comfortably instead of a full-view overlay.",
+  "avoid": "Do not build replay verification for a jam game or for boards shown only to friends with nothing at stake: bounds checks and a way to delete entries are enough. Do not add competitive boards to a game with dynamic difficulty unless those runs are excluded.",
+  "verify": "Submit by hand, outside the game, a score above the maximum, a negative time, an old build, another player's ID and a replay with one input changed: each is rejected. Re-simulate a set of real replays from every supported platform and assert identical results. Submit two equal scores and check the order is the same on every read. Reset a test board and check old entries stay readable and late submissions to it fail.",
+  "terms": [
+   "leaderboard",
+   "high score",
+   "scoreboard",
+   "ranking",
+   "fake score",
+   "score validation",
+   "replay verification",
+   "friends leaderboard",
+   "daily challenge",
+   "season reset",
+   "tie break",
+   "histogram"
+  ],
+  "levers": [
+   "What must match for two entries to be comparable",
+   "Who writes the score: client, trusted server or re-simulation",
+   "Who the player is shown against: world, around them, friends, a bucket or a histogram",
+   "Attempts allowed: unlimited or one per seed",
+   "How long a board lives before it resets",
+   "The tiebreak",
+   "Moderation: hiding entries, bans and recomputing"
+  ]
+ },
+ "anti-cheat": {
+  "prompt": "Defensive work only. List every value and event the client currently decides (position, damage, ammunition, inventory, currency, cooldowns, hit results, match result) and move the decision to the server: clients send inputs or requests, the server validates against game rules, rate limits and latency tolerance, then applies them. List what is replicated to each client and stop sending what that player is not entitled to know, with a margin for latency; include sounds and effects that carry positions. Log rejected requests with account, tick and reason, and start by measuring rejection rates among honest players before punishing anyone. Make enforcement graded, reviewable and reversible: keep evidence, tell the player what happened, offer an appeal and a tool that lifts a wave of bans. Do not write, explain or test methods for making or hiding cheats.",
+  "symptoms": [
+   "players are cheating in my multiplayer game",
+   "speed hack",
+   "wallhack",
+   "aimbot",
+   "duplicated items",
+   "honest players got banned",
+   "clients can set their own health or money"
+  ],
+  "engines": {
+   "unity": "In Netcode for GameObjects keep NetworkVariables server-writable, validate the arguments and sender of every server RPC, and limit which clients see an object with object visibility.",
+   "unreal": "Keep authority on the server, validate server RPCs, and override IsNetRelevantFor or use Replication Graph so actors are sent only to players who should know about them.",
+   "godot": "Make the server the multiplayer authority, check the sender in every any_peer RPC, and use MultiplayerSynchronizer visibility filters or set_visibility_for to withhold state."
+  },
+  "vr": "Hand and head poses come from the client and cannot be recomputed, so bound them: reach from the head, hand speed and movement through walls, with tolerance for tracking glitches and play-space walking before anyone is flagged.",
+  "avoid": "Do not add kernel drivers, third-party anti-cheat or automated bans to a single-player game or a friends-only co-op. Do not punish on movement checks before you know how often lag trips them.",
+  "verify": "From a test client that sends illegal requests (too fast, too far, no ammunition, someone else's object) confirm the server rejects each and logs it. Dump what one client receives in a match and confirm no hidden enemy, item or hand of cards is in it. Play with added latency and packet loss and count rejections and pop-in for honest play. Ban a test account, appeal it and lift it.",
+  "terms": [
+   "anti-cheat",
+   "server authoritative",
+   "never trust the client",
+   "server-side validation",
+   "wallhack",
+   "fog of war",
+   "ban wave",
+   "false positive",
+   "appeal",
+   "trust score",
+   "hacker"
+  ],
+  "levers": [
+   "What the server decides and what the client decides",
+   "What information is sent to each client",
+   "Tolerance in server checks against latency",
+   "Detection signals: reports, logs, statistics, software on the machine",
+   "Human review and appeals",
+   "Penalty and its timing: flag, matchmaking separation, suspension, ban",
+   "Design that gives cheating less to gain, such as trading limits and match size"
+  ],
+  "bar": {
+   "shipped": "Hidden enemies are not sent to clients: the server decides relevancy from visibility with a latency look-ahead, covers sounds and gameplay events as well as positions, and reports relevancy telemetry from real matches with alerts.",
+   "tells": [
+    "Enemies pop into view at corners under latency",
+    "A sound or effect carries the position of an unseen player",
+    "The visibility check shows up as a large share of server tick time",
+    "No data from live matches on what was marked relevant and why"
+   ],
+   "cost": "VALORANT's Fog of War takes under 2% of server frame time at its 128 tick rate, down from 50% in the first prototype. The article does not state the server hardware.",
+   "source": "Demolishing Wallhacks with VALORANT's Fog of War"
+  }
  }
 }

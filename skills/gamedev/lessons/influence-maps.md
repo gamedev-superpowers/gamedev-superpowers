@@ -34,7 +34,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Shipping bar
 
-What a shipped version does that a first working version leaves out: ['Base maps are zeroed and stamped again about once a second, not faster than every 0.5 s and not slower than every 2 s.', 'The cell size is the finest distance at which a character should choose where to stand, such as 1 m.', "Stamps come from precomputed templates picked by each agent's speed or threat range, with different curves for where a unit can get to and what it can hit.", 'Each decision combines maps in a temporary working map around the asking agent, reused between queries, and weighs the result by distance so a near good cell beats a far better one.']
+What a shipped version does that a first working version leaves out: Base maps are zeroed and stamped again about once a second, not faster than every 0.5 s and not slower than every 2 s. The cell size is the finest distance at which a character should choose where to stand, such as 1 m. Stamps come from precomputed templates picked by each agent's speed or threat range, with different curves for where a unit can get to and what it can hit. Each decision combines maps in a temporary working map around the asking agent, reused between queries, and weighs the result by distance so a near good cell beats a far better one.
 
 Signs of the first-try version, to look for in a render or a run:
 - Characters act on positions that are several seconds old.

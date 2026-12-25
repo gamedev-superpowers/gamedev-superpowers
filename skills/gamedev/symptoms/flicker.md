@@ -16,6 +16,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - The next room flickers when I walk through the door: [Build and the view through a door](../lessons/build-portals.md)
 - Frame rate drops when a light flickers; A muzzle flash stalls the frame: [Quake II: from surface cache to GPU lightmaps](../lessons/quake2-hardware-lightmaps.md)
 
+## Game feel
+
+- the rope flickers on corners: [Grappling hooks and ropes](../lessons/grappling-hooks-and-ropes.md)
+
 ## Composition
 
 - noisy design: [Big, medium, small](../lessons/big-medium-small.md)
@@ -49,6 +53,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Gameplay systems
 
 - the view flickers between two cameras: [Camera selection and blending](../lessons/camera-system.md)
+- button prompts flicker between keyboard and controller: [Menus with a controller](../lessons/controller-menus.md)
 
 ## AI & navigation
 
@@ -58,6 +63,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - stripes or moiré on lit surfaces (shadow acne); shadow edges shimmer when the camera turns: [Shadow maps](../lessons/shadow-maps.md)
 - jagged, crawling edges when the camera moves; thin wires and fences flicker; foliage shimmers: [Anti-aliasing](../lessons/anti-aliasing.md)
+- objects flicker in front of and behind each other when i turn the camera; jagged shimmering edges on foliage: [Transparency and draw order](../lessons/transparency-and-draw-order.md)
 - two surfaces flicker where they overlap; decals or coplanar faces flicker in stripes; distant geometry shimmers when the camera moves; flicker gets worse far from the camera: [Z-fighting](../lessons/z-fighting.md)
 - blurry or noisy seams at triangle borders after moving shading to a compute pass: [The visibility buffer](../lessons/visibility-buffer.md)
 
@@ -93,6 +99,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Environment rendering
 
 - volumetric fog shows visible slices or flickers: [Volumetric fog and light shafts](../lessons/volumetric-fog.md)
+- shadows flicker or crawl while the sun moves: [Day and night cycle](../lessons/day-night-cycle.md)
 - clouds shimmer or leave ghost trails when the camera turns: [Volumetric clouds](../lessons/volumetric-clouds.md)
 
 ## Performance
