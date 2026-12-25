@@ -1,6 +1,6 @@
 ## When one extra column costs a whole block
 
-A 64 × 64 inventory icon uses 16,384 bytes as RGBA8. The demo encodes it in 2,048 bytes. Move the gold star by a single texel and the error changes even though the byte count stays fixed. The reason is easier to see in one square of sixteen texels.
+A 64 × 64 inventory icon uses 16,384 bytes as RGBA8. The demo encodes it in 2,048 bytes. Move the star by a single texel and the error changes even though the byte count stays fixed. The reason is easier to see in one square of sixteen texels.
 
 ## Rebuild an eight-byte block
 
@@ -45,6 +45,13 @@ for width in (64, 65):
     for name, side, size in [("BC1", 4, 8), ("ASTC 6x6", 6, 16)]:
         chain = list(levels(width, 64, side, size))
         print(width, name, chain, sum(chain))
+```
+```plain
+Unpacks 16 pixels from 8 bytes, as a graphics card does.
+
+1. The first 4 bytes hold two colors. Two more are mixed from them, a third and two thirds of the way. This gives a palette of four.
+2. The other 4 bytes hold two bits for each of the 16 pixels. They say which of the four colors it gets.
+3. The rest counts the memory of a texture with all its smaller copies, in two formats. In BC1, a picture that is 65 pixels wide needs a whole extra column of blocks compared with one of 64.
 ```
 
 ## Where the money goes

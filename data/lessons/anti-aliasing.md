@@ -1,47 +1,49 @@
 ## Why rasterized edges crawl and shimmer
 
-A 3D triangle edge is a step function—mathematically, it contains **infinite spatial frequencies**. When a GPU rasterizes at 1 sample per pixel, the Nyquist-Shannon sampling theorem says any spatial frequency above `0.5 cycles/pixel` folds back into low-frequency artifacts: staircase "jaggies" on silhouettes, vanishing 1-pixel power lines, and strobing **specular fireflies** on glossy bevels whenever the camera moves by a fraction of a pixel.
+The edge of a triangle is a hard step from one color to the next, and one sample per pixel cannot follow it. Any pattern finer than `0.5 cycles/pixel`, which means less than two pixels for each repeat, comes back as a coarser pattern that is not in the scene. Signal theory calls this limit the Nyquist frequency.
 
-Super-sampling (`4× SSAA`) brute-forces the problem by shading 4× as many pixels—multiplying fragment shader ALU, texture bandwidth, and render-target memory by 4× (so a frame limited by pixel work can take up to four times as long). Real-time engines instead choose between three fundamentally different compromises: **MSAA**, **FXAA**, and **TAA**.
+You see it as stairs along outlines, as thin power lines that vanish, and as bright specks that flash on glossy edges. All of it changes whenever the camera moves by a fraction of a pixel.
+
+The direct cure is ==supersampling==. `4× SSAA` shades four times as many pixels. That takes four times the shader work, the texture reads and the memory, so a frame limited by pixel work can take up to four times as long. Games choose between three cheaper methods, and each gives up something different: MSAA, FXAA and TAA.
 
 ---
 
-## MSAA: coverage rate vs shading rate
+## MSAA: many coverage tests, one color
 
-**Multisample Anti-Aliasing (MSAA)** exploits one observation: geometric edges have sharp step discontinuities, while surface lighting inside a triangle usually varies smoothly.
+Multisample anti-aliasing (MSAA) uses one observation. The edges of triangles are hard steps, while the light inside a triangle usually changes slowly. So the hardware tests the edges often and computes the light once.
 
-Hardware decouples **coverage/depth sampling** from **fragment shading**:
+- The rasterizer tests `4×` or `8×` places in each pixel. They lie on a slightly turned grid, so that an edge that is almost level or almost upright still crosses several of them. Depth and stencil are stored for each of these samples.
+- The fragment shader runs once per pixel for each triangle that covers part of it. It runs at the center of the pixel, or at the middle of the covered samples (the centroid), so that texture coordinates stay inside the triangle. Its color is copied to every sample that the triangle covers.
+- At the end of the pass, the hardware averages the `N` samples of a pixel into one color. This is called the resolve.
 
-- The rasterizer tests `4×` or `8×` subpixel locations per pixel (arranged in a rotated grid like RGSS so near-horizontal and near-vertical edges cross multiple sample lanes) and writes depth/stencil at full subsample resolution.
-- The fragment shader runs **only once per pixel** (at pixel center, or at the **centroid** of covered samples to avoid extrapolating UVs outside the triangle), and its single color output is broadcast to every covered subsample of that triangle.
-- At the end of the pass, a hardware resolve averages the `N` subsamples into the final pixel.
+### Why MSAA costs so much in a deferred renderer
 
-### Why deferred rendering broke MSAA
+A forward renderer lights each object as it draws it. There, `4× MSAA` adds one `4×` color target and one `4×` depth buffer, about 66 MB at 1080p with 4 bytes of color, or about 100 MB with `RGBA16F`. The shading cost stays close to `1×`.
 
-In a **forward renderer**, `4× MSAA` adds one `4×` color target and one `4×` depth buffer (~66 MB at 1080p with 4-byte color, ~100 MB with `RGBA16F`) and keeps shading cost near `1×`.
+A deferred renderer first stores the surface of every pixel in a set of textures, the ==G-buffer==, and computes the light afterward. With MSAA, that whole G-buffer has to be stored at `4×` as well:
 
-In a **deferred renderer**, you must store the entire **G-buffer** at `4×` subsample resolution before lighting runs:
-
-| Render target (1920×1080, 16 B/px G-buffer + 4 B depth) | `1×` (No MSAA) | `4× MSAA` | `4× MSAA` at 4K (3840×2160) |
+| Render target (1920×1080, 16 B/px G-buffer + 4 B depth) | `1×` (no MSAA) | `4× MSAA` | `4× MSAA` at 4K (3840×2160) |
 | --- | --- | --- | --- |
-| G-buffer + Depth VRAM | `41.5 MB` | `165.9 MB` | `663.6 MB` |
-| Lighting pass read bandwidth per frame | `41.5 MB` | `165.9 MB` | `663.6 MB` |
-| Lighting shader invocations | `2.07 M` | `2.07 M` (interior) + `4×` on edge pixels | `8.29 M` + `4×` on edge pixels |
+| Memory for G-buffer and depth | `41.5 MB` | `165.9 MB` | `663.6 MB` |
+| Read by the lighting pass per frame | `41.5 MB` | `165.9 MB` | `663.6 MB` |
+| Runs of the lighting shader | `2.07 M` | `2.07 M` inside triangles, `4×` on edge pixels | `8.29 M` inside triangles, `4×` on edge pixels |
 
-Worse, deferred lighting runs as a full-screen pass—so it must classify every pixel into "simple" (all 4 subsamples share the same triangle/depth, shade once) vs "complex" (edge pixel, shade 4 times). Even with that stencil/compute mask, **MSAA does nothing at all for shader aliasing**: alpha-tested foliage, thin normal-mapped highlights, and specular fireflies still shimmer violently because the fragment shader still ran only once per pixel.
+The light is computed in one pass over the screen, so this pass also has to sort the pixels. In a simple pixel all 4 samples come from the same triangle, and it is lit once. A pixel on an edge is lit 4 times.
+
+Even then, MSAA does nothing for flicker that comes from the shader itself. Cutout leaves, thin highlights on normal maps and bright specks still shimmer, because the shader still runs only once per pixel for each triangle.
 
 ---
 
-## FXAA: single-pass luma edge search
+## FXAA: finding edges in the finished picture
 
-**Fast Approximate Anti-Aliasing (FXAA)** (Timothy Lottes, NVIDIA) runs as a single full-screen post-process pass on the tone-mapped LDR image—**0 extra G-buffer bytes**, works identically on forward and deferred pipelines, and cost under 1 ms for a 1920×1200 frame on a GTX 480, according to NVIDIA.
+Fast approximate anti-aliasing (FXAA) was written by Timothy Lottes at NVIDIA. It is one pass over the finished picture, after tone mapping. It needs no extra G-buffer memory and works the same in forward and deferred renderers. According to NVIDIA, a frame of 1920×1200 took under 1 ms on a GTX 480.
 
-Instead of knowing where triangle edges are, FXAA reconstructs edge lines purely from **perceptual luminance** (`luma = dot(rgb, vec3(0.299, 0.587, 0.114))` in sRGB space, often packed into the alpha channel of the tone-mapped buffer):
+FXAA does not know where the triangles are. It finds edges from the brightness of the pixels, their luma: `luma = dot(rgb, vec3(0.299, 0.587, 0.114))`, computed from the sRGB color and often kept in the alpha channel of the picture.
 
-1. **Local contrast early-out:** Sample the center `M` and its 4 cardinal neighbors (`N, S, E, W`). Compute `range = lumaMax - lumaMin`. If `range < max(0.0312, lumaMax * 0.125)`, the pixel isn't on a visible edge—exit immediately, after only five reads.
-2. **Edge orientation:** Sample the 4 diagonal corners (`NW, NE, SW, SE`) and compare horizontal vs vertical second-difference luma gradients to decide if the edge runs horizontally or vertically, and which side (`+step` or `-step`) has the steepest contrast.
-3. **Span endpoint search:** Walk outward along the edge in both directions (`pos` and `neg`, up to 8–12 steps) until luma deviates by more than `0.25 * gradient`, locating the true subpixel length of the jagged stair-step.
-4. **Subpixel shift:** Compute the fractional offset `pixelOffset = 0.5 - min(distNeg, distPos) / (distNeg + distPos)` and perform **one hardware bilinear texture fetch** shifted perpendicular to the edge by `pixelOffset`.
+1. Skip what is flat. Read the pixel `M` and its 4 neighbors `N, S, E, W`, and compute `range = lumaMax - lumaMin`. If `range < max(0.0312, lumaMax * 0.125)`, there is no edge to see here, and the shader stops after five reads.
+2. Find the direction of the edge. Read the 4 corners `NW, NE, SW, SE` and compare how sharply the brightness changes across the rows and across the columns. This tells whether the edge is horizontal or vertical, and on which side of the pixel (`+step` or `-step`) the contrast is strongest.
+3. Find the ends of the edge. Walk along it in both directions (`pos` and `neg`), up to 8–12 steps, until the brightness differs by more than `0.25 * gradient`. The two ends give the length of this stair step.
+4. Shift the pixel. Compute `pixelOffset = 0.5 - min(distNeg, distPos) / (distNeg + distPos)` and read the picture once more, moved across the edge by that amount. The texture filter blends the two sides.
 
 ```glsl
 // Core FXAA 3.11 edge-orientation + endpoint-search pass (GLSL 450)
@@ -131,16 +133,24 @@ void main() {
     outColor = vec4(texture(uColorLuma, finalUV).rgb, 1.0);
 }
 ```
+```plain
+Smooths the jagged edges in a finished picture. It knows nothing about the scene and goes by brightness alone. It runs once for every pixel.
 
-FXAA's hard ceiling is information theory: if a thin wire missed the pixel center during rasterization, FXAA cannot invent pixels that were never sampled. It also softens crisp high-contrast textures and cannot stop temporal shimmer when the camera moves.
+1. Compare the pixel with its four neighbors. If they are about equally bright, there is no edge here, so leave the pixel alone.
+2. Find out whether the edge runs across or up and down, and on which side of the pixel it lies.
+3. A slanted edge looks like a staircase. Walk along it in both directions, up to 8 steps, to find where this stair begins and ends.
+4. Close to the end of a stair, mix in more of the neighbor, and in the middle none. The stairs turn into a slope. Single dots and thin lines get a little extra softening.
+```
+
+FXAA can only work with what is in the picture. If a thin wire missed the center of a pixel, there is nothing left to smooth. It also softens fine textures, and it cannot stop flicker from one frame to the next.
 
 ---
 
-## TAA: amortizing supersampling across frames
+## TAA: spreading the samples over several frames
 
-**Temporal Anti-Aliasing (TAA)** distributes `8×` or `16×` supersampling across consecutive frames, solving **geometric edges, alpha-tested foliage, and specular shading aliasing simultaneously** at `1×` G-buffer memory (plus a 4-byte history color buffer and one `RG16F` velocity buffer ≈ `17 MB` at 1080p, or `25 MB` with `RGBA16F` history).
+==Temporal anti-aliasing== (TAA) collects its `8×` or `16×` samples over as many frames. It calms the edges of triangles, cutout leaves and sparkling highlights, and the G-buffer stays at `1×`. It needs two more buffers. The history is the blended picture of the frames before, and the velocity says how far each pixel has moved since the last frame. With a 4-byte history color and an `RG16F` velocity buffer that is about `17 MB` at 1080p, or `25 MB` with an `RGBA16F` history.
 
-Every production TAA pipeline has five non-negotiable stages:
+A TAA pass in a finished game usually has five steps:
 
 ```text
 Frame N (jittered projection)
@@ -155,9 +165,9 @@ Frame N (jittered projection)
           5. Tone-mapped (Karis) blend: lerp(historyClipped, current, alpha ≈ 0.05..0.10)
 ```
 
-### 1. Halton(2, 3) subpixel jitter
+### 1. Move the camera by less than a pixel
 
-Each frame shifts the projection matrix by a subpixel offset in `[-0.5, +0.5]` pixels using the low-discrepancy **Halton(2, 3)** sequence (cycle length 8 or 16). Unlike random white noise, Halton points pack uniformly across the pixel footprint without clumping:
+Each frame shifts the projection matrix by an offset in `[-0.5, +0.5]` pixels. The offsets come from the Halton(2, 3) sequence, which is repeated after 8 or 16 frames. Its points spread evenly over the pixel, while random ones would leave clumps and gaps:
 
 ```cpp
 float halton(uint32_t index, uint32_t base) {
@@ -183,20 +193,27 @@ void applyTAAJitter(float P[16], uint32_t frameIdx, uint32_t width, uint32_t hei
     P[9] += outJitterY;
 }
 ```
+```plain
+Shifts the camera by less than a pixel in every frame. Over 16 frames, each pixel looks at 16 slightly different places, and the next step averages them.
 
-Apply a negative texture mip bias (`-0.5` to `-1.0`, or `-log2(upscaleFactor)`) during G-buffer sampling so TAA converges to crisp detail rather than smeared trilinear mip levels.
+1. Take the next of 16 points from the Halton sequence. It spreads points evenly, where random ones would leave clumps and gaps.
+2. Move the points so that they lie around the middle of the pixel, at most half a pixel to each side.
+3. Convert this distance to the units of the camera, and add it to the projection.
+```
 
-### 2. Velocity reprojection and closest-depth dilation
+Also give the textures a negative mip bias while the G-buffer is drawn, from `-0.5` to `-1.0`, or `-log2(upscaleFactor)` with an upscaler. The textures are then read a little too sharp, and the average over several frames comes out right. Without the bias it looks smeared.
 
-For every pixel, compute screen-space motion vectors using **unjittered** current and previous clip positions (`vel = currNDC.xy - prevNDC.xy`, scaled to UV space). Dynamic/skinned meshes must transform vertices by both `currBoneMat` and `prevBoneMat`.
+### 2. Find where each pixel was in the last frame
 
-A subtle bug occurs on moving silhouettes: the foreground object moves rapidly, while the background pixel right next to its anti-aliased edge has zero velocity. Sampling velocity at the pixel center drags background history onto the moving edge, leaving a smeared halo. The fix is **closest-depth velocity dilation**: inspect the 3×3 depth neighborhood, find the pixel closest to the camera (maximum depth in Reverse-Z!), and read its velocity vector.
+For every pixel, compute how far it moved on the screen (`vel = currNDC.xy - prevNDC.xy`, scaled to UV space). Use the positions without the jitter. A mesh that moves or bends needs both of its poses, so its vertices go through `currBoneMat` and through `prevBoneMat`.
 
-### 3. YCoCg variance clipping and disocclusion rejection
+Moving outlines need extra care. The object moves fast, and the background pixel next to its smoothed edge does not move at all. If that pixel uses its own velocity, it drags old background onto the moving edge and leaves a smeared halo. So look at the 3×3 pixels around it, find the one closest to the camera (the largest depth with Reverse-Z), and use its velocity.
 
-When a moving character uncovers a background wall (**disocclusion**), the reprojected history pixel holds the character's color, not the wall's. Naively blending `90% history + 10% current` drags a dark ghost trail behind every moving object for 20 frames.
+### 3. Reject old colors that no longer fit
 
-Classic TAA clamped history to the RGB min/max bounding box of the current 3×3 neighborhood, but RGB boxes are loose (huge empty corners around diagonal color edges) and still leak ghosts. **YCoCg variance clipping** (Marco Salvi, GDC 2016) transforms the 3×3 neighborhood into luminance-chroma `YCoCg` space, computes the mean `mu` and standard deviation `sigma`, forms the tighter box `[mu - gamma * sigma, mu + gamma * sigma]` (`gamma ≈ 1.0` to `1.25`), and **clips** the history color along the line segment toward `mu` instead of clamping to box corners.
+When a character moves and uncovers a wall, the history still holds the character's color there. A blend of `90% history + 10% current` then drags a dark ghost behind every moving object for about 20 frames.
+
+The first answer was to limit the history to the range of red, green and blue found in the 3×3 pixels around it. That box is often too large. Real colors lie along a diagonal through it, the corners stay empty, and ghosts slip through. Variance clipping (Marco Salvi, GDC 2016) makes a tighter box. It converts the 3×3 pixels to `YCoCg`, which separates brightness from color, and computes their mean `mu` and standard deviation `sigma`. The box is `[mu - gamma * sigma, mu + gamma * sigma]`, with a `gamma` of about `1.0` to `1.25`. A history color outside it is pulled toward `mu` until it touches the box.
 
 ```glsl
 // Production TAA Resolve Shader (GLSL 450, Reverse-Z depth, HDR linear input)
@@ -316,32 +333,41 @@ void main() {
     outColor = vec4(invTonemap(resolved), 1.0);
 }
 ```
+```plain
+Mixes the new frame with the frames before it, so that each pixel becomes the average of many slightly shifted looks. The hard part is old color that no longer belongs there. It shows as a ghost behind things that move.
 
-### The ghosting vs shimmer trade-off
+1. Look at the 3 × 3 pixels around this one, and take the motion of the nearest surface among them. So the edge of an object moves along with the object.
+2. Follow this motion back to where the point was in the last frame. If that is outside the screen, there is nothing to reuse, and the new color stands alone.
+3. Read the old color with a sharper filter than usual. A small blur that is repeated in every frame would add up.
+4. Compare it with the colors of the 3 × 3 pixels now. If it lies far outside their range, pull it back to the edge of the range.
+5. Mix 92% old color with 8% new. Very bright colors are squeezed before the mixing and restored afterwards, so that one hot pixel cannot take over.
+```
 
-| Tuning parameter | Raising it | Lowering it |
+### Ghosting against shimmer
+
+| Setting | Raising it | Lowering it |
 | --- | --- | --- |
-| Variance box `gamma` (`0.75` to `1.5`) | More stable subpixel lines, fewer flickers | Less ghosting on disocclusions, slightly more shimmer |
-| Blend factor `alpha` (`0.05` to `0.20`) | Faster response, minimal ghosting | Smoother static edges, slower convergence after cuts |
-| Reactive mask (particles, scrolling textures, translucent glass) | Forces high `alpha` (`0.5–1.0`) so un-tracked effects never leave ghost trails | Leaves smeared trails behind sparks and animated UV screens |
+| Variance box `gamma` (`0.75` to `1.5`) | Thin lines flicker less | Less ghosting where something was uncovered, a little more shimmer |
+| Blend factor `alpha` (`0.05` to `0.20`) | Reacts faster, hardly any ghosting | Smoother edges when nothing moves, slower to settle after a cut |
+| Reactive mask (particles, scrolling textures, glass) | Forces a high `alpha` (`0.5–1.0`), so effects without motion vectors leave no trails | Sparks and moving screens leave smeared trails |
 
 ---
 
-## Choosing the right AA method
+## Choosing a method
 
-| Technique | Extra VRAM (1080p) | Published cost | Fixes Geometry | Fixes Specular / Shaders | Primary Trade-off |
+| Method | Extra memory (1080p) | Published cost | Triangle edges | Highlights and shader detail | Main drawback |
 | --- | --- | --- | --- | --- | --- |
-| `4× MSAA` (Forward) | `~66 MB` | `8×` averaged `5.4 ms` on a GTX 470 | Excellent | No | Breaks down in deferred pipelines; misses shader aliasing |
-| `FXAA` | `0 MB` | under `1 ms` at 1920×1200 on a GTX 480 | Good | No | Softens fine textures; temporal crawl remains |
-| `TAA` | `~17 MB` | measure it in your frame | Excellent | Excellent | Requires accurate motion vectors; ghosting/blur risk |
+| `4× MSAA` (forward) | `~66 MB` | `2.3 ms` at 1080p on a GTX 470 | Very good | No | Expensive in a deferred renderer, no help against shader flicker |
+| `FXAA` | `0 MB` | under `1 ms` at 1920×1200 on a GTX 480 | Good | No | Softens fine textures, still flickers in motion |
+| `TAA` | `~17 MB` | measure it in your frame | Very good | Very good | Needs correct motion vectors, can ghost or blur |
 
-The MSAA figure comes from the SMAA paper and the FXAA figure from NVIDIA's whitepaper. Both cards are old, so read them as proportions and time your own pass.
+The MSAA figure comes from the SMAA paper and the FXAA figure from NVIDIA's white paper. Both cards are old, so use the numbers to compare the methods, and time your own pass.
 
 ---
 
 ## Common failure modes
 
-- **Computing velocity from jittered projection matrices:** Leaving frame jitter inside `currClip - prevClip` injects a fake subpixel oscillation into the velocity buffer, causing the entire static world to wobble and blur. Always compute velocity from **unjittered** matrices.
-- **Bilinear history sampling without Catmull-Rom:** Re-sampling history with plain bilinear filtering every frame blurs the image exponentially on subpixel camera pans (even a slow 0.2 px/frame drift turns sharp brickwork into Vaseline).
-- **Missing camera-cut history reset:** Teleporting the camera between scenes without setting `blendAlpha = 1.0` for 1 frame flashes a smeared ghost of the previous room across the screen.
-- **Un-tracked vertex animation:** Wind-swaying grass or scrolling UV billboards that don't output per-vertex motion vectors (or a reactive mask) smear into ugly ghost streaks under TAA.
+- Computing velocity from the jittered matrices. The jitter then ends up in `currClip - prevClip` as a movement that is not there, and the whole still world wobbles and blurs. Use the matrices without jitter.
+- Reading the history with plain bilinear filtering. Each frame blurs it a little more while the camera moves by parts of a pixel. A slow drift of 0.2 px per frame is enough to smear sharp brickwork. Use the Catmull-Rom filter from the code above.
+- Keeping the history after a camera cut. The previous room shows through the new one for a moment. Set `blendAlpha = 1.0` for 1 frame after a cut.
+- Moving vertices without motion vectors. Grass that sways in the vertex shader, or a billboard with a scrolling texture, smears into streaks under TAA. Write motion vectors for them, or mark them in a reactive mask.

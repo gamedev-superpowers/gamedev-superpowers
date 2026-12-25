@@ -100,7 +100,7 @@ for name, way in WAYS.items():
 
 It prints:
 
-```
+```text
 release is late by          0 ms          30 ms          60 ms   
 last frame            68%  7.0 m/s    22%  6.9 m/s     0%  6.2 m/s
 average, 5 frames     57%  6.4 m/s    84%  6.8 m/s    10%  6.6 m/s

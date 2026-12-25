@@ -131,6 +131,16 @@ for (const target of [10000, 40000, 100000]) {
   console.log(`${target} droplets: +${(performance.now() - t).toFixed(0)} ms, eroded ${moved.toFixed(0)} units, mean height ${mean(h).toFixed(4)}, ${pits(h)} pits`);
 }
 ```
+```plain
+Lets up to 100,000 raindrops run down a random mountain, one after another. Together they carve the valleys.
+
+1. A drop lands somewhere and rolls downhill, one cell at a time, for at most 30 steps.
+2. A fast drop on a steep slope can carry a lot of soil. While it has room, it digs up a little from all cells around it.
+3. When it slows down or has to go uphill, it carries too much, and puts some down.
+4. It gains speed as it falls, and dries up bit by bit.
+5. At the end, it leaves what it still carries. So soil moves, but none disappears.
+6. The last part measures the mountain after 10,000, 40,000 and 100,000 drops.
+```
 
 Output from one run (the numbers depend only on the seeds, so they repeat exactly):
 

@@ -594,10 +594,6 @@ data = {
 out_json = ROOT / "web/src/generated/handbook.json"
 out_json.parent.mkdir(parents=True, exist_ok=True)
 out_json.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
-# Clean up the retired 3 MB public browser bundle if left over from an earlier build.
-legacy_bundle = ROOT / "web/public/handbook/data.js"
-if legacy_bundle.exists():
-    legacy_bundle.unlink()
 
 # Markdown export (for agents / LLMs)
 md = ["# GameDev Superpowers — Game development references\n", f"Built {data['built']}.\n"]

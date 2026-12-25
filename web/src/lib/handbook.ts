@@ -622,13 +622,6 @@ export function courseNeighbours(lesson: Lesson, order = courseOrder) {
   return { previous: order[index - 1], next: order[index + 1], index, total: order.length };
 }
 
-/** Counts of each level in a list of lessons, in climb order; lessons without a level are counted apart. */
-export function levelMix(list: Lesson[]) {
-  const counts = { intro: 0, core: 0, deep: 0, none: 0 };
-  for (const lesson of list) counts[lessonLevel(lesson) ?? 'none']++;
-  return counts;
-}
-
 /** Stage number to a theme index 1..6, wrapping if more stages are added. */
 export const stageTone = (stage: number) => String(((Math.max(stage, 1) - 1) % 6) + 1);
 
@@ -640,19 +633,14 @@ export function chapterIconRows(chapterId: string): string[] {
   return chapterIcons[chapterId] ?? chapterIcons.history;
 }
 
-/** SVG path data for a chapter's pixel-art icon (viewBox 0 0 9 8). */
-export function chapterIconPath(chapterId: string): string {
-  const rows = chapterIconRows(chapterId);
-  return rows.flatMap((row, y) => [...row].flatMap((key, x) => (key === '#' ? `M${x} ${y}h1v1h-1z` : []))).join('');
-}
-
 export const readingMinutes = (words: number) => Math.max(1, Math.round(words / 220));
 
 const deepMarkdownCache = new Map<string, string>();
 function deepMarkdown(slug: string) {
   if (!deepMarkdownCache.has(slug)) {
     const path = resolve('../data/lessons', `${slug}.md`);
-    deepMarkdownCache.set(slug, existsSync(path) ? readFileSync(path, 'utf8') : '');
+    // A reader sees the code or its plain-language side, not both.
+    deepMarkdownCache.set(slug, existsSync(path) ? readFileSync(path, 'utf8').replace(/^```plain\s.*?^```/gms, '') : '');
   }
   return deepMarkdownCache.get(slug)!;
 }

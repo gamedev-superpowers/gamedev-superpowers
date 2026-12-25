@@ -73,6 +73,15 @@ q = [l / w for l, w in zip(lam, clip_w)]
 print("screen", sum(l * v for l, v in zip(lam, u)))
 print("surface", sum(t * v for t, v in zip(q, u)) / sum(q))
 ```
+```plain
+Decides which triangle a pixel belongs to when two triangles share an edge.
+
+1. For each edge, work out on which side of it the pixel lies. A pixel on the inner side of all three belongs to the triangle.
+2. A pixel exactly on the shared edge is the hard case. If both triangles take it, it is painted twice. If neither does, there is a hole.
+3. The rule: a triangle keeps the pixels on its top and left edges, and gives up the others. So exactly one of the two takes the pixel.
+4. The test paints a square of two triangles with three rules. Taking all edges paints 4 pixels twice, taking none leaves 4 holes, and the rule leaves neither.
+5. At the end, a value is blended across the triangle, once on the flat screen and once with the depth taken into account. The results are 0.375 and 0.13, and only the second is right.
+```
 
 ## Why the stripe still slides
 

@@ -1,19 +1,26 @@
-## Why naive hemisphere path tracing explodes into snow
+## Why random directions give so much noise
 
-The Rendering Equation is deceptively short: outgoing radiance equals emitted light plus the integral of incoming light times surface reflectance (`BRDF`) times `cos(θ)` over the hemisphere. The naive Monte Carlo estimator shoots a ray from the camera, picks a cosine-weighted random direction on the hemisphere at every bounce, and adds light whenever a ray happens to strike an emissive surface.
+The rendering equation adds up the light that leaves a point: the light it emits, plus the light that arrives from every direction above the surface. Each direction is weighted by how strongly the surface reflects it (the `BRDF`) and by `cos(θ)`, which falls when the light arrives at a flatter angle.
 
-Plug in real numbers for an indoor room with a `0.2 m × 0.2 m` ceiling lamp `4 m` above the floor:
+A simple path tracer estimates this sum with random samples. It shoots a ray from the camera and picks a random direction at every bounce, with directions close to the surface normal more likely (cosine-weighted). It adds light only when a ray happens to hit something that glows.
 
-- Solid angle subtended by the lamp from the floor: `Ω ≈ A / d² = 0.04 / 16 = 0.0025 steradians`.
-- A cosine-weighted ray straight up has density near `1/π` per steradian. Directly under the lamp the hit probability is about `0.0025/π`, or **one ray in 1,257**. A uniform hemisphere sampler would hit about half as often.
+Take a room with a `0.2 m × 0.2 m` ceiling lamp `4 m` above the floor:
 
-Most single samples miss this direct contribution. With independent paths of finite variance, reducing standard error tenfold takes about a hundred times as many samples. Sample the lamp deliberately to reduce variance. Use multiple importance sampling to combine the two estimates and Russian roulette to limit work on long paths.
+- Seen from the floor, the lamp covers a solid angle, a patch of all directions, of `Ω ≈ A / d² = 0.04 / 16 = 0.0025 steradians`.
+- A cosine-weighted ray that goes straight up has a density of about `1/π` per steradian. Directly under the lamp, the chance of a hit is therefore about `0.0025/π`, or one ray in 1,257. With uniform directions it would be about half of that.
+
+So most samples find no direct light, and a few find a lot of it. That difference is the noise. With independent paths of finite variance, a tenth of the noise takes about a hundred times as many samples.
+
+It is better to aim some rays at the lamp on purpose. ==Multiple importance sampling== combines them with the random ones, and Russian roulette limits the work on long paths.
 
 ---
 
-## The geometric mental model: NEE + Veach MIS
+## Two ways to find the light
 
-At every surface hit, there are two complementary ways to sample direct illumination from a light source:
+At every surface, a path tracer can look for direct light in two ways:
+
+- Light sampling picks a random point on a lamp and sends a shadow ray toward it. It is also called ==next event estimation== (NEE).
+- BSDF sampling picks a direction that the surface is likely to reflect, and checks whether the ray hits a lamp. The BSDF is the function that says how a surface scatters light. The `BRDF` is its reflecting part.
 
 ```text
   Strategy A: Light Sampling (NEE)            Strategy B: BSDF Sampling
@@ -24,26 +31,34 @@ At every surface hit, there are two complementary ways to sample direct illumina
            ▲   ▲   ▲                                  ▲    ▲    ▲
           /    │    \                                  \   │   /
          /  p_light   \                              narrow mirror lobe
-        /   is HIGH    \                                 \ │ /
+        /   is high    \                                 \ │ /
   ═════●═════════════════                      ═══════════●══════════════
-    Rough floor: NEE wins!                       Glossy metal: BSDF wins!
+    Rough floor: use NEE                         Glossy metal: use BSDF
 ```
 
-- **Rough surface + small light:** Light sampling (`p_light`) targets the lamp directly, though another object can block it; BSDF sampling (`p_bsdf`) almost always misses.
-- **Glossy mirror + large area light:** BSDF sampling hits the exact reflected sliver; light sampling sprays rays across the whole lamp and misses the mirror lobe.
+Each is good where the other is weak:
 
-If you simply add both strategies together, you **double-count** direct lighting. Eric Veach's **Multiple Importance Sampling (MIS)** weights each sample by the **power heuristic** `w_a = p_a² / (p_a² + p_b²)`:
+- On a rough surface with a small light, light sampling (`p_light`) aims straight at the lamp, though another object can stand in the way. BSDF sampling (`p_bsdf`) almost always misses it.
+- On a glossy surface with a large light, BSDF sampling follows the reflection and hits the lamp. Light sampling picks points all over the lamp, and most of them lie outside the narrow reflection.
 
-- Both PDFs **must be in the same units** (solid angle, `sr⁻¹`). Converting an area-sampled light PDF `p_A = P(select light) / Area` into solid angle uses the geometric Jacobian: `p_ω = p_A · dist² / dot(lightNormal, -dirToLight)` for a front-facing one-sided light. Reject nonpositive cosines.
-- Whenever one strategy is good (`p_a >> p_b`), its weight approaches `1.0` and the noisy strategy's weight drops near `0.0` — automatically giving you the best of both worlds with **zero bias**.
+Adding both results would count the direct light twice. Eric Veach's multiple importance sampling (MIS) gives each sample a weight instead. The usual choice is the power heuristic, `w_a = p_a² / (p_a² + p_b²)`. Here `p_a` is the probability density (PDF) of the method that made the sample, and `p_b` the density with which the other method would have made it.
 
-Finally, instead of cutting paths off at a hard bounce limit (which darkens glass and white rooms), **Russian Roulette** randomly terminates low-throughput paths with survival probability `q = clamp(maxChannel(throughput), 0.05, 0.95)` and divides surviving paths by `q` (`throughput /= q`), keeping the expected value mathematically exact.
+- Both densities must have the same unit, per steradian (`sr⁻¹`). A lamp is usually sampled by area, with `p_A = P(select light) / Area`. For a lamp that shines to one side and faces the surface, the conversion is `p_ω = p_A · dist² / dot(lightNormal, -dirToLight)`. Reject samples where that cosine is zero or negative.
+- When one method is much more likely to find the light (`p_a >> p_b`), its weight goes toward `1.0` and the weight of the other toward `0.0`. The two weights add up to one, so the average stays right.
+
+That leaves the length of the paths. A fixed limit on the number of bounces makes glass and white rooms too dark. ==Russian roulette== ends paths at random instead, and dim ones more often. The `throughput` of a path is the share of light that it can still carry to the camera. A path survives with the probability `q = clamp(maxChannel(throughput), 0.05, 0.95)`, and the survivors are divided by `q` (`throughput /= q`), which keeps the average the same.
 
 ---
 
-## Diffuse C++17 path tracer loop (NEE + MIS + Russian Roulette)
+## A path tracer for matte surfaces in C++17
 
-Supply the Scene methods below with at least one uniformly sampled, one-sided area light, opaque diffuse surfaces with unit normals and a black sky. Return the same selection and area density from both light methods. The example uses small offsets for room-scale geometry. A finite bounce limit cuts off longer paths.
+This path tracer uses light sampling, MIS and Russian roulette. You supply the methods of `Scene`. It assumes the following:
+
+- There is at least one area light, chosen uniformly, that shines to one side.
+- All surfaces are opaque and matte, with normals of length one, and the sky is black.
+- Both light methods return the same density for choosing a lamp and a point on it.
+
+The small offsets suit a scene the size of a room. The limit on bounces still cuts off longer paths.
 
 ```cpp
 #include <algorithm>
@@ -207,24 +222,33 @@ Vec3 tracePath(const Scene& scene, Ray ray, RNG& rng, int maxBounces) {
     return radiance;
 }
 ```
+```plain
+Follows one ray of light backwards, from the camera into the scene, and works out what color it brings. The average of many such rays is the color of a pixel.
 
-> [!IMPORTANT] Never mix area PDFs and solid-angle PDFs in MIS
-> Feeding `p_area` directly into `misPowerWeight(p_area, p_bsdf)` is the single most common path-tracer bug. `p_area` has units `m⁻²` while `p_bsdf` has units `sr⁻¹`. The ratio changes with scene scale, silently biasing brightness by orders of magnitude.
+1. Follow the ray to the first thing that it hits. If this is a lamp, add its light and stop.
+2. Otherwise pick a random point on a lamp, and check whether something stands in between. If not, add the light that comes from there.
+3. Then bounce off in a random direction and start again. Each bounce takes on some of the color of the surface.
+4. So a lamp can be found in two ways, by luck and by aiming. Each way gets a share, or the lamp would count twice.
+5. From the third hit on, some paths are ended at random, and dark ones more often. Those that go on count for more, so the average stays right.
+```
+
+> [!IMPORTANT] Compare densities in the same unit
+> `p_area` is measured per square meter (`m⁻²`) and `p_bsdf` per steradian (`sr⁻¹`). Passing `p_area` straight into `misPowerWeight(p_area, p_bsdf)` makes the weights depend on the scale of the scene. When both places in the code make the same mistake, the picture only gets noisier. When just one of them does, the weights no longer add up to one and the brightness is wrong.
 
 ---
 
-## Real-time hardware budgets and why secondary rays hurt
+## What it costs in real time
 
-At `1920×1080` (`2.07 million` pixels) and `60 fps` (`16.67 ms`), tracing just `1 spp` with `2` bounces plus `2` NEE shadow rays executes **`~10.3 million rays per frame`** (`~620 million rays/sec`).
+At `1920×1080` (`2.07 million` pixels), take one path per pixel with `2` bounces and `2` shadow rays. Together with the camera ray that is five rays per pixel, or about `10.4 million rays per frame`. At `60 fps` (`16.67 ms` per frame) it is about `620 million rays per second`.
 
-Those counts assume every path reaches both bounces. Time primary visibility, secondary traversal, shading and denoising separately on the target scene. Neighboring rays can diverge after a bounce. If material work dominates, try grouping active rays by material and measure the queue cost as well.
+The count assumes that every path makes both bounces. Measure the camera rays, the later rays, the shading and the denoising separately, in the scene you want to ship. After a bounce, rays from neighboring pixels go different ways and hit different materials, which a GPU handles badly. If most of the time goes into materials, try grouping the rays by material, and measure what the sorting costs as well.
 
 ---
 
-## Common failure modes and when NOT to use path tracing
+## What goes wrong, and when to use something else
 
-- **Double-counting direct light:** Adding `hit.emission` unconditionally while also running NEE doubles direct illumination (looks twice as bright and shifts shadows). Gate emissive hits with MIS (or skip only paths already fully covered by an explicit estimator).
-- **Forgetting `ReSTIR` with many lights:** Uniformly picking `1` light out of `10,000` streetlamps gives `1 / 10,000` probability of hitting the lamp right overhead — you are right back to firefly snow. Use a light BVH or **ReSTIR DI** (reservoir resampling) when uniform selection wastes samples on distant lights.
-- **Clamping fireflies blindly:** Hard-clamping sample radiance (`min(L, 10.0)`) removes bright speckles, but permanently darkens glossy reflections and small bright sun highlights. Prefer better sampling (MIS + ReSTIR) and reserve gentle clamping only for diffuse bounce `>= 2`.
-- **Specular-Diffuse-Specular (SDS) caustics:** Standard unidirectional path tracing cannot connect a shadow ray through refractive glass onto a floor (light behind glass is occluded to straight NEE rays). Pool caustics need photon mapping, manifold exploration, or dedicated fake caustic projection.
-- **When NOT to use path tracing:** Do not use full path tracing for competitive `240 Hz` esports titles, mobile/integrated GPUs without hardware ray tracing, or stylized games whose look depends on hand-authored non-physical lighting. Measure rasterization with baked lighting and probes as a baseline.
+- Direct light counted twice. If you add `hit.emission` at every hit while NEE also runs, the same light is counted two times and the room comes out twice as bright. Weight the hits on a lamp with MIS, or skip those that the other method already covers.
+- Many lights picked at random. With `10,000` streetlamps, the one right overhead is picked with a probability of `1 / 10,000`, and the noise is back. When most picks are too far away to matter, use a tree of lights (a light BVH) or ReSTIR DI, which draws several lamps and keeps a promising one.
+- Bright dots cut off everywhere. A hard limit such as `min(L, 10.0)` removes these dots, called fireflies, and it also darkens glossy reflections and small highlights of the sun for good. Improve the sampling first, with MIS and ReSTIR. Keep a gentle limit for diffuse bounces `>= 2`.
+- Light that is bent by glass or water. A straight shadow ray cannot reach a lamp through a surface that bends light, so a path tracer like this one finds almost none of the bright ripples on the floor of a pool. These patterns are called caustics, and they need photon mapping, manifold exploration, or a faked projection. The paths are known as specular-diffuse-specular (SDS).
+- Games where it does not fit. Full path tracing is a bad choice for competitive games at `240 Hz`, for phones and integrated GPUs without hardware ray tracing, and for stylized games whose look depends on light placed by hand. Compare it with rasterization, baked lighting and probes first.
