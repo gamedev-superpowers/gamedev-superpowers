@@ -21,6 +21,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - frame time runs out when you look into the distance: [When limits shape the design](../lessons/hardware-limits-as-creative-catalysts.md)
 
+## Game design
+
+- rendering the minimap costs too much frame time: [Maps and minimaps](../lessons/maps-and-minimaps.md)
+
 ## Systems design
 
 - late-game resources grow without bound: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)
@@ -49,6 +53,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - large piles are too slow on the CPU: [SIMD contact solving](../lessons/simd-contact-solving.md)
 - deformables too slow on the GPU because of constraint colors: [Vertex Block Descent](../lessons/vertex-block-descent.md)
+- the frame rate drops when a building collapses: [Destruction and fracture](../lessons/destruction-and-fracture.md)
 
 ## Animation
 
