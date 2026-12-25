@@ -675,5 +675,60 @@
    ],
    "source": "Iwata Asks: Super Mario Galaxy 2, Volume 2"
   }
+ },
+ "falling-sand": {
+  "prompt": "Store one material per cell in a dense array, with a few bytes of state and an updated stamp. Give each material a movement class (static, powder, liquid, gas) and properties (density, flammability, lifetime), and keep reactions in a table of pairs. Step at a fixed rate, rows from bottom to top, alternating the horizontal direction each step and picking the first diagonal from a seeded random generator. Stamp moved cells. Split the world into chunks of 64 by 64 cells, each with a dirty rectangle, and wake neighbors across borders. Only when profiling demands it, run chunks in four checkerboard passes and limit a move to half a chunk. Upload the grid as one texture. Add a debug view of dirty rectangles and cells updated per step.",
+  "symptoms": [
+   "falling sand stretches out into a trail",
+   "sand spreads further to one side and water drifts the same way every time",
+   "particles jump many cells in a single frame",
+   "sand hangs in the air at chunk borders",
+   "the frame rate drops as the world fills up",
+   "the multithreaded version duplicates or loses pixels",
+   "falling chunks jitter and kill the player",
+   "the whole level collapses into rubble",
+   "players die and do not know why"
+  ],
+  "engines": {
+   "unity": "Keep cells in a NativeArray and update chunks with the C# Job System and Burst, one batch of jobs per checkerboard pass. Draw by writing the pixels with Texture2D.SetPixelData and calling Apply, with point filtering.",
+   "unreal": "Keep cells in a TArray and run each checkerboard pass with ParallelFor over its chunks, then copy the changed regions into a dynamic texture.",
+   "godot": "Run the step in C# or GDExtension, since a per-cell GDScript loop limits the grid size. Split passes with WorkerThreadPool.add_group_task, write an Image and call ImageTexture.update."
+  },
+  "vr": "A flat cell grid reads as a screen: show it on a wall or table at a fixed distance, with each cell covering several display pixels so that single grains do not shimmer. A voxel version multiplies the cell count by the depth.",
+  "avoid": "Do not use it for effects that never change play. Do not simulate a large world without dirty rectangles. Do not add threads before a single-threaded version with dirty rectangles has proved too slow. Do not let it reach level geometry that a route or a puzzle depends on. Do not expect stable lockstep multiplayer from threads and unseeded randomness.",
+  "verify": "Drop a column and check that it falls together. Test for bias where it shows, over several seeds: tip a wide block of sand and compare the reach on both sides, drip sand on a narrow ledge and count what falls off each end, and drop water in the middle of a basin and compare the halves while it spreads. A slow drip on flat ground looks even with either fault. Count each material before and after thousands of steps with reactions off: the counts must not change. Pour across chunk borders. Compare threaded and single-threaded runs for conservation. Record cells updated and milliseconds per step for a settled scene and a chaotic one.",
+  "terms": [
+   "falling sand",
+   "sand simulation",
+   "powder game",
+   "cellular automata",
+   "dirty rect",
+   "chunk sleeping",
+   "Margolus neighborhood",
+   "pixel physics",
+   "destructible pixels",
+   "Noita"
+  ],
+  "levers": [
+   "cell size: the grain of the picture against cells per frame",
+   "scan order and direction: water drift, lopsided collapses and stretched falls",
+   "cells moved per step: how fast things fall and how quickly liquid levels out",
+   "material properties: what sinks, burns, melts or floats",
+   "dirty rectangle and sleep rules: what a settled world costs",
+   "chunk size and pass pattern: thread safety and the longest safe move",
+   "free particles for splashes: whether liquid flies or slumps",
+   "rigid bodies: whether collapse comes as pieces or as powder",
+   "damage rules: whether a physics glitch can kill",
+   "communication: whether players see why something happened"
+  ],
+  "bar": {
+   "shipped": "Splashing pixels leave the grid as free particles with velocity and gravity and return on impact, settled areas are skipped with dirty rectangles, and a rigid piece gets a new shape when its pixels are destroyed.",
+   "tells": [
+    "Liquid lands as a blob with no splash",
+    "A settled cave costs as much as an explosion",
+    "Broken objects keep their old collision outline"
+   ],
+   "source": "Exploring the Tech and Design of Noita"
+  }
  }
 }

@@ -58,6 +58,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - stacked boxes jitter or slowly sink: [Constraints and solvers](../lessons/constraint-solvers.md)
 - stacks jitter after I raised the solver stiffness: [Rigid-body solvers compared](../lessons/solver-comparison.md)
+- falling chunks jitter and kill the player: [Falling sand](../lessons/falling-sand.md)
 
 ## Animation
 

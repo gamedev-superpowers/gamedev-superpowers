@@ -22,6 +22,10 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - looping sounds restart from the beginning when you return to them: [Voice limiting and priority](../lessons/voice-limiting.md)
 
+## Physics engines
+
+- the multithreaded version duplicates or loses pixels: [Falling sand](../lessons/falling-sand.md)
+
 ## Gameplay systems
 
 - jump fires twice when two bound buttons overlap: [Input actions and bindings](../lessons/input-actions.md)

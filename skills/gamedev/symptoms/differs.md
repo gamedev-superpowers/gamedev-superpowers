@@ -52,6 +52,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Physics engines
 
 - joints drift apart or separate under load: [Constraints and solvers](../lessons/constraint-solvers.md)
+- sand spreads further to one side and water drifts the same way every time: [Falling sand](../lessons/falling-sand.md)
 
 ## Cars and driving
 
@@ -66,6 +67,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - the same seed gives a different world; generation differs between platforms: [Seeded noise](../lessons/seeded-noise.md)
 - multiplayer abilities desync or feel laggy because prediction was added per ability: [Ability systems: tags, costs, cooldowns](../lessons/gameplay-ability-system.md)
+- multiplayer desyncs after building belts: [Conveyor belts](../lessons/conveyor-belts.md)
 - replays diverge only between platforms or compiler settings: [Fixed-point math](../lessons/fixed-point-math.md)
 
 ## Architecture
