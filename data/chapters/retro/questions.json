@@ -6,7 +6,36 @@
    "Force 8:7 aspect globally because every CRT television stretched output that way",
    "Force square 1:1 pixels globally because modern LCD panels use square subpixels"
   ],
-  "why": "Consoles of that era output non-square pixels, but artists did not all compensate for it, so the correct look varies by game. Offering both is standard in emulators; forcing one breaks the other half of the library."
+  "why": "Consoles of that era output non-square pixels, but artists did not all compensate for it, so the correct look varies by game. Offering both is standard in emulators; forcing one breaks the other half of the library.",
+  "practice": [
+   {
+    "question": "Your SNES remaster draws the 256×224 picture at 4×, which is 1024×896 on a 1080p screen. You want to show it with the console's 8:7 pixels. What size do you draw?",
+    "answers": [
+     "About 1170×896, with the width multiplied by 8/7",
+     "1024×1024, with the height multiplied by 8/7",
+     "1024×896, since a 4× scale already keeps the ratio"
+    ],
+    "why": "An 8:7 pixel is wider than it is tall, so only the width grows. Stretching the height does the opposite, and a plain 4× scale leaves the pixels square."
+   },
+   {
+    "question": "You widened your remaster to 8:7 with nearest filtering. Now some bricks in a wall are a pixel wider than their neighbors, and the wall crawls as it scrolls. Players want sharp pixels. What do you change?",
+    "answers": [
+     "Scale by a whole number first, then resample smoothly once to the final width",
+     "Round each source column to its closest screen pixel before drawing the frame",
+     "Apply bilinear filtering straight from the 256-wide source to the final size"
+    ],
+    "why": "The stretch is not a whole multiple, so nearest filtering gives columns different widths. Rounding each column does the same thing, and filtering the small source directly blurs every pixel."
+   },
+   {
+    "question": "In your remaster's 8:7 mode, mouse clicks hit the menu buttons near the left edge and miss them further and further toward the right. The 1:1 mode works. What is the fix?",
+    "answers": [
+     "Undo the horizontal stretch on the cursor, then test it in source pixels",
+     "Add a fixed sideways offset to the cursor whenever the 8:7 mode is active",
+     "Move the buttons in the source picture until they line up in 8:7 mode"
+    ],
+    "why": "The error grows with distance because the picture is stretched and the hit test is not. A fixed offset can only be right in one column, and moving the buttons breaks the 1:1 mode."
+   }
+  ]
  },
  "crt-blending": {
   "question": "Your retro remaster shows a dithered checkerboard 'shadow' under every character. Players on modern monitors say it looks like a chessboard, but old footage shows a soft shadow. Which explanation and fix are right?",
@@ -15,7 +44,36 @@
    "The original console blended checkerboards via hardware alpha that the emulator omitted",
    "Non-integer viewport scaling aliased the shadow pattern; lock integer nearest-neighbor scaling"
   ],
-  "why": "Composite video and CRT phosphors blurred neighboring pixels, so the checkerboard read as a half-transparent shadow. Sharp displays show the pattern raw; either model the blur or replace the dither with real transparency."
+  "why": "Composite video and CRT phosphors blurred neighboring pixels, so the checkerboard read as a half-transparent shadow. Sharp displays show the pattern raw; either model the blur or replace the dither with real transparency.",
+  "practice": [
+   {
+    "question": "Your CRT shader blurs sideways with a Gaussian sigma of 0.5 source pixels, and a striped waterfall still looks striped. What do you try first?",
+    "answers": [
+     "Raise sigma to about 1 source pixel and measure the stripes again",
+     "Darken the scanlines until the stripes are harder to make out",
+     "Keep sigma at 0.5 and add the same blur in the vertical direction"
+    ],
+    "why": "Half a pixel of blur leaves alternating columns clearly visible. Scanlines and vertical blur work across rows, so neither one mixes the columns that make the stripes."
+   },
+   {
+    "question": "Your filter turns a striped waterfall translucent in the small window you develop in. At four times that window size, the stripes come back. What is the likely bug?",
+    "answers": [
+     "The blur width is counted in screen pixels instead of source pixels",
+     "The scanlines are too dark to hide the stripes in a window that large",
+     "The source texture uses nearest sampling when it should be bilinear"
+    ],
+    "why": "A blur measured on the output covers less of each source pixel as the window grows. Scanlines do not mix columns, and bilinear sampling softens the borders but keeps the stripes."
+   },
+   {
+    "question": "Your new retro game makes ghosts see-through by drawing every other column, and the CRT filter blends the gaps. Players must be able to turn the filter off. What should they see then?",
+    "answers": [
+     "Ghosts drawn with real alpha blending while the filter is off",
+     "Ghosts drawn in a checkerboard, which a sharp screen mixes better",
+     "The filter switched back on in any room that contains a ghost"
+    ],
+    "why": "Without the blur, any on-off pattern shows as a pattern, so the sharp mode needs real transparency. Forcing the filter back on overrides the choice the player made."
+   }
+  ]
  },
  "palette-tricks": {
   "question": "You pack retro sprites as 8-bit palette index textures and look up colors from a 1D palette LUT in the fragment shader, yet sprite outlines turn into noisy rainbow speckles. What texture setting broke it?",
