@@ -27,11 +27,14 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - players stop after getting the rare item and never return: [Reward schedules and drops](../lessons/reward-schedules.md)
 - players stop after the rewards run out: [Player motivation and self-determination theory](../lessons/player-motivation-sdt.md)
 - players quit at the same difficulty spike; skilled players are bored in the first hours: [Dynamic difficulty adjustment](../lessons/dynamic-difficulty-adjustment.md)
+- players quit at the boss: [Boss fights](../lessons/boss-fights.md)
 - new players stall on the main menu; players never discover advanced options; the ability wheel is ignored in combat; playtesters ask what to do after a long tutorial: [Hick's law and choices](../lessons/hicks-law-choice.md)
 
 ## Game feel
 
 - the screen is so busy that players miss bullets: [Juice and feedback layers](../lessons/juice-and-feedback-layers.md)
+- players complain about bloom: [Recoil and spread](../lessons/recoil-and-spread.md)
+- players miss the on-screen buttons or slide off the virtual joystick: [Touch controls](../lessons/touch-controls.md)
 
 ## Creative craft & ideation
 
@@ -44,6 +47,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 
 - players quit once they fall behind: [Positive and negative feedback loops](../lessons/feedback-loops.md)
 - players quit at a specific level where time per level suddenly jumps; players grind old content because it gives better XP per minute: [Progression curves](../lessons/progression-curves.md)
+- players hoard points because they are afraid to choose: [Skill trees](../lessons/skill-trees.md)
 - rewards stop motivating because the currency is worthless; players hoard consumables instead of using them: [Economy sinks and faucets](../lessons/economy-sinks-and-faucets.md)
 - players hoard a currency with nothing to spend it on: [Resource flow diagrams (Machinations)](../lessons/resource-flow-diagrams.md)
 - players farm the same boss for hours with no reward: [Loot tables and pity systems](../lessons/loot-tables-and-pity.md)

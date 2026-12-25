@@ -510,5 +510,117 @@
    "collision detection frequency: cost against missed hits",
    "element type and material model: the Hessian being solved"
   ]
+ },
+ "destruction-and-fracture": {
+  "prompt": "First write down what destruction changes for the player (route, sight, cover, score or only looks), which objects break, and whether the game is networked or saved. Choose the cheapest method that gives that: a swap to pre-fractured pieces for looks; a support graph of pre-fractured chunks with anchors for structures; runtime cutting of planar surfaces or voxels only when where you hit must matter. On damage, break bonds, flood fill from anchored pieces, and turn each unsupported group into one body. Cap live bodies, pool and recycle debris, replace small chips with particles, let debris ignore debris where nobody will notice, and remove or freeze it after it sleeps, off screen if possible. Keep gameplay-critical paths clear with indestructible frames or debris that does not block the player. Raise one event per break so navigation, sight, audio and save state update. For multiplayer, send the ordered damage commands and replicate only what matters to play.",
+  "symptoms": [
+   "the frame rate drops when a building collapses",
+   "pieces of a broken wall float in the air",
+   "debris blocks the player or gets stuck in doorways",
+   "enemies still walk around a wall that is gone",
+   "destruction looks different on each player's screen",
+   "broken objects explode violently apart",
+   "a whole building stands on one tiny piece"
+  ],
+  "engines": {
+   "unity": "No built-in fracture tool: swap an intact object for a prefab of Rigidbody pieces, or use a library such as NVIDIA Blast or a store asset. Pool the pieces, lower solver cost, and use layer collision settings so debris ignores debris.",
+   "unreal": "Chaos Destruction: fracture a mesh into a Geometry Collection in Fracture Mode, set cluster levels, damage thresholds and anchors, and break it with impacts or physics fields. The Chaos cache records a simulation for cheap replay.",
+   "godot": "No built-in fracture: replace the body with a scene of pre-cut RigidBody3D pieces. Use `freeze` for pieces that should not move yet, `can_sleep`, and collision layers so debris ignores debris."
+  },
+  "vr": "Large pieces falling past the head and strong camera shake cause discomfort. Keep shake off the headset view and keep debris from appearing inside the player.",
+  "avoid": "Do not build runtime fracture or structural stress for destruction that never changes a decision. Do not add full destruction to a game whose challenge depends on walls. Do not synchronize every debris transform in multiplayer.",
+  "verify": "Destroy the largest structure in one hit and record the worst frame, the physics time and the body count, then do it ten times in a row and check the count returns under the cap. Cut every support and look for floating pieces. Walk every required route after maximum damage. Check that AI paths, sight checks and sound react within a second. In multiplayer, break the same things on two machines at 150 ms latency and compare the final state, and join late.",
+  "terms": [
+   "destruction",
+   "destructible environment",
+   "fracture",
+   "pre-fractured",
+   "Voronoi fracture",
+   "runtime fracture",
+   "support graph",
+   "structural integrity",
+   "debris",
+   "Chaos Destruction",
+   "geometry collection",
+   "NVIDIA Blast",
+   "voxel destruction",
+   "breakable wall"
+  ],
+  "levers": [
+   "Method: swapped model, pre-cut chunks, surface cutting or voxels.",
+   "Chunk size and hierarchy: how many bodies one hit can create.",
+   "Anchors and bond strength: what stays up, and how readable collapse is.",
+   "Debris budget: lifetime, sleep, recycling and what collides with what.",
+   "Frame scheduling: run cutting off the main thread, or slice it over frames.",
+   "Level design: which surfaces can never break.",
+   "Feedback: dust, sound and decals that hide the swap and cheapen the pieces needed."
+  ],
+  "bar": {
+   "shipped": "Breaking work does not stall the frame, debris is pooled and recycled under a cap, unsupported parts fall, and every system that cared about the wall is told. In multiplayer all machines end with the same holes.",
+   "tells": [
+    "a freeze on the frame of the explosion",
+    "chunks hovering with nothing under them",
+    "debris that piles up until the frame rate falls"
+   ],
+   "cost": "Teardown's multiplayer keeps object state within about 1 Mbit per client and sends destruction as ordered deterministic commands rather than voxel data (2026).",
+   "source": "The unlikely story of Teardown Multiplayer"
+  }
+ },
+ "real-time-fluids": {
+  "prompt": "First ask what the fluid must do that a fake cannot: what the player can change, whether rules depend on it, how large and how far from the camera it is, and whether it is networked. Then pick the least: scrolling normal maps, summed waves or a flipbook for scenery; a height field for wakes, ripples and flooding over ground; a coarse 2D grid for gas or liquid seen from above or for spreading rules; cellular automata for pixel or block worlds; a 3D grid only for a small local volume; particles for pouring and splashes. Run the simulation at a fixed step, only where active, with solids written into it. Keep rules that must agree between players in a coarse deterministic CPU grid or analytic function and let the GPU detail be decoration. Set a budget in milliseconds and megabytes first and report both.",
+  "symptoms": [
+   "smoke goes through walls",
+   "my smoke looks like sprites and not a volume",
+   "water does not react to the boat or player",
+   "the water simulation explodes",
+   "the fluid sim is too slow",
+   "particle water looks like marbles",
+   "players see the smoke differently on different machines"
+  ],
+  "engines": {
+   "unity": "No general fluid solver built in; HDRP has a Water System for oceans, rivers and pools with deformers and foam. Otherwise write a compute shader grid or use VFX Graph particles and baked flipbooks.",
+   "unreal": "Niagara Fluids plugin: 2D templates aimed at games and 3D aimed at cinematics, with a flipbook baker for cheap playback. The Water plugin covers water bodies and buoyancy.",
+   "godot": "No built-in fluid solver: GPUParticles3D for particle effects, FogVolume for smoke-like density, and your own grid in a compute shader through RenderingDevice."
+  },
+  "vr": "A volume seen up close in stereo shows its grid and costs twice to draw. Keep volumes small, march at reduced resolution and check the edges in the headset.",
+  "avoid": "Do not simulate what nothing can disturb. Do not use particle liquid for a large calm body, or a height field for waterfalls and breaking waves. Do not let competitive play depend on a simulation that can differ between machines.",
+  "verify": "Record GPU and CPU time and memory with the most fluid the game can produce at once. Fire a long frame and a 20 Hz frame rate at it and check it stays stable and looks the same speed. Push it against thin walls and doors and look for leaks. Watch conserved amounts (height or density) over a minute for drift. In multiplayer, compare what two clients can see through the same smoke. Put the camera inside the volume.",
+  "terms": [
+   "fluid simulation",
+   "real-time fluids",
+   "stable fluids",
+   "Navier-Stokes",
+   "Eulerian grid",
+   "SPH",
+   "position based fluids",
+   "FLIP",
+   "height field water",
+   "shallow water equations",
+   "volumetric smoke",
+   "interactive water",
+   "falling sand",
+   "cellular automata",
+   "flipbook",
+   "ripple simulation"
+  ],
+  "levers": [
+   "Representation: fake, height field, 2D grid, 3D grid or particles.",
+   "Extent and resolution of the simulated region, and whether it follows the player.",
+   "Solver iterations: how much volume is preserved against time.",
+   "Time step: fixed or not, and substeps.",
+   "Rendering: ray march resolution, surface reconstruction, foam and spray that hide a coarse sim.",
+   "Gameplay link: which decisions read the fluid and how they stay in step.",
+   "Baking: what can be simulated offline and played back."
+  ],
+  "bar": {
+   "shipped": "Simulation runs only where something can see or touch it, at a fixed step, inside a measured budget; large water is analytic with local interaction added, and rules agree across machines.",
+   "tells": [
+    "a wake that stops at the edge of a visible square",
+    "smoke leaking through a wall",
+    "the frame rate halving when two effects overlap"
+   ],
+   "cost": "Atlas reports ocean waves and local interactive simulation together at barely more than 1 ms on contemporary GPUs (GDC 2019).",
+   "source": "Wakes, Explosions and Lighting: Interactive Water Simulation in Atlas"
+  }
  }
 }
