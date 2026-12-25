@@ -65,6 +65,34 @@
     mesh.frustumCulled = false; mesh.receiveShadow = true; return mesh;
   }
 
+  // ---- our robot as a solid figure, one unit tall, with its feet at zero and its face toward +z
+  const block = (p, x, y, z, a, b, c, r) => { const u = Math.max(Math.abs(p[0] - x) - a + r, 0), v = Math.max(Math.abs(p[1] - y) - b + r, 0), w = Math.max(Math.abs(p[2] - z) - c + r, 0); return Math.hypot(u, v, w) - r; };
+  function robot({ tint = C.info, cape = '#d8322c' } = {}) {
+    const { light } = Glow, body = light(tint), pale = light('#f4efe2'), dark = light('#16222e'), red = light(cape), gold = light('#ffd257'), eye = light('#eafcff');
+    const paint = Glow.clay({ grain: 0.05, scale: 24, rough: 0.42, rim: [0.16, 0.22, 0.26] }), root = new T.Group(), torso = new T.Group(), head = new T.Group(); root.add(torso); torso.add(head); head.position.y = 0.55;
+    const mesh = (geometry, parent) => { const m = new T.Mesh(geometry, paint); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+    const soft = (shape, size, tone, step = 0.035) => skin(shape, size.map((v) => -v), size, step, typeof tone === 'function' ? tone : () => tone);
+    const orb = (s, x, y, z, r, tone, glow = 0) => s.move(x, y, z).turned([[0, -r], [r * 0.7, -r * 0.7], [r, 0], [r * 0.7, r * 0.7], [0, r]], 12, tone, { glow }).move();
+    const skull = mesh(soft((p) => block(p, 0, 0, 0, 0.27, 0.205, 0.2, 0.075), [0.36, 0.3, 0.3], body), head); skull.position.y = 0.2;
+    const face = new Glow.Solid(); face.box(0, 0.2, 0.195, 0.4, 0.27, 0.035, dark, { bevel: 0.016 }); for (const q of [-1, 1]) orb(face, q * 0.28, 0.2, 0, 0.07, pale); face.box(0, 0.44, 0, 0.018, 0.09, 0.018, dark, { bevel: 0.004 }); orb(face, 0, 0.5, 0, 0.034, gold, 0.6); mesh(face.build(), head);
+    const eyes = [-1, 1].map((q) => { const s = new Glow.Solid(); s.box(0, 0, 0, 0.062, 0.13, 0.02, eye, { bevel: 0.008, glow: 1.5 }); const m = mesh(s.build(), head); m.position.set(q * 0.085, 0.2, 0.213); return m; });
+    const chest = mesh(soft((p) => melt(block(p, 0, 0.05, 0, 0.145, 0.12, 0.11, 0.06), block(p, 0, -0.12, 0, 0.115, 0.07, 0.095, 0.05), 0.02), [0.22, 0.28, 0.2], (p) => (p[1] < -0.055 && p[1] > -0.1 ? dark : body), 0.03), torso); chest.position.y = 0.4;
+    const badge = new Glow.Solid(); badge.box(0, 0.47, 0.112, 0.13, 0.13, 0.02, red, { bevel: 0.028 }); badge.middle = [0, 0.47, 0]; for (const part of [[[0.018, 0.045], [-0.03, -0.006], [0.0, -0.006]], [[-0.018, -0.045], [0.03, 0.006], [0.0, 0.006]]]) badge.face(part.map(([x, y]) => [x, 0.47 + y, 0.126]), gold, 0.7); mesh(badge.build(), torso);
+    const limb = (long, end, foot) => soft((p) => { const a = stick(p, [0, 0, 0], [0, -long, 0], 0.052, 0.046); return Math.min(a, foot ? block(p, 0, -long - 0.02, 0.03, 0.066, 0.045, 0.1, 0.035) : ball(p, 0, -long - 0.02, 0, 0.066)); }, [0.14, long + 0.14, 0.17], (p) => (p[1] < -long + (foot ? 0.03 : 0.045) ? end : body), 0.028);
+    const armShape = limb(0.17, pale, false), legShape = limb(0.17, pale, true);
+    const arms = [-1, 1].map((q) => { const m = mesh(armShape, torso); m.position.set(q * 0.185, 0.5, 0); return m; }), legs = [-1, 1].map((q) => { const m = mesh(legShape, root); m.position.set(q * 0.075, 0.235, 0); return m; });
+    // The cape is a small sheet that is bent again for every picture.
+    const NX = 6, NY = 8, sheet = new T.PlaneGeometry(1, 1, NX, NY), cloth = new T.Mesh(sheet, new T.MeshStandardMaterial({ color: cape, roughness: 0.75, side: T.DoubleSide })); cloth.castShadow = true; cloth.frustumCulled = false; torso.add(cloth);
+    // walk = how far through a step, run = how much of it shows, wind = how far the cape flies back, arm = [left, right] lift in radians
+    function pose({ t = 0, walk = 0, run = 0, wind = 0.3, arm = [0, 0], look = [0, 0], blink = false, squint = 0, crouch = 0, swim = 0 } = {}) {
+      const step = Math.sin(walk); legs[0].rotation.x = step * 0.85 * run; legs[1].rotation.x = -step * 0.85 * run; arms[0].rotation.set(-step * 0.7 * run - arm[0], 0, -0.16); arms[1].rotation.set(step * 0.7 * run - arm[1], 0, 0.16);
+      torso.position.y = Math.abs(Math.cos(walk)) * 0.035 * run + Math.sin(t * 2.4) * 0.006 - crouch; torso.rotation.x = 0.1 * run + swim; head.rotation.set(look[1] - 0.05 * run, look[0], Math.sin(t * 1.3) * 0.03);
+      eyes.forEach((e) => { e.scale.y = blink ? 0.12 : 1 - 0.65 * squint; });
+      const p = sheet.attributes.position; for (let j = 0, k = 0; j <= NY; j++) for (let i = 0; i <= NX; i++, k++) { const v = j / NY, u = i / NX - 0.5, fly = wind * v, wave = Math.sin(t * 9 - v * 5 + u * 2) * 0.035 * v * (0.35 + wind); p.setXYZ(k, u * lerp(0.24, 0.44, v), 0.55 - v * 0.44 * Math.cos(fly * 1.35) + wave * 0.5, -0.115 - v * 0.44 * Math.sin(fly * 1.35) - 0.05 * v * (1 - 4 * u * u) + wave); } p.needsUpdate = true; sheet.computeVertexNormals();
+    }
+    pose(); return { root, torso, head, arms, legs, cloth, pose };
+  }
+
   // ---- the panel under a picture
   const inside = (m, b) => m.x >= b.x && m.x <= b.x + b.w && m.y >= b.y && m.y <= b.y + b.h;
   function box(ctx, { x, y, w, h }, fill, stroke, width = 1.5, r = 12) {
@@ -94,5 +122,5 @@
   }
   function noGL(ctx, h) { U.text(ctx, 'This demo needs WebGL, which is not available in this browser', U.W / 2, h / 2, C.bad, 12, 'center'); }
 
-  window.Demo.Knead = { ease, toward, mixed, ball, egg, stick, melt, skin, fluffy, inside, box, button, hand, sendHand, stepHand, drawHand, noGL };
+  window.Demo.Knead = { ease, toward, mixed, ball, egg, stick, melt, block, skin, fluffy, robot, inside, box, button, hand, sendHand, stepHand, drawHand, noGL };
 })();
