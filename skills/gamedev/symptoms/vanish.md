@@ -47,6 +47,7 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 ## Audio
 
 - far sounds are too loud then cut off suddenly: [Audio attenuation](../lessons/audio-attenuation.md)
+- a sound is fine alone and disappears in the game: [Making sound effects](../lessons/making-sound-effects.md)
 - sounds randomly drop out in big fights: [Voice limiting and priority](../lessons/voice-limiting.md)
 - audio crackles or pops: [Audio latency and buffer size](../lessons/audio-latency.md)
 
