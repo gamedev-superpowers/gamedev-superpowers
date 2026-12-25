@@ -106,40 +106,40 @@
   function ear(solid, side, tint, size, lift) { const a = [side * 0.05, lift, 0], b = [side * 0.27, lift - 0.07, 0], tip = [side * 0.23, lift + size, 0.02]; solid.middle = [side * 0.15, lift, -0.05]; for (const z of [0.05, -0.07]) solid.face([[a[0], a[1], z], [b[0], b[1], z], tip], tint); solid.face([[a[0], a[1], 0.05], [a[0], a[1], -0.07], tip], tint); solid.face([[b[0], b[1], 0.05], [b[0], b[1], -0.07], tip], tint); solid.middle = [0, 0, 0]; return solid; }
   const WHITE = [1, 1, 1], INK = light('#2a1d2e'), CREAM = light('#fffaf0');
   let stage = null;
-  function open() {
-    if (stage || !T) return stage; const view = Glow.view({ shadows: true, levels: 4, grade: 'vec3 grade(vec3 c, vec2 at) { return c; }' }); if (!view) return null;
-    const scene = new T.Scene(), camera = new T.PerspectiveCamera(29, W / VIEW, 0.1, 60); camera.position.set(0, 7.5, 7.4); camera.lookAt(0, 0.28, -0.42);
+  const open = Demo.art.inParts(function* () {
+    if (!T) return null; const view = Glow.view({ shadows: true, levels: 4, grade: 'vec3 grade(vec3 c, vec2 at) { return c; }' }); if (!view) return null;
+    yield; const scene = new T.Scene(), camera = new T.PerspectiveCamera(29, W / VIEW, 0.1, 60); camera.position.set(0, 7.5, 7.4); camera.lookAt(0, 0.28, -0.42);
     scene.add(Glow.cover('void main() { gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.50), vec3(1.0, 0.80, 0.66), vAt.y), 1.0); }'));
     scene.add(new T.HemisphereLight(0xffffff, 0xff9c80, 1.7)); const key = new T.DirectionalLight(0xfff0dc, 3.7); key.position.set(-4, 8, 3.5); key.castShadow = true; key.shadow.mapSize.set(1536, 1536); Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 18 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 4; scene.add(key);
     const put = (geometry, material, more) => { const mesh = new T.Mesh(geometry, material); mesh.castShadow = mesh.receiveShadow = true; Object.assign(mesh, more); scene.add(mesh); return mesh; };
-    const plain = Glow.clay({ rough: 0.55, grain: 0.03, rim: [0.05, 0.03, 0.02] });
+    yield; const plain = Glow.clay({ rough: 0.55, grain: 0.03, rim: [0.05, 0.03, 0.02] });
     const table = put(new T.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xff8a68, roughness: 0.95 }), {}); table.position.y = -0.2; table.castShadow = false;
     const tray = new T.Group(); scene.add(tray); const base = new Glow.Solid(), rim = light('#fffdf8'), rimHigh = 0.86;
     base.box(0, -0.09, 0, HX * 2 + 0.3, 0.18, HZ * 2 + 0.3, light('#f3ece2'), { bevel: 0.05 }); for (const s of [-1, 1]) { base.box(s * (HX + 0.09), rimHigh / 2 - 0.05, 0, 0.17, rimHigh + 0.1, HZ * 2 + 0.36, rim, { bevel: 0.05 }); base.box(0, (s < 0 ? rimHigh : rimHigh * 0.72) / 2 - 0.05, s * (HZ + 0.09), HX * 2 + 0.36, (s < 0 ? rimHigh : rimHigh * 0.72) + 0.1, 0.17, rim, { bevel: 0.05 }); }
-    const body = new T.Mesh(base.build(), plain); body.castShadow = body.receiveShadow = true; tray.add(body);
-    const wood = Glow.clay({ rough: 0.6, grain: 0.10, scale: 9, rim: [0.05, 0.03, 0.02] }), walls = WALLS.map((v) => { const s = new Glow.Solid(), long = Math.max(v.hx, v.hz) * 2 - 0.09; s.move(0, 0, 0, v.hx < v.hz ? Math.PI / 2 : 0).box(0, -TALL / 2, 0, long, TALL, THICK * 2, light('#8d5a3a'), { bevel: 0.03, roof: light('#c98a58') }); blob(s, 0, 0.02, 0, 0.085, 0.07, 0.085, light('#ffe9b8')); const mesh = new T.Mesh(s.build(), wood); mesh.castShadow = mesh.receiveShadow = true; tray.add(mesh); return mesh; });
+    yield; const body = new T.Mesh(base.build(), plain); body.castShadow = body.receiveShadow = true; tray.add(body);
+    yield; const wood = Glow.clay({ rough: 0.6, grain: 0.10, scale: 9, rim: [0.05, 0.03, 0.02] }), walls = WALLS.map((v) => { const s = new Glow.Solid(), long = Math.max(v.hx, v.hz) * 2 - 0.09; s.move(0, 0, 0, v.hx < v.hz ? Math.PI / 2 : 0).box(0, -TALL / 2, 0, long, TALL, THICK * 2, light('#8d5a3a'), { bevel: 0.03, roof: light('#c98a58') }); blob(s, 0, 0.02, 0, 0.085, 0.07, 0.085, light('#ffe9b8')); const mesh = new T.Mesh(s.build(), wood); mesh.castShadow = mesh.receiveShadow = true; tray.add(mesh); return mesh; });
     // the marbles: glass with a band through the middle, so that you can see them roll
-    const ball = new T.SphereGeometry(R, 15, 11), count = ball.attributes.position.count; ball.setAttribute('color', new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3)); ball.setAttribute('glow', new T.BufferAttribute(new Float32Array(count).fill(0.2), 1));
+    yield; const ball = new T.SphereGeometry(R, 15, 11), count = ball.attributes.position.count; ball.setAttribute('color', new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3)); ball.setAttribute('glow', new T.BufferAttribute(new Float32Array(count).fill(0.2), 1));
     const glass = Glow.clay({ rough: 0.13, grain: 0, rim: [0.55, 0.5, 0.45], color: 'float band = abs(vOwn.y + 0.035 * sin(vOwn.x * 26.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.98, 0.94), smoothstep(0.022, 0.012, band) * 0.7);' });
     const marbles = new T.InstancedMesh(ball, glass, N); marbles.setColorAt(N - 1, new T.Color(1, 1, 1)); marbles.castShadow = marbles.receiveShadow = true; marbles.frustumCulled = false; tray.add(marbles);
     // the cats
-    const torso = new Glow.Solid(); blob(torso, 0, 0.36, 0, 0.36, 0.42, 0.33, WHITE); blob(torso, 0, 0.26, 0.2, 0.2, 0.26, 0.17, CREAM); const torsoShape = torso.build();
-    const skull = new Glow.Solid(); blob(skull, 0, 0, 0, 0.36, 0.29, 0.29, WHITE); for (const s of [-1, 1]) { ear(skull, s, WHITE, 0.24, 0.2); blob(skull, s * 0.075, -0.09, 0.245, 0.095, 0.072, 0.07, CREAM); } blob(skull, 0, -0.045, 0.31, 0.035, 0.025, 0.025, light('#ff6f86')); const skullShape = skull.build();
-    const wide = new Glow.Solid(), shut = new Glow.Solid(); for (const s of [-1, 1]) { blob(wide, s * 0.16, 0.05, 0.215, 0.09, 0.105, 0.065, CREAM, 0.2); blob(wide, s * 0.15, 0.045, 0.262, 0.055, 0.08, 0.035, INK); blob(wide, s * 0.15 + 0.02, 0.085, 0.292, 0.018, 0.02, 0.014, CREAM, 0.6); for (let k = -3; k <= 3; k++) blob(shut, s * 0.155 + k * 0.02, 0.01 + k * k * 0.004, 0.272 - k * k * 0.002, 0.02, 0.018, 0.018, INK); }
-    const pawShape = blob(new Glow.Solid(), 0, 0, 0, 0.11, 0.095, 0.15, CREAM).build(), tailShape = new Glow.Solid(); for (let k = 0; k < 12; k++) { const u = k / 11; blob(tailShape, 0.3 + 0.16 * Math.sin(u * 2.6), 0.1 + u * 0.55, -0.22 - 0.1 * Math.sin(u * 3), 0.075, 0.085, 0.075, WHITE); }
-    const tail = tailShape.build(), eyesMat = Glow.clay({ rough: 0.25, grain: 0, rim: [0, 0, 0] }), wideShape = wide.build(), shutShape = shut.build();
-    const cats = HUES.map((hue, k) => {
+    yield; const torso = new Glow.Solid(); blob(torso, 0, 0.36, 0, 0.36, 0.42, 0.33, WHITE); blob(torso, 0, 0.26, 0.2, 0.2, 0.26, 0.17, CREAM); const torsoShape = torso.build();
+    yield; const skull = new Glow.Solid(); blob(skull, 0, 0, 0, 0.36, 0.29, 0.29, WHITE); for (const s of [-1, 1]) { ear(skull, s, WHITE, 0.24, 0.2); blob(skull, s * 0.075, -0.09, 0.245, 0.095, 0.072, 0.07, CREAM); } blob(skull, 0, -0.045, 0.31, 0.035, 0.025, 0.025, light('#ff6f86')); const skullShape = skull.build();
+    yield; const wide = new Glow.Solid(), shut = new Glow.Solid(); for (const s of [-1, 1]) { blob(wide, s * 0.16, 0.05, 0.215, 0.09, 0.105, 0.065, CREAM, 0.2); blob(wide, s * 0.15, 0.045, 0.262, 0.055, 0.08, 0.035, INK); blob(wide, s * 0.15 + 0.02, 0.085, 0.292, 0.018, 0.02, 0.014, CREAM, 0.6); for (let k = -3; k <= 3; k++) blob(shut, s * 0.155 + k * 0.02, 0.01 + k * k * 0.004, 0.272 - k * k * 0.002, 0.02, 0.018, 0.018, INK); }
+    yield; const pawShape = blob(new Glow.Solid(), 0, 0, 0, 0.11, 0.095, 0.15, CREAM).build(), tailShape = new Glow.Solid(); for (let k = 0; k < 12; k++) { const u = k / 11; blob(tailShape, 0.3 + 0.16 * Math.sin(u * 2.6), 0.1 + u * 0.55, -0.22 - 0.1 * Math.sin(u * 3), 0.075, 0.085, 0.075, WHITE); }
+    yield; const tail = tailShape.build(), eyesMat = Glow.clay({ rough: 0.25, grain: 0, rim: [0, 0, 0] }), wideShape = wide.build(), shutShape = shut.build();
+    yield; const cats = HUES.map((hue, k) => {
       const coat = Glow.clay({ rough: 0.75, grain: 0.05, scale: 14, rim: [0.12, 0.08, 0.06] }), group = new T.Group(), head = new T.Group(), add = (shape, mat, to = group) => { const m = new T.Mesh(shape, mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
       add(torsoShape, coat); const tailMesh = add(tail, coat); add(skullShape, coat, head); const open = add(wideShape, eyesMat, head), closed = add(shutShape, eyesMat, head), paws = [-1, 1].map(() => add(pawShape, coat)); group.add(head); group.position.set((k - 3.5) * 0.84, 0.36, -HZ - 0.56); scene.add(group);
       return { group, head, open, closed, paws, coat, tail: tailMesh, tint: new T.Color().setRGB(...light(hue)), nap: 1, yaw: 0 };
     });
     // a clockwork mouse to push the marbles with. It faces -z
-    const toy = new Glow.Solid(), FUR = light('#7d8596'), PINK = light('#ff9fb0'); blob(toy, 0, 0, 0.06, 0.33, 0.33, 0.44, FUR); blob(toy, 0, -0.03, -0.3, 0.2, 0.19, 0.24, FUR); blob(toy, 0, -0.02, -0.54, 0.055, 0.05, 0.05, PINK);
+    yield; const toy = new Glow.Solid(), FUR = light('#7d8596'), PINK = light('#ff9fb0'); blob(toy, 0, 0, 0.06, 0.33, 0.33, 0.44, FUR); blob(toy, 0, -0.03, -0.3, 0.2, 0.19, 0.24, FUR); blob(toy, 0, -0.02, -0.54, 0.055, 0.05, 0.05, PINK);
     for (const e of [-1, 1]) { blob(toy, e * 0.25, 0.27, -0.2, 0.17, 0.17, 0.05, FUR); blob(toy, e * 0.25, 0.27, -0.24, 0.115, 0.115, 0.03, PINK); blob(toy, e * 0.11, 0.09, -0.43, 0.036, 0.042, 0.036, INK); }
     for (let k = 0; k < 16; k++) blob(toy, 0.1 * Math.sin(k * 0.55), -0.05 + 0.012 * k, 0.48 + k * 0.05, 0.035, 0.035, 0.035, PINK); toy.box(0, 0.42, 0.12, 0.05, 0.22, 0.05, light('#e0a63a'), { bevel: 0.01 }); for (const e of [-1, 1]) blob(toy, 0, 0.58, 0.12 + e * 0.1, 0.03, 0.085, 0.1, light('#e0a63a'));
-    const mouse = put(toy.build(), plain, { visible: false });
+    yield; const mouse = put(toy.build(), plain, { visible: false });
     return (stage = { view, scene, camera, tray, walls, marbles, cats, toy: mouse });
-  }
+  });
   const at = V(); const project = (x, y, z) => { at.set(x, y, z).project(stage.camera); return [(at.x + 1) * W / 2, (1 - at.y) * VIEW / 2]; };
   function under(m) { const { camera } = stage, o = camera.position, d = V(m.x / W * 2 - 1, 1 - m.y / VIEW * 2, 0.5).unproject(camera).sub(o), k = (0.36 - o.y) / d.y; return [o.x + d.x * k, o.z + d.z * k]; }
 
