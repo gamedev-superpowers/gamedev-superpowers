@@ -6,7 +6,7 @@
   const { C, clamp, lerp } = U;
   const { T } = GL;
   const { light, pill, DOT } = Glow;
-  const { ease, toward, mixed, egg, stick, melt, block, skin, inside, box, button } = Knead;
+  const { ease, toward, mixed, egg, stick, melt, block, skin, orb, slab, inside, box, button } = Knead;
   const W = U.W, VIEW = 416, PANEL = 176, H = VIEW + PANEL, TAU = Math.PI * 2;
 
   // ---------------------------------------------------------------- the rules
@@ -46,16 +46,6 @@
 
   // ---------------------------------------------------------------- shapes
   const tint = T && Object.fromEntries(Object.entries({ crumb: '#f0c070', crumb2: '#d99040', rind: '#9a5424', rind2: '#6e3818', char: '#3a2a26', char2: '#1e1614', mold: '#6fae7a', cheese: '#ffb41e', cheese2: '#e88a10', butter: '#fff0a0', melted: '#ffd95e', white: '#fffaf0', yolk: '#ff9d14', jam: '#d8143c', jam2: '#ff5a6e', ink: '#3a1c12', dough: '#f6e6c8', dough2: '#e2cba0', gull: '#ffffff', gray: '#8fa2b4', tip: '#2a3038', beak: '#ffb52e', beak2: '#e2562a', feet: '#ff8a4a', iris: '#ffe04a', black: '#0c0d12', berry: '#e8203c', leaf: '#4c9a3c', plate: '#fdfbf4', blue: '#3a78b8', straw: '#e8c078', gold: '#ffc83d', navy: '#26406e', wood: '#b07a4a', wood2: '#8a5a34', coffee: '#4a2a1a', red: '#d8322c', coil: '#ff6a2a' }).map(([k, v]) => [k, light(v)]));
-  const orb = (s, x, y, z, r, c, g = 0, n = 14, tall = 1) => s.move(x, y, z).turned([-1, -0.85, -0.5, 0, 0.5, 0.85, 1].map((u) => [Math.sqrt(1 - u * u) * r, u * r * tall]), n, c, { glow: g }).move();
-  // A flat thing with a round edge that faces +z. rim(angle) gives the distance from the middle, rings are [scale, z, color].
-  function slab(s, rim, rings, n = 44, { x = 0, y = 0, glow = 0 } = {}) {
-    const at = (k, [q, z]) => { const a = k / n * TAU, r = rim(a) * q; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; }, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); };
-    for (let j = 0; j + 1 < rings.length; j++) {
-      const dz = rings[j + 1][1] - rings[j][1], dr = (rings[j + 1][0] - rings[j][0]) * 0.4, up = (k) => { const a = k / n * TAU; return unit([Math.cos(a) * dz, Math.sin(a) * dz, -dr]); };
-      for (let k = 0; k < n; k++) { const q = [[k, j], [k + 1, j], [k + 1, j + 1], [k, j], [k + 1, j + 1], [k, j + 1]]; for (const [a, b] of q) s.push(at(a, rings[b]), Math.abs(dz) < 1e-5 ? [0, 0, dr > 0 ? -1 : 1] : up(a), rings[b][2], glow); }
-    }
-    return s;
-  }
   const BREAD = (() => { const pts = [[0.36, -0.36], [0.385, -0.1], [0.37, 0.06], [0.43, 0.16], [0.42, 0.3], [0.3, 0.385], [0, 0.4]], all = [...pts, ...pts.slice(0, -1).reverse().map(([x, y]) => [-x, y]), [-0.3, -0.4], [0.3, -0.4]]; return (a) => { const dx = Math.cos(a), dy = Math.sin(a); let far = 0.4; for (let k = 0; k < all.length; k++) { const p = all[k], q = all[(k + 1) % all.length], ex = q[0] - p[0], ey = q[1] - p[1], d = dx * ey - dy * ex; if (Math.abs(d) < 1e-6) continue; const u = (p[0] * ey - p[1] * ex) / d, v = (p[0] * dy - p[1] * dx) / d; if (u > 0 && v >= -1e-6 && v <= 1 + 1e-6) far = u; } return far; }; })();
   const wave = (r, much, n, turn = 0) => (a) => r * (1 + much * Math.sin(a * n + turn) + much * 0.6 * Math.sin(a * (n + 2) - turn * 2));
   function slice(kind) {

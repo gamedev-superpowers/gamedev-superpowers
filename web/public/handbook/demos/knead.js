@@ -4,7 +4,7 @@
 (() => {
   const { U, GL, Glow } = window.Demo;
   const { C, clamp, lerp } = U;
-  const { T } = GL;
+  const { T } = GL, TAU = Math.PI * 2;
 
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -65,6 +65,18 @@
     mesh.frustumCulled = false; mesh.receiveShadow = true; return mesh;
   }
 
+  // ---- small parts for a Glow.Solid
+  const orb = (s, x, y, z, r, c, g = 0, n = 14, tall = 1) => s.move(x, y, z).turned([-1, -0.85, -0.5, 0, 0.5, 0.85, 1].map((u) => [Math.sqrt(1 - u * u) * r, u * r * tall]), n, c, { glow: g }).move();
+  // A flat thing with a round edge that faces +z. rim(angle) gives the distance from the middle, rings are [scale, z, color].
+  function slab(s, rim, rings, n = 44, { x = 0, y = 0, glow = 0 } = {}) {
+    const at = (k, [q, z]) => { const a = k / n * TAU, r = rim(a) * q; return [x + Math.cos(a) * r, y + Math.sin(a) * r, z]; }, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); };
+    for (let j = 0; j + 1 < rings.length; j++) {
+      const dz = rings[j + 1][1] - rings[j][1], dr = (rings[j + 1][0] - rings[j][0]) * 0.4, up = (k) => { const a = k / n * TAU; return unit([Math.cos(a) * dz, Math.sin(a) * dz, -dr]); };
+      for (let k = 0; k < n; k++) { const q = [[k, j], [k + 1, j], [k + 1, j + 1], [k, j], [k + 1, j + 1], [k, j + 1]]; for (const [a, b] of q) s.push(at(a, rings[b]), Math.abs(dz) < 1e-5 ? [0, 0, dr > 0 ? -1 : 1] : up(a), rings[b][2], glow); }
+    }
+    return s;
+  }
+
   // ---- our robot as a solid figure, one unit tall, with its feet at zero and its face toward +z
   const block = (p, x, y, z, a, b, c, r) => { const u = Math.max(Math.abs(p[0] - x) - a + r, 0), v = Math.max(Math.abs(p[1] - y) - b + r, 0), w = Math.max(Math.abs(p[2] - z) - c + r, 0); return Math.hypot(u, v, w) - r; };
   function robot({ tint = C.info, cape = '#d8322c' } = {}) {
@@ -122,5 +134,5 @@
   }
   function noGL(ctx, h) { U.text(ctx, 'This demo needs WebGL, which is not available in this browser', U.W / 2, h / 2, C.bad, 12, 'center'); }
 
-  window.Demo.Knead = { ease, toward, mixed, ball, egg, stick, melt, block, skin, fluffy, robot, inside, box, button, hand, sendHand, stepHand, drawHand, noGL };
+  window.Demo.Knead = { ease, toward, mixed, ball, egg, stick, melt, block, skin, fluffy, orb, slab, robot, inside, box, button, hand, sendHand, stepHand, drawHand, noGL };
 })();
