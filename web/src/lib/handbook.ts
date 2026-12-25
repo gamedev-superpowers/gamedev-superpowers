@@ -269,6 +269,8 @@ export interface CaseStep {
   number?: [big: string, unit: string];
   /** Slug of the lesson whose demo shows the idea. */
   lesson?: string;
+  /** Slug of a lesson to link whose demo shows something else. */
+  read?: string;
   watch?: [source: string, at: string];
   clip?: [trailer: number, second: number, length?: number];
 }

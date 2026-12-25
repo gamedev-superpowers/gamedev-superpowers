@@ -260,7 +260,7 @@ for path in sorted((D / "cases").glob("*.json")):
     assert len(set(known)) == len(known), f"{where}: two sources share an id"
     assert set(cited) == set(known), f"{where}: cited but not listed, or listed but never cited: {set(cited) ^ set(known)}"
     assert sum(bool(source.get("first")) for source in story["sources"]) == 1, f"{where}: mark one source as first"
-    assert not (unknown := {step["lesson"] for step in steps if "lesson" in step} - slugs), f"{where}: unknown lessons {unknown}"
+    assert not (unknown := {step[key] for step in steps for key in ("lesson", "read") if key in step} - slugs), f"{where}: unknown lessons {unknown}"
     assert len(story.get("searchTitle", story["title"])) <= 60, f"{where}: searchTitle is over 60 characters"
     links = {source["id"]: source["url"] for source in story["sources"]}
     for number, step in enumerate(steps, 1):
