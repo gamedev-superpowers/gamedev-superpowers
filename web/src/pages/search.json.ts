@@ -6,7 +6,7 @@ import { peopleProfiles } from '../lib/people';
 import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl, personPageUrl, url } from '../lib/site';
 
 export interface SearchEntry {
-  kind: 'page' | 'lesson' | 'build' | 'case' | 'person' | 'console';
+  kind: 'page' | 'lesson' | 'build' | 'case' | 'person' | 'console' | 'source';
   name: string;
   note: string;
   url: string;

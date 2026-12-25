@@ -9,6 +9,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
+import daily
+
 ROOT = Path(__file__).resolve().parent.parent
 D = ROOT / "data"
 CHAPTERS_DIR = D / "chapters"
@@ -571,6 +573,7 @@ data = {
 out_json = ROOT / "web/src/generated/handbook.json"
 out_json.parent.mkdir(parents=True, exist_ok=True)
 out_json.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+(out_json.parent / "daily.json").write_text(json.dumps(daily.rounds(), ensure_ascii=False) + "\n", encoding="utf-8")
 # Clean up the retired 3 MB public browser bundle if left over from an earlier build.
 legacy_bundle = ROOT / "web/public/handbook/data.js"
 if legacy_bundle.exists():

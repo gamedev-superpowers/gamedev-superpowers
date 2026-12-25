@@ -63,33 +63,17 @@ function shuffle<T>(seed: number, items: T[]) {
   return out;
 }
 
-export function buildPuzzle(day: number, pool: Question[]): Round[] {
-  const used = new Set<string>();
-  // Deal each format from its own deck. A physics challenge replaces every sixth estimate.
-  const deal = (kind: Question['kind'], turn = day - 1): Round => {
-    const deck = pool.filter((q) => q.kind === kind);
-    const cycle = Math.floor(turn / deck.length);
-    const cards = shuffle(Math.imul(cycle + kind.charCodeAt(0), 2654435761), deck);
-    const index = turn % cards.length;
-    // A clash should not give away tomorrow's card. Search from mid-deck instead.
-    let question = cards[index];
-    const halfway = index + Math.floor(cards.length / 2);
-    for (let n = 0; n < cards.length && used.has(question.lesson); n++) {
-      question = cards[(halfway + n) % cards.length];
-    }
-    used.add(question.lesson);
+/** The choices of each round in the order this day shows them. The rounds themselves are chosen by tools/daily.py. */
+export function showRounds(day: number, questions: Question[]): Round[] {
+  // The fourth round used to be dealt before the third on even days, and the order of its choices depends on that.
+  const turns = day % 2 === 0 ? [1, 2, 4, 3, 5] : [1, 2, 3, 4, 5];
+  return questions.map((question, index) => {
     const options = question.kind === 'order' ? question.items : question.kind === 'look' ? question.variants :
       question.kind === 'quiz' ? question.answers : [];
-    const shown = shuffle(Math.imul(day + used.size * 17, 2654435761), options);
+    const shown = shuffle(Math.imul(day + turns[index] * 17, 2654435761), options);
     if (question.kind === 'order' && shown.every((s, i) => s === options[i])) shown.push(shown.shift()!);
     return { ...question, shown };
-  };
-  const physics = Math.floor(day / 2);
-  const look = deal('look');
-  const order = deal('order');
-  // Alternate between interactive physics tuning and live-demo estimation every other day.
-  const tune = day % 2 === 0 ? deal('tune', physics - 1) : null;
-  return [look, order, deal('quiz'), tune ?? deal('estimate', day - 1 - physics), deal('bug')];
+  });
 }
 
 type Tune = Extract<Round, { kind: 'tune' }>;

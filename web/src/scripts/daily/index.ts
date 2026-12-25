@@ -1,7 +1,7 @@
 import { mountBattle } from './battle';
 import { bugOf } from './bugs';
 import { mountControls, mountReview, type Stoppable } from './controls';
-import { buildPuzzle, dayDate, dayNumber, formats, type Question } from './puzzle';
+import { dayDate, dayNumber, formats, type Question, showRounds } from './puzzle';
 import { shareControls } from './share';
 import { sound } from './sound';
 import {
@@ -63,9 +63,11 @@ export async function mountDaily(root: HTMLElement) {
     healthText.textContent = total < WIN ? `${WIN - total}/${WIN} HP` : total > WIN ? `Fixed · +${total - WIN} bonus` : 'Fixed';
   });
   const url = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href;
-  const response = await fetch(root.dataset.pool!);
+  // Past the last planned day the rounds start over, until tools/daily.py plans more.
+  const planned = ((day - 1) % Number(root.dataset.count)) + 1;
+  const response = await fetch(`${root.dataset.days}${planned}.json`);
   if (!response.ok) throw new Error('Daily questions unavailable');
-  const rounds = buildPuzzle(day, (await response.json()) as Question[]);
+  const rounds = showRounds(day, (await response.json()) as Question[]);
   const days = load(notice);
   const dayUrl = (n: number) => (n === today ? location.pathname : `${location.pathname}?day=${n}`);
 
