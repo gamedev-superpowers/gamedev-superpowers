@@ -45,7 +45,9 @@
     const start = performance.now(), gl = r.getContext();
     await Demo.art.quiet(gl);
     await Demo.art.until(() => performance.now() - start > 20000 || programs.every((p) => p.isReady()));
-    for (const p of programs) {
+    // Many materials share a program, and every wait takes about 0.2 seconds.
+    for (const p of new Set(programs)) {
+      if (warm.has(p)) continue;
       p.getUniforms(); p.getAttributes(); warm.add(p);
       await Demo.art.quiet(gl);
     }
