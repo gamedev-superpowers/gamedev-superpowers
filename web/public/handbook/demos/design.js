@@ -11,7 +11,7 @@
     params: [{ k: 'p', label: 'Drop chance', min: 1, max: 20, step: 1, v: 5, unit: ' %' }, { k: 'start', label: 'Pity starts after', min: 5, max: 60, step: 5, v: 15, unit: ' tries' },
       { k: 'step', label: 'Pity: chance added per try', min: 1, max: 10, step: 1, v: 3, unit: ' %' }, { k: 'quit', label: 'Players quit after', min: 20, max: 120, step: 10, v: 50, unit: ' dry tries' }],
     init: () => ({ t: 0, n: 0, A: [], B: [] }),
-    roll(k, P, pity) { for (let t = 1; t < 400; t++) { const p = P.p / 100 + (pity && t > P.start ? (t - P.start) * P.step / 100 : 0); if (U.hash(k, t, pity ? 7 : 7) < p) return t; } return 400; },
+    roll(k, P, pity) { for (let t = 1; t < 400; t++) { const p = P.p / 100 + (pity && t > P.start ? (t - P.start) * P.step / 100 : 0); if (U.hash(k, t, 7) < p) return t; } return 400; },
     update(S, dt, P) { S.t += dt; const key = `${P.p}|${P.start}|${P.step}`; if (S.key !== key) Object.assign(S, this.init(), { key }); for (let r = 0; r < 12 && S.n < 1000; r++, S.n++) { S.A.push(this.roll(S.n, P, false)); S.B.push(this.roll(S.n, P, true)); } },
     draw(ctx, S, P, W, H) {
       const stats = (list) => {
@@ -183,7 +183,7 @@
     probs(P) { const w = Array.from({ length: P.n }, (_, k) => 1 / (k + 1) ** P.skew), s = w.reduce((a, b) => a + b, 0); return w.map((x) => x / s); },
     cost(i, item, P) {
       if (!i) return 0.2 + 0.15 * Math.log2(P.n + 1) + 0.006 * P.n; // flat list: every item competes, plus a little scanning
-      const g = Math.floor(item / P.chunk), groups = Math.ceil(P.n / P.chunk), pr = this.probs(P), pg = pr.slice(g * P.chunk, (g + 1) * P.chunk).reduce((a, b) => a + b, 0);
+      const g = Math.floor(item / P.chunk), pr = this.probs(P), pg = pr.slice(g * P.chunk, (g + 1) * P.chunk).reduce((a, b) => a + b, 0);
       return 0.2 + 0.15 * (Math.log2(1 / Math.max(0.02, pg)) * 0.6 + Math.log2(P.chunk + 1)) + (g ? 0.12 : 0);
     },
     update(S, dt, P) {

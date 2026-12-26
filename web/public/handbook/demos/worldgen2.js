@@ -7,7 +7,7 @@
   const canvas = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
   const snap = x => Math.round(x / 2) * 2;
   const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  const { sin, cos, hypot, round, floor, abs, min, max, sqrt, PI } = Math;
+  const { sin, cos, hypot, round, floor, abs, min, max, PI } = Math;
   const rgb = color => [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16));
 
   // Pair of views with a measured result on the right of each header, as in the sibling chapter.
@@ -19,7 +19,7 @@
   // ===================================================================================
   // Procedural scattering: one hillside, 4 x 3 streamed tiles of 80 px, a road, a cliff and a pond.
   // ===================================================================================
-  const MW = 320, MH = 240, TILE = 80, TX = 4, TY = 3, GW = MW / 2, GH = MH / 2;
+  const MW = 320, MH = 240, TILE = 80, TX = 4, GW = MW / 2, GH = MH / 2;
   const TREE_R = 14, BUSH_R = 7, NAMES = 'ABCDEFGHIJKL';
   const ORDER_A = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
   const ORDER_B = [1, 5, 2, 0, 4, 6, 9, 3, 8, 10, 7, 11];

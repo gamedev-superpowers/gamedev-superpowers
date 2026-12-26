@@ -202,7 +202,7 @@
     const shut = 1 - open; if (shut < 0.005) return; const y = VIEW * 0.55;
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, VIEW); ctx.clip();
     for (const [top, k] of [[true, 0], [false, 0], [true, 1], [false, 1]]) {
-      const s = top ? -1 : 1, away = open * VIEW * 0.75, edge = y + s * (away * 0.55 - 6 - k * 7), mid = y + s * (away * 1.25 - 6 - k * 7) + (top ? 26 : 26) * shut, far = top ? -10 : VIEW + 10;
+      const s = top ? -1 : 1, away = open * VIEW * 0.75, edge = y + s * (away * 0.55 - 6 - k * 7), mid = y + s * (away * 1.25 - 6 - k * 7) + 26 * shut, far = top ? -10 : VIEW + 10;
       ctx.beginPath(); ctx.moveTo(-10, far); ctx.lineTo(-10, edge); ctx.quadraticCurveTo(W / 2, mid * 2 - edge, W + 10, edge); ctx.lineTo(W + 10, far); ctx.closePath();
       const g = ctx.createLinearGradient(0, top ? 0 : VIEW, 0, y); g.addColorStop(0, '#1d1220'); g.addColorStop(1, '#0a070d'); ctx.fillStyle = g; ctx.globalAlpha = k ? 1 : 0.55; ctx.fill();
     }

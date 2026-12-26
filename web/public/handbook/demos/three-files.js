@@ -10,7 +10,7 @@
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
 
   // ---------------------------------------------------------------- the files. Pictures say what number 0, 1 and 2 look like. Scripts are bytes and lines to say.
-  const [WALK, SAY, TAKE, JUMP, LIGHT, WAIT, AGAIN] = [1, 2, 3, 4, 5, 6, 7];
+  const [WALK, SAY, TAKE, JUMP, LIGHT, , AGAIN] = [1, 2, 3, 4, 5, 6, 7];
   const PICTURES = {
     cellar: { who: ['guard', 'rat', 'ghost'], thing: 'cheese', places: ['door', 'table', 'middle', 'stairs', 'away'], x: [48, 122, 186, 282], rest: [126, 110], tones: ['#ffd36a', '#c9c2d6', '#a9f0ff'] },
     shop: { who: ['keeper', 'cat', 'burglar'], thing: 'pie', places: ['door', 'table', 'middle', 'counter', 'away'], x: [48, 122, 186, 268], rest: [125, 109], tones: ['#e6b6ff', '#ffb45c', '#ffffff'] },

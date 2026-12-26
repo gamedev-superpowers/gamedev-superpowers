@@ -155,10 +155,10 @@
 
   function cast(c, S) {
     const x = S.mx - S.cam + W / 2, y = FLOOR + 14, home = Math.round(S.home / SEG) * SEG - S.cam + W / 2, a = S.phase === 'act' ? S.clock : -1, b = S.beat, wrong = a >= 0 && !S.right, cx = home + CUP, t = S.t;
-    const sideX = S.choice === 'left' ? home - 195 : home + 195, foe = wrong ? S.foe : '', from = S.foeSide === 'left' ? 1 : -1;
+    const foe = wrong ? S.foe : '', from = S.foeSide === 'left' ? 1 : -1;
     // Pip waits where Pip said
     if (b.kind === 'talk' || b.kind === 'speech') {
-      const good = b.kind === 'talk' ? b.safe : b.safe, px = home + (good === 'left' ? -1 : 1) * 430; mouse(c, px, y - 8, 0.98, { dir: good === 'left' ? 1 : -1, coat: 'pip', scarf: true, t }); if (b.kind === 'talk') { const rx = home + (good === 'left' ? 1 : -1) * lerp(430, 292, foe === 'rook' ? ease(a * 3) : 0); mouse(c, rx, y - 8, 1.22, { dir: good === 'left' ? -1 : 1, coat: 'rook', hat: true, t }); }
+      const good = b.safe, px = home + (good === 'left' ? -1 : 1) * 430; mouse(c, px, y - 8, 0.98, { dir: good === 'left' ? 1 : -1, coat: 'pip', scarf: true, t }); if (b.kind === 'talk') { const rx = home + (good === 'left' ? 1 : -1) * lerp(430, 292, foe === 'rook' ? ease(a * 3) : 0); mouse(c, rx, y - 8, 1.22, { dir: good === 'left' ? -1 : 1, coat: 'rook', hat: true, t }); }
     }
     if (b.kind === 'speech') trap(c, home + (b.trap === 'left' ? -205 : 205), y + 2, foe === 'trap' ? (a - 0.36) * 12 : 0);
     if (foe === 'cat') { const u = Math.min(a * 3.2, (S.actLong - a) * 2.6); c.save(); if (from < 0) { c.translate(W, 0); c.scale(-1, 1); } cat(c, clamp(u, 0, 1), clamp((a - 0.42) * 6, 0, 1) * clamp((1.05 - a) * 5, 0, 1), t); c.restore(); }

@@ -7,7 +7,7 @@
   const { C, clamp, lerp } = U;
   const { T } = GL;
   const { light, pill, DOT } = Glow;
-  const { ease, toward, mixed, ball, stick, melt, skin, inside, box, button } = Knead;
+  const { ease, toward, mixed, inside, box, button } = Knead;
   const W = U.W, VIEW = 392, PANEL = 196, H = VIEW + PANEL, TAU = Math.PI * 2, DEG = Math.PI / 180;
 
   // ---------------------------------------------------------------- the rules

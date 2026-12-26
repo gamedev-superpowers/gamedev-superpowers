@@ -1,7 +1,6 @@
 // Demos for batch 2: height maps, client prediction, flow fields, data-oriented design, sound occlusion, voice limiting, adaptive music
 (() => {
   const { define, U } = window.Demo; const { C } = U;
-  const ago = (S, k) => S.t - k;
 
   // ---------- Height maps ----------
   define('height-maps', {
@@ -271,7 +270,7 @@
     init: () => ({ t: 0, gi: 0, goalT: 0, A: [], B: [], ff: null, costA: 0, costB: 0, stackA: 0, stackB: 0, rs: 1 }),
     spawn(S, k) { const r = U.hash(k, S.rs++, 3), r2 = U.hash(k, S.rs++, 4); let x, y; do { x = (r * 3 + U.hash(S.rs++, 1) * 2) | 0; y = (r2 * 8 + U.hash(S.rs++, 2) * 3) % 8 | 0; } while (wall(x, y)); return [(x + 0.5) * CELL, (y + 0.5) * CELL]; },
     update(S, dt, P) {
-      S.t += dt; const g = GOALS[S.gi];
+      S.t += dt; 
       if (!S.ff || S.t - S.goalT > 5) { if (S.ff) S.gi = (S.gi + 1) % GOALS.length; const G = GOALS[S.gi]; S.goalT = S.t; S.ff = flowField(G[0], G[1]); S.costB = S.ff.n; S.costA = 0; S.A.forEach((u) => this.plan(S, u)); }
       while (S.A.length < P.n) { const p = this.spawn(S, S.A.length); const u = { x: p[0], y: p[1] }; this.plan(S, u); S.A.push(u); S.B.push({ x: p[0], y: p[1], vx: 0, vy: 0 }); }
       S.A.length = S.B.length = Math.min(S.A.length, P.n);
@@ -328,14 +327,14 @@
     layout(P) {
       const key = P.obj + P.heap; if (this._lay && this._lay.key === key) return this._lay; const lines = parseInt(P.obj, 10) / 64, n = Math.min(48, Math.floor(160 / lines)), order = [...Array(n).keys()];
       if (P.heap.startsWith('objects scattered')) for (let k = n - 1; k > 0; k--) { const j = Math.floor(U.hash(k, 9) * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
-      const base = order.map((slot) => slot * lines + (P.heap.startsWith('objects scattered') ? 0 : 0)); return (this._lay = { key, lines, n, base });
+      const base = order.map((slot) => slot * lines); return (this._lay = { key, lines, n, base });
     },
     update(S, dt, P) {
       const lay = this.layout(P); if (S.key !== lay.key) { Object.assign(S, this.init(), { key: lay.key }); }
       S.t += dt; S.acc += dt * 10;
       while (S.acc >= 1) { S.acc -= 1; const i = S.i % lay.n;
         if (i === 0) { S.cacheA = []; S.cacheB = []; S.hitA = S.missA = S.hitB = S.missB = 0; }
-        const touch = (cache, line, lane) => { const pre = cache.includes(line) || cache.includes(line - 1) && lane === 1; const hit = cache.includes(line), pf = !hit && cache.includes(line - 1) && (lane === 1 || !P.heap.startsWith('objects scattered')); if (!hit) { cache.push(line); if (cache.length > 8) cache.shift(); } S.flash.push({ lane, line, t: S.t, kind: hit ? 'hit' : pf ? 'pf' : 'miss' }); return hit || pf; };
+        const touch = (cache, line, lane) => { const hit = cache.includes(line), pf = !hit && cache.includes(line - 1) && (lane === 1 || !P.heap.startsWith('objects scattered')); if (!hit) { cache.push(line); if (cache.length > 8) cache.shift(); } S.flash.push({ lane, line, t: S.t, kind: hit ? 'hit' : pf ? 'pf' : 'miss' }); return hit || pf; };
         touch(S.cacheA, lay.base[i], 0) ? S.hitA++ : S.missA++;
         const ln = Math.floor(i / 16); let all = true; for (let a = 0; a < 4; a++) all = touch(S.cacheB, 200 + a * 40 + ln, 1) && all; all ? S.hitB++ : S.missB++;
         S.i++; }

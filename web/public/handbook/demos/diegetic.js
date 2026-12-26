@@ -666,7 +666,7 @@
   function bearings(S) { const d = S.diver, [bx, bz] = SITES[S.site]; return { way: wrap(Math.atan2(-(bx - d.x), -(bz - d.z)) - S.eye.yaw), eel: wrap(S.beast.angle - S.eye.yaw), away: Math.hypot(bx - d.x, bz - d.z) }; }
 
   function render(ctx, G, S) {
-    const r = GL.get(), { sea, targets: t, quad, passes, view, game } = G, o = aim(G, S), b = bearings(S);
+    const r = GL.get(), { sea, targets: t, quad, passes, view } = G, o = aim(G, S), b = bearings(S);
     const scale = ctx.getTransform().a || 1, w = Math.round(W * scale), h = Math.round(VIEW * scale), size = r.getSize(new T.Vector2());
     if (size.x !== w || size.y !== h) r.setSize(w, h, false);
     const auto = r.autoClear, tone = r.getClearColor(new T.Color()); r.autoClear = true; r.setClearColor(0x000000);

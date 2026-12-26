@@ -6,8 +6,7 @@
   const { C, clamp, lerp } = U;
   const { T } = GL;
   const { light, pill, DOT } = Glow;
-  const W = U.W, VIEW = 440, PANEL = 124, H = VIEW + PANEL, TAU = Math.PI * 2;
-  const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
+  const W = U.W, VIEW = 440, PANEL = 124, H = VIEW + PANEL;
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
   // ---------------------------------------------------------------- the levels, measured in tiles

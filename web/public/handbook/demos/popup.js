@@ -3,9 +3,9 @@
 // landmark game, and the page shows the problem that rule solves, or what happens when two borrowed rules disagree.
 (() => {
   const { U, GL, Glow, define } = window.Demo;
-  const { C, clamp, lerp } = U;
+  const { C, clamp } = U;
   const { T } = GL;
-  const { light, pill, DOT } = Glow;
+  const { light, DOT } = Glow;
   const W = U.W, VIEW = 396, PANEL = 206, H = VIEW + PANEL, TAU = Math.PI * 2;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -18,9 +18,9 @@
   ];
 
   // ---------------------------------------------------------------- the hill, in squares
-  const LONG = 22, BASE = 2, SPEED = 4.3, FALL = 30, LEAP = 12.4, CLOCK = 1.5, SPOTS = { hole: 4, thorns: 4, bug: 4, cliff: 5 };
+  const LONG = 22, BASE = 2, SPEED = 4.3, FALL = 30, LEAP = 12.4, CLOCK = 1.5;
   function makeHill(order, random) {
-    const h = [BASE, BASE, BASE], things = [], coins = [], wide = order.map((k) => SPOTS[k]);
+    const h = [BASE, BASE, BASE], things = [], coins = [];
     order.forEach((kind, n) => {
       const x = h.length, low = BASE, one = random();
       if (kind === 'hole') { h.push(low, 0, 0, low); things.push({ kind, x: x + 1, wide: 2 }); coins.push([x + 1, low + 2.4], [x + 2, low + 2.4]); }

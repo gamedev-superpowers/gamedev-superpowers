@@ -1,13 +1,10 @@
 // Demos for the architecture and systems design chapters
 (() => {
   const { define, U } = window.Demo; const { C } = U;
-  const plot = (ctx, x0, y0, w, h, pts, col, { lo, hi, dash, lw = 1.5 } = {}) => { const ys = pts.map((p) => p[1]), a = lo ?? Math.min(...ys), b = hi ?? Math.max(...ys), xs = pts.map((p) => p[0]), xa = Math.min(...xs), xb = Math.max(...xs);
-    const X = (x) => x0 + ((x - xa) / (xb - xa || 1)) * w, Y = (y) => y0 + h - ((y - a) / (b - a || 1)) * h; ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) ctx.setLineDash(dash); ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; return { X, Y }; };
   const box = (ctx, x, y, w, h, label, stroke = C.line, fill = C.bg2, color = C.ink, size = 10) => {
     U.shape(ctx, x, y, w, h, fill, stroke);
     U.text(ctx, label, x + w / 2, y + h / 2 + size * 0.36, color, size, 'center');
   };
-  const axes = (ctx, x0, y0, w, h) => { ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + h); ctx.lineTo(x0 + w, y0 + h); ctx.stroke(); };
 
   // ---------- ECS: objects scattered in memory vs packed arrays (measured) ----------
   // Timing: both loops really run in this tab every frame (V8 object graph vs Float32Array).
@@ -153,10 +150,6 @@
   function curvePt(x1, y1, x2, y2, u) {
     const mx = (x1 + x2) / 2, t = 1 - u;
     return [t ** 3 * x1 + 3 * t * t * u * mx + 3 * t * u * u * mx + u ** 3 * x2, t ** 3 * y1 + 3 * t * t * u * y1 + 3 * t * u * u * y2 + u ** 3 * y2];
-  }
-  function glowOrb(ctx, x, y, r, col) {
-    ctx.save(); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
   define('event-bus', {
     h: 460,

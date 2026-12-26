@@ -318,7 +318,7 @@
     if (S.asks > 0) { const p = S.pieces[0]; for (const [dx, dy] of WAYS) if (!isWall(G, G.hero.x + dx, G.hero.y + dy)) { const a = 0.55 + 0.1 * Math.sin(t * 5), tip = [p.x + dx * (0.62 + a * 0.35), 0.06, p.z + dy * (0.62 + a * 0.35)]; for (const q of [1, -1]) lines.put(tip, [tip[0] - dx * 0.17 + dy * q * 0.17, 0.06, tip[2] - dy * 0.17 + dx * q * 0.17], 4, GOLD, S.asks); } }
 
     // pieces on their chips
-    let c = 0; const RED = [0.62, 0.05, 0.05], GREEN = [0.05, 0.30, 0.17];
+    let c = 0; const RED = [0.62, 0.05, 0.05];
     const hero = S.pieces[0]; s.torch.position.set(hero.x + 0.5, 2.9, hero.z + 1.0); s.torch.intensity = dark * 17 * (0.9 + 0.1 * U.noise1(t * 8, 2));
     S.pieces.forEach((p, k) => {
       const mesh = s.pieces[k], show = !p.gone; mesh.visible = show; if (!show) return;
@@ -466,7 +466,7 @@
 
   function playJob(S, job) {
     const { u, move } = job, me = S.pieces[job.e.who];
-    if (move) { const [a, b, from, to, high] = move, v = ease((u - a) / (b - a)); if (u >= a) { me.x = lerp(from[0], to[0], v); me.z = lerp(from[1], to[1], v); me.lift = Math.sin(v * Math.PI) * high * (u < b || high < 1.5 ? 1 : 1); if (u >= b) me.lift = 0; } }
+    if (move) { const [a, b, from, to, high] = move, v = ease((u - a) / (b - a)); if (u >= a) { me.x = lerp(from[0], to[0], v); me.z = lerp(from[1], to[1], v); me.lift = Math.sin(v * Math.PI) * high; if (u >= b) me.lift = 0; } }
     if (job.right) Object.assign(S.hands[0], follow(job.right, u)); if (job.left) Object.assign(S.hands[1], follow(job.left, Math.min(1, u)));
     while (job.marks.length && u >= job.marks[0][0]) { job.marks.shift()[1](); if (S.dice && S.dice.t === 0) job.thrown = true; }
   }

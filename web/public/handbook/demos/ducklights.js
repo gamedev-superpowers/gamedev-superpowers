@@ -5,7 +5,7 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light, pill, NOISE, cover } = Glow;
+  const { light, pill, cover } = Glow;
   const W = U.W, VIEW = 408, PANEL = 146, H = VIEW + PANEL;
   const LIGHTS = 4, EDGES = 16, OPEN = 3, DUCKS = 4, BACK = -5, FOV = 40; // three lights to draw, and a lamp above the picture
   const add = (a, b, s = 1) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s], len = (a) => Math.hypot(...a), unit = (a) => { const l = len(a) || 1; return a.map((v) => v / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

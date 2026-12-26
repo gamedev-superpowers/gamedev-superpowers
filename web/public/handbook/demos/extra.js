@@ -703,7 +703,7 @@
       B.forEach(([x, y, w, h]) => { let t0 = -1e9, t1 = 1e9; for (const [o, d, lo, hi] of [[ox, dx, x, x + w], [oy, dy, y, y + h]]) { if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return; continue; } let a1 = (lo - o) / d, a2 = (hi - o) / d; if (a1 > a2) [a1, a2] = [a2, a1]; t0 = Math.max(t0, a1); t1 = Math.min(t1, a2); } if (t1 >= t0 && t0 > 0) best = Math.min(best, t0); });
       return best; },
     draw(ctx, S, P, W, H) {
-      U.clear(ctx, H); const wd = this.world(P.n), lh = H / 2, ox = 320 + Math.sin(S.t * 0.3) * 120, oy = 148, dir = -Math.PI / 2 + Math.sin(S.t * 0.45) * 0.5, fov = 1.1, R = 360;
+      U.clear(ctx, H); const wd = this.world(P.n), ox = 320 + Math.sin(S.t * 0.3) * 120, oy = 148, dir = -Math.PI / 2 + Math.sin(S.t * 0.45) * 0.5, fov = 1.1, R = 360;
       const FINE = 512, fine = new Float32Array(FINE); for (let k = 0; k < FINE; k++) fine[k] = this.ray(wd.B, ox, oy, dir - fov / 2 + ((k + 0.5) / FINE) * fov);
       const bins = P.bins, depth = new Float32Array(bins); for (let b = 0; b < bins; b++) { let m = 0; for (let k = Math.floor((b * FINE) / bins); k < Math.floor(((b + 1) * FINE) / bins); k++) m = Math.max(m, fine[k]); depth[b] = m; }
       const st = wd.O.map(([x, y, r]) => { const dx = x - ox, dy = y - oy, dist = Math.hypot(dx, dy); let a = Math.atan2(dy, dx) - dir; a = Math.atan2(Math.sin(a), Math.cos(a)); const half = Math.asin(Math.min(1, r / dist));

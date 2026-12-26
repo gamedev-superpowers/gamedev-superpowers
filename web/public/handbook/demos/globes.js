@@ -272,7 +272,7 @@
   }
 
   // ---------------------------------------------------------------- the picture
-  const GOLD = light('#ffc44d', 2.4), FLAKE = [1.0, 1.15, 1.5], PINK = light(C.bad, 2.2), TEAL = light(C.info, 2), FOG = light('#8a90b8', 0.5);
+  const GOLD = light('#ffc44d', 2.4), FLAKE = [1.0, 1.15, 1.5], PINK = light(C.bad, 2.2), TEAL = light(C.info, 2);
   function show(S, w, s, t, { live, kept }) {
     // `s` is the state this globe shows, or null for an empty globe
     const is = s || START, has = (k) => live || (s && kept[k]);

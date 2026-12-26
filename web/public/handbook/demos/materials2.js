@@ -468,7 +468,7 @@
     } else if (id === 3) {
       const px = x - CRATE.x, pz = z - CRATE.z, a = CRATE.c * px - CRATE.s * pz, b = y - CRATE.y, c = CRATE.s * px + CRATE.c * pz, h = CRATE.h;
       const ax = abs(a), ay = abs(b), az = abs(c), top = ay > max(ax, az);
-      const side = !top, edge = side ? h - max(min(ax, az) > h - 0.06 ? 0 : 0, ay) : h - max(ax, az);
+      const side = !top, edge = side ? h - ay : h - max(ax, az);
       const band = side && ay < 0.05, bracket = side && ay > h - 0.1 && max(ax, az) > h - 0.003 && min(ax, az) > h - 0.12;
       if (band || bracket) { set(STEEL, 0.35, 1, STEEL_W, 0.22, 1, 0.9 + 0.15 * vnoise(a * 20 + c * 20, b * 20, 3)); return; }
       const u = top ? a : ax > az ? c : a, v = top ? c : b;

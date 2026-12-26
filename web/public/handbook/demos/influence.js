@@ -3,7 +3,7 @@
 // Left: the two base maps (enemy threat in red, ally threat in blue). Right: the recipe's result.
 (() => {
   const { U, define } = Demo;
-  const { C, clamp, mix } = U;
+  const { C, clamp } = U;
   const range = (k, label, min, max, v, step = 1, unit = '') => ({ k, label, min, max, v, step, unit });
 
   const COLS = 16, ROWS = 14, CELL = 18, GX = 16, GY = 44, H = 340, PANEL_W = 320;

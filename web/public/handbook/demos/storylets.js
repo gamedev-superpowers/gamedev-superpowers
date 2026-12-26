@@ -32,7 +32,7 @@
   const openCards = (S, P) => DECK.map((_, i) => i).filter((i) => allowed(S, P, i));
 
   // ---------------------------------------------------------------- the pictures, painted once in three depths
-  const INK = '#0b0e2a', DEEP = '#15204f', SEA = '#1c6f7c', FOAM = '#d5f0e4', CORAL = '#e4573f', ROSE = '#f29a76', SAND = '#f6dfb0', GOLD = '#ffcc58', RAIN = '#3a4a78', LEAF = '#2f8f6b', PLUM = '#4a2358';
+  const INK = '#0b0e2a', DEEP = '#15204f', FOAM = '#d5f0e4', CORAL = '#e4573f', ROSE = '#f29a76', SAND = '#f6dfb0', GOLD = '#ffcc58', RAIN = '#3a4a78', LEAF = '#2f8f6b', PLUM = '#4a2358';
   const CW = 100, CH = 152.6;
   function painter(g) {
     const line = (w = 1.1, color = GOLD) => { g.strokeStyle = color; g.lineWidth = w; g.stroke(); };
