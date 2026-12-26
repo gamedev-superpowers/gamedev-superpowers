@@ -18,7 +18,7 @@ Everything the site and the plugin say is in this folder. This file says where a
 | `daily.json`, `daily-games.json` | The days of the Daily, and every game a player can guess |
 | `covers.json`, `console-photos.json` | Where each cover and photo comes from |
 | `symptoms.json`, `translator.json` | From what somebody sees or says to the lessons that help |
-| `engines.json`, `skills.json` | Which engine manual pages and which measuring recipes go with a chapter |
+| `skills.json` | Which measuring recipes go with a chapter |
 | `roadmap.json` | The plans at [/roadmap/](https://gamedevsuperpowers.com/roadmap/): a title, a sentence and the number of an issue. When the issue closes, take the plan out |
 | `gamedev/`, `verify/` | The hand-written pages of the two skills |
 | `translations/` | The site in other languages. It has [its own README](translations/README.md) |

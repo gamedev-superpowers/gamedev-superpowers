@@ -99,9 +99,6 @@ def main():
             jobs.setdefault(r["url"], r)
     for b in lib.values():
         jobs.setdefault(b["url"], b)
-    for docs in json.loads((ROOT / "data/engines.json").read_text(encoding="utf-8")).values():
-        for title, url, *_ in docs:
-            jobs.setdefault(url, {"title": title})
     store = ROOT / "data/verification.json"
     out = json.loads(store.read_text(encoding="utf-8")) if "--new" in sys.argv else {}
     out = {k: v for k, v in out.items() if k in jobs}  # forget the sources nothing cites any more

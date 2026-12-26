@@ -641,7 +641,6 @@ data = {
     "stages": stages,
     "paths": path_shelves,
     "questions": questions,
-    "engines": load(D / "engines.json"),
     "chapters": chapters,
     "concepts": concepts,
     "cases": cases,
