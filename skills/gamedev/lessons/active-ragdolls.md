@@ -68,3 +68,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Grand Theft Auto IV**: NaturalMotion confirmed that GTA IV used Euphoria to synthesize character motion at runtime. Try shoving your own character first on a planted foot and then in mid-stride. Watch which foot can catch the fall. [Product: Grand Theft Auto IV Using NaturalMotion's Euphoria](https://www.gamedeveloper.com/game-platforms/product-i-grand-theft-auto-iv-i-using-naturalmotion-s-euphoria)
+- **Uncharted 4: A Thief's End**: Naughty Dog drove ragdolls with joint motors and a world-space keyframe controller at once, weighted per body, limited how much of the parent's acceleration reached them, and switched scripted profiles from animation events. [Physics Animation in Uncharted 4: A Thief's End](https://www.youtube.com/watch?v=7S-_vuoKgR4)

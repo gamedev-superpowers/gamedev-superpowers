@@ -78,3 +78,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Debugging Localization Keys](https://dev.epicgames.com/documentation/en-us/unreal-engine/debugging-localization-keys-in-unreal-engine) (Epic Games). How to show keys instead of text to find what is not localized.
 - [Localization basics in Unreal Engine 5](https://crdg.jp/studio-tech-1/en/2025/07/10/3588/) (Game Foundry, 2025). A studio's notes on the workflow, including Unreal's leetspeak test switch.
 - [Text size in translation](https://www.w3.org/International/articles/article-text-size) (W3C Internationalization). How much short and long English text grows in other languages.
+
+Shipped games:
+
+- **Firewatch**: Fire events from gameplay, keep what happened as facts on blackboards, give each response a list of required facts, and take the matching one with the most requirements, with a manual priority for the exceptions. [Do You Copy? Dialog System and Tools in Firewatch](https://www.youtube.com/watch?v=wj-2vbiyHnI)

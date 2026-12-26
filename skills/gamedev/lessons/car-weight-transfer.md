@@ -73,3 +73,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The stabilizer bars: creating physically realistic, stable vehicles](https://www.edy.es/dev/2011/10/the-stabilizer-bars-creating-physically-realistic-stable-vehicles/) (Edy (Vehicle Physics), 2011). Why a car built from default parts rolls over in the first corner, and what a real car has that prevents it.
 - [It IS Rocket Science! The Physics of 'Rocket League' Detailed](https://www.gdcvault.com/play/1024972/It-IS-Rocket-Science-The) (Jared Cone (Psyonix), 2018). A game that chose arcade handling on purpose, explained by the people who built it. The public page has only the summary.
 - [Springs & Dampers, Part One](http://downloads.optimumg.com/Technical_Papers/Springs&Dampers_Tech_Tip_1.pdf) (Matt Giaraffa (OptimumG)). How the springs that carry this weight are chosen on a real race car.
+
+Shipped games:
+
+- **Just Cause 4**: Keep slip-based tires but set grip far above real, clamp friction so it can never push a wheel backwards, and draw the grip curves by hand. Drift assist sits on top. [Vehicle Physics and Tire Dynamics in Just Cause 4](https://www.youtube.com/watch?v=0jsENVOmkxc)

@@ -71,3 +71,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **EA Sports FC 24**: EA shipped Warp in Frostbite to simulate jerseys and shorts with GPU compute shaders. Watch a shirt near the waist, where both the cloth mesh and contact with the body shape the silhouette. [Warp: High-Fidelity Cloth Simulation in 'EA SPORTS FC 24'](https://gdcvault.com/play/1034184/Warp-High-Fidelity-Cloth-Simulation)
+- **Uncharted 4: A Thief's End**: Naughty Dog drove ragdolls with joint motors and a world-space keyframe controller at once, weighted per body, limited how much of the parent's acceleration reached them, and switched scripted profiles from animation events. [Physics Animation in Uncharted 4: A Thief's End](https://www.youtube.com/watch?v=7S-_vuoKgR4)

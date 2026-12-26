@@ -57,3 +57,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Elusive Frame Timing](https://medium.com/@alen.ladavac/the-elusive-frame-timing-168f899aec92) (Alen Ladavac (Croteam), 2018). Shows with short clips why a game at a steady 60 fps can still stutter: the time the game measures is not the time the picture appears.
 - [Frame Pacing library](https://developer.android.com/games/sdk/frame-pacing) (Android Developers). See how presentation timestamps and fences address uneven delivery and queue buildup.
 - [Myths and Misconceptions of Frame Pacing](https://www.youtube.com/watch?v=n0zT8YSSFzw) (Alen Ladavac (Croteam), 2019). Why a steady average frame time can still stutter: present timing, frame pacing and what to measure. From Croteam, who studied it in depth.
+
+Shipped games:
+
+- **Halo Infinite**: Physics and networked simulation stay on a fixed 60 Hz step with interpolation between ticks, systems that can take the real frame time do, and a job graph with declared dependencies replaces the hand-made schedule. [One Frame in 'Halo Infinite'](https://www.youtube.com/watch?v=IUiNUky-ibM)

@@ -92,3 +92,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Warhammer 40,000: Space Marine**: Relic draws a box instead. The shader reads the scene depth, rebuilds the position under each pixel and clips what falls outside the box, so artists can drop a decal on any geometry. They used it all over the game, not only for effects. [Screen Space Decals in Warhammer 40,000: Space Marine](https://www.slideshare.net/slideshow/screen-space-decals-in-warhammer-40000-space-marine-14699854/14699854)
+- **Control**: Tag every asset with what it is made of, let material rules in Houdini pre-break it into levels of chunks, and fill the smaller scales with particles and decals. [Destructible Environments in Control: Lessons in Procedural Destruction](https://www.youtube.com/watch?v=kODJsQGXanU)

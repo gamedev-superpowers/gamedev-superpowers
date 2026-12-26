@@ -92,3 +92,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Level Up Your Game: The Untapped Potential of Roguelikes](https://www.youtube.com/watch?v=IE19Te46kYc) (Tom Cadwell (Riot Games), 2015, Minutes 57 to 61, in the questions). The case against strong progression between runs on top of strong progression inside them.
 - [Hades exclusive: Supergiant explains why we love (and hate) roguelikes](https://www.tomsguide.com/features/hades-exclusive-interview-supergiant) (Tom's Guide, interview with Greg Kasavin, 2021). Why every run of Hades is meant to count, and what permanent upgrades are for.
 - [Hades devs reveal how God Mode solves the worst thing about the genre](https://www.inverse.com/gaming/hades-god-mode-interview) (Inverse, interview with Greg Kasavin, 2021). An assist that grows with each death, with its numbers, and why it suits this game in particular.
+
+Shipped games:
+
+- **Hades**: Give every story event its own requirements, sort events into priority tiers so critical news beats small talk, pick at random inside what qualifies, and play through a whole bark table before any line comes back. [Breathing Life into Greek Myth: The Dialogue of 'Hades'](https://www.youtube.com/watch?v=m5KJSAj4afg)

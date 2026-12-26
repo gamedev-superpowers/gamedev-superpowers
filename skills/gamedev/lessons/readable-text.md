@@ -71,3 +71,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Use an easily readable default font size](https://gameaccessibilityguidelines.com/use-an-easily-readable-default-font-size/) (Game Accessibility Guidelines). Players on small text, and the 28 px at 1080p that TV interface guidelines ask for as a minimum.
 - [Understanding Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (W3C). The same for icons, borders and controls.
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). "Don't use gray text on colored backgrounds".
+
+Shipped games:
+
+- **God of War Ragnarök**: Santa Monica rebuilt most of the UI code, set a minimum body font size, built dynamic layouts for text scaling and translation, moved icons into one custom font and reworked menus where playtests showed players lost. ['God of War Ragnarök': Building the UI for a AAA Sequel](https://www.youtube.com/watch?v=C5gfkeFXDq8)

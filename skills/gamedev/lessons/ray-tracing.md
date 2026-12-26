@@ -60,3 +60,4 @@ Shipped games:
 
 - **Battlefield V**: Spend rays where reflections matter, sort them by position and direction, and try a screen-space trace first, which removes about 40% of them. Culling objects that look small cut most of the bottom-level rebuilds. Staggered refits, a fast-build flag and skipping unchanged meshes then brought the build to 1.15 ms. [It Just Works: Ray-Traced Reflections in Battlefield V](https://www.youtube.com/watch?v=ncUNLDQZMzQ)
 - **Teardown**: Make every object its own small voxel volume, draw it by marching rays inside its box, and keep a one-bit copy of the world for shadows. [GDC Plays Teardown with Dennis Gustafsson](https://www.youtube.com/watch?v=Z8QbY-xmbUQ)
+- **Assassin's Creed Shadows**: Shadows ships two systems: a sparse baked one with probes packed only where detail matters, and ray-traced GI for quality modes and the player's editable hideout. [Rendering 'Assassin's Creed Shadows'](https://www.youtube.com/watch?v=yj5pYktC3X8)

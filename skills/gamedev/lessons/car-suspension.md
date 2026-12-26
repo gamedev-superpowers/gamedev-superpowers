@@ -63,3 +63,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The stabilizer bars: creating physically realistic, stable vehicles](https://www.edy.es/dev/2011/10/the-stabilizer-bars-creating-physically-realistic-stable-vehicles/) (Edy (Vehicle Physics), 2011). Roll bars in a few lines of code, with the reason a game car falls over without them.
 - [PhysX 5.4.1: Vehicles](https://nvidia-omniverse.github.io/PhysX/physx/5.4.1/docs/Vehicles.html) (NVIDIA, 2024). How a production vehicle library splits a car into parts, and how it runs small steps for the stiff ones.
 - [Godot: VehicleWheel3D](https://docs.godotengine.org/en/stable/classes/class_vehiclewheel3d.html) (Godot Engine). The values one engine exposes, with suggested ranges and an honest note on their limits.
+
+Shipped games:
+
+- **Just Cause 4**: Keep slip-based tires but set grip far above real, clamp friction so it can never push a wheel backwards, and draw the grip curves by hand. Drift assist sits on top. [Vehicle Physics and Tire Dynamics in Just Cause 4](https://www.youtube.com/watch?v=0jsENVOmkxc)

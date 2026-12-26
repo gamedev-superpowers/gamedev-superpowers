@@ -59,3 +59,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Cameras in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/cameras-in-unreal-engine) (Epic Games). Trace view targets and the camera manager’s final point of view.
 - [Camera2D](https://docs.godotengine.org/en/stable/classes/class_camera2d.html) (Godot Engine). Check position smoothing, limits, processing callbacks and reset behavior.
 - [Designing and Implementing a Dynamic Camera System](https://web.cs.wpi.edu/~rich/courses/imgd4000-d09/lectures/camera.pdf) (Phil Wilkins (SCEA Santa Monica), 2008, Zones from slide 22, blending from slide 94). A whole designer-driven camera: trigger zones that do not flicker where they overlap, limits on where the player may sit on screen, blends driven by time or position, and cameras on rails.
+
+Shipped games:
+
+- **Baldur's Gate 3**: Put a scene template with standard staging, cameras and later lights between the dialogue file and the timeline, so hand work goes only to the nodes that need something of their own. [Larian Cinematics: A Top-Down Look at Our Bottom-Up Approach in 'Baldur's Gate 3'](https://www.youtube.com/watch?v=MdmY9Mt-vz8)

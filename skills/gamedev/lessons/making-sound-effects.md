@@ -82,3 +82,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Rise & Shine : Audio post-mortem.](https://gamedeveloper.com/audio/rise-shine-audio-post-mortem-) (Damián Sánchez). One person made the music and effects: which sound had to win, and what got turned down for it.
 - [sfxr](https://www.drpetter.se/project_sfxr.html) (DrPetter, 2007). The free, MIT-licensed generator for quick synthesized effects, written for a game jam, with its source.
 - [Importing audio samples](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_audio_samples.html) (Godot Engine contributors). File formats and their sizes, trimming the silence that adds delay, and forcing effects to mono.
+
+Shipped games:
+
+- **TUNIC**: Regamey designed a musical cipher, where each arpeggio usually stands for a syllable, wrote hidden words into the soundtrack and sound effects, and never has the game acknowledge it. [The 'TUNIC' Audio Talk](https://www.youtube.com/watch?v=sCIK78OHrIY)

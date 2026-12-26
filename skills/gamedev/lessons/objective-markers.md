@@ -81,3 +81,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Xbox Accessibility Guideline 109](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) (Microsoft). Why optional waypoints help players who lose track of where they were going.
 - [Assassin's Creed Odyssey Guided, Exploration modes detailed](https://stevivor.com/news/assassins-creed-odyssey-guided-exploration-modes-detailed) (Stevivor). One game with markers on and off as two modes, and a writer who preferred them on.
 - [Open-world D&D game Warlock doesn't have AAA-standard waypoints](https://www.gamesradar.com/games/open-world/open-world-d-and-d-game-warlock-doesnt-have-aaa-standard-waypoints-because-the-devs-want-players-to-feel-that-when-they-found-things-it-was-based-on-their-actions/) (GamesRadar+, quoting Dominic Guay). A general manager explains what their team thinks players lose by following a waypoint.
+
+Shipped games:
+
+- **God of War Ragnarök**: Santa Monica rebuilt most of the UI code, set a minimum body font size, built dynamic layouts for text scaling and translation, moved icons into one custom font and reworked menus where playtests showed players lost. ['God of War Ragnarök': Building the UI for a AAA Sequel](https://www.youtube.com/watch?v=C5gfkeFXDq8)

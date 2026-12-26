@@ -93,3 +93,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Far Cry 6**: A weather manager reads an hourly forecast of presets for each region. Static props get wet in the deferred lighting pass, masked by a wetness shadow map so covered surfaces stay dry. Characters, weapons and vehicles check their exposure to rain with ray casts. [Simulating Tropical Weather in 'Far Cry 6'](https://www.youtube.com/watch?v=mGHCOOnI5aE)
+- **Assassin's Creed Shadows**: Shadows ships two systems: a sparse baked one with probes packed only where detail matters, and ray-traced GI for quality modes and the player's editable hideout. [Rendering 'Assassin's Creed Shadows'](https://www.youtube.com/watch?v=yj5pYktC3X8)

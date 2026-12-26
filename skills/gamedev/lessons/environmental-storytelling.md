@@ -83,3 +83,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Outer Wilds**: Show the big hooks as physical events, let players fetch text when they want it, offer direction only to those who ask, and keep a log of what each clue proves for certain. [Sparking Curiosity-Driven Exploration Through Narrative in 'Outer Wilds'](https://www.youtube.com/watch?v=QaGu9tGCNbI)
+- **Night in the Woods**: Give minor characters running stories that move on whether the player listens, let players miss them, and give the writer a plain text script that needs little programming. [Nuke Possum Springs: A Night in the Woods Design Postmortem](https://www.youtube.com/watch?v=Xzhe45Q8780)

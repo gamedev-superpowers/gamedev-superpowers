@@ -67,3 +67,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Eye guidance in natural vision: Reinterpreting salience](https://doi.org/10.1167/11.5.5) (Benjamin W. Tatler, Mary M. Hayhoe, Michael F. Land, Dana H. Ballard, 2011). The limit of composition: once someone has a task, the task steers the eye more than the picture does.
 - [Art and Visual Perception](https://openlibrary.org/works/OL980214W) (Rudolf Arnheim, 1954). Visual weight and forces in a frame.
 - [Visual Hierarchy in UX](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/) (Nielsen Norman Group). The same idea for interfaces.
+
+Shipped games:
+
+- **Forza Motorsport 7**: Turn 10 ranked screen areas by where drivers look, put detail on corners and a few key views, kept texture values in a realistic range and dropped objects the track camera never saw or that were only a few pixels wide. [Art Direct for 100 MPH: Balancing Visuals with Performance for Forza Motorsport](https://www.youtube.com/watch?v=COqSiGFnK50)

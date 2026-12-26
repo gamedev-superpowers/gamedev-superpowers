@@ -77,3 +77,10 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Sketching a Map of the Storylets Design Space](https://mkremins.github.io/publications/Storylets_SketchingAMap.pdf) (Max Kreminski, Noah Wardrip-Fruin, 2018). Compares salience with other ways to choose content by its conditions.
 - [Saliency](https://docs.yarnspinner.dev/write-yarn-scripts/advanced-scripting/saliency) (Yarn Spinner). A shipping library's version of scoring candidates, including preferring what was seen least recently.
 - [Do You Copy? Dialog System and Tools in 'Firewatch'](https://gdcvault.com/play/1024000/Do-You-Copy-Dialog-System) (William Armstrong, Patrick Ewing, 2017). Another studio's answer to interruptible speech that grew out of barks.
+
+Shipped games:
+
+- **Firewatch**: Fire events from gameplay, keep what happened as facts on blackboards, give each response a list of required facts, and take the matching one with the most requirements, with a manual priority for the exceptions. [Do You Copy? Dialog System and Tools in Firewatch](https://www.youtube.com/watch?v=wj-2vbiyHnI)
+- **Firewatch**: Cut the story into days, treat whatever the player does as part of it, and have characters react to talk and to physical actions, so that paths the designers cannot block still make sense. [Interactive Story Without Challenge Mechanics: The Design of Firewatch](https://www.youtube.com/watch?v=RVFyRV43Ei8)
+- **Hades**: Give every story event its own requirements, sort events into priority tiers so critical news beats small talk, pick at random inside what qualifies, and play through a whole bark table before any line comes back. [Breathing Life into Greek Myth: The Dialogue of 'Hades'](https://www.youtube.com/watch?v=m5KJSAj4afg)
+- **Heaven's Vault**: Cut actions and lines into small pieces that each state what they need and what makes them redundant, track everything the player knows, group the pieces by scope, and generate clues on demand to steer the next location. [Heaven's Vault: Creating a Dynamic Detective Story](https://www.youtube.com/watch?v=o02uJ-ktCuk)

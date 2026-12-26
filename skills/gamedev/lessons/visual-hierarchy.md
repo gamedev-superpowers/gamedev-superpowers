@@ -46,3 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Visual Hierarchy in UX](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/) (Nielsen Norman Group). Clear definitions with examples.
 - [5 Principles of Visual Design in UX](https://www.nngroup.com/articles/principles-visual-design/) (Nielsen Norman Group). Scale, hierarchy, balance, contrast and Gestalt in one page.
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). "Hierarchy is everything", with concrete tactics.
+
+Shipped games:
+
+- **God of War Ragnarök**: Santa Monica rebuilt most of the UI code, set a minimum body font size, built dynamic layouts for text scaling and translation, moved icons into one custom font and reworked menus where playtests showed players lost. ['God of War Ragnarök': Building the UI for a AAA Sequel](https://www.youtube.com/watch?v=C5gfkeFXDq8)

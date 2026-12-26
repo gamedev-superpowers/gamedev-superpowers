@@ -75,3 +75,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Beyond Branching: Quality-Based, Salience-Based, and Waypoint Narrative Structures](https://emshort.blog/2016/04/12/beyond-branching-quality-based-and-salience-based-narrative-structures/) (Emily Short, 2016). What to do when a tree is the wrong tool.
 - [Writing with ink](https://github.com/inkle/ink/blob/master/Documentation/WritingWithInk.md) (inkle). The weave and gather syntax, built so that options separate the paths and gathers bring them back.
 - [Achieving the Illusion of Agency](https://ciigar.csc.ncsu.edu/files/bib/Fendt2012-IllusionOfAgency.pdf) (Matthew William Fendt, Brent Harrison, Stephen G. Ware, Rogelio E. Cardona-Rivera, David L. Roberts, 2012). An experiment on how much of the feeling of agency comes from a response and how much from real branches.
+
+Shipped games:
+
+- **Baldur's Gate 3**: Put a scene template with standard staging, cameras and later lights between the dialogue file and the timeline, so hand work goes only to the nodes that need something of their own. [Larian Cinematics: A Top-Down Look at Our Bottom-Up Approach in 'Baldur's Gate 3'](https://www.youtube.com/watch?v=MdmY9Mt-vz8)

@@ -65,3 +65,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [A QA breakdown of The Outer Worlds' elusive companion killing bug](https://www.gamedeveloper.com/production/a-qa-breakdown-of-i-the-outer-worlds-i-elusive-companion-killing-bug) (Game Developer, on a thread by Taylor Swope (Obsidian), 2019). How a broken quest state was traced to two systems meeting.
 - [Level and Quest Design Collaboration from 'Skyrim' to 'Starfield'](https://www.youtube.com/watch?v=oLjVwfUABvw) (Daryl Brigner, Will Shen, 2024). Two former Bethesda designers on who writes quest scripting, who owns the location and how the two work together.
 - [Running your ink: saving and loading](https://raw.githubusercontent.com/inkle/ink/master/Documentation/RunningYourInk.md) (inkle, 2026). If your quest logic lives in a narrative script, how its state goes into the save.
+
+Shipped games:
+
+- **Heaven's Vault**: Cut actions and lines into small pieces that each state what they need and what makes them redundant, track everything the player knows, group the pieces by scope, and generate clues on demand to steer the next location. [Heaven's Vault: Creating a Dynamic Detective Story](https://www.youtube.com/watch?v=o02uJ-ktCuk)

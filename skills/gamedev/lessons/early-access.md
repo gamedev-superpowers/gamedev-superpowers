@@ -84,3 +84,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Postmortem: The journey of Inkbound through Early Access](https://www.gamedeveloper.com/production/postmortem-inkbound-s-journey-in-early-access) (Mark Cooke, Shiny Shoe, 2024). How feedback changed the structure of the game and removed its in-game shop.
 - [Under Construction: The Process, Pressure, And Mindset Behind Developing With Early Access](https://gameinformer.com/2018/08/06/under-construction-the-process-pressure-and-mindset-behind-developing-with-early-access) (Derek Swinhart, Game Informer, 2018). The teams of Darkest Dungeon, Dead Cells and others on roadmaps, delays and why going silent is a mistake.
 - [Introducing Early Access](https://store.steampowered.com/earlyaccessfaq/) (Valve). What the store tells the buyer: if you are not excited to play it as it is today, wait.
+
+Shipped games:
+
+- **Divinity: Original Sin 2**: Give the core story to a very small group, count unfinished placeholder lines, and measure every part of the game before release, because early access data only covers what early access contains. [The Making of Divinity: Original Sin 2](https://www.youtube.com/watch?v=uKwi_5nePZg)

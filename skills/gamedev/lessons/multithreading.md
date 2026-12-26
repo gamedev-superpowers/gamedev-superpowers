@@ -59,3 +59,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Tasks System](https://dev.epicgames.com/documentation/en-us/unreal-engine/tasks-systems-in-unreal-engine) (Epic Games). How to launch tasks with prerequisites and why waiting in the middle of a chain wastes parallel work.
 - [WorkerThreadPool](https://docs.godotengine.org/en/stable/classes/class_workerthreadpool.html) (Godot Engine). How to split a group task by index and collect it when it finishes.
 - [Thread-safe APIs](https://docs.godotengine.org/en/stable/tutorials/performance/thread_safe_apis.html) (Godot Engine). Which operations on the active scene tree and shared resources to keep off worker threads.
+
+Shipped games:
+
+- **Halo Infinite**: Physics and networked simulation stay on a fixed 60 Hz step with interpolation between ticks, systems that can take the real frame time do, and a job graph with declared dependencies replaces the hand-made schedule. [One Frame in 'Halo Infinite'](https://www.youtube.com/watch?v=IUiNUky-ibM)
+- **Shadow of the Colossus (2018)**: Bluepoint kept the original gameplay code running and built its own engine under it for rendering, memory, files and audio, checking against the old game at every step. [Beyond the Remake of 'Shadow of the Colossus': A Technical Perspective](https://www.youtube.com/watch?v=fcBZEZWGYek)

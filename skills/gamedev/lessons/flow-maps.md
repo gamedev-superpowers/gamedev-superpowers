@@ -93,3 +93,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Left 4 Dead 2 and Portal 2**: Water that flowed toward the correct path helped players find their way: in Left 4 Dead 2 playtests they took 17% fewer wrong turns. It cost 2 extra texture reads and 21 shader instructions over scrolling two normal maps. [Water Flow in Portal 2](https://cdn.cloudflare.steamstatic.com/apps/valve/2010/siggraph2010_vlachos_waterflow.pdf)
+- **God of War (2018)**: A small 3D grid of wind vectors follows the camera, weapons and effects push into it, and each plant sways toward that wind on a damped spring. A plain ambient wind supplies the large, far-reaching flow. [Interactive Wind and Vegetation in 'God of War'](https://www.youtube.com/watch?v=MKX45_riWQA)

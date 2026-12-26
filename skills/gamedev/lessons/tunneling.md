@@ -77,3 +77,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Celeste / TowerFall**: Splitting the world into Solids and Actors that move pixel by pixel keeps platformer collision tight and stops objects passing through walls. [Celeste & TowerFall Physics](https://maddymakesgames.com/articles/celeste_and_towerfall_physics)
+- **Titanfall**: Respawn rebuilt it around the CPU: a four-way box tree with 64-byte nodes, four boxes tested at once without branches, and cheap rejects before the triangle math. Speed more than doubled on console. [Extreme SIMD: Optimized Collision Detection in Titanfall](https://www.youtube.com/watch?v=6BIfqfC1i7U)

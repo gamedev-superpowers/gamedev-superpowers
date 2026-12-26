@@ -1,0 +1,178 @@
+{
+ "title": "How the Colossus remake kept its old code alive",
+ "tldr": {
+  "problem": "Players remembered how the PS2 game behaved, and ==rewriting that behavior== risked losing what made it theirs.",
+  "trick": "The original code still ==runs the gameplay==, on top of Bluepoint's engine, which draws everything and runs the machine.",
+  "price": "The old code ==fought the new cores and frame rates==: in testing, Wander's grip on a colossus gave out too early.",
+  "steal": "Before porting anything, ==rebuild the old game and prove it behaves the same==, then check again after every change."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Two at once",
+   "Bluepoint's own engine underneath, the original game code on top.",
+   "talk"
+  ],
+  [
+   "Machine",
+   "PS4, from PS3 code",
+   "The base was the PS3 remaster. A performance mode on PS4 Pro runs at 60 fps.",
+   "talk"
+  ],
+  [
+   "Frame",
+   "about 70% old code",
+   "Dalton's split of the CPU game frame between the original code and Bluepoint's engine.",
+   "talk"
+  ],
+  [
+   "Released",
+   "February 2018",
+   "Dalton spoke about a year later.",
+   "blog"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "First, get the old game to run as it was",
+   "text": [
+    "Bluepoint starts by rebuilding the shipped game for its old console and having QA check that it matches. Then it moves the code to the console's latest programming tools and checks again. For this remake the base was the PS3 version, itself compared with the PS2 one. [[talk]]",
+    "Only then comes the port. The first target is ==a black screen with the main loop running==, the point where the whole engineering team can pile on. Programmers keep a PS3 development kit at their desks to see what the old code meant to do. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "8:02"
+   ]
+  },
+  {
+   "title": "Divide the jobs between two engines",
+   "text": [
+    "The old code keeps ==AI, collision, animation poses and the rest of the gameplay==. If a behavior was wrong, the team changed it there. Bluepoint's engine takes memory, threads, files, audio, particles, the static world and everything on screen. [[talk]]",
+    "Wander exists twice. The old object does the simulation and pushes its pose and state to a second object in the new engine, which can add things such as head tracking and draws the result. [[talk]] Dalton had described this split to Game Informer before release: new technology underneath, original game code on top. [[interview]]"
+   ],
+   "watch": [
+    "talk",
+    "17:54"
+   ],
+   "read": "what-a-game-engine-does"
+  },
+  {
+   "title": "Thirty frames a second was built in",
+   "text": [
+    "The original updated at a fixed 30 fps, and Dalton is not sure the PS2 ever reached it. Run the game at 60, or even hold it at a true 30, and ==you could not climb the colossi as well==. Your grip gave out, and some edges were twice as hard to get around. [[talk]]",
+    "Dalton credits QA for finding these differences. Programmers then went back to the PS2 to see what the right behavior was. [[talk]]"
+   ],
+   "number": [
+    "30 fps",
+    "hard-coded in the original"
+   ],
+   "lesson": "delta-time",
+   "watch": [
+    "talk",
+    "58:22"
+   ]
+  },
+  {
+   "title": "The level layout would not change much",
+   "text": [
+    "The team expected to keep the old collision and the old path data, the points Agro the horse follows to reach you. All collision was rebuilt before shipping. [[talk]]",
+    "Then a big tree landed on a path node and Agro could not come. Lizards hid under new hills and birds flew through mountains. Making art match the old shapes was not acceptable, so in the last two months they wrote ==a tool to edit path nodes inside the game==. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "20:56"
+   ],
+   "read": "navmesh-generation"
+  },
+  {
+   "title": "Make the old game one more task",
+   "text": [
+    "The remake ran the old simulation first and the new engine's objects after it. Splitting old code into jobs mostly moved work from one core to another without keeping more of them busy. [[talk]]",
+    "For the next project Bluepoint ==stopped treating the old code as special==. It registers one update request like anything else, and while it waits on a job it runs other requests. Dalton says one day of reordering them there saved about 2 ms without optimizing code. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "24:46"
+   ],
+   "read": "multithreading"
+  },
+  {
+   "title": "Give textures whatever memory is left",
+   "text": [
+    "Textures started with a fixed budget of 1 GB. Some areas needed more, and some ran out of memory before reaching it. [[talk]]",
+    "So the limit was removed. The streaming system now ==watches how much memory is free==, loads more textures when there is room and drops them when it runs low. Dalton says out-of-memory trouble basically disappeared. The thresholds were tuned once for the game, not area by area. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "48:49"
+   ],
+   "read": "texture-streaming"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Collision stayed in the old code. Looking back, Dalton says it should perhaps have moved to Bluepoint's engine to be easier to work with.",
+   "source": "talk"
+  },
+  {
+   "text": "Animation blending and poses stayed there too, because the simulation depends on the final pose and mixing the two was hard at the time. Dalton would rather have used Bluepoint's systems.",
+   "source": "talk"
+  },
+  {
+   "text": "Walking the tree of game objects, once to update and again to list what to draw, became a serious bottleneck. Late fixes were band-aids, in Dalton's words.",
+   "source": "talk"
+  },
+  {
+   "text": "A fixed 1 GB budget for streamed textures, which some areas outgrew and others crashed under. It was replaced by a budget that follows free memory.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Rebuild the original on its own hardware first, so you always have a reference to compare with.",
+  "Write down which system owns what before mixing two code bases.",
+  "Mark every change to the old code so it is easy to find again.",
+  "Keep the bridge code in one thin layer that you expect to throw away, as Bluepoint does."
+ ],
+ "avoid": [
+  "You lack the gameplay source. Dalton says the cost of reverse engineering it soon rules the project out.",
+  "The old design is what you want to change. Keeping the code is a way to keep behavior as it was.",
+  "The old code would need to fill many cores. Simulation that runs as one block resists being split."
+ ],
+ "quotes": [
+  {
+   "text": "We're trying to recreate the game the original game developer would have released if they had the technology that we have today.",
+   "by": "Peter Dalton",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Beyond the Remake of 'Shadow of the Colossus': A Technical Perspective",
+   "by": "Peter Dalton",
+   "year": 2019,
+   "url": "https://www.youtube.com/watch?v=fcBZEZWGYek",
+   "why": "The technical director on porting, the two engines, and memory, with questions at the end.",
+   "first": true
+  },
+  {
+   "id": "interview",
+   "kind": "article",
+   "title": "Shadow of the Colossus remake uses 'original game code'",
+   "by": "Gamereactor, quoting Game Informer's interview",
+   "year": 2017,
+   "url": "https://www.gamereactor.eu/shadow-of-the-colossus-remake-uses-original-game-code/",
+   "why": "Dalton, before release, on which systems stayed and which were replaced."
+  },
+  {
+   "id": "blog",
+   "kind": "article",
+   "title": "Masters of the Remaster: Inside Bluepoint Games",
+   "by": "PlayStation.Blog",
+   "year": 2018,
+   "url": "https://blog.playstation.com/2018/01/12/masters-of-the-remaster-inside-bluepoint-games/",
+   "why": "A studio visit: the engine's history, and what the art team changed and left alone."
+  }
+ ]
+}

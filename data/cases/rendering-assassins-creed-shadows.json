@@ -1,0 +1,196 @@
+{
+ "title": "How Assassin's Creed Shadows lights a world that keeps changing",
+ "searchTitle": "Assassin's Creed Shadows lighting and seasons",
+ "steam": 3159330,
+ "tldr": {
+  "problem": "With a moving sun and four seasons, baking light the old way would have taken ==about 2 TB== and over 600 days.",
+  "trick": "Bake light ==sparsely and only where it matters==, and trace rays for quality modes and for the hideout that players rebuild.",
+  "price": "Two lighting systems meant ==two looks to tune==, and Lopez says all the hours and seasons made the game ==insanely hard to test==.",
+  "steal": "Before you commit to baked light, ==multiply your bake== by every time of day, season and world state the game will have."
+ },
+ "facts": [
+  [
+   "World",
+   "16 × 16 km",
+   "An open world with time of day, 14 weather states and four seasons.",
+   "slides"
+  ],
+  [
+   "Engine",
+   "Anvil",
+   "Ubisoft's engine, now one shared code base for several games.",
+   "talk"
+  ],
+  [
+   "Machines",
+   "PS5, Series X|S, PC",
+   "It was the first Assassin's Creed to leave the previous consoles behind.",
+   "qa"
+  ],
+  [
+   "Budget",
+   "5 to 6 ms",
+   "Ray-traced diffuse light on most consoles, PS5 Pro aside, split between the graphics and async queues.",
+   "talk"
+  ],
+  [
+   "Baked data",
+   "about 10 GB",
+   "The SIGGRAPH slides' figure, with 5 days of baking. In the GDC talk Lopez says roughly 9 GB.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Count the bake first",
+   "text": [
+    "Assassin's Creed Unity covered 4 km² and baked 4 lighting moments. Shadows has 256 km², a sun that moves and four seasons. Spacing probes (small points that record the light around them) evenly, as Unity did, was never going to fit. [[slides]]",
+    "The team's own extrapolation came to ==about 1.9 TB and 624 days of baking==. [[slides]] Lopez adds that even with endless build machines, the data still had to fit on the Blu-ray. [[talk]]"
+   ],
+   "number": [
+    "1.9 TB",
+    "for an evenly spaced bake, extrapolated"
+   ],
+   "watch": [
+    "talk",
+    "24:50"
+   ]
+  },
+  {
+   "title": "Spend probes where people look",
+   "text": [
+    "The team paints a density map over the world, so only places such as cities get the finest probes. Unity had one every 50 cm everywhere. [[talk]] Shadows spaces them from 0.5 to 2 m. [[slides]]",
+    "Probes are also sparse: a region is subdivided ==only if it contains a surface==, and probes stuck inside geometry are thrown away. On average that leaves roughly 10% of an even grid. Lopez puts the result at roughly 9 GB. [[talk]] The later slides say 10. [[slides]]"
+   ],
+   "number": [
+    "10%",
+    "of the probes of an even grid, on average"
+   ],
+   "watch": [
+    "talk",
+    "26:21"
+   ],
+   "read": "light-probes"
+  },
+  {
+   "title": "Two seasons that are one",
+   "text": [
+    "Every season would multiply the bake again, so they made two assumptions that Lopez calls fundamentally wrong. ==Spring and summer are lit as one season==, because their surface colors are nearly the same. [[talk]]",
+    "Brightness is stored once for all seasons, and only the color is stored for each. It can mismatch where geometry differs between seasons. A tech artist can flag an object that causes trouble so the bake skips it, and in practice there were not many problems. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "27:08"
+   ]
+  },
+  {
+   "title": "Rays, and the walls they leak through",
+   "text": [
+    "Ray tracing follows changes that a bake cannot, which the hideout needs because players rebuild it. [[qa]] A grid of about 10,000 probes follows the camera as a cache for bounced light. [[slides]]",
+    "Probes outside a room leaked daylight into it, and the usual visibility test was not precise enough for thin walls. So they reused planes from the baked system to mark indoor volumes, and ==indoor points only listen to indoor probes==. The slides still call leaks their biggest flaw, not totally fixed. [[slides]]"
+   ],
+   "number": [
+    "1,024",
+    "probes updated a frame on PS5 and Series X, in quality mode"
+   ],
+   "lesson": "dynamic-gi",
+   "watch": [
+    "talk",
+    "43:33"
+   ]
+  },
+  {
+   "title": "Leaves become smaller solid triangles",
+   "text": [
+    "A ray through a forest has to look up a texture at every leaf to know whether it hit leaf or air. That is too slow in dense woods. [[slides]]",
+    "So in the ray-tracing copy of the world they ==scale each triangle by how opaque it is== and treat it as solid. On an Nvidia GPU the trace cost about 60% of the full leaf test, and the result stayed close to it. [[slides]] In the talk Lopez says 30% faster. [[talk]]"
+   ],
+   "number": [
+    "60%",
+    "of the cost of testing leaf textures"
+   ],
+   "watch": [
+    "talk",
+    "39:44"
+   ],
+   "read": "ray-tracing"
+  },
+  {
+   "title": "Weather that stops at the roof",
+   "text": [
+    "Rain and snow are applied after the scene's surfaces are drawn: wet ground gets darker and shinier, and snow blends surfaces toward white. [[talk]]",
+    "Indoors must stay dry. The same indoor volumes used for lighting are drawn into a depth map that switches the effect off, and another depth map, aimed along the rain, ==hides drops behind roofs==. Raindrops can still come in through a window. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "52:44"
+   ],
+   "lesson": "weather-effects"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Assassin's Creed Unity baked its light on the GPU. That needed a lot of video memory and varied with drivers, so the team moved baking to the CPU.",
+   "source": "talk"
+  },
+  {
+   "text": "Capping the leaf tests per ray added too much shade. Compensating for that in vegetation only felt like a hack, and they dropped it.",
+   "source": "talk"
+  },
+  {
+   "text": "They tested replacing the leaf texture test with noise and an average opacity. It brought no speed on an Nvidia GPU and sometimes cost more.",
+   "source": "slides"
+  },
+  {
+   "text": "To calm noise on characters, they tried using probe light on pixels that had just come into view. It made too many artifacts, so they added a spatial filter pass.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Paint a density map and give fine probes only to the places that need them.",
+  "Let ray tracing use a coarse copy of the world, and fill near detail with screen-space rays.",
+  "Mark indoor spaces once, then use the marks for lighting, weather and sound."
+ ],
+ "avoid": [
+  "Your light never changes. A plain bake is cheaper than any of this.",
+  "Seasons move walls or ground, not just colors. One shared brightness will then be visibly wrong.",
+  "You cannot afford to tune and test two lighting paths. Pick one."
+ ],
+ "quotes": [
+  {
+   "text": "It's good for players, but it's really difficult for developers.",
+   "by": "Nicolas Lopez, on baked and ray-traced lighting",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Rendering 'Assassin's Creed Shadows'",
+   "by": "Nicolas Lopez",
+   "year": 2025,
+   "url": "https://www.youtube.com/watch?v=yj5pYktC3X8",
+   "why": "A whole frame explained by the engine's technical architect, given on launch day.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Ray tracing the world of Assassin's Creed Shadows",
+   "by": "Melino Conte and Luc Leblanc",
+   "year": 2025,
+   "url": "https://www.realtimerendering.com/advances/s2025/content/Advances%202025%20-%20Raytracing%20the%20world%20of%20Assassin's%20Creed%20Shadows.pdf",
+   "why": "The ray-traced lighting in full detail, with timings per machine and the ideas that failed."
+  },
+  {
+   "id": "qa",
+   "kind": "article",
+   "title": "Assassin's Creed Shadows Tech Q&A",
+   "by": "Ubisoft, with technology director Pierre F",
+   "year": 2025,
+   "url": "https://www.ubisoft.com/en-us/game/assassins-creed/news/4XbPPtFyQEtIMWrA9xVDmZ/assassins-creed-shadows-tech-qa",
+   "why": "Why consoles kept a baked path at 60 frames per second, and what PC players can switch."
+  }
+ ]
+}

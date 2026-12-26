@@ -89,3 +89,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Unity 6 manual: Wheel collider friction](https://docs.unity.com/en-us/engine/6000.0/manual/physics-section/physics-overview/collision-section/collider-shapes/wheel-colliders/friction) (Unity). The two points of Unity's curve explained with a picture, and why force drops once a wheel slides.
 - [PhysX 5.4.1: Vehicles](https://nvidia-omniverse.github.io/PhysX/physx/5.4.1/docs/Vehicles.html) (NVIDIA, 2024). Why tire models shake near a standstill, and the two usual cures: small steps or a special low-speed state.
 - [Godot: VehicleWheel3D](https://docs.godotengine.org/en/stable/classes/class_vehiclewheel3d.html) (Godot Engine). Shows a default friction ten times higher than the value its own docs tell you to start from.
+
+Shipped games:
+
+- **Just Cause 4**: Keep slip-based tires but set grip far above real, clamp friction so it can never push a wheel backwards, and draw the grip curves by hand. Drift assist sits on top. [Vehicle Physics and Tire Dynamics in Just Cause 4](https://www.youtube.com/watch?v=0jsENVOmkxc)

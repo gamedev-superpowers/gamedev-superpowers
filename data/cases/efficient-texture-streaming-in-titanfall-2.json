@@ -1,0 +1,189 @@
+{
+ "title": "How Titanfall 2 knows which textures you might see from here",
+ "searchTitle": "Titanfall 2 texture streaming",
+ "steam": 1237970,
+ "tldr": {
+  "problem": "Players turn, fall and eject fast, and at 60 Hz Respawn ==did not want to add work== to a busy CPU, GPU or render thread.",
+  "trick": "Before the game ships, a tool ==looks around from the places you could stand== and records how many pixels each texture covers.",
+  "price": "When the tool had not run, ==new things stayed blurry==, and high-contrast signs looked bad on small memory budgets.",
+  "steal": "Rank textures by ==screen pixels gained per texel loaded==, not just by whether they are visible."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Modified Source",
+   "A version of Valve's engine that Respawn forked around 2010 and changed heavily.",
+   "talk"
+  ],
+  [
+   "Goal",
+   "More detail, more guns",
+   "Sharper environments and far more weapons, equipment and Titan options than before.",
+   "vault"
+  ],
+  [
+   "Frame rate",
+   "60 Hz",
+   "Streaming had to add as little as possible to the CPU, GPU and render thread.",
+   "talk"
+  ],
+  [
+   "Memory",
+   "928 MB on consoles",
+   "The fixed streaming budget, on top of about 400 MB that is always loaded: small mip levels, effects and interface art.",
+   "talk"
+  ],
+  [
+   "Cost",
+   "under 1 ms",
+   "In a typical busy scene, about half of it adding up what the level's records say and half sorting the list.",
+   "talk"
+  ],
+  [
+   "Time",
+   "about 10 months",
+   "The streaming work, within a game that was in development for two years.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Free the artists first",
+   "text": [
+    "A texture is stored with smaller copies of itself, called mip levels. In Titanfall 2 ==anything below 64 KB stays loaded==, and larger levels are added and dropped one at a time. [[talk]]",
+    "That let artists add as many levels as they liked. A top PC sees 4K art, and a weak one simply never loads it. Artists were not given a fixed texel density or a set of mapping rules to follow. [[talk]]"
+   ],
+   "number": [
+    "64 KB",
+    "and smaller levels always stay loaded"
+   ],
+   "watch": [
+    "talk",
+    "4:37"
+   ],
+   "read": "mipmaps"
+  },
+  {
+   "title": "Count pixels, not just sightings",
+   "text": [
+    "Picture a stone doorway with a brick wall behind it. Both are visible, but the stone around you fills far more of the screen, so it should sharpen first. [[talk]]",
+    "For every material the game keeps ==how many pixels each mip level would cover==, scaled to your screen and field of view. Dividing by the level's texel count gives value for memory. It also means a painting cut into four small textures cannot jump the queue. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "6:56"
+   ]
+  },
+  {
+   "title": "Look around before the player does",
+   "text": [
+    "An offline tool cuts each map into columns 16 feet square. It places probes, up to 8 per column, above surfaces a player could stand on, plus spots that designers add. [[talk]]",
+    "From each probe a graphics card renders all six directions of the static world, counting pixels per material and mip level. The column keeps the largest counts across its probes, and ==only the 512 most important records== go to disk. [[talk]]"
+   ],
+   "number": [
+    "512",
+    "records kept for each column"
+   ],
+   "watch": [
+    "talk",
+    "10:45"
+   ],
+   "read": "potentially-visible-sets"
+  },
+  {
+   "title": "A short to-do list every frame",
+   "text": [
+    "In play the game reads the player's column from the drive and adds the moving models. For those it does not project triangles. At load time it sums triangle areas by the mip level they need, then shrinks that with distance. [[talk]]",
+    "Then it sorts. The most useful missing levels get loaded and ==the least useful loaded ones get dropped==, at a capped rate so the graphics card is not swamped. [[talk]]"
+   ],
+   "number": [
+    "under 1 ms",
+    "in a typical busy scene"
+   ],
+   "watch": [
+    "talk",
+    "9:14"
+   ],
+   "read": "texture-streaming"
+  },
+  {
+   "title": "Guns cut the line",
+   "text": [
+    "Artists, Barb says, really were not happy when a gun or a Titan cockpit was half loaded. So those first-person models ==get a boost that almost always loads them fully== when visible. It breaks the rule that artists cannot spend other textures' memory. [[talk]]",
+    "The time-travel mission, Effect and Cause, needed nothing special: it moves you up and down, and one column covers both times. A level of giant moving ships did need a hook so the camera could be mapped back to where the ship was during the bake. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "23:03"
+   ]
+  },
+  {
+   "title": "Show what it decided",
+   "text": [
+    "A debug view paints every pixel by its state: the best loaded level is in use, a sharper one is loaded than needed, or the screen wants more than it has. [[talk]]",
+    "When a material would not load, they could stand there, copy the coordinates into the offline tool and get ==one picture per material== showing where it was seen and where it was hidden. A bad probe position became visible. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "15:23"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Resizing textures through a CPU-writable copy cost unpredictable driver time. They changed to loading into ordinary memory and creating the texture from that, an extra copy that runs better.",
+   "source": "talk"
+  },
+  {
+   "text": "Projecting moving models from several rotations gave little benefit and caused bugs: a model that turned quickly could be left unstreamed. They went with plain triangle area.",
+   "source": "talk"
+  },
+  {
+   "text": "They set out to let console players play while the game was still installing. It asked too much bandwidth of the optical drive, and they abandoned it.",
+   "source": "talk"
+  },
+  {
+   "text": "With no way to ask for a model ahead of time, they sometimes hid one behind a wall so its textures were ready when another spawned in front of the player.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Precompute what can be seen from each area, so play time only looks it up and sorts.",
+  "Keep the smallest mip levels always loaded, and stream the large ones one at a time.",
+  "Ship a debug view that colors each pixel by whether it got the detail it wanted.",
+  "Make the bake fail loudly, so a tool that stopped a week ago is noticed."
+ ],
+ "avoid": [
+  "The world is built or changed during play. A tool that looks around in advance has nothing to look at.",
+  "Everything fits in memory at once. Load it and skip the whole system.",
+  "Levels change many times a day and you have no machine to rebuild the data on."
+ ],
+ "quotes": [
+  {
+   "text": "like most compression if you notice that it's happening it's not really working",
+   "by": "Chad Barb, on texture streaming",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Efficient Texture Streaming in Titanfall 2",
+   "by": "Chad Barb",
+   "year": 2017,
+   "url": "https://www.youtube.com/watch?v=4BuvKotqpWo",
+   "why": "The whole system in half an hour, with the debug views, the bake and what still looked bad.",
+   "first": true
+  },
+  {
+   "id": "vault",
+   "kind": "talk",
+   "title": "Efficient Texture Streaming in 'Titanfall 2' (session page)",
+   "by": "Chad Barb, on GDC Vault",
+   "year": 2017,
+   "url": "https://www.gdcvault.com/play/1024418/Efficient-Texture-Streaming-in-Titanfall",
+   "why": "The goals in a paragraph: more detail, more weapons, little CPU or GPU to spare."
+  }
+ ]
+}

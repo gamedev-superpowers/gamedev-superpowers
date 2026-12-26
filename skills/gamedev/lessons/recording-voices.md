@@ -83,3 +83,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Inside the New SAG-AFTRA Interactive Media Agreement: New Standards for AI and Digital Replicas](https://fkks.com/passle-post/inside-the-new-sag-aftra-interactive-media-agreement-new-standards-for-ai-and-digital-replicas/) (Emma C. Smizer, 2026). A law firm reads the US union agreement of 2025: consent, description of use, payment and reporting for replicas.
 - [Stop AI Stealing the Show](https://www.equity.org.uk/campaigns-policy/stop-ai-stealing-the-show) (Equity). The UK actors' union on what rights over voice and likeness performers lack there.
 - [Importing audio samples](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_audio_samples.html) (Godot Engine contributors). Speech settings: mono, a lower sample rate and which format to use.
+
+Shipped games:
+
+- **Hades**: Give every story event its own requirements, sort events into priority tiers so critical news beats small talk, pick at random inside what qualifies, and play through a whole bark table before any line comes back. [Breathing Life into Greek Myth: The Dialogue of 'Hades'](https://www.youtube.com/watch?v=m5KJSAj4afg)

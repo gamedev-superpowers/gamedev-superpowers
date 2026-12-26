@@ -74,3 +74,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Beyond Branching: Quality-Based, Salience-Based, and Waypoint Narrative Structures](https://emshort.blog/2016/04/12/beyond-branching-quality-based-and-salience-based-narrative-structures/) (Emily Short, 2016). Quality-based against salience-based selection, and why a game often keeps a written arc beside them.
 - [Node Groups](https://docs.yarnspinner.dev/write-yarn-scripts/advanced-scripting/node-groups) (Yarn Spinner). Storylets as an engine feature: several nodes under one title with conditions.
 - [Saliency](https://docs.yarnspinner.dev/write-yarn-scripts/advanced-scripting/saliency) (Yarn Spinner). Built-in ways to pick one candidate and how to write your own.
+
+Shipped games:
+
+- **Hades**: Give every story event its own requirements, sort events into priority tiers so critical news beats small talk, pick at random inside what qualifies, and play through a whole bark table before any line comes back. [Breathing Life into Greek Myth: The Dialogue of 'Hades'](https://www.youtube.com/watch?v=m5KJSAj4afg)
+- **Heaven's Vault**: Cut actions and lines into small pieces that each state what they need and what makes them redundant, track everything the player knows, group the pieces by scope, and generate clues on demand to steer the next location. [Heaven's Vault: Creating a Dynamic Detective Story](https://www.youtube.com/watch?v=o02uJ-ktCuk)
