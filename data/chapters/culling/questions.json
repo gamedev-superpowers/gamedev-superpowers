@@ -1,0 +1,334 @@
+{
+ "frustum-culling": {
+  "question": "A boss is modeled curled up on the ground and rears up to ten meters when it attacks. When the camera tilts up and the ground leaves the bottom of the screen, the boss vanishes, even though its raised body fills the view. What caused this bug?",
+  "answers": [
+   "Its bounding box still fits the curled-up pose, so the box left the view while the raised body stayed in it",
+   "The far plane sits too close to the boss, so tilting the camera up pushes its body past the plane",
+   "Backface culling removes the whole boss as soon as its lower half is below the edge of the screen"
+  ],
+  "why": "Frustum culling tests the bounding box of the mesh, not the animated body. The box was made for the curled-up pose, so when the body rises out of it, the whole boss disappears as soon as the box leaves the view. Make the box cover every animation, or update it from the bones.",
+  "practice": [
+   {
+    "question": "You walk past a clock tower whose long shadow lies across the courtyard. The moment the tower leaves the left edge of the screen, its shadow disappears too. What is the mistake?",
+    "answers": [
+     "Objects outside the screen are also skipped when the game draws the shadows",
+     "The shadow image is too small to hold a tower that stands beyond the screen",
+     "The bounding box of the tower is too small, so the game drops it too early"
+    ],
+    "why": "The tower is off screen, but its shadow still falls into the view. When the game draws shadows, it has to test each object against the light's view, because the camera's view says nothing about them. A larger shadow image only makes shadows sharper. The tower really has left the screen, so its box is right."
+   }
+  ]
+ },
+ "level-of-detail": {
+  "question": "A game swaps its trees for simpler ones at 20, 50 and 100 m. Through a 6x sniper scope, a tree 80 m away fills half the screen and is still drawn with only 40 triangles. What fixes this and keeps small trees cheap?",
+  "answers": [
+   "Choose the version by how much of the screen the tree covers",
+   "Show every tree in full detail for as long as the scope is on",
+   "Triple the distances to 60, 150 and 300 m for the whole game"
+  ],
+  "why": "The scope makes the tree larger on screen, while its distance stays 80 m. Size on screen counts both distance and zoom. Full detail for all trees also pays for those that stay tiny in the scope. With longer distances trees cost more even without the scope, and at 80 m this one still does not get its full detail.",
+  "practice": [
+   {
+    "question": "The player stands still, and the camera sways a little. A statue in the distance flickers between its detailed and its simple version. What stops this without drawing both versions at once?",
+    "answers": [
+     "Switch to the simple one at 5% of the screen height, and back only at 6%",
+     "Check the size of the statue only once per second, not in every frame",
+     "Fade from one version to the other whenever the size is near the limit"
+    ],
+    "why": "The statue sits right at the limit, and every sway crosses it. With a gap between the two limits, a small sway no longer reaches the other one. A check once per second still switches back and forth, only more slowly. A fade draws both versions for as long as the player stands there."
+   }
+  ]
+ },
+ "occlusion-culling": {
+  "question": "In a city level you mark everything as an occluder: the buildings, but also every fence, street lamp and small crate. The game gets slower. Why?",
+  "answers": [
+   "Fences, lamps and crates hide almost nothing, and each one adds work to the test",
+   "Too many occluders turn the whole test off, so every building in the city is drawn",
+   "An object marked as an occluder is no longer skipped when it is out of view"
+  ],
+  "why": "One building can hide a whole street. A crate hides a few pixels, and you can see through a fence, so they cost more than they save. Mark only large, solid things such as buildings and hills as occluders, and let the small ones be hidden by them. The test does not turn off, and objects out of view are skipped as before.",
+  "practice": [
+   {
+    "question": "A game finds hidden objects with the depth image of the previous frame. A sliding door opens, and for one frame the things behind it are missing. Why?",
+    "answers": [
+     "The old image still shows the closed door, so what is behind it counts as hidden",
+     "The things behind the door count as out of view until the door is fully open",
+     "The depth image is drawn only in every fourth frame, to save traffic to the memory"
+    ],
+    "why": "In the previous frame the door was closed, so the test says that everything behind it is hidden. A fast turn of the camera causes the same gap. The cure is two-phase culling: draw what was visible, then test the skipped objects again against the new depth. The things were in view all the time, only covered, and the image is drawn in every frame."
+   }
+  ]
+ },
+ "potentially-visible-sets": {
+  "question": "After the PVS bake of a bunker, the game draws the whole map from inside a closed room, which has a gap of 2 cm between two walls. And when a tester flies out of the map with a cheat, everything disappears. Why?",
+  "answers": [
+   "Through the gap the room sees the rest, and outside the map no cell has a list",
+   "The bake needs walls at right angles, and the gap shows that two of them are tilted",
+   "The gap makes the list of rooms too long to store, so the game reads a broken one"
+  ],
+  "why": "The bake follows every possible line of sight, even through a gap of 2 cm, and puts all the rooms behind it on the list. A camera outside the map is in no cell, so there is no list to read, and the game should then draw everything. Walls can stand at any angle, and a long list is no problem to store.",
+  "practice": [
+   {
+    "question": "Why is a baked PVS row described as 'conservative', and why does it struggle with destructible walls?",
+    "answers": [
+     "It may keep hidden cells (never dropping visible ones), and static bits can't adapt to new openings",
+     "It drops borderline cells to guarantee low draw counts, and re-bakes on CPU whenever walls break",
+     "It stores per-pixel depth per cell, so blasting an opening invalidates only neighboring pixels"
+    ],
+    "why": "A visibility leak breaks visuals immediately, so PVS errs on the side of keeping borderline cells. Dynamic doorways or breakable walls can be baked open, with optional runtime tests for closed doors."
+   }
+  ]
+ },
+ "portal-rendering": {
+  "question": "You look through a magic portal into another room. A crate that stands behind the exit portal appears in the picture and blocks the view of the room. What fixes this?",
+  "answers": [
+   "Tilt the near plane of the virtual camera so that it lies on the exit portal",
+   "Move the near plane of the virtual camera 5 meters forward, past the crate",
+   "Clear the depth buffer before the other room is drawn inside the portal's outline"
+  ],
+  "why": "The virtual camera stands behind the exit portal, with the crate between it and the room. A near plane that lies on the portal, an oblique projection, cuts off everything up to the opening and nothing after it. An ordinary near plane faces the camera, so at an angle it also cuts into the room. The crate is drawn after the depth is cleared, so it comes back.",
+  "practice": [
+   {
+    "question": "Placing two see-through portals directly facing each other causes frame time to explode and lock up the GPU unless guarded. What two caps keep portal rendering bounded?",
+    "answers": [
+     "Cap portal recursion depth (e.g. 2 bounces + fallback) and skip tiny screen-size portals",
+     "Disable shadow maps inside portal views and force LOD 3 meshes on every nested camera",
+     "Alternate rendering facing portals on even and odd frames using temporal reprojection"
+    ],
+    "why": "Every visible portal triggers another full scene pass and each pass can reveal several more portals. Capping recursion depth and pruning tiny or off-screen portals keeps worst-case cost predictable."
+   }
+  ]
+ },
+ "async-asset-loading": {
+  "question": "A player leaves during a load and returns before it finishes. Two bosses appear. Which check prevents the stale spawn?",
+  "answers": [
+   "Match each completion to the active room request and consume it once",
+   "Spawn when any load finishes if the room name still matches",
+   "Start an additional load on return and keep both callbacks live"
+  ],
+  "why": "A room name can match two visits. A request token distinguishes the current visit from an obsolete callback.",
+  "practice": [
+   {
+    "question": "Every level points to one list, which holds ordinary references to all 200 weapons and 80 bosses. Even the small tutorial room takes 25 seconds to load and 3.5 GB of memory. What helps?",
+    "answers": [
+     "Store paths or IDs in the list, and load only what the level needs",
+     "Compress the list, so that its 280 entries take up less memory",
+     "Put the list on an object that is switched off, so that it loads later"
+    ],
+    "why": "An ordinary reference loads the thing it points to, even from an object that is switched off. A path or ID, also called a soft reference, loads nothing until you ask for it. The list itself is small, so compressing it saves almost nothing."
+   }
+  ]
+ },
+ "chunk-streaming": {
+  "question": "A car travels at 40 m/s and a cold chunk takes 0.75 s to become playable. What minimum lead distance covers that load at constant speed?",
+  "answers": [
+   "30 m before the required edge, plus margin for variable loads",
+   "10 m before the required edge, then keep it resident longer",
+   "40 m after crossing the edge, while delaying the unload pass"
+  ],
+  "why": "The car covers 30 m during the load. Hysteresis helps backtracking but cannot hide a first visit requested too late.",
+  "practice": [
+   {
+    "question": "Your world stores positions as 32-bit floats. At 18 km from its center, the weapon in the player's hands shakes, shadows flicker and some shots pass through thin walls. What is wrong, and what helps?",
+    "answers": [
+     "Floats have steps of about 2 mm there. Move the center of the world to the player",
+     "Streaming has lowered the detail of the meshes. Load chunks in full detail again",
+     "The GPU drops triangles far from the center. Set the far clip plane farther away"
+    ],
+    "why": "A 32-bit float has 24 binary digits, so its steps grow with the distance from zero: about 2 mm between 16.4 km and 32.8 km. Move everything back toward zero now and then, or subtract the camera's position in 64 bits before drawing. Streaming does not change the precision of a mesh, and the GPU drops what the camera cannot see, wherever the center is."
+   }
+  ]
+ },
+ "floating-origin": {
+  "question": "A large open world uses origin shifting. After each shift, enemies that were chasing the player turn and walk off toward an empty field. What is the likely cause?",
+  "answers": [
+   "Their stored destination points were not moved along with everything else in the world",
+   "The navigation mesh became too precise once it was close to the origin, so paths changed",
+   "The shift happens between physics ticks, so the enemies miss one tick of their movement"
+  ],
+  "why": "A world position saved before the shift now names a different place. Every cached point has to be shifted, or stored relative to something that moves.",
+  "practice": [
+   {
+    "question": "A space game enables camera-relative rendering and the visible shaking stops, but docked ships still bounce apart far from the origin. Why?",
+    "answers": [
+     "Physics still runs on large single-precision positions, which the rendering change never touches",
+     "The depth buffer loses precision at range, so the two hulls are tested against each other wrongly",
+     "Camera-relative rendering moves the colliders each frame and leaves them behind the meshes"
+    ],
+    "why": "It changes only what the GPU receives. The simulation needs its own fix: a shifted origin, a local frame for the pair, or doubles."
+   },
+   {
+    "question": "A co-op game with one host simulation lets two players drive 40 km apart. The team plans to shift the origin to follow the host. What should worry them?",
+    "answers": [
+     "The other player stays far from zero in the host's simulation and keeps every precision problem",
+     "The shift itself will cost too much time, since two players double the objects to be moved",
+     "Each shift will break determinism, so the two machines can no longer simulate the same world"
+    ],
+    "why": "One origin can only be near one place. Far-apart players need separate simulation spaces or double precision."
+   }
+  ]
+ },
+ "bsp-trees": {
+  "question": "Two long walls cross in plan view. Sorting their centers fixes one side of the crossing and breaks the other. What should the offline builder do?",
+  "answers": [
+   "Split a straddler and place each piece in its own subtree",
+   "Sort intact walls by distance to their nearest endpoint",
+   "Store the intact straddler on the side containing its center"
+  ],
+  "why": "Near and far swap at the intersection. A single order for whole walls cannot express that change.",
+  "practice": [
+   {
+    "question": "A BSP builder scores every possible dividing wall with splits*8 + |front - back| and takes the lowest. Why not simply take the wall that divides the map most evenly?",
+    "answers": [
+     "The most even cut can slice many walls into extra pieces",
+     "An uneven tree returns the walls in the wrong order",
+     "A wall cut in two gets new normals and shows a seam"
+    ],
+    "why": "Every split leaves an extra wall in the level for good. A tree that is a few levels deeper only costs a few more side tests. The order is right in every BSP tree, even or not. Both halves of a cut wall still face the same way, so their light does not change."
+   }
+  ]
+ },
+ "hi-z-occlusion-culling": {
+  "question": "A wall hides a whole building, and right next to that spot there is a doorway in the wall. The Hi-Z test reads four texels at mip 6 and keeps the building. Is this a bug?",
+  "answers": [
+   "No: one texel also covers the doorway, so it stores the far depth behind it",
+   "Yes: each texel should store the nearest depth, so that a doorway cannot count",
+   "Yes: for a large object the test should read every pixel at mip 0 instead"
+  ],
+  "why": "A texel at mip 6 covers 64 x 64 pixels and stores the farthest depth among them. With the doorway in that square, the test cannot prove that the building is hidden, so it is drawn. One wasted draw is the price. If texels stored the nearest depth, visible objects would be removed. Reading every pixel would make large objects slow to test.",
+  "practice": [
+   {
+    "question": "You move your engine to reversed Z, where near is 1 and far is 0. Now your Hi-Z pass hides crates that are in plain view, although you flipped the final comparison. What else has to change?",
+    "answers": [
+     "Build each level with the minimum of the four texels below it",
+     "Pick one level coarser, so that each test covers a wider area",
+     "Pad the base of the pyramid with 1 where it is past the screen"
+    ],
+    "why": "Each texel must hold the farthest depth, which under reversed Z is the smallest number. A maximum now keeps the nearest one, so anything behind a single close pixel is culled, and padding with 1 would pad with the nearest depth."
+   },
+   {
+    "question": "You test objects only against last frame's depth pyramid. When the player spins around, doors and props appear one frame late. What do you add?",
+    "answers": [
+     "A second test of the rejected objects against this frame's depth",
+     "Larger bounding boxes, so more objects pass the first test",
+     "A CPU readback of the results, to correct the list before drawing"
+    ],
+    "why": "After the first survivors are drawn, a fresh pyramid shows which rejected objects are now visible, and they are drawn in the same frame. Bigger boxes cannot cover a fast spin, and a readback stalls or arrives even later."
+   },
+   {
+    "question": "An object's screen rectangle is 48 by 20 pixels. Your shader picks pyramid level 5 from the short side and reads the four corner texels, and some visible objects vanish. What is the fix?",
+    "answers": [
+     "Pick the level from the 48 pixel side, which gives level 6",
+     "Pick the level from the rectangle's area, as one square side",
+     "Stay on level 5 and move the object's depth a bit nearer"
+    ],
+    "why": "A 32 pixel texel is narrower than the rectangle, so it can span three columns and the corner reads skip the middle one. The area gives about 31 pixels and the same level, and a depth nudge does not read the missing texels."
+   }
+  ]
+ },
+ "mesh-shaders": {
+  "question": "After switching to meshlets of 256 triangles, cone culling almost never rejects anything, while 64-triangle meshlets rejected a good share of them. Why?",
+  "answers": [
+   "Bigger meshlets cover more curved surface, so their normal cones get too wide to ever face fully away",
+   "Bigger meshlets exceed the task shader's thread count, so the culling test is skipped for them",
+   "Bigger meshlets share fewer vertices, so their bounding spheres no longer pass the frustum test"
+  ],
+  "why": "A meshlet is only rejected when every triangle in it faces away. On a curved mesh a large patch contains normals pointing in many directions, its cone opens past 90 degrees, and the test can never pass. Smaller meshlets have tighter cones.",
+  "practice": [
+   {
+    "question": "Your cone test culls a meshlet when dot(d, coneAxis) >= coneCutoff * length(d), where d runs from the camera to the meshlet's center. Up close to a statue, small holes appear. What is the fix?",
+    "answers": [
+     "Add the meshlet's bounding radius to the right side of the test",
+     "Build smaller meshlets, so that each one has a narrower cone",
+     "Rebuild the meshlets with more cone weight, for tighter cones"
+    ],
+    "why": "The test looks from the center only, while triangles elsewhere in the meshlet can still face a nearby camera, and the radius covers that spread. Smaller or tighter meshlets shrink the holes without making the test correct."
+   },
+   {
+    "question": "After adding meshlet culling, the flat leaf cards on your trees vanish when seen from behind, although their material is two-sided. What do you change?",
+    "answers": [
+     "Skip the cone test for meshlets with two-sided materials",
+     "Cluster leaves by adjacency, so each meshlet's cone is narrower",
+     "Add the bounding radius twice, so the cone test culls later"
+    ],
+    "why": "Cone culling assumes a triangle seen from behind is invisible, which is false for two-sided leaves. A narrower cone rejects the card from behind even more surely, and extra margin only moves where it vanishes."
+   },
+   {
+    "question": "Your stylized game has a few hundred props of about 500 triangles each and heavy toon-shading pixel work. A teammate proposes a mesh shader path to speed up the GPU. What do you say?",
+    "answers": [
+     "Leave it, since the time is in pixels and these meshes have few vertices",
+     "Do it with 64-triangle meshlets, so that culling can work on small props",
+     "Do it without a task shader, which removes the overhead for small meshes"
+    ],
+    "why": "Mesh shaders save vertex work by culling before it happens, and do nothing for pixel cost. On small low-poly props the new stage and the build step are overhead, with or without a task shader."
+   }
+  ]
+ },
+ "virtualized-geometry": {
+  "question": "A homemade cluster LOD system simplifies each 128-triangle cluster on its own. Up close it looks perfect, but where clusters of different levels meet, thin cracks flicker. What did Nanite do differently?",
+  "answers": [
+   "Simplify groups of neighboring clusters with the outer border of the group locked, so shared edges match",
+   "Force the same level on all touching clusters, so that clusters of different levels never meet",
+   "Draw the clusters on a border at both levels, so that one always covers the gap in the other"
+  ],
+  "why": "If each cluster moves its own border vertices during simplification, two neighbors at different levels no longer share an edge. Nanite simplifies groups of clusters and locks the group boundary, then regroups differently at the next level so no edge stays locked forever.",
+  "practice": [
+   {
+    "question": "Your cluster hierarchy locks group borders, but each cluster computes its own distance from its own bounds. As the camera backs away, parts of a rock show holes while others draw twice. What do you change?",
+    "answers": [
+     "Give all clusters from one group the same error and bounding sphere",
+     "Raise the error threshold from one pixel to two, for slower switches",
+     "Lock every cluster edge during simplification, not just group borders"
+    ],
+    "why": "The cut works only if clusters that replace each other decide from identical numbers, so that they switch together. A looser threshold only moves the mismatch to another distance, and locking every edge stops simplification without fixing the selection."
+   },
+   {
+    "question": "You turn Nanite on for a meadow of grass built from flat cards with cutout materials, and GPU time goes up. What do you try?",
+    "answers": [
+     "Go back to LOD meshes and impostors for the grass, and compare",
+     "Subdivide the flat cards, so that the hierarchy gets more levels",
+     "Raise the pixel error allowed, so that fewer clusters are selected"
+    ],
+    "why": "Cutout grass hides little, so many layers of the same pixels get drawn and occlusion culling cannot help. More triangles add work, and a coarser cut does not remove the layers or their holes."
+   },
+   {
+    "question": "Your low-poly game runs its GPU frame in 9 ms of a 16.7 ms budget, with simple props and no visible LOD popping. A teammate wants Nanite on everything to future-proof it. What is the best call?",
+    "answers": [
+     "Keep the current path, since Nanite's base cost buys nothing here",
+     "Turn it on, since its cost follows the screen and not the scene",
+     "Turn it on for the small props only, where the base cost is lowest"
+    ],
+    "why": "Virtualized geometry pays a few milliseconds even in a simple scene, about 4.5 ms in Epic's 2021 demo, to solve a triangle problem this game does not have. The base cost is per frame, so limiting it to small props does not shrink it much."
+   }
+  ]
+ },
+ "visibility-buffer-materials": {
+  "question": "After you move all materials to a compute pass, only one looks different. It bends its texture coordinates with a noise texture, and now it is too sharp and sparkles. What is wrong?",
+  "answers": [
+   "The bending was left out of the derivatives, so the mip level is too detailed",
+   "The pixel list was written without atomics, so some pixels are shaded twice",
+   "The visibility buffer has too few bits for the triangle IDs of this mesh"
+  ],
+  "why": "The shader picks the mip level from how fast the coordinate changes from pixel to pixel. The noise makes it change faster, so the derivatives need the same step as the coordinate. A pixel that is shaded twice gets the same color twice. Wrong triangle IDs would tear the shape of the mesh, and not only change its texture.",
+  "practice": [
+   {
+    "question": "A game has large flat architecture, short materials and a deferred renderer. A programmer proposes a visibility buffer to speed up the material pass. What do you expect?",
+    "answers": [
+     "Little gain or a loss, since quads are already well used and the new passes add fixed cost",
+     "A large gain, since each material then runs exactly once per pixel instead of four times",
+     "A large gain, since the G-buffer disappears and lighting reads the vertices directly"
+    ],
+    "why": "Helper pixels are few with large triangles. In Hable's large triangle test the visibility path was slower than deferred."
+   },
+   {
+    "question": "A scene has 300 materials. The material pass runs each one over the whole screen, although most of them cover only a few pixels. What do you fix first?",
+    "answers": [
+     "Dispatch each material over its own pixels only, and skip those without any",
+     "Merge them into one shader that branches on the material ID of every pixel",
+     "Sort all triangles by their material before the visibility buffer is drawn"
+    ],
+    "why": "Count and sort the pixels by material first. An indirect dispatch then takes its size from that count, so a material without pixels costs almost nothing. In one merged shader, neighboring pixels take different branches, and every pixel reserves as many registers as the most expensive material needs. The order of the triangles does not change how many pixels a material covers."
+   }
+  ]
+ }
+}

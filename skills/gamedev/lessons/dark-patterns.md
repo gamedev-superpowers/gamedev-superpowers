@@ -34,7 +34,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Click through the store as a new player: every paid action shows the price in money and needs a second deliberate step; declining once is remembered; no countdown restarts; random items list probabilities that sum to 100%; a child account cannot buy without consent.
+Click through the store as a new player: every paid action shows the price in money and needs a second deliberate step; declining once is remembered; no countdown restarts; random items list probabilities that sum to 100%; a child account cannot buy without consent. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

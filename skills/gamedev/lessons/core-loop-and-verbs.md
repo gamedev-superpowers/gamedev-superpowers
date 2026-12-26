@@ -21,7 +21,7 @@ Do not add a verb because another game has it; add one when it combines with exi
 
 ## Targets and checks
 
-Log each loop completion with a timestamp in a scripted run or a playtest, and report seconds per loop and the share of time spent in menus and travel. Build a table of every verb against every level challenge: how many challenges need it, and how many combine it with another verb. A verb with a zero in either column fails: give it a challenge, merge it or cut it. Runnable recipes: [feel](../../game-verify/feel.md).
+Log each loop completion with a timestamp in a scripted run or a playtest, and report seconds per loop and the share of time spent in menus and travel. Build a table of every verb against every level challenge: how many challenges need it, and how many combine it with another verb. A verb with a zero in either column fails: give it a challenge, merge it or cut it.
 
 ## Reference design
 

@@ -47,7 +47,7 @@ From [The devil is in the details: idTech 666](https://advances.realtimerenderin
 
 ## Targets and checks
 
-Log the live particle count over time and assert the peak stays under the maximum you set. Run at 30 fps and 120 fps for 5 s and assert the number of particles spawned is equal within 2%. Fire 20 effects at once and check p99 frame time stays under budget, with GPU ms at the worst moment compared before and after. Take a screenshot of the effect at 1, 25, 50 and 100% of its life to check the size and opacity curves. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Log the live particle count over time and assert the peak stays under the maximum you set. Run at 30 fps and 120 fps for 5 s and assert the number of particles spawned is equal within 2%. Fire 20 effects at once and check p99 frame time stays under budget, with GPU ms at the worst moment compared before and after. Take a screenshot of the effect at 1, 25, 50 and 100% of its life to check the size and opacity curves. Runnable recipes: [visual](../../game-verify/visual.md), [performance](../../game-verify/performance.md).
 
 ## Reference design
 

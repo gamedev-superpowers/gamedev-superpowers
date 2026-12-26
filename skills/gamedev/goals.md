@@ -1,29 +1,47 @@
 # What they want to build
 
-Where to start reading for a kind of game. These are starting points, not a checklist: open what the request needs now. Paths are relative to this file.
+Where to start reading. These are starting points, not a checklist: open what the request needs now. A slug is the file `lessons/<slug>.md`.
+
+## A kind of game
+
+A row starts with what to build first.
+
+| Game | Lessons |
+| --- | --- |
+| A platformer (metroidvania, side-scroller, jump and run) | `acceleration-and-friction`, `jump-arcs-from-height-and-time`, `coyote-time`, `input-buffering`, `air-control`, `tile-collisions`, `one-way-platforms`, `moving-platforms`, `camera-deadzone`, `camera-look-ahead`, `wall-jumps`, `juice-and-feedback-layers`, `teaching-through-level-design`, `checkpoints-and-respawning` |
+| An action game (hack and slash, soulslike, beat 'em up, melee combat) | `hitbox-hurtbox`, `telegraphing`, `attack-phases-and-cancel-windows`, `invincibility-frames`, `dash-and-dodge-roll`, `hit-stop`, `knockback-and-launch`, `combat-lethality`, `lock-on-targeting`, `melee-enemy-behaviour`, `parry-and-stamina`, `encounter-design`, `boss-fights` |
+| A shooter (FPS, first-person shooter, third-person shooter) | `raycasting`, `mouse-look`, `stick-dead-zones`, `crosshairs`, `recoil-and-spread`, `projectiles-and-ballistics`, `weapon-viewmodels`, `damage-numbers-and-hit-markers`, `aim-assist`, `combat-lethality`, `perception-and-stealth`, `encounter-design`, `multiplayer-maps` |
+| A roguelite (roguelike, dungeon crawler, survivors-like, bullet heaven) | `designed-randomness`, `roguelite-runs`, `dungeon-generation`, `room-templates`, `loot-tables-and-pity`, `survivors-likes`, `object-pooling`, `spatial-partitioning`, `pathfinding`, `flow-fields`, `progression-curves`, `stat-modifiers`, `metrics-driven-balance`, `balancing-with-simulation` |
+| A card game (deckbuilder, collectible card game, board game) | `information-uncertainty-and-randomness`, `deckbuilders`, `showing-enemy-intent`, `turn-order`, `data-driven-design`, `command-pattern`, `tooltips`, `menu-motion`, `roguelite-runs`, `loot-tables-and-pity`, `metrics-driven-balance`, `balancing-with-simulation`, `mcts` |
+| A puzzle game (match-three, sokoban, escape room) | `affordances-signifiers-and-mental-models`, `teaching-through-level-design`, `puzzle-design`, `onboarding-tutorials`, `grid-and-hex-movement`, `command-pattern`, `rewinding-time`, `match-three`, `flow-and-difficulty`, `guiding-with-shape-and-light`, `running-a-playtest`, `constraint-level-gen` |
+| A strategy game (RTS, turn-based tactics, tower defense, 4X) | `time-space-and-game-logic`, `feedback-loops`, `grid-and-hex-movement`, `turn-order`, `showing-enemy-intent`, `tactics-games`, `fog-of-war-and-line-of-sight`, `pathfinding`, `unit-selection-and-orders`, `flow-fields`, `tower-defense`, `influence-maps`, `utility-ai`, `damage-formulas` |
+| A factory or colony game (automation, city builder, colony sim, management game) | `resource-flow-diagrams`, `crafting-systems`, `automation-games`, `data-driven-design`, `building-placement`, `conveyor-belts`, `value-chains`, `colony-sims`, `pathfinding`, `utility-ai`, `time-slicing`, `save-games` |
+| A role-playing game (RPG, JRPG, action RPG, looter) | `progression-curves`, `skill-trees`, `gameplay-ability-system`, `damage-formulas`, `stat-modifiers`, `inventories`, `loot-tables-and-pity`, `economy-sinks-and-faucets`, `branching-structures`, `dialogue-scripting`, `quests-and-objectives`, `maps-and-minimaps`, `save-games` |
+| A horror game (survival horror) | `environmental-storytelling`, `horror-and-dread`, `lighting-for-readability-and-mood`, `volumetric-fog`, `sound-variation`, `sound-occlusion`, `perception-and-stealth`, `ai-director`, `adaptive-music`, `diegetic-and-non-diegetic`, `lens-effects`, `checkpoints-and-respawning` |
+| A racing game (driving, kart racer, car game) | `car-weight-transfer`, `arcade-racers`, `tire-grip`, `car-suspension`, `car-drivetrain`, `engine-sound`, `splines`, `camera-look-ahead`, `dynamic-difficulty-adjustment`, `split-screen`, `car-body-modeling`, `level-of-detail`, `motion-blur` |
+| An open world (survival game, sandbox, exploration) | `height-maps`, `gradient-noise-fbm`, `procedural-scattering`, `grass-rendering`, `level-of-detail`, `chunk-streaming`, `floating-origin`, `weather-effects`, `day-night-cycle`, `maps-and-minimaps`, `survival-needs`, `crafting-systems`, `save-games` |
+| A cozy game (farming game, life sim) | `player-motivation-sdt`, `cozy-games`, `onboarding-tutorials`, `shape-language`, `palette-building`, `foliage-wind`, `autotiling`, `inventories`, `crafting-systems`, `storylets`, `dialogue-scripting`, `weather-effects`, `day-night-cycle`, `composing-game-music` |
+| A fighting game (versus fighter, 2D fighter) | `hitbox-hurtbox`, `attack-phases-and-cancel-windows`, `fighting-games`, `input-buffering`, `hit-stop`, `knockback-and-launch`, `frame-data-balance`, `xrd-2d-look-3d`, `fixed-timestep`, `simulation-determinism`, `using-ggpo`, `rollback-netcode` |
+| A phone game (mobile game, casual game, idle game) | `onboarding-tutorials`, `touch-controls`, `readable-text`, `scaling-interfaces`, `match-three`, `idle-and-offline-progress`, `reward-schedules`, `dark-patterns`, `free-to-play-and-live-service`, `tile-based-gpus`, `mobile-heat-and-battery`, `texture-compression`, `smaller-downloads` |
+| A game for friends (co-op, party game, online with friends) | `emergent-play-systems`, `co-op-design`, `social-deduction`, `split-screen`, `ragdolls`, `authority-models`, `rpc-replication`, `network-interpolation`, `client-prediction`, `lobbies-and-invites`, `nat-traversal`, `host-migration`, `who-shot-first` |
+
+## A look, a feature or a machine
 
 | Goal | Lessons |
 | --- | --- |
-| 2D platformer | `lessons/jump-arcs-from-height-and-time.md`, `lessons/acceleration-and-friction.md`, `lessons/coyote-time.md`, `lessons/input-buffering.md`, `lessons/camera-deadzone.md` |
-| Action or fighting combat | `lessons/hitbox-hurtbox.md`, `lessons/attack-phases-and-cancel-windows.md`, `lessons/telegraphing.md`, `lessons/physical-hit-reactions.md`, `lessons/juice-and-feedback-layers.md` |
-| Shooter | `lessons/raycasting.md`, `lessons/tunneling.md`, `lessons/fitts-law.md`, `lessons/object-pooling.md` |
-| RPG or looter | `lessons/stat-modifiers.md`, `lessons/damage-formulas.md`, `lessons/progression-curves.md`, `lessons/loot-tables-and-pity.md` |
-| Roguelike or generated world | `lessons/seeded-noise.md`, `lessons/dungeon-generation.md`, `lessons/wave-function-collapse.md`, `lessons/data-driven-design.md` |
-| RTS, tower defense or crowds | `lessons/pathfinding.md`, `lessons/flow-fields.md`, `lessons/steering-behaviors.md`, `lessons/spatial-partitioning.md` |
-| Open world | `lessons/chunk-streaming.md`, `lessons/level-of-detail.md`, `lessons/async-asset-loading.md`, `lessons/save-games.md` |
-| Online action game | `lessons/client-prediction.md`, `lessons/network-interpolation.md`, `lessons/lag-compensation.md`, `lessons/fixed-timestep.md` |
-| Online strategy or fighting game | `lessons/deterministic-lockstep.md`, `lessons/fixed-timestep.md`, `lessons/command-pattern.md` |
-| VR game | `lessons/vr-comfort.md`, `lessons/world-scale-ipd.md`, `lessons/physics-hands.md`, `lessons/reprojection.md` |
-| Retro or pixel art game | `lessons/pixel-scaling.md`, `lessons/sprite-sheet-animation.md`, `lessons/tiles-and-sprites.md`, `lessons/palette-tricks.md`, `lessons/ordered-dithering.md` |
-| Game jam or a new idea | `lessons/creative-constraints.md`, `lessons/rapid-prototyping.md`, `lessons/combinatorial-ideation.md` |
-| 3D on hardware that should not run it (NES, Game Boy, a tiny budget, like BX3D) | `lessons/prerendered-views.md`, `lessons/tile-reuse.md`, `lessons/ordered-dithering.md`, `lessons/palette-tricks.md`, `lessons/creative-constraints.md` |
-| Stylized, anime or painterly look | `lessons/value-grouping.md`, `lessons/color-value-hierarchy.md`, `lessons/color-harmony-and-saturation-budgets.md`, `lessons/shape-language.md`, `lessons/toon-shading.md`, `lessons/outline-rendering.md`, `lessons/color-grading.md` |
-| Physics toys, ragdolls, ropes or vehicles | `lessons/integrators.md`, `lessons/constraint-solvers.md`, `lessons/ragdolls.md`, `lessons/fixed-timestep.md`, `lessons/tunneling.md` |
-| Huge crowds, swarms or particle counts | `lessons/draw-calls.md`, `lessons/spatial-partitioning.md`, `lessons/gpu-driven-rendering.md`, `lessons/compute-shaders.md` |
-| Browser game with 3D or heavy effects | `lessons/webgpu.md`, `lessons/compute-shaders.md`, `lessons/frame-budget.md`, `lessons/async-asset-loading.md` |
-| Atmospheric outdoor or horror scenes | `lessons/atmospheric-scattering.md`, `lessons/volumetric-fog.md`, `lessons/hdr-bloom.md`, `lessons/tone-mapping.md` |
-| Realistic 3D environments | `lessons/microfacet-brdf.md`, `lessons/image-based-lighting.md`, `lessons/light-units.md`, `lessons/volumetric-clouds.md`, `lessons/procedural-scattering.md` |
-| Third-person character action | `lessons/root-motion.md`, `lessons/motion-matching.md`, `lessons/procedural-animation.md`, `lessons/secondary-motion.md` |
-| Ocean, sailing or island game | `lessons/ocean-waves.md`, `lessons/water-shading.md`, `lessons/flow-maps.md`, `lessons/weather-effects.md` |
-| Racing or driving | `lessons/car-weight-transfer.md`, `lessons/tire-grip.md`, `lessons/car-suspension.md`, `lessons/car-drivetrain.md`, `lessons/engine-sound.md` |
-| Story-driven or narrative game | `lessons/environmental-storytelling.md`, `lessons/branching-structures.md`, `lessons/dialogue-scripting.md`, `lessons/narrative-pacing-and-framing.md` |
+| Generated worlds | `seeded-noise`, `dungeon-generation`, `wave-function-collapse`, `data-driven-design` |
+| Online action game | `client-prediction`, `network-interpolation`, `lag-compensation`, `fixed-timestep` |
+| Online strategy or fighting game | `deterministic-lockstep`, `fixed-timestep`, `command-pattern` |
+| VR game | `vr-comfort`, `world-scale-ipd`, `physics-hands`, `reprojection` |
+| Retro or pixel art game | `pixel-scaling`, `sprite-sheet-animation`, `tiles-and-sprites`, `palette-tricks`, `ordered-dithering` |
+| Game jam or a new idea | `creative-constraints`, `rapid-prototyping`, `combinatorial-ideation` |
+| 3D on hardware that should not run it (NES, Game Boy, a tiny budget, like BX3D) | `prerendered-views`, `tile-reuse`, `ordered-dithering`, `palette-tricks`, `creative-constraints` |
+| Stylized, anime or painterly look | `value-grouping`, `color-value-hierarchy`, `color-harmony-and-saturation-budgets`, `shape-language`, `toon-shading`, `outline-rendering`, `color-grading` |
+| Physics toys, ragdolls, ropes or vehicles | `integrators`, `constraint-solvers`, `ragdolls`, `fixed-timestep`, `tunneling` |
+| Huge crowds, swarms or particle counts | `draw-calls`, `spatial-partitioning`, `gpu-driven-rendering`, `compute-shaders` |
+| Browser game with 3D or heavy effects | `webgpu`, `compute-shaders`, `frame-budget`, `async-asset-loading` |
+| Atmospheric outdoor or horror scenes | `atmospheric-scattering`, `volumetric-fog`, `hdr-bloom`, `tone-mapping` |
+| Realistic 3D environments | `microfacet-brdf`, `image-based-lighting`, `light-units`, `volumetric-clouds`, `procedural-scattering` |
+| Third-person character action | `root-motion`, `motion-matching`, `procedural-animation`, `secondary-motion` |
+| Ocean, sailing or island game | `ocean-waves`, `water-shading`, `flow-maps`, `weather-effects` |
+| Story-driven or narrative game | `environmental-storytelling`, `branching-structures`, `dialogue-scripting`, `narrative-pacing-and-framing` |

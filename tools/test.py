@@ -3,7 +3,8 @@
 Usage:
   python tools/test.py           All of them, under two minutes
   python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, and the hook stays quiet outside games
-  python tools/test.py site      The search in the header finds the right page, in English and in other languages. Build web/ first
+  python tools/test.py site      Every kind of page opens without a script error, and the search in the header finds the right one,
+                                 in English and in other languages. Build web/ first
   python tools/test.py demos     Every demo runs, with and without its art loaded, at every setting
 
 "plugin" needs pillow and numpy. "site" and "demos" need Playwright, and Edge on Windows or Playwright's Chromium elsewhere.
@@ -12,6 +13,7 @@ import asyncio
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -55,6 +57,7 @@ SITE_SEARCHES = {
     "how to add water": ("Lessons", "Water shading"),
     "ray tracing in one weekend": ("Books, talks and papers", "Ray Tracing in One Weekend"),
     "robert nystrom": ("People", "Robert Nystrom"),
+    "how to make an fps": ("Paths", "Make a shooter"),
 }
 # A search on the page of another language, and the address the first result leads to.
 OTHER_SEARCHES = {"pt-br": ("como fazer easing", "/pt-br/lessons/easing/"), "zh": ("缓动", "/zh/lessons/easing/")}
@@ -158,20 +161,48 @@ async def demos(chrome):
     return await side_by_side(range(TABS), work), f"{len(slugs)} demos"
 
 
+class Server(ThreadingHTTPServer):
+    # Several tabs ask for many files at once, and the usual five places in the queue drop some of them.
+    request_queue_size = 256
+
+
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
 
+def one_of_each(dist):
+    """The address of one built page for every page file of the site."""
+    files = ROOT / "web/src/pages"
+    for file in sorted(files.rglob("*.astro")):
+        path = file.relative_to(files).with_suffix("").as_posix().replace("[lang]", "pt-br")
+        folder = re.sub(r"\[[^]]+\]", "*", path).removesuffix("index").strip("/")
+        page = next(dist.glob(f"{folder}/index.html".lstrip("/")), None)
+        if page:
+            yield page.parent.relative_to(dist).as_posix() + "/"
+
+
 async def site(chrome):
     dist = ROOT / "web/dist"
     if not (dist / "search.json").exists():
-        return ["web/dist is missing: run npm run build in web/ first"], "the search in the header"
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(dist)))
+        return ["web/dist is missing: run npm run build in web/ first"], "pages"
+    server = Server(("127.0.0.1", 0), partial(QuietHandler, directory=str(dist)))
     server.handle_error = lambda *_: None  # the browser drops files when it leaves a page
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    home = f"http://127.0.0.1:{server.server_port}/"
+    addresses = list(one_of_each(dist))
+
+    async def work(address):
+        tab, errors = await chrome.new_page(), []
+        tab.on("pageerror", lambda error: errors.append(f"/{address} has a script error: {error}"))
+        await tab.goto(home + address)
+        await tab.wait_for_timeout(300)
+        await tab.close()
+        return errors
+
+    failures = await side_by_side(addresses, work)
     page = await chrome.new_page()
-    await page.goto(f"http://127.0.0.1:{server.server_port}/library/")
+    await page.goto(f"{home}library/")
     await page.keyboard.press("Control+k")
     await page.wait_for_selector("#search-results a")
     async with page.expect_response("**/search-sources.json"):
@@ -184,13 +215,12 @@ async def site(chrome):
         await page.wait_for_function("document.querySelector('#search-results a') || !document.querySelector('[data-none]').hidden", timeout=10000)
         return await page.evaluate("[...document.querySelectorAll('#search-results a')].map((a) => [a.parentElement.ariaLabel, a.firstChild.textContent])")
 
-    failures = []
     for text, (group, name) in SITE_SEARCHES.items():
         first = (await search(text) or [["nothing", ""]])[0]
         if first[0] != group or not first[1].startswith(name):
             failures.append(f"site search: “{text}” starts with {first[0]}: {first[1]}")
     for language, (text, address) in OTHER_SEARCHES.items():
-        await page.goto(f"http://127.0.0.1:{server.server_port}/{language}/")
+        await page.goto(f"{home}{language}/")
         await page.keyboard.press("Control+k")
         await page.wait_for_selector("#search-results a")
         await search(text)
@@ -199,7 +229,7 @@ async def site(chrome):
             failures.append(f"site search: “{text}” leads to {first}")
     await page.close()
     server.shutdown()
-    return failures, f"{len(SITE_SEARCHES) + len(OTHER_SEARCHES)} searches in the header"
+    return failures, f"{len(addresses)} kinds of pages, {len(SITE_SEARCHES) + len(OTHER_SEARCHES)} searches in the header"
 
 
 async def in_browser(wanted):

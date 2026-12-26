@@ -84,17 +84,18 @@ export function mountHandbookContents(root: HTMLElement) {
   const links = [...root.querySelectorAll<HTMLAnchorElement>('.parts a')];
   const sections = links.map((link) => find(link.hash));
   const here = new IntersectionObserver(
-    (entries) => {
-      const entry = entries.find(({ isIntersecting }) => isIntersecting);
-      if (!entry) return;
+    () => {
+      const above = sections.filter((section) => section.getBoundingClientRect().top <= innerHeight / 4).length;
+      const current = Math.max(0, above - 1);
       links.forEach((link, index) => {
-        if (sections[index] !== entry.target) return link.removeAttribute('aria-current');
+        if (index !== current) return link.removeAttribute('aria-current');
         link.setAttribute('aria-current', 'true');
         const strip = link.parentElement!;
         strip.scrollTo({ left: link.offsetLeft - strip.offsetLeft + link.offsetWidth / 2 - strip.clientWidth / 2 });
       });
     },
-    { rootMargin: '-25% 0px -74%' },
+    // Everything above the line, so that a jump past several parts is noticed too.
+    { rootMargin: '99999px 0px -75%' },
   );
   sections.forEach((section) => here.observe(section));
 

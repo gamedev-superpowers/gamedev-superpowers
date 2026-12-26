@@ -44,7 +44,7 @@ From [Inside Quake: Visible-Surface Determination](https://valvedev.info/archive
 
 ## Targets and checks
 
-Build the tree on a test level and print node count, leaf count, depth and the segment count before and after splitting. A ratio above about 1.5 to 2 means the splitter choice is poor. Assert every leaf is convex, and that point-in-leaf results match a brute-force test for 10,000 random points. From 100 random camera positions, cast 100 rays each: along every ray, the walls it hits must appear in the tree's order from nearest to farthest. Look at the debug view of leaf IDs and traversal order for cracks along split lines. Runnable recipes: [visual](../../game-verify/visual.md).
+Build the tree on a test level and print node count, leaf count, depth and the segment count before and after splitting. A ratio above about 1.5 to 2 means the splitter choice is poor. Assert every leaf is convex, and that point-in-leaf results match a brute-force test for 10,000 random points. From 100 random camera positions, cast 100 rays each: along every ray, the walls it hits must appear in the tree's order from nearest to farthest. Look at the debug view of leaf IDs and traversal order for cracks along split lines. Runnable recipes: [performance](../../game-verify/performance.md).
 
 ## Reference design
 

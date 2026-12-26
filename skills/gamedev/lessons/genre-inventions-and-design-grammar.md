@@ -44,7 +44,7 @@ From [The Cabal: Valve's Design Process For Creating Half-Life](https://www.game
 
 ## Targets and checks
 
-Give the first screen to someone who has not seen the game, say nothing, and record whether they use each verb before they need it. Graph deaths, damage and idle time by position to find dead stretches and spikes. For each borrowed rule, disable it in a test build and state what gets worse; if nothing does, cut it.
+Give the first screen to someone who has not seen the game, say nothing, and record whether they use each verb before they need it. Graph deaths, damage and idle time by position to find dead stretches and spikes. For each borrowed rule, disable it in a test build and state what gets worse; if nothing does, cut it. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

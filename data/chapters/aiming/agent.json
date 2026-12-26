@@ -1,0 +1,419 @@
+{
+ "crosshairs": {
+  "prompt": "Draw the crosshair in UI space at the exact screen center as four short lines and an optional dot, each a light core with a dark outline. Every frame set the gap from the same spread value the weapon fires with: pixels = screen_height / 2 * tan(half_angle) / tan(vertical_fov / 2), never below a minimum. Our own starting values on a screen 1080 pixels tall, scaled with its height: a minimum gap of 4 pixels and an outline of 1. Open it the moment spread grows and close it at the weapon's recovery rate. Draw the tracer and a small impact spark at once. Show a hit marker only when the authority confirms the hit, with another shape for a kill. Put color, size, thickness, outline, dot and off in the settings. Mark the crosshair when the path from the muzzle to the aim point is blocked.",
+  "symptoms": [
+   "I lose my crosshair against bright walls and snow",
+   "bullets land outside the crosshair",
+   "the crosshair gap is wrong after zooming in",
+   "the reticle is tiny on a 4K monitor",
+   "I cannot tell whether my shots hit",
+   "hit marker appears but the enemy takes no damage",
+   "crosshair is on the enemy but the shot hits the wall beside me",
+   "the crosshair jumps around and distracts me",
+   "players get motion sick without a dot in the middle"
+  ],
+  "engines": {
+   "unity": "Draw it on a Canvas in Screen Space - Overlay, or with UI Toolkit. Camera.fieldOfView is the vertical angle and Screen.height the pixel height; divide by the canvas scaleFactor if a Canvas Scaler is in use.",
+   "unreal": "Use a UMG widget anchored at the center, or draw in AHUD::DrawHUD. The camera's Field Of View is horizontal, so use the viewport width in the formula, and divide UMG sizes by the viewport scale.",
+   "godot": "A Control at the center that overrides _draw() and calls queue_redraw() when the gap changes. Camera3D.fov is vertical with the default keep_aspect, KEEP_HEIGHT."
+  },
+  "vr": "Do not pin a crosshair to the screen: each eye sees it at a different place than the target. Draw it in the world at the depth of what it points at, or use sights on the held weapon.",
+  "avoid": "No gap that opens for decoration only. No color or lock cue on target where the shot can still easily miss, as with slow or dropping projectiles.",
+  "verify": "Fire 100 shots standing and 100 moving at a wall and overlay the holes on a capture of the crosshair: they should fall inside the circle that touches the inner ends of the lines. Repeat zoomed and at a second resolution. Move the reticle over white, black and middle gray and check that one of its two tones reads on each. With 150 ms of added lag, check that no hit marker appears for a shot the server rejects.",
+  "terms": [
+   "crosshair",
+   "reticle",
+   "dynamic crosshair",
+   "static crosshair",
+   "bloom",
+   "center dot",
+   "hit marker",
+   "hit confirm",
+   "crosshair outline",
+   "crosshair customization",
+   "contrast ratio"
+  ],
+  "levers": [
+   "gap formula: whether the reticle tells the truth about spread",
+   "minimum gap: whether the aim point stays clear on accurate weapons",
+   "line length and thickness: how fast it is found against how much it hides",
+   "center dot: precision on small far targets",
+   "outline: whether it reads on bright and dark places",
+   "color: personal preference and color vision",
+   "closing rate: whether players can time the next shot by eye",
+   "color change on target: confirms aim, and misleads with slow projectiles",
+   "hit and kill markers: what the player believes happened",
+   "shape per weapon: knowing the gun in hand without looking away",
+   "state icons for reload or blocked muzzle: fewer glances at the HUD"
+  ],
+  "bar": {
+   "shipped": "VALORANT lets players keep several crosshair profiles, switch between them and pass them to each other as codes.",
+   "tells": [
+    "One fixed crosshair with no settings",
+    "A thin white cross that disappears on bright walls",
+    "Shots landing well outside the gap after zooming"
+   ],
+   "source": "VALORANT Patch Notes 4.05"
+  }
+ },
+ "mouse-look": {
+  "prompt": "Turn the camera from relative mouse counts. Lock the cursor, add every motion report of the frame into one vector, and apply it once per rendered frame, after input is read and before the camera is used. Never multiply it by delta time. Keep yaw and pitch as two numbers, wrap yaw, clamp pitch to plus or minus 89 degrees, and rebuild the rotation from them. Degrees per count = user sensitivity x 0.022, default sensitivity 2.5. When the field of view narrows, multiply by tan(current/2) / tan(base/2), and offer a per-zoom multiplier on top. Offer invert Y. Leave smoothing and acceleration off by default. Accept decimal sensitivity, save it, and show the centimeters per full turn for the player's DPI: 360 / degrees per count / DPI x 2.54.",
+  "symptoms": [
+   "mouse sensitivity changes with the frame rate",
+   "turning feels floaty or laggy with the mouse",
+   "the camera flips over when I look straight up",
+   "sensitivity is different at another resolution or window size",
+   "aiming down sights is way too fast",
+   "fast flicks fall short",
+   "the game stutters while I move my high polling rate mouse",
+   "the horizon slowly tilts after looking around",
+   "my sensitivity from other games does not match"
+  ],
+  "engines": {
+   "unity": "With the Input System read Mouse.current.delta, or a Value action bound to <Mouse>/delta, in Update. It already accumulates the frame's reports, so no Time.deltaTime. Set Cursor.lockState to CursorLockMode.Locked. Put the stick on its own action, because only the stick value is multiplied by time.",
+   "unreal": "With Enhanced Input bind a 2D axis action to Mouse XY and feed AddControllerYawInput and AddControllerPitchInput. Look at Enable Mouse Smoothing and Enable FOV Scaling in the input settings. FOV scaling multiplies by the angle itself, which is not the tangent ratio, so turn it off when you scale for zoom in code. Do not put the Scale By Delta Time modifier on the mouse. Pitch limits are ViewPitchMin and ViewPitchMax on the PlayerCameraManager.",
+   "godot": "Set Input.mouse_mode to Input.MOUSE_MODE_CAPTURED and add InputEventMouseMotion.screen_relative in _unhandled_input, not relative, which follows the stretch settings. Turn Input.use_accumulated_input off only if every report matters, and keep that handler cheap. Use 4.7.2 or later for high polling rate mice on Windows. Rotate the body for yaw and a child pivot for pitch, and clamp the pivot."
+  },
+  "vr": "The headset owns the view: never let the mouse tilt or pitch it. If a mouse or stick turns the player, turn the whole rig around the vertical axis, in snaps by default.",
+  "avoid": "Do not convert counts to angles for a visible cursor, a strategy map or menus. Do not add smoothing to hide stutter: fix frame pacing. Do not change the sensitivity formula of a shipped game without converting saved values.",
+  "verify": "Feed the same recorded counts at 30, 60 and 240 frames per second and compare the final yaw and pitch: they must match. At sensitivity 2.5 feed 6545 counts and check the view comes back to within 0.03 degrees of where it started. Change resolution and window size and repeat. At two zoom levels feed a small movement and measure how many pixels the picture moves at the center: equal with the tangent ratio. Move a mouse at 1000 Hz and higher while logging frame times.",
+  "terms": [
+   "mouse look",
+   "raw input",
+   "DPI",
+   "CPI",
+   "cm/360",
+   "polling rate",
+   "mouse acceleration",
+   "mouse smoothing",
+   "yaw and pitch",
+   "sensitivity converter",
+   "focal length scaling",
+   "ADS sensitivity",
+   "visuomotor gain"
+  ],
+  "levers": [
+   "degrees per count and sensitivity: how far the view turns for a hand movement",
+   "zoom sensitivity factor: whether a scope keeps the same feel",
+   "mouse smoothing: steadier motion for extra delay",
+   "mouse acceleration, from the game or the system: whether speed changes distance",
+   "where input is read: a fixed physics step adds delay and jitter",
+   "field of view: how large the target is and how fast the picture seems to move",
+   "frame pacing: uneven frames read as a jumpy mouse",
+   "render queue and VSync: delay that no sensitivity fixes",
+   "report handling cost: stutter while a fast mouse moves",
+   "pitch limits: what the player can look at",
+   "camera bob, sway and kick: motion the player did not make"
+  ],
+  "bar": {
+   "shipped": "A separate sensitivity for each zoom level, with a neutral default that keeps the same hand movement for the same distance on the monitor at every zoom.",
+   "tells": [
+    "Turn speed changes with the frame rate",
+    "One aim multiplier for every scope",
+    "Sensitivity changes with the window size"
+   ],
+   "source": "Guide to ADS Sensitivity in Y5S3"
+  }
+ },
+ "stick-dead-zones": {
+  "prompt": "Treat each stick as one 2D vector. Check first whether the engine or platform already applies a dead zone, so it is not applied twice. Below the inner radius output zero; between inner and outer, remap the length to 0..1 and keep the direction; past outer output 1. The numbers here are our own starting points, to tune by playing: inner 0.2 and outer 0.95, both in the settings. Apply the response curve to the length only, starting with a square. For the camera multiply by a maximum turn speed in degrees per second (start near 240 yaw and 170 pitch) and by delta time, let the speed climb at 1200 degrees per second squared (full speed in 0.2 s), drop to a slower speed at once, and never delay a change of direction. For movement use the dead zone without the ramp. Add a debug view of raw and processed stick.",
+  "symptoms": [
+   "the camera drifts when I am not touching the controller",
+   "aim jumps when I start to move the stick",
+   "sweeping the stick snaps to straight lines",
+   "small corrections are impossible with a controller",
+   "turning around with a controller takes forever",
+   "controller aim feels sluggish",
+   "the character never reaches full speed",
+   "works on my controller but drifts on another",
+   "diagonal aim moves faster or slower than straight"
+  ],
+  "engines": {
+   "unity": "Gamepad.leftStick and rightStick arrive with a dead zone already applied, using InputSystem.settings.defaultDeadzoneMin and defaultDeadzoneMax (0.125 and 0.925 by default). Change those two settings, or read the raw stick with ReadUnprocessedValue() and do all of it yourself. Do not add a stickDeadzone processor to the binding: it runs on top of the one on the stick, so the zone is applied twice.",
+   "unreal": "Put the Dead Zone modifier on the stick mapping with the smoothed Radial type and set Lower and Upper Threshold. Axial is per axis and Unscaled Radial does not stretch. Response Curve Exponential works per axis, so curve the vector length in your own modifier. Add Scale By Delta Time to the stick mapping only. The older Axis Config entries in the project's input settings hold a dead zone per axis too: check that they do not add a second one.",
+   "godot": "Input.get_vector() applies a circular dead zone and takes it as its fifth argument. Without it, it averages the four actions' dead zones from the Input Map, which the manual says default to 0.5, so check those values. Subtracting two get_action_strength calls gives a square zone. Read the raw stick with Input.get_joy_axis to build your own."
+  },
+  "vr": "Controller sticks in VR need the same radial dead zone. For snap turns use a high threshold (we start at 0.7) and require the stick to return to the middle before the next snap.",
+  "avoid": "No dead zone, curve or turn acceleration on mouse or gyro input. No stretched radial zone for four-way grid movement, where picking one direction fits better.",
+  "verify": "Log the raw stick at rest for a minute on several controllers, a worn one included: the inner radius must exceed the largest value. Roll the stick in a slow circle at half tilt and plot the output: a circle with no flats on the axes. Push slowly from the center and confirm output starts at zero, with no step. Push into eight directions and confirm length 1. Time a half turn at full tilt at 30 and 120 frames per second: equal to within one frame. Flick from full up to full right: the view stops rising at once.",
+  "terms": [
+   "dead zone",
+   "deadzone",
+   "scaled radial dead zone",
+   "axial dead zone",
+   "outer dead zone",
+   "stick drift",
+   "response curve",
+   "turn acceleration",
+   "look acceleration",
+   "max input threshold",
+   "thumbstick"
+  ],
+  "levers": [
+   "inner radius: drift against small corrections",
+   "outer radius: whether every stick reaches full speed",
+   "shape of the zone (per axis, radial, bow tie): how straight lines and circles behave",
+   "stretching the live range: whether output starts from zero",
+   "response curve: how much of the tilt is left for fine aim",
+   "maximum turn speed per axis: how long a turn around takes",
+   "turn acceleration: calm starts against response time",
+   "zoom sensitivity: aim speed through a scope",
+   "aim assist: help near targets",
+   "frame time and input latency: consistency and felt delay",
+   "dead zones added by engine, driver or platform: a doubled zone"
+  ],
+  "bar": {
+   "shipped": "Settings for the center dead zone, the axial dead zone and the outer input threshold of the sticks, and for look acceleration.",
+   "tells": [
+    "One hard-coded dead zone and no setting",
+    "Separate if statements for x and y on the camera stick",
+    "Output jumps from zero to the dead zone value"
+   ],
+   "source": "Guide to Halo Infinite Game Settings"
+  }
+ },
+ "aim-assist": {
+  "prompt": "Add aim assist for stick input only, as three parts with separate strengths: friction (scale the turn rate down near a target), tracking (add part of the target's angular motion to the view, only while the player moves a stick) and shot bending at fire time. Pick one target: hostile, alive, visible, in range, closest to the crosshair by angle, and keep it until another is clearly closer. Make the zone 1.5 times the target's angular radius, so it covers the same space around the target at every range. These are our own starting values, to tune in playtests: friction 0.4 at the center, tracking 0.3, and at most 1 degree of bend, only for shots already inside the zone. Drop all three the moment mouse input arrives, give stick players a strength slider, and log the assist weight with each shot.",
+  "symptoms": [
+   "controller players cannot hit moving enemies",
+   "the crosshair sticks to enemies I am not aiming at",
+   "aim assist drags me off the target I wanted",
+   "it feels like the game aims for me",
+   "mouse players say controller players have an aimbot",
+   "aim assist works through walls",
+   "the aim keeps following a dead enemy",
+   "assist is too strong up close and useless far away",
+   "aim assist stays on when I switch to the mouse"
+  ],
+  "engines": {
+   "unity": "Unity has no built-in aim assist. Compute it where look input is read: keep a registry of targets, check sight with Physics.Raycast, and scale or add to the stick's turn rate before applying it. Gate it on PlayerInput.currentControlScheme.",
+   "unreal": "Write it as an Enhanced Input modifier on the look action, which is how the Lyra sample applies aim assist, or in the PlayerController's look handling. Trace to the target for sight, and gate on the current input type from the Common Input subsystem.",
+   "godot": "Do it in the script that turns the camera from Input.get_vector: keep enemies in a group, compare each angle from the Camera3D's forward, cast a ray with PhysicsDirectSpaceState3D.intersect_ray for sight, and remember whether the last event was an InputEventMouseMotion or an InputEventJoypadMotion beyond the dead zone, because a resting stick can send small events."
+  },
+  "vr": "Never turn a headset view toward a target. If help is needed, widen the hit volume or bend the projectile slightly, keeping it mild because the player can see where the hand points.",
+  "avoid": "No assist for mouse play. Do not use it to hide a bad dead zone, response curve, sensitivity or input delay: fix those first. Do not ship one strength for every weapon and range. Do not mix inputs in ranked play without measuring who wins.",
+  "verify": "Replay recorded stick input against scripted targets with assist on and off: hits rise and stay well under all of them. With the stick at rest the view must not move, whatever the target does. Put a target behind a wall: no assist. Cross two targets and check which one is held. Move the mouse during a fight and confirm the assist weight drops to zero. In playtests compare hit rate and win rate by input device and by range.",
+  "terms": [
+   "aim assist",
+   "aim friction",
+   "sticky aim",
+   "aim slowdown",
+   "rotational aim assist",
+   "magnetism",
+   "bullet magnetism",
+   "auto-aim",
+   "aim snapping",
+   "input-based matchmaking",
+   "crossplay",
+   "controller vs mouse"
+  ],
+  "levers": [
+   "friction strength: how easy it is to stay on a target",
+   "tracking strength: how much of a strafe the game follows for you",
+   "shot bend angle: which near misses count",
+   "zone size: how early help starts",
+   "target choice and stickiness: whose aim gets helped",
+   "activation rule: whether a resting stick gets help",
+   "reaction delay: how fast tracking follows a change of direction",
+   "falloff with range: close fights against long ones",
+   "strength per weapon: which weapons the assist carries",
+   "stick feel (dead zone, curve, sensitivity): how much help is needed at all",
+   "target size, speed and time to kill: difficulty with no assist",
+   "matchmaking by input: who meets whom"
+  ],
+  "bar": {
+   "shipped": "Full tracking strength only while the aim stick follows the target, a reduced minimum otherwise, and a strength that changes with range.",
+   "tells": [
+    "Assist turns the view while the stick rests",
+    "The same cone angle at every distance",
+    "Assist through walls or on dead enemies"
+   ],
+   "source": "Call of Duty: Black Ops 7 Preseason Patch Notes"
+  }
+ },
+ "recoil-and-spread": {
+  "prompt": "Split what moves a shot into four values per weapon and keep them separate: aim kick (a table per shot, deterministic), spread cone (random), recovery (delay and rate for each), and visual-only kick (camera and weapon model). Give the first shot of a burst its own spread value. Add movement and stance penalties to the cone, not to the pattern. Draw the crosshair so its size shows the real cone. Make visual kick agree with the real aim in direction, or document how much of it the crosshair follows. Seed the random scatter from the shot so server and client agree. Store every number in data and log each shot's intended and actual direction.",
+  "symptoms": [
+   "my shots miss when the crosshair is on them",
+   "the gun feels random",
+   "recoil is impossible to control",
+   "spraying is always better than tapping",
+   "guns feel weak and have no kick",
+   "holding the trigger is a laser beam, every bullet lands on the same spot",
+   "players complain about bloom",
+   "visual recoil makes aiming unpleasant"
+  ],
+  "engines": {
+   "unity": "A ScriptableObject per weapon with an array of kick offsets and AnimationCurves for spread and recovery; apply kick to the look rotation and scatter the ray with Random.insideUnitCircle from a seeded System.Random for networking.",
+   "unreal": "Curve assets for spread and recovery; apply kick with AddControllerPitchInput and AddControllerYawInput; scatter with FMath::VRandCone using a FRandomStream.",
+   "godot": "A Resource per weapon with a PackedVector2Array pattern and Curve resources; rotate the Camera3D and scatter with a seeded RandomNumberGenerator."
+  },
+  "vr": "Never move the player's view for recoil in VR. Kick the weapon model in the hand, add haptics, and let spread or the kicked weapon's direction carry the penalty.",
+  "avoid": "Don't add recoil or spread when the complaint is weak feedback: sound, muzzle flash, hit reaction or a visual kick may be what is missing. Don't use learnable patterns where players cannot practice them or where the game is not about aim. Don't copy another game's values, which depend on fire rate, time to kill, range and input device.",
+  "verify": "Fire 100 full magazines at a wall from a fixed pose and overlay the hits: the pattern should be visible and the scatter around it match the cone. Repeat first shots and measure the miss rate at the weapon's intended range. Time how long until spread and aim return to rest and compare tapping, bursting and holding by damage per second on a target at three ranges. Have players spray before and after ten minutes of practice and compare hits. Check the crosshair covers the logged directions.",
+  "terms": [
+   "recoil",
+   "spray pattern",
+   "recoil pattern",
+   "spread",
+   "bloom",
+   "accuracy cone",
+   "first-shot accuracy",
+   "recoil recovery",
+   "recoil compensation",
+   "visual recoil",
+   "view punch",
+   "gunplay",
+   "burst fire",
+   "tap firing"
+  ],
+  "levers": [
+   "kick per shot, vertical and horizontal: how hard the aim is to hold",
+   "pattern or random kick: whether practice helps",
+   "spread per shot and maximum: how long a spray stays useful",
+   "first-shot spread: the weapon's real range",
+   "recovery delay and rate: tap and burst rhythm",
+   "movement and stance penalties: whether to stop before shooting",
+   "visual-only kick: how violent it looks without changing hits",
+   "aim assist on controller: what recoil costs there",
+   "time to kill and fire rate: how many shots recoil gets to act on"
+  ]
+ },
+ "weapon-viewmodels": {
+  "prompt": "Draw the first-person arms and weapon as a viewmodel with its own field of view, set to the value the model was animated for and unchanged by the player's world FOV. Keep world geometry from covering it: a separate pass with its own depth, or a scale toward the camera that stays inside the player capsule. Light it with the world's lights, let it receive world shadows and cast the player's shadow from a full body in the world. Add idle drift, bob driven by distance walked, sway that eases toward the view direction, computed in camera axes (Source uses a rate of 5 per second; our own start for the limit is 3 cm), and a landing dip. None of them may move the camera or the shot. Cast shots from the camera and start tracers at the muzzle, converted from viewmodel FOV to world FOV.",
+  "symptoms": [
+   "my gun clips through walls",
+   "the weapon looks stretched at a high FOV",
+   "the gun looks pasted on top of the game",
+   "the weapon glows in dark rooms",
+   "shots do not go where the gun points",
+   "muzzle flash and tracers are not on the barrel",
+   "the weapon feels glued to the screen",
+   "weapon bob makes me motion sick",
+   "my shadow is holding no gun",
+   "the gun covers the enemy"
+  ],
+  "engines": {
+   "unity": "In URP put the viewmodel on its own layer, take that layer out of the renderer's default layer masks and draw it with a Render Objects renderer feature: its Camera override sets another Field Of View, and its Depth override controls how it tests against the world. Check how shadows reach the layer.",
+   "unreal": "Set First Person Primitive Type to First Person on arms and weapon, enable First Person Field Of View and First Person Scale on the camera, and add a World Space Representation mesh to cast the shadow. r.FirstPerson.SelfShadow turns on self shadowing. Both kinds of shadow need Allow Static Lighting off and do not work in the mobile or forward renderer; the one on the ground also needs Virtual Shadow Maps or ray-traced shadows.",
+   "godot": "In the viewmodel's StandardMaterial3D turn on use_fov_override with fov_override, and use_z_clip_scale with z_clip_scale to pull it toward the camera. Shader materials need the same in the shader, or render the gun in a SubViewport with its own Camera3D."
+  },
+  "vr": "No second field of view and no draw-on-top: the hands are objects at true scale, and drawing them over a wall breaks depth. Stop or fade the weapon at the wall and fire from the visible barrel.",
+  "avoid": "No viewmodel pass in third person or VR. Do not cure clipping by shrinking the near plane to almost nothing. Where hands must touch the world, as in climbing or a full visible body, blend those parts back to world space.",
+  "verify": "Walk into a wall, a corner and an enemy while looking up, down and sideways: no part of the weapon disappears. Change world FOV from minimum to maximum: the weapon keeps the same outline on screen. Stand in shade and in sun: the weapon darkens and brightens with the room. Shoot a wall from 1 m and 30 m: holes are under the crosshair and tracers leave the barrel. Turn bob and sway off and confirm nothing else changes.",
+  "terms": [
+   "viewmodel",
+   "view model",
+   "weapon FOV",
+   "viewmodel_fov",
+   "weapon clipping",
+   "gun through wall",
+   "weapon sway",
+   "weapon bob",
+   "view bob",
+   "first person rendering",
+   "tracer origin",
+   "combat corridor"
+  ],
+  "levers": [
+   "viewmodel field of view: size and stretch of gun and hands",
+   "gun position offset: how much of the screen it covers",
+   "draw-on-top method (pass, scale, pulling the gun back): clipping and shadows",
+   "near clip plane: how close geometry comes before it is cut",
+   "player capsule radius: how close a wall can get",
+   "sway rate and limit: weight against floating",
+   "bob size and rate: sense of walking against nausea",
+   "landing and jump offsets: how hard the ground feels",
+   "lights and received shadows: whether the gun belongs to the room",
+   "shot origin: whether the crosshair tells the truth",
+   "tracer and flash placement: whether the barrel looks like the source"
+  ],
+  "bar": {
+   "shipped": "The first-person meshes receive the scene's shadows and shadow themselves, and a separate world-space body casts the player's shadow and shows in reflections.",
+   "tells": [
+    "The gun is lit the same in a cellar and in the sun",
+    "No gun in the player's shadow",
+    "The barrel disappears into a wall"
+   ],
+   "source": "First Person Rendering"
+  }
+ },
+ "projectiles-and-ballistics": {
+  "prompt": "List every weapon and hazard and pick a model for each: hitscan, hitscan with a delayed visual, kinematic projectile, or physics body (only for things that must roll or push). For kinematic ones, advance on a fixed step, apply gravity to the velocity, cast or sphere-cast from the previous position to the next, ignore the owner, stop at the first hit, and expire by time and range. Pool them and reset velocity, age, owner, hit list and trail on every reuse. For aiming AI, lead with a velocity averaged over a short history, aim at the center of the body, solve the intercept and fall back to the current position when there is no positive root, then add a tunable error cone. For arcs, expose gravity scale, launch angle and maximum range, and refuse or flatten shots below a minimum distance. Over a network, send the fire event (tick, origin, direction, seed) and let each side compute the path; the server decides damage.",
+  "symptoms": [
+   "bullets pass through walls",
+   "fast projectiles miss thin objects",
+   "enemy shots always land behind me",
+   "enemies never miss",
+   "grenades fly straight up when I am close",
+   "shots hit cover that the crosshair was clear of",
+   "bullets look different on the other client",
+   "frame spikes when firing automatic weapons"
+  ],
+  "engines": {
+   "unity": "Physics.Raycast or Physics.SphereCast from the last position each FixedUpdate. For rigid-body projectiles set Rigidbody.collisionDetectionMode: Continuous sweeps against static meshes, ContinuousDynamic also against moving bodies. Reuse with UnityEngine.Pool.ObjectPool<T>.",
+   "unreal": "UProjectileMovementComponent with bSweepCollision on; bForceSubStepping splits long moves for a truer arc. For hitscan use LineTraceSingleByChannel.",
+   "godot": "Move a Node3D yourself and query PhysicsDirectSpaceState3D.intersect_ray between positions in _physics_process. A RigidBody3D projectile needs continuous_cd."
+  },
+  "vr": "The player aims with a tracked hand, so fire from the weapon, not the camera. Keep incoming projectiles slow and audible: a shot from outside the field of view gives no warning otherwise.",
+  "avoid": "Don't simulate a projectile when nobody can perceive the travel time and no design needs dodging or drop. Don't use rigid bodies for bullets. Don't fix a tunneling bullet by shrinking the physics step for the whole game. Don't give enemy shooters perfect leading. Don't add bullet drop to a game whose ranges are too short to show it.",
+  "verify": "Fire at a thin wall at the highest projectile speed and at a low frame rate and count pass-throughs: it should be zero. Fire at a target moving at constant speed and assert the intercept hits with error off. Repeat shots at point-blank, maximum range, uphill and behind near cover. In a network test with added latency and loss, log the server's and client's impact points for the same shot and draw both. Run the highest fire rate and check the pool high-water mark and frame time.",
+  "terms": [
+   "hitscan",
+   "projectile",
+   "ballistics",
+   "bullet drop",
+   "leading a target",
+   "intercept",
+   "predictive aiming",
+   "tunneling",
+   "muzzle velocity",
+   "tracer",
+   "lag compensation",
+   "projectile prediction",
+   "bullet pooling"
+  ],
+  "levers": [
+   "projectile speed: whether it can be dodged and how far to lead",
+   "gravity scale and launch angle: how much arc and how far",
+   "hit radius of the sweep: how forgiving a shot is",
+   "fire origin, camera or muzzle: what near cover blocks",
+   "enemy error cone and velocity history: how often it misses",
+   "step size and sweeping: whether fast shots tunnel",
+   "what is sent over the network, state or fire event: bandwidth and agreement",
+   "who decides hits, server or shooter: what feels unfair and to whom"
+  ]
+ },
+ "fitts-law": {
+  "prompt": "Size interactive UI targets to at least 9 mm physical / 44 pt on touch. In VR use at least 2° of visual angle for direct touch at arm's length (1.6 cm at 45 cm) and 1° for a hand ray (3.5 cm at 2 m). On a TV prefer focus navigation to a pointer, place the most-used actions nearest the default cursor or thumb position, and for controller aiming start with bullet magnetism on the current target (shots bend slightly toward it), then add mild aim friction (reduce look sensitivity to ~40-60% inside a cone of 1.5× target angular radius) if players still overshoot. Tune both per input device and leave them off for mouse.",
+  "symptoms": [
+   "players overshoot menu items with the stick",
+   "misclicks on small UI buttons",
+   "controller players cannot hit distant enemies",
+   "aim assist feels like the game is playing itself",
+   "mouse players complain about aim assist"
+  ],
+  "engines": {
+   "unity": "UI Toolkit/uGUI: enlarge hit areas with padding or a transparent Image raycast target; for aim assist, adjust the Input System processor or Cinemachine input gain near targets.",
+   "unreal": "UMG buttons with padding and minimum desired size; aim assist by scaling look input in the PlayerController's input processing when a target is inside a cone.",
+   "godot": "Control nodes with custom_minimum_size and larger focus/click rects; scale look input in _unhandled_input based on angle to the nearest target."
+  },
+  "vr": "Pointing with a hand ray amplifies hand jitter with distance, so targets must be measured in visual angle, not pixels; keep UI within arm's reach and use direct touch for small items.",
+  "avoid": "Don't tune for Fitts's law where there is no pointer: pure keyboard or gamepad focus navigation depends on neighbor order, not distance. Don't add aim assist to mouse play or to competitive and cross-play modes without asking, because it changes fairness. Turn-based games with big buttons usually need nothing. Enlarging an enemy's hit area changes difficulty, so check that it still looks fair.",
+  "verify": "Write a test that walks the UI tree and prints every interactive control whose hit rectangle is under 44 pt (touch), 2 degrees of visual angle (VR direct touch) or 1 degree (VR hand ray); the list should be empty. Add a debug overlay that draws the real hit rectangles. For aim assist, run a scripted gamepad aimer with noise at the same targets with assist on and off: the hit rate should rise, stay well short of 100%, and not change for mouse.",
+  "terms": [
+   "Fitts law",
+   "Fitt's law",
+   "target size",
+   "aim assist",
+   "aim snapping",
+   "hit area",
+   "touch target size",
+   "button size",
+   "bullet magnetism",
+   "sticky aim",
+   "UI hit target",
+   "infinite screen edges"
+  ]
+ }
+}

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / "data/translations"
 LANGUAGES = ("zh", "pt-br", "ja")
 # Files with one text per entry, by the name or the English words of the thing.
-ENTRIES = ("cases", "chapters", "daily", "techniques")
+ENTRIES = ("cases", "chapters", "paths", "daily", "techniques")
 FAMILY_FIELDS = ("name", "when", "idea", "cost", "good", "bad")
 QUOTED = r"'((?:[^'\\]|\\.)+)'"
 
@@ -115,6 +115,9 @@ class Source:
         self.chapters = {
             key: chapter["title"] for stage in load(ROOT / "data/chapters.json") for key, chapter in stage["chapters"].items()
         }
+        shelves = load(ROOT / "data/paths.json")
+        self.paths = {shelf["name"]: shelf["name"] for shelf in shelves}
+        self.paths |= {key: [path["name"], path["pitch"]] for shelf in shelves for key, path in shelf["paths"].items()}
 
         days = load(ROOT / "data/daily.json")["days"]
         self.daily = {day["game"]: {"about": day["about"], "by": day["by"], "secrets": [secret["text"] for secret in day["secrets"]]} for day in days}
@@ -162,6 +165,7 @@ def compile_translations():
                 broken.append(f"daily: {game} {problem}")
                 del texts["daily"][game]
         partial += [f"daily: {game}" for game in source.daily if game not in texts["daily"]]
+        partial += [f"paths: {key}" for key in source.paths if key not in texts["paths"]]
         partial += [f"techniques: {name}" for name in source.techniques if name not in texts["techniques"]]
         texts["games"] = load(folder / "games.json")
         old += [f"interface: {key}" for key, value in source.prints("interface", words).items() if words.get("source", {}).get(key) != value]

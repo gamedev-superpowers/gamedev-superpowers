@@ -1,9 +1,11 @@
 ---
-// One study path: what it covers and its lessons in order. Starting it makes "next" follow the path.
+// One study path: its picture, a map to walk through, its lessons in order and what to follow after it.
+// Starting it makes "next" follow the path.
 import LessonRow from '../../components/LessonRow.astro';
+import PathCard from '../../components/PathCard.astro';
+import PathCover from '../../components/PathCover.astro';
 import Base from '../../layouts/Base.astro';
-import { lessonMinutes, STAGE_THEMES } from '../../lib/handbook';
-import { formatMinutes, lessonsOf, READY_PATHS, studyPathData } from '../../lib/paths';
+import { formatMinutes, getPath, lessonsOf, READY_PATHS, studyPathData } from '../../lib/paths';
 import { lessonPageUrl, url } from '../../lib/site';
 import '../../styles/learn.css';
 import '../../styles/lesson-map.css';
@@ -12,27 +14,39 @@ export function getStaticPaths() {
   return READY_PATHS.map(({ id }) => ({ params: { path: id } }));
 }
 
-const path = READY_PATHS.find(({ id }) => id === Astro.params.path)!;
+const path = getPath(Astro.params.path!);
 const lessons = lessonsOf(path);
-const minutes = lessons.reduce((sum, lesson) => sum + lessonMinutes(lesson), 0);
 ---
 
-<Base title={`${path.name}: a path through game development | GameDev Superpowers`} description={path.description}>
+<Base title={`${path.search}: ${lessons.length} interactive lessons | GameDev Superpowers`} description={path.description}>
   <div class="path-page" data-path-page>
-    <header class="container learn-head">
-      <a class="learn-back" href={url('learn/')}>← All paths</a>
-      <h1 class="page-title">{path.name}</h1>
-      <p class="lead">{path.description}</p>
-      <p class="learn-actions">
-        <a class="cta-primary" href={lessonPageUrl(lessons[0].slug)} data-path-start><span>Start the path</span> <span aria-hidden="true">→</span></a>
-        <a class="cta-secondary" href={`${url('learn/build/')}?from=${path.id}`}>Change this path</a>
-        <span class="learn-meta">{lessons.length} lessons · {formatMinutes(minutes)} · <span data-progress-count={path.lessons.join(' ')}></span></span>
-      </p>
+    <header class="container path-head">
+      <div class="learn-head">
+        <a class="learn-back" href={url('learn/')}>← All paths</a>
+        <h1 class="page-title">{path.title}</h1>
+        <p class="lead">{path.description}</p>
+        <p class="learn-actions">
+          <a class="cta-primary" href={lessonPageUrl(lessons[0].slug)} data-path-start><span>Start the path</span> <span aria-hidden="true">→</span></a>
+          <a class="cta-secondary" href={`${url('learn/build/')}?from=${path.id}`}>Change this path</a>
+          <span class="learn-meta">{lessons.length} lessons · {formatMinutes(path.minutes)} · <span data-progress-count={path.lessons.join(' ')}></span></span>
+        </p>
+      </div>
+      <PathCover path={path} live eager />
     </header>
+
     <div class="lesson-map" data-lesson-map></div>
-    <ol class="container lesson-rows" data-path-rows data-theme={STAGE_THEMES[(Number(path.tone) - 1) % STAGE_THEMES.length]}>
-      {lessons.map((lesson, index) => <LessonRow lesson={lesson} number={index + 1} />)}
-    </ol>
+
+    <section class="container path-steps" aria-labelledby="steps">
+      <h2 id="steps">The lessons</h2>
+      <ol data-path-rows data-theme={path.place}>
+        {lessons.map((lesson, index) => <LessonRow lesson={lesson} number={index + 1} picture />)}
+      </ol>
+    </section>
+
+    <section class="container path-after" aria-labelledby="after">
+      <h2 id="after">Where to go next</h2>
+      <ul class="path-grid">{path.next.map((id) => <li><PathCard path={getPath(id)} /></li>)}</ul>
+    </section>
     <script type="application/json" data-path-data set:html={JSON.stringify(studyPathData(path)).replaceAll('<', '\\u003c')} />
   </div>
 </Base>

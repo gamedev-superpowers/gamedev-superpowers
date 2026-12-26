@@ -6,32 +6,22 @@ Open this page when the symptom could come from several areas and the checks in 
 
 Then match what the user sees to the lines below. More than one can apply. Skip areas the project does not have (no network code, no VR, no physics engine).
 
-## Where engines come from
+## Ideas and prototypes
 
-- writers cannot add dialogue without a programmer: [How one game's code became an engine](../lessons/first-game-engines.md)
+- Every interaction requires bespoke level scripting: [Systemic toys & emergence](../lessons/emergent-play-systems.md)
+
+## Story and dialogue
+
+- writers need a programmer to add a line: [Dialogue scripting](../lessons/dialogue-scripting.md)
 
 ## HUDs and menus
 
 - UI code is tangled with gameplay code: [UI architecture](../lessons/ui-architecture.md)
 
-## Creative craft & ideation
-
-- Every interaction requires bespoke level scripting: [Systemic toys & emergence](../lessons/emergent-play-systems.md)
-
-## Story & dialogue
-
-- writers need a programmer to add a line: [Dialogue scripting](../lessons/dialogue-scripting.md)
-
 ## Gameplay systems
 
 - boolean flags like isJumping && !isAttacking everywhere: [Finite state machine](../lessons/state-machine.md)
 - every new ability needs changes to the character class; cooldowns, costs and stuns are implemented slightly differently in each ability; abilities check each other with long chains of booleans or casts: [Ability systems: tags, costs, cooldowns](../lessons/gameplay-ability-system.md)
-- deleting an unused asset breaks references in unrelated levels: [Soft references and async loading](../lessons/async-asset-loading.md)
-- designers need a programmer for every scripted scene: [A tiny scripting VM](../lessons/script-vm.md)
-
-## AI & navigation
-
-- AI logic is a huge if/else nobody can change: [Behavior trees and utility AI](../lessons/behavior-trees.md)
 
 ## Architecture
 
@@ -40,12 +30,25 @@ Then match what the user sees to the lines below. More than one can apply. Skip 
 - rebinding controls requires changing gameplay code; AI uses different code paths than the player and behaves inconsistently: [Command pattern](../lessons/command-pattern.md)
 - porting to a new platform means editing dozens of files that call platform APIs: [Service locator and dependency injection](../lessons/service-locator-and-dependency-injection.md)
 - hard to multithread because every object touches every other: [Data-oriented design and ECS](../lessons/data-oriented-design.md)
+- designers need a programmer for every scripted scene: [A tiny scripting VM](../lessons/script-vm.md)
 
-## 3D graphics
+## AI and navigation
 
+- AI logic is a huge if/else nobody can change: [Behavior trees and utility AI](../lessons/behavior-trees.md)
+
+## Big scenes
+
+- deleting an unused asset breaks references in unrelated levels: [Soft references and async loading](../lessons/async-asset-loading.md)
 - moving doors or platforms need special-case code to draw and collide: [BSP trees](../lessons/bsp-trees.md)
 
 ## Making the game
 
 - the designer and the programmer each assumed the other had decided how it behaves: [Who does what on a game team](../lessons/roles-on-a-game-team.md)
+
+## Money and contracts
+
 - paying a freelance artist or programmer: [Game contracts](../lessons/game-contracts.md)
+
+## Where engines come from
+
+- writers cannot add dialogue without a programmer: [How one game's code became an engine](../lessons/first-game-engines.md)

@@ -43,7 +43,7 @@ From [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/wat
 
 ## Targets and checks
 
-Add a debug toggle that draws all hitboxes and hurtboxes, and keep it. Then write a test that swings at a dummy 100 times and asserts exactly one hit per target per swing, and that damage is only dealt on frames inside the active window (for example frames startup+1 to startup+active). Interrupt a swing on every frame of its animation and assert the hitbox is off by the next frame. Log the frame of each hit so you can compare the real active window with the design. Runnable recipes: [determinism](../../game-verify/determinism.md), [performance](../../game-verify/performance.md).
+Add a debug toggle that draws all hitboxes and hurtboxes, and keep it. Then write a test that swings at a dummy 100 times and asserts exactly one hit per target per swing, and that damage is only dealt on frames inside the active window (for example frames startup+1 to startup+active). Interrupt a swing on every frame of its animation and assert the hitbox is off by the next frame. Log the frame of each hit so you can compare the real active window with the design. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

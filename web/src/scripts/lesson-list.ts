@@ -1,6 +1,9 @@
 import { mountLessonMap } from './lesson-map';
 import { doneSet, last, leavePath, lessonsView, lessonStatus, onProgress, paintProgress, rememberLessonsView } from './progress';
 
+/** Chapters that were split up, and the one that got most of their lessons. public/_redirects has the same for their sources. */
+const MOVED: Record<string, string> = { art: 'composition', 'design-problems': 'design', 'play-history': 'history', retro: 'art2d' };
+
 export function mountLessonList(root: HTMLElement) {
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const rows = [...root.querySelectorAll<HTMLElement>('.lesson-row')];
@@ -138,6 +141,8 @@ export function mountLessonList(root: HTMLElement) {
   });
   paint();
   filter();
-  if (location.hash === '#search') openSearch();
-  else if (location.hash) map?.showChapter(location.hash.slice(1));
+  const asked = location.hash.slice(1);
+  if (asked === 'search') openSearch();
+  else if (asked in MOVED) goTo(MOVED[asked]);
+  else if (asked) map?.showChapter(asked);
 }

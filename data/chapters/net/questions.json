@@ -164,6 +164,35 @@
    }
   ]
  },
+ "state-sync-priority": {
+  "question": "A 30 Hz state-sync server keeps a float priority bank per crate and fits 40 updates in each packet. Every tick it adds each crate's priority to its bank, sorts by the bank, sends the top 40, and then zeroes every crate's bank. Playtests show the same low-priority crates still go seconds without updates. What is the bug?",
+  "answers": [
+   "Zeroing every bank throws away the credit of crates that did not fit; reset only the banks of crates whose update was written",
+   "Adding priority before sorting instead of after leaves the bank one tick behind, so tied crates always resolve to the same order",
+   "Sorting by the bank instead of the current priority favors crates that have been idle too long and delays the busy crates"
+  ],
+  "why": "The crates that were not sent keep their bank value precisely so they move toward the top of the next sort. Clearing all banks resets the losers to zero too, so the next tick starts in the same order and the same crates lose again. Fiedler's rule is to reset the accumulator only for objects serialized into the packet.",
+  "practice": [
+   {
+    "question": "A server sends 30 packets a second, each with room for 40 robots. 30 robots are in view and have priority 10, and the other 90 have priority 1. With a priority accumulator, how often is one of the 90 updated?",
+    "answers": [
+     "About every 0.3 s, because 10 places are left for 90 robots",
+     "Never, because the robots in view always have a higher number",
+     "About every 0.1 s, because 40 places reach 120 robots in 3 packets"
+    ],
+    "why": "A robot is sent once per packet at most, so the 30 in view take 30 places. The other 10 go to the robots that have waited longest: 90 / 10 = 9 packets, or 0.3 s at 30 packets a second. Their numbers add up while they wait, so none of them is left out forever. Sharing 40 places equally would ignore the priorities."
+   },
+   {
+    "question": "Robots in view have priority 10 and the others have 1. A developer changes this to 100 and 10, so that the others are updated more often. What happens?",
+    "answers": [
+     "Nothing, because only the ratio between the two priorities counts",
+     "The others are updated ten times more often, because 1 became 10",
+     "Robots in view are updated ten times more often, the others as before"
+    ],
+    "why": "Every robot's number now grows ten times faster, so the order in which they are picked stays the same, and so does everybody's share. The packet has no more room than before either. To update the others more often, change the ratio."
+   }
+  ]
+ },
  "lag-compensation": {
   "question": "A sniper with a ping of 180 ms kills a defender with a ping of 20 ms, who was already behind a wall on their own screen. Why does this happen, and what limits it?",
   "answers": [
@@ -219,229 +248,6 @@
      "Use a new random port in each match, so old ones go stale"
     ],
     "why": "The attack needs only the opponent's IP address, which a direct connection has to reveal. Encryption and new ports leave the address the same, while a relay hides it at the price of a hop."
-   }
-  ]
- },
- "snapshot-delta-compression": {
-  "question": "Your server delta-encodes each snapshot against the previous one it sent. On a good connection it works, but after any lost packet clients show corrupted positions until a full resync. What is wrong?",
-  "answers": [
-   "Delta-encode against a client-acknowledged baseline, not the last sent packet",
-   "Allocate extra quantization bits so position rounding stops drifting across deltas",
-   "Transmit snapshot deltas over a reliable ordered channel so packets arrive intact"
-  ],
-  "why": "Delta encoding only works if both sides hold the baseline. Encoding against the last sent snapshot assumes it arrived; using the newest acknowledged snapshot keeps every packet decodable on its own. Reliability would add stalls, and quantization precision is unrelated to the corruption.",
-  "practice": [
-   {
-    "question": "You send positions as 16 bits per axis, which gave 1 mm steps in your 64 m arena. The new map is 256 m wide and needs the same precision. How many bits per axis do you use?",
-    "answers": [
-     "18",
-     "16",
-     "24"
-    ],
-    "why": "Four times the width needs four times as many steps, which is two more bits. At 16 bits the steps grow to about 4 mm, and 24 pays for precision you did not ask for."
-   },
-   {
-    "question": "Your server keeps the last 8 snapshots it sent at 30 Hz. Players with a 400 ms round trip get a full snapshot almost every time, even with no packet loss. What do you change?",
-    "answers": [
-     "Keep a longer history, enough to cover the round trip and more",
-     "Delta against the newest sent snapshot when the history runs out",
-     "Quantize positions more coarsely for players with a high ping"
-    ],
-    "why": "Eight snapshots span about 270 ms, so the acknowledged one is already gone when its ack arrives. A delta against an unconfirmed snapshot breaks on loss, and coarser values still go out in full."
-   },
-   {
-    "question": "Your client predicts crate physics from the snapshots and keeps getting tiny corrections, with no loss at all. The server simulates in full floats and rounds only when encoding. What do you change?",
-    "answers": [
-     "Round the server's simulation state to the values it sends",
-     "Send a full snapshot each tick in place of the deltas",
-     "Delta against an older baseline that is surely received"
-    ],
-    "why": "The two machines start each prediction from different numbers, so they drift. Full snapshots and older baselines still carry rounded values that the server itself does not use."
-   }
-  ]
- },
- "deterministic-lockstep": {
-  "question": "A lockstep strategy game goes out of sync after 4 minutes, but only when a Windows PC (x86) plays against a Mac (ARM). The inputs and the random seed are the same. What is the most likely cause?",
-  "answers": [
-   "Some math or the order of a list differs a little, and the difference grows",
-   "The two screens refresh at different rates, so the game ticks at other times",
-   "The two processors store bytes in a different order, which garbles the inputs"
-  ],
-  "why": "In lockstep, one different bit is enough. Rounding, sin and cos, or the order in which a hash map is read can differ between the two builds, and minutes later the battles look nothing alike. Use fixed-point numbers or your own math functions, and go through units sorted by ID. Ticks do not depend on the screen, and both processors store bytes in the same order.",
-  "practice": [
-   {
-    "question": "Two lockstep machines drift apart at tick 501. Nobody notices until tick 900, when their armies stand in different places. How do you find the cause?",
-    "answers": [
-     "Compare a checksum for every tick, then one for each system at tick 501",
-     "Play the inputs again at 10x speed, and look for a slow frame at tick 501",
-     "Save the world every 100 ticks, and search the positions back from tick 900"
-    ],
-    "why": "A checksum for each tick names the first one that differs, before the error has spread. Comparing the parts of that one tick, such as units, random numbers and inputs, shows what broke. A slow frame says nothing about a wrong result, and saving every 100 ticks only narrows it down to 100."
-   }
-  ]
- },
- "rollback-netcode": {
-  "question": "On connections with 150 ms of delay, opponents in your rollback fighting game jump across the screen several times a second. The rollbacks are 9 frames long, and the simulation is deterministic and quick enough. What is the usual fix?",
-  "answers": [
-   "Delay the player's own input by 2 or 3 frames, so rollbacks get shorter",
-   "Delay the input of both players by all 9 frames, so nothing rolls back",
-   "Guess that the opponent presses nothing, in place of what they last held"
-  ],
-  "why": "Each frame of delay on your own input is a frame that nobody has to guess. Rollbacks get shorter and the jumps smaller, and 2 or 3 frames are hard to feel. Nine frames are 150 ms, and every punch would feel heavy. Players hold buttons for many frames, so guessing that they press nothing is wrong more often.",
-  "practice": [
-   {
-    "question": "In your rollback fighting game the block sound sometimes plays twice for one blocked punch, only online. What do you change?",
-    "answers": [
-     "Track which sounds have played, so replayed frames skip them",
-     "Add two frames of input delay, so that no frame is replayed",
-     "Play sounds only for the local player's moves, not the rival's"
-    ],
-    "why": "A rollback runs the same frames again, and their side effects with them. Input delay only makes rollbacks shorter and rarer, and local moves get replayed too."
-   },
-   {
-    "question": "One step of your platform fighter costs 3 ms, and saving its state takes almost nothing. You want to roll back up to 8 frames at 60 frames per second, and long rollbacks hitch. What do you do?",
-    "answers": [
-     "Cut the step to about 1 ms, so nine of them fit in a frame",
-     "Add one frame of input delay and keep the window at eight",
-     "Save the state every fourth frame, so less time goes to copies"
-    ],
-    "why": "Eight replayed steps and the new one take 27 ms, and a frame has under 17. A little delay leaves the worst case in place, and sparser saves mean replaying even more steps."
-   },
-   {
-    "question": "Your online siege game has hundreds of AI soldiers and a large physics world, and the player's own knight must respond at once. A teammate wants rollback netcode. What do you use?",
-    "answers": [
-     "A server in charge, with the client predicting its own knight",
-     "Rollback, with a short window of two frames to limit the cost",
-     "Rollback, saving and replaying only every other physics step"
-    ],
-    "why": "Rollback needs a small state that can be saved and simulated several times in one frame. Shorter windows and fewer saves do not make this world small."
-   }
-  ]
- },
- "server-transfer": {
-  "question": "Player 42 crosses a seamless zone border from Server A to Server B. Half a second later, a delayed background save from Server A reaches the database and overwrites Player 42's gold, duplicating traded items. What stops stale writes?",
-  "answers": [
-   "Store a monotonic owner generation/fencing token on the record so storage atomically rejects lower-generation writes",
-   "Wait a fixed 3-second sleep timer on Server B before letting Player 42 open trade windows after crossing borders",
-   "Compare each server's local wall-clock timestamp and accept whichever write carries the newer UTC millisecond"
-  ],
-  "why": "Wall clocks drift and network delays can exceed any arbitrary sleep timeout. A monotonic fencing token incremented at authority handoff lets the database reject late writes from deposed owners with mathematical certainty.",
-  "practice": [
-   {
-    "question": "Server A asks server B to take over player 42. B does it, but the answer gets lost, A asks again, and now there are two copies of player 42. How do you make it safe to ask twice?",
-    "answers": [
-     "Give each transfer an ID. If B knows it, B only repeats its answer",
-     "Give each attempt a new ID, so that B can tell the attempts apart",
-     "Never ask twice, and send the player to the lobby if it fails"
-    ],
-    "why": "Answers get lost, so requests will be repeated. With the same ID on both, B sees that the work is done and repeats the result. A new ID makes the second request look like a new transfer, and giving up punishes the player for one lost packet."
-   }
-  ]
- },
- "host-migration": {
-  "question": "The host of a co-op match drops out at tick 73. The other players have a full copy of the game from tick 60. What else do they need to continue at tick 73 without losing anything?",
-  "answers": [
-   "The confirmed inputs of ticks 61 to 73, to play them again",
-   "The positions that each player saw on screen at tick 73",
-   "The confirmed inputs of tick 73, to add them to the copy"
-  ],
-  "why": "If the simulation is deterministic, the copy from tick 60 and every input since then give exactly the state of tick 73. Positions on screen are smoothed, and a player could fake them. The inputs of tick 73 alone leave out the 12 ticks before it.",
-  "practice": [
-   {
-    "question": "The host's Wi-Fi drops out for 3 seconds, and player B takes over as host. Then the old host comes back and keeps sending, and the lobby splits into two games. What prevents that?",
-    "answers": [
-     "Give each new host a higher number, and ignore packets with a lower one",
-     "Follow whichever host has simulated more ticks since the connection broke",
-     "Make the player with the lowest ID the host whenever the signal pauses"
-    ],
-    "why": "The higher number, called an epoch, tells everybody who the current host is, including the one that comes back. A session service or a majority of the players has to give it out, so that there is only one. The number of ticks says nothing about who is in charge, and a rule by ID lets both sides pick a host while they cannot hear each other."
-   }
-  ]
- },
- "state-sync-priority": {
-  "question": "A 30 Hz state-sync server keeps a float priority bank per crate and fits 40 updates in each packet. Every tick it adds each crate's priority to its bank, sorts by the bank, sends the top 40, and then zeroes every crate's bank. Playtests show the same low-priority crates still go seconds without updates. What is the bug?",
-  "answers": [
-   "Zeroing every bank throws away the credit of crates that did not fit; reset only the banks of crates whose update was written",
-   "Adding priority before sorting instead of after leaves the bank one tick behind, so tied crates always resolve to the same order",
-   "Sorting by the bank instead of the current priority favors crates that have been idle too long and delays the busy crates"
-  ],
-  "why": "The crates that were not sent keep their bank value precisely so they move toward the top of the next sort. Clearing all banks resets the losers to zero too, so the next tick starts in the same order and the same crates lose again. Fiedler's rule is to reset the accumulator only for objects serialized into the packet.",
-  "practice": [
-   {
-    "question": "A server sends 30 packets a second, each with room for 40 robots. 30 robots are in view and have priority 10, and the other 90 have priority 1. With a priority accumulator, how often is one of the 90 updated?",
-    "answers": [
-     "About every 0.3 s, because 10 places are left for 90 robots",
-     "Never, because the robots in view always have a higher number",
-     "About every 0.1 s, because 40 places reach 120 robots in 3 packets"
-    ],
-    "why": "A robot is sent once per packet at most, so the 30 in view take 30 places. The other 10 go to the robots that have waited longest: 90 / 10 = 9 packets, or 0.3 s at 30 packets a second. Their numbers add up while they wait, so none of them is left out forever. Sharing 40 places equally would ignore the priorities."
-   },
-   {
-    "question": "Robots in view have priority 10 and the others have 1. A developer changes this to 100 and 10, so that the others are updated more often. What happens?",
-    "answers": [
-     "Nothing, because only the ratio between the two priorities counts",
-     "The others are updated ten times more often, because 1 became 10",
-     "Robots in view are updated ten times more often, the others as before"
-    ],
-    "why": "Every robot's number now grows ten times faster, so the order in which they are picked stays the same, and so does everybody's share. The packet has no more room than before either. To update the others more often, change the ratio."
-   }
-  ]
- },
- "ecs-netcode": {
-  "question": "Your game predicts abilities and replays frames after a correction. On a bad connection, the sound of an impact plays three times. Where do you fix it?",
-  "answers": [
-   "Let predicted code write down the impact, and play each one once later",
-   "Do not replay abilities after a correction, only the character's movement",
-   "Let the server send the sound, and play nothing that is only predicted"
-  ],
-  "why": "A replayed frame runs its code again, sounds included. If the code only writes a record with the tick and the source, one system can play each record once. Without the replay the ability would end in a wrong state, and waiting for the server makes every sound late by a round trip.",
-  "practice": [
-   {
-    "question": "A correction replays ten frames and ends somewhere different from the server, with the same inputs. What do you check first?",
-    "answers": [
-     "State the step reads that is not restored, such as a field kept inside a system",
-     "The order of packets on the wire, which may have delivered inputs out of turn",
-     "The size of the correction smoothing, which may be hiding the final position"
-    ],
-    "why": "The same inputs on the same state should give the same result. A field outside the restored components still holds its value from the present."
-   },
-   {
-    "question": "On a bad connection, a player's inputs often reach the Overwatch server too late. What does the game do about it?",
-    "answers": [
-     "The server tells the client to run a little faster, so inputs come earlier",
-     "The server stops the whole match until the missing input has arrived",
-     "The server lets the client decide those frames, and accepts its position"
-    ],
-    "why": "For the missing frame, the server repeats the player's last input. The client then runs slightly ahead, and slows down again when the connection is good. Every packet also carries the inputs that the server has not confirmed yet. Stopping the match would punish everybody, and trusting the client would help cheaters."
-   }
-  ]
- },
- "who-shot-first": {
-  "question": "A parry must feel exact to the player who presses it, on a host-authoritative game with 150 ms round trips. Which design hides the delay best?",
-  "answers": [
-   "Start the swing at once, and have the host open the parry window earlier by that player's round trip",
-   "Start the swing when the host confirms it, so the animation and the window always agree",
-   "Let the parrying client decide whether the parry worked, and have the host accept the result"
-  ],
-  "why": "The player sees the window where they expect it and the host still decides. Waiting makes the button feel dead, and trusting the client hands a cheater the result.",
-  "practice": [
-   {
-    "question": "A grenade throw starts instantly on the client and no step ever waits for the host. What should you expect?",
-    "answers": [
-     "The delay was not removed, so the two machines will disagree and something will warp",
-     "The throw is now free of latency, so only the bandwidth of the grenade is left",
-     "The host will run behind by one frame, which interpolation covers for everyone"
-    ],
-    "why": "If nothing paid the round trip, the client's grenade left before the host's did. That gap has to be reconciled later."
-   },
-   {
-    "question": "Testers say a match felt laggy, but the logs show free bandwidth. What did Bungie find behind some of these reports?",
-    "answers": [
-     "Rules that confused players, such as dying to one grenade from full health",
-     "A host whose frame rate fell, which no network tool can show on a graph",
-     "Reliable messages that filled the queue without appearing in the byte counts"
-    ],
-    "why": "Players pressed the lag button at moments with no network fault. The recordings showed it, and the fix was for designers, not for the network code."
    }
   ]
  },
@@ -529,6 +335,229 @@
      "Scale the old scores down by the average effect of the change on runs"
     ],
     "why": "Scores made under different rules are not comparable. A new board gives everyone a fair race, and the old one keeps what people earned. Rescaling invents runs that never happened."
+   }
+  ]
+ },
+ "snapshot-delta-compression": {
+  "question": "Your server delta-encodes each snapshot against the previous one it sent. On a good connection it works, but after any lost packet clients show corrupted positions until a full resync. What is wrong?",
+  "answers": [
+   "Delta-encode against a client-acknowledged baseline, not the last sent packet",
+   "Allocate extra quantization bits so position rounding stops drifting across deltas",
+   "Transmit snapshot deltas over a reliable ordered channel so packets arrive intact"
+  ],
+  "why": "Delta encoding only works if both sides hold the baseline. Encoding against the last sent snapshot assumes it arrived; using the newest acknowledged snapshot keeps every packet decodable on its own. Reliability would add stalls, and quantization precision is unrelated to the corruption.",
+  "practice": [
+   {
+    "question": "You send positions as 16 bits per axis, which gave 1 mm steps in your 64 m arena. The new map is 256 m wide and needs the same precision. How many bits per axis do you use?",
+    "answers": [
+     "18",
+     "16",
+     "24"
+    ],
+    "why": "Four times the width needs four times as many steps, which is two more bits. At 16 bits the steps grow to about 4 mm, and 24 pays for precision you did not ask for."
+   },
+   {
+    "question": "Your server keeps the last 8 snapshots it sent at 30 Hz. Players with a 400 ms round trip get a full snapshot almost every time, even with no packet loss. What do you change?",
+    "answers": [
+     "Keep a longer history, enough to cover the round trip and more",
+     "Delta against the newest sent snapshot when the history runs out",
+     "Quantize positions more coarsely for players with a high ping"
+    ],
+    "why": "Eight snapshots span about 270 ms, so the acknowledged one is already gone when its ack arrives. A delta against an unconfirmed snapshot breaks on loss, and coarser values still go out in full."
+   },
+   {
+    "question": "Your client predicts crate physics from the snapshots and keeps getting tiny corrections, with no loss at all. The server simulates in full floats and rounds only when encoding. What do you change?",
+    "answers": [
+     "Round the server's simulation state to the values it sends",
+     "Send a full snapshot each tick in place of the deltas",
+     "Delta against an older baseline that is surely received"
+    ],
+    "why": "The two machines start each prediction from different numbers, so they drift. Full snapshots and older baselines still carry rounded values that the server itself does not use."
+   }
+  ]
+ },
+ "deterministic-lockstep": {
+  "question": "A lockstep strategy game goes out of sync after 4 minutes, but only when a Windows PC (x86) plays against a Mac (ARM). The inputs and the random seed are the same. What is the most likely cause?",
+  "answers": [
+   "Some math or the order of a list differs a little, and the difference grows",
+   "The two screens refresh at different rates, so the game ticks at other times",
+   "The two processors store bytes in a different order, which garbles the inputs"
+  ],
+  "why": "In lockstep, one different bit is enough. Rounding, sin and cos, or the order in which a hash map is read can differ between the two builds, and minutes later the battles look nothing alike. Use fixed-point numbers or your own math functions, and go through units sorted by ID. Ticks do not depend on the screen, and both processors store bytes in the same order.",
+  "practice": [
+   {
+    "question": "Two lockstep machines drift apart at tick 501. Nobody notices until tick 900, when their armies stand in different places. How do you find the cause?",
+    "answers": [
+     "Compare a checksum for every tick, then one for each system at tick 501",
+     "Play the inputs again at 10x speed, and look for a slow frame at tick 501",
+     "Save the world every 100 ticks, and search the positions back from tick 900"
+    ],
+    "why": "A checksum for each tick names the first one that differs, before the error has spread. Comparing the parts of that one tick, such as units, random numbers and inputs, shows what broke. A slow frame says nothing about a wrong result, and saving every 100 ticks only narrows it down to 100."
+   }
+  ]
+ },
+ "lockstep-architecture": {
+  "question": "Your lockstep strategy game answers orders in 100 ms on good turns and 500 ms on bad ones, and players call it broken. What do you try first?",
+  "answers": [
+   "Hold the delay steady at a longer value and change it only in small, gradual steps",
+   "Shorten turns as far as the network allows so that the good cases become even better",
+   "Run the order on the issuing machine at once and correct the others when it arrives"
+  ],
+  "why": "Players adapt to a steady delay; Ensemble found a constant half second playable and a jumping one not. Running an order early breaks the identical simulation.",
+  "practice": [
+   {
+    "question": "Where should the sound system get the random pitch for a footstep?",
+    "answers": [
+     "From its own generator, which the simulation never reads or advances",
+     "From the simulation's generator, so that all players hear the same pitch",
+     "From the command stream, with a new command for each footstep played"
+    ],
+    "why": "Machines play different sounds depending on camera and settings. If playing one advances the game's generator, their simulations part ways."
+   },
+   {
+    "question": "A desync report arrives ten minutes into a match. Which tool saves the most time?",
+    "answers": [
+     "Tagged sync records per system, so both sides' dumps show the first difference",
+     "A larger checksum of the world, so that collisions cannot hide a mismatch",
+     "More frequent full-state transfers, so that the difference is soon overwritten"
+    ],
+    "why": "The cause is usually far from the symptom. A checksum says that they differ; an ordered record of what each system did says where."
+   }
+  ]
+ },
+ "rollback-netcode": {
+  "question": "On connections with 150 ms of delay, opponents in your rollback fighting game jump across the screen several times a second. The rollbacks are 9 frames long, and the simulation is deterministic and quick enough. What is the usual fix?",
+  "answers": [
+   "Delay the player's own input by 2 or 3 frames, so rollbacks get shorter",
+   "Delay the input of both players by all 9 frames, so nothing rolls back",
+   "Guess that the opponent presses nothing, in place of what they last held"
+  ],
+  "why": "Each frame of delay on your own input is a frame that nobody has to guess. Rollbacks get shorter and the jumps smaller, and 2 or 3 frames are hard to feel. Nine frames are 150 ms, and every punch would feel heavy. Players hold buttons for many frames, so guessing that they press nothing is wrong more often.",
+  "practice": [
+   {
+    "question": "In your rollback fighting game the block sound sometimes plays twice for one blocked punch, only online. What do you change?",
+    "answers": [
+     "Track which sounds have played, so replayed frames skip them",
+     "Add two frames of input delay, so that no frame is replayed",
+     "Play sounds only for the local player's moves, not the rival's"
+    ],
+    "why": "A rollback runs the same frames again, and their side effects with them. Input delay only makes rollbacks shorter and rarer, and local moves get replayed too."
+   },
+   {
+    "question": "One step of your platform fighter costs 3 ms, and saving its state takes almost nothing. You want to roll back up to 8 frames at 60 frames per second, and long rollbacks hitch. What do you do?",
+    "answers": [
+     "Cut the step to about 1 ms, so nine of them fit in a frame",
+     "Add one frame of input delay and keep the window at eight",
+     "Save the state every fourth frame, so less time goes to copies"
+    ],
+    "why": "Eight replayed steps and the new one take 27 ms, and a frame has under 17. A little delay leaves the worst case in place, and sparser saves mean replaying even more steps."
+   },
+   {
+    "question": "Your online siege game has hundreds of AI soldiers and a large physics world, and the player's own knight must respond at once. A teammate wants rollback netcode. What do you use?",
+    "answers": [
+     "A server in charge, with the client predicting its own knight",
+     "Rollback, with a short window of two frames to limit the cost",
+     "Rollback, saving and replaying only every other physics step"
+    ],
+    "why": "Rollback needs a small state that can be saved and simulated several times in one frame. Shorter windows and fewer saves do not make this world small."
+   }
+  ]
+ },
+ "ecs-netcode": {
+  "question": "Your game predicts abilities and replays frames after a correction. On a bad connection, the sound of an impact plays three times. Where do you fix it?",
+  "answers": [
+   "Let predicted code write down the impact, and play each one once later",
+   "Do not replay abilities after a correction, only the character's movement",
+   "Let the server send the sound, and play nothing that is only predicted"
+  ],
+  "why": "A replayed frame runs its code again, sounds included. If the code only writes a record with the tick and the source, one system can play each record once. Without the replay the ability would end in a wrong state, and waiting for the server makes every sound late by a round trip.",
+  "practice": [
+   {
+    "question": "A correction replays ten frames and ends somewhere different from the server, with the same inputs. What do you check first?",
+    "answers": [
+     "State the step reads that is not restored, such as a field kept inside a system",
+     "The order of packets on the wire, which may have delivered inputs out of turn",
+     "The size of the correction smoothing, which may be hiding the final position"
+    ],
+    "why": "The same inputs on the same state should give the same result. A field outside the restored components still holds its value from the present."
+   },
+   {
+    "question": "On a bad connection, a player's inputs often reach the Overwatch server too late. What does the game do about it?",
+    "answers": [
+     "The server tells the client to run a little faster, so inputs come earlier",
+     "The server stops the whole match until the missing input has arrived",
+     "The server lets the client decide those frames, and accepts its position"
+    ],
+    "why": "For the missing frame, the server repeats the player's last input. The client then runs slightly ahead, and slows down again when the connection is good. Every packet also carries the inputs that the server has not confirmed yet. Stopping the match would punish everybody, and trusting the client would help cheaters."
+   }
+  ]
+ },
+ "who-shot-first": {
+  "question": "A parry must feel exact to the player who presses it, on a host-authoritative game with 150 ms round trips. Which design hides the delay best?",
+  "answers": [
+   "Start the swing at once, and have the host open the parry window earlier by that player's round trip",
+   "Start the swing when the host confirms it, so the animation and the window always agree",
+   "Let the parrying client decide whether the parry worked, and have the host accept the result"
+  ],
+  "why": "The player sees the window where they expect it and the host still decides. Waiting makes the button feel dead, and trusting the client hands a cheater the result.",
+  "practice": [
+   {
+    "question": "A grenade throw starts instantly on the client and no step ever waits for the host. What should you expect?",
+    "answers": [
+     "The delay was not removed, so the two machines will disagree and something will warp",
+     "The throw is now free of latency, so only the bandwidth of the grenade is left",
+     "The host will run behind by one frame, which interpolation covers for everyone"
+    ],
+    "why": "If nothing paid the round trip, the client's grenade left before the host's did. That gap has to be reconciled later."
+   },
+   {
+    "question": "Testers say a match felt laggy, but the logs show free bandwidth. What did Bungie find behind some of these reports?",
+    "answers": [
+     "Rules that confused players, such as dying to one grenade from full health",
+     "A host whose frame rate fell, which no network tool can show on a graph",
+     "Reliable messages that filled the queue without appearing in the byte counts"
+    ],
+    "why": "Players pressed the lag button at moments with no network fault. The recordings showed it, and the fix was for designers, not for the network code."
+   }
+  ]
+ },
+ "server-transfer": {
+  "question": "Player 42 crosses a seamless zone border from Server A to Server B. Half a second later, a delayed background save from Server A reaches the database and overwrites Player 42's gold, duplicating traded items. What stops stale writes?",
+  "answers": [
+   "Store a monotonic owner generation/fencing token on the record so storage atomically rejects lower-generation writes",
+   "Wait a fixed 3-second sleep timer on Server B before letting Player 42 open trade windows after crossing borders",
+   "Compare each server's local wall-clock timestamp and accept whichever write carries the newer UTC millisecond"
+  ],
+  "why": "Wall clocks drift and network delays can exceed any arbitrary sleep timeout. A monotonic fencing token incremented at authority handoff lets the database reject late writes from deposed owners with mathematical certainty.",
+  "practice": [
+   {
+    "question": "Server A asks server B to take over player 42. B does it, but the answer gets lost, A asks again, and now there are two copies of player 42. How do you make it safe to ask twice?",
+    "answers": [
+     "Give each transfer an ID. If B knows it, B only repeats its answer",
+     "Give each attempt a new ID, so that B can tell the attempts apart",
+     "Never ask twice, and send the player to the lobby if it fails"
+    ],
+    "why": "Answers get lost, so requests will be repeated. With the same ID on both, B sees that the work is done and repeats the result. A new ID makes the second request look like a new transfer, and giving up punishes the player for one lost packet."
+   }
+  ]
+ },
+ "host-migration": {
+  "question": "The host of a co-op match drops out at tick 73. The other players have a full copy of the game from tick 60. What else do they need to continue at tick 73 without losing anything?",
+  "answers": [
+   "The confirmed inputs of ticks 61 to 73, to play them again",
+   "The positions that each player saw on screen at tick 73",
+   "The confirmed inputs of tick 73, to add them to the copy"
+  ],
+  "why": "If the simulation is deterministic, the copy from tick 60 and every input since then give exactly the state of tick 73. Positions on screen are smoothed, and a player could fake them. The inputs of tick 73 alone leave out the 12 ticks before it.",
+  "practice": [
+   {
+    "question": "The host's Wi-Fi drops out for 3 seconds, and player B takes over as host. Then the old host comes back and keeps sending, and the lobby splits into two games. What prevents that?",
+    "answers": [
+     "Give each new host a higher number, and ignore packets with a lower one",
+     "Follow whichever host has simulated more ticks since the connection broke",
+     "Make the player with the lowest ID the host whenever the signal pauses"
+    ],
+    "why": "The higher number, called an epoch, tells everybody who the current host is, including the one that comes back. A session service or a majority of the players has to give it out, so that there is only one. The number of ticks says nothing about who is in charge, and a rule by ID lets both sides pick a host while they cannot hear each other."
    }
   ]
  },

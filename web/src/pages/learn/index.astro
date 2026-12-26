@@ -1,46 +1,48 @@
 ---
-// The start of the course: pick a path, build one, or open the full list.
+// The start of the course: pick a game to make or a craft to get good at, build a path, or open the full list.
+import DemoPreview from '../../components/DemoPreview.astro';
+import PathCard from '../../components/PathCard.astro';
+import PathCover from '../../components/PathCover.astro';
 import Base from '../../layouts/Base.astro';
 import { fill } from '../../lib/fill';
-import { courseChapters, lessonMinutes, STAGE_THEMES, totals } from '../../lib/handbook';
+import { courseChapters, totals } from '../../lib/handbook';
 import { renderInline } from '../../lib/markdown';
-import { formatMinutes, lessonsOf, pathPageUrl, readyPathsIn } from '../../lib/paths';
+import { formatMinutes, pathShelvesIn } from '../../lib/paths';
 import { url } from '../../lib/site';
 import { chaptersIn, lessonAddress, pageLanguage } from '../../lib/translations';
 import '../../styles/learn.css';
 
 const { language, t: { learn } } = pageLanguage(Astro.url.pathname);
-const translated = language === 'en' ? [] : chaptersIn(language);
-const paths = readyPathsIn(language).map((path) => ({
-  ...path,
-  url: pathPageUrl(path.id),
-  minutes: lessonsOf(path).reduce((sum, lesson) => sum + lessonMinutes(lesson), 0),
-  theme: STAGE_THEMES[(Number(path.tone) - 1) % STAGE_THEMES.length],
-}));
+const translated = language === 'en' ? [] : chaptersIn(language).flatMap(({ lessons }) => lessons);
+const [start, games, ...crafts] = pathShelvesIn(language);
+const [first] = start.paths;
 ---
 
 <Base
   title={learn.title}
   description={fill(learn.description, { lessons: totals.lessons, chapters: courseChapters.length })}
 >
-  <script is:inline define:vars={{ learn: url('learn/'), lessons: url('lessons/') }}>
-    // Addresses this page answered to before the lesson list and the path builder had their own.
-    const query = new URLSearchParams(location.search);
-    const [first, second] = location.hash.replace(/^#\/?(learn\/)?/, '').split('/');
-    if (first === 'study' && second) location.replace(`${lessons}${second}/`);
-    else if (first === 'review') location.replace(`${lessons}?show=review`);
-    else if (first) location.replace(`${lessons}#${first}`);
-    else if (query.has('path')) location.replace(`${learn}build/${location.search}`);
-    else if (query.get('view') === 'all') {
-      const level = query.get('level');
-      location.replace(lessons + (level === 'deep-dive' ? '?show=deep' : level ? `?level=${level}` : ''));
-    }
-  </script>
+  {language === 'en' && (
+    <script is:inline define:vars={{ learn: url('learn/'), lessons: url('lessons/') }}>
+      // Addresses this page answered to before the lesson list and the path builder had their own.
+      const query = new URLSearchParams(location.search);
+      const [first, second] = location.hash.replace(/^#\/?(learn\/)?/, '').split('/');
+      if (first === 'study' && second) location.replace(`${lessons}${second}/`);
+      else if (first === 'review') location.replace(`${lessons}?show=review`);
+      else if (first) location.replace(`${lessons}#${first}`);
+      else if (query.has('path')) location.replace(`${learn}build/${location.search}`);
+      else if (query.get('view') === 'all') {
+        const level = query.get('level');
+        location.replace(lessons + (level === 'deep-dive' ? '?show=deep' : level ? `?level=${level}` : ''));
+      }
+    </script>
+  )}
 
   <div class="container learn-hub" data-learn data-catalog={url(language === 'en' ? 'learn.json' : `${language}/learn.json`)}>
     <header class="learn-head">
       <h1 class="page-title" set:html={learn.headline} />
       <p class="lead">{learn.lead}</p>
+      {translated.length > 0 && <a class="cta-secondary" href="#lessons">{learn.translated} <span aria-hidden="true">↓</span></a>}
     </header>
 
     <section class="resume" data-resume-card hidden aria-label={learn.continue}>
@@ -52,45 +54,53 @@ const paths = readyPathsIn(language).map((path) => ({
       <a class="cta-primary" href={url('lessons/')} data-resume-link>{learn.pickUp} <span aria-hidden="true">→</span></a>
     </section>
 
+    <ul class="path-grid" aria-label={games.name}>
+      <li class="path-first">
+        <a class="path-card" href={first.url}>
+          <PathCover path={first} live eager />
+          <span class="path-copy">
+            <span class="kicker">{start.name}</span>
+            <strong>{first.name}</strong>
+            <span>{language === 'en' ? first.description : first.pitch}</span>
+            <small>
+              {fill(learn.count, { count: first.lessons.length })} · {formatMinutes(first.minutes)}{' '}
+              <span data-progress-count={first.lessons.join(' ')}></span>
+            </small>
+          </span>
+        </a>
+      </li>
+      {games.paths.map((path) => <li><PathCard path={path} /></li>)}
+    </ul>
+
     {translated.length > 0 && (
       <section class="translated" id="lessons" aria-labelledby="translated-title">
         <h2 id="translated-title">{learn.translated}</h2>
         <p>{learn.translatedText}</p>
-        {translated.map((chapter) => (
-          <section aria-labelledby={`chapter-${chapter.id}`}>
-            <h3 id={`chapter-${chapter.id}`}>{chapter.title}</h3>
-            <ul>
-              {chapter.lessons.map((lesson) => (
-                <li data-lesson-slug={lesson.slug}>
-                  <a href={lessonAddress(language, lesson.slug)}>
-                    <strong>{lesson.name}</strong>
-                    <span set:html={renderInline(lesson.tagline)} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        <ul>
+          {translated.map((lesson) => (
+            <li data-lesson-slug={lesson.slug}>
+              <a href={lessonAddress(language, lesson.slug)}>
+                <span class="row-picture"><DemoPreview slug={lesson.slug} onPoint /></span>
+                <span>
+                  <strong>{lesson.name}</strong>
+                  <span set:html={renderInline(lesson.tagline)} />
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
     )}
 
-    <ul class="path-grid">
-      {paths.map((path, index) => (
-        <li>
-          <a class="path-card" href={path.url}>
-            <canvas class="scene" data-world-canvas data-world-theme={path.theme} data-world-seed={index + 2} data-world-hero="right" aria-hidden="true"></canvas>
-            <span class="path-copy">
-              <strong>{path.name}</strong>
-              <span>{path.pitch}</span>
-              <small>
-                {fill(learn.count, { count: path.lessons.length })} · {formatMinutes(path.minutes)}{' '}
-                <span data-progress-count={path.lessons.join(' ')}></span>
-              </small>
-            </span>
-          </a>
-        </li>
+    <section class="crafts" aria-labelledby="crafts-title">
+      <h2 id="crafts-title" set:html={learn.crafts} />
+      {crafts.map((shelf) => (
+        <section aria-labelledby={`shelf-${shelf.id}`}>
+          <h3 id={`shelf-${shelf.id}`}>{shelf.name}</h3>
+          <ul>{shelf.paths.map((path) => <li><PathCard path={path} small /></li>)}</ul>
+        </section>
       ))}
-    </ul>
+    </section>
 
     <ul class="other-ways">
       <li>

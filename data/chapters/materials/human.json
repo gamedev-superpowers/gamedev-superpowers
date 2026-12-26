@@ -315,6 +315,47 @@
   }
  },
  {
+  "slug": "pbr-maps",
+  "num": "35",
+  "name": "PBR maps",
+  "title": "PBR texture maps: albedo, metallic and roughness",
+  "level": "core",
+  "tagline": "Describe the material, and let light do the rest",
+  "text": "An artist paints a scratched helmet and gives each scratch a white glint. It looks right in the painting. In the game the helmet turns, and the glints stay glued to it when they should slide across the metal. The light was painted into the picture, so it cannot move.\n\nSo store what the material is, and let the game work out the light. ==Base color== is the color of the paint or the metal, without shadow or shine. ==Roughness== says how polished each spot is. A low value gives a small, bright reflection, a high one a wide, dull one. ==Metalness== says where there is bare metal, which tints its reflections with its own color. Paint does not. Together they are the maps of physically based rendering, or PBR.\n\nIn the demo, turn one map off at a time. Without the metal map the bare chips look like gray paint. Without the roughness map, paint and metal are equally polished.\n\nEvery map is one more picture to keep in memory and to read for each pixel. Roughness and metalness are single gray values, so artists often store both in one picture, each in its own color channel.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it when materials must look right under changing light, and when several artists need to agree on what a value means. Flat, cartoon or pixel styles can skip it. Even then, separating color from shading is a useful habit."
+   ],
+   [
+    "Implementation example",
+    "```\nbase  = sample(baseColorMap, uv)  // sRGB to linear\npacked = sample(packedMap, uv)  // occlusion, roughness, metal\nrough = packed.g\nmetal = packed.b\n\ndiffuse  = base * (1 - metal)\n// metal tints its reflection\nspecular = lerp(0.04, base, metal)\ncolor = direct(diffuse, specular, rough) + environment(diffuse, specular, rough) * packed.r\n```"
+   ],
+   [
+    "Common mistakes",
+    "Painting rust at half metal; rust is not metal, so it is 0 next to bare steel at 1. Using very dark base colors, when even charcoal reflects about 2%. Judging metal in a scene with nothing around it, where it looks black. Feeding a smoothness map into a roughness slot, which swaps shiny and dull. Giving a surface one roughness value everywhere, so it looks like plastic."
+   ]
+  ],
+  "related": [
+   [
+    "lighting-models",
+    "Forward, deferred and clustered shading"
+   ],
+   [
+    "normal-map",
+    "Normal map"
+   ],
+   [
+    "reflections",
+    "Reflections"
+   ],
+   [
+    "gamma-linear",
+    "Gamma and linear color"
+   ]
+  ]
+ },
+ {
   "slug": "triplanar-mapping",
   "num": "169",
   "name": "Triplanar mapping",
@@ -995,6 +1036,43 @@
   }
  },
  {
+  "slug": "multiscatter-energy",
+  "num": "",
+  "name": "Multiple-scattering energy compensation",
+  "title": "Multiple-scattering energy compensation (Kulla-Conty)",
+  "level": "deep",
+  "tagline": "give a rough metal back the light it loses, with one extra lobe built from a small table",
+  "text": "Roughen a metal and it gets darker. Put a perfect rough mirror in a uniform white room and it should match the room, because every direction it could reflect shows the same white. A single-bounce microfacet model does not match it. It follows light off one tiny facet and drops any path that would hit a second facet on the way out. Such models never make energy, but they do not ==preserve energy== either. The Imageworks talk reports that an idealised metal with no Fresnel loses close to 60 percent of the incoming light at roughness 1, and in the demo a neutral mirror at roughness 0.85 returns only about 56 percent of the room.\n\nTo repair it, first measure the loss. The ==directional albedo== E(μ) is the fraction of light the model returns for a view direction with cosine μ, found by integrating the BRDF against the cosine over every light direction. The missing part is 1 − E(μ). Kulla and Conty add a second lobe whose shape is the product (1 − E(μ_o)) (1 − E(μ_i)), divided by π (1 − E_avg), where E_avg is the cosine-weighted average of E. Its own albedo works out to exactly 1 − E(μ_o), the missing amount, because the divisor cancels the integral over the light directions. The lobe is a product of a view term and a light term, so a 32 by 32 table of E over roughness and cosine, plus a 32-entry table of E_avg, is all it needs. The lower plot in the demo shows the result: the added area stacks on the single-bounce curve and the total goes flat at 1.\n\nA metal is not a perfect mirror, so each extra bounce also loses some light to Fresnel. The talk treats the multiply scattered light as diffuse and sums a geometric series of the ==average Fresnel== F_avg, which gives a multiplier on the lobe. An appendix then corrects it to F_avg² E_avg / (1 − F_avg (1 − E_avg)) after comparing with Eric Heitz's stochastic reference. The first version was too bright and washed the color out. Turn the factor off in the demo and the warm metal turns pale, as if it had been dusted. Anisotropy gets no table of its own: the talk reuses the table indexed by roughness and reports about 95 percent energy preservation in the worst case.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it when rough metals, or any rough specular lobe, render darker than polished ones in a white furnace test, and you can spare two lookups shared across lights at a shading point and a third for each incident direction. It gets the angle dependence and the color of tinted metals right, which a single scale factor does not. If you cannot afford the lookups, the cheaper rescale in the microfacet lesson multiplies the existing lobe using a single lookup. Skip it for cloth, hair and skin, which use other lobes, and for stylised looks where a ramp is easier to direct. On a dielectric the effect is small because F0 is small, so it matters mostly for metals and rough, strong specular."
+   ],
+   [
+    "Implementation example",
+    "```\n// Offline, with the exact D and V your shader uses and Fresnel = 1\nE[r][mu] = integral over all lights of D * V * mu_i          // 32 x 32: roughness x cosine\nEavg[r]  = 2 * integral of E[r][mu] * mu dmu                 // 32 entries\n\n// Runtime, per light. rough is perceptual roughness.\nvec3  Favg = f0 + (1.0 - f0) / 21.0;                         // 2 * integral of Schlick F * mu dmu\nfloat Eo   = texture(E_lut,    vec2(NoV, rough)).r;\nfloat Ei   = texture(E_lut,    vec2(NoL, rough)).r;\nfloat Ea   = texture(Eavg_lut, rough).r;\nvec3  Fms  = Favg * Favg * Ea / (1.0 - Favg * (1.0 - Ea));   // appendix form\nvec3  fms  = Fms * (1.0 - Eo) * (1.0 - Ei) / (PI * max(1.0 - Ea, 1e-4));\nvec3  spec = (D * V * F + fms) * NoL;\n```"
+   ],
+   [
+    "Common mistakes",
+    "Baking E with a different distribution or visibility term from the one in the shader, so the added lobe returns more or less than is missing. Leaving the Fresnel factor off, which makes tinted metals pale and too bright. Using the first version of the factor from the slides without checking it against a reference, since the appendix says it comes out too bright. Expecting a tinted metal to read 100 percent in a furnace: absorption is real there, so the target is the single-bounce curve plus the lobe, not the room. A table too coarse near grazing angles at low roughness, where E changes fastest: check that the lobe's integrated reflectance matches 1 − E at several angles. Building a separate table for each anisotropic axis: the talk reuses one indexed by roughness."
+   ]
+  ],
+  "related": [
+   [
+    "microfacet-brdf",
+    "Microfacet BRDF: GGX, Fresnel and energy"
+   ],
+   [
+    "material-lobes",
+    "Clear coat, sheen, anisotropy and thin film"
+   ],
+   [
+    "reflections",
+    "Reflections"
+   ]
+  ]
+ },
+ {
   "slug": "material-lobes",
   "num": "167",
   "name": "Clear coat, sheen, anisotropy and thin film",
@@ -1171,43 +1249,6 @@
    [
     "normal-map",
     "Normal map"
-   ]
-  ]
- },
- {
-  "slug": "multiscatter-energy",
-  "num": "",
-  "name": "Multiple-scattering energy compensation",
-  "title": "Multiple-scattering energy compensation (Kulla-Conty)",
-  "level": "deep",
-  "tagline": "give a rough metal back the light it loses, with one extra lobe built from a small table",
-  "text": "Roughen a metal and it gets darker. Put a perfect rough mirror in a uniform white room and it should match the room, because every direction it could reflect shows the same white. A single-bounce microfacet model does not match it. It follows light off one tiny facet and drops any path that would hit a second facet on the way out. Such models never make energy, but they do not ==preserve energy== either. The Imageworks talk reports that an idealised metal with no Fresnel loses close to 60 percent of the incoming light at roughness 1, and in the demo a neutral mirror at roughness 0.85 returns only about 56 percent of the room.\n\nTo repair it, first measure the loss. The ==directional albedo== E(μ) is the fraction of light the model returns for a view direction with cosine μ, found by integrating the BRDF against the cosine over every light direction. The missing part is 1 − E(μ). Kulla and Conty add a second lobe whose shape is the product (1 − E(μ_o)) (1 − E(μ_i)), divided by π (1 − E_avg), where E_avg is the cosine-weighted average of E. Its own albedo works out to exactly 1 − E(μ_o), the missing amount, because the divisor cancels the integral over the light directions. The lobe is a product of a view term and a light term, so a 32 by 32 table of E over roughness and cosine, plus a 32-entry table of E_avg, is all it needs. The lower plot in the demo shows the result: the added area stacks on the single-bounce curve and the total goes flat at 1.\n\nA metal is not a perfect mirror, so each extra bounce also loses some light to Fresnel. The talk treats the multiply scattered light as diffuse and sums a geometric series of the ==average Fresnel== F_avg, which gives a multiplier on the lobe. An appendix then corrects it to F_avg² E_avg / (1 − F_avg (1 − E_avg)) after comparing with Eric Heitz's stochastic reference. The first version was too bright and washed the color out. Turn the factor off in the demo and the warm metal turns pale, as if it had been dusted. Anisotropy gets no table of its own: the talk reuses the table indexed by roughness and reports about 95 percent energy preservation in the worst case.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it when rough metals, or any rough specular lobe, render darker than polished ones in a white furnace test, and you can spare two lookups shared across lights at a shading point and a third for each incident direction. It gets the angle dependence and the color of tinted metals right, which a single scale factor does not. If you cannot afford the lookups, the cheaper rescale in the microfacet lesson multiplies the existing lobe using a single lookup. Skip it for cloth, hair and skin, which use other lobes, and for stylised looks where a ramp is easier to direct. On a dielectric the effect is small because F0 is small, so it matters mostly for metals and rough, strong specular."
-   ],
-   [
-    "Implementation example",
-    "```\n// Offline, with the exact D and V your shader uses and Fresnel = 1\nE[r][mu] = integral over all lights of D * V * mu_i          // 32 x 32: roughness x cosine\nEavg[r]  = 2 * integral of E[r][mu] * mu dmu                 // 32 entries\n\n// Runtime, per light. rough is perceptual roughness.\nvec3  Favg = f0 + (1.0 - f0) / 21.0;                         // 2 * integral of Schlick F * mu dmu\nfloat Eo   = texture(E_lut,    vec2(NoV, rough)).r;\nfloat Ei   = texture(E_lut,    vec2(NoL, rough)).r;\nfloat Ea   = texture(Eavg_lut, rough).r;\nvec3  Fms  = Favg * Favg * Ea / (1.0 - Favg * (1.0 - Ea));   // appendix form\nvec3  fms  = Fms * (1.0 - Eo) * (1.0 - Ei) / (PI * max(1.0 - Ea, 1e-4));\nvec3  spec = (D * V * F + fms) * NoL;\n```"
-   ],
-   [
-    "Common mistakes",
-    "Baking E with a different distribution or visibility term from the one in the shader, so the added lobe returns more or less than is missing. Leaving the Fresnel factor off, which makes tinted metals pale and too bright. Using the first version of the factor from the slides without checking it against a reference, since the appendix says it comes out too bright. Expecting a tinted metal to read 100 percent in a furnace: absorption is real there, so the target is the single-bounce curve plus the lobe, not the room. A table too coarse near grazing angles at low roughness, where E changes fastest: check that the lobe's integrated reflectance matches 1 − E at several angles. Building a separate table for each anisotropic axis: the talk reuses one indexed by roughness."
-   ]
-  ],
-  "related": [
-   [
-    "microfacet-brdf",
-    "Microfacet BRDF: GGX, Fresnel and energy"
-   ],
-   [
-    "material-lobes",
-    "Clear coat, sheen, anisotropy and thin film"
-   ],
-   [
-    "reflections",
-    "Reflections"
    ]
   ]
  }

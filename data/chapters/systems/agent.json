@@ -78,165 +78,6 @@
    "source": "Marvel's Spider-Man AI Postmortem"
   }
  },
- "camera-system": {
-  "prompt": "Give one manager the only right to write the camera. Shots register with a priority (follow 10, aim 15, scripted 20, cutscene 30); each frame, after movement, pick the highest, and on a tie the one switched on last. Blend from the pose on screen, not from the old shot's target, so an interrupted blend never jumps. Starting blend times: 0.2 to 0.4 s into and out of aiming, 0.5 to 1 s between gameplay shots, 1.5 to 2 s for a reveal, 0 (a cut) when the two views are in different rooms or face opposite ways. Blend position and field of view linearly on a smooth curve and rotation along the shortest arc. After blending, pull the camera in front of walls. Remove a shot when its owner is destroyed.",
-  "symptoms": [
-   "the camera jumps when a cinematic is interrupted",
-   "the view flickers between two cameras",
-   "the camera snaps when switching between aiming and following",
-   "the camera flies through a wall during a transition"
-  ],
-  "engines": {
-   "unity": "Cinemachine 3: CinemachineCamera components with a Priority, and one Cinemachine Brain on the Unity camera that picks and blends them. The default blend is 2 s, long for gameplay: set Custom Blends per pair. Leave Update Method on Smart Update, and stop any other script from moving the main camera. In Cinemachine 2 the component is called CinemachineVirtualCamera.",
-   "unreal": "PlayerController::SetViewTargetWithBlend, resolved by PlayerCameraManager. Interrupting a blend restarts it from the old target and jumps, unless you pass bLockOutgoing = true, which holds the picture that was on screen. Put a Camera Component on each shot actor.",
-   "godot": "One Camera2D or Camera3D is current per viewport (make_current) and there is no blend between two of them. Keep one real camera and move it between the poses of marker nodes with your own blend, or use the Phantom Camera add-on. On a Camera2D, set process_callback to match how the target moves."
-  },
-  "vr": "Avoid forced view rotation or cinematic travel in a headset.",
-  "avoid": "Cut between distant rooms where interpolation would travel through scenery.",
-  "verify": "Interrupt a blend at 50 % and assert the camera moves less than its normal per-frame step on that frame. Register the same shots in reverse order and assert the same winner. Count writers: only one place may set the camera transform, so log a warning when it changes outside the manager. Blend between two shots with a wall between them and assert the player stays visible. Destroy the owner of the active shot and assert the camera returns to follow.",
-  "terms": [
-   "camera priority",
-   "view target",
-   "virtual camera"
-  ],
-  "levers": [
-   "Who writes the camera: flicker between two views is almost always two scripts writing in the same frame.",
-   "Where the blend starts from: the picture on screen or the old target.",
-   "Update order: a camera that moves before its target trembles, and no blend setting fixes that.",
-   "Blend time or a cut: a long blend across a level shows walls and loses the player.",
-   "Follow damping: a separate matter from choosing the shot. Look there if the camera jerks with one shot active."
-  ]
- },
- "particle-system": {
-  "prompt": "Describe an effect with data: rate, lifetime range, starting speed and angle range, gravity, drag, and curves for size and opacity over life. Keep particles in a fixed array and reuse the dead ones. Carry the fraction of unspawned particles to the next frame, so the rate does not depend on frame rate. Set a maximum count for each effect.",
-  "symptoms": [
-   "effects allocate every frame",
-   "spawning many particles spikes the CPU",
-   "effects look uniform and fake"
-  ],
-  "engines": {
-   "unity": "Particle System (CPU) for small counts and collisions; VFX Graph (GPU, compute) for thousands. Set Max Particles to the real peak.",
-   "unreal": "Niagara: CPU or GPU sim per emitter; Fixed Bounds on GPU emitters; Scalability settings per platform. For many short bursts, push events into a Niagara Data Channel instead of spawning a component per effect.",
-   "godot": "GPUParticles3D (GPU) or CPUParticles3D; ParticleProcessMaterial curves for size/colour over life."
-  },
-  "vr": "Particles are flat quads; stereo makes that obvious when they are close. Use soft particles, mesh particles near the camera, and keep big translucent particles out of the player's face (fill cost x2).",
-  "avoid": "Do not write your own particle system when the engine has one; configure it. Use an animated sprite for one explosion that must look identical each time, and real physics objects for debris the player can touch. Do not move to GPU particles (VFX Graph, Niagara GPU) for a few hundred particles: the CPU system is simpler and supports collisions. If an effect is slow because of big transparent sprites, adding or removing particles will not help; that is overdraw, so check the overdraw view and test at 50% resolution before changing counts.",
-  "verify": "Log the live particle count over time and assert the peak stays under the maximum you set. Run at 30 fps and 120 fps for 5 s and assert the number of particles spawned is equal within 2%. Fire 20 effects at once and check p99 frame time stays under budget, with GPU ms at the worst moment compared before and after. Take a screenshot of the effect at 1, 25, 50 and 100% of its life to check the size and opacity curves.",
-  "terms": [
-   "particles",
-   "emitter",
-   "VFX Graph",
-   "Niagara",
-   "Shuriken",
-   "GPUParticles3D",
-   "CPUParticles",
-   "Cascade",
-   "particle effects",
-   "fire smoke sparks",
-   "VFX",
-   "ParticleProcessMaterial"
-  ],
-  "levers": [
-   "Pixels covered, many times over: large soft particles cost far more than many small ones.",
-   "Shader for each particle: lighting, soft edges and distortion multiply that cost.",
-   "Lifetime and rate: together they decide how many are alive.",
-   "Texture and flipbook: one good sprite can replace dozens of plain ones.",
-   "Curves over life: size, color and opacity carry the timing, and a linear fade looks cheap.",
-   "Layers: flash, core, debris and smoke at different times read as one event.",
-   "Simulation: collision and CPU updates cost by the particle, and the GPU handles more of them.",
-   "First use: the shader or texture of an effect can hitch the first time it appears."
-  ],
-  "bar": {
-   "shipped": "DOOM (2016) lights its particles with the same code as the world but not at every pixel. Each particle gets a small square in a shared image, 8, 16 or 32 pixels wide depending on its size on the screen, and the lighting is worked out there once. The particle itself is still drawn at full resolution and reads that result through a smooth filter, so the cost of its lighting no longer depends on the screen resolution.",
-   "cost": "Usually about 0.1 ms and up to about 1 ms in the worst cases, from a 4096 by 4096 image. The slide does not name the hardware.",
-   "tells": [
-    "Smoke stays bright in a dark room",
-    "The frame rate drops when the camera stands inside the effect",
-    "Every particle fades out in a straight line",
-    "Sprites cut a hard line where they meet the floor"
-   ],
-   "source": "The devil is in the details: idTech 666"
-  }
- },
- "object-pooling": {
-  "prompt": "Create the expected maximum at load time. To spawn, take an inactive object, reset every field and activate it. To despawn, deactivate it and return it. Decide what happens when the pool is empty: skip the spawn, take over the oldest object, or grow and log a warning. Record the highest count used so you can size the pool.",
-  "symptoms": [
-   "GC spikes when many things spawn",
-   "Instantiate/Destroy shows in the profiler",
-   "frame hitches during combat"
-  ],
-  "engines": {
-   "unity": "UnityEngine.Pool.ObjectPool<T>; reset state in actionOnGet; prefer SetActive over Destroy. Turn on Incremental GC as a second line of defense.",
-   "unreal": "No generic actor pool; write one (hide, disable collision and tick, park at a fixed spot) and pre-spawn during loading. Project Orion has a reference implementation. Pooling also cuts garbage for the UObject GC. Niagara has its own component pooling (Pooling Method on spawn).",
-   "godot": "Manual pools: remove_child / add_child or set process_mode = DISABLED and hide, instead of queue_free()."
-  },
-  "vr": "A GC spike is a dropped frame in the headset. Pool projectiles, impact effects, decals and audio sources, and pre-warm pools during loading screens.",
-  "avoid": "Pooling fixes repeated short garbage-collection or instantiate spikes during play: things created and destroyed many times a second, such as bullets, hit effects and damage numbers. It does not fix a one-time freeze on first use or at load time. That is asset loading (large textures, scenes, meshes read when first needed), where async loading and preloading fix it, or shader compilation, where a warm-up fixes it. A pool of objects whose assets are not loaded stalls just the same. Tell them apart: if the stall happens only the first time and the profiler shows load, deserialize or texture upload, do not pool; if it repeats and the profiler shows GC.Alloc growth, Instantiate or Destroy cost or GC spikes, pool. Also skip it for things made once per level, for C++ or Rust code with no collector pause, and for spawn rates of a few per second.",
-  "verify": "Run a stress test at your highest expected spawn rate (for example 500 spawns per second) for 60 s. After warm-up, assert Instantiate calls are 0, GC allocation per frame is near 0 B and no frame is above 2x the median. Compare GC collection count and allocated bytes per minute before and after. Log the pool's high-water mark and assert it never exceeds the pool size and 'pool empty' events are 0 in normal play. Correctness test: return an object twice and assert it is ignored, and compare every field of a reused object against a fresh one.",
-  "terms": [
-   "pooling",
-   "object pool",
-   "ObjectPool",
-   "bullet pool",
-   "spawn pool",
-   "recycling objects",
-   "avoid Instantiate",
-   "avoid Destroy",
-   "queue_free",
-   "pre-spawn",
-   "instantiate hitches",
-   "actor pooling"
-  ],
-  "levers": [
-   "How many things spawn: merging pellets, numbers or sounds can remove the need for a pool.",
-   "What each spawn allocates: components, lists, closures and strings also produce garbage when the object is reused.",
-   "Pool size, and what happens when it is empty: skip, take the oldest or grow.",
-   "Reset on return: old velocity, trails, timers and subscriptions cause bugs that look random.",
-   "Cost of activation: enabling a deep hierarchy can cost as much as creating it.",
-   "First use: shaders, textures and sounds still load once, and a pool does not fix that hitch.",
-   "Data layout: thousands of simple bullets may run better as one array than as pooled objects."
-  ],
-  "bar": {
-   "shipped": "Homeworld: Deserts of Kharak creates its pools up front at a fixed maximum. Each pool keeps one list of free objects and one of objects in use, hands them out through a reserve call and a return call, and cleans an object before it goes back. The studio used the same idea for plain C# objects as well as prefabs. Its entity system allocates for its maximum at the start, about 5,000 entities, and then needs no further allocation to run.",
-   "tells": [
-    "The pool starts empty and grows during the first fight",
-    "A reused bullet shows the trail or velocity of its last life",
-    "Prefabs are pooled but every shot still allocates a list or a string",
-    "Nothing records the highest number in use"
-   ],
-   "source": "The Great Divide: Unique Visuals and Deterministic Gameplay in Deserts of Kharak"
-  }
- },
- "seeded-noise": {
-  "prompt": "Build every value from the seed and the coordinates, not from a shared stream of random numbers. Add three to five octaves of 2D noise, doubling the frequency and halving the strength each time, and divide by the total strength. Save the seed and a version number for the generator. Give terrain, trees and loot their own seeds derived from the main one.",
-  "symptoms": [
-   "the same seed gives a different world",
-   "worlds look blobby or repetitive",
-   "generation differs between platforms"
-  ],
-  "engines": {
-   "unity": "Mathf.PerlinNoise has NO seed (offset the input instead). Prefer Unity.Mathematics noise.snoise/cnoise and Unity.Mathematics.Random(seed); avoid UnityEngine.Random for world gen.",
-   "unreal": "FRandomStream(Seed) for deterministic randoms; FMath::PerlinNoise2D/3D (unseeded, offset input).",
-   "godot": "FastNoiseLite with .seed, .fractal_octaves; RandomNumberGenerator with .seed (don't use the global randi())."
-  },
-  "vr": "No VR-specific concern, but deterministic generation also makes multiplayer and bug reproduction easier.",
-  "avoid": "Do not use noise for levels, landmarks, quests or anything that must be exactly authored: noise makes ground, so place important things by hand. Do not use an engine's unseeded noise (Mathf.PerlinNoise, FMath::PerlinNoise) when the world must be reproduced from a seed; offset the input or use a seeded generator. If maps are hand-made and nothing is saved by seed, there is no reason to add it. If generation is slow, that is a job for chunking, time slicing or jobs, not a different noise.",
-  "verify": "Generate the world twice with seed 42, including once in a fresh process, and assert the heightmap hashes match; a different seed must give a different hash. Generate chunk (3,5) first and again after generating others, and assert identical hashes (order independence). Keep a golden hash for seed 42 per generator version in the repo so a change without a version bump fails. Fire an unrelated random call (a particle effect) and assert the map hash does not change. Assert samples at integer coordinates are not all zero, and render a heightmap image to check for coastlines with three to five octaves.",
-  "terms": [
-   "Perlin noise",
-   "simplex noise",
-   "value noise",
-   "FastNoiseLite",
-   "FBM",
-   "fractal noise",
-   "octaves",
-   "Worley noise",
-   "cellular noise",
-   "random seed",
-   "PRNG",
-   "world seed"
-  ]
- },
  "gameplay-ability-system": {
   "prompt": "Model every action as data: an ability with activation requirements (required and blocking tags, cost, cooldown), and effects that add or remove tags and change attributes over time. Check activation in one place, apply costs and cooldowns as effects, and let states such as Stunned or Dead block abilities through tags rather than through if-statements scattered across classes. Predict activation on the client in multiplayer and let the server confirm.",
   "symptoms": [
@@ -269,160 +110,128 @@
    "ability component"
   ]
  },
- "animation-blending-ik": {
-  "prompt": "Drive locomotion with a 1D or 2D blend space on speed (and direction), with clips that share foot timing (synchronized by normalized time); on top, run two-bone foot IK: raycast from above each foot to the ground, set the IK target to hit point + foot height and align to the hit normal, lower the pelvis by the larger foot offset, and fade IK weight out when the foot is in the air or the character is moving fast.",
+ "inventories": {
+  "prompt": "Keep inventory state in plain data, apart from any widget. ItemDef: stable string id, maxStack, category tags, and size only if the game is spatial. Stack: item id, count, instance data (wear, enchantments, custom name). Container: id, fixed list of slots (or a width and height), and an accepts rule. Put every change behind one operation, move(from, to, count), which validates first, applies both ends atomically and returns the amount moved; build pick-up, merge, split, swap, equip, loot, buy and drop on it, and return leftovers to the caller. Model the held or dragged item as a real slot owned by the player, so closing the screen, dying, saving or disconnecting has a defined result. The screen only reads containers and sends requests. Give each action a controller path: pick up and place with confirm, split a stack with a second button, one quick-transfer button with exactly one destination per screen, item details on focus and not only on hover. Keep the focused slot stable after a move. Define what happens when the inventory is full before writing pickup code.",
   "symptoms": [
-   "feet float or sink on stairs and slopes",
-   "character pops between walk and run",
-   "feet slide while walking",
-   "hands do not touch the weapon grip"
+   "items duplicate or vanish when dragging and dropping",
+   "closing the inventory while holding an item loses it",
+   "stacks merge and lose durability or enchantments",
+   "inventory works with a mouse but not with a gamepad",
+   "players spend too long sorting and throwing things away",
+   "picking up an item with a full bag destroys it"
   ],
   "engines": {
-   "unity": "Animator blend trees; Animator IK pass (OnAnimatorIK, SetIKPosition) or the Animation Rigging package (Two Bone IK constraint).",
-   "unreal": "Blend Spaces and the AnimGraph; Control Rig or Leg IK / Two Bone IK nodes; IK Rig for retargeting.",
-   "godot": "AnimationTree with BlendSpace1D/2D; IKModifier3D nodes since 4.6 (TwoBoneIK3D for legs and arms, plus ChainIK3D, FABRIK3D and others); SkeletonIK3D is deprecated."
+   "unity": "Item definitions as ScriptableObjects, stacks and containers as plain serializable C# classes. In uGUI a slot implements IBeginDragHandler, IDragHandler, IEndDragHandler and IDropHandler and calls move; ISubmitHandler on the same slot gives the controller the pick-up and place path.",
+   "unreal": "Item definitions as Data Assets, container state in a component or subsystem. In UMG, DetectDragIfPressed leads to OnDragDetected, which creates a DragDropOperation carrying the source container and slot index; OnDrop calls move. The controller path calls move directly from the focused slot widget.",
+   "godot": "Item definitions as Resources. A slot Control overrides _get_drag_data (return source container and index, call set_drag_preview), _can_drop_data and _drop_data (call move). Handle ui_accept on the focused slot for the controller path."
   },
-  "vr": "Full-body avatars are driven by IK from the head and hands (and estimated legs); use the same foot IK for remote avatars, and never let IK move the local player's camera.",
-  "avoid": "Do not add foot IK for flat ground, a side-view or top-down camera where feet are small or hidden, or characters far from the camera. Each foot costs a raycast and a solve every frame, so limit it by distance or significance for crowds rather than running it for 100 NPCs. Do not blend clips whose footfalls do not line up by lengthening the blend; fix the clips or sync them by normalized time. The signal that you need IK is feet floating or sinking on stairs and slopes.",
-  "verify": "Walk a test course with stairs, a 30 degree slope and flat ground. Log the gap between each planted foot and the ground and assert it is under about 2 cm, the planted foot's world speed is under about 5 cm/s, and the pelvis height changes smoothly (no frame-to-frame jump above a small threshold). Sweep speed from walk to run and assert footfall phases of the blended clips differ by under about 0.05 of a cycle. Assert IK weight is zero while airborne. Measure IK cost per character at 50 characters.",
-  "terms": [
-   "blend tree",
-   "blend space",
-   "inverse kinematics",
-   "foot IK",
-   "foot placement",
-   "two bone IK",
-   "FABRIK",
-   "Animation Rigging",
-   "Control Rig",
-   "AnimationTree",
-   "foot sliding"
-  ],
+  "vr": "Do not port a flat grid with drag and drop as it is. Let the hand grab and release items into sockets or a belt, or open a panel at a comfortable distance that a ray can point at, with large slots. Either way the drop calls the same move operation, and a tracking loss while holding must leave the item somewhere defined.",
+  "avoid": "Do not build shapes, rotation, weight and sorting for a game where the player holds a few fixed tools. Do not add a slot limit only because other games have one; name the choice it forces. Do not let the UI own item data.",
+  "verify": "Run a few thousand random move, split and close-screen actions in a test and assert that the total count of each item id never changes except through pickup, drop, use and craft. Assert no slot exceeds maxStack and that moving into a full container returns the leftover. Save and load with an item held. Unplug the mouse and do every inventory action with a gamepad.",
   "levers": [
-   "Speed of the clip against speed of the character: most foot sliding starts here, not in the IK.",
-   "Foot timing between clips: a blend of a left step and a right step crosses the legs.",
-   "Length of the transition: short feels quick, long hides the change and adds delay.",
-   "How a transition is made: a crossfade evaluates two animations, and inertialization evaluates one.",
-   "Smoothing of the ground height: raw raycasts make the hips shake on stairs.",
-   "Pelvis height: without it the lower leg stretches or the other foot floats.",
-   "When IK is on: off in the air, and faded in as the foot plants.",
-   "Shape of the collision: a smooth ramp over the stairs changes what the rays hit."
+   "slot count: how often the player has to give something up",
+   "overflow with a penalty instead of a hard limit: moves the decision to a calmer moment",
+   "stack size: how many slots common materials take",
+   "item shapes: turns storage into a packing puzzle",
+   "separate lists for quest items, materials and equipment: less sorting, fewer trade-offs",
+   "quick transfer, take all and sort: fewer presses per item",
+   "drop rate of loot: how often the screen has to be opened at all"
   ],
-  "bar": {
-   "shipped": "Gears of War replaced most crossfades with inertialization. When the state changes, only the new animation runs. The difference in pose and speed from the old one is stored for each joint and faded out along a curve, so the old animation is no longer evaluated and the motion keeps its momentum. The curve is limited so that a joint never goes past the target pose, and the transition is shortened if it would.",
-   "tells": [
-    "Movement slows down and speeds up again in the middle of a transition",
-    "A fast transition swings a weapon through the body",
-    "Both animations are evaluated for the whole blend on every character",
-    "The hips jump by a full step on stairs"
-   ],
-   "source": "Inertialization: High-Performance Animation Transitions in 'Gears of War'"
-  }
+  "terms": [
+   "inventory system",
+   "item stack",
+   "stack size",
+   "drag and drop UI",
+   "grid inventory",
+   "tetris inventory",
+   "backpack",
+   "encumbrance",
+   "hotbar",
+   "loot management",
+   "item database"
+  ]
  },
- "async-asset-loading": {
-  "prompt": "Reference big or optional assets (meshes, textures, sounds, ability VFX, other levels) with soft references or addressable keys, never hard ones from always-loaded objects. Request them asynchronously ahead of need (on entering a trigger, on menu hover, when an enemy type is about to spawn), show a placeholder or delay the feature until the handle completes, and release handles when done. Audit the dependency chain of your core classes with the engine's size map or reference viewer.",
+ "quests-and-objectives": {
+  "prompt": "Model each quest as data plus a small saved state: stable quest id, a forward-only state (unknown, mentioned, accepted, achieved, completed), a botched or failed flag, and the set of completed objective ids. Objectives test the world (has item, is dead, area visited) as well as listening for events, and are re-evaluated on accept and on load, so work done early counts. Express order as prerequisites, not as a step index, unless the story truly demands a line. All changes go through one quest manager callable from dialogue, triggers, combat and scripts; log every transition with its cause. The log, the tracked objective and the map marker read from this state and are never stored apart. For each quest NPC and item, decide what happens if it dies, is sold, destroyed, stolen or unreachable: protect it, provide another route, or botch the quest and say so. Keep ids stable across patches and add a migration when a quest changes shape. Add a debug view that lists quest states and can set them.",
   "symptoms": [
-   "opening one menu or spawning one item freezes the game for a moment",
-   "memory use is far higher than what is on screen",
-   "the load screen gets longer every time content is added",
-   "an asset pops in late or appears untextured after being requested",
-   "deleting an unused asset breaks references in unrelated levels"
+   "picking up the quest item early soft-locks the quest",
+   "quest will not advance after loading a save",
+   "killing an NPC breaks the main quest",
+   "patch broke quests in existing saves",
+   "quest marker points to the wrong place",
+   "quest log says one thing and the world another"
   ],
   "engines": {
-   "unity": "Addressables (LoadAssetAsync / Release, reference-counted) or AssetReference fields; Resources.LoadAsync for small projects; SceneManager.LoadSceneAsync for scenes.",
-   "unreal": "TSoftObjectPtr / TSoftClassPtr plus UAssetManager::LoadPrimaryAsset or FStreamableManager::RequestAsyncLoad; keep the returned FStreamableHandle alive while in use; Asset Bundles, and the Size Map / Reference Viewer to audit hard references.",
-   "godot": "ResourceLoader.load_threaded_request() then load_threaded_get_status() / load_threaded_get(); export a path string instead of a preload() when the resource is optional."
+   "unity": "Quest definitions as ScriptableObjects with string ids; runtime state as plain serializable classes in a manager that raises C# events; save only the state.",
+   "unreal": "Quest definitions as Data Assets, a quest subsystem (UGameInstanceSubsystem) holding the state and broadcasting delegates, the state copied into a USaveGame object. Gameplay Tags can name facts that conditions check.",
+   "godot": "Quest definitions as Resources, an autoload quest manager that emits signals, state saved as a Dictionary keyed by quest id."
   },
-  "vr": "Never load synchronously during gameplay in VR: the freeze becomes a frozen or reprojected view. Preload during fades or loading screens and keep a head-locked loading indicator responsive while background loads run.",
-  "avoid": "Do not turn a small game into soft references and handle management if everything fits in memory and the load screen is under a few seconds: load it all up front. Keep hard references for what is always resident (player, core UI). Check that the freeze really is loading before building this: it stalls on first use only, and the capture shows Resources.Load, LoadObject, a synchronous scene or texture load or a texture upload on the main thread. If the stall comes back on every use it is garbage collection or instantiation, and if the assets are already loaded but the first draw of a new material still stalls it is shader compilation. Neither is fixed by async loading.",
-  "verify": "Log elapsed time from cold launch to the first controllable frame. Compare medians over five runs at the same spawn before and after, then double the distant content and check startup stays within 10%. Log the time of the load call and the frame times around it: with async loading no frame during the load should be above 2x the median, and the log should show request time, ready time and the frame it was used. Log resident memory before and after entering and leaving an area; it should return to within about 5% of the baseline, which proves handles are released. In Unreal, check the Size Map of the player class stays under your memory budget. Test with the slowest storage you ship on (or throttle the disk) and confirm the placeholder or delay still covers the wait.",
-  "terms": [
-   "Addressables",
-   "soft references",
-   "TSoftObjectPtr",
-   "hard references",
-   "AssetReference",
-   "LoadAsync",
-   "FStreamableManager",
-   "load_threaded_request",
-   "background loading",
-   "asset manager",
-   "hard reference chain",
-   "loading screen"
-  ],
+  "vr": "Do not pin a quest log to the face. Put it in a journal or on the wrist, and repeat a new objective aloud or in the world, because small corner text is easy to miss.",
+  "avoid": "Do not build a general quest graph editor for a game with a few linear goals. Do not write each quest as its own script with private flags that nothing else can query. Do not revive or teleport characters silently to repair a quest if the story treats death as real.",
+  "verify": "For each quest, run scripted tests that do the objectives in every order, obtain the item before accepting, kill each involved character at each state, and save and load between every step. Assert each run ends completed or visibly botched, never waiting. Load saves from the last released build after changing a quest.",
   "levers": [
-   "What is referenced: one hard reference can pull in a whole chain of assets.",
-   "When the request starts: a trigger, a menu hover or a camera cut that is known in advance.",
-   "Order: what the camera sees first, then what it may see next.",
-   "What shows until it arrives: a small version kept in memory is better than a gap.",
-   "Work on the main thread after the read: creating objects can hitch even when the file was read in the background.",
-   "Size and compression on disk: less to read shortens every load.",
-   "Memory budget: what is thrown away, and whether it is needed again a moment later.",
-   "Shader and pipeline compilation: looks like a loading hitch and needs its own warm-up."
+   "linear steps or a graph of prerequisites: how much freedom, how many paths to test",
+   "protected characters and items against consequences the player can cause",
+   "failure told to the player or kept silent",
+   "one tracked quest or several markers at once",
+   "exact marker, search area or directions in dialogue",
+   "autosave before points that can botch a quest",
+   "number of verbs objectives can use: faster authoring against variety"
   ],
-  "bar": {
-   "shipped": "Ghost of Tsushima always keeps the smallest versions of its textures, so everything can be drawn blurry at once and sharpen as data arrives. Camera cuts and characters about to appear are requested in advance, because a face that sharpens on screen is the kind of pop the team could not accept. Textures have a budget of about 1 GB. When requests go over it, quality drops everywhere a little more each frame until they fit. Reloads after a death became so short that the loading tips are held for a minimum time so that people can read them.",
-   "cost": "In a development test that jumps about 200 m, the important content near the camera arrived in about 3 seconds. A cold start took about 44 seconds. Both are figures from the PS4 game's team, the first on development hardware.",
-   "tells": [
-    "An object is missing until its full version arrives",
-    "A character's face sharpens after the camera cuts to it",
-    "The file is read in the background but creating the object still hitches",
-    "Going over the memory budget crashes the game or drops random assets"
-   ],
-   "source": "Zen of Streaming: Building and Loading 'Ghost of Tsushima'"
-  }
+  "terms": [
+   "quest system",
+   "quest state",
+   "objectives",
+   "quest log",
+   "journal",
+   "mission system",
+   "soft lock",
+   "sequence breaking",
+   "quest tracking",
+   "essential NPC",
+   "quest marker"
+  ]
  },
- "chunk-streaming": {
-  "prompt": "Split the world into equal chunks. Each time the player enters a new chunk, request every chunk inside the load radius, nearest first, and release those beyond a radius at least one chunk larger. Read files in the background, then spend at most 1 or 2 ms per frame adding finished chunks to the scene.",
+ "turn-order": {
+  "prompt": "Keep a turn controller that owns the order and applies actions to plain game state; animation and UI subscribe to its events and never gate the rules. Choose one model and write it down: side turns, per-unit initiative, timeline (each action has a time cost, lowest time acts next, ties broken by a stable sequence number) or action points. Put round-based effects in the same queue as an entry. Resolve reactions and interrupts from a stack with a stated order and a rule that stops chains. Make every action a command with execute and undo (or snapshot the small state before it), and forbid undo past anything that revealed information or drew a random number unless the random state is restored too. Show the upcoming order on screen and update it while the player hovers an action.",
   "symptoms": [
-   "startup gets slower as the world grows",
-   "hitches when crossing area borders",
-   "memory grows the further the player travels",
-   "load/unload thrashing at a boundary"
+   "a unit gets two turns in a row and nobody knows why",
+   "the game softlocks when a unit dies during its own turn",
+   "counterattacks trigger each other endlessly",
+   "undo leaves a status effect or revealed fog behind",
+   "the turn does not end until every animation has played",
+   "the displayed turn order is wrong after a speed buff"
   ],
   "engines": {
-   "unity": "Additive scenes with SceneManager.LoadSceneAsync / UnloadSceneAsync, or Addressables.LoadSceneAsync; set Application.backgroundLoadingPriority. Keep separate load and unload radii.",
-   "unreal": "World Partition with streaming sources and per-grid Loading Range; Data Layers; HLOD for what is unloaded. Level Streaming Volumes for older setups.",
-   "godot": "ResourceLoader.load_threaded_request() then load_threaded_get(); add/remove chunk scenes as children."
+   "unity": "No built-in turn system: a plain C# controller with a priority queue or sorted list, awaited by coroutines or async for presentation. UnityEditor.Undo is editor-only, so gameplay undo is your own command stack.",
+   "unreal": "No built-in turn system: keep the queue in the GameState and apply actions there. The Gameplay Ability System can model costs and reactions, but does not order turns.",
+   "godot": "A Node that owns the queue and emits signals; await them for presentation. UndoRedo records do and undo methods and properties per action (create_action, add_do_method, add_undo_method, commit_action), with max_steps to bound history."
   },
-  "vr": "A stall during a load is felt as the world freezing to the head. Loads must be fully async and leave headroom in the frame. For big transitions, fade to black or a static loading environment rather than hitching.",
-  "avoid": "Do not stream a world that loads in a couple of seconds or fits in memory on your lowest device: use one scene and a loading screen, because streaming makes saves, AI and quests handle places that are not loaded. Do not hand-write it in Unreal when World Partition covers the case. If the hitch comes from creating hundreds of objects in the frame a chunk arrives, smaller chunks do not fix it; spread the instantiation over frames. A freeze when a big texture or scene first loads is asset loading, so use async loading and preloading for that.",
-  "verify": "Log elapsed time from cold launch to the first controllable frame. Compare medians over five runs at the same spawn before and after, then double the distant content and check startup stays within 10%. Pace back and forth across a chunk border for 30 s and count loads per chunk: with separate load and unload radii each chunk should load once per real crossing, not every pace. Run a scripted straight path at your maximum vehicle speed and log frame time (no frame above 2x the median, and under 2 ms per frame spent adding chunks). Assert the chunk ahead is always loaded before the player reaches it. Run for 10 minutes and check the resident chunk count and memory stay flat. Edit a chunk, unload it, reload it, and assert the edit survived.",
+  "vr": "Put the turn order on the table or the wrist where it can be read by looking, not on a head-locked bar. Undo needs a deliberate button, because a controller ray misclicks more than a mouse.",
+  "avoid": "Do not build a timeline when actions cost about the same: it plays like alternating turns with more to read. Do not add per-unit action caps and a shared pool and initiative together before one of them has been played. Do not allow undo where it becomes a free scouting tool. A single-unit game with one action per turn needs none of this: move the player, then move the enemies.",
+  "verify": "Unit test the order: given speeds and costs, assert the exact sequence of actors for 50 actions, including ties, a unit added, a unit killed on its own turn and a speed change. Run the same seed twice and compare the logs. For undo, hash the whole state, execute then undo every action type, and assert the hash is unchanged, including random generator state. Trigger two units that counter each other and assert the chain ends. Time a full enemy turn with 20 units and offer skip if it is over a few seconds.",
   "terms": [
-   "world streaming",
-   "open world loading",
-   "level streaming",
-   "World Partition",
-   "streaming sources",
-   "additive scenes",
-   "infinite world",
-   "chunk loading",
-   "Minecraft chunks",
-   "load radius hysteresis",
-   "Data Layers",
-   "Level Streaming Volumes"
+   "turn order",
+   "turn-based",
+   "initiative",
+   "action points",
+   "timeline",
+   "active time",
+   "speed stat",
+   "interrupt",
+   "overwatch",
+   "attack of opportunity",
+   "undo move",
+   "turn queue"
   ],
   "levers": [
-   "Top speed of the player: sets how long you have to load a chunk.",
-   "Chunk size: small chunks mean more edges and more requests, and large ones mean more data at a time.",
-   "Bytes for each chunk: the easiest place to win time when loading cannot keep up.",
-   "Direction of travel: chunks ahead first, those at the side later.",
-   "What can wait: fine textures and small props can load when the player slows down.",
-   "Distant stand-in: a cheap version of the whole world hides what is not loaded.",
-   "Main-thread time for each frame: creating the objects of a chunk has to be spread over frames.",
-   "Gap between the load radius and the unload radius: too small a gap loads and frees the same chunk over and over."
-  ],
-  "bar": {
-   "shipped": "Marvel's Spider-Man worked out its budget from the player's speed: about 32 m/s over tiles 128 m wide. About nine tiles stay loaded. A diagonal move can call for five new ones, but only the three ahead are urgent, which leaves about 1.3 seconds for each. The team gave a tile 20 MB up front and moved another 20 MB of finer textures and props to a second load that runs when the player slows down. One low-detail version of the whole city is always in memory.",
-   "cost": "Creating and removing objects takes 2 to 5 ms of the main thread in each 33 ms frame, spread out on purpose (PS4).",
-   "tells": [
-    "The player can outrun the loading at top speed",
-    "A whole chunk is created in one frame",
-    "Beyond the loaded area there is nothing to see",
-    "The size of a chunk was never compared with the disk speed and the player's speed"
-   ],
-   "source": "Marvel's Spider-Man: A Technical Postmortem"
-  }
+   "side turns or per-unit order: how much the player can plan together",
+   "shared or per-unit budget: whether there is something to give up",
+   "cost per action: what speed is worth",
+   "preview of the order: whether the choice can be made on purpose",
+   "undo scope: how careful players must be",
+   "animation speed and skip: how long waiting feels"
+  ]
  },
  "save-games": {
   "prompt": "Save an explicit, versioned data structure (not a dump of live objects): a version number, then only the state that matters, with stable IDs for world objects. Write to a temporary file and rename it over the old one (or keep two slots) so a crash or power loss mid-write never destroys the last good save; add a checksum. On load, migrate old versions step by step. Save asynchronously, and use the platform's save API on consoles.",
@@ -476,234 +285,61 @@
    "source": "Certification tested Xbox requirements for Xbox games"
   }
  },
- "save-migrations": {
-  "prompt": "Give every save an integer version from the first public build. Parse into plain data, never into live objects. Keep one small pure function per step (1 to 2, 2 to 3) and run them in order until the data is current; never edit a step that has shipped. When a step has to translate old numeric IDs, use a frozen copy of the catalog of that version, not today's. A missing value is not the same as zero: set the default in the step that adds the field. Validate the finished result (known IDs, counts in range, references that exist) before gameplay sees it, and write the new version only at the next normal save, after copying the original file to a backup. Refuse a save from a newer version with a clear message and leave its bytes alone. Give items, quests and enemies text keys from now on, so that later catalogs can be reordered.",
+ "rewinding-time": {
+  "prompt": "Record state, not inputs, unless the simulation is already proven deterministic. On a fixed tick, write every field that affects play (position, velocity, animation time, timers, AI state, random stream positions) for the things that change. Store a keyframe every 2 seconds as differences from a new object and, in between, only the fields that differ from that keyframe. Each record lists the objects alive on that tick, so spawns and deaths reverse too. Keep static things once. Cap memory with a ring of whole keyframe blocks. While rewinding, stop simulation and gameplay events and apply recorded state; on release, discard the future. Derive particles and sounds from state, with timers on the game clock. Add a debug readout of bytes per second and seconds of history.",
   "symptoms": [
-   "after the update items in the inventory turned into other items",
-   "old saves load but some values are zero or missing",
-   "renaming a field wiped it from existing saves",
-   "players lost progress after a patch",
-   "an older build overwrote a save from a newer one"
+   "after rewinding I am slightly off and can skip part of a puzzle",
+   "rewinding uses too much memory",
+   "enemies come back in the wrong pose",
+   "a door stays open after rewinding past the switch",
+   "sounds and particles keep playing forward during rewind",
+   "playing again after a rewind gives a different result",
+   "achievements or autosaves trigger twice",
+   "the game hitches when rewind starts",
+   "physics explodes when control comes back"
   ],
   "engines": {
-   "unity": "Keep save classes apart from MonoBehaviours and ScriptableObjects. JsonUtility gives a missing field its C# initializer value and cannot tell you it was missing, so read the version first with a class that holds only that field, then pick the matching class. A JSON library with a document model makes steps easier to write.",
-   "unreal": "Store your own int32 version in the USaveGame subclass and migrate right after LoadGameFromSlot, before actors read it. Unreal skips properties it no longer knows without an error, so keep the old property, marked deprecated, until its step has copied it. For custom binary data use FArchive::UsingCustomVersion.",
-   "godot": "Work on the Dictionary that JSON.parse_string returns, before building nodes. JSON turns every number into a float, so convert IDs and counts back to int. Use has() to tell a missing key from a zero."
+   "unity": "Record your own structs in FixedUpdate. While rewinding, set each Rigidbody to isKinematic and write transforms; on release turn it off and set the recorded linearVelocity and angularVelocity.",
+   "unreal": "Record in your own component on a fixed tick. While rewinding, turn Set Simulate Physics off and apply the stored transforms, then turn it on again and restore velocities.",
+   "godot": "Record in _physics_process. While rewinding, set RigidBody2D.freeze and write positions, on release restore linear_velocity and angular_velocity, and drive AnimationPlayer with seek(time, true)."
   },
-  "vr": "Migrate gameplay preferences separately from device calibration.",
-  "avoid": "Avoid a migration for a purely visual change with identical stored meaning.",
-  "verify": "Keep one real save per released version in the repository and load each one in an automated test, comparing the result with a stored expected copy. Run the loader on its own output and assert nothing changes. Reorder today's catalog and assert the old fixtures still give the same items. Remove a field from a fixture and assert the default is used and reported. Load a save with version = current + 1 and assert an error and an unchanged file. Kill the game during the first save after a migration and assert the backup still loads.",
+  "vr": "Rewind the world, never the player's head: keep the camera under head tracking, and if the body has to move back, fade out and in. Seeing yourself move while your body stands still can make you sick.",
+  "avoid": "Do not add rewind where the tension comes from living with a mistake. Do not rewind by replaying inputs in an engine that is not deterministic. Do not interpolate sparse snapshots where exact positions can be exploited. Do not copy whole engine objects each frame.",
+  "verify": "Store a hash of the state on each tick, rewind and compare it on every tick. Rewind 10 seconds, release, feed the same inputs and check the same result. Rewind past spawns, deaths, doors and pickups. Measure bytes per minute in the busiest level and the time of the worst seek. Check that no event, save or achievement fires twice.",
   "terms": [
-   "schema evolution",
-   "serialization",
-   "save version"
-  ]
- },
- "script-vm": {
-  "prompt": "First check whether Lua, the engine's coroutines or its visual scripting already covers the need. If not: compile scripts to an array of {opcode, argument} that all actors share, and keep per actor only an instruction index, a wait timer and a few variables. Each tick, subtract dt from the timer; when it is over, run at most 100 instructions, moving the index forward before each one takes effect. WAIT and long actions (walk there, play a line) return control until they finish. When the budget runs out, log the script and line, and continue from there next tick. Cap the total too, for example 1 ms for all scripts, and start the next frame with the actor that was skipped. Before running a script check every opcode, jump target and argument type once, and give scripts only the functions you list, never the file system or the network. Keep a table from instruction to source line for errors, and save index, timer and variables with the game.",
-  "symptoms": [
-   "one script with an endless loop freezes the game",
-   "one guard waiting stops all the others",
-   "a resumed script starts its wait again",
-   "designers need a programmer for every scripted scene",
-   "I want players to write scripts for my game safely"
-  ],
-  "engines": {
-   "unity": "For behavior written by programmers use coroutines or async methods. For scripts loaded as data, tick your interpreter from one manager's Update, or embed a Lua interpreter written in C#; check that it works with IL2CPP on your targets.",
-   "unreal": "Blueprint is already a bytecode machine with latent actions and a loop limit (Maximum Loop Iteration Count in Project Settings). For scripts from outside the project, tick your own interpreter from a World Subsystem or link Lua as a third-party module.",
-   "godot": "GDScript with await covers scripts that ship with the game. Do not load GDScript written by players: it can do anything the game can. For those, keep the program in JSON or a Resource you build yourself, and the state per node."
-  },
-  "vr": "Keep script work off the headset pose submission path.",
-  "avoid": "Prefer a small state machine when behavior has only two fixed states.",
-  "verify": "Run two actors on one program from different points and assert each keeps its own index and timer. Run a script that jumps to itself: the tick must return within the budget, a warning must name the script, and the other actors must have moved. Assert that WAIT 1.0 takes one second at 30 and at 144 updates a second, within one tick. Load scripts with an unknown opcode, a jump outside the program and a wrong argument, and assert each is refused before it runs. Save in the middle of a wait, load, and assert the actor finishes the same wait.",
-  "terms": [
-   "bytecode",
-   "program counter",
-   "instruction budget"
+   "rewind",
+   "time rewind",
+   "rewind mechanic",
+   "reverse time",
+   "undo time",
+   "Braid rewind",
+   "state recording",
+   "keyframe history",
+   "flashback",
+   "time manipulation"
   ],
   "levers": [
-   "The instruction budget: whether a runaway script can hold the frame.",
-   "What yields: a wait or a walk that does not return control blocks everyone else.",
-   "Cost of the functions a script calls: one path search costs more than thousands of instructions, so budget them separately.",
-   "How often scripts run: most need a few ticks a second, not every frame.",
-   "The language itself: a full scripting language with coroutines may remove the need for this."
-  ]
- },
- "fixed-point-math": {
-  "prompt": "Introduce a Fixed type for all simulation state: int64 storage with 32 fractional bits (or int32 with 16 if range allows), operators +,-,* (128-bit or split multiply, then >> FRAC with rounding), / (pre-shift, check divide-by-zero), comparisons, saturating variants, and conversions from float only at load time or for display. Provide sin/cos via a 4096-entry table with interpolation, sqrt via integer Newton steps, and atan2 via table. Add unit tests that compare with double precision over the expected range and a fuzz test for overflow. Ban float in the simulation module with a lint rule.",
-  "symptoms": [
-   "objects teleport or wrap around when they go far from the origin",
-   "slow movement stops completely because small steps round to 0",
-   "replays diverge only between platforms or compiler settings",
-   "jittery rotation from a coarse sine table",
-   "audio crackles or clips after gain changes in integer DSP code"
-  ],
-  "engines": {
-   "unity": "No fixed-point type in the engine or Unity.Mathematics. Write or adopt a Fixed struct for simulation code, keep it in a separate assembly with no UnityEngine float maths, and convert to Vector3 only for rendering.",
-   "unreal": "No engine fixed-point type. Implement one in a plain C++ module (int64 with operators), keep it out of Blueprint-exposed gameplay floats, and convert to FVector for display.",
-   "godot": "No built-in fixed type, but GDScript ints are 64-bit, so a 32.32 or 48.16 scheme works in script; use C# or GDExtension for heavy maths and convert to Vector3 for nodes."
-  },
-  "vr": "Rendering in VR should stay in floats, but if a VR game uses lockstep or rollback, cross-play between Quest (ARM), PC VR (x86) and PSVR2 (x86) is exactly the case where float results can differ. Keep the shared simulation in fixed point and quantize tracked head and hand poses into it at a known precision.",
-  "avoid": "Don't use fixed-point for rendering, UI, audio effects, or any code whose results never need to match across machines; floats are simpler and fast. If the game isn't lockstep, rollback or replay-critical, or ships on one platform and build, a float simulation with a fixed timestep and a seeded RNG is usually deterministic enough, but test it. Look for an existing library before writing your own.",
-  "verify": "Unit test every operation against double precision over the expected range, and require an error of at most one unit of the last place (2^-16 for 16.16) for add, subtract, multiply and divide. Give sine and atan2 their own limit: a 4096-entry table with linear interpolation is good to about 3e-7, which is one unit in 16.16 but more than a thousand units with 32 fractional bits. Run a fuzz test of millions of random pairs that compares results with a wider type to catch overflow. Test edge cases: multiplying maximum values, divide by zero, negative rounding, sqrt(0), atan2(0, 0). Run the same simulation on two platforms (for example Windows x64 and Android ARM) and compare the state hash after 100,000 ticks. Search the simulation module for float and double: the count should be 0.",
-  "terms": [
-   "fixed point",
-   "fixed-point arithmetic",
-   "16.16",
-   "fixed_t",
-   "FRACBITS",
-   "Q16.16",
-   "integer math determinism",
-   "cross-platform determinism",
-   "float vs fixed",
-   "FixedMath",
-   "deterministic floats"
-  ]
- },
- "camera-mistakes": {
-  "prompt": "Store the camera as yaw, pitch, distance and offsets around the character, not a free position. Reproduce the failure and name it before changing code: occlusion, fighting the player, losing the way, hidden drop or landing, or sickness. Player input wins on the axes it controls; automatic follow and hints wait a short delay after it. Avoid occlusion early with side casts, fall back to moving closer with a sphere cast, and let tagged thin objects occlude. Follow velocity when the stick is idle, pitch down ahead of drops, pull back to include a nearby target and rotate for a distant one. Keep cuts rare and never remap movement mid-danger. Rank conflicting rules per axis. Add invert, sensitivity, field of view, shake and bob options.",
-  "symptoms": [
-   "the camera clips through walls",
-   "the camera jumps when I walk past a pole",
-   "the camera fights me when I turn it",
-   "I cannot see where I am going to land",
-   "the camera gets stuck in corners",
-   "the game makes me motion sick",
-   "I get lost after a camera cut"
-  ],
-  "engines": {
-   "unity": "Cinemachine with the Deoccluder extension (Pull Camera Forward or Preserve Camera Distance, with Minimum Occlusion Time, Damping and Transparent Layers); obstacles need colliders.",
-   "unreal": "USpringArmComponent with collision test enabled, its probe size set to cover the near plane, and camera lag tuned; add side traces for early turning.",
-   "godot": "SpringArm3D with a shape (or a Camera3D as direct child, which uses the near-plane shape) under a pivot node; add ShapeCast3D or ray casts as whiskers."
-  },
-  "vr": "Never move or rotate the player's view on its own: no auto-follow, shake, bob or field of view changes. Keep head tracking in control and use comfort options for any artificial movement.",
-  "avoid": "Don't add whiskers and hints to a problem a level change or fixed angle solves. Don't build a general constraint solver. Don't override player control to show something unless the view already contains what they need to act.",
-  "verify": "Record a path through the worst places (corners, pillars, ledges, slopes, narrow rooms) and replay it after each change: count frames with the character hidden, distance jumps and camera intersections. Watch testers and count manual corrections. Ask about nausea directly and include people who are prone to it.",
-  "terms": [
-   "third person camera",
-   "camera collision",
-   "occlusion",
-   "whiskers",
-   "spring arm",
-   "line of sight",
-   "motion sickness",
-   "simulation sickness",
-   "camera control",
-   "dynamic camera",
-   "field of view"
-  ],
-  "levers": [
-   "camera type: fixed, first person or following",
-   "default distance and height: how often the view is blocked",
-   "avoidance: early turning against moving closer",
-   "occlusion time and damping: jumpiness against hidden character",
-   "input priority and re-center delay: who steers",
-   "follow source: stick direction or actual velocity",
-   "pitch near drops and slopes: judging distance",
-   "field of view: speed feel and sickness",
-   "shake, bob and fast transitions: comfort",
-   "level geometry: the problems the camera never gets"
+   "what counts as state: what comes back correctly",
+   "recorded rate: smooth reverse against memory",
+   "keyframe interval: size of the differences against number of keyframes",
+   "memory budget: how far back the player can go",
+   "rewind speed and ramp: how long a retry takes",
+   "limited or unlimited use: how much risk players take",
+   "immune objects: new puzzles, and new cases to test",
+   "effects rebuilt from seeds: memory saved",
+   "sound and picture during rewind: whether it reads as time going back",
+   "release behavior: whether the player gets a moment before the world moves"
   ],
   "bar": {
-   "shipped": "Obstacles avoided before they block the view, player input never overridden on the axis in use, tagged thin objects allowed to pass in front, level hints for what matters that the player can override, inverted axes and options to reduce motion.",
+   "shipped": "Every frame is stored exactly, unchanging things are stored once, sounds and particles go backwards with the world, and the oldest history is dropped in whole blocks when the budget is full.",
    "tells": [
-    "A single ray that teleports the camera forward",
-    "Auto-rotation that fights the stick",
-    "No invert option",
-    "The camera level while running off a cliff"
+    "A retry lands in a slightly different place",
+    "Particles and sounds run forward while the world goes back",
+    "Memory grows without limit in a long session"
    ],
-   "source": "50 Game Camera Mistakes"
+   "cost": "In Braid about 40 MB held 30 to 60 minutes of play on most levels on Xbox 360, at 60 frames per second.",
+   "source": "The Implementation of Rewind in Braid"
   }
- },
- "lock-on-targeting": {
-  "prompt": "Separate three things and give each its own settings: selection, switching and camera. Selection: from enemies in range that are alive, visible and on screen, score stick direction, camera direction and distance, and take the best. Show a marker on the target. Keep the current target unless it dies, goes past a break range larger than the acquire range, or stays hidden for a short grace time. Switching: project candidates to the screen and take the nearest one in the direction of the right stick flick, then ignore the stick until it returns to center. Camera: blend toward framing player and target together, keep the player able to adjust height, and limit turn speed so a target passing behind does not whip the view. Decide what happens on target death (next best or release) and offer lock-on as a hold or a toggle.",
-  "symptoms": [
-   "lock-on picks the wrong enemy",
-   "camera jumps when I switch targets",
-   "lock on keeps dropping",
-   "switching targets with the stick feels random",
-   "camera spins when the enemy gets close",
-   "cannot see other enemies while locked on",
-   "attacks miss the enemy right in front of me"
-  ],
-  "engines": {
-   "unity": "Query candidates with Physics.OverlapSphereNonAlloc, reject those outside Camera.WorldToViewportPoint bounds or blocked by a Physics.Linecast. Frame player and target with a Cinemachine Target Group and its Group Framing extension, with a weight and radius per member.",
-   "unreal": "Gameplay Targeting System: a Targeting Preset runs selection, filtering and sorting tasks, immediately or async. Turn the controller's control rotation toward the target with RInterpTo, and check the spring arm's collision in tight rooms.",
-   "godot": "Candidates from an Area3D with get_overlapping_bodies; screen test with Camera3D.is_position_in_frustum and unproject_position; occlusion with a ray query on PhysicsDirectSpaceState3D; SpringArm3D for the arm."
-  },
-  "vr": "Do not rotate the view toward a locked target in VR: turning the player's head for them causes sickness. Lock the aim or the character's facing, mark the target, and let the player turn.",
-  "avoid": "Don't add lock-on to fix attacks that miss a nearby enemy: rotating attacks toward a likely target (soft targeting) may be all that is needed. Don't add it to crowd combat without deciding how off-screen attackers are warned or held back. Don't copy range or weight numbers from another game, because they depend on attack reach, camera distance and enemy speed.",
-  "verify": "Set up fixed scenes: two enemies at different distances, one behind the camera, one behind a pillar, one passing overhead, three in a row. Log the chosen target for each press and each flick and compare with the enemy a tester points to. Record the largest camera turn per frame while locked and while switching. Walk the target behind cover for longer and shorter than the grace time and check the lock drops and holds. Repeat with a mouse as well as a stick.",
-  "terms": [
-   "lock-on",
-   "target lock",
-   "Z-targeting",
-   "target selection",
-   "target switching",
-   "soft lock",
-   "soft targeting",
-   "hard lock",
-   "combat camera",
-   "target framing",
-   "aim assist",
-   "strafe mode"
-  ],
-  "levers": [
-   "acquire range and break range: who can be picked and when the lock is lost",
-   "selection weights for stick, camera direction and distance: who is picked",
-   "on-screen and line-of-sight filters: whether unseen enemies can be picked",
-   "switch rule, screen direction or list order: whether a flick is predictable",
-   "grace time behind cover: flicker against a stale lock",
-   "camera turn speed and framing offset: comfort and what stays visible",
-   "soft targeting on attacks: hits landing with no lock at all",
-   "enemy attack rules while locked: how dangerous the narrow view is"
-  ]
- },
- "projectiles-and-ballistics": {
-  "prompt": "List every weapon and hazard and pick a model for each: hitscan, hitscan with a delayed visual, kinematic projectile, or physics body (only for things that must roll or push). For kinematic ones, advance on a fixed step, apply gravity to the velocity, cast or sphere-cast from the previous position to the next, ignore the owner, stop at the first hit, and expire by time and range. Pool them and reset velocity, age, owner, hit list and trail on every reuse. For aiming AI, lead with a velocity averaged over a short history, aim at the center of the body, solve the intercept and fall back to the current position when there is no positive root, then add a tunable error cone. For arcs, expose gravity scale, launch angle and maximum range, and refuse or flatten shots below a minimum distance. Over a network, send the fire event (tick, origin, direction, seed) and let each side compute the path; the server decides damage.",
-  "symptoms": [
-   "bullets pass through walls",
-   "fast projectiles miss thin objects",
-   "enemy shots always land behind me",
-   "enemies never miss",
-   "grenades fly straight up when I am close",
-   "shots hit cover that the crosshair was clear of",
-   "bullets look different on the other client",
-   "frame spikes when firing automatic weapons"
-  ],
-  "engines": {
-   "unity": "Physics.Raycast or Physics.SphereCast from the last position each FixedUpdate. For rigid-body projectiles set Rigidbody.collisionDetectionMode: Continuous sweeps against static meshes, ContinuousDynamic also against moving bodies. Reuse with UnityEngine.Pool.ObjectPool<T>.",
-   "unreal": "UProjectileMovementComponent with bSweepCollision on; bForceSubStepping splits long moves for a truer arc. For hitscan use LineTraceSingleByChannel.",
-   "godot": "Move a Node3D yourself and query PhysicsDirectSpaceState3D.intersect_ray between positions in _physics_process. A RigidBody3D projectile needs continuous_cd."
-  },
-  "vr": "The player aims with a tracked hand, so fire from the weapon, not the camera. Keep incoming projectiles slow and audible: a shot from outside the field of view gives no warning otherwise.",
-  "avoid": "Don't simulate a projectile when nobody can perceive the travel time and no design needs dodging or drop. Don't use rigid bodies for bullets. Don't fix a tunneling bullet by shrinking the physics step for the whole game. Don't give enemy shooters perfect leading. Don't add bullet drop to a game whose ranges are too short to show it.",
-  "verify": "Fire at a thin wall at the highest projectile speed and at a low frame rate and count pass-throughs: it should be zero. Fire at a target moving at constant speed and assert the intercept hits with error off. Repeat shots at point-blank, maximum range, uphill and behind near cover. In a network test with added latency and loss, log the server's and client's impact points for the same shot and draw both. Run the highest fire rate and check the pool high-water mark and frame time.",
-  "terms": [
-   "hitscan",
-   "projectile",
-   "ballistics",
-   "bullet drop",
-   "leading a target",
-   "intercept",
-   "predictive aiming",
-   "tunneling",
-   "muzzle velocity",
-   "tracer",
-   "lag compensation",
-   "projectile prediction",
-   "bullet pooling"
-  ],
-  "levers": [
-   "projectile speed: whether it can be dodged and how far to lead",
-   "gravity scale and launch angle: how much arc and how far",
-   "hit radius of the sweep: how forgiving a shot is",
-   "fire origin, camera or muzzle: what near cover blocks",
-   "enemy error cone and velocity history: how often it misses",
-   "step size and sweeping: whether fast shots tunnel",
-   "what is sent over the network, state or fire event: bandwidth and agreement",
-   "who decides hits, server or shooter: what feels unfair and to whom"
-  ]
  },
  "grid-and-hex-movement": {
   "prompt": "Represent cells as integer coordinates and keep world positions out of the rules. Write one module with to_world, to_cell, neighbors, distance and line, and route every system through it. Square grids: decide 4 or 8 neighbors, the diagonal cost, and whether a diagonal may pass between two blocked cells, then use the matching distance (Manhattan, Chebyshev or octile). Hex grids: store axial (q, r) and derive s = -q - r; distance = max(|dq|, |dr|, |ds|); round a fractional position with cube rounding (round all three, then recompute the one that moved most from the other two). Compute movement range and paths with a cost flood (Dijkstra or A*) over the same neighbor function, with separate can_pass and can_stop tests. On a move order, update the occupancy map first, then animate the sprite along the returned path at a set time per cell; the animation never decides where the unit is, and it can be skipped or sped up.",
@@ -745,425 +381,6 @@
    "cell size on screen: whether players can count and click",
    "zones of control and terrain cost: whether position matters"
   ]
- },
- "turn-order": {
-  "prompt": "Keep a turn controller that owns the order and applies actions to plain game state; animation and UI subscribe to its events and never gate the rules. Choose one model and write it down: side turns, per-unit initiative, timeline (each action has a time cost, lowest time acts next, ties broken by a stable sequence number) or action points. Put round-based effects in the same queue as an entry. Resolve reactions and interrupts from a stack with a stated order and a rule that stops chains. Make every action a command with execute and undo (or snapshot the small state before it), and forbid undo past anything that revealed information or drew a random number unless the random state is restored too. Show the upcoming order on screen and update it while the player hovers an action.",
-  "symptoms": [
-   "a unit gets two turns in a row and nobody knows why",
-   "the game softlocks when a unit dies during its own turn",
-   "counterattacks trigger each other endlessly",
-   "undo leaves a status effect or revealed fog behind",
-   "the turn does not end until every animation has played",
-   "the displayed turn order is wrong after a speed buff"
-  ],
-  "engines": {
-   "unity": "No built-in turn system: a plain C# controller with a priority queue or sorted list, awaited by coroutines or async for presentation. UnityEditor.Undo is editor-only, so gameplay undo is your own command stack.",
-   "unreal": "No built-in turn system: keep the queue in the GameState and apply actions there. The Gameplay Ability System can model costs and reactions, but does not order turns.",
-   "godot": "A Node that owns the queue and emits signals; await them for presentation. UndoRedo records do and undo methods and properties per action (create_action, add_do_method, add_undo_method, commit_action), with max_steps to bound history."
-  },
-  "vr": "Put the turn order on the table or the wrist where it can be read by looking, not on a head-locked bar. Undo needs a deliberate button, because a controller ray misclicks more than a mouse.",
-  "avoid": "Do not build a timeline when actions cost about the same: it plays like alternating turns with more to read. Do not add per-unit action caps and a shared pool and initiative together before one of them has been played. Do not allow undo where it becomes a free scouting tool. A single-unit game with one action per turn needs none of this: move the player, then move the enemies.",
-  "verify": "Unit test the order: given speeds and costs, assert the exact sequence of actors for 50 actions, including ties, a unit added, a unit killed on its own turn and a speed change. Run the same seed twice and compare the logs. For undo, hash the whole state, execute then undo every action type, and assert the hash is unchanged, including random generator state. Trigger two units that counter each other and assert the chain ends. Time a full enemy turn with 20 units and offer skip if it is over a few seconds.",
-  "terms": [
-   "turn order",
-   "turn-based",
-   "initiative",
-   "action points",
-   "timeline",
-   "active time",
-   "speed stat",
-   "interrupt",
-   "overwatch",
-   "attack of opportunity",
-   "undo move",
-   "turn queue"
-  ],
-  "levers": [
-   "side turns or per-unit order: how much the player can plan together",
-   "shared or per-unit budget: whether there is something to give up",
-   "cost per action: what speed is worth",
-   "preview of the order: whether the choice can be made on purpose",
-   "undo scope: how careful players must be",
-   "animation speed and skip: how long waiting feels"
-  ]
- },
- "building-placement": {
-  "prompt": "Define each building as data: id, footprint cells relative to an anchor, allowed rotations, cost and rules. Keep an occupancy map from cell to building id as the truth; scene objects mirror it. While placing, move a ghost that has no colliders or gameplay components, snap its anchor to the grid (or to sockets for free building), and run one check function that returns the failing cells with a reason. Show validity with a shape or icon as well as color. On confirm, run the same check again, pay, record and spawn. Support rotate, cancel and drag-to-repeat. Make build and demolish reversible commands that restore money, occupancy and settings. Save only id, anchor, rotation and per-building state, and rebuild the map and scene on load.",
-  "symptoms": [
-   "the placement preview turns red and the player cannot tell why",
-   "buildings overlap after placing quickly",
-   "the ghost blocks its own placement",
-   "a building is placed when the player closes the menu",
-   "the rotated footprint does not match the model",
-   "loading a save puts buildings in different places or loses them"
-  ],
-  "engines": {
-   "unity": "Grid.WorldToCell for snapping; Physics.OverlapBox or CheckBox with a layer mask for free placement (set queryTriggerInteraction, and keep the ghost on a layer outside the mask). A ghost prefab with renderers only.",
-   "unreal": "Trace from the cursor to the ground, snap the hit, and test with UWorld::OverlapBlockingTestByChannel; a ghost actor with collision disabled and a translucent or post-process material.",
-   "godot": "TileMapLayer.local_to_map for snapping; PhysicsDirectSpaceState3D.intersect_shape or an Area node for free placement; UndoRedo for history."
-  },
-  "vr": "Offer a fixed rotation step on the stick and confirm with the trigger after a short hold, since a ray held still at a distance drifts by several degrees. Place at table scale when the world is large.",
-  "avoid": "Do not use physics overlaps when every building sits on a grid: an occupancy array is exact and cheap. Do not add free rotation and free position unless players want to decorate, because they make connecting things harder. Do not let undo refund more than was paid, or return a building that has since produced goods, without deciding what happens to them.",
-  "verify": "For every building and rotation, assert the footprint cells match the rendered bounds in a debug overlay. Place 10,000 random buildings through the confirm path and assert no cell has two owners. Build, undo and redo each type and compare a hash of money, occupancy and settings. Save, load and compare the same hash. Click confirm on the same frame a unit enters the footprint and check the result is one consistent state. View the valid and invalid ghost with color removed.",
-  "terms": [
-   "building placement",
-   "placement ghost",
-   "build preview",
-   "footprint",
-   "grid snapping",
-   "socket snapping",
-   "valid placement",
-   "base building",
-   "city builder",
-   "rotate building",
-   "demolish",
-   "blueprint"
-  ],
-  "levers": [
-   "grid size and sockets: how precise and how free",
-   "ghost style: how well the result can be judged",
-   "error message: whether the player can fix it",
-   "drag to repeat and copy: how tiring large builds are",
-   "refund and undo window: how careful players must be"
-  ]
- },
- "unit-selection-and-orders": {
-  "prompt": "Separate selection, orders and movement. Selection is a list of unit ids held by the player: a click picks the top unit under the pointer, a drag past a few pixels picks units whose screen bounds meet the rectangle, filtered by owner and then by a priority class, with modifiers to add and remove and a double click for all of a type on screen. Control groups store ids, drop the dead on read, and are saved. An order is data (kind, target id or point, queued flag); issuing replaces the unit's queue unless the queue modifier is held, and each tick drops orders that have become invalid. For a group move, compute one destination slot per unit on walkable ground, assign slots to limit crossing paths, path once for the group where possible and spread path requests over frames. Acknowledge the click at once with a marker and a sound, before units start moving.",
-  "symptoms": [
-   "a drag box selects buildings or workers along with soldiers",
-   "units jostle forever at the destination",
-   "some units never arrive and stand at a bridge or doorway",
-   "shift-queued orders are replaced or forgotten",
-   "dead units stay in control groups",
-   "the game hitches when a large group gets a move order"
-  ],
-  "engines": {
-   "unity": "Camera.WorldToScreenPoint on each unit's bounds (reject z < 0) against the drag rectangle; NavMeshAgent for movement, with your own slot positions, since agents given one destination crowd it.",
-   "unreal": "AHUD::GetActorsInSelectionRectangle with a class filter and its option to require full enclosure; AIController move requests to per-unit slots, with Detour Crowd for avoidance.",
-   "godot": "Camera3D.unproject_position, skipping points where is_position_behind is true; NavigationAgent2D or 3D with avoidance, and your own slot list."
-  },
-  "vr": "Select with a ray-drawn circle or lasso on a tabletop map in place of a screen rectangle. Put control groups on physical tokens or a wrist menu, since there is no row of number keys.",
-  "avoid": "Do not build formations for a game that fights with a handful of units. Do not give every unit a full path on the same frame. Do not cap selection size without meaning to make players manage attention. Do not let automatic behavior override a direct order: a player who says move expects the unit to move even past an enemy.",
-  "verify": "Automate drags: up, down, left and right from the start point, a one pixel jitter, a box over mixed classes and over units behind the camera. Queue three orders, kill the second target and assert the third still runs. Send 40 units through a gap one unit wide and count how many arrive and how long it takes. Measure the frame time on the frame of a large order. Kill units in a group and recall it. Save and load mid-order.",
-  "terms": [
-   "unit selection",
-   "box selection",
-   "drag select",
-   "marquee",
-   "control groups",
-   "hotkey groups",
-   "order queue",
-   "shift queue",
-   "waypoints",
-   "rally point",
-   "formation movement",
-   "real-time strategy",
-   "rts controls"
-  ],
-  "levers": [
-   "selection cap: how much attention an army demands",
-   "priority classes: what a sloppy box picks up",
-   "acknowledgement on click: how responsive orders feel",
-   "slot spacing and shape: whether units arrive or jostle",
-   "group speed: whether fast units outrun slow ones",
-   "path budget per frame: hitch or delayed start"
-  ],
-  "bar": {
-   "shipped": "An order shows a marker and plays a sound before anyone moves, selection has a priority by class, queued orders skip dead targets, and control groups survive losses and saves.",
-   "tells": [
-    "units pushing at one shared point",
-    "a box that grabs workers into the army"
-   ],
-   "cost": "In Age of Empires playtests, about 250 ms from command to execution went unnoticed and 250 to 500 ms was very playable (multiplayer lockstep, 1990s hardware).",
-   "source": "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond"
-  }
- },
- "inventories": {
-  "prompt": "Keep inventory state in plain data, apart from any widget. ItemDef: stable string id, maxStack, category tags, and size only if the game is spatial. Stack: item id, count, instance data (wear, enchantments, custom name). Container: id, fixed list of slots (or a width and height), and an accepts rule. Put every change behind one operation, move(from, to, count), which validates first, applies both ends atomically and returns the amount moved; build pick-up, merge, split, swap, equip, loot, buy and drop on it, and return leftovers to the caller. Model the held or dragged item as a real slot owned by the player, so closing the screen, dying, saving or disconnecting has a defined result. The screen only reads containers and sends requests. Give each action a controller path: pick up and place with confirm, split a stack with a second button, one quick-transfer button with exactly one destination per screen, item details on focus and not only on hover. Keep the focused slot stable after a move. Define what happens when the inventory is full before writing pickup code.",
-  "symptoms": [
-   "items duplicate or vanish when dragging and dropping",
-   "closing the inventory while holding an item loses it",
-   "stacks merge and lose durability or enchantments",
-   "inventory works with a mouse but not with a gamepad",
-   "players spend too long sorting and throwing things away",
-   "picking up an item with a full bag destroys it"
-  ],
-  "engines": {
-   "unity": "Item definitions as ScriptableObjects, stacks and containers as plain serializable C# classes. In uGUI a slot implements IBeginDragHandler, IDragHandler, IEndDragHandler and IDropHandler and calls move; ISubmitHandler on the same slot gives the controller the pick-up and place path.",
-   "unreal": "Item definitions as Data Assets, container state in a component or subsystem. In UMG, DetectDragIfPressed leads to OnDragDetected, which creates a DragDropOperation carrying the source container and slot index; OnDrop calls move. The controller path calls move directly from the focused slot widget.",
-   "godot": "Item definitions as Resources. A slot Control overrides _get_drag_data (return source container and index, call set_drag_preview), _can_drop_data and _drop_data (call move). Handle ui_accept on the focused slot for the controller path."
-  },
-  "vr": "Do not port a flat grid with drag and drop as it is. Let the hand grab and release items into sockets or a belt, or open a panel at a comfortable distance that a ray can point at, with large slots. Either way the drop calls the same move operation, and a tracking loss while holding must leave the item somewhere defined.",
-  "avoid": "Do not build shapes, rotation, weight and sorting for a game where the player holds a few fixed tools. Do not add a slot limit only because other games have one; name the choice it forces. Do not let the UI own item data.",
-  "verify": "Run a few thousand random move, split and close-screen actions in a test and assert that the total count of each item id never changes except through pickup, drop, use and craft. Assert no slot exceeds maxStack and that moving into a full container returns the leftover. Save and load with an item held. Unplug the mouse and do every inventory action with a gamepad.",
-  "levers": [
-   "slot count: how often the player has to give something up",
-   "overflow with a penalty instead of a hard limit: moves the decision to a calmer moment",
-   "stack size: how many slots common materials take",
-   "item shapes: turns storage into a packing puzzle",
-   "separate lists for quest items, materials and equipment: less sorting, fewer trade-offs",
-   "quick transfer, take all and sort: fewer presses per item",
-   "drop rate of loot: how often the screen has to be opened at all"
-  ],
-  "terms": [
-   "inventory system",
-   "item stack",
-   "stack size",
-   "drag and drop UI",
-   "grid inventory",
-   "tetris inventory",
-   "backpack",
-   "encumbrance",
-   "hotbar",
-   "loot management",
-   "item database"
-  ]
- },
- "controller-menus": {
-  "prompt": "Treat every screen as a layer on a stack; only the top layer receives UI input, and gameplay actions are disabled while any menu layer that pauses or blocks is up. Each screen declares its first focus target and its back behavior. Save the focused element when a screen is covered and restore it on return; if it is gone or disabled, focus the nearest sibling. Never leave a controller user with nothing focused. Use the engine's navigation, then override neighbors wherever the automatic choice is wrong: wrap linear lists, keep focus inside modal dialogs, auto-scroll to the focused row, and repeat a held direction after a delay (tune by feel). Make the focus mark readable without relying on color alone. Keep UI actions separate from gameplay actions. Track the last-used device from button and key presses, stick movement past a dead zone and mouse movement past a small threshold, hold the choice briefly so it cannot flip every frame, and use it to swap button glyphs, show or hide the focus mark and show or hide the cursor without moving focus. Put hover-only information on focus too. Pause or notify when the controller disconnects.",
-  "symptoms": [
-   "gamepad cannot select anything in the menu",
-   "focus disappears after closing a popup or buying an item",
-   "pressing down jumps to an unexpected button",
-   "button prompts flicker between keyboard and controller",
-   "pressing back closes the entire menu or does nothing",
-   "menu input also moves the character behind the menu"
-  ],
-  "engines": {
-   "unity": "uGUI: EventSystem.current.SetSelectedGameObject for first and restored focus; each Selectable's Navigation (Automatic or Explicit, with the Visualize button to check links). UI Toolkit: focusable, tabIndex and Focus(). Input System: PlayerInput.onControlsChanged and currentControlScheme to swap glyphs.",
-   "unreal": "Enable the CommonUI plugin: activatable widgets on layers, NativeGetDesiredFocusTarget for first focus, the back action via NativeOnHandleBackAction, and UCommonInputSubsystem (GetCurrentInputType, OnInputMethodChanged) for device changes, with controller data assets for glyphs.",
-   "godot": "Control.grab_focus (deferred in _ready), focus_neighbor_* and focus_mode on each Control, ui_up, ui_down, ui_accept and ui_cancel for UI only, Viewport.gui_get_focus_owner and gui_focus_changed to save and restore focus, and the class of the incoming InputEvent to detect the device."
-  },
-  "vr": "A ray pointer usually replaces focus navigation in VR, but keep the stack and back rules. If thumbstick navigation is offered too, show which element it will act on, and do not let the ray and the stick fight over the highlight: the last one used wins.",
-  "avoid": "Do not write a custom navigation system before trying the engine's. Do not emulate a mouse with the stick on a screen that is a simple list. Do not reuse gameplay actions for menu navigation. Skip wrapping on two-dimensional grids if jumping across the screen would disorient.",
-  "verify": "Play every menu from boot to quit with only a gamepad, then only a keyboard. After each open, close, buy, delete and tab change, log the focused element and assert it is visible and enabled. Press back from the deepest screen and count one layer per press. Touch the mouse while holding the pad and check that prompts change once and do not flicker. Change the UI scale and resolution and repeat. Unplug the controller on each screen.",
-  "levers": [
-   "layout: rows and columns make directions predictable",
-   "explicit neighbors: fix the guesses the engine gets wrong",
-   "wrap or stop at the ends: speed in long lists against a sense of position",
-   "tabs on shoulder buttons: fewer presses between sections",
-   "hold-to-repeat delay and rate: how long a long list takes",
-   "cursor instead of focus: free layouts, slower and fussier targeting",
-   "device-switch threshold: how easily the prompts flip",
-   "number of layers: how far back is"
-  ],
-  "terms": [
-   "controller support",
-   "gamepad UI navigation",
-   "focus management",
-   "focus neighbors",
-   "UI stack",
-   "back button",
-   "button prompts",
-   "glyph swapping",
-   "input device detection",
-   "Steam Deck verified",
-   "menu navigation"
-  ]
- },
- "quests-and-objectives": {
-  "prompt": "Model each quest as data plus a small saved state: stable quest id, a forward-only state (unknown, mentioned, accepted, achieved, completed), a botched or failed flag, and the set of completed objective ids. Objectives test the world (has item, is dead, area visited) as well as listening for events, and are re-evaluated on accept and on load, so work done early counts. Express order as prerequisites, not as a step index, unless the story truly demands a line. All changes go through one quest manager callable from dialogue, triggers, combat and scripts; log every transition with its cause. The log, the tracked objective and the map marker read from this state and are never stored apart. For each quest NPC and item, decide what happens if it dies, is sold, destroyed, stolen or unreachable: protect it, provide another route, or botch the quest and say so. Keep ids stable across patches and add a migration when a quest changes shape. Add a debug view that lists quest states and can set them.",
-  "symptoms": [
-   "picking up the quest item early soft-locks the quest",
-   "quest will not advance after loading a save",
-   "killing an NPC breaks the main quest",
-   "patch broke quests in existing saves",
-   "quest marker points to the wrong place",
-   "quest log says one thing and the world another"
-  ],
-  "engines": {
-   "unity": "Quest definitions as ScriptableObjects with string ids; runtime state as plain serializable classes in a manager that raises C# events; save only the state.",
-   "unreal": "Quest definitions as Data Assets, a quest subsystem (UGameInstanceSubsystem) holding the state and broadcasting delegates, the state copied into a USaveGame object. Gameplay Tags can name facts that conditions check.",
-   "godot": "Quest definitions as Resources, an autoload quest manager that emits signals, state saved as a Dictionary keyed by quest id."
-  },
-  "vr": "Do not pin a quest log to the face. Put it in a journal or on the wrist, and repeat a new objective aloud or in the world, because small corner text is easy to miss.",
-  "avoid": "Do not build a general quest graph editor for a game with a few linear goals. Do not write each quest as its own script with private flags that nothing else can query. Do not revive or teleport characters silently to repair a quest if the story treats death as real.",
-  "verify": "For each quest, run scripted tests that do the objectives in every order, obtain the item before accepting, kill each involved character at each state, and save and load between every step. Assert each run ends completed or visibly botched, never waiting. Load saves from the last released build after changing a quest.",
-  "levers": [
-   "linear steps or a graph of prerequisites: how much freedom, how many paths to test",
-   "protected characters and items against consequences the player can cause",
-   "failure told to the player or kept silent",
-   "one tracked quest or several markers at once",
-   "exact marker, search area or directions in dialogue",
-   "autosave before points that can botch a quest",
-   "number of verbs objectives can use: faster authoring against variety"
-  ],
-  "terms": [
-   "quest system",
-   "quest state",
-   "objectives",
-   "quest log",
-   "journal",
-   "mission system",
-   "soft lock",
-   "sequence breaking",
-   "quest tracking",
-   "essential NPC",
-   "quest marker"
-  ]
- },
- "split-screen": {
-  "prompt": "First decide and write down: shared camera, fixed split or dynamic split, and the maximum number of local players. Replace every global reference to the player (camera, AI targets, triggers, pickups, audio, save, UI) with a list of local players. Joining: a press on an unclaimed device creates a player bound to that device; leaving or unplugging frees it without ending the game. Give each player a camera with its own viewport rectangle, HUD root, prompts and menu focus, and decide which menus pause everyone. When a viewport's aspect changes, set the field of view so the needed horizontal or vertical extent stays. Scale shadows, particles, draw distance and render resolution by view count through one quality preset. Keep a debug command that adds a second view driven by the same controller, so split-screen is tested daily.",
-  "symptoms": [
-   "second player cannot join",
-   "frame rate halves in split screen",
-   "both controllers move the same character",
-   "prompts show on the wrong half of the screen",
-   "enemies only react to player one",
-   "the interface is unreadable in split screen",
-   "two people on one couch want to play at the same time",
-   "add a second player on the same computer or television",
-   "both players need their own camera",
-   "let a friend pick up another controller and join"
-  ],
-  "engines": {
-   "unity": "The Input System's PlayerInputManager joins players by button press or join action and, with Split-Screen on, resizes each PlayerInput's camera; its screen rectangle can keep an area back for shared UI. Restrict each player's UI with MultiplayerEventSystem and InputSystemUIInputModule.",
-   "unreal": "UGameInstance::CreateLocalPlayer adds a local player. Project settings under Local Multiplayer (bUseSplitscreen and the two, three and four player layouts) set how the screen divides. Test with stat splitscreen where available and Unreal Insights.",
-   "godot": "Use one SubViewport per player, each with its own camera, inside SubViewportContainers. SubViewports share the main World3D by default. Enable the audio listener on the SubViewport that should hear 3D sound, and route input per device yourself."
-  },
-  "vr": "Split-screen does not apply to a headset. A second local player uses the flat monitor with their own camera, which adds one more view to the headset's two: budget it as a third view and let it render at a lower rate.",
-  "avoid": "Do not add split-screen to a game whose story, horror or puzzles depend on one viewpoint, or whose frame budget has no room for a second view and cannot be cut. Do not split a top-down game where one camera can frame everybody.",
-  "verify": "Capture frame time on the weakest target with one view and with the maximum number of views in the busiest scene, both cameras looking opposite ways, and compare CPU and GPU separately against the budget. Join, leave, unplug and replug each controller during play, in menus and during a cutscene: nobody else loses control. Read every HUD string at couch distance on the smallest viewport. Check that each prompt, rumble, damage flash and menu reaches only its owner.",
-  "terms": [
-   "split screen",
-   "splitscreen",
-   "couch co-op",
-   "local multiplayer",
-   "local co-op",
-   "drop-in drop-out",
-   "second player",
-   "dynamic split screen",
-   "Voronoi split screen",
-   "shared screen camera",
-   "PlayerInputManager",
-   "SubViewport",
-   "same screen multiplayer",
-   "same TV",
-   "two controllers",
-   "2 player",
-   "side by side",
-   "play with a friend at home"
-  ],
-  "levers": [
-   "Whether to split at all: shared camera, fixed split or one that joins and divides",
-   "Number of local players supported",
-   "Per-view quality: render resolution, shadows, draw distance, particles, decoration",
-   "Frame-rate target in split-screen, which may differ from single-player",
-   "Split direction and field of view, which decide what each person can see",
-   "How much HUD each view keeps and which menus take the whole screen",
-   "Level layout: how far apart players may get"
-  ]
- },
- "autotiling": {
-  "prompt": "Keep terrain as data, one value per cell, and derive the art from it; never treat the chosen tiles as the truth. Pick the scheme first: 16 tiles (4 sides, or 4 corners on a display grid offset by half a cell) or 47 blob tiles (8 neighbors, clearing each diagonal bit unless both adjacent sides match). Build the mask with N=1, NE=2, E=4, SE=8, S=16, SW=32, W=64, NW=128 and a lookup table. On every edit, retile the changed cell and its 8 neighbors (or the 4 display tiles around it), once per frame for batched edits. Treat cells beyond the map edge as equal to the border cell. Choose variants by a hash of (x, y, seed), starting with the plain tile at 90%. Add a debug map that shows every neighborhood.",
-  "symptoms": [
-   "the wrong tile shows at inside corners",
-   "there are holes when terrain touches only diagonally",
-   "after digging one block the blocks around it keep their old edges",
-   "a coastline is drawn all around the edge of the map",
-   "the grass looks like a repeating grid",
-   "tile decorations change every time the chunk reloads",
-   "the artist cannot draw 47 tiles for every pair of terrains",
-   "three terrains meeting in one spot look broken",
-   "the player walks on water at the shore"
-  ],
-  "engines": {
-   "unity": "Tilemap with the 2D Tilemap Extras package: AutoTile takes a 2x2 mask (16 sprites) or a 3x3 mask (47 sprites), and Rule Tile has rules per neighbor and a Random output that picks by Perlin noise. For a half-offset grid, keep the data in code and write to a second Tilemap shifted by half a cell.",
-   "unreal": "Paper2D Tile Sets and Tile Maps are painted by hand, and the manual describes no neighbor rules: keep your own terrain array, compute the mask, and call Set Tile on a PaperTileMapComponent that owns its tile map, then RebuildCollision once after the edits of a frame.",
-   "godot": "TileSet terrain sets in Match Corners and Sides, Match Corners or Match Sides mode; TileMapLayer.set_cells_terrain_connect repaints cells and their transitions, and needs tiles for every required combination. TileData.probability weights random tiles; when a variant must be the same after every reload, choose it from your own hash and place it with set_cell."
-  },
-  "vr": "Pad the atlas and use mipmaps with anisotropic filtering, because a floor is mostly seen at a shallow angle, and check for seams in the headset. Walls within arm's reach want real geometry chosen by the same masks, not a flat picture.",
-  "avoid": "Do not autotile a few fixed screens that an artist can place once. Do not force free-angle walls or long smooth curves through a square mask: use splines or meshes. Do not write a custom rule system when the engine's terrain tool already covers one or two terrains. Do not promise transitions between every pair of many terrains before counting the art.",
-  "verify": "Paint a test map holding every case (all 256 neighborhoods for a blob set, all 16 for a corner set) and assert that no lookup misses. Make many random paint and erase edits, then compare the result with a full rebuild: they must match. Reload a chunk and assert identical variants. Zoom out and look for stripes, seams and repeated landmarks. Walk the shoreline with collision shapes drawn.",
-  "terms": [
-   "autotile",
-   "auto tiling",
-   "bitmask tiling",
-   "blob tileset",
-   "47 tile",
-   "marching squares",
-   "dual grid",
-   "rule tile",
-   "terrain tiles",
-   "Wang tiles",
-   "tile variants"
-  ],
-  "levers": [
-   "neighbors read (4 sides, 4 corners or 8): how many tiles exist and which corners can be drawn",
-   "which grid draws: borders fall on tile edges or through tile middles",
-   "whole tiles or quarter tiles: how much art is needed and how large a curve can be",
-   "terrain layering: whether each pair of terrains needs its own transitions",
-   "variant weights: whether a field looks like wallpaper or like static",
-   "larger 2x2 and 4x4 pieces: hides the period of the small tile",
-   "contrast inside a tile: a loud detail repeats visibly whatever the rules do",
-   "map edge rule: whether the border grows a shoreline",
-   "update area after an edit: correctness against cost when terrain changes fast",
-   "atlas padding and filtering: seams that look like a rule bug and are not one"
-  ],
-  "bar": {
-   "shipped": "Hides the square repeat on large surfaces with pieces of several sizes or a large material under small detail tiles, and shares transition masks between terrains instead of drawing each pair.",
-   "tells": [
-    "A visible grid across a large paved or grassy area",
-    "A hard, artificial line where two materials meet"
-   ],
-   "source": "Friday Facts #214 - Concrete rendering"
-  }
- },
- "conveyor-belts": {
-  "prompt": "Model each belt lane as a transport line that spans as many tiles as possible and holds its items in order with integer gaps between them. Each tick, shrink the first non-zero gap by the belt speed, pass any distance it could not use on to the next open gap, grow the gap at the entrance by the total and cache the index. Break lines only at splitters, side loads and a maximum length. Resolve splitters and merges in a fixed order by stable ids, with splitters alternating outputs. Let inserters and machines register on a line and sleep until something arrives. Use integers and a fixed iteration order so replays and peers match. Draw only visible lines by walking their gaps, interpolating between ticks. Add a debug view of line ids, gaps and sleeping entities.",
-  "symptoms": [
-   "the frame rate drops as the factory grows",
-   "items overlap or pass through each other on belts",
-   "items jump at the joint between two belt tiles",
-   "items disappear or double when a belt is edited",
-   "inserters stop picking up for no reason",
-   "the splitter favors one output",
-   "multiplayer desyncs after building belts",
-   "belts behave differently after loading a save",
-   "long conveyors use too much server bandwidth"
-  ],
-  "engines": {
-   "unity": "Simulate lines in plain arrays on the fixed update, apart from GameObjects, and draw the visible items with Graphics.RenderMeshInstanced, in batches, because one call takes 511 instances by default.",
-   "unreal": "Keep lines in your own structs and draw items as instances of an Instanced Static Mesh Component, not as one actor per item.",
-   "godot": "Run the lines in _physics_process over packed arrays and draw items with MultiMeshInstance2D or MultiMeshInstance3D; move hot loops to C# or GDExtension if the profiler says so."
-  },
-  "vr": "If players can reach a belt, turn a grabbed item into a real object, take it out of its line and merge the gaps. Instance the meshes and use simpler ones far away, since both eyes draw every item.",
-  "avoid": "Do not build gap compression for a few dozen items or for items that physics moves freely. Do not mix float positions into a lockstep simulation. Do not thread the belt update before profiling it. Do not hand items between lines inside parallel jobs without a fixed merge order.",
-  "verify": "Count items entering, on and leaving a closed loop over many ticks: the total must not change. Compare the gap version with a naive per-item version on random layouts, position by position. Time one tick with 20,000 items, flowing and blocked. Run the same inputs twice and compare a hash of the state every few hundred ticks. Save, load and compare again.",
-  "terms": [
-   "conveyor belt",
-   "transport belt",
-   "belt optimization",
-   "transport line",
-   "factory game",
-   "automation game",
-   "inserter",
-   "splitter",
-   "item transport",
-   "logistics"
-  ],
-  "levers": [
-   "line length: cost of hand-offs against cost of finding an item",
-   "item spacing: throughput and how full a belt looks",
-   "integer distance units: determinism and exact packing",
-   "tick rate and drawing interpolation: smoothness at high belt speed",
-   "splitter and side-load priority: what players can build with them",
-   "sleeping inserters and machines: the cost of an idle factory",
-   "threads over independent groups: speed against ordering bugs",
-   "drawing with instances, detail levels and culling: cost of items on screen",
-   "network model, lockstep inputs or server deltas: bandwidth and join time",
-   "items stacked per slot: more throughput without more moving things"
-  ],
-  "bar": {
-   "shipped": "Adjacent tiles merge into long lines, a blocked line remembers where its open gap is, idle inserters sleep until an item arrives, and threaded belt work runs in groups that cannot affect each other, with wake-ups applied in a fixed order.",
-   "tells": [
-    "Tick time grows with every item on a belt, even on belts that just flow",
-    "A splitter or merge behaves differently after a reload",
-    "Zooming out drops the frame rate"
-   ],
-   "cost": "Factorio reported belt update time falling from 4 ms to 1.6 ms on belt-heavy bases producing 10k science per minute, after running independent groups on threads.",
-   "source": "Friday Facts #364 - 1.1 stable"
-  }
  },
  "fog-of-war-and-line-of-sight": {
   "prompt": "Keep visibility as game state per team on the simulation grid, apart from how it is drawn: per cell, a count of viewers and an explored flag. Compute each viewer's field of view with symmetric shadowcasting, with walls and higher ground blocking. Shadowcasting also reports the blockers it hits: leave cells higher than the viewer out of the counts, or units on the edge of a cliff are seen from below. Store the list of cells each viewer added and subtract that exact list before adding a new one. Update a viewer only when its cell, radius or height changes, or a blocker changes within its radius, and spread large batches over several ticks. Draw from a texture with one texel per cell, upscaled or filtered into a narrow soft edge. In multiplayer, have the server leave hidden enemies out of what it sends, with a margin for latency. Add a debug view of the counts.",
@@ -1222,104 +439,174 @@
    "source": "Demolishing Wallhacks with VALORANT's Fog of War"
   }
  },
- "interaction-prompts": {
-  "prompt": "Keep one current interactable and make the prompt, the highlight and the button all read it. Gather usable objects within reach, drop those outside a view or facing cone or with a wall in between, and score the rest by angle and distance to their nearest point, with the thing under the crosshair winning outright. Give the current one a bonus, 20% to start, so the choice does not flicker, and hide the prompt when nothing qualifies. On press, use exactly what is shown. Build the prompt from the action's current binding and the last device used, never from a typed key name, and refresh it when either changes. Use a press for cheap actions, a hold with visible progress for costly ones, and a setting that turns holds into presses. Draw each candidate's score in a debug view.",
+ "unit-selection-and-orders": {
+  "prompt": "Separate selection, orders and movement. Selection is a list of unit ids held by the player: a click picks the top unit under the pointer, a drag past a few pixels picks units whose screen bounds meet the rectangle, filtered by owner and then by a priority class, with modifiers to add and remove and a double click for all of a type on screen. Control groups store ids, drop the dead on read, and are saved. An order is data (kind, target id or point, queued flag); issuing replaces the unit's queue unless the queue modifier is held, and each tick drops orders that have become invalid. For a group move, compute one destination slot per unit on walkable ground, assign slots to limit crossing paths, path once for the group where possible and spread path requests over frames. Acknowledge the click at once with a marker and a sound, before units start moving.",
   "symptoms": [
-   "pressing interact picks up the wrong item",
-   "the prompt flickers between two objects",
-   "I can open doors through walls",
-   "I have to look at the exact spot to get the prompt",
-   "the prompt says E while I am using a controller",
-   "the prompt shows the old key after rebinding",
-   "players open doors by accident during fights",
-   "the character's hand grabs the air next to the handle"
+   "a drag box selects buildings or workers along with soldiers",
+   "units jostle forever at the destination",
+   "some units never arrive and stand at a bridge or doorway",
+   "shift-queued orders are replaced or forgotten",
+   "dead units stay in control groups",
+   "the game hitches when a large group gets a move order"
   ],
   "engines": {
-   "unity": "Physics.OverlapSphereNonAlloc, Vector3.Angle and Physics.Linecast over your own interface for usable things; ignore a line that hits the target itself. Label with action.GetBindingDisplayString() or your own glyph sprites, drive the hold ring from the Hold interaction's started and canceled, and reach with Animator.MatchTarget.",
-   "unreal": "Sphere overlap, a dot product and a line trace over a Blueprint Interface. Use an Enhanced Input trigger that needs a hold, whose Ongoing state can fill the ring, and Motion Warping to step and turn the character onto a warp target on the object.",
-   "godot": "An Area3D for reach, Vector3.angle_to and intersect_ray. For keyboard prompts, turn a physical binding into the player's layout with DisplayServer.keyboard_get_label_from_physical (desktop systems only) and OS.get_keycode_string."
+   "unity": "Camera.WorldToScreenPoint on each unit's bounds (reject z < 0) against the drag rectangle; NavMeshAgent for movement, with your own slot positions, since agents given one destination crowd it.",
+   "unreal": "AHUD::GetActorsInSelectionRectangle with a class filter and its option to require full enclosure; AIController move requests to per-unit slots, with Detour Crowd for avoidance.",
+   "godot": "Camera3D.unproject_position, skipping points where is_position_behind is true; NavigationAgent2D or 3D with avoidance, and your own slot list."
   },
-  "vr": "Let the hand choose: highlight what the hand or its pointer is near, not what the head faces, and put any prompt on the object in the world. For small or distant targets, score pointer angle together with distance.",
-  "avoid": "Do not use a shared button for an action that is costly when it fires by mistake. Do not require a long hold for something done hundreds of times. Do not show a prompt for what happens by itself. Do not take control of the camera just to line up a pickup.",
-  "verify": "Place two objects side by side, one in front of another, one behind a wall and one behind glass, then walk and turn around them with the scores drawn: the prompt changes once per boundary and never names something hidden. Rebind use and switch between keyboard and gamepad with a prompt on screen. Finish the game with holds turned into presses. Press on the frame the target changes and confirm the action matches what was shown.",
+  "vr": "Select with a ray-drawn circle or lasso on a tabletop map in place of a screen rectangle. Put control groups on physical tokens or a wrist menu, since there is no row of number keys.",
+  "avoid": "Do not build formations for a game that fights with a handful of units. Do not give every unit a full path on the same frame. Do not cap selection size without meaning to make players manage attention. Do not let automatic behavior override a direct order: a player who says move expects the unit to move even past an enemy.",
+  "verify": "Automate drags: up, down, left and right from the start point, a one pixel jitter, a box over mixed classes and over units behind the camera. Queue three orders, kill the second target and assert the third still runs. Send 40 units through a gap one unit wide and count how many arrive and how long it takes. Measure the frame time on the frame of a large order. Kill units in a group and recall it. Save and load mid-order.",
   "terms": [
-   "interaction system",
-   "interact prompt",
-   "press E to interact",
-   "context sensitive button",
-   "use key",
-   "interactable selection",
-   "hold to interact",
-   "button prompts",
-   "input glyphs",
-   "contextual action"
+   "unit selection",
+   "box selection",
+   "drag select",
+   "marquee",
+   "control groups",
+   "hotkey groups",
+   "order queue",
+   "shift queue",
+   "waypoints",
+   "rally point",
+   "formation movement",
+   "real-time strategy",
+   "rts controls"
   ],
   "levers": [
-   "reach: how exact the player must be when approaching",
-   "cone angle: forgiveness against picking things off to the side",
-   "angle against distance weighting: near things or aimed things win",
-   "bonus for the current target: a steady prompt against a quick switch",
-   "crosshair override: precise aim always gets its way",
-   "hold time: protection from accidents against effort",
-   "separate buttons: fewer wrong actions against more to learn",
-   "highlight style: how clearly the choice reads in a cluttered room",
-   "approach warp distance: how far the game moves the character"
-  ]
- },
- "rewinding-time": {
-  "prompt": "Record state, not inputs, unless the simulation is already proven deterministic. On a fixed tick, write every field that affects play (position, velocity, animation time, timers, AI state, random stream positions) for the things that change. Store a keyframe every 2 seconds as differences from a new object and, in between, only the fields that differ from that keyframe. Each record lists the objects alive on that tick, so spawns and deaths reverse too. Keep static things once. Cap memory with a ring of whole keyframe blocks. While rewinding, stop simulation and gameplay events and apply recorded state; on release, discard the future. Derive particles and sounds from state, with timers on the game clock. Add a debug readout of bytes per second and seconds of history.",
-  "symptoms": [
-   "after rewinding I am slightly off and can skip part of a puzzle",
-   "rewinding uses too much memory",
-   "enemies come back in the wrong pose",
-   "a door stays open after rewinding past the switch",
-   "sounds and particles keep playing forward during rewind",
-   "playing again after a rewind gives a different result",
-   "achievements or autosaves trigger twice",
-   "the game hitches when rewind starts",
-   "physics explodes when control comes back"
-  ],
-  "engines": {
-   "unity": "Record your own structs in FixedUpdate. While rewinding, set each Rigidbody to isKinematic and write transforms; on release turn it off and set the recorded linearVelocity and angularVelocity.",
-   "unreal": "Record in your own component on a fixed tick. While rewinding, turn Set Simulate Physics off and apply the stored transforms, then turn it on again and restore velocities.",
-   "godot": "Record in _physics_process. While rewinding, set RigidBody2D.freeze and write positions, on release restore linear_velocity and angular_velocity, and drive AnimationPlayer with seek(time, true)."
-  },
-  "vr": "Rewind the world, never the player's head: keep the camera under head tracking, and if the body has to move back, fade out and in. Seeing yourself move while your body stands still can make you sick.",
-  "avoid": "Do not add rewind where the tension comes from living with a mistake. Do not rewind by replaying inputs in an engine that is not deterministic. Do not interpolate sparse snapshots where exact positions can be exploited. Do not copy whole engine objects each frame.",
-  "verify": "Store a hash of the state on each tick, rewind and compare it on every tick. Rewind 10 seconds, release, feed the same inputs and check the same result. Rewind past spawns, deaths, doors and pickups. Measure bytes per minute in the busiest level and the time of the worst seek. Check that no event, save or achievement fires twice.",
-  "terms": [
-   "rewind",
-   "time rewind",
-   "rewind mechanic",
-   "reverse time",
-   "undo time",
-   "Braid rewind",
-   "state recording",
-   "keyframe history",
-   "flashback",
-   "time manipulation"
-  ],
-  "levers": [
-   "what counts as state: what comes back correctly",
-   "recorded rate: smooth reverse against memory",
-   "keyframe interval: size of the differences against number of keyframes",
-   "memory budget: how far back the player can go",
-   "rewind speed and ramp: how long a retry takes",
-   "limited or unlimited use: how much risk players take",
-   "immune objects: new puzzles, and new cases to test",
-   "effects rebuilt from seeds: memory saved",
-   "sound and picture during rewind: whether it reads as time going back",
-   "release behavior: whether the player gets a moment before the world moves"
+   "selection cap: how much attention an army demands",
+   "priority classes: what a sloppy box picks up",
+   "acknowledgement on click: how responsive orders feel",
+   "slot spacing and shape: whether units arrive or jostle",
+   "group speed: whether fast units outrun slow ones",
+   "path budget per frame: hitch or delayed start"
   ],
   "bar": {
-   "shipped": "Every frame is stored exactly, unchanging things are stored once, sounds and particles go backwards with the world, and the oldest history is dropped in whole blocks when the budget is full.",
+   "shipped": "An order shows a marker and plays a sound before anyone moves, selection has a priority by class, queued orders skip dead targets, and control groups survive losses and saves.",
    "tells": [
-    "A retry lands in a slightly different place",
-    "Particles and sounds run forward while the world goes back",
-    "Memory grows without limit in a long session"
+    "units pushing at one shared point",
+    "a box that grabs workers into the army"
    ],
-   "cost": "In Braid about 40 MB held 30 to 60 minutes of play on most levels on Xbox 360, at 60 frames per second.",
-   "source": "The Implementation of Rewind in Braid"
+   "cost": "In Age of Empires playtests, about 250 ms from command to execution went unnoticed and 250 to 500 ms was very playable (multiplayer lockstep, 1990s hardware).",
+   "source": "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond"
   }
+ },
+ "building-placement": {
+  "prompt": "Define each building as data: id, footprint cells relative to an anchor, allowed rotations, cost and rules. Keep an occupancy map from cell to building id as the truth; scene objects mirror it. While placing, move a ghost that has no colliders or gameplay components, snap its anchor to the grid (or to sockets for free building), and run one check function that returns the failing cells with a reason. Show validity with a shape or icon as well as color. On confirm, run the same check again, pay, record and spawn. Support rotate, cancel and drag-to-repeat. Make build and demolish reversible commands that restore money, occupancy and settings. Save only id, anchor, rotation and per-building state, and rebuild the map and scene on load.",
+  "symptoms": [
+   "the placement preview turns red and the player cannot tell why",
+   "buildings overlap after placing quickly",
+   "the ghost blocks its own placement",
+   "a building is placed when the player closes the menu",
+   "the rotated footprint does not match the model",
+   "loading a save puts buildings in different places or loses them"
+  ],
+  "engines": {
+   "unity": "Grid.WorldToCell for snapping; Physics.OverlapBox or CheckBox with a layer mask for free placement (set queryTriggerInteraction, and keep the ghost on a layer outside the mask). A ghost prefab with renderers only.",
+   "unreal": "Trace from the cursor to the ground, snap the hit, and test with UWorld::OverlapBlockingTestByChannel; a ghost actor with collision disabled and a translucent or post-process material.",
+   "godot": "TileMapLayer.local_to_map for snapping; PhysicsDirectSpaceState3D.intersect_shape or an Area node for free placement; UndoRedo for history."
+  },
+  "vr": "Offer a fixed rotation step on the stick and confirm with the trigger after a short hold, since a ray held still at a distance drifts by several degrees. Place at table scale when the world is large.",
+  "avoid": "Do not use physics overlaps when every building sits on a grid: an occupancy array is exact and cheap. Do not add free rotation and free position unless players want to decorate, because they make connecting things harder. Do not let undo refund more than was paid, or return a building that has since produced goods, without deciding what happens to them.",
+  "verify": "For every building and rotation, assert the footprint cells match the rendered bounds in a debug overlay. Place 10,000 random buildings through the confirm path and assert no cell has two owners. Build, undo and redo each type and compare a hash of money, occupancy and settings. Save, load and compare the same hash. Click confirm on the same frame a unit enters the footprint and check the result is one consistent state. View the valid and invalid ghost with color removed.",
+  "terms": [
+   "building placement",
+   "placement ghost",
+   "build preview",
+   "footprint",
+   "grid snapping",
+   "socket snapping",
+   "valid placement",
+   "base building",
+   "city builder",
+   "rotate building",
+   "demolish",
+   "blueprint"
+  ],
+  "levers": [
+   "grid size and sockets: how precise and how free",
+   "ghost style: how well the result can be judged",
+   "error message: whether the player can fix it",
+   "drag to repeat and copy: how tiring large builds are",
+   "refund and undo window: how careful players must be"
+  ]
+ },
+ "conveyor-belts": {
+  "prompt": "Model each belt lane as a transport line that spans as many tiles as possible and holds its items in order with integer gaps between them. Each tick, shrink the first non-zero gap by the belt speed, pass any distance it could not use on to the next open gap, grow the gap at the entrance by the total and cache the index. Break lines only at splitters, side loads and a maximum length. Resolve splitters and merges in a fixed order by stable ids, with splitters alternating outputs. Let inserters and machines register on a line and sleep until something arrives. Use integers and a fixed iteration order so replays and peers match. Draw only visible lines by walking their gaps, interpolating between ticks. Add a debug view of line ids, gaps and sleeping entities.",
+  "symptoms": [
+   "the frame rate drops as the factory grows",
+   "items overlap or pass through each other on belts",
+   "items jump at the joint between two belt tiles",
+   "items disappear or double when a belt is edited",
+   "inserters stop picking up for no reason",
+   "the splitter favors one output",
+   "multiplayer desyncs after building belts",
+   "belts behave differently after loading a save",
+   "long conveyors use too much server bandwidth"
+  ],
+  "engines": {
+   "unity": "Simulate lines in plain arrays on the fixed update, apart from GameObjects, and draw the visible items with Graphics.RenderMeshInstanced, in batches, because one call takes 511 instances by default.",
+   "unreal": "Keep lines in your own structs and draw items as instances of an Instanced Static Mesh Component, not as one actor per item.",
+   "godot": "Run the lines in _physics_process over packed arrays and draw items with MultiMeshInstance2D or MultiMeshInstance3D; move hot loops to C# or GDExtension if the profiler says so."
+  },
+  "vr": "If players can reach a belt, turn a grabbed item into a real object, take it out of its line and merge the gaps. Instance the meshes and use simpler ones far away, since both eyes draw every item.",
+  "avoid": "Do not build gap compression for a few dozen items or for items that physics moves freely. Do not mix float positions into a lockstep simulation. Do not thread the belt update before profiling it. Do not hand items between lines inside parallel jobs without a fixed merge order.",
+  "verify": "Count items entering, on and leaving a closed loop over many ticks: the total must not change. Compare the gap version with a naive per-item version on random layouts, position by position. Time one tick with 20,000 items, flowing and blocked. Run the same inputs twice and compare a hash of the state every few hundred ticks. Save, load and compare again.",
+  "terms": [
+   "conveyor belt",
+   "transport belt",
+   "belt optimization",
+   "transport line",
+   "factory game",
+   "automation game",
+   "inserter",
+   "splitter",
+   "item transport",
+   "logistics"
+  ],
+  "levers": [
+   "line length: cost of hand-offs against cost of finding an item",
+   "item spacing: throughput and how full a belt looks",
+   "integer distance units: determinism and exact packing",
+   "tick rate and drawing interpolation: smoothness at high belt speed",
+   "splitter and side-load priority: what players can build with them",
+   "sleeping inserters and machines: the cost of an idle factory",
+   "threads over independent groups: speed against ordering bugs",
+   "drawing with instances, detail levels and culling: cost of items on screen",
+   "network model, lockstep inputs or server deltas: bandwidth and join time",
+   "items stacked per slot: more throughput without more moving things"
+  ],
+  "bar": {
+   "shipped": "Adjacent tiles merge into long lines, a blocked line remembers where its open gap is, idle inserters sleep until an item arrives, and threaded belt work runs in groups that cannot affect each other, with wake-ups applied in a fixed order.",
+   "tells": [
+    "Tick time grows with every item on a belt, even on belts that just flow",
+    "A splitter or merge behaves differently after a reload",
+    "Zooming out drops the frame rate"
+   ],
+   "cost": "Factorio reported belt update time falling from 4 ms to 1.6 ms on belt-heavy bases producing 10k science per minute, after running independent groups on threads.",
+   "source": "Friday Facts #364 - 1.1 stable"
+  }
+ },
+ "save-migrations": {
+  "prompt": "Give every save an integer version from the first public build. Parse into plain data, never into live objects. Keep one small pure function per step (1 to 2, 2 to 3) and run them in order until the data is current; never edit a step that has shipped. When a step has to translate old numeric IDs, use a frozen copy of the catalog of that version, not today's. A missing value is not the same as zero: set the default in the step that adds the field. Validate the finished result (known IDs, counts in range, references that exist) before gameplay sees it, and write the new version only at the next normal save, after copying the original file to a backup. Refuse a save from a newer version with a clear message and leave its bytes alone. Give items, quests and enemies text keys from now on, so that later catalogs can be reordered.",
+  "symptoms": [
+   "after the update items in the inventory turned into other items",
+   "old saves load but some values are zero or missing",
+   "renaming a field wiped it from existing saves",
+   "players lost progress after a patch",
+   "an older build overwrote a save from a newer one"
+  ],
+  "engines": {
+   "unity": "Keep save classes apart from MonoBehaviours and ScriptableObjects. JsonUtility gives a missing field its C# initializer value and cannot tell you it was missing, so read the version first with a class that holds only that field, then pick the matching class. A JSON library with a document model makes steps easier to write.",
+   "unreal": "Store your own int32 version in the USaveGame subclass and migrate right after LoadGameFromSlot, before actors read it. Unreal skips properties it no longer knows without an error, so keep the old property, marked deprecated, until its step has copied it. For custom binary data use FArchive::UsingCustomVersion.",
+   "godot": "Work on the Dictionary that JSON.parse_string returns, before building nodes. JSON turns every number into a float, so convert IDs and counts back to int. Use has() to tell a missing key from a zero."
+  },
+  "vr": "Migrate gameplay preferences separately from device calibration.",
+  "avoid": "Avoid a migration for a purely visual change with identical stored meaning.",
+  "verify": "Keep one real save per released version in the repository and load each one in an automated test, comparing the result with a stored expected copy. Run the loader on its own output and assert nothing changes. Reorder today's catalog and assert the old fixtures still give the same items. Remove a field from a fixture and assert the default is used and reported. Load a save with version = current + 1 and assert an error and an unchanged file. Kill the game during the first save after a migration and assert the backup still loads.",
+  "terms": [
+   "schema evolution",
+   "serialization",
+   "save version"
+  ]
  }
 }

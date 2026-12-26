@@ -155,6 +155,35 @@
    }
   ]
  },
+ "coroutines-and-timelines": {
+  "question": "A trap waits two seconds, then damages the knight who stepped on it. If the knight dies first, the game crashes. What would you do?",
+  "answers": [
+   "Check after the wait that the knight still exists and is alive",
+   "Shorten the wait so the knight has less time to disappear",
+   "Run the damage check every frame for the whole two seconds"
+  ],
+  "why": "Anything can happen during a wait, so check on the far side of it. A shorter wait only makes the crash rarer, and checking every frame still has to handle a knight who is gone.",
+  "practice": [
+   {
+    "question": "Players who save during a long tutorial find it starting over after loading. What is the sturdiest fix?",
+    "answers": [
+     "Record each finished step and start the script at that step",
+     "Block saving from the first prompt until the tutorial ends",
+     "Store the elapsed seconds and skip ahead by that amount"
+    ],
+    "why": "Named steps survive patches and say what the player has done. Blocking saves takes something away, and elapsed time says nothing about which actions the player completed."
+   },
+   {
+    "question": "A designer wants to nudge when a camera cuts and a roar plays during a boss intro. What do you give them?",
+    "answers": [
+     "A timeline where both sit on tracks they can drag and scrub",
+     "A coroutine with the delays written as constants at the top",
+     "A state machine with one state for each cut and each sound"
+    ],
+    "why": "Dragging and scrubbing shows timing immediately. Constants need a restart and mental arithmetic, and a state per cut buries timing in transitions."
+   }
+  ]
+ },
  "update-order-and-tick-groups": {
   "question": "Your game runs at a steady 120 fps. The sword in the player's hand is always one frame behind the hand, and you see it when the character turns. What is the cause?",
   "answers": [
@@ -192,6 +221,55 @@
      "Wait a short time in every script, so that the menu's objects exist first"
     ],
     "why": "With one startup step, every level works on its own, and services start in the same order each time. Copies in every scene are easy to forget and can keep old data. Waiting does not help, because in Level 4 the menu never runs."
+   }
+  ]
+ },
+ "stable-handles": {
+  "question": "Your turret stores the slot number of its target. After the target dies, the turret tracks a crate that spawned in that slot. What fixes it for everything that aims?",
+  "answers": [
+   "Store the slot's generation too and compare it on each use",
+   "Check on each frame that the stored slot holds a live object",
+   "Have the dying target clear the turret that was aiming at it"
+  ],
+  "why": "Only the generation tells the old tenant from the new one. The crate is alive, so a liveness check passes. Clearing by hand works until another holder is added and forgotten.",
+  "practice": [
+   {
+    "question": "You pool bullets and enemies, and an enemy's poison timer later damages a newly spawned one. What would you change?",
+    "answers": [
+     "Raise a generation when an object returns, and check it",
+     "Test the stored enemy against null when the timer fires",
+     "Destroy enemies for real so that the references break"
+    ],
+    "why": "A pooled object still exists, so a null test passes. A generation marks each life separately. Dropping the pool brings back the cost it was added to avoid."
+   },
+   {
+    "question": "A saved squad must remember which unit each medic is healing. What do you write to the file?",
+    "answers": [
+     "A persistent id for the unit, turned into a handle on load",
+     "The unit's handle as it is, with its slot and generation",
+     "The unit's position, then pick the nearest unit on load"
+    ],
+    "why": "Slots and counters can differ after loading, unless the whole table is restored exactly. Position is ambiguous when units stand together."
+   }
+  ]
+ },
+ "object-pooling": {
+  "question": "A bullet hits a wall early, goes back to the pool and is fired again. Then its old timer goes off and removes the new shot. What fixes this for good?",
+  "answers": [
+   "Count the uses of each slot, and let a timer act only if the count is the same",
+   "Make the pool larger, so that a slot rests longer before it is used again",
+   "Clear the bullet's target and speed before the slot goes back to the pool"
+  ],
+  "why": "The slot is the same, but the shot in it is a new one. A number that goes up with every use, called a generation, tells them apart. A larger pool only makes the bug rarer, and clearing the target does not stop the timer.",
+  "practice": [
+   {
+    "question": "Some bullets from your pool appear flying sideways, with half a smoke trail from a shot five seconds ago. What was forgotten?",
+    "answers": [
+     "To reset every field of a bullet before it is used again",
+     "To build enough bullets at the start, so that slots do not overlap",
+     "To wait two physics steps before a reused bullet may move"
+    ],
+    "why": "A reused bullet keeps whatever the last shot left behind, such as its speed, its age and its trail. Put all of that into one reset function and call it every time. A larger pool or a pause before moving does not clear old values."
    }
   ]
  },
@@ -273,90 +351,41 @@
    }
   ]
  },
- "lockstep-architecture": {
-  "question": "Your lockstep strategy game answers orders in 100 ms on good turns and 500 ms on bad ones, and players call it broken. What do you try first?",
+ "script-vm": {
+  "question": "A script jumps to itself and never executes WAIT. How can other actors still run this tick?",
   "answers": [
-   "Hold the delay steady at a longer value and change it only in small, gradual steps",
-   "Shorten turns as far as the network allows so that the good cases become even better",
-   "Run the order on the issuing machine at once and correct the others when it arrives"
+   "Count every dispatched instruction and yield at the per-actor limit",
+   "Limit only the number of WAIT instructions executed per tick",
+   "Reset the program counter when the next render frame starts"
   ],
-  "why": "Players adapt to a steady delay; Ensemble found a constant half second playable and a jumping one not. Running an order early breaks the identical simulation.",
+  "why": "The render frame cannot start while the loop holds control. Counting branches as well as actions bounds dispatch even without a wait.",
   "practice": [
    {
-    "question": "Where should the sound system get the random pitch for a footstep?",
+    "question": "A lone guard reaches WAIT 2.0 at the gate and stays for good. The timer runs down, goes back to 2, and runs down again. What is wrong?",
     "answers": [
-     "From its own generator, which the simulation never reads or advances",
-     "From the simulation's generator, so that all players hear the same pitch",
-     "From the command stream, with a new command for each footstep played"
+     "WAIT returns before the program counter has moved on",
+     "The budget runs out before the guard gets past WAIT",
+     "Timer and counter sit in the program that guards share"
     ],
-    "why": "Machines play different sounds depending on camera and settings. If playing one advances the game's generator, their simulations part ways."
+    "why": "The resumed guard reads the same WAIT and sets a fresh timer. A spent budget would not restart the timer, and shared storage cannot bite a guard that is alone."
    },
    {
-    "question": "A desync report arrives ten minutes into a match. Which tool saves the most time?",
+    "question": "Thirty guard scripts each ask for one path on the same tick. All stay far below 100 instructions, yet the frame spikes. What do you change?",
     "answers": [
-     "Tagged sync records per system, so both sides' dumps show the first difference",
-     "A larger checksum of the world, so that collisions cannot hide a mismatch",
-     "More frequent full-state transfers, so that the difference is soon overwritten"
+     "Give path searches their own limit and queue the rest",
+     "Lower each guard's limit from 100 instructions to 20",
+     "End every script with a WAIT of the same length"
     ],
-    "why": "The cause is usually far from the symptom. A checksum says that they differ; an ordered record of what each system did says where."
-   }
-  ]
- },
- "coroutines-and-timelines": {
-  "question": "A trap waits two seconds, then damages the knight who stepped on it. If the knight dies first, the game crashes. What would you do?",
-  "answers": [
-   "Check after the wait that the knight still exists and is alive",
-   "Shorten the wait so the knight has less time to disappear",
-   "Run the damage check every frame for the whole two seconds"
-  ],
-  "why": "Anything can happen during a wait, so check on the far side of it. A shorter wait only makes the crash rarer, and checking every frame still has to handle a knight who is gone.",
-  "practice": [
-   {
-    "question": "Players who save during a long tutorial find it starting over after loading. What is the sturdiest fix?",
-    "answers": [
-     "Record each finished step and start the script at that step",
-     "Block saving from the first prompt until the tutorial ends",
-     "Store the elapsed seconds and skip ahead by that amount"
-    ],
-    "why": "Named steps survive patches and say what the player has done. Blocking saves takes something away, and elapsed time says nothing about which actions the player completed."
+    "why": "One path search can cost more than thousands of instructions, and the instruction count does not see it. These scripts are short already, and equal waits keep guards that started together in step."
    },
    {
-    "question": "A designer wants to nudge when a camera cuts and a roar plays during a boss intro. What do you give them?",
+    "question": "Players can share guard scripts in your level editor. A download crashes the game by jumping to line 500 of a 12-line program. How do you guard against such files?",
     "answers": [
-     "A timeline where both sit on tracks they can drag and scrub",
-     "A coroutine with the delays written as constants at the top",
-     "A state machine with one state for each cut and each sound"
+     "Check every opcode, target and argument on loading",
+     "Trust the instruction budget to contain bad scripts",
+     "Run each download once and keep it if nothing fails"
     ],
-    "why": "Dragging and scrubbing shows timing immediately. Constants need a restart and mental arithmetic, and a state per cut buries timing in transitions."
-   }
-  ]
- },
- "stable-handles": {
-  "question": "Your turret stores the slot number of its target. After the target dies, the turret tracks a crate that spawned in that slot. What fixes it for everything that aims?",
-  "answers": [
-   "Store the slot's generation too and compare it on each use",
-   "Check on each frame that the stored slot holds a live object",
-   "Have the dying target clear the turret that was aiming at it"
-  ],
-  "why": "Only the generation tells the old tenant from the new one. The crate is alive, so a liveness check passes. Clearing by hand works until another holder is added and forgotten.",
-  "practice": [
-   {
-    "question": "You pool bullets and enemies, and an enemy's poison timer later damages a newly spawned one. What would you change?",
-    "answers": [
-     "Raise a generation when an object returns, and check it",
-     "Test the stored enemy against null when the timer fires",
-     "Destroy enemies for real so that the references break"
-    ],
-    "why": "A pooled object still exists, so a null test passes. A generation marks each life separately. Dropping the pool brings back the cost it was added to avoid."
-   },
-   {
-    "question": "A saved squad must remember which unit each medic is healing. What do you write to the file?",
-    "answers": [
-     "A persistent id for the unit, turned into a handle on load",
-     "The unit's handle as it is, with its slot and generation",
-     "The unit's position, then pick the nearest unit on load"
-    ],
-    "why": "Slots and counters can differ after loading, unless the whole table is restored exactly. Position is ambiguous when units stand together."
+    "why": "The budget counts steps and does nothing about a bad address or a wrong type. A trial run only visits the paths it happens to take, while a check before running looks at every instruction."
    }
   ]
  }

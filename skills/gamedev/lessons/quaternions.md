@@ -32,7 +32,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-After 10,000 small incremental updates, assert the quaternion length is 1 within 1e-5. Slerp between poses 170° and 190° apart, and between q and -q (the same orientation), sampling 10 steps: the total angle travelled must be 180° or less, and the angle between consecutive samples must stay within 1% of equal. Run a gimbal test with pitch at exactly 90° while yaw sweeps; the orientation must change smoothly with no flip or jump in the forward vector. Check multiplication order with a known case, such as yaw 90° then pitch 90°, and compare the resulting forward vector to the expected one. Runnable recipes: [visual](../../game-verify/visual.md).
+After 10,000 small incremental updates, assert the quaternion length is 1 within 1e-5. Slerp between poses 170° and 190° apart, and between q and -q (the same orientation), sampling 10 steps: the total angle travelled must be 180° or less, and the angle between consecutive samples must stay within 1% of equal. Run a gimbal test with pitch at exactly 90° while yaw sweeps; the orientation must change smoothly with no flip or jump in the forward vector. Check multiplication order with a known case, such as yaw 90° then pitch 90°, and compare the resulting forward vector to the expected one. Runnable recipes: [determinism](../../game-verify/determinism.md).
 
 ## Reference design
 

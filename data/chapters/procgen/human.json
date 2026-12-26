@@ -151,6 +151,47 @@
   }
  },
  {
+  "slug": "seeded-noise",
+  "num": "28",
+  "name": "Seeded noise",
+  "title": "Seeded noise: random worlds you can repeat",
+  "level": "core",
+  "tagline": "The same number always builds the same world",
+  "text": "A hill changes shape when you approach from the other side. The generator was taking numbers from one shared random sequence, like tickets from a roll. Walk east first and the eastern chunk gets the first tickets. Walk west first and it gets different ones, so it builds a different hill.\n\n==Seeded noise== has no roll. It puts the world coordinate and a ==seed== through a fixed function, so the same place gives the same height in any order. Neighboring points get similar values, which makes slopes instead of static. One layer looks like smooth blobs, so you add ==octaves==: each new layer has twice the detail and half the strength. The first makes the hills and the later ones roughen their edges.\n\nChange the seed in the demo, then set it back to 42 and the first map returns. Drop Octaves to 1 to lose the ragged coast, then raise it again. Every octave is paid for at every point: a 64 by 64 chunk with four octaves takes 16,384 samples. The save file gets smaller in return, because it needs only the seed, the generator version and what the player changed.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for terrain, caves, clouds, forests, star fields, and for small variation such as rotated rocks. The same trick gives daily challenges, where everyone plays one map. Design the important places by hand, because noise makes ground and not landmarks."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction height(x, y, seed):\n    total = 0; strength = 1; scale = 0.01; sum = 0\n    for layer in 0..3:\n        total += noise2D(x * scale, y * scale, seed + layer) * strength\n        sum   += strength\n        strength *= 0.5\n        scale    *= 2\n    return total / sum\n```"
+   ],
+   [
+    "Common mistakes",
+    "Calling the engine's global random function somewhere in the generator, so one new particle effect changes the map. Changing the generator after release without a version, which moves the mountains under the player's house. Sampling noise only at whole numbers, where many versions return zero. Generating chunks from a running random stream, so the world depends on the direction you walked."
+   ]
+  ],
+  "related": [
+   [
+    "chunk-streaming",
+    "Chunk streaming"
+   ],
+   [
+    "height-maps",
+    "Height maps"
+   ],
+   [
+    "loot-tables-and-pity",
+    "Loot tables and pity systems"
+   ],
+   [
+    "deterministic-lockstep",
+    "Deterministic lockstep and input replays"
+   ]
+  ]
+ },
+ {
   "slug": "gradient-noise-fbm",
   "num": "321",
   "name": "Gradient noise and fBm",
@@ -362,122 +403,6 @@
      "bad": "A large framework to learn; the biome plugins are still experimental.",
      "src": {
       "ref": "Using PCG Generation Modes in Unreal Engine"
-     }
-    }
-   ]
-  }
- },
- {
-  "slug": "splines",
-  "num": "182",
-  "name": "Splines: Bezier, Catmull-Rom and arc length",
-  "title": "Bezier vs Catmull-Rom splines, and arc length",
-  "level": "core",
-  "tagline": "smooth curves through points, walked at constant speed",
-  "text": "A designer lays out a rail track with ten points. Draw straight lines between them and the cart jerks at every corner. Fit a curve through them and two new problems appear: the cart speeds up and slows down for no reason, and the camera riding it suddenly flips upside down.\n\nA ==spline== is a smooth path made of short cubic pieces. A Bezier piece has two endpoints and two handles you can drag; a Hermite piece gives endpoint velocities instead (handle = point + velocity / 3, so they are the same curve). ==Catmull-Rom== needs only the points: each tangent comes from the neighbors and the curve passes through every point, which suits camera paths and rails. Use the centripetal version (knot spacing = distance to the power 0.5); Yuksel and colleagues showed it is the only one that cannot form cusps or loops inside a piece.\n\nThen fix the two traps. The parameter t is not distance, so stepping t at a constant rate rushes through spread-out sections; build a table of ==arc length== per segment and invert it to move at real meters per second. And the textbook Frenet frame flips at every inflection, so carry a rotation-minimizing frame along the curve and add roll on top. The cost is a few kilobytes of tables per spline, rebuilt only when a point moves.",
-  "sections": [
-   [
-    "When to use it",
-    "Use splines for anything that follows a smooth path: roads, rails, rivers, cables and pipes, camera dollies, patrol routes, fences and props placed along a line, and designer-editable paths in general. Do not use them for a physics trajectory (integrate it), for a route a pathfinder gives you (smooth the polyline afterwards if you must), or for a path that must stay inside a corridor: Catmull-Rom can overshoot, so use Bezier with explicit, clamped handles there. Lane edges are not splines of the center line either: an offset of a Bezier is not a Bezier, and an inner offset self-intersects when the curve's radius is smaller than the offset, so sample and polyline the edges."
-   ],
-   [
-    "Implementation example",
-    "```\n// centripetal Catmull-Rom through P0..P3  ->  Bezier handles for the piece P1 -> P2\nt1 = |P1-P0|^0.5;  t2 = t1 + |P2-P1|^0.5;  t3 = t2 + |P3-P2|^0.5      // t0 = 0\nm1 = (t2-t1) * ((P1-P0)/t1 - (P2-P0)/t2 + (P2-P1)/(t2-t1))\nm2 = (t2-t1) * ((P2-P1)/(t2-t1) - (P3-P1)/(t3-t1) + (P3-P2)/(t3-t2))\nh0 = P1 + m1/3;   h1 = P2 - m2/3\n\n// arc-length table and inverse\ntable[0] = 0\nfor i in 1..N: table[i] = table[i-1] + |eval(i/N) - eval((i-1)/N)|\nfunction tAtDistance(s):                      // binary search, then lerp inside the cell\n    i = clamp(upperBound(table, s), 1, N); f = (s - table[i-1]) / (table[i] - table[i-1])\n    return (i - 1 + f) / N\n\n// rotation-minimizing frame, double reflection: x = position, t = tangent, r = normal\nv1 = x1 - x0;  rL = r0 - (2/(v1.v1)) * (v1.r0) * v1;  tL = t0 - (2/(v1.v1)) * (v1.t0) * v1\nv2 = t1 - tL;  r1 = rL - (2/(v2.v2)) * (v2.rL) * v2;  s1 = cross(t1, r1)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Stepping t at a constant rate, so the speed changes with the spacing of the control points; walk by distance through an arc-length table. Using uniform Catmull-Rom on unevenly spaced points, which overshoots and makes loops and cusps; use the centripetal parameterization. Orienting a road, camera or train with the Frenet frame, which flips at inflections and is undefined on straights; use a rotation-minimizing frame and a separate roll. Joining Bezier segments with only C0 continuity, so velocity jumps at the joint; make handles collinear (G1) and, for cameras and rails, also match speed (C1) and curvature (G2) to avoid lateral jerks. Spacing extrusion rings by t instead of by distance, which stretches UVs and triangles; space by distance and add rings where curvature is high. Rebuilding the arc-length table every frame instead of when a point changes."
-   ]
-  ],
-  "related": [
-   [
-    "easing",
-    "Easing"
-   ],
-   [
-    "quaternions",
-    "Quaternions"
-   ],
-   [
-    "procedural-scattering",
-    "Procedural scattering and biomes"
-   ],
-   [
-    "foliage-wind",
-    "Foliage wind animation"
-   ],
-   [
-    "flow-maps",
-    "Flow maps"
-   ]
-  ],
-  "family": {
-   "intro": "Kinds of curve piece, from the simplest to the smoothest.",
-   "rows": [
-    {
-     "name": "Linear (polyline)",
-     "when": "classic",
-     "idea": "Straight segments between knots.",
-     "cost": "Lowest.",
-     "good": "Exact, trivial arc length, no overshoot.",
-     "bad": "Corners: velocity jumps at every knot (only C0).",
-     "src": {
-      "ref": "The Continuity of Splines"
-     }
-    },
-    {
-     "name": "Cubic Bezier",
-     "when": "1960s",
-     "idea": "Two endpoints and two handles; the curve starts toward one handle and arrives from the other.",
-     "cost": "A few multiplies per sample; arc length needs a table or numeric integration.",
-     "good": "Visible, direct control; joins are G1 when handles are collinear; no overshoot beyond the hull.",
-     "bad": "Does not pass through its handles; C2 across a spline loses local control.",
-     "src": {
-      "ref": "A Primer on Bézier Curves"
-     }
-    },
-    {
-     "name": "Hermite",
-     "when": "classic",
-     "idea": "Endpoints plus tangent (velocity) vectors; the same curves as Bezier with a different description.",
-     "cost": "Same as Bezier.",
-     "good": "Natural for animation curves where you set speed directly.",
-     "bad": "Tangent magnitudes are easy to get wrong.",
-     "src": {
-      "ref": "The Continuity of Splines"
-     }
-    },
-    {
-     "name": "Catmull-Rom (uniform or cardinal)",
-     "when": "1974",
-     "idea": "Passes through every point; tangents come from neighboring points.",
-     "cost": "Same as Bezier after conversion.",
-     "good": "Only points to author; good for camera and rail paths.",
-     "bad": "With unevenly spaced points it overshoots and can make loops and cusps.",
-     "src": {
-      "ref": "On the Parameterization of Catmull-Rom Curves"
-     }
-    },
-    {
-     "name": "Centripetal Catmull-Rom",
-     "when": "2009",
-     "idea": "Catmull-Rom with knot spacing equal to the square root of the distance between points.",
-     "cost": "A square root per segment.",
-     "good": "No cusps or self-intersections inside a segment, little overshoot.",
-     "bad": "Still C1 only, and can still bulge where points are very uneven.",
-     "src": {
-      "ref": "On the Parameterization of Catmull-Rom Curves"
-     }
-    },
-    {
-     "name": "Uniform cubic B-spline",
-     "when": "classic",
-     "idea": "Smooth basis functions that give C2 continuity; the curve does not pass through its control points.",
-     "cost": "Similar to Bezier.",
-     "good": "Smoother than Bezier and Catmull-Rom; strong local control.",
-     "bad": "Control points are not on the curve, which is harder for designers.",
-     "src": {
-      "ref": "The Continuity of Splines"
      }
     }
    ]
@@ -745,6 +670,51 @@
   }
  },
  {
+  "slug": "text-grammars",
+  "num": "525",
+  "name": "Text and quest grammars",
+  "title": "Procedural text: quests and names from grammars",
+  "level": "core",
+  "tagline": "small lists that nest into many sentences, and quests with a motive",
+  "text": "Every guard says the same line, and the job board offers \"kill 10 rats\" for the hundredth time. A ==text grammar== is a set of named lists. A line such as `The #trade# wants #item.a#` picks one entry for each name, and entries can name further lists, so a few short lists nest into thousands of sentences. Kate Compton's ==Tracery== writes a grammar as a JSON file of lists, plus small modifiers for capitals, plurals and \"a\" or \"an\".\n\nTwo things make the output read as if someone meant it. Choose the hero's name once, save it, and use it for the rest of the story. And let the game state choose: draw only from lines that are true right now. Without that, the grammar praises your sword while you hold a bow.\n\nQuests can nest the same way. Jonathan Doran and Ian Parberry studied over 750 quests from four online role-playing games and found shared shapes: the giver has one of nine motives, such as protection or wealth, the motive picks a strategy, and the strategy is a short chain of actions. \"Get an item\" can itself expand into going somewhere and taking it from someone.\n\nThe catch is what Compton calls ==procedural oatmeal==: ten thousand bowls, each one different and nobody can tell. Emily Short's answer is to tie the variation to something the player has done or can use. It is also writing work. Bruno Dias wrote thousands of words for Voyageur's generated descriptions, as loose phrases that each had to fit many contexts and carry tags telling the game when to use them.",
+  "sections": [
+   [
+    "When to use it",
+    "Use a grammar for text that is seen often and matters a little: barks, shop names, rumors, item descriptions, a job board, creature names, bots. It also works to show a state change, so a companion who has learned about plants starts naming them. Do not use it for the main story, for a line the player will reread closely, or to make a game look bigger than its mechanics. If there are only a dozen lines, write them. When each scene needs conditions and consequences, use storylets and fill their text with a grammar."
+   ],
+   [
+    "Implementation example",
+    "```\ngrammar = {\n  \"origin\": [\"#greet# #need#\"],\n  \"greet\":  [\"Traveler!\", \"You there.\", \"Psst.\"],\n  \"need\":   [\"#threat.capitalize# took my #loss#.\", \"My #loss# never came back.\"],\n  \"threat\": [\"a wolf\", \"the tax collector\", \"my own cousin\"],\n  \"loss\":   [\"mule\", \"wedding ring\", \"best pot\"]\n}\n\nexpand(symbol, ctx):\n    if symbol in ctx.saved: return ctx.saved[symbol]    // same name all story\n    options = [r for r in grammar[symbol] if r.condition(ctx.world)]\n    options = options without the last few used\n    if options is empty: options = fallback[symbol]\n    text = ctx.rng.pick(options)\n    repeat while text has #name.modifier#, at most 20 levels deep:\n        replace it with modifier(expand(name, ctx))\n    return text\n```"
+   ],
+   [
+    "Common mistakes",
+    "Picking a fresh name each time it is mentioned. Sentences built from fragments that only work in English, so articles, plurals and gender break in translation: translate whole templates and give translators the variables. Modifiers that write \"a hour\" or \"gooses\". Recursion with no base case. Measuring variety by the number of possible strings instead of what a player notices in an hour. The same joke structure coming back with different nouns. Generated text that claims things the game never does, such as a promised reward. Letting players' own words enter a grammar that others will read, without filtering."
+   ]
+  ],
+  "related": [
+   [
+    "dynamic-dialogue-rules",
+    "Dynamic dialogue rules"
+   ],
+   [
+    "storylets",
+    "Storylets"
+   ],
+   [
+    "designed-randomness",
+    "Designed randomness"
+   ],
+   [
+    "localization-ready-text",
+    "Localization-ready text"
+   ],
+   [
+    "mission-space-grammars",
+    "Mission and space grammars"
+   ]
+  ]
+ },
+ {
   "slug": "hydraulic-erosion",
   "num": "325",
   "name": "Hydraulic erosion",
@@ -817,47 +787,6 @@
   ]
  },
  {
-  "slug": "constraint-level-gen",
-  "num": "523",
-  "name": "Constraint-based level generation",
-  "title": "Constraint-based level generation with ASP",
-  "level": "deep",
-  "tagline": "describe what a good level is and let a solver find one",
-  "text": "Your generator places walls, a key and an exit. Then you patch it: no key behind its own door, at least five walls, a route of at least twenty steps. Each patch is another loop that retries, and the rules fight each other. ==Constraint-based generation== turns this around. You write down what may be chosen and what must be true, and a general ==solver== finds a level that satisfies all of it.\n\nOne common language for this is ==answer set programming== (ASP). Choice rules say what is free, such as which cells hold a wall. Ordinary rules derive facts, such as which cells the player can reach. An ==integrity constraint== throws out any world where something is wrong, such as an unreachable exit. A tool like clingo searches for worlds that survive. A new design rule is often one more line, and if no level can satisfy the rules, a full search says so.\n\nAdam Smith and co-authors applied this to Refraction, an online educational puzzle game where players split laser beams to make fractions. One solver could design a puzzle, lay it out on the grid and solve it. On a 3 GHz Xeon from 2006, laying out a hard late-game puzzle took 110 ms of search after 630 ms of preparing the problem. Solving it took 350 ms of search, where the team's own hand-written depth-first solver found nothing within an hour.\n\nThe harder lesson is that solvable is not enough. A puzzle meant to teach a fraction is useless if a ==shortcut== solves it without one. The solver will happily build such levels unless you also demand that no unwanted solution exists, which is a much harder search. The other costs: preparation grows quickly with map size, asking for a little more can turn seconds into hours, and a solver left alone may give levels that are valid and all alike.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it when levels are small and the rules are strict: puzzles, lock-and-key rooms, one screen of a tactics map, placing a few dozen objects with guarantees. It suits design work where the rules keep changing, and offline generation where you ship the results. Wave function collapse covers the case where the only rule is which neighbors fit; reach for a general solver when you also need counts, distances, reachability or a required order. Skip it for large open terrain, for quality that is a matter of degree rather than yes or no, and when a short constructive generator already guarantees what you need."
-   ],
-   [
-    "Implementation example",
-    "```\n% clingo level.lp --seed=7 --rand-freq=1\n#const n = 8.\ncell(1..n, 1..n).\nadj((X,Y),(A,B)) :- cell(X,Y), cell(A,B), |X-A|+|Y-B| = 1.\n\n% design space: what the solver may choose\n10 { wall(X,Y) : cell(X,Y) } 20.\n1 { key(X,Y) : cell(X,Y) } 1.\nopen(X,Y) :- cell(X,Y), not wall(X,Y).\n\n% what follows from a choice: flood fill from the entrance at (1,1)\nreach((1,1)).\nreach((X,Y)) :- reach(C), adj(C,(X,Y)), open(X,Y).\n\n% what must be true\n:- wall(1,1).\n:- wall(n,n).\n:- key(X,Y), not reach((X,Y)).\n:- not reach((n,n)).\n:- key(X,Y), X+Y < n.          % the key is not next to the entrance\n```"
-   ],
-   [
-    "Common mistakes",
-    "Checking only that a solution exists, so the level can be finished by walking straight past the idea it was built to teach. Writing the path as a sequence of moves over many time steps when plain reachability would do, which multiplies the size of the problem. Running the solver with its default settings and shipping the first answers, which tend to look alike. Calling it from the game thread with no time limit. Adding constraints until no level exists and not knowing which one did it: add them one at a time and keep the failing set. Testing on 8 by 8 and shipping 40 by 40. Trusting the model of the rules more than the game: replay each level in the real movement code."
-   ]
-  ],
-  "related": [
-   [
-    "wave-function-collapse",
-    "Wave function collapse"
-   ],
-   [
-    "dungeon-generation",
-    "Dungeon and level generation"
-   ],
-   [
-    "mission-space-grammars",
-    "Mission and space grammars"
-   ],
-   [
-    "puzzle-design",
-    "Puzzle design"
-   ]
-  ]
- },
- {
   "slug": "mission-space-grammars",
   "num": "524",
   "name": "Mission and space grammars",
@@ -899,47 +828,43 @@
   ]
  },
  {
-  "slug": "text-grammars",
-  "num": "525",
-  "name": "Text and quest grammars",
-  "title": "Procedural text: quests and names from grammars",
-  "level": "core",
-  "tagline": "small lists that nest into many sentences, and quests with a motive",
-  "text": "Every guard says the same line, and the job board offers \"kill 10 rats\" for the hundredth time. A ==text grammar== is a set of named lists. A line such as `The #trade# wants #item.a#` picks one entry for each name, and entries can name further lists, so a few short lists nest into thousands of sentences. Kate Compton's ==Tracery== writes a grammar as a JSON file of lists, plus small modifiers for capitals, plurals and \"a\" or \"an\".\n\nTwo things make the output read as if someone meant it. Choose the hero's name once, save it, and use it for the rest of the story. And let the game state choose: draw only from lines that are true right now. Without that, the grammar praises your sword while you hold a bow.\n\nQuests can nest the same way. Jonathan Doran and Ian Parberry studied over 750 quests from four online role-playing games and found shared shapes: the giver has one of nine motives, such as protection or wealth, the motive picks a strategy, and the strategy is a short chain of actions. \"Get an item\" can itself expand into going somewhere and taking it from someone.\n\nThe catch is what Compton calls ==procedural oatmeal==: ten thousand bowls, each one different and nobody can tell. Emily Short's answer is to tie the variation to something the player has done or can use. It is also writing work. Bruno Dias wrote thousands of words for Voyageur's generated descriptions, as loose phrases that each had to fit many contexts and carry tags telling the game when to use them.",
+  "slug": "constraint-level-gen",
+  "num": "523",
+  "name": "Constraint-based level generation",
+  "title": "Constraint-based level generation with ASP",
+  "level": "deep",
+  "tagline": "describe what a good level is and let a solver find one",
+  "text": "Your generator places walls, a key and an exit. Then you patch it: no key behind its own door, at least five walls, a route of at least twenty steps. Each patch is another loop that retries, and the rules fight each other. ==Constraint-based generation== turns this around. You write down what may be chosen and what must be true, and a general ==solver== finds a level that satisfies all of it.\n\nOne common language for this is ==answer set programming== (ASP). Choice rules say what is free, such as which cells hold a wall. Ordinary rules derive facts, such as which cells the player can reach. An ==integrity constraint== throws out any world where something is wrong, such as an unreachable exit. A tool like clingo searches for worlds that survive. A new design rule is often one more line, and if no level can satisfy the rules, a full search says so.\n\nAdam Smith and co-authors applied this to Refraction, an online educational puzzle game where players split laser beams to make fractions. One solver could design a puzzle, lay it out on the grid and solve it. On a 3 GHz Xeon from 2006, laying out a hard late-game puzzle took 110 ms of search after 630 ms of preparing the problem. Solving it took 350 ms of search, where the team's own hand-written depth-first solver found nothing within an hour.\n\nThe harder lesson is that solvable is not enough. A puzzle meant to teach a fraction is useless if a ==shortcut== solves it without one. The solver will happily build such levels unless you also demand that no unwanted solution exists, which is a much harder search. The other costs: preparation grows quickly with map size, asking for a little more can turn seconds into hours, and a solver left alone may give levels that are valid and all alike.",
   "sections": [
    [
     "When to use it",
-    "Use a grammar for text that is seen often and matters a little: barks, shop names, rumors, item descriptions, a job board, creature names, bots. It also works to show a state change, so a companion who has learned about plants starts naming them. Do not use it for the main story, for a line the player will reread closely, or to make a game look bigger than its mechanics. If there are only a dozen lines, write them. When each scene needs conditions and consequences, use storylets and fill their text with a grammar."
+    "Use it when levels are small and the rules are strict: puzzles, lock-and-key rooms, one screen of a tactics map, placing a few dozen objects with guarantees. It suits design work where the rules keep changing, and offline generation where you ship the results. Wave function collapse covers the case where the only rule is which neighbors fit; reach for a general solver when you also need counts, distances, reachability or a required order. Skip it for large open terrain, for quality that is a matter of degree rather than yes or no, and when a short constructive generator already guarantees what you need."
    ],
    [
     "Implementation example",
-    "```\ngrammar = {\n  \"origin\": [\"#greet# #need#\"],\n  \"greet\":  [\"Traveler!\", \"You there.\", \"Psst.\"],\n  \"need\":   [\"#threat.capitalize# took my #loss#.\", \"My #loss# never came back.\"],\n  \"threat\": [\"a wolf\", \"the tax collector\", \"my own cousin\"],\n  \"loss\":   [\"mule\", \"wedding ring\", \"best pot\"]\n}\n\nexpand(symbol, ctx):\n    if symbol in ctx.saved: return ctx.saved[symbol]    // same name all story\n    options = [r for r in grammar[symbol] if r.condition(ctx.world)]\n    options = options without the last few used\n    if options is empty: options = fallback[symbol]\n    text = ctx.rng.pick(options)\n    repeat while text has #name.modifier#, at most 20 levels deep:\n        replace it with modifier(expand(name, ctx))\n    return text\n```"
+    "```\n% clingo level.lp --seed=7 --rand-freq=1\n#const n = 8.\ncell(1..n, 1..n).\nadj((X,Y),(A,B)) :- cell(X,Y), cell(A,B), |X-A|+|Y-B| = 1.\n\n% design space: what the solver may choose\n10 { wall(X,Y) : cell(X,Y) } 20.\n1 { key(X,Y) : cell(X,Y) } 1.\nopen(X,Y) :- cell(X,Y), not wall(X,Y).\n\n% what follows from a choice: flood fill from the entrance at (1,1)\nreach((1,1)).\nreach((X,Y)) :- reach(C), adj(C,(X,Y)), open(X,Y).\n\n% what must be true\n:- wall(1,1).\n:- wall(n,n).\n:- key(X,Y), not reach((X,Y)).\n:- not reach((n,n)).\n:- key(X,Y), X+Y < n.          % the key is not next to the entrance\n```"
    ],
    [
     "Common mistakes",
-    "Picking a fresh name each time it is mentioned. Sentences built from fragments that only work in English, so articles, plurals and gender break in translation: translate whole templates and give translators the variables. Modifiers that write \"a hour\" or \"gooses\". Recursion with no base case. Measuring variety by the number of possible strings instead of what a player notices in an hour. The same joke structure coming back with different nouns. Generated text that claims things the game never does, such as a promised reward. Letting players' own words enter a grammar that others will read, without filtering."
+    "Checking only that a solution exists, so the level can be finished by walking straight past the idea it was built to teach. Writing the path as a sequence of moves over many time steps when plain reachability would do, which multiplies the size of the problem. Running the solver with its default settings and shipping the first answers, which tend to look alike. Calling it from the game thread with no time limit. Adding constraints until no level exists and not knowing which one did it: add them one at a time and keep the failing set. Testing on 8 by 8 and shipping 40 by 40. Trusting the model of the rules more than the game: replay each level in the real movement code."
    ]
   ],
   "related": [
    [
-    "dynamic-dialogue-rules",
-    "Dynamic dialogue rules"
+    "wave-function-collapse",
+    "Wave function collapse"
    ],
    [
-    "storylets",
-    "Storylets"
-   ],
-   [
-    "designed-randomness",
-    "Designed randomness"
-   ],
-   [
-    "localization-ready-text",
-    "Localization-ready text"
+    "dungeon-generation",
+    "Dungeon and level generation"
    ],
    [
     "mission-space-grammars",
     "Mission and space grammars"
+   ],
+   [
+    "puzzle-design",
+    "Puzzle design"
    ]
   ]
  }

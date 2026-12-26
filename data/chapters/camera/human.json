@@ -1,0 +1,252 @@
+[
+ {
+  "slug": "camera-deadzone",
+  "num": "12",
+  "name": "Camera deadzone",
+  "title": "Camera dead zone in 2D games: stop the shaky camera",
+  "level": "intro",
+  "tagline": "Let the player move before the camera does",
+  "text": "A camera locked to the player copies every small step and hop, and the whole world jitters with it. A ==dead zone== is an invisible box around the center of the view. Inside it the player moves and the camera rests. Push against a side of the box and the view follows by the same amount.\n\nIn the demo both players fidget in place, and only the top view shakes with them. Itay Keren's \"Scroll Back\" talk calls this a ==camera window== and traces it back through decades of side-scrollers.\n\nThe cost is room ahead. When the player runs, they lean on the leading edge of the box and see less of what is coming than a camera that leads them would show. Fast games combine a small dead zone with look-ahead.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it in side-scrollers and top-down games where the player makes many small moves. Skip it when the player needs to see as far as possible in the direction they face, as in a fast runner; there, push the view ahead of the player instead."
+   ],
+   [
+    "Implementation example",
+    "```\nd = player.position - camera.position\ncamera.x += d.x - clamp(d.x, -zone.w / 2, zone.w / 2)\ncamera.y += d.y - clamp(d.y, -zone.h / 2, zone.h / 2)\ncamera.x = clamp(camera.x, level.left + view.w / 2, level.right - view.w / 2)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Making the zone so wide that the player runs at the edge of the screen and cannot see what is coming. Moving the camera before the player in the frame, which adds one frame of lag and visible shaking. Limiting the target to the level but not the final camera position, so the view still shows the empty area outside. Leaving the camera off center when the player stands still for a long time."
+   ]
+  ],
+  "related": [
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "screen-shake",
+    "Screen shake"
+   ],
+   [
+    "vr-comfort",
+    "Comfort: vignette, snap turn, teleport"
+   ]
+  ],
+  "brain": {
+   "fact": "Large-field visual motion, especially in peripheral vision, quickly produces an illusion of self-motion (vection). A camera that follows every small movement keeps the whole field moving, while a deadzone keeps the background still during small adjustments.",
+   "source": {
+    "kind": "paper",
+    "title": "Differential effects of central versus peripheral vision on egocentric and exocentric motion perception",
+    "by": "Thomas Brandt, Johannes Dichgans, E. Koenig",
+    "year": 1973,
+    "venue": "Experimental Brain Research 16(5)",
+    "doi": "10.1007/BF00234474",
+    "why": "Large-field motion, especially in the periphery, induces illusory self-motion (vection)."
+   }
+  }
+ },
+ {
+  "slug": "camera-look-ahead",
+  "num": "233",
+  "name": "Camera look-ahead and forward focus",
+  "title": "Camera look-ahead in 2D games, and forward focus",
+  "level": "core",
+  "tagline": "Show the player what is coming, not where they have been",
+  "text": "A camera locked on the hero leaves half the screen showing ground you already crossed, and every hop bobs the whole world up and down. Itay Keren's \"Scroll Back\" talk (GDC 2015) catalogs how side-scrollers fixed this over thirty years. The key idea is ==look-ahead==: move the camera's target in front of the character, in the direction they move or face, so more of the screen shows what is coming.\n\nThe demo runs a long level with four cameras. Locked centers the robot. A ==deadzone== ignores small moves. Look-ahead leads by speed, which gives room but swings the view on a quick turn. ==Forward focus== flips the framing only after you commit to a new direction. The header measures pixels of screen in front of you. The vertical switch is ==platform snap==: the camera moves up or down only when you land, so jumps do not bounce the horizon.\n\nThe cost is that the camera now has state, timers and thresholds, and it can fight the player. A camera that leads too eagerly makes small corrections feel seasick; one that waits too long hides the enemy you are running toward.",
+  "sections": [
+   [
+    "When to use it",
+    "Use look-ahead in side-scrollers and top-down games where the player moves fast in one direction and threats come from the front. Use a plain deadzone in slow, exploration-heavy games. Use platform snap in platformers with frequent jumps. Combine with manual camera control or level-placed camera zones where the level needs a specific frame."
+   ],
+   [
+    "Implementation example",
+    "```\nif player.vx * side >= 0:                 turnStartX = player.x  // same way, or standing still\nelse if abs(player.x - turnStartX) > 70:  side = -side           // 70 px the other way: commit\n\n// cam is the center of the view, y points down\ntargetX = player.x + side * 0.3 * screenWidth\nif player.grounded: targetY = player.y - 0.1 * screenHeight\n\nk = 1 - exp(-dt / 0.25)\ncam.x += (targetX - cam.x) * k\ncam.y += (targetY - cam.y) * k\n```"
+   ],
+   [
+    "Common mistakes",
+    "Leading by raw velocity, so every tiny correction swings the screen. Smoothing with a fixed lerp factor per frame, which changes the camera feel with the frame rate. Following the character's y every frame, so every jump shakes the horizon. Forgetting level bounds, so the lead shows empty space past the end of the level."
+   ]
+  ],
+  "related": [
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "what-is-game-feel",
+    "What is game feel?"
+   ],
+   [
+    "screen-shake",
+    "Screen shake"
+   ]
+  ]
+ },
+ {
+  "slug": "camera-system",
+  "num": "315",
+  "name": "Camera selection and blending",
+  "title": "Virtual camera systems: priority and blending",
+  "level": "core",
+  "tagline": "Choose one view when several cameras want control",
+  "text": "A boss steps into the arena, and the picture starts to flicker between two views. One script moves the camera to follow the player, another moves it to show the boss, and which of them runs last can change from frame to frame.\n\nSo no script may move the camera itself. Each script hands in a ==shot==: where the camera should stand, where it should look, and how important that is. One ==camera manager== owns the real camera. In every frame it takes the most important shot and ignores the rest. When a different shot wins, the camera moves over in a ==blend==, which starts from the picture on screen and ends at the new shot.\n\nIn the demo, drag the runner past the flag. The top view cuts to the boss's shot, and the lower one blends. Turn back halfway, and the new blend starts from what you see, without a jump.\n\nA blend takes time, and the player keeps moving. Set the blend time to 2 seconds, let the boss's shot settle, and pull the runner to the left edge. For about a second it is outside the picture. A shorter blend finds the runner sooner, but looks more like a cut.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it as soon as more than one thing wants the camera: following the player, a boss introduction, aiming, a cutscene, a photo mode. With one follow camera and nothing else, a manager is extra code. Engines ship one, so set theirs up before you write your own."
+   ],
+   [
+    "Implementation example",
+    "```\nupdateCamera(dt):                                // after everything has moved\n    shot = highestPriority(activeShots)          // on a tie, the one switched on last\n    if shot != current:\n        from = shown.copy()                      // what the player sees now, even halfway through a blend\n        current = shot; t = 0\n    t += dt\n    k = shot.blendTime > 0 ? smoothstep(min(1, t / shot.blendTime)) : 1\n    shown = mix(from, current.pose(), k)         // rotation takes the short way round\n    shown = pullInFrontOfWalls(shown, current.lookAt)\n    camera.write(shown)                          // the only place that moves the camera\n```\nFollow has priority 10, the boss shot 20. When the boss dies halfway through the blend, the way back starts from the picture on screen."
+   ],
+   [
+    "Common mistakes",
+    "A smooth path between clear endpoints can still pass through a wall. Check the blended camera and its line of sight after target selection."
+   ]
+  ],
+  "related": [
+   [
+    "state-machine",
+    "Finite state machine"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ]
+  ]
+ },
+ {
+  "slug": "camera-mistakes",
+  "num": "505",
+  "name": "Third-person camera mistakes",
+  "title": "Third-person camera mistakes, and how to fix them",
+  "level": "core",
+  "tagline": "A good camera goes unnoticed: check the ways it gets noticed",
+  "text": "You run past a pillar and the screen jumps forward. You push the stick left and the camera pushes back. Players only talk about a camera when it fails, and John Nesky, who designed Journey's, filled a GDC 2014 talk with fifty ways it does.\n\nThe first is using a moving camera when a fixed one would do. If you need it, most of the work is keeping the ==line of sight== to the character clear without surprising anyone. A ray to the character that pulls the camera forward when blocked is a start, but that jump is jarring. Nesky casts extra rays to the sides, called whiskers, and turns away before the wall arrives. If the player is steering toward the wall, their input wins and the camera moves closer instead. A thin column may simply pass in front.\n\nThen there is what the player needs to see: where they are running, the drop past a ledge, the landing spot under a jump. And there is the stomach: narrow views, shake, head bob and fast changes of field of view make some people ill, so those need options.\n\nThe cost is that these rules pull against each other. Nesky advises against one solver that weighs them all, because you cannot predict it. Rank them, per axis, so you know which wins.",
+  "sections": [
+   [
+    "When to use it",
+    "Any 3D game with a camera that follows a character or vehicle. Fixed and first-person cameras avoid most of the list. For choosing between several cameras and blending them, see camera selection; for 2D, the dead zone and look-ahead lessons."
+   ],
+   [
+    "Implementation example",
+    "```\nif stick_active:\n    yaw += stick.x * turn_speed * dt          # the player wins on this axis\n    hands_off = 0\nelse:\n    hands_off += dt\n    if hands_off > delay and speed > 0:\n        yaw = turn_toward(yaw, heading(velocity), dt)\n    yaw += whisker_push() * dt                # steer away before occlusion\ndistance = min(wanted, sphere_cast_distance())  # last resort: move closer\n```"
+   ],
+   [
+    "Common mistakes",
+    "Snapping forward every time a post crosses the view. A scripted look that grabs control back the moment the stick is released. Turning to face two nearby targets instead of pulling back to show both. The near plane slicing through the character against a wall. No invert option."
+   ]
+  ],
+  "related": [
+   [
+    "camera-system",
+    "Camera selection and blending"
+   ],
+   [
+    "camera-look-ahead",
+    "Camera look-ahead and forward focus"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "screen-shake",
+    "Screen shake"
+   ],
+   [
+    "vr-comfort",
+    "VR comfort"
+   ]
+  ]
+ },
+ {
+  "slug": "lock-on-targeting",
+  "num": "660",
+  "name": "Lock-on targeting",
+  "title": "Lock-on targeting: pick, switch and frame a target",
+  "level": "core",
+  "tagline": "Choose the enemy the player meant, and keep the camera with them",
+  "text": "Three bandits close in. You press lock-on and the camera swings to the one at the back, past the one raising an axe in front of you. You flick the stick to switch and it jumps to a third. The fight is now against the camera.\n\n==Lock-on== holds one enemy as the current target. Your character faces it, moves and attacks are read in relation to it, and the camera keeps it in view. Nintendo's Z-targeting in Ocarina of Time is the well-known early 3D example. Yoshiaki Koizumi recalled a sword show where the attackers took turns, and saw in it that flagging one enemy could also tell the others to wait.\n\nThe hard part is ==target selection==, deciding which enemy the player meant. Santa Monica Studio's God of War team asked: the closest, the one in the middle of the screen, or the one the character faces? Screen center alone felt clunky. The answer was a mix of both sticks and other weighted factors, and nobody off screen could be chosen. When lock-on was added, a flick of the right stick picked the next enemy by its direction on screen rather than stepping through a list.\n\nThe cost is that the fight narrows to a line between you and one enemy while others attack from the side. Sucker Punch left lock-on out of Ghost of Tsushima so that players could keep changing targets as a group closed in. God of War was built to be played without it and added it late, because playtesters expected it.",
+  "sections": [
+   [
+    "When to use it",
+    "Third-person fights against one strong enemy or a few, where a camera must be steered while attacking: duels, action RPGs, large bosses. In crowd brawlers and top-down games, soft targeting that only turns attacks toward a likely enemy is often enough. In shooters, aim assist usually does this job."
+   ],
+   [
+    "Implementation example",
+    "```\n# pick on press: score every candidate that is in range, visible and on screen\nfor e in enemies_in_range:\n    if not on_screen(e) or not line_of_sight(e): continue\n    score = w_stick * dot(stick_world_dir, dir_to(e))\n          + w_view  * dot(camera_forward, dir_to(e))\n          - w_dist  * distance(e) / max_range\n# switch: among enemies in the flick's screen direction, take the nearest to the current one\n# keep: drop the lock only past break_range, or after the target is hidden for a while\n```"
+   ],
+   [
+    "Common mistakes",
+    "Picking the nearest enemy even when it is behind the camera. Switching by walking a list sorted by distance, so the same flick goes left one time and right the next. Dropping the lock the instant a pillar crosses the view. Swinging the camera across half a turn in one frame. Locking the camera's height, so the player cannot look up at a ledge or a large enemy's head."
+   ]
+  ],
+  "related": [
+   [
+    "camera-system",
+    "Choosing and blending cameras"
+   ],
+   [
+    "camera-mistakes",
+    "Camera mistakes"
+   ],
+   [
+    "melee-enemy-behaviour",
+    "Designing melee enemies"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "fitts-law",
+    "Fitts's law and target size"
+   ]
+  ]
+ },
+ {
+  "slug": "split-screen",
+  "num": "697",
+  "name": "Split-screen and couch co-op",
+  "title": "Split-screen in games: cameras, joining and cost",
+  "level": "core",
+  "tagline": "Two people, one television, and a game drawn twice",
+  "text": "A friend sits down next to you and picks up the second controller. Your game has one camera, one health bar in the corner, one pause menu and one idea of who “the player” is. All four are now wrong.\n\nThe first choice is whether to split at all. A ==shared screen== draws the world once and keeps people looking at the same thing, but somebody has to stay inside the frame. Traveller’s Tales kept both Lego heroes on one screen at first: the frame rate held, and level height did not work, because players kept dropping off the bottom. From Lego Indiana Jones 2 on, the screen divides when the two walk apart and joins when they meet. A ==dynamic split== like this can turn its dividing line to match where the players stand. A fixed split is simpler and never surprises anybody.\n\nSplitting means the world is ==drawn twice==. Each view culls its own objects and issues its own draw calls, so the processor pays as well as the graphics chip. Epic’s notes on Gears of War 3 show a level costing 50 ms of rendering-thread time on Xbox 360 in split-screen, against a budget of 33. The cures were shorter draw distances, decorations left out of split-screen and fewer particles. Hazelight, which builds whole games this way, adds a second cost: your partner watches you from another angle, so tricks that only hold up from your own camera, a hidden teleport or sliding feet, are on show.\n\nThen come the parts nobody budgets. Each person needs their own ==prompts, menus and aim==, in a space half the size. Terraria’s console version moved its inventory, crafting and equipment onto separate tabs, because the PC layout would have been crushed into a quarter of a television. And people arrive late and leave early, so joining and leaving in the middle of play is a feature to design, with a rule for where the newcomer appears and what happens to their things.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it when playing in the same room is part of why someone would choose your game: co-op campaigns, party games, racing, sandboxes. Keep one shared camera when the space is flat or small and the players fight the same things. Decide before levels are built, because level width, puzzle design and the performance budget all depend on it."
+   ],
+   [
+    "Implementation example",
+    "```\non button press from an unclaimed device:\n    if joining_allowed and count < MAX:\n        player = spawn_near(leader)\n        player.device = device\n        layout(players)\n\nlayout(players):\n    rects = [full] if n == 1 else [left, right] if n == 2 else quadrants\n    for p, r in zip(players, rects):\n        p.camera.viewport = r\n        p.camera.fov = vertical_fov_that_keeps(horizontal_minimum, r.aspect)\n        p.hud.anchor_to(r)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Adding the second view at the end of production, when levels already use the whole frame budget. A global “the player” that every enemy, trigger and sound reads. One menu that pauses both people, or that either controller can steer. Shrinking the single-player interface until nobody can read it. One audio listener, so the second person hears the first one’s surroundings."
+   ]
+  ],
+  "related": [
+   [
+    "camera-system",
+    "Camera selection and blending"
+   ],
+   [
+    "input-actions",
+    "Input actions and bindings"
+   ],
+   [
+    "occlusion-culling",
+    "Occlusion culling"
+   ]
+  ]
+ }
+]

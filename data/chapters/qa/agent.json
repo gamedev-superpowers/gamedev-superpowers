@@ -133,6 +133,109 @@
    "source": "Automated Testing of Gameplay Features in 'Sea of Thieves'"
   }
  },
+ "telemetry-heatmaps": {
+  "prompt": "Add an event logger: event {name, time, session id, build, map, position (x,y,z), context dict}; batch to disk or HTTP every N seconds, never per event, and flush on quit, pause and level end, because quits are the events you need most; schema-version events. Heatmap tool: filter by map, build, event name and context; bin positions into a grid (cell size ~1-2 m, measured from the map's minimum corner), splat with a Gaussian kernel (sigma 1-2 cells), normalize by max or by total sessions, offer linear and log color scales, overlay on the level's top-down render. Show counts per region on hover. Sample high-volume events (footsteps) and cap events per session.",
+  "symptoms": [
+   "i do not know where players die or quit",
+   "playtest feedback is vague",
+   "dot plots of events are unreadable",
+   "telemetry causes frame hitches",
+   "heatmaps from different builds cannot be compared"
+  ],
+  "engines": {
+   "unity": "Unity Analytics (UGS) records custom events with parameters; for positional heatmaps log x, y, z yourself and build the heatmap in a notebook or an editor window that draws a texture over a top-down capture. Flush on a background thread.",
+   "unreal": "The Analytics provider interface (FAnalytics, IAnalyticsProvider) sends events to a backend; Insights traces are for performance, not player telemetry. Build an editor utility widget to draw heatmaps over a top-down render of the level.",
+   "godot": "No built-in telemetry; batch events to a file or HTTPRequest, then render a heatmap with an Image you fill per cell and display over a top-down screenshot."
+  },
+  "vr": "VR telemetry should include comfort signals: head speed, snap-turn use, play session length and where players take the headset off; a heatmap of where people stop playing is often a comfort map.",
+  "avoid": "Do not build telemetry before you have playtesters; watch players first. Do not log continuous position streams for every player in a live game when a few events answer the question. Do not ship collection without a privacy policy, and ask for consent or offer an opt-out where the law requires it.",
+  "verify": "Compare event counts in the tool with a known scripted session (target: exact). Measure the logger's per-frame cost and bandwidth per minute. Check that heatmaps normalized per session look the same when you double the number of sessions with the same behavior.",
+  "terms": [
+   "telemetry",
+   "game analytics",
+   "heatmap",
+   "gameplay metrics",
+   "death map",
+   "player tracking",
+   "event logging"
+  ]
+ },
+ "automated-playtest-bots": {
+  "prompt": "Build a test pyramid: unit tests for pure logic; gameplay tests that load a tiny map, set up a situation, advance a fixed number of ticks headless and assert outcomes; reachability bots that, for every level, search from start to goal using the game's real movement capabilities (jump height/distance from the character settings, not hard-coded) and report unreachable goals and stuck points. Run headless in CI on every commit for unit/gameplay tests and nightly for full-level bots; fail the build on new failures; attach seed, level and the bot's path to the report. Track flaky tests and quarantine them.",
+  "symptoms": [
+   "a change broke old levels and nobody noticed",
+   "testers keep finding the same regressions",
+   "we cannot replay every level after every change",
+   "tests fail randomly",
+   "generated levels are sometimes unwinnable"
+  ],
+  "engines": {
+   "unity": "Unity Test Framework (NUnit) for Edit Mode and Play Mode tests, run headless with -batchmode -runTests in CI; use NavMesh.CalculatePath or your own search for reachability bots; ML-Agents for learned exploration.",
+   "unreal": "Automation tests (IMPLEMENT_SIMPLE_AUTOMATION_TEST, Functional Test actors placed in test maps) run with the Session Frontend or -ExecCmds=\"Automation RunTests\"; Gauntlet orchestrates packaged-build tests on devices.",
+   "godot": "Use GUT or GdUnit4 for unit and scene tests and run Godot headless (--headless) in CI; write reachability bots with NavigationServer queries or grid search."
+  },
+  "vr": "Bots cannot judge VR comfort, but they can catch VR breakage: walk every level with a scripted head and hand rig at standing and seated heights, check every interactable is within reach, and flag places where the player's head clips geometry.",
+  "avoid": "Do not write bots for a short game with a few levels you replay yourself every day. Do not let a flaky test stay in the suite; fix or quarantine it. Do not treat a passing bot run as proof a level is fun or fair.",
+  "verify": "Track per build: tests run, new failures, flaky rate (target: under 1%), suite time. Break something on purpose (lower jump height) and check the bot run turns red and names the affected levels. Make sure every failure links to a seed or replay that reproduces it.",
+  "terms": [
+   "automated testing",
+   "playtest bots",
+   "gameplay tests",
+   "functional tests",
+   "continuous integration",
+   "test automation",
+   "Gauntlet",
+   "Unity Test Framework",
+   "smoke test"
+  ]
+ },
+ "store-review-and-compatibility": {
+  "prompt": "Find out which stores and platforms the game targets and read their current public rules before writing a checklist; do not work from memory, and name any rules behind a developer agreement that you cannot read. Turn each rule that applies into a check with steps and a pass condition, split into what a script can assert and what a person must do on hardware. Build what is missing: full controller navigation, prompts that follow the device last used, taking over with a new controller after a disconnect, pause on focus loss or suspend, UI inside the safe area, a quit option on desktop, settings and saves that persist across restarts and updates, and a message when the network drops. Run the checks on a packaged release build installed the way a player gets it, and report each as pass, fail or not tested.",
+  "symptoms": [
+   "my game was rejected in store review",
+   "what does Steam Deck Verified need",
+   "the game works on my machine but not for players",
+   "how do I check my game before submitting",
+   "controller stops working after reconnecting"
+  ],
+  "engines": {
+   "unity": "Watch InputSystem.onDeviceChange for InputDeviceChange.Disconnected and Reconnected and switch prompts to the device last used. Lay out UI inside Screen.safeArea, pause from OnApplicationPause and OnApplicationFocus, and test a player build, not Play mode.",
+   "unreal": "Wrap menus and HUD in a Safe Zone widget, handle controller loss through IPlatformInputDeviceMapper's OnInputDeviceConnectionChange and backgrounding through FCoreDelegates::ApplicationWillDeactivateDelegate, and test a build packaged with RunUAT BuildCookRun, not Play In Editor.",
+   "godot": "Listen to Input.joy_connection_changed, pause on NOTIFICATION_APPLICATION_FOCUS_OUT and, on Android and iOS, NOTIFICATION_APPLICATION_PAUSED, place UI with DisplayServer.get_display_safe_area(), and test an exported release build."
+  },
+  "vr": "Each VR store has its own technical rules; read the current ones for the store you target. Check the headset taken off and put back on, a lost controller, recentering and a seated player.",
+  "avoid": "Do not state a rule you did not read, and do not promise that passing your checks means approval. Do not submit, publish or edit a store page yourself; the person does that. Do not add platform features the target store does not ask for.",
+  "verify": "Install the packaged build on a clean machine or a new user account through the channel players use. With only a controller, reach every menu and finish the first level. Unplug it mid-play and plug it back: input works again without a restart. Change every setting, restart and confirm each held. At the smallest target resolution capture every screen and measure the smallest letter; on Steam Deck it must be at least 9 px tall at 1280x800.",
+  "terms": [
+   "certification",
+   "compatibility review",
+   "lotcheck",
+   "Xbox Requirements",
+   "Steam Deck Verified",
+   "pre-launch report",
+   "safe area",
+   "clean install"
+  ],
+  "levers": [
+   "Target stores: each has its own list, so the targets decide the work",
+   "Controller support: menu navigation, prompts and reconnecting are cheap early and slow to retrofit",
+   "Text and layout: font sizes and anchors decide handhelds and TVs",
+   "Defaults: the first launch must run well with nothing changed",
+   "Interruptions: suspend, focus, disconnect and network loss",
+   "Packaging: redistributables and release settings decide whether it starts at all",
+   "Store page: every feature and language listed must exist in the build"
+  ],
+  "bar": {
+   "shipped": "The installed build survives the platform's own failure list: entering and leaving every menu quickly, random input on every screen, suspending in every menu and mode, and an install from the store rather than a side-loaded copy.",
+   "tells": [
+    "Only ever launched from the editor or the build folder",
+    "Keyboard prompts shown while a pad is in use",
+    "Input is dead after a controller reconnects",
+    "The game keeps running while another app has focus"
+   ],
+   "source": "Top failing test cases"
+  }
+ },
  "automated-gameplay-tests": {
   "prompt": "Add automated tests that drive the real game, using the test framework the project already has. Start from outcomes a player would notice and size each test to the outcome: a rule in plain code gets a unit test; a rule that needs actors, physics or components gets a small test that builds only those and advances frames itself; a whole feature gets one test of its main path in a small level. Use a fixed timestep and seed, feed input as actions on numbered frames, and wait by checking a condition every frame with a timeout, never by sleeping. Each test builds its own state and removes it. Run each new test without your change and watch it fail. Give one command that runs every test headless, exits non-zero on failure and prints how long it took. The game-verify skill has the headless commands and probes for each engine.",
   "symptoms": [
@@ -183,51 +286,45 @@
    "source": "Automated Testing of Gameplay Features in 'Sea of Thieves'"
   }
  },
- "store-review-and-compatibility": {
-  "prompt": "Find out which stores and platforms the game targets and read their current public rules before writing a checklist; do not work from memory, and name any rules behind a developer agreement that you cannot read. Turn each rule that applies into a check with steps and a pass condition, split into what a script can assert and what a person must do on hardware. Build what is missing: full controller navigation, prompts that follow the device last used, taking over with a new controller after a disconnect, pause on focus loss or suspend, UI inside the safe area, a quit option on desktop, settings and saves that persist across restarts and updates, and a message when the network drops. Run the checks on a packaged release build installed the way a player gets it, and report each as pass, fail or not tested.",
+ "crash-reporting": {
+  "prompt": "Use the engine's crash reporter or an existing SDK (Crashpad, Breakpad or a service built on them) before writing anything. Run capture out of process where the platform allows. In the build pipeline, archive symbol files from unstripped binaries for every distributed build, keyed by the identifier the dump will carry, and fail the build if the upload fails. Attach small annotations while the game runs: build, platform, GPU and driver, level, mode, memory in use, last few actions; never names, chat or tokens. Ask consent before upload, keep the dump until answered and state what it may contain. Limit repeat uploads per client. On the server symbolicate, group by the top frames in your own code, and rank groups by distinct installs and build. Add a developer command that crashes on purpose in each way you care about: null read, stack overflow, assert, out of memory, hang.",
   "symptoms": [
-   "my game was rejected in store review",
-   "what does Steam Deck Verified need",
-   "the game works on my machine but not for players",
-   "how do I check my game before submitting",
-   "controller stops working after reconnecting"
+   "players say the game just closes and nothing reproduces",
+   "crash reports are only hexadecimal addresses",
+   "the dump from last month's build cannot be read",
+   "crashes in the field but never in the editor",
+   "one crash floods the reports and hides the others",
+   "no report arrives after some crashes"
   ],
   "engines": {
-   "unity": "Watch InputSystem.onDeviceChange for InputDeviceChange.Disconnected and Reconnected and switch prompts to the device last used. Lay out UI inside Screen.safeArea, pause from OnApplicationPause and OnApplicationFocus, and test a player build, not Play mode.",
-   "unreal": "Wrap menus and HUD in a Safe Zone widget, handle controller loss through IPlatformInputDeviceMapper's OnInputDeviceConnectionChange and backgrounding through FCoreDelegates::ApplicationWillDeactivateDelegate, and test a build packaged with RunUAT BuildCookRun, not Play In Editor.",
-   "godot": "Listen to Input.joy_connection_changed, pause on NOTIFICATION_APPLICATION_FOCUS_OUT and, on Android and iOS, NOTIFICATION_APPLICATION_PAUSED, place UI with DisplayServer.get_display_safe_area(), and test an exported release build."
+   "unity": "Player logs are written by default (Application.consoleLogPath gives the location). For native crashes add an SDK such as Sentry for Unity, and generate and upload symbols for every build; on Android Unity can package symbol files for libunity and libil2cpp.",
+   "unreal": "Enable Include Crash Reporter under Project Settings > Packaging, point the Crash Report Client at your endpoint, add game context with FPlatformCrashContext::SetGameData, and keep each build's symbols. Ensures report without crashing.",
+   "godot": "Sentry's Godot SDK captures native crashes with minidumps on Windows and Linux and script errors with GDScript stack traces. Keep the symbols of the export templates you ship."
   },
-  "vr": "Each VR store has its own technical rules; read the current ones for the store you target. Check the headset taken off and put back on, a lost controller, recentering and a seated player.",
-  "avoid": "Do not state a rule you did not read, and do not promise that passing your checks means approval. Do not submit, publish or edit a store page yourself; the person does that. Do not add platform features the target store does not ask for.",
-  "verify": "Install the packaged build on a clean machine or a new user account through the channel players use. With only a controller, reach every menu and finish the first level. Unplug it mid-play and plug it back: input works again without a restart. Change every setting, restart and confirm each held. At the smallest target resolution capture every screen and measure the smallest letter; on Steam Deck it must be at least 9 px tall at 1280x800.",
+  "vr": "Log the headset, runtime and its version as annotations. A crash in VR drops the player into the headset's home space, so ask about upload on the next launch in the headset.",
+  "avoid": "Do not build your own unwinder or dump format. Do not collect full memory dumps from players by default. Do not add a custom handler over the engine's without checking which of the two will run.",
+  "verify": "On a clean machine with a release build, trigger each deliberate crash and confirm a report arrives with function names and line numbers. Confirm that declining consent sends nothing. Delete the local build and symbolicate from the archive alone. Crash in a loop ten times and check the client throttles and the server counts one install.",
   "terms": [
-   "certification",
-   "compatibility review",
-   "lotcheck",
-   "Xbox Requirements",
-   "Steam Deck Verified",
-   "pre-launch report",
-   "safe area",
-   "clean install"
+   "crash reporting",
+   "minidump",
+   "symbolication",
+   "symbol server",
+   "PDB",
+   "dSYM",
+   "Crashpad",
+   "Breakpad",
+   "stack trace",
+   "crash signature",
+   "out of process handler"
   ],
   "levers": [
-   "Target stores: each has its own list, so the targets decide the work",
-   "Controller support: menu navigation, prompts and reconnecting are cheap early and slow to retrofit",
-   "Text and layout: font sizes and anchors decide handhelds and TVs",
-   "Defaults: the first launch must run well with nothing changed",
-   "Interruptions: suspend, focus, disconnect and network loss",
-   "Packaging: redistributables and release settings decide whether it starts at all",
-   "Store page: every feature and language listed must exist in the build"
-  ],
-  "bar": {
-   "shipped": "The installed build survives the platform's own failure list: entering and leaving every menu quickly, random input on every screen, suspending in every menu and mode, and an install from the store rather than a side-loaded copy.",
-   "tells": [
-    "Only ever launched from the editor or the build folder",
-    "Keyboard prompts shown while a pad is in use",
-    "Input is dead after a controller reconnects",
-    "The game keeps running while another app has focus"
-   ],
-   "source": "Top failing test cases"
-  }
+   "Where the handler runs: whether a broken process can still report",
+   "What the dump includes: diagnosis against size and privacy",
+   "Symbol archiving: whether any report can be read",
+   "Annotations: how fast a crash can be reproduced",
+   "Grouping rule: one bug as one group",
+   "Consent and throttling: how many reports you get",
+   "Ranking by affected players: what gets fixed first"
+  ]
  }
 }

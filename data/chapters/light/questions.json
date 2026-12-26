@@ -1,21 +1,21 @@
 {
- "global-illumination": {
-  "question": "A sealed closet glows pink whenever the hall lamp moves. Direct shadows look correct. Which experiment targets the leak?",
+ "shadow-maps": {
+  "question": "A crate now casts a shadow a finger’s width from its base. The gap appeared when you fixed stripes on a ramp. What should you try?",
   "answers": [
-   "Reject indirect samples separated from the closet by a wall",
-   "Increase the resolution of the lamp’s direct shadow map",
-   "Raise the exposure until the closet and hall both look bright"
+   "Reduce constant bias and tune the slope offset on the ramp",
+   "Increase constant bias and widen the blur on flat ground",
+   "Lower the map resolution and keep the same world offset"
   ],
-  "why": "A lighting sample can belong to the next room even if its position is close. Inspect probe contributions with direct lighting disabled.",
+  "why": "Too much bias lets light reach points just behind the blocker. Check contact and self-shadowing at the same time.",
   "practice": [
    {
-    "question": "A bunker without windows stands beside a sunny courtyard. The wall between them is 20 cm thick, and light probes sit on a grid with 2 m between them. Why does blue light from the sky show up on the bunker floor?",
+    "question": "The sun's shadow map moves along with the camera. When the camera glides slowly over a still floor, the edges of the shadows crawl and flicker. What do you change?",
     "answers": [
-     "The floor blends the nearest probes, and some of those stand outside",
-     "The shadow map is too coarse, so sunlight slips past the thin wall",
-     "The camera brightens dark rooms, and that turns the floor blue"
+     "Move the map only in steps of one whole square of it",
+     "Blur the edges over 9x9 squares of the map, not 3x3",
+     "Keep the map still until it is half a square off"
     ],
-    "why": "Each spot on the floor blends the 8 probes around it. With 2 m between them, some stand in the bright courtyard behind the wall. Sunlight through a gap would be a sharp bright patch, and exposure adds no color. Place the probes closer together, or ignore those that the wall hides."
+    "why": "When the map moves by part of a square, every square covers slightly different ground than before, and the edges change. In whole steps each square lands on ground that another square had before. This is called texel snapping. A wider blur only hides some of the crawl, and a jump of half a square shifts everything again."
    }
   ]
  },
@@ -56,26 +56,6 @@
      "A normal picture, because every lamp uses real units"
     ],
     "why": "The courtyard gets a thousand times as much light, and ten doublings make about a thousand. A fixed exposure keeps that difference, and real units do not hide it. Tone mapping handles very bright values and does not adapt to a room. Lower the EV100 for the hallway, or let the exposure adapt."
-   }
-  ]
- },
- "lightmaps": {
-  "question": "A distant wall glows only when the camera chooses smaller baked-light textures. Which change addresses the cause?",
-  "answers": [
-   "Pad and dilate chart borders for the sampled mip range",
-   "Increase indirect bounce count without repacking charts",
-   "Increase the direct shadow bias on the moving player"
-  ],
-  "why": "A coarse filter footprint can cross a chart boundary. More samples in the bake cannot undo that later mix.",
-  "practice": [
-   {
-    "question": "A brick wall has a detailed normal map, but it looks flat in the shade. Its lightmap stores one color for each spot. What has to change so that the bricks show up in bounced light?",
-    "answers": [
-     "Store the direction the light comes from as well",
-     "Raise the lightmap from 10 to 20 texels per meter",
-     "Paint the dark cracks into the color of the wall"
-    ],
-    "why": "A normal map works by tilting the surface toward or away from the light. One color per spot forgets where the light came from, so a tilt changes nothing. A directional lightmap remembers it. More texels only sharpen the shadows, and painted cracks stay dark in direct light too."
    }
   ]
  },
@@ -159,6 +139,26 @@
    }
   ]
  },
+ "clustered-shading": {
+  "question": "You switch a clustered shader to a camera that looks down negative Z. Its 24 slices run from 0.1 to 1,000 m. Now every pixel lands in slice 0. What went wrong?",
+  "answers": [
+   "The depth is negative, so max(viewZ, near) always returns near",
+   "Logarithmic slices do not work with a wide field of view",
+   "The cluster boxes were not rebuilt when the lights moved"
+  ],
+  "why": "Points in front of this camera have a negative Z. The max replaces each of them with the near distance, and its logarithm gives slice 0. Use -viewZ as the depth. The boxes depend on the projection and not on the lights, and logarithmic slices fit any field of view.",
+  "practice": [
+   {
+    "question": "A camera sees from 0.1 m to 1,000 m, cut into 24 slices of equal depth. Why do the slices not help in a hallway that runs from 1 m to 30 m?",
+    "answers": [
+     "The first slice is 41.7 m deep, so the whole hallway is in it",
+     "The slices near the camera are too thin, so each lamp is in many",
+     "The lists of 24 slices are too long, so lamps have to be dropped"
+    ],
+    "why": "999.9 m divided by 24 is about 41.7 m per slice. Everything in the hallway shares one list, and most slices cover empty distance. Logarithmic slices are thin near the camera, so the hallway gets about nine of them."
+   }
+  ]
+ },
  "shadow-resolution": {
   "question": "Outdoors, the edges of shadows look fine while the camera stands still. When it moves a little, they crawl. Each shadow map always covers the same size of ground. What should you do?",
   "answers": [
@@ -194,26 +194,6 @@
      "Each cascade border lacks overlap, so that long shadows are cut off there"
     ],
     "why": "A cascade has to draw everything between the sun and its slice, including objects the camera cannot see. Snapping cures crawling edges and overlap cures seams, but neither brings back a caster that was culled."
-   }
-  ]
- },
- "ray-tracing": {
-  "question": "A mirror shows yesterday’s pose on a waving arm. Static objects and the character root move correctly. Which update is missing?",
-  "answers": [
-   "Refresh the skinned mesh acceleration data after deformation",
-   "Increase the reflection ray length after each camera move",
-   "Update only the instance transform for the character root"
-  ],
-  "why": "A rigid transform moves the entire mesh. Its internal triangles and bounds must follow the deformed vertices as well.",
-  "practice": [
-   {
-    "question": "A scene has one huge floor and thousands of tiny props. You can split the triangles into two boxes with equal counts, or use the surface area heuristic (SAH). Why do rays run faster with SAH?",
-    "answers": [
-     "Rays hit large boxes more often, so SAH avoids large boxes full of triangles",
-     "SAH puts equally many triangles in each box, so all rays take equally long",
-     "Equal counts cannot separate triangles that lie in the same plane"
-    ],
-    "why": "A ray that enters a box has to test what is inside. SAH estimates the cost of a box as its surface area times its number of triangles, and picks the cheapest split. With equal counts, half of the props can share a box with the floor, and almost every ray enters that box. Both methods can split a flat floor."
    }
   ]
  },
@@ -255,273 +235,32 @@
    }
   ]
  },
- "light-probes": {
-  "question": "A statue is lit by a light probe. When only the camera turns, the blue of the sky wanders over the statue, as if the sky were turning too. What is the mistake?",
+ "virtual-shadow-maps": {
+  "question": "A forest level runs well with virtual shadow maps in a still test. When the wind starts, shadow depth time climbs sharply. What do you try first?",
   "answers": [
-   "The normals are in camera space and the probe is in world space",
-   "The probe stores too few bands to show a mirror image of the sky",
-   "There are too few probes in the area around the statue"
+   "Stop wind deformation beyond the distance where it shows, so far pages stay cached",
+   "Enlarge the physical page pool, so that more of the forest's shadow pages stay resident",
+   "Lower the ray and sample counts, so each shadow lookup costs less in the projection pass"
   ],
-  "why": "The light on a matte surface depends on where it faces in the world. If the shader reads world data with directions measured from the camera, the light turns with the view. More bands or more probes add detail and keep that mistake.",
+  "why": "Deforming casters invalidate the pages under their bounds every frame, and redrawing them is depth pass work. A bigger pool cannot keep a dirty page valid, and ray counts change the projection pass.",
   "practice": [
    {
-    "question": "A small, very bright lamp is baked into your spherical harmonics probes. Matte characters show an odd dark patch on the side facing away from it. What do you do?",
+    "question": "A small indoor game with simple meshes, no Nanite and three lights wants sharper shadows. What would you advise?",
     "answers": [
-     "Window the coefficients, which trades some sharpness for less ringing",
-     "Add probes near the lamp, so that the blend between them is smoother",
-     "Bake with more rays per probe, so that the lamp is sampled with less noise"
+     "Keep ordinary shadow maps and spend the effort on their resolution and fit",
+     "Switch to virtual shadow maps, since a 16k virtual map is sharper than any cascade",
+     "Switch to virtual shadow maps and turn caching off so the results are stable"
     ],
-    "why": "Three bands cannot hold a small bright source, and the cut-off series swings below zero on the far side. More probes or more rays measure the lamp better and still store it in the same short series."
+    "why": "Epic says a project without Nanite is likely not a good fit. Three lights in a small room do not need page bookkeeping to reach a sharp result."
    },
    {
-    "question": "A windowless storeroom shares a wall with your courtyard. Characters standing inside, near that wall, pick up blue sky light. What fixes it?",
+    "question": "In a heavy view, shadows turn into corrupt blocks. The stats show allocated pages at the pool limit. What is the sensible response?",
     "answers": [
-     "Keep separate indoor and outdoor probe sets, and read only the room's own",
-     "Store a fourth band of coefficients, so that light has a sharper direction",
-     "Blend more of the surrounding probes, so that the sky is averaged away"
+     "Reduce pages requested or enlarge the pool: resolution bias, light extents or casters",
+     "Raise the shadow normal bias, because blocks at this size are self shadowing acne",
+     "Turn on more rays per pixel, because the filter is reading too few texels per page"
     ],
-    "why": "The grid knows nothing about walls, so a probe outside can be read from inside. Sharper directions keep the wrong light, and a wider blend can reach even more outdoor probes."
-   },
-   {
-    "question": "Your robot's chrome faceplate should mirror the hangar windows, but with nine coefficients per color it shows only soft blobs. What do you use for the faceplate?",
-    "answers": [
-     "A filtered environment map, keeping the probes for the matte parts",
-     "A denser probe grid around the robot, sampled once for every pixel",
-     "A higher history weight on the probes, to settle the reflected image"
-    ],
-    "why": "Low-order spherical harmonics hold smooth light, which is enough for matte surfaces and not for mirrors. More probes or a longer history still describe each direction as a blur."
-   }
-  ]
- },
- "dynamic-gi": {
-  "question": "An opaque partition leaks light even after thousands of stationary frames. Neighbor probes on opposite sides have equal blend weights. What helps?",
-  "answers": [
-   "Include directional distance statistics in the probe weights",
-   "Increase temporal history so the same weights converge longer",
-   "Reduce the brightness of all direct lamps on both sides"
-  ],
-  "why": "An incorrect spatial blend converges to an incorrect value. Distance moments help reject probes behind an intervening wall.",
-  "practice": [
-   {
-    "question": "In your horror game the generator dies and every lamp goes out at once. The corridor keeps glowing with bounce light for seconds. The probes are tuned for a very steady, noise-free picture. What do you change?",
-    "answers": [
-     "Drop the probes' history when the lights change that sharply",
-     "Trace more rays per probe, while keeping the same history weight",
-     "Tighten the visibility test, so that fewer probes reach each wall"
-    ],
-    "why": "The glow is old light kept by a high history weight, which is there to hide noise. More rays give a cleaner new value that is still mixed in slowly, and the visibility test deals with walls, not time."
-   },
-   {
-    "question": "Using Lumen with software tracing, one wall of your dojo, a wooden partition as thin as a finger, lets daylight into the closed room behind it. The thicker walls hold. What do you try first?",
-    "answers": [
-     "Give the partition more thickness, so that the traced scene can block it",
-     "Lower the history weight, so that the leaked light clears out sooner",
-     "Raise the rays per pixel, so that the dark room is sampled more often"
-    ],
-    "why": "Distance fields are a coarse copy of the meshes, and a wall thinner than they can represent leaks. The leak is there in every new frame, so less history or more rays reproduce it."
-   },
-   {
-    "question": "In your Lumen scene, a red wall beside the player tints the floor while the wall is on screen. Turn the camera so it is out of view and the red fades. What do you inspect?",
-    "answers": [
-     "Whether the surface cache covers that wall",
-     "Whether the history weight is set too low",
-     "Whether each pixel traces too few rays"
-    ],
-    "why": "Screen traces only see what is drawn, and off screen the hit has to find its lighting in the surface cache. Too little history or too few rays would show as noise, not as a color that leaves with the view."
-   }
-  ]
- },
- "bvh-construction": {
-  "question": "A binned tree sometimes misses long triangles crossing a split even though centroid assignment is correct. What should the boxes enclose?",
-  "answers": [
-   "The full bounds of every primitive assigned to the child",
-   "The range of centroid positions assigned to that child",
-   "Only the portion of each triangle inside its centroid bin"
-  ],
-  "why": "A centroid routes the whole primitive to one child. A ray can hit its tip well outside the centroid range.",
-  "practice": [
-   {
-    "question": "Your crowd's BVH is refit every frame. As the runners spread from a tight start pack across the track, ray cost climbs, while refit time stays flat. What do you do?",
-    "answers": [
-     "Rebuild the tree now and then, so that the grouping matches the pack again",
-     "Refit twice per frame, so that the boxes follow the runners more closely",
-     "Allow more runners per leaf, so that there are fewer nodes left to refit"
-    ],
-    "why": "Refitting keeps who is grouped with whom, so boxes holding runners who drifted apart grow and overlap. A second refit gives the same boxes, and bigger leaves do not fix the grouping."
-   },
-   {
-    "question": "An explosion spawns a mesh of shards that is visible for a few frames and catches only a few shadow rays. Its BVH build shows up as a spike. Which way do you lean?",
-    "answers": [
-     "A fast build, accepting that each ray does some more tests",
-     "A binned build with more bins, so that each split is better",
-     "A full search of every split plane, run once when it spawns"
-    ],
-    "why": "A better tree pays back its build time only when enough rays use it. These shards vanish first, so both finer searches spend time that is never recovered."
-   },
-   {
-    "question": "Your builder crashes with runaway recursion on a mesh where an artist stacked hundreds of decal quads around the very same center. What should the builder do at such a node?",
-    "answers": [
-     "Make a leaf, or split the list by index if leaves have a size limit",
-     "Test more bins on each axis, until the centers fall on two sides",
-     "Bound only the centers, so that the child boxes shrink and separate"
-    ],
-    "why": "Identical centroids land in the same bin however many bins there are, so one side is always empty. Boxes around centers alone would no longer enclose the quads."
-   }
-  ]
- },
- "path-tracing": {
-  "question": "You add a ray aimed at the ceiling lamp at every bounce, and the room gets twice as bright. Rays that hit the lamp by chance still add its full light. How do you fix it?",
-  "answers": [
-   "Weight both kinds of hit by how likely each was to find the lamp",
-   "Average twice as many frames with the same two kinds of hit",
-   "Limit every bright path to the average brightness of the wall"
-  ],
-  "why": "Both methods find the same light, so it is counted twice. Multiple importance sampling gives each a share, and the shares add up to one. More frames only settle on the same wrong value, and a limit cuts off light that should be there.",
-  "practice": [
-   {
-    "question": "A path-traced picture with 16 samples per pixel is twice as noisy as you want. The noise falls with the square root of the number of samples. How many samples per pixel do you need?",
-    "answers": [
-     "64, because half the noise takes 4 times the samples",
-     "32, because twice the samples give half the noise",
-     "256, because the number of samples has to be squared"
-    ],
-    "why": "The square root of 4 is 2, so 16 × 4 = 64 samples halve the noise. Going to 32 removes only about 30% of it, and 256 would cut it to a quarter. This is why real-time path tracers depend on better sampling and a denoiser."
-   }
-  ]
- },
- "restir": {
-  "question": "Nothing moves in the scene, yet the picture gets brighter when you draw twice as many candidate lamps per pixel. How should the final weight of the winner be calculated?",
-  "answers": [
-   "Sum of all weights / (number of candidates × brightness of the winner)",
-   "Sum of all weights / brightness of the winner, for any number of draws",
-   "Brightness of the winner / number of lamps that can be seen from there"
-  ],
-  "why": "Every candidate adds to the sum, so twice as many make it about twice as large. Dividing by their number turns it back into an average. Without that, the picture brightens with each extra candidate. How many lamps are visible is unknown, because only one shadow ray is sent.",
-  "practice": [
-   {
-    "question": "With reuse over time on, a sliding door closes between a lamp and the floor, yet the floor behind it stays lit for a while. What do you check?",
-    "answers": [
-     "That the reused winner gets a new visibility test this frame",
-     "That the reused winner is counted with all the draws behind it",
-     "That each pixel draws enough fresh candidate lamps per frame"
-    ],
-    "why": "A lamp that was visible last frame can be hidden now, and reusing the old answer keeps its light. The draw count affects brightness, and more candidates do not test whether the door is in the way."
-   },
-   {
-    "question": "Your ReSTIR alley looks clean until a character runs past. A grainy trail appears where the wall behind them comes into view. Where do you spend extra samples?",
-    "answers": [
-     "On neighbor reuse in the pixels that just lost their history",
-     "On neighbor reuse in every pixel, by the same fixed amount",
-     "On fresh candidates in the pixels that kept their history"
-    ],
-    "why": "Newly uncovered pixels have nothing from last frame to build on, so their neighbors have to make up for it. The pixels that kept their history were already clean, so work spent on them buys little."
-   },
-   {
-    "question": "Your dungeon never has more than three torches affecting a pixel after culling, and shadow rays for all three fit the budget. A teammate wants to add ReSTIR. What do you do?",
-    "answers": [
-     "Trace all three and add them up, with no reservoirs at all",
-     "Use reservoirs over time, sending one ray to the winning torch",
-     "Use reservoirs over neighbors, to smooth the choice of torch"
-    ],
-    "why": "An exact sum of a short list has no sampling noise and nothing to validate. Picking one torch brings noise, plus reuse that has to be checked and denoised, to save rays you can already afford."
-   }
-  ]
- },
- "denoising": {
-  "question": "A wall becomes visible behind a moving character. Motion vectors on the wall are correct but a silhouette lingers. What should change?",
-  "answers": [
-   "Reject history whose previous depth belonged to the moving actor",
-   "Extend history length wherever the background wall has zero motion",
-   "Blur motion vectors across the actor silhouette before reprojection"
-  ],
-  "why": "A stationary wall can have valid motion and no visible history. Compare against the expected previous depth before trusting the sample.",
-  "practice": [
-   {
-    "question": "You switch off the light in a room, and the walls take about a second to go dark. The denoiser gives each new frame a weight of 5% (alpha = 0.05). What causes the delay?",
-    "answers": [
-     "Each frame is 95% old light, and nothing throws the old light away",
-     "The blur between neighboring pixels is too narrow to spread the dark",
-     "The walls do not move, so the denoiser traces no new rays for them"
-    ],
-    "why": "With 5% of new light per frame, it takes about 58 frames until only 5% of the old brightness is left. That is one second at 60 fps. Limit the old value or reset it when the light changes. The width of the blur and the motion of the walls do not matter here."
-   }
-  ]
- },
- "clustered-shading": {
-  "question": "You switch a clustered shader to a camera that looks down negative Z. Its 24 slices run from 0.1 to 1,000 m. Now every pixel lands in slice 0. What went wrong?",
-  "answers": [
-   "The depth is negative, so max(viewZ, near) always returns near",
-   "Logarithmic slices do not work with a wide field of view",
-   "The cluster boxes were not rebuilt when the lights moved"
-  ],
-  "why": "Points in front of this camera have a negative Z. The max replaces each of them with the near distance, and its logarithm gives slice 0. Use -viewZ as the depth. The boxes depend on the projection and not on the lights, and logarithmic slices fit any field of view.",
-  "practice": [
-   {
-    "question": "A camera sees from 0.1 m to 1,000 m, cut into 24 slices of equal depth. Why do the slices not help in a hallway that runs from 1 m to 30 m?",
-    "answers": [
-     "The first slice is 41.7 m deep, so the whole hallway is in it",
-     "The slices near the camera are too thin, so each lamp is in many",
-     "The lists of 24 slices are too long, so lamps have to be dropped"
-    ],
-    "why": "999.9 m divided by 24 is about 41.7 m per slice. Everything in the hallway shares one list, and most slices cover empty distance. Logarithmic slices are thin near the camera, so the hallway gets about nine of them."
-   }
-  ]
- },
- "radiance-cascades": {
-  "question": "Light reaches a room from a small lamp far away. Which probes catch that light with the fewest rays?",
-  "answers": [
-   "Probes far apart, each looking in many directions",
-   "Probes close together, each looking in many directions",
-   "Probes far apart, each looking in only a few directions"
-  ],
-  "why": "A small lamp far away covers a narrow angle, so a few directions can miss it. Its light changes little from one spot to the next, so the probes can stand far apart. Packing them close together only adds rays. For light from nearby it is the other way round.",
-  "practice": [
-   {
-    "question": "Cascade 0 casts 4 rays from each of 3,584 probes. Cascade 2 has probes 4 pixels apart and 64 directions each. How many rays does cascade 2 cast?",
-    "answers": [
-     "14,336, the same as cascade 0",
-     "57,344, four times as many",
-     "3,584, a quarter as many"
-    ],
-    "why": "Probes four times further apart in each direction leave a sixteenth as many, 224. Each casts 64 rays, which is 14,336. Probes divide by four per cascade and directions multiply by four, so the product stays put."
-   },
-   {
-    "question": "A ray in cascade 1 reaches the end of its band without hitting anything. What does it return?",
-    "answers": [
-     "Whatever cascade 2 sees in that direction, read from nearby probes",
-     "Zero, because nothing was hit in its band",
-     "The color of the nearest lamp, since it must see something"
-    ],
-    "why": "A miss means the band lets everything through, so the light over the longer stretch is the rest of the stretch, which the next cascade stores. Zero would drop everything beyond the band."
-   }
-  ]
- },
- "svgf-denoising": {
-  "question": "Your SVGF output keeps soft shadows well on a still camera, but a light that switches off fades out over several frames. What is the most direct lever?",
-  "answers": [
-   "Raise the blend weight of the new frame where the lighting changed, as A-SVGF does with gradients",
-   "Lower the luminance sigma so the wavelet passes stop mixing lit and unlit neighboring pixels",
-   "Feed the output of the last wavelet pass back as history so that the filtered result settles sooner"
-  ],
-  "why": "The lag is in the temporal average, which keeps giving old frames weight. Sigma only controls spatial mixing inside one frame. Feeding back a more filtered image keeps the old light and adds blur.",
-  "practice": [
-   {
-    "question": "A thin fence reveals wall behind it as the camera strafes. The revealed strip boils for a few frames while the rest is calm. Which part of the filter owns that strip?",
-    "answers": [
-     "The spatial variance estimate and the filter strength used when history is only a few frames long",
-     "The albedo division, since textures behind the fence were not available in the previous frame",
-     "The number of wavelet passes, since the widest taps step over a strip that is only a few pixels wide"
-    ],
-    "why": "Revealed pixels have no usable history, so their variance comes from neighbors and they depend on spatial filtering. Albedo comes from this frame's G-buffer. Fewer passes would leave more noise there."
-   },
-   {
-    "question": "A colleague wants a single SVGF instance for the sum of sun shadow, emissive bounce and glossy reflections to save time. What would you expect?",
-    "answers": [
-     "Worse results, because one variance and one history cannot suit signals with different noise and detail",
-     "Identical results, because the filter is linear, so filtering the sum equals summing the filtered parts",
-     "Better results, because the summed signal has more samples per pixel and therefore a lower variance"
-    ],
-    "why": "The weights depend on the signal's own variance, so the filter is not linear. A sharp reflection and a soft bounce need different widths, and summing noisy signals adds their variances."
+    "why": "Unreal warns that requesting more pages than the pool holds can corrupt shadows. Bias and ray counts do not create the missing pages."
    }
   ]
  },
@@ -551,35 +290,6 @@
      "The Fresnel table, because without it surfaces under the box stay too bright"
     ],
     "why": "LTC integrates the light as if nothing were in the way. Visibility is a separate problem that needs shadow maps, ray tracing or a baked term."
-   }
-  ]
- },
- "virtual-shadow-maps": {
-  "question": "A forest level runs well with virtual shadow maps in a still test. When the wind starts, shadow depth time climbs sharply. What do you try first?",
-  "answers": [
-   "Stop wind deformation beyond the distance where it shows, so far pages stay cached",
-   "Enlarge the physical page pool, so that more of the forest's shadow pages stay resident",
-   "Lower the ray and sample counts, so each shadow lookup costs less in the projection pass"
-  ],
-  "why": "Deforming casters invalidate the pages under their bounds every frame, and redrawing them is depth pass work. A bigger pool cannot keep a dirty page valid, and ray counts change the projection pass.",
-  "practice": [
-   {
-    "question": "A small indoor game with simple meshes, no Nanite and three lights wants sharper shadows. What would you advise?",
-    "answers": [
-     "Keep ordinary shadow maps and spend the effort on their resolution and fit",
-     "Switch to virtual shadow maps, since a 16k virtual map is sharper than any cascade",
-     "Switch to virtual shadow maps and turn caching off so the results are stable"
-    ],
-    "why": "Epic says a project without Nanite is likely not a good fit. Three lights in a small room do not need page bookkeeping to reach a sharp result."
-   },
-   {
-    "question": "In a heavy view, shadows turn into corrupt blocks. The stats show allocated pages at the pool limit. What is the sensible response?",
-    "answers": [
-     "Reduce pages requested or enlarge the pool: resolution bias, light extents or casters",
-     "Raise the shadow normal bias, because blocks at this size are self shadowing acne",
-     "Turn on more rays per pixel, because the filter is reading too few texels per page"
-    ],
-    "why": "Unreal warns that requesting more pages than the pool holds can corrupt shadows. Bias and ray counts do not create the missing pages."
    }
   ]
  }

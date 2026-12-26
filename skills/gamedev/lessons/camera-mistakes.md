@@ -51,7 +51,7 @@ From [50 Game Camera Mistakes](https://www.youtube.com/watch?v=C7307qRmlMI).
 
 ## Targets and checks
 
-Record a path through the worst places (corners, pillars, ledges, slopes, narrow rooms) and replay it after each change: count frames with the character hidden, distance jumps and camera intersections. Watch testers and count manual corrections. Ask about nausea directly and include people who are prone to it. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Record a path through the worst places (corners, pillars, ledges, slopes, narrow rooms) and replay it after each change: count frames with the character hidden, distance jumps and camera intersections. Watch testers and count manual corrections. Ask about nausea directly and include people who are prone to it. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

@@ -1,0 +1,415 @@
+{
+ "global-illumination": {
+  "prompt": "Bake static indirect lighting and interpolate visibility-aware probes for moving receivers. Add dynamic updates only for changing scenes. Compare direct-only, indirect-only and combined views. Measure wall leakage, update time and frames to settle after a light switch. Reset invalid history.",
+  "symptoms": [
+   "lighting looks flat and shadows are filled with one ambient color",
+   "characters look pasted on top of a nicely baked level",
+   "light leaks through walls into a dark room",
+   "turning a light off leaves a glow that fades over a second",
+   "lightmap bakes take hours and every change needs a rebake"
+  ],
+  "engines": {
+   "unity": "Bake with the Progressive Lightmapper; use Light Probe Groups or Adaptive Probe Volumes (URP/HDRP) for dynamic objects. HDRP adds ray-traced GI and screen-space GI on supported hardware.",
+   "unreal": "Lumen is the default dynamic GI (software RT via mesh distance fields, or hardware RT); Lightmass bakes static lighting when Lumen is off, e.g. for mobile and VR.",
+   "godot": "LightmapGI for static scenes (no GI from dynamic lights), VoxelGI for medium-sized dynamic scenes, SDFGI for large open worlds; VoxelGI and SDFGI are Forward+ only."
+  },
+  "vr": "Start with baked lightmaps and probes on standalone headsets. Share world-space probe updates across eyes. Measure view-dependent passes in stereo before enabling dynamic GI.",
+  "avoid": "Don't turn on dynamic GI (Lumen, SDFGI, VoxelGI) when nothing about the lighting changes at runtime, or on mobile, standalone VR and low-end PCs; bake lightmaps and probes instead. Don't bake for levels built at runtime or generated procedurally. Check which surfaces and bounces each system covers. A screen-space pass can supplement a bake, but adding the same bounce twice brightens the scene.",
+  "verify": "Lock exposure. Compare direct-only, indirect-only and combined captures. Move a bright light outside a sealed, unlit room and check that its interior stays dark. In a dynamic setup, switch the light off and plot the lit wall’s indirect brightness until it settles. Compare with a fresh render of the off state. Time the update and shading passes on target hardware. For baked surfaces inspect texel density and seams at gameplay distance.",
+  "terms": [
+   "GI",
+   "indirect lighting",
+   "bounce lighting",
+   "light probes",
+   "Adaptive Probe Volumes",
+   "Lumen",
+   "SDFGI",
+   "VoxelGI",
+   "DDGI",
+   "voxel cone tracing",
+   "color bleeding",
+   "irradiance volumes"
+  ],
+  "levers": [
+   "baked, probe or traced method: what can change at run time",
+   "probe or texel density: leaks and missing contact detail",
+   "rays per frame and history: noise against lag",
+   "emissive and sky contribution: what else lights the scene",
+   "specular indirect: reflections agreeing with diffuse",
+   "exposure: whether bounce is visible at all"
+  ],
+  "bar": {
+   "shipped": "Indirect diffuse and reflections follow changes to lights and geometry, surfaces cache their lighting for rays to read, the update work has a fixed budget spent first where the view needs it, and the final gather traces few rays and reuses them across neighbors and frames.",
+   "tells": [
+    "Rooms with a closed door stay lit",
+    "A moved light takes seconds to show in the bounce",
+    "Glowing patches leak through thin walls",
+    "Noise boils in corners",
+    "Reflections show a different lighting from the diffuse"
+   ],
+   "source": "Lumen: Real-time Global Illumination in Unreal Engine 5"
+  }
+ },
+ "lightmaps": {
+  "prompt": "Bake indirect lighting for static geometry: generate a second UV set per mesh (non-overlapping, padding sized for filtering, mip levels and compression at the final atlas resolution, density chosen for the closest gameplay view), pack into atlases, path-trace each texel with N bounces and denoise. At runtime apply each instance’s atlas scale and offset to UV2. Add direct light only for contributions excluded from the bake. Light dynamic objects from baked light probes. Provide a texel-density checker view and a seam/overlap validator, and fail the build on overlapping lightmap UVs.",
+  "symptoms": [
+   "dark lines or light leaks along mesh seams and corners",
+   "blocky or blurry shadows that vary from wall to wall",
+   "moving characters look too bright or too dark against the level",
+   "shadows remain where a moved object used to be",
+   "bake times of hours for a small edit"
+  ],
+  "engines": {
+   "unity": "Mark objects Contribute GI, enable Generate Lightmap UVs on import (or author UV2), set lights to Baked or Mixed and bake with the Progressive Lightmapper on CPU or GPU. Add Light Probes (or APV in URP/HDRP) for dynamic objects.",
+   "unreal": "Static and Stationary lights bake with Lightmass or GPU Lightmass; lightmap UVs go in a separate UV channel, generated on import by default. Set Lightmap Resolution per mesh and check the Lightmap Density view mode.",
+   "godot": "Add a LightmapGI node, set Meshes > Light Baking to Static Lightmaps on import to generate UV2, and bake on the GPU. Lightmaps also store probes for dynamic objects."
+  },
+  "vr": "Baked lighting is the main reason standalone VR scenes look good: on Quest-class GPUs one lightmap fetch replaces realtime shadows and GI. Watch atlas memory and use compressed formats. Lightmap resolution is more visible in VR because players walk up to walls, so spend texels where they can get close. PC VR and PSVR2 have more headroom but the same trade-offs apply.",
+  "avoid": "Don't bake lightmaps for scenes with a time-of-day cycle, destructible or player-built levels, mostly moving geometry, or huge open worlds where memory and bake time explode; use realtime GI, probes or a few dynamic lights. In a small stylised game with simple lighting, unlit or vertex-lit materials may look the same with no UV2 work. If you only target desktop and console and the engine has realtime GI, try that before committing to a bake workflow. Never ship a bake without checked lightmap UVs.",
+  "verify": "Use the engine's checkers: Unity Scene view Global Illumination modes (UV Overlap, Texel Validity, UV Charts), Unreal's Lightmap Density view mode. Fail overlapping charts or insufficient margins at the packed resolution. Check the compressed atlas for bleed at the coarsest sampled mip and compare density against each asset’s target. Log total atlas memory against your budget, and record bake time. Screenshot with lightmaps on and off to find seams, black patches and light leaks, and stand a dynamic character in baked shadow and in baked sun to check the probes match.",
+  "terms": [
+   "light baking",
+   "Lightmass",
+   "GPU Lightmass",
+   "Progressive Lightmapper",
+   "LightmapGI",
+   "lightmap UV",
+   "lightmap resolution",
+   "static lighting",
+   "Bakery",
+   "lightmapping",
+   "radiosity bake",
+   "Generate Lightmap UVs"
+  ],
+  "bar": {
+   "shipped": "The bake stores light for a few fixed directions instead of one color, so normal maps respond to baked lighting, and moving characters read a grid of directional ambient samples from the same bake so they sit in the same light as the level.",
+   "tells": [
+    "Normal maps vanish in indirectly lit areas",
+    "Characters glow or go flat against baked rooms",
+    "Seams along chart edges",
+    "Light leaks from texels inside geometry"
+   ],
+   "source": "Shading in Valve's Source Engine"
+  },
+  "levers": [
+   "texel density: shadow sharpness against memory and bake time",
+   "UV charts and padding: seams and bleeding",
+   "samples and denoising in the bake: noise and lost detail",
+   "directional encoding: whether normal maps respond",
+   "probes for moving objects: whether they match the level",
+   "compression format: banding and blocks",
+   "invalid texel handling: leaks and dark spots"
+  ]
+ },
+ "ray-tracing": {
+  "prompt": "Add hybrid ray-traced shadows: keep rasterised G-buffer, build one BLAS per static mesh at load (prefer fast trace), build deforming meshes with ALLOW_UPDATE, update after skinning and rebuild when topology changes or traversal cost warrants it, rebuild the TLAS each frame, and in a compute pass use inline ray queries (RayQuery) from each pixel toward one jittered point on the light with ACCEPT_FIRST_HIT_AND_END_SEARCH. Trace at 1 ray per pixel, mark alpha-tested geometry non-opaque only where needed, then denoise. Log BLAS build time, TLAS build time and trace time separately.",
+  "symptoms": [
+   "GPU frame time spikes when many skinned characters appear",
+   "ray-traced shadows look noisy or speckled",
+   "frame time scales with how many rough reflective surfaces are on screen",
+   "foliage makes ray tracing much slower",
+   "acne or dark speckles on surfaces with RT shadows"
+  ],
+  "engines": {
+   "unity": "HDRP only: enable DXR in the HDRP asset and enable ray-traced shadows on the Light. Configure reflections, AO and GI in Volume overrides; the RayTracingAccelerationStructure API is available for custom passes. Since Unity 6.5 HDRP is in maintenance mode (no new features planned) and URP has no ray-traced overrides.",
+   "unreal": "Enable Support Hardware Ray Tracing; Lumen can use it for GI and reflections, plus ray-traced shadows and translucency. Use ProfileGPU and ray tracing debug views to find costly instances.",
+   "godot": "No built-in hardware ray tracing in the stable release at time of writing; SDFGI and VoxelGI give ray-traced-style effects through software tracing of distance fields and voxels."
+  },
+  "vr": "Not practical on standalone headsets (check hardware support and sustained thermal budgets). On PC VR and PSVR2-class hardware, two eyes at high resolution and 90-120 Hz leave very little for rays; if used at all, keep it to low-resolution, low-ray-count effects like soft shadows for a few lights, and keep the denoiser stable between eyes.",
+  "avoid": "Don't add ray tracing for consoles' base mode, mobile, standalone VR, or GPUs without RT hardware, or when baked lighting already looks right. In Godot there is no built-in hardware ray tracing, so use SDFGI or VoxelGI. In Unity it is HDRP only, and HDRP is in maintenance mode (no new features planned), so don't start a new project around it without telling the person.",
+  "verify": "Log BLAS build, TLAS build, trace and denoise times separately in the GPU profiler and compare the total with a budget you agree on first (for example 3 ms at 1080p, 60 fps). Render a flat plane with only the ray-traced shadow visible: no speckles (acne) should show. Capture RT on and off from a fixed camera. Compare refitting skinned meshes with full rebuilds, and report rays per pixel.",
+  "terms": [
+   "RTX",
+   "DXR",
+   "DirectX Raytracing",
+   "hardware ray tracing",
+   "BLAS",
+   "TLAS",
+   "acceleration structure",
+   "Vulkan ray tracing",
+   "RT cores",
+   "RayTracingAccelerationStructure",
+   "inline ray queries",
+   "two-level BVH"
+  ]
+ },
+ "light-probes": {
+  "prompt": "Project linear incident radiance onto real orthonormal SH with solid-angle weights. Apply Lambertian band factors π, 2π/3 and π/4 once, then divide by π for unit diffuse reflection. Interpolate matching coefficients in a common frame.",
+  "symptoms": [
+   "moving characters receive flat ambient light",
+   "probe lighting rotates with the camera"
+  ],
+  "engines": {
+   "unity": "Check LightProbes.GetInterpolatedProbe against a matte test sphere.",
+   "unreal": "Visualize volumetric lightmap samples near doorways.",
+   "godot": "Place LightmapProbe nodes along the character path and rebake LightmapGI before comparing."
+  },
+  "vr": "Share world-space coefficients and evaluate per-eye surface normals consistently.",
+  "avoid": "Keep a filtered environment map for sharp view-dependent reflections.",
+  "verify": "Project constant radiance and recover uniform output. Rotate a directional source by 90° and check the lobe follows it.",
+  "terms": [
+   "SH9",
+   "spherical harmonics",
+   "irradiance probes",
+   "PRT"
+  ],
+  "levers": [
+   "Probe spacing: detail of the lighting against memory and bake time.",
+   "Basis: spherical harmonics or six axis colors; directions the basis lacks go dark.",
+   "Separating indoor and outdoor data: the main fix for bleeding through walls.",
+   "Placement: automatic grids miss floors, doorways and thin structures.",
+   "Relighting at runtime or baking per time of day: whether the sun can move.",
+   "Sampling position and normal offset: decides which probes a surface reads."
+  ],
+  "bar": {
+   "shipped": "The Division stores six axis-aligned ambient coefficients per probe, relights the probes on the GPU so sun, weather and time of day can change, copies them into a camera-centered volume texture of 32 by 16 by 32 voxels over 100 by 50 by 100 meters for trilinear sampling, and keeps separate indoor and outdoor volumes, clamping reads to the room to stop sky light bleeding inside.",
+   "tells": [
+    "Blue sky ambient inside a doorway or along the inner side of a wall",
+    "Streets or floors too dark because no basis direction points straight up or down",
+    "Dark patches on floors or structures where no probe was placed"
+   ],
+   "cost": "About 1 ms of async compute to relight on Xbox One and about half a millisecond on a GeForce GTX 760, as reported in the 2016 talk.",
+   "source": "Global Illumination in Tom Clancy's The Division"
+  }
+ },
+ "dynamic-gi": {
+  "prompt": "Trace rays from each scheduled probe. Blend directional irradiance, mean distance and mean squared distance into separate history channels. Estimate variance as max(meanSquaredDistance − meanDistance², 0). Use directional visibility to downweight probes beyond blockers. Normalize surviving interpolation weights and return zero indirect light if all are rejected. Invalidate history on large changes. Record update cost and lag.",
+  "symptoms": [
+   "indirect light leaks through a wall",
+   "bounce light changes too slowly"
+  ],
+  "engines": {
+   "unity": "Compare probe volume coverage with an HDRP real-time GI reference.",
+   "unreal": "Inspect Lumen Surface Cache coverage and isolate screen traces.",
+   "godot": "Inspect VoxelGI or SDFGI coverage before implementing a custom probe grid."
+  },
+  "vr": "Share the world cache and budget view-dependent traces for both eyes.",
+  "avoid": "Use baked lightmaps when geometry and lighting never change.",
+  "verify": "Close a door and plot leak intensity and frames to settle. Check probes inside geometry before raising ray count.",
+  "terms": [
+   "DDGI",
+   "RTXGI",
+   "Lumen",
+   "irradiance fields",
+   "probe hysteresis"
+  ],
+  "levers": [
+   "Trace representation: distance fields are cheap and coarse, hardware rays match the meshes and suffer under overlapping instances.",
+   "Lighting cache and its update budget: how fast indirect light follows a change.",
+   "Rays per pixel and spatial and temporal reuse: noise against lag.",
+   "Geometry thickness: walls thinner than the representation leak.",
+   "Screen traces in front of the world trace: fine contact detail, lost at the screen edges.",
+   "Emissive size: small bright emitters are the hardest source of noise."
+  ],
+  "bar": {
+   "shipped": "Lumen traces rays against a simplified scene and looks up lighting from a surface cache that holds material and lighting on cards, updated under a fixed budget each frame and fed back into itself for multiple bounces; a final gather traces few rays adaptively and reuses them across neighbors and frames.",
+   "tells": [
+    "Light bleeds through walls or appears inside sealed rooms",
+    "Splotches that boil on indoor walls lit mostly by bounce",
+    "Indirect light stays for seconds after the lamp that made it is off"
+   ],
+   "cost": "Final gather tracing alone took 0.94 to 1.83 ms with software tracing on PS5 at 1080p across three Epic demos.",
+   "source": "Lumen: Real-time Global Illumination in Unreal Engine 5"
+  }
+ },
+ "radiance-cascades": {
+  "prompt": "Add radiance cascades to a 2D lighting pass, or to a screen-space pass, as a replacement for casting many rays per pixel. Use N cascades (start with 4). Cascade c has probes 2^c pixels apart, 4^(c+1) directions and a ray interval [L0 (4^c - 1) / 3, L0 (4^(c+1) - 1) / 3]; the last cascade runs to the end of the scene. Start L0 near one pixel. Evaluate from the top cascade down. For each ray, march its interval: a lamp hit stores the lamp's radiance, an opaque hit stores zero, and a miss stores the blend over the four nearest probes of cascade c + 1 of the average of directions 4d to 4d + 3, or zero in the top cascade. Each pixel is the mean of the four directions of cascade 0. Keep bands contiguous with no gap or overlap. Every cascade should hold the same texel count, so one atlas or equal textures works. For a screen-space version, the paper places cascade i probes 2^i pixels apart on the depth buffer, each an octahedral map of about 2^i by 2^i texels. Add a debug view of each cascade's contribution, and log rays and milliseconds per cascade.",
+  "symptoms": [
+   "small or distant lights show spokes or streaks",
+   "dynamic 2D lighting needs too many rays per pixel",
+   "global illumination cost grows with the number of lights"
+  ],
+  "engines": {
+   "unity": "Expect no built-in radiance cascades. Build one compute pass or full-screen pass per cascade into a render-texture atlas and check the per-cascade millisecond cost.",
+   "unreal": "Expect no built-in radiance cascades. Lumen uses a different design, so build the cascades as a custom compute or post-process pass.",
+   "godot": "Expect no built-in radiance cascades. Build the passes with a compute shader through RenderingDevice, or with one SubViewport per cascade."
+  },
+  "vr": "The source does not discuss stereo. Run a screen-space version for each eye and measure the cost against the frame budget before relying on it.",
+  "avoid": "Do not use it when a few lights with shadow maps or analytic shadows already look right. Do not rely on a screen-space version for light from geometry that is off screen. Do not give cascade 0 a range of many pixels, since four rays cannot cover it. Do not change spacing and direction counts separately and expect the cost to stay equal.",
+  "verify": "Compare with a brute-force reference: 720 rays per pixel on every fourth pixel, and report the mean absolute difference relative to the reference total for both the cascade image and a plain fan using the same ray count. In the demo on its 64 by 56 grid, 4 cascades with range 1 cell give about 12 percent against about 33 percent for the fan; treat that as a sanity level, not a target. Sweep the cascade 0 range from 0.5 to 8 cells and confirm the error has a minimum and then rises. Confirm every cascade casts the same number of rays. Inspect a wall edge and a lamp's shadow edge for banding or halos.",
+  "terms": [
+   "radiance cascades",
+   "penumbra condition",
+   "radiance interval",
+   "Radiant 2D",
+   "probe grid",
+   "interval merging"
+  ]
+ },
+ "bvh-construction": {
+  "prompt": "Bin centroids per axis, accumulate counts and full primitive bounds from both ends, then minimize Ctrav + Cisect × (AL NL + AR NR) / Aparent. Compare against the leaf cost and reject empty partitions. Skip axes with zero centroid extent. For zero parent area or no valid split, make a leaf or split by index if the leaf cap requires it.",
+  "symptoms": [
+   "rays visit both children too often",
+   "BVH misses long thin triangles"
+  ],
+  "engines": {
+   "unity": "Benchmark a CPU or compute BVH separately from the opaque hardware builder.",
+   "unreal": "Separate mesh build and trace timings in ray tracing diagnostics.",
+   "godot": "Prototype a flat node array with AABB bounds in a compute buffer."
+  },
+  "vr": "Reuse geometry acceleration across both eye views.",
+  "avoid": "Prefer a fast rebuild if the object disappears before enough rays amortize the search.",
+  "verify": "Replay the same rays through both trees and brute force. Compare nearest hits, build time and total node and primitive tests.",
+  "terms": [
+   "SAH",
+   "binned BVH",
+   "bounding volume hierarchy",
+   "BVH refit"
+  ]
+ },
+ "path-tracing": {
+  "prompt": "Write a path tracer for the reference/photo mode: per pixel, trace a camera ray, at each hit do next-event estimation to one light chosen by power (including selection probability in the solid-angle PDF, the surface cosine in the numerator and complementary MIS weights for light samples and BRDF hits on emitters), sample the next direction from the BRDF, apply Russian roulette after 3 bounces, accumulate progressively while the camera is still, and reset on any change. For real-time, use ReSTIR DI for direct lighting with temporal and spatial reuse at 1 spp, and feed the result plus albedo, normal, depth and motion vectors to a denoiser.",
+  "symptoms": [
+   "image is grainy and only clears up when the camera stops",
+   "bright single-pixel fireflies sparkle",
+   "small bright lights are lost in noise",
+   "frame time is fine but the denoised image is blurry or smeared",
+   "scenes with many lights are much noisier than scenes with one"
+  ],
+  "engines": {
+   "unity": "HDRP Path Tracing override: progressive, accumulates while the camera is still; intended for reference and cinematics, with the OptiX/OIDN denoisers available.",
+   "unreal": "The Path Tracer viewport/MRQ mode is an offline-quality reference that accumulates samples; real-time games instead use Lumen or RTXDI/ReSTIR via the NVIDIA plugins.",
+   "godot": "No built-in path tracer; bake references with LightmapGI or an external renderer, and compare screenshots."
+  },
+  "vr": "Real-time path tracing is out of reach for standalone VR and impractical for PC VR and PSVR2 at 90-120 Hz stereo. Use a path tracer offline to bake lightmaps and probes, or as a reference to check that baked VR lighting matches.",
+  "avoid": "Don't ship a path tracer as the main real-time mode, and don't write one in-house when the engine has one (Unreal Path Tracer, Unity HDRP Path Tracing, Blender Cycles); HDRP is in maintenance mode, so don't expect new features. Use it as a reference for tuning raster or baked lighting, and for photo modes. It is out of reach for VR and consoles' main mode.",
+  "verify": "Run a convergence test: render at 16, 64, 256 and 1024 samples and measure error against a 4096-sample reference; use independent seeds and compare RMS errors over many trials. Expect about half the standard error per quadrupling with finite variance, until reference noise matters. Compare mean brightness with and without explicit light sampling. Run a white-furnace test: a white diffuse sphere in a uniform white environment must render as 1.0 within 0.01. Assert that accumulation resets when the camera or a light moves, and count fireflies (pixels over 10x the median).",
+  "terms": [
+   "Monte Carlo path tracing",
+   "Monte Carlo rendering",
+   "unbiased rendering",
+   "RTXDI",
+   "ReSTIR",
+   "ReSTIR GI",
+   "RTX Remix",
+   "offline renderer",
+   "progressive rendering",
+   "reference renderer",
+   "ground truth rendering",
+   "Path Tracer viewport"
+  ]
+ },
+ "restir": {
+  "prompt": "Offer fresh candidates with weight target / proposal and increment M for each draw, including zero weights. Replace the winner with probability weight / updated sum when positive. Merge compatible history with weight currentTarget(oldWinner) × oldW × oldM and add oldM to M. Reject invalid reprojections, stale IDs and changes in sampling support. Return zero for an empty reservoir. Otherwise multiply the winner’s current visible contribution by W = sum / (M × selectedTarget).",
+  "symptoms": [
+   "too many shadow rays for thousands of lights",
+   "reservoir reuse changes brightness"
+  ],
+  "engines": {
+   "unity": "Prototype reservoirs in compute buffers and reset on camera cuts.",
+   "unreal": "Validate a custom direct-light pass against the path tracer.",
+   "godot": "Use ping-pong storage buffers in RenderingDevice and compare with a small exhaustive loop."
+  },
+  "vr": "Keep screen history separate per eye and check binocular noise.",
+  "avoid": "Sum a short culled light list exactly when it costs less than reuse and validation.",
+  "verify": "Freeze a small light set. Compare long-run means with exhaustive shading and check brightness after changing the number of candidates.",
+  "terms": [
+   "ReSTIR DI",
+   "reservoir resampling",
+   "RTXDI",
+   "RIS"
+  ],
+  "levers": [
+   "Initial candidates: quality of what there is to reuse.",
+   "Temporal history length: stability against lag on moving lights.",
+   "Spatial samples and passes, and whether they feed back into the temporal loop.",
+   "Extra samples where history was lost.",
+   "Visibility tests during reuse: cost against light leaks and dark halos.",
+   "Denoiser settings, which have to be retuned once reuse is on."
+  ],
+  "bar": {
+   "shipped": "Cyberpunk 2077's path-traced mode spends more spatial samples on newly uncovered pixels (8 during a disocclusion against 2 afterwards in the talk's example) and retunes the denoiser behind the reuse: the pre-blur pass can be skipped, history shortened and the final blur narrowed.",
+   "tells": [
+    "Noisy or dark patches trail behind moving objects where history was lost",
+    "The denoised image lags and smears as if reuse were off, the sign of a denoiser still tuned for raw one-sample input"
+   ],
+   "source": "Cyberpunk 2077 - Ray Tracing: Overdrive, ReSTIR Integration"
+  }
+ },
+ "denoising": {
+  "prompt": "Denoise ray-traced diffuse GI per frame: demodulate albedo, reproject history with motion vectors, reject history against expected previous linear depth and normals in a common frame, clamp valid history to the current neighborhood before blending, accumulate with alpha = max(1/historyLength, 0.05) and track history length per pixel; estimate variance from temporal luminance moments (spatially for pixels with fewer than 4 frames of history); run 5 à-trous iterations with depth, normal and variance-scaled luminance edge-stopping. Then remodulate albedo. Feed separate signals (diffuse, specular, shadow) to separate denoisers.",
+  "symptoms": [
+   "ghost trails behind moving characters in reflections or GI",
+   "a light switches off but the room fades to dark over a second",
+   "noisy halos appear around objects as they move (disocclusion)",
+   "blotchy, crawling patterns on flat walls",
+   "textures look smeared on surfaces with ray-traced lighting"
+  ],
+  "engines": {
+   "unity": "Check the denoising options on the supported HDRP ray-traced effect and compare with an accumulated Path Tracing reference. Confirm the installed integration supports Ray Reconstruction before relying on it.",
+   "unreal": "Lumen and ray-traced effects have built-in denoisers; the NVIDIA DLSS plugin adds Ray Reconstruction, and the NRD/RTXDI branches and plugins expose NVIDIA's denoisers.",
+   "godot": "No ray-traced denoiser is needed for its built-in GI; SDFGI and VoxelGI use temporal and spatial filtering internally, and TAA/FSR2 handle general temporal noise."
+  },
+  "vr": "Temporal denoisers are dangerous in VR: head motion causes constant disocclusion, ghosting is very visible, and differences between the two eyes' denoised results break stereo. If you trace anything in VR, denoise both eyes consistently, keep history short and prefer signals that are already low-noise (baked or probe-based).",
+  "avoid": "Don't denoise images that already have plenty of samples (offline renders, baked lighting), and don't hand-write a denoiser when the engine or a vendor library (NRD, DLSS Ray Reconstruction, OIDN) is available; write your own only for simple signals such as shadows or AO. In VR, temporal denoising causes ghosting and eye differences, so prefer low-noise sources. Don't run TAA or an upscaler on the noisy image before the denoiser.",
+  "verify": "Render a 1-sample frame, the same frame denoised, and a 1024-sample reference. Against the reference, look for lower RMSE or higher SSIM after denoising. Keep exposure and framing fixed. Move a light at constant speed and count the frames until a pixel's brightness is within 10% of its target, to measure lag and trails. Check texture detail is unchanged (compare sharpness in a textured area before and after) and measure the pass against the target GPU budget.",
+  "terms": [
+   "denoiser",
+   "NRD",
+   "NVIDIA Real-Time Denoisers",
+   "SVGF",
+   "ReBLUR",
+   "OptiX denoiser",
+   "OIDN",
+   "Open Image Denoise",
+   "DLSS Ray Reconstruction",
+   "ray reconstruction",
+   "temporal accumulation",
+   "noisy ray tracing"
+  ],
+  "levers": [
+   "Rays per pixel and how they are distributed: the noise the filter starts from.",
+   "Edge weights on depth and normal: detail kept against noise left.",
+   "Filter radius from distance, variance and occlusion.",
+   "History length: stability against ghosting and lag.",
+   "Demodulating albedo, so the filter does not blur textures.",
+   "Resolution of the traced signal and of the filter."
+  ],
+  "bar": {
+   "shipped": "Metro Exodus denoises with a spatial and a temporal part: a wide kernel gathered in world space, rotated per frame, weighted by distance from the tangent plane and by a linear normal term, with a radius that shrinks for low variance, strong direct light and occluded corners, over temporally accumulated history.",
+   "tells": [
+    "Thin objects and surfaces seen at grazing angles stay noisy because the kernel is a fixed circle on screen",
+    "Rounded objects keep their noise while flat walls come out clean",
+    "Contact shadows and corners are blurred as widely as open floor"
+   ],
+   "source": "Exploring Raytraced Future in Metro Exodus"
+  }
+ },
+ "svgf-denoising": {
+  "prompt": "Write an SVGF denoiser for one noisy signal (start with diffuse GI or soft shadows) from a noise-free G-buffer. Divide out albedo. Reproject with motion vectors and test depth, normal and mesh id per bilinear tap, retry in 3 x 3, else reset. Accumulate color and the first two luminance moments with alpha = max(0.2, 1/historyLength). Variance = m2 - m1^2; with fewer than 4 frames of history use a 7 x 7 spatial estimate weighted by depth and normal. Run 5 a-trous passes with a 5 x 5 kernel and step 1, 2, 4, 8, 16, with edge stops on depth (scaled by the screen-space depth gradient, sigma_z 1), normal (sigma_n 128) and luminance (sigma_l 4 times the square root of the 3 x 3 Gaussian-blurred variance). Filter variance with squared weights. Store the first pass output as color history. Add debug views for history length, variance and each pass.",
+  "symptoms": [
+   "denoised shadows are blurred into a soft smear",
+   "the denoiser over-blurs or leaves noise depending on the area",
+   "noise boils right after the camera reveals new surfaces",
+   "shadows detach from moving objects",
+   "denoising costs too many milliseconds"
+  ],
+  "engines": {
+   "unity": "HDRP ray-traced effects expose their own denoise options; a custom SVGF is a compute pass chain in a Custom Pass with history textures you allocate per camera.",
+   "unreal": "Lumen and the ray-traced passes ship with their own temporal and spatial filtering. Write SVGF only for a custom signal, as global shaders added through the render dependency graph, or use NVIDIA's NRD plugin.",
+   "godot": "No ray-traced pipeline ships with a denoiser for your own signals; write the passes in compute through RenderingDevice or a CompositorEffect, keeping your own history textures."
+  },
+  "vr": "Each eye needs its own history and the two results can differ, which the viewer sees as shimmer that does not fuse. Head motion reveals new surfaces constantly, so the low-history path matters more. Test in the headset, and prefer baked or probe light where it serves.",
+  "avoid": "Do not write it when NRD or an engine denoiser covers the signal and platform. Do not use it for stochastic camera effects, which leave the G-buffer noisy. Do not tune the three sigmas per scene first: the paper used one setting for all its scenes, so look for wrong inputs before changing them.",
+  "verify": "Compare with a converged reference of the same frame. With a still camera and light, the error should fall over the first frames and history length should reach its cap. Move a light and count the frames until a pixel is within 10% of the reference. Pan past a thin foreground object and look at the revealed strip: history length there must read 1. Print the GPU time of temporal, variance and each a-trous pass at the target resolution.",
+  "terms": [
+   "SVGF",
+   "spatiotemporal variance-guided filtering",
+   "a-trous wavelet",
+   "edge-stopping function",
+   "luminance moments",
+   "temporal accumulation",
+   "A-SVGF",
+   "denoising"
+  ],
+  "levers": [
+   "Temporal alpha: stability against lag",
+   "History rejection tests: ghosting against noise on revealed surfaces",
+   "Luminance sigma: how much noise is smoothed against how much lighting detail survives",
+   "Number of a-trous passes: how wide the cleanup reaches and what it costs",
+   "Which pass feeds the history: stability against accumulated blur",
+   "Sample quality (blue noise, light sampling, ReSTIR): less noise to remove in the first place",
+   "Splitting signals: each gets a filter that suits its noise"
+  ]
+ }
+}

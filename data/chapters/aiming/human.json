@@ -1,0 +1,431 @@
+[
+ {
+  "slug": "crosshairs",
+  "num": "729",
+  "name": "Crosshairs",
+  "title": "Crosshair design: spread, color and hit markers in games",
+  "level": "intro",
+  "tagline": "A few pixels say where the shot goes, how wide it may land, and whether it did",
+  "text": "A soldier in white steps out against the snow. Your crosshair is white too, so you spend half a second hunting for the middle of your own screen while they aim at you.\n\nThe ==reticle== has two jobs: be found at once, then point precisely. Short lines around a small dot do both. When shots scatter, let the gap show it, as the ==dynamic crosshair== in Counter-Strike: Global Offensive does when you move or jump. To keep it honest, work out its size on screen from that scatter and the camera's field of view. A spread of 2 degrees to each side, on a screen 1080 pixels tall, is about 27 pixels at a vertical field of view of 70 degrees and 52 after zooming to 40.\n\nNo single color survives every background. Give a light core a dark ==outline==, so one of the two always stands out. Then let players choose. VALORANT saves several crosshair profiles and shares them as codes.\n\nThe player is already looking at the reticle, so a ==hit marker== fits there, with a different one for a kill. Online, be careful what it promises. In 2020 Riot described how VALORANT handles this. Your own computer draws the tracer and a small spark at once, as a guess. The real hit effect waits for the server, so it comes one round trip later, but you can believe it.\n\nSome players want the crosshair off, and some need more of one. The Last of Us Part II offers a persistent ==center dot== that can ease motion sickness. The cost is testing every shape and color on every screen. A reticle that keeps jumping also adds noise exactly where the player is looking.",
+  "sections": [
+   [
+    "When to use it",
+    "Any game where the player points with the middle of the screen: guns, bows, grapples, or one key that uses whatever you look at. For that last one a small dot is enough. Hide the crosshair when the weapon's own sights do the aiming, or when not knowing exactly where a shot will go is part of the tension. In that case keep an optional dot for players who get sick without one."
+   ],
+   [
+    "Implementation example",
+    "```\ndef gap_px(spread, vfov, screen_h):\n    # spread: degrees from the middle of the shot cone to its edge\n    return screen_h / 2 * tan(radians(spread)) / tan(radians(vfov) / 2)\n\ndef contrast(a, b):  # relative luminance, 0 black to 1 white\n    return (max(a, b) + 0.05) / (min(a, b) + 0.05)\n\n# each frame, from the same spread value the shot uses\nmin_gap = 4 * screen.height / 1080   # our own value to start from\ngap = max(min_gap, gap_px(weapon.spread, camera.vfov, screen.height))\ndraw_lines(center, gap, core=WHITE, outline=BLACK)\n\n# gap_px(2, 70, 1080) = 26.9      gap_px(2, 40, 1080) = 51.8\n# on snow (0.9):  white 1.1,  black 19.0\n# at night (0.02): white 15.0, black 1.4\n# the better of the two never drops below 4.58, on any gray\n```"
+   ],
+   [
+    "Common mistakes",
+    "A gap animated for looks that does not match the shot cone. A gap in fixed pixels, which lies as soon as the field of view or resolution changes. A thin single color with no outline. A crosshair resting on an enemy while the barrel is blocked by the corner beside you, with nothing that says so. A color change on target for an arrow that will drop short. A hit marker for a hit that the server then rejects. No setting to change color and size, or to turn it off."
+   ]
+  ],
+  "related": [
+   [
+    "recoil-and-spread",
+    "Recoil and spread"
+   ],
+   [
+    "weapon-viewmodels",
+    "First-person weapons"
+   ],
+   [
+    "aim-assist",
+    "Aim assist"
+   ],
+   [
+    "lens-and-field-of-view",
+    "Lens and field of view"
+   ],
+   [
+    "juice-and-feedback-layers",
+    "Juice and feedback layers"
+   ],
+   [
+    "lag-compensation",
+    "Lag compensation (server rewind)"
+   ],
+   [
+    "damage-numbers-and-hit-markers",
+    "Damage numbers and hit markers"
+   ]
+  ]
+ },
+ {
+  "slug": "mouse-look",
+  "num": "721",
+  "name": "Mouse look",
+  "title": "Mouse look: raw input, sensitivity and FOV in games",
+  "level": "core",
+  "tagline": "The mouse already says how far, so turn by that and nothing else",
+  "text": "You flick the mouse toward a doorway and land right on it. Then a fight starts, the frame rate drops, you make the same flick and sail past. Your hand did its job. The code changed the answer.\n\nA mouse reports ==counts==, small steps of distance since its last report. First-person games turn by those ==raw counts==: each one is worth a fixed angle, times your sensitivity. No frame time appears. A stick says how fast to turn, so you multiply it by the time that passed. A mouse says how far it went. Multiply that by the frame time too, and doubling the frame rate halves your turn.\n\nThe Quake and Source engines historically used 0.022 degrees per count. Overwatch uses 0.0066, so the same sensitivity number turns you less than a third as far. To carry your aim from one game to another, match the ==centimeters per full turn== instead. The view also needs a stop before it tips over backward: Source puts it at 89 degrees up or down.\n\n==Zoom== needs one more step. Through a scope, the same small turn sweeps a long way across the screen. Ubisoft changed Rainbow Six Siege so that a given hand movement covers the same distance on your monitor at any zoom. The price: through a strong scope you need much more desk to turn all the way around.\n\n==Smoothing== is the other trade. Averaging this frame's movement with the last one hides jitter and delivers your flick half a frame late on average. Source ships it switched off. And if your mouse reports faster than the game draws, add up every report. Then test a fast mouse: on Godot's test computer, before version 4.7.2, moving a captured 8,000 Hz mouse dropped a small test project below one frame per second.",
+  "sections": [
+   [
+    "When to use it",
+    "Any view the player turns with a mouse: first person, over the shoulder, a turret, a free camera. Leave a visible cursor alone: menus and strategy maps should follow the system pointer, with the speed and acceleration the player already set up. Sticks report a position instead of a distance and need different handling."
+   ],
+   [
+    "Implementation example",
+    "```\n// every mouse report, maybe several per frame: add, never overwrite\ncounts += event.relative\n\n// once per frame, no frame time anywhere\nscale = sensitivity * 0.022                    // degrees per count\nscale *= tan(fov_now / 2) / tan(fov_hip / 2)   // equals 1 unless zoomed\nyaw   = wrap(yaw - counts.x * scale, 360)\npitch = clamp(pitch - counts.y * scale, -89, 89)\ncamera.rotation = from_yaw_pitch(yaw, pitch)   // rebuild from two numbers\ncounts = (0, 0)\n\n// sensitivity 2.5 is 0.055 degrees per count: a full turn is 6545 counts,\n// which at 800 counts per inch is about 21 cm of desk\n// same 21 cm in a game with 0.0066: sensitivity 2.5 * 0.022 / 0.0066 = 8.33\n// zoom from 90 to 45 degrees: scale * 0.41, not 0.5\n```"
+   ],
+   [
+    "Common mistakes",
+    "Multiplying mouse movement by the frame time. Keeping only the newest report of the frame, so a fast hand loses distance at low frame rates. Reading the pointer's position, which stops at the screen edge and carries the system's acceleration. Reading the mouse in the fixed physics step. A turn speed that changes with the window size. One sensitivity multiplier for every scope. Smoothing turned on by default."
+   ]
+  ],
+  "related": [
+   [
+    "input-latency",
+    "From click to photon"
+   ],
+   [
+    "lens-and-field-of-view",
+    "Lens and field of view"
+   ],
+   [
+    "recoil-and-spread",
+    "Recoil and spread"
+   ],
+   [
+    "frame-pacing",
+    "Frame pacing and present modes"
+   ],
+   [
+    "remappable-controls",
+    "Controls people can change"
+   ]
+  ]
+ },
+ {
+  "slug": "stick-dead-zones",
+  "num": "722",
+  "name": "Stick dead zones",
+  "title": "Stick dead zones, response curves and turn acceleration",
+  "level": "core",
+  "tagline": "A resting stick is rarely at zero, and how you hide that shapes every turn",
+  "text": "You set the controller on the table and the view creeps to the left on its own. So you ignore small values. Now there is a new complaint: you nudge the stick toward a distant head, nothing happens, and then the view jumps.\n\nA stick at rest often reports a little off center, and it can get worse with wear. The area you ignore around the middle is the ==dead zone==. The obvious code checks each axis on its own. That cuts a cross out of the stick, so a sweeping circle snaps to straight up, down, left and right. Measure how far the stick is from the center instead: a ==radial dead zone==.\n\nThen stretch what is left, so output starts at zero on the edge of the hole and grows from there. Do the same at the rim: an ==outer dead zone== counts a nearly full push as full, because a stick may fall short of the corner. Josh Sutphin, who worked on the PS3 shooter Starhawk, found a new Xbox 360 pad fine around 0.1, while an OUYA pad needed 0.25.\n\nAfter that, a ==response curve== decides how tilt becomes turn speed. One that starts low and bends upward gives your thumb more room for small corrections. ==Turn acceleration== then lets the speed climb over a moment instead of jumping.\n\nEach of these hides something your thumb did. A wide dead zone eats small corrections, and slow acceleration feels like lag. So let players move them. Halo Infinite puts its center and axial dead zones, the outer threshold and look acceleration in the settings, and its help page says the center one starts high to guard against drift.",
+  "sections": [
+   [
+    "When to use it",
+    "Whenever an analog stick drives movement, a camera or a cursor. Grid movement in four directions is the exception: there, ignoring each axis on its own does the job, because snapping is what you want. A twin-stick shooter that only reads direction can skip the stretching. Triggers need the same idea on one axis. Mouse and gyro input should get no dead zone."
+   ],
+   [
+    "Implementation example",
+    "```\nm = length(stick)                        // stick up is +y\nif m <= inner:\n    out = (0, 0)\nelse:\n    t = min((m - inner) / (outer - inner), 1)\n    out = stick / m * t * t              // curve on the length only\n\ntarget = out * (240, 170)                // degrees per second\n// the speed climbs, the direction follows the thumb at once\nspeed = min(length(target), speed + accel * dt)\nturn  = normalize(target) * speed        // (0, 0) at rest\nyaw   = yaw - turn.x * dt\npitch = clamp(pitch + turn.y * dt, -89, 89)\n\n// our own values to start from: inner 0.2, outer 0.95, accel 1200\n// stick pushed to 0.575 sideways: t = 0.5, squared 0.25,\n// so the view turns at 60 degrees per second, reached in 0.05 s\n// full tilt: 240 after 0.2 s, half a turn in 0.85 s\n```"
+   ],
+   [
+    "Common mistakes",
+    "A dead zone per axis on a camera stick. Cutting the center out without stretching the rest. Adding your own dead zone on top of one the engine already applied. A curve on x and y separately, which bends diagonals. A ramp that also delays changes of direction, so the view keeps sliding the old way. One fixed value for every controller and no setting. Forgetting the frame time on the stick, or adding it to the mouse."
+   ]
+  ],
+  "related": [
+   [
+    "mouse-look",
+    "Mouse look"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "fitts-law",
+    "Fitts's law and aim assist"
+   ],
+   [
+    "remappable-controls",
+    "Controls people can change"
+   ],
+   [
+    "easing",
+    "Easing"
+   ]
+  ]
+ },
+ {
+  "slug": "aim-assist",
+  "num": "726",
+  "name": "Aim assist",
+  "title": "Aim assist: friction, magnetism and fair crossplay",
+  "level": "core",
+  "tagline": "Help the thumb enough to hit, and little enough that the kill still feels earned",
+  "text": "You swing the stick onto a running enemy and the crosshair seems to settle there, then drift along as they move. You land the burst and feel sharp. A good assist is one you do not catch in the act.\n\nA thumbstick is a poor pointing tool: its tilt sets how fast you turn, never where you look. So console shooters cheat in your favor, in separate ways. ==Friction== slows your turn while a target is near the crosshair. ==Magnetism== nudges your aim along with a moving target. ==Bullet magnetism== leaves the view alone and bends the shot. Studios use these names loosely, so ask what each one moves.\n\nAll of them guess what you meant, and a guess can be wrong. Friction drags on a target you meant to sweep past. In Relic Hunters Zero, a twin-stick shooter, Mark Venturelli tried a hidden nudge toward enemies. Players aimed the same way twice and got different results, so they replaced it with an open snap that changes the color of the laser sight.\n\nThen there is the person on the other end with a mouse. Among Call of Duty players of similar skill, Treyarch found controllers slightly favored up close and mice at long range. So Black Ops 7 gives full tracking only while the aim stick follows the target. In 2024 Respawn cut the assist in Apex Legends PC lobbies, by a quarter for controllers on PC. Epic gave Fortnite's tracking a human reaction time. Riot brought VALORANT to consoles without crossplay to PC.\n\nToo little help and many people cannot hit anything. Too much and the game is playing for them. Give stick players a strength setting, give mouse players none, and watch who wins at each range.",
+  "sections": [
+   [
+    "When to use it",
+    "Any game where a stick or a touch screen aims at things that move: shooters, action games, vehicle turrets. Leave it off for a mouse. A slow game with big targets needs no assist, only a good response curve. In a ranked game that mixes inputs, decide first whether to match players by input instead."
+   ],
+   [
+    "Implementation example",
+    "```\n// target: visible enemy closest to the crosshair by angle\nr = 1.5 * atan(target.radius / distance)        // degrees\nw = clamp(1 - angle_to(target) / r, 0, 1) * strength\nif input is not stick: w = 0\n\nrate = stick_turn_rate * (1 - friction * w)     // slow down\nif stick_is_moving:                             // never aim for a resting thumb\n    rate += target_angular_velocity * follow * w   // as the player sees it\nview += rate * dt\n\n// our own values to start from: 1.5, friction 0.4, follow 0.3\n// radius 0.5 m at 20 m is 1.43 degrees, so r = 2.15\n// 1.07 degrees off center, strength 1: w = 0.5\n// the stick turns at 1 - 0.4 * 0.5 = 80% of its normal rate\n// target passing at 10 degrees per second: the view adds 1.5\n```"
+   ],
+   [
+    "Common mistakes",
+    "One cone angle at every distance, or a fixed margin around the target. Both help far targets far more than near ones. Turning the view while the stick rests. Holding on to a dead or hidden enemy. Jumping between two targets that cross. Assist that stays on after the player picks up the mouse. Using it to cover a bad dead zone or a slow frame."
+   ]
+  ],
+  "related": [
+   [
+    "fitts-law",
+    "Fitts's law and aim assist"
+   ],
+   [
+    "stick-dead-zones",
+    "Stick dead zones"
+   ],
+   [
+    "mouse-look",
+    "Mouse look"
+   ],
+   [
+    "recoil-and-spread",
+    "Recoil and spread"
+   ],
+   [
+    "lock-on-targeting",
+    "Lock-on targeting"
+   ]
+  ]
+ },
+ {
+  "slug": "recoil-and-spread",
+  "num": "659",
+  "name": "Recoil and spread",
+  "title": "Recoil and spread: what a shooter's aim can teach",
+  "level": "core",
+  "tagline": "Decide which misses are the player's fault and which are the gun's",
+  "text": "You put the crosshair on a head, fire a burst and watch the bullets fly past. You cannot tell whether you pulled wrong, the gun kicked somewhere you could not predict, or the dice came up badly. So you learn nothing, and you blame the game.\n\nTwo things move shots, and they teach different lessons. ==Recoil== moves the aim itself as you keep firing. If it follows the same ==pattern== every time, you can learn to pull against it. ==Spread== is random scatter around wherever you aim. You cannot correct it, only manage it: fire in short bursts, stand still, get closer. Both recover when you stop, and how fast they do decides the rhythm of firing.\n\nDevelopers keep moving this line. In Counter-Strike: Global Offensive each automatic weapon has a fixed pattern with a little random scatter on top, and the crosshair follows only part of the real kick, so players memorize it. Ubisoft rebuilt the recoil in Rainbow Six Siege around exact patterns, grouped into families so there were fewer to learn, and later moved away from predictable patterns. Riot reduced the pull toward the center for shots fired while moving in VALORANT, so that running and shooting lands less often.\n\nThe cost runs both ways. A fully learnable gun rewards hours of practice and punishes newcomers. A random one lets a weaker player win a fight, and makes a good shot feel stolen.",
+  "sections": [
+   [
+    "When to use it",
+    "Automatic and repeating weapons where players choose between tapping, bursting and holding the trigger. Single shots with a long pause, arcade shooters and most single-player power fantasies need far less: a kick you can see, and accurate shots."
+   ],
+   [
+    "Implementation example",
+    "```\n// per shot: aim kick is deterministic, scatter is random\nn = shots_in_burst\naim += pattern[min(n, last)]              // learnable\nspread = min(spread_max, spread + per_shot)\nbase = spread_first if n == 0 else spread\ncone = base + move_penalty(speed)\ndir = random_in_cone(aim, cone, rng)\n// while not firing\nspread = approach(spread, spread_min, recover_rate * dt)\nif time_since_shot > reset_delay: n = 0\n```"
+   ],
+   [
+    "Common mistakes",
+    "Shaking the screen or the gun model in a way that does not match where the bullets go. Giving the first shot of a precise weapon a cone the player cannot see. Random horizontal kick so large that no practice helps. Recovery so slow that tapping is never worth it, or so fast that it always is. Balancing recoil with a mouse only and shipping on a controller."
+   ]
+  ],
+  "related": [
+   [
+    "screen-shake",
+    "Screen shake"
+   ],
+   [
+    "juice-and-feedback-layers",
+    "Juice and feedback layers"
+   ],
+   [
+    "projectiles-and-ballistics",
+    "Projectiles and ballistics"
+   ],
+   [
+    "combat-lethality",
+    "Time to kill and hits to kill"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ]
+  ]
+ },
+ {
+  "slug": "weapon-viewmodels",
+  "num": "727",
+  "name": "First-person weapons",
+  "title": "FPS viewmodels: weapon FOV, wall clipping, sway and bob",
+  "level": "core",
+  "tagline": "The gun on your screen is a stage prop with camera rules of its own",
+  "text": "You walk up to a wall and your rifle slides into it barrel first, as if the plaster were fog. Or you widen the view to see more, and the gun stretches into a long stick held by giant hands.\n\nThe arms and gun you see in first person are called the ==viewmodel==, and they are often drawn with their own ==field of view==. That way the world can widen while the weapon keeps the shape its animator gave it. On Destiny, designers kept changing the world's value while arms and weapons stayed locked at theirs, so the animators did not have to rework finished content. Valve chose 54 degrees for the hands in Team Fortress 2, close to a 35 mm camera, because it looked the most natural.\n\nTo keep the gun out of walls, draw it so the world cannot get in front of it. One way is a separate pass. Another shrinks it toward your eye, which looks the same from there. Unreal does the second, and its shrunken gun casts no shadow on the world, so a full-size body has to cast it.\n\nThen it needs to move: a slow idle drift, a ==bob== with each step, a ==sway== that trails when you turn, a dip when you land. Keep all that away from the middle of the screen, which David Helsby of Bungie calls the combat corridor, because that is where your enemies are.\n\nThe picture and the shot are separate things. Quake III starts a shot just in front of your eye, not at the barrel you see, so the crosshair tells the truth. The price is a tracer that must leave the barrel and still arrive where an invisible line from your face went.",
+  "sections": [
+   [
+    "When to use it",
+    "Any first-person game where the player holds something: guns, swords, torches, a map. In VR the hands are real objects in the world, so none of the tricks apply. A third-person camera needs no second field of view. If your game has hands that press on walls or a body you look down at, those parts have to stay in world space."
+   ],
+   [
+    "Implementation example",
+    "```\n// after the camera has moved this frame\nlag = normalize(lag + (forward - lag) * min(1, rate * dt))\noffset  = to_camera(lag - forward) * sway    // world to camera axes\noffset  = clamp_length(offset, max_sway)     // trails behind a turn\noffset += bob(distance_walked)               // tied to steps, not to time\ngun = camera.transform * (hip_offset + offset)\n\n// the shot starts at the eye\nhit = raycast(camera.position, shot_direction)\n\n// the barrel was drawn with another lens: move it for the world camera\nm = camera_space(muzzle)\nk = tan(world_fov / 2) / tan(gun_fov / 2)\nm.x *= k; m.y *= k\ndraw_tracer(from = world_space(m), to = hit.point)\n// world 72, gun 54, both measured along the same axis:\n// k = 0.727 / 0.510 = 1.43\n// our own values to start from: rate 5, sway 0.05 m, max_sway 0.03 m\n// turning at 90 degrees per second, the gun trails by about 1.5 cm\n```"
+   ],
+   [
+    "Common mistakes",
+    "One field of view for world and gun. Pushing the near plane almost to zero to stop clipping. A second camera that skips the world's lights and shadows, so the gun glows in a dark room. Sway or bob that moves the aim. Sway computed in world axes and added in camera axes, so it points the wrong way once you face another direction. A muzzle flash placed with the wrong lens, floating beside the barrel. A projectile born at the visible muzzle on the far side of a wall. No switch for bob and sway."
+   ]
+  ],
+  "related": [
+   [
+    "lens-and-field-of-view",
+    "Lens and field of view"
+   ],
+   [
+    "recoil-and-spread",
+    "Recoil and spread"
+   ],
+   [
+    "screen-shake",
+    "Screen shake"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ],
+   [
+    "mouse-look",
+    "Mouse look"
+   ]
+  ]
+ },
+ {
+  "slug": "projectiles-and-ballistics",
+  "num": "661",
+  "name": "Projectiles and ballistics",
+  "title": "Hitscan or projectiles: arcs, leading and fast bullets",
+  "level": "core",
+  "tagline": "Decide what travels, then make it arrive where it should",
+  "text": "You fire at a running soldier and the shot feels perfect, so you lower the muzzle speed to make it look like a weapon with weight. Now every shot lands behind them, a few pass through a fence, and in multiplayer the other screen shows something else again.\n\nThere are two basic ways to shoot. ==Hitscan== asks one question the instant the trigger is pulled: what does this line touch? A ==projectile== is a small thing with a position and a velocity that you move every step and test along the way. Hitscan is cheap and exact. A projectile can be seen, dodged and dropped by gravity, and you pay for that every frame it is in the air. You can also mix them: decide the hit at once and let a visible tracer fly to it afterwards.\n\nA fast projectile moves several meters between two updates, so testing only where it ends up misses walls. Cast a ray or a sweep from the old position to the new one. An enemy that shoots at a moving target has to ==lead== it: guess where the target will be when the shot arrives. Chris Stark of Robot Entertainment showed how Orcs Must Die solves this with a quadratic equation, and then deliberately adds error, because an archer that never misses is no fun to play against.\n\nThe cost is in the edges. Arcs complicate aiming, pooled bullets must be wiped clean before reuse, and a network has to agree on who was hit while each player sees a slightly different past.",
+  "sections": [
+   [
+    "When to use it",
+    "Hitscan suits rifles and short-range fights where travel time would not be noticed. Simulated projectiles suit anything the player should see, dodge or aim above: arrows, rockets, grenades, long-range rounds. Hazards from enemies usually want to be slow and visible."
+   ],
+   [
+    "Implementation example",
+    "```\n// one fixed step for a bullet: sweep the path, then move\nvelocity += gravity * dt\nnext = position + velocity * dt\nif cast(position, next, radius, mask) -> hit:\n    apply(hit); release(bullet)\nelse:\n    position = next\n\n// lead a straight shot: smallest t > 0 with |p + v*t| = s*t\n// p = target - muzzle, v = target velocity, s = bullet speed\na = dot(v, v) - s*s;  b = 2*dot(p, v);  c = dot(p, p)\n// handle a == 0 (linear), a negative discriminant, two roots\n// no solution: aim at the current position\n```"
+   ],
+   [
+    "Common mistakes",
+    "Moving a fast bullet and then testing for overlap. Leading with the velocity of this one frame, so a strafing target makes the aim jitter. Aiming at the target's feet because its origin is there. Firing from the muzzle while the crosshair is on the camera, so near cover blocks shots that looked clear. Spawning a networked object for every bullet of an automatic weapon."
+   ]
+  ],
+  "family": {
+   "intro": "Four ways to get a shot to its target, from cheapest to most physical.",
+   "rows": [
+    {
+     "name": "Hitscan",
+     "when": "trigger pull",
+     "idea": "One ray decides the hit the instant the shot is fired.",
+     "cost": "one query per shot",
+     "good": "exact and simple to send over a network",
+     "bad": "nothing to see or dodge",
+     "src": {
+      "ref": "g_weapon.c, Quake III Arena"
+     }
+    },
+    {
+     "name": "Hitscan with a flying visual",
+     "when": "trigger pull",
+     "idea": "Decide the hit at once, then animate a tracer to the point.",
+     "cost": "one query and one visual",
+     "good": "looks like a bullet without simulating one",
+     "bad": "the picture can arrive after the damage",
+     "src": {
+      "ref": "Fusion Projectiles: projectile types"
+     }
+    },
+    {
+     "name": "Kinematic projectile",
+     "when": "every step",
+     "idea": "Move a point yourself and cast from the old position to the new one.",
+     "cost": "one query per bullet per step",
+     "good": "arcs, travel time, full control",
+     "bad": "leading, pooling and networking are yours to write",
+     "src": {
+      "ref": "Fusion Projectiles: projectile types"
+     }
+    },
+    {
+     "name": "Physics body",
+     "when": "every step",
+     "idea": "Give the object a rigid body and let the engine move and collide it.",
+     "cost": "a body in the solver for each one",
+     "good": "rolling, bouncing and pushing other objects",
+     "bad": "tunnels when fast unless continuous detection is on",
+     "src": {
+      "ref": "CollisionDetectionMode.Continuous"
+     }
+    }
+   ]
+  },
+  "related": [
+   [
+    "tunneling",
+    "Tunneling"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ],
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "lag-compensation",
+    "Lag compensation"
+   ],
+   [
+    "integrators",
+    "Integrators"
+   ],
+   [
+    "recoil-and-spread",
+    "Recoil and spread"
+   ]
+  ]
+ },
+ {
+  "slug": "fitts-law",
+  "num": "68",
+  "name": "Fitts's law and aim assist",
+  "title": "Fitts's law in games: target size and aim assist",
+  "level": "deep",
+  "tagline": "big, close targets are fast; small, far ones are slow",
+  "text": "Small buttons far from the cursor are slow to hit, and everybody knows it. ==Fitts's law== puts a number on it: movement time = a + b × log2(distance / width + 1). The log term is the ==index of difficulty== in bits, so doubling a button's size or halving its distance saves the same time.\n\nIn menus, important buttons should be large and near where the cursor or thumb already rests, and screen edges and corners act as huge targets for a mouse because the pointer stops there. In the demo the top lane has small, far buttons and the bottom lane big, near ones; the graph shows milliseconds per click and misses. In aiming, the same law explains why small, distant enemies are hard with a gamepad, and ==aim assist== works by making targets effectively bigger (magnetism, larger hitboxes) or the cursor slower near them.\n\nThe cost is screen space and honesty. Big targets crowd the screen, and aim assist strong enough to notice makes players feel the game is playing for them.",
+  "sections": [
+   [
+    "When to use it",
+    "Menus, HUD buttons, inventory grids, radial menus, touch controls, cursor-based UI on controllers, and aiming with sticks or motion controls. Also useful for estimating how hard a target is to hit when balancing."
+   ],
+   [
+    "Implementation example",
+    "```\nID = log2(distance / width + 1)            // index of difficulty, bits\npredictedTime = a + b * ID                  // fit a, b from playtest data\n// aim friction on gamepad\nif angleTo(target) < target.angularRadius * 1.5:\n    lookSensitivity = baseSensitivity * 0.5\nelse:\n    lookSensitivity = baseSensitivity\n```"
+   ],
+   [
+    "Common mistakes",
+    "Tiny close buttons next to big destructive ones. Making the target bigger visually but not its hit area. Aim assist that snaps to targets behind the one the player meant. Same assist strength for mouse and gamepad. Measuring difficulty by pixel size without accounting for screen distance or FOV."
+   ]
+  ],
+  "related": [
+   [
+    "hicks-law-choice",
+    "Hick's law and choice"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "raycasting",
+    "Raycasting"
+   ]
+  ],
+  "brain": {
+   "fact": "Motor commands carry noise that grows with the size of the command, so fast, large movements land less precisely. Planning movements to minimize end-point variance predicts both the smooth bell-shaped velocity of reaches and Fitts's speed-accuracy trade-off.",
+   "source": {
+    "kind": "paper",
+    "title": "Signal-dependent noise determines motor planning",
+    "by": "Christopher M. Harris, Daniel M. Wolpert",
+    "year": 1998,
+    "venue": "Nature 394",
+    "doi": "10.1038/29528",
+    "why": "Motor noise grows with the size of the command, which predicts smooth velocity profiles and Fitts' speed-accuracy trade-off."
+   }
+  }
+ }
+]

@@ -35,7 +35,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Build a test scene: low sun (5 to 10 degrees) on flat ground, a thin box lying on the floor and a character standing on it. Screenshot it and check there are no stripes (acne) and that shadows touch their casters (no visible gap at contact). Turn the camera slowly through 360 degrees and compare frames: shadow edges must not crawl or shimmer when the camera only rotates. Use the cascade colour or split debug view to check the splits. Log the shadow-pass GPU ms and the shadow-casting light count per frame, and assert them against your budget. Runnable recipes: [visual](../../game-verify/visual.md).
+Build a test scene: low sun (5 to 10 degrees) on flat ground, a thin box lying on the floor and a character standing on it. Screenshot it and check there are no stripes (acne) and that shadows touch their casters (no visible gap at contact). Turn the camera slowly through 360 degrees and compare frames: shadow edges must not crawl or shimmer when the camera only rotates. Use the cascade colour or split debug view to check the splits. Log the shadow-pass GPU ms and the shadow-casting light count per frame, and assert them against your budget. Runnable recipes: [visual](../../game-verify/visual.md), [performance](../../game-verify/performance.md).
 
 ## Reference design
 

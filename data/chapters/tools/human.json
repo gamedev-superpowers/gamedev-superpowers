@@ -90,6 +90,80 @@
   ]
  },
  {
+  "slug": "version-control-for-games",
+  "num": "420",
+  "name": "Version control for games",
+  "title": "Version control for games: Git LFS vs Perforce",
+  "level": "core",
+  "tagline": "Keep every version, and keep two people out of the same file",
+  "text": "You move a tree. A teammate moves a rock in the same level. You both save, you both send your work, and the version control system refuses the second one. The tree and the rock never touched, but they live in the same file.\n\nCode rarely has this problem, because it is text and two edits can be combined line by line. A game is also full of ==binary files==, such as textures, sound and models, and two edits to one of those cannot be merged: somebody's work is thrown away. At Rare, Jafar Soltani put the content of Sea of Thieves at about 95% binary.\n\nThree habits help. ==Lock== a file that cannot be merged, so one person edits it at a time. Use a merge tool that understands the scene, such as Unity's UnityYAMLMerge. Or split the scene, so that each object has its own file and most edits never meet, as Unreal's One File Per Actor does. In the demo, Ana and Ben edit the same scene in each of these ways.\n\nLarge files also need their own storage. ==Git LFS== puts a small pointer in the repository and the file itself on a server, and Perforce is another common choice. Set it up before the first large file is committed, because adding it later leaves the old history as it was.\n\nThe cost is upkeep. Locks make someone wait and get forgotten, and split scenes make thousands of small files.",
+  "sections": [
+   [
+    "When to use it",
+    "From the first commit of any project, even alone: it is the way back from a broken scene. Locking and large-file storage matter as soon as two people edit art or levels."
+   ],
+   [
+    "Implementation example",
+    "```\n# .gitattributes, committed before the first asset\n*.psd filter=lfs diff=lfs merge=lfs -text lockable\n*.fbx filter=lfs diff=lfs merge=lfs -text lockable\n*.wav filter=lfs diff=lfs merge=lfs -text\n\n# .gitignore: folders the engine makes again\n[Ll]ibrary/          # Unity\n[Tt]emp/             # Unity\n.godot/              # Godot\nIntermediate/        # Unreal\nSaved/               # Unreal\nDerivedDataCache/    # Unreal\n\n# around an edit to a lockable file\ngit lfs lock art/hero.psd\ngit lfs unlock art/hero.psd     # after the push\n```"
+   ],
+   [
+    "Common mistakes",
+    "Committing large files first and adding LFS later. Committing the engine's cache folders. Two people editing one big scene and merging by picking a side. Keeping the only copy of the project on one computer, or calling a shared drive version control. Moving an object and sending only some of the files that changed, so the level points at something that is missing. Keeping a lock over a holiday."
+   ]
+  ],
+  "related": [
+   [
+    "build-automation",
+    "Automatic builds"
+   ],
+   [
+    "asset-pipeline",
+    "Asset pipelines and baking"
+   ],
+   [
+    "finishing-a-game",
+    "Finishing a game"
+   ]
+  ]
+ },
+ {
+  "slug": "build-automation",
+  "num": "421",
+  "name": "Automatic builds",
+  "title": "Automated game builds and continuous integration",
+  "level": "core",
+  "tagline": "Every change becomes a game someone can start",
+  "text": "It is Friday, and you want to show the game. It runs in the editor. The build does not start, and a week of changes went in since the last one that did. Which one broke it?\n\n==Build automation== means a script turns a clean copy of the project into a playable game with one command. ==Continuous integration== is the wider habit: a separate machine does that for every change and says whether it works. If the last build was fine and this one is not, you know where to look, because only one thing changed.\n\nFor a game, compiling is not enough. The machine also packages the assets, starts the result and checks that it reaches a level. That short check is a ==smoke test==.\n\nIn the demo, one of twelve changes is broken. Build once at the end and all twelve are suspects, so you search by halves. Build after each one and the culprit is named at once.\n\nRare did this on Sea of Thieves. By Jafar Soltani's account there were about 40,000 automated tests, a broken build locked the repository while the change was backed out, and the time from a change to a build a player could play fell from a week or two to about six hours.\n\nThe cost is machine time and care. Run a quick build for each change and the complete one less often, and fix a broken build first. A build that stays broken, or a test that fails at random, teaches people to stop looking.",
+  "sections": [
+   [
+    "When to use it",
+    "As soon as there is a second person, a second platform or a release date. Alone on a jam, one export script is enough. A nightly build is the cheapest step; a build on each change finds the change that broke it sooner."
+   ],
+   [
+    "Implementation example",
+    "```\n#!/bin/sh\n# build.sh: from a clean checkout to a playable build, no clicks\nset -e\nmkdir -p build\ngodot --headless --export-release \"Windows Desktop\" build/game.exe\n# Unity: Unity -batchmode -quit -projectPath . \\\n#        -executeMethod Builder.Windows -logFile build/unity.log\n\n# then start the result with a test flag that your game reads:\n# load a level, run a few seconds, exit 0 or 1\n\nOn the server: run it on every push, keep the build and its log,\nand tell the author when it fails.\n```"
+   ],
+   [
+    "Common mistakes",
+    "A build that works on one machine because of something installed by hand. Letting a red build stay red. Tests that fail now and then and get run again until they pass. A pipeline so slow that people stop waiting for it. Stopping at the compiler, so a missing texture or a crash on start goes through. Storing builds without the change they came from."
+   ]
+  ],
+  "related": [
+   [
+    "version-control-for-games",
+    "Version control for games"
+   ],
+   [
+    "automated-playtest-bots",
+    "Automated playtest bots"
+   ],
+   [
+    "replay-systems",
+    "Replay systems"
+   ]
+  ]
+ },
+ {
   "slug": "hot-reload",
   "num": "133",
   "name": "Hot reload and live tuning",
@@ -338,88 +412,43 @@
   ]
  },
  {
-  "slug": "telemetry-heatmaps",
-  "num": "339",
-  "name": "Telemetry and heatmaps",
-  "title": "What is game telemetry? Events and heatmaps",
+  "slug": "mod-support",
+  "num": "698",
+  "name": "Mod support",
+  "title": "How to add mod support: data, scripts and Workshop",
   "level": "core",
-  "tagline": "log what players do with positions, then aggregate it into maps you can read",
-  "text": "Your playtest notes say 'level 3 feels hard'. Hard where? Twelve testers die, quit and retry in different places, and nobody remembers the details. Designers need to know the exact corner where half the deaths happen before they can fix it.\n\n==Telemetry== means the game logs events as it is played: a death, a kill, a purchase, a quit, each with a time, a ==position== and context (weapon, enemy type, build). Sent to a server or written to files, thousands of sessions become data. A ==heatmap== turns positional events into a picture: divide the map into cells, count events per cell, blur the counts with a small kernel so single cells become readable regions, and color by count. Bungie published Halo 3 death heatmaps per map in 2007, and studios such as BioWare built internal telemetry tools to watch levels during development.\n\nPlotting raw dots does not work past a few hundred events: dots overlap and 300 deaths look like 30. Binning keeps the totals, and a log color scale keeps rare spots visible next to a hot one. The cost is privacy and bandwidth: log what answers a design question, sample when volume is large, and tell players what you collect.",
+  "tagline": "Let strangers change your game, safely",
+  "text": "Modding starts where you move things out of code. Put items, levels and tuning in ==data files== with stable names, let a later file add to or override an earlier one, and players can change the game without touching your program. It pays off before the first mod: Teardown’s developer moved gameplay from C++ into Lua scripts because people would want to mod it, kept the simulation in C++, and found the split helped development too.\n\nScripts raise the stakes, because a mod is a stranger’s program on your player’s computer. A ==sandbox== gives each script only the functions you chose to hand it: no file system, no process launching, no native libraries. Even a careful Lua sandbox can still be made to hog memory or the processor, and it is hard to get right. The failures are real. People Playground’s developer turned Steam Workshop off twice in 2026 after outbreaks of self-replicating malicious mods, and Project Zomboid’s team banned more than a dozen mods that were creating files outside the game. A subscription updates by itself, so trust in a mod can change overnight.\n\nSharing is the cheaper half. ==Steam Workshop== handles upload, subscription and updates, while you supply the tool that publishes, documentation, and a few items so the shelf is not empty on day one.\n\nThen comes what you owe the people who build on you. An ==interface that lasts==, or fair warning when it breaks: record which game version a mod was made for, let players keep old builds, and say what happens to a save when a mod disappears. Say in plain words what modders may sell and who owns what. Mojang’s guidelines do this for Minecraft, including that rights in its assets and their derivatives stay with the company.",
   "sections": [
    [
     "When to use it",
-    "Use it once more than a handful of people play builds: playtests, betas, live games. Deaths, quits and time spent per area answer level design questions; purchases and progression answer economy questions. Pair numbers with watching sessions: telemetry tells you where, recordings and interviews tell you why. For very small playtests, watching players directly beats any dashboard."
+    "Games that are replayed for years and built from repeatable content: sandboxes, strategy, simulation, level-based puzzles. Start with data and a level editor. Skip scripting when you cannot commit to keeping an interface stable, or when competitive integrity depends on every player running the same code."
    ],
    [
     "Implementation example",
-    "```\nfunction log(name, pos, ctx):\n    buffer.append({ name, t: now(), session, build, map, pos, ctx })\n    if len(buffer) > 200 or sinceFlush > 10s: flush()\n\nfunction flush():                                // also call it on quit, on pause and when a level ends\n    batch = buffer; buffer = []\n    saveThenSendAsync(batch)                     // a file on disk survives a crash or a lost connection\n\nfunction heatmap(events, mapMin, mapSize, cell, sigma):\n    bins = zeros(ceil(mapSize / cell))\n    for e in events:\n        c = floor((e.pos - mapMin) / cell)       // levels often have negative coordinates\n        if c is inside bins: bins[c] += 1\n    heat = convolve(bins, gaussian(sigma))\n    if max(heat) == 0: return heat               // no events yet\n    return heat / max(heat)                      // or log1p(heat) / log1p(max(heat)) for a log scale\n```"
+    "```\nmanifest: { id, version, game_version, requires: [id@range] }\n\nload order: base -> mods, sorted by dependencies\nfor entry in mod.data:\n    registry[entry.id] = merge(registry.get(entry.id), entry)\n\nenv = { spawn, on_event, log }        # allow list only\nrun(mod.script, env, budget=steps_per_frame)\nif error: disable(mod), name it to the player\n```"
    ],
    [
     "Common mistakes",
-    "Plotting every event as a dot, so dense areas saturate and counts disappear. Comparing heatmaps from different builds or player counts without normalizing per session. Logging positions in local space or without the map name. Sending one HTTP request per event, which costs frames and bandwidth. Never flushing on quit, so the events just before players leave are the ones you lose. Collecting personal data you do not need, or without saying so. Treating a hot spot as a problem by default: a boss arena should be hot."
+    "Loading native code or engine resource packs from strangers as if they were harmless data. Blocking a list of bad functions instead of allowing a list of good ones. Identifying content by array index, so one new item corrupts every mod and save. An error that crashes the game without naming the mod. No way to start with mods disabled."
    ]
   ],
   "related": [
    [
-    "automated-playtest-bots",
-    "Automated playtest bots"
+    "script-vm",
+    "Scripting VM"
    ],
    [
-    "replay-systems",
-    "Replay systems"
+    "save-migrations",
+    "Save migrations"
    ],
    [
-    "playtesting-and-kill-your-darlings",
-    "Playtesting"
-   ],
-   [
-    "ai-director",
-    "AI director"
-   ]
-  ]
- },
- {
-  "slug": "automated-playtest-bots",
-  "num": "340",
-  "name": "Automated playtest bots",
-  "title": "Playtest bots: automated testing for games",
-  "level": "core",
-  "tagline": "let bots play every level on every build and report what broke",
-  "text": "A designer lowers the jump height by 10% to make platforming feel tighter. Two weeks later a tester finds that three levels can no longer be finished. Nobody connected the two, and the build shipped to a milestone that way. With 200 levels, no human can replay everything after every change.\n\n==Automated tests== for games come in layers. ==Unit tests== check pure logic (damage formulas, inventory rules) in milliseconds. ==Functional or gameplay tests== load a small test map, script a situation (spawn a player above a pressure plate, press jump) and assert the outcome; Rare's Sea of Thieves team ran thousands of these on every check-in. ==Playtest bots== go further: an agent plays real levels with the game's real movement rules, using search (breadth-first over jumps), navmesh queries or learned policies, and reports levels it cannot finish, places it gets stuck and crashes. Run on every build in continuous integration, they turn 'someone noticed weeks later' into 'the build that broke it is red'.\n\nBots are not players: they do not judge fun, and a bot that knows the map can solve what a human cannot see. The cost is engineering time and keeping tests fast and reliable; a flaky test that fails randomly is soon ignored.",
-  "sections": [
-   [
-    "When to use it",
-    "Use unit and gameplay tests as soon as systems have rules that can regress (combat math, progression, save data). Use reachability bots for games with many levels or generated content, and smoke-test bots (load every level, walk around, check for crashes and frame spikes) for any shipped game. Use learned agents (reinforcement learning) only when scripted search cannot cover the space, as in large open worlds."
-   ],
-   [
-    "Implementation example",
-    "```\nfunction testAllLevels(build):\n    caps = build.characterSettings            // real jump height and distance\n    failures = []\n    for level in build.levels:\n        start, goal = level.start, level.goal\n        path = bfs(start, goal, neighbors = reachableJumps(level, caps))\n        if not path: failures.append((level.name, furthestReached(level)))\n    report(failures)\n    return len(failures) == 0                 // CI turns red on regressions\n```"
-   ],
-   [
-    "Common mistakes",
-    "Hard-coding the jump in the bot instead of reading the character's real settings, so the bot keeps passing after the player can no longer finish. Tests that depend on frame rate or real time and fail randomly; run gameplay tests on a fixed tick. Only testing in the editor, never in a packaged build. Long nightly suites nobody reads; report only new failures, with a link to the replay. Treating bots as a replacement for human playtests; they find breakage, not boredom."
-   ],
-   [
-    "Why it matters today",
-    "Live games ship updates every few weeks to content made over years; automated tests and bots are the only way to know an update did not break an old level. Engines now ship test frameworks (Unreal Automation and Gauntlet, Unity Test Framework) that run headless in CI."
-   ]
-  ],
-  "related": [
-   [
-    "telemetry-heatmaps",
-    "Telemetry and heatmaps"
-   ],
-   [
-    "replay-systems",
-    "Replay systems"
+    "asset-pipeline",
+    "Asset pipeline"
    ],
    [
     "in-game-console",
-    "In-game console and cheats"
-   ],
-   [
-    "pathfinding",
-    "Pathfinding"
+    "In-game console"
    ]
   ]
  },
@@ -469,47 +498,6 @@
   ]
  },
  {
-  "slug": "crash-reporting",
-  "num": "512",
-  "name": "Crash reporting and minidumps",
-  "title": "Crash reports, minidumps and symbols for games",
-  "level": "deep",
-  "tagline": "The crash happens on a stranger's PC, so bring enough of it home to debug",
-  "text": "A player writes that the game \"just closes\". You cannot reproduce it, you do not know their driver, and most players write nothing at all. A ==crash reporter== turns that silence into a file: what was loaded, what every thread was doing and why the process died.\n\nThe usual file is a ==minidump==: the list of loaded modules, each thread's registers and stack memory and some facts about the machine, small enough to upload. By itself it is a column of addresses. Turning them back into functions and lines is ==symbolication==, and it needs the symbol files of exactly that build, which you keep on your side and never ship. Lose the symbols of a released build and its crashes stay unreadable.\n\nThe awkward part is writing the file from a process that is already broken. Its memory may be corrupt and its stack may be gone, so Crashpad, the Chromium project's library, does the work in a ==second process== that watches the game. Even then some deaths leave nothing: a smashed stack or a hard fail-fast can end the process before any handler runs.\n\nReports also need reading. ArenaNet's Guild Wars offered to send one after a crash, and some described things that could not happen. The team added a small self-test to the game loop, computing known answers in a block of memory. It failed on about 1% of the computers that ran the game: bad memory, overclocking, heat. Those players were told about their hardware, and the programmers stopped chasing bugs that were not theirs.",
-  "sections": [
-   [
-    "When to use it",
-    "Add it before the first build leaves your team, because the first hardware you do not own is where crashes start. Use your engine's reporter or a hosted service unless you have a reason to run the server yourself. A web game needs error and stack collection with source maps instead of minidumps, and console platforms bring their own reporting and rules."
-   ],
-   [
-    "Implementation example",
-    "```\n// at build time, for every build you hand to anyone\nbuild_id = hash(commit, config, platform)\narchive(symbols_from_unstripped_binaries, key=build_id)   // PDB, dSYM, ELF\n\n// at start-up\nstart_handler_process(database_dir, upload_url)           // not inside the game\nannotate(\"build\", build_id)\n\n// while playing: cheap facts, set before anything can crash\nannotate(\"level\", name);  annotate(\"gpu\", adapter);  annotate(\"last_action\", a)\n\n// next launch, if a dump is waiting\nif player_agrees(): upload(dump)        // else delete it\n\n// server\nstack = symbolicate(dump, symbols_for(dump.modules))\nbucket = signature(top_game_frames(stack))\nrank buckets by players affected, not by report count\n```"
-   ],
-   [
-    "Common mistakes",
-    "Shipping without archiving symbols, or archiving a rebuild that only looks the same. Writing the dump from the crashing thread's own handler. Uploading without asking: a dump can hold whatever was in memory, including names and passwords. Full memory dumps by default, which are too big to send. Sorting by number of reports, so one machine in a crash loop looks like the top bug. Treating a hang or an out-of-memory kill as covered when your handler only sees exceptions. Never testing the pipeline with a deliberate crash in a release build."
-   ]
-  ],
-  "related": [
-   [
-    "replay-systems",
-    "Replay systems"
-   ],
-   [
-    "bug-reports-and-triage",
-    "Bug reports and triage"
-   ],
-   [
-    "build-automation",
-    "Build automation"
-   ],
-   [
-    "telemetry-heatmaps",
-    "Telemetry and heatmaps"
-   ]
-  ]
- },
- {
   "slug": "asset-pipeline-at-scale",
   "num": "513",
   "name": "Content tools at scale",
@@ -547,47 +535,6 @@
    [
     "level-of-detail",
     "Level of detail"
-   ]
-  ]
- },
- {
-  "slug": "mod-support",
-  "num": "698",
-  "name": "Mod support",
-  "title": "How to add mod support: data, scripts and Workshop",
-  "level": "core",
-  "tagline": "Let strangers change your game, safely",
-  "text": "Modding starts where you move things out of code. Put items, levels and tuning in ==data files== with stable names, let a later file add to or override an earlier one, and players can change the game without touching your program. It pays off before the first mod: Teardown’s developer moved gameplay from C++ into Lua scripts because people would want to mod it, kept the simulation in C++, and found the split helped development too.\n\nScripts raise the stakes, because a mod is a stranger’s program on your player’s computer. A ==sandbox== gives each script only the functions you chose to hand it: no file system, no process launching, no native libraries. Even a careful Lua sandbox can still be made to hog memory or the processor, and it is hard to get right. The failures are real. People Playground’s developer turned Steam Workshop off twice in 2026 after outbreaks of self-replicating malicious mods, and Project Zomboid’s team banned more than a dozen mods that were creating files outside the game. A subscription updates by itself, so trust in a mod can change overnight.\n\nSharing is the cheaper half. ==Steam Workshop== handles upload, subscription and updates, while you supply the tool that publishes, documentation, and a few items so the shelf is not empty on day one.\n\nThen comes what you owe the people who build on you. An ==interface that lasts==, or fair warning when it breaks: record which game version a mod was made for, let players keep old builds, and say what happens to a save when a mod disappears. Say in plain words what modders may sell and who owns what. Mojang’s guidelines do this for Minecraft, including that rights in its assets and their derivatives stay with the company.",
-  "sections": [
-   [
-    "When to use it",
-    "Games that are replayed for years and built from repeatable content: sandboxes, strategy, simulation, level-based puzzles. Start with data and a level editor. Skip scripting when you cannot commit to keeping an interface stable, or when competitive integrity depends on every player running the same code."
-   ],
-   [
-    "Implementation example",
-    "```\nmanifest: { id, version, game_version, requires: [id@range] }\n\nload order: base -> mods, sorted by dependencies\nfor entry in mod.data:\n    registry[entry.id] = merge(registry.get(entry.id), entry)\n\nenv = { spawn, on_event, log }        # allow list only\nrun(mod.script, env, budget=steps_per_frame)\nif error: disable(mod), name it to the player\n```"
-   ],
-   [
-    "Common mistakes",
-    "Loading native code or engine resource packs from strangers as if they were harmless data. Blocking a list of bad functions instead of allowing a list of good ones. Identifying content by array index, so one new item corrupts every mod and save. An error that crashes the game without naming the mod. No way to start with mods disabled."
-   ]
-  ],
-  "related": [
-   [
-    "script-vm",
-    "Scripting VM"
-   ],
-   [
-    "save-migrations",
-    "Save migrations"
-   ],
-   [
-    "asset-pipeline",
-    "Asset pipeline"
-   ],
-   [
-    "in-game-console",
-    "In-game console"
    ]
   ]
  }

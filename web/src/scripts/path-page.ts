@@ -21,7 +21,5 @@ export function mountPathPage(root: HTMLElement) {
   });
   onProgress(paint);
   paint();
-  // Without JavaScript the path is a plain list.
   mountLessonMap(root.querySelector('[data-lesson-map]')!, [rows]);
-  rows.hidden = true;
 }

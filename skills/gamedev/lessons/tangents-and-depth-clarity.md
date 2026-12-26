@@ -36,7 +36,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Capture the common views in grayscale. No two important outlines sit within a few pixels of touching without overlap, and near, middle and far read as separate values. Ask testers which of two marked objects is nearer; wrong or slow answers mark a problem. Log missed jumps per location before and after.
+Capture the common views in grayscale. No two important outlines sit within a few pixels of touching without overlap, and near, middle and far read as separate values. Ask testers which of two marked objects is nearer; wrong or slow answers mark a problem. Log missed jumps per location before and after. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

@@ -45,7 +45,7 @@ From [Reimagining failure in strategy game design in Into the Breach](https://ww
 
 ## Targets and checks
 
-Automated test: for thousands of random boards, the resolved target, tile and damage equal what was displayed, after any legal player move. In a playtest, ask before resolving 'what will happen?' and count wrong answers.
+Automated test: for thousands of random boards, the resolved target, tile and damage equal what was displayed, after any legal player move. In a playtest, ask before resolving 'what will happen?' and count wrong answers. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

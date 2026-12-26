@@ -47,7 +47,7 @@ From [How Slay the Spire's devs use data to balance their roguelike deck-builder
 
 ## Targets and checks
 
-Test that draw, discard, reshuffle and exhaust keep the total card count constant over 1,000 random turns. Replay a seed and compare the logs. Simulate the starting deck and each archetype for at least 1,000 fights and report win rate, turns per fight and turns with no playable card. Search for loops: play until the turn limit with every pair of draw or energy cards and flag any that does not end. Watch a new player read a hand and time the first turn.
+Test that draw, discard, reshuffle and exhaust keep the total card count constant over 1,000 random turns. Replay a seed and compare the logs. Simulate the starting deck and each archetype for at least 1,000 fights and report win rate, turns per fight and turns with no playable card. Search for loops: play until the turn limit with every pair of draw or energy cards and flag any that does not end. Watch a new player read a hand and time the first turn. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

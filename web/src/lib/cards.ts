@@ -40,10 +40,10 @@ const home: Card = { title: 'How games actually work', line: 'Play with every te
 
 const sections: Record<string, Card> = {
   home,
-  learn: { title: 'Learn game development', line: 'Pick a short path, build your own, or go through it all in order.', art: object('learn') },
+  learn: { title: 'What do you want to make?', line: 'Pick a game and get the lessons it needs, in the right order.', art: object('learn') },
   'learn/build': { title: 'Build your own path', line: 'Choose the lessons, put them in order and share the list.', art: object('learn') },
-  lessons: { title: 'All lessons', line: 'Every technique on one page, each with a demo you can play with.', art: demo('what-is-game-feel') },
-  handbook: { title: 'The handbook', line: 'Every lesson as plain reading, with its demo on the page.', art: demo('weather-effects') },
+  lessons: { title: 'All lessons', line: 'Every technique on one page, most with a demo you can play with.', art: demo('what-is-game-feel') },
+  handbook: { title: 'The handbook', line: 'Every lesson as plain reading, with the demos on the page.', art: demo('weather-effects') },
   demos: { title: 'Play with the demos', line: 'Change a number and watch what it does to the game.', art: demo('mode-7') },
   art: { title: 'Train your eye', line: 'Two pictures, one flaw. Pick the better one and name what is wrong.', art: demo('value-grouping') },
   'art/fix': { title: 'Fix the picture', line: 'Repair a picture one decision at a time.', art: demo('composition-and-focal-point') },
@@ -102,7 +102,7 @@ export const cards = new Map<string, Card>([
   ...consoles.map((item) => entry(`consoles/${item.slug}`, { title: item.name, line: `${item.maker}, ${releaseYear(item)}`, art: { kind: 'console', slug: item.slug } })),
   ...peopleProfiles.map((person) => entry(`people/${person.slug}`, { title: person.name, line: `Known for ${person.knownFor}`, art: object('people') })),
   ...symptomFamilies.map((family) => entry(`symptoms/${family.slug}`, { title: family.question, line: 'Find the cause, then the lesson that fixes it.', art: object('bug') })),
-  ...READY_PATHS.map((path) => entry(`learn/${path.id}`, { title: path.name, line: path.description, art: object('learn') })),
+  ...READY_PATHS.map((path) => entry(`learn/${path.id}`, { title: path.title, line: path.description, art: demo(path.cover) })),
   ...courseChapters.map(({ id }) => entry(`sources/${id}`, { title: chapterTitle(id), line: 'What to read on each lesson, and what to open first.', art: object('sources') })),
 ]);
 

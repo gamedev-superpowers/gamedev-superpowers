@@ -171,7 +171,7 @@ export async function mountPathBuilder(root: HTMLElement) {
   const shared = known(query.get('path')?.split(','));
   const from = ready[query.get('from') ?? ''];
   if (shared.length) replaceWith({ name: query.get('name')?.trim() || 'Shared path', lessons: shared }, 'Opened from a link.');
-  else if (from) replaceWith({ name: `${from.name}, my way`, lessons: known(from.lessons) }, `Started from ${from.name}.`);
+  else if (from) replaceWith({ name: `${from.name}, my way`, lessons: known(from.lessons) }, `Started from “${from.name}”.`);
   if (query.size) history.replaceState(null, '', root.dataset.page!);
   paint();
 }

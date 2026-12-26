@@ -36,7 +36,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Play every menu from boot to quit with only a gamepad, then only a keyboard. After each open, close, buy, delete and tab change, log the focused element and assert it is visible and enabled. Press back from the deepest screen and count one layer per press. Touch the mouse while holding the pad and check that prompts change once and do not flicker. Change the UI scale and resolution and repeat. Unplug the controller on each screen. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Play every menu from boot to quit with only a gamepad, then only a keyboard. After each open, close, buy, delete and tab change, log the focused element and assert it is visible and enabled. Press back from the deepest screen and count one layer per press. Touch the mouse while holding the pad and check that prompts change once and do not flicker. Change the UI scale and resolution and repeat. Unplug the controller on each screen. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

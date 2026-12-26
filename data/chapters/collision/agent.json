@@ -1,50 +1,57 @@
 {
- "hitbox-hurtbox": {
-  "prompt": "Give each attack three phases counted in fixed steps: startup, active and recovery, for example 6, 3 and 12 at 60 per second. Count them in code on the physics tick, not from animation events, so a slow frame cannot skip the window. While active, test the hitbox against hurtboxes on the other team, along the path from its last position to this one if the weapon moves fast. Remember who was hit in this swing and clear that list only when the next swing starts. Turn the hitbox off on every way out of the attack: a cancel, a stagger, a death. Use a separate shape to keep bodies from overlapping. Add a debug view of all the boxes.",
+ "collision-layers-and-triggers": {
+  "prompt": "Write the game's collision table before the scripts: name a layer for each role (world, player, enemy, player shot, enemy shot, pickup, sensor) and mark each pair as blocking, overlap only or ignored, ignoring by default. Make pickups, checkpoints and damage zones triggers. Give every projectile an owner and skip the owner in its hit test. Handle each contact once: mark a pickup or shot as spent on first touch and destroy it after the step. For zones that care who is inside, keep a set of ids, add on enter, remove on exit, and also remove anything destroyed or disabled.",
   "symptoms": [
-   "attacks hit during wind-up or recovery",
-   "one swing hits the same enemy many times",
-   "hits register on sprite overlap that looks wrong",
-   "fast swings pass through an enemy without a hit"
+   "my bullets hit the player who fired them",
+   "the coin gets collected twice",
+   "OnTriggerEnter is never called",
+   "the door stays open after the enemy on the plate dies",
+   "enemies collect my pickups",
+   "enemies push each other around when they should pass through",
+   "the trigger fires again and again",
+   "the object passes through the trigger without an event"
   ],
   "engines": {
-   "unity": "Count the phases in FixedUpdate and keep a HashSet of victims per swing. On each active step call Physics.OverlapCapsuleNonAlloc with a hurtbox layer mask, or CapsuleCast from the last position for a fast blade. A trigger collider you switch on also works, but its callback comes a step later. Keep animation events for sound and effects.",
-   "unreal": "Keep the phase timer in the attack or ability. An Anim Notify State can mark the active window on the montage. While active, sweep from the weapon sockets' last position to the current one with SweepMultiByChannel, and keep a set of actors hit in this swing. Clear it in the end callback of the montage too, because a montage can be interrupted.",
-   "godot": "Count the phases in _physics_process. Use an Area2D or Area3D as the hitbox and toggle monitoring. Its overlap list changes once per physics step, so a hit arrives one step later. For a hit on the same step, use a ShapeCast3D with force_shapecast_update. If an AnimationPlayer toggles the box, set its callback_mode_process to physics."
+   "unity": "Layers plus the Layer Collision Matrix; Is Trigger with OnTriggerEnter, which needs a Rigidbody on one side; Physics.IgnoreCollision for a shot and its owner. Destroying or deactivating a collider inside a trigger sends no OnTriggerExit.",
+   "unreal": "Object types with Block, Overlap or Ignore per channel, where both bodies' settings decide the result; turn on Generate Overlap Events. IgnoreActorWhenMoving skips the owner.",
+   "godot": "collision_layer and collision_mask, Area2D or Area3D with body_entered and body_exited, add_collision_exception_with for the owner when the shot is a physics body; a shot made as an Area compares the owner in its signal. The overlap lists update once per physics step."
   },
-  "vr": "Physics-driven melee (as in Blade & Sorcery) replaces active frames with velocity: the weapon is always 'out', and damage depends on impact speed and the part that hit. Gate hits by minimum relative velocity and by a per-target cooldown instead of animation frames.",
-  "avoid": "Don't build startup, active and recovery frame data for a game where damage comes from projectiles or touch only, such as a shoot 'em up or a puzzle game; one collider per object is enough there. Don't give every enemy in a crowd per-limb hurtboxes unless the game has weak spots; one capsule is cheaper and easier to tune. In physics-driven VR melee, gate damage on impact speed instead of animation frames.",
-  "verify": "Add a debug toggle that draws all hitboxes and hurtboxes, and keep it. Then write a test that swings at a dummy 100 times and asserts exactly one hit per target per swing, and that damage is only dealt on frames inside the active window (for example frames startup+1 to startup+active). Interrupt a swing on every frame of its animation and assert the hitbox is off by the next frame. Log the frame of each hit so you can compare the real active window with the design.",
+  "vr": "Put hands and held objects on their own layers that ignore the player's body capsule, or picking something up can shove the player across the room.",
+  "avoid": "Don't add a layer for every single object type: group by what they do, since engines have a limited number. Don't use triggers for hits by very fast things; sweep or raycast instead.",
+  "verify": "Print the table and test each pair once in an empty scene, including pairs that should ignore each other. Fire a shot point blank and while running forward. Touch a pickup with every shape of the character in the same step and assert one award. Destroy and disable objects while inside a zone and assert the zone is empty after. Cross the thinnest trigger at top speed and assert the event.",
   "terms": [
-   "hit box",
-   "hurt box",
-   "fighting game collision boxes",
-   "attack collider",
-   "damage collider",
-   "weapon collider",
-   "melee hit detection",
-   "active frames",
-   "frame data",
-   "hitbox layers",
-   "swing hit detection",
-   "multi-hit prevention"
+   "collision matrix",
+   "layer mask",
+   "collision mask",
+   "collision filtering",
+   "category bits",
+   "sensor",
+   "trigger volume",
+   "overlap event",
+   "ignore owner",
+   "OnTriggerEnter not called",
+   "friendly fire"
   ],
   "levers": [
-   "Victim list: it decides how often one swing can hit the same target",
-   "Active window: too short feels like the hit does not register, too long feels unfair",
-   "Hitbox and hurtbox size: attacks slightly larger than the picture, the player slightly smaller",
-   "Sweep from the last position: the fix when fast swings pass through",
-   "Layers and teams: a hitbox that finds nothing is often on the wrong mask"
+   "Layer table: which pairs can notice each other at all",
+   "Trigger or solid: whether contact blocks or only reports",
+   "Owner rule: whether shots can hit their shooter",
+   "Shapes per object: how many events one touch produces",
+   "Spent flag or set of ids: double pickups and repeated damage",
+   "Removal while inside: missing exit events",
+   "Which side has a physics body: whether events fire at all",
+   "Event timing: the delay between moving and knowing",
+   "Speed against trigger size: events that never happen",
+   "Cooldown: how soon a zone may fire again"
   ],
   "bar": {
-   "shipped": "Dreamscaper is not symmetric: the player's attacks get very generous hitboxes and enemies get precise ones, so a near miss by the player can still count. One attack can carry several shapes; a projectile tests enemies, the environment and breakables with separate ones, so it is kind to enemies without catching on the scenery.",
+   "shipped": "Quake III drops duplicates from the list of things the player's movement touched, so each one is told once, even if the move hit it several times.",
    "tells": [
-    "An attack that visibly grazes the target does nothing",
-    "The player is damaged by a swing that visibly passed beside them",
-    "A projectile made easy to land explodes on walls and props it only passed near",
-    "Player and enemy attacks use the same box sizes"
+    "One touch plays the sound twice",
+    "A door stays open after the thing holding it is gone",
+    "A shot damages its own shooter at point blank"
    ],
-   "source": "Dreamscaper: Killer Combat on an Indie Budget"
+   "source": "g_active.c, Quake III Arena"
   }
  },
  "raycasting": {
@@ -84,218 +91,6 @@
    "Direction: a target position passed as a direction sends the ray somewhere else",
    "Timing: an object moved this frame may still be at its old place for the physics engine",
    "Width: a line slips through gaps, so thick things need a shape cast"
-  ]
- },
- "tunneling": {
-  "prompt": "Sweep fast objects instead of testing positions: cast a ray or shape from the previous position to the next one and stop at the first hit. Use the object's own shape or a sphere of its radius, since a center ray misses corners. Where a sweep is not possible, sub-step until each move is shorter than half the size of the object. Enable continuous collision detection only on fast rigidbodies. Give any time-of-impact search an iteration limit, and when it runs out stop at the last safe time instead of reporting a miss.",
-  "symptoms": [
-   "bullets or fast objects pass through walls",
-   "thin colliders are ignored at high speed",
-   "it only happens at low frame rates"
-  ],
-  "engines": {
-   "unity": "Rigidbody.collisionDetectionMode = ContinuousDynamic (sweep) or ContinuousSpeculative, which also covers spin and kinematic bodies but can stop at an edge it would have missed. Move the body with forces or MovePosition, because setting its Transform skips the sweep. For projectiles, Physics.Raycast/SphereCast from last to current position instead of a rigidbody.",
-   "unreal": "BodyInstance > Use CCD (bUseCCD). For kinematic movement use SetActorLocation(..., bSweep=true) or a SweepSingleByChannel.",
-   "godot": "RigidBody3D.continuous_cd = true (RigidBody2D has Cast Ray and Cast Shape). For bullets, move by hand in _physics_process and query first: PhysicsDirectSpaceState3D.cast_motion for a shape, intersect_ray for a point. A RayCast3D or ShapeCast3D node needs force_raycast_update or force_shapecast_update after you change its target in the same step."
-  },
-  "vr": "Hand-held weapons reach 10+ m/s in a swing and move between frames by more than their own thickness. Enable CCD on held items and tracked hand colliders, and sweep blade edges between frames for slicing and stabbing.",
-  "avoid": "Don't turn on continuous detection for every body, and don't thicken walls and hope. First compute speed x step time for the fastest object (for example speed * Time.fixedDeltaTime) and compare it with the thinnest collider it can meet; if the step is under about half that thickness, normal detection is fine and CCD only costs time. Instant-hit weapons should use a raycast, not a fast rigidbody, and a game that moves things one tile or pixel at a time has nothing to tunnel through.",
-  "verify": "Write a test that fires a body at the thinnest wall in the scene at 2x and 10x the game's top speed, at fixed steps of 1/30, 1/60 and 1/144 s, 100 runs each, and assert that zero runs end on the far side. Log speed * dt next to the wall thickness for the fastest objects; the ratio should stay under 0.5 for bodies without CCD. Compare physics time in the profiler with CCD on and off for N fast bodies (try 50 and 500) to confirm you only enabled it where it was needed.",
-  "terms": [
-   "bullet through paper",
-   "CCD",
-   "continuous collision detection",
-   "ContinuousDynamic",
-   "speculative CCD",
-   "projectiles pass through walls",
-   "fast objects through walls",
-   "swept collision",
-   "sweep test",
-   "thin wall",
-   "continuous_cd",
-   "falling through the floor"
-  ],
-  "bar": {
-   "shipped": "Diablo 3's physics uses a time-of-impact solver with sub-stepping, and because that is expensive it runs only between dynamic and static objects, where thrown ragdolls and debris would otherwise fall out of the world or stick in walls.",
-   "tells": [
-    "Thicker geometry catches the object at one speed and misses it again at a higher one",
-    "Speculative contacts stop an object against an invisible wall (a ghost collision)",
-    "A body stopped at the time of impact loses the rest of its step, which shows as a hitch"
-   ],
-   "source": "Continuous Collision"
-  },
-  "levers": [
-   "Speed times step against thickness: the numbers that tell you whether this is tunneling at all",
-   "Sweep or continuous mode on the fast object: the real fix",
-   "Physics rate: a shorter step helps everything a little and costs everything",
-   "Collider thickness: buys time until someone raises the speed",
-   "How the object is moved: writing the position directly skips every sweep",
-   "Layer matrix: an object that never collides, even when slow, has a wrong layer"
-  ]
- },
- "spatial-partitioning": {
-  "prompt": "Divide the world into square cells at least as wide as the largest object or search radius. Each step, put every object into its cell, then test each one against that cell and its eight neighbors. Skip pairs you have already tested. If cells are hashed into a table, two cells of the same query can share a bucket, so check each object's own cell before you report it. The grid only suggests pairs; run the real collision test on them.",
-  "symptoms": [
-   "collision or proximity checks scale as N²",
-   "'find enemies near me' is slow",
-   "frame time grows with object count"
-  ],
-  "engines": {
-   "unity": "Physics already has a broad phase; use Physics.OverlapSphereNonAlloc for physics objects. For non-physics queries (AI, boids) build your own grid: arrays filled by a counting sort in a Burst job, or a NativeParallelMultiHashMap to start with.",
-   "unreal": "Chaos already has a broad phase; use OverlapMultiByChannel. For gameplay queries without colliders, THierarchicalHashGrid2D in the AIModule, a hashed grid with several cell sizes, so big and small items can share it.",
-   "godot": "PhysicsDirectSpaceState3D.intersect_shape for physics; your own Dictionary-keyed grid for logic-only entities."
-  },
-  "vr": "Same as flat games. Useful for hand-proximity queries (what can I grab?) that run every frame for both hands.",
-  "avoid": "Don't add a grid or tree below roughly 50 objects, or when the profiler does not show the pair loop as the hot spot; brute force is as fast there and has no cell-size bugs. Physics colliders already sit in the engine's own broad phase, so a custom grid only makes sense for logic-only queries such as boids, AI sensing or bullet-vs-enemy checks outside the physics engine. If object sizes differ by more than about 10x, a single uniform grid performs badly and a quadtree or BVH is the better pick.",
-  "verify": "Print the number of pair tests per frame before and after: with 200 objects brute force is 19,900 and the grid should be a small fraction of that. Add a test that runs both methods on 1,000 random frames (include negative coordinates and objects sitting exactly on cell borders) and asserts that the sets of colliding pairs are identical. Then stress it with 1,000, 5,000 and 20,000 objects and record frame time; it should grow roughly linearly with N, not quadratically.",
-  "terms": [
-   "uniform grid",
-   "spatial hash",
-   "spatial hashing",
-   "quadtree",
-   "octree",
-   "BVH",
-   "bounding volume hierarchy",
-   "sweep and prune",
-   "broad phase",
-   "k-d tree",
-   "neighbor queries",
-   "O(n^2) collision"
-  ],
-  "levers": [
-   "Cell size: as wide as the search radius or the largest object, and at most twice that",
-   "Memory layout: flat arrays filled in one pass, no list per cell",
-   "How often you ask: spread sensing over several frames before you optimize the query",
-   "Density: no grid helps when everyone stands in one cell, so limit how many neighbors each one needs",
-   "Object sizes: keep the few giant ones in a separate list"
-  ]
- },
- "sweep-and-prune": {
-  "prompt": "Pick the axis along which the boxes are most spread out. Keep an array of boxes sorted by their minimum on that axis, and on each step repair the order with an insertion sort, which is almost free when things move little. For each box i, walk forward from i + 1 while min[j] <= max[i], and stop at the first box beyond it. Compare the other axes for each candidate, with <= so that touching counts, and emit the pair as (smaller id, larger id). Pass the pairs on to the exact shape test. Count comparisons per step, and choose the axis again when the count grows.",
-  "symptoms": [
-   "collision checks get slow when everything lines up or stacks",
-   "A hallway produces almost every possible candidate when swept across its width",
-   "Two touching crates disappear from the broad phase on an axis change"
-  ],
-  "engines": {
-   "unity": "PhysX has this built in. Project Settings > Physics > Broadphase Type offers Sweep and Prune, Multibox Pruning and Automatic Box Pruning, which suit wide flat worlds better. Write your own only for objects without colliders.",
-   "unreal": "Chaos has its own broad phase, so do not add one for physics bodies. For objects without collision, sort plain structs by their minimum X and sweep.",
-   "godot": "Physics bodies already have a broad phase. For objects without collision, sort an array of Rect2 or AABB with sort_custom on position.x and sweep."
-  },
-  "vr": "Keep hand colliders in the candidate set even during fast swings.",
-  "avoid": "Use a grid when the objects are similar in size and spread in every direction, and a bounding volume tree when you also need rays. Do not sweep along an axis where every box spans nearly the full range, such as X for a tower.",
-  "verify": "On 300 random scenes, compare the set of pairs with brute force: they must be identical, along every axis. Include equal edges, objects that teleport and boxes inside other boxes. Then line 100 boxes up in a long hallway and log comparisons for both axes: the long axis should need several times fewer.",
-  "terms": [
-   "SAP",
-   "broad phase",
-   "interval endpoints"
-  ]
- },
- "separating-axis": {
-  "prompt": "For each edge of both polygons, take the outward normal and normalize it. Project all corners of both shapes on it to get [minA, maxA] and [minB, maxB]. Moving B along the normal takes maxA - minB to clear, and against it takes maxB - minA. If either is below 0, the shapes are apart: stop. Otherwise keep the smallest value seen and its direction. This also handles one shape inside the other. At the end, move B by that depth in that direction, or split it between both bodies. In 3D, test the face normals of both shapes and the cross products of their edges: 15 axes for two boxes. Try the axis that separated the pair last step first, because it usually still does.",
-  "symptoms": [
-   "A small crate stays embedded after moving it by the length of the interval intersection",
-   "A pair of rotated boxes passes the AABB test but has a visible gap",
-   "my rotated boxes get pushed out in the wrong direction"
-  ],
-  "engines": {
-   "unity": "For colliders, call Physics.ComputePenetration: it returns the direction and distance that separate them. Write this test only for shapes without colliders, and draw the winning axis in OnDrawGizmos.",
-   "unreal": "For components, use UPrimitiveComponent::ComputePenetration, which returns the direction and distance out. Write this test only for shapes without collision, and draw the axes with DrawDebugLine.",
-   "godot": "Shape2D.collide_and_get_contacts compares two shapes directly, without a physics body. For your own polygons, read points from a ConvexPolygonShape2D and transform them first."
-  },
-  "vr": "Test controller proxies outside the rendering loop.",
-  "avoid": "Compare distances for two circles, and clamp the center into the box for a circle and a box. For many-sided or rounded 3D shapes, use GJK. Split concave shapes into convex parts first.",
-  "verify": "Test rotated corners, touching, one shape inside the other and swapped shape order. After moving B by the depth plus a small margin, the test must report a gap. Compare the depth with a worked case: [4, 5] inside [2, 8] must exit by 3, not by 1. Run 10,000 random convex pairs against another method, such as GJK, and assert the same answer.",
-  "terms": [
-   "SAT",
-   "minimum translation vector",
-   "convex polygon"
-  ]
- },
- "kinematic-controller": {
-  "prompt": "Sweep a capsule along the desired displacement. Advance to contact minus skin (start with a tenth of the radius), then remove from the remaining displacement the part that points into the surface, and sweep again, 4 times at most. When the result points into a surface already hit in this step, move along the line where the two meet; with a third, stop. Stop too when the result points against the original request. Resolve initial overlap separately. For moving platforms, move the platform first and handle its two effects on a character separately. Carry: a character standing on the platform (collect the riders before the platform moves) is moved by the platform's displacement through the same swept move, so a wall or ceiling stops it instead of the carry placing it inside geometry. Push: a character the platform now overlaps is moved out along the platform's motion by the overlap distance, also through the swept move, and push wins when both apply. Decide what happens when other geometry blocks a push (crush, stop or reverse the platform, or let the character through the platform) and implement it, so a character is never left inside a collider. Ignore the platform's own collider while it moves its characters, and apply the character's own motion after the platform's.",
-  "symptoms": [
-   "A character speeds up parallel to walls after a late collision",
-   "The player sticks to a flat wall while moving diagonally",
-   "A character riding a moving platform is pushed into a wall or left behind",
-   "A moving platform squeezes the player against geometry and they get stuck inside it"
-  ],
-  "engines": {
-   "unity": "CharacterController.Move takes a displacement, slides and returns which sides were hit. Set Skin Width to about 10% of Radius, plus Step Offset and Slope Limit. It does not ride moving platforms or push rigidbodies, so add both yourself.",
-   "unreal": "CharacterMovementComponent already slides, climbs steps and follows the object it stands on. For a pawn of your own, call SafeMoveUpdatedComponent, then SlideAlongSurface with the remaining time, and TwoWallAdjust for corners.",
-   "godot": "Inspect slide collisions after move_and_slide. CharacterBody2D already follows floor bodies on platform_floor_layers and platform_on_leave sets what happens to the platform's velocity when the character leaves it, so build platforms as AnimatableBody2D and test the wall and crush cases before writing your own carry."
-  },
-  "vr": "Resolve the locomotion base without forcibly snapping tracked head rotation.",
-  "avoid": "Use a dynamic body when free tumbling and impulse exchange are essential. Try the engine's own controller before writing one: a custom version pays off for unusual gravity, wall walking, rollback or pixel-exact movement.",
-  "verify": "Drive diagonally into a wall and then a corner. Assert no penetration, preserved tangential distance and finite iterations. Ride a platform whose path carries the character into a wall and under a low ceiling: assert zero penetration on every step and that the wall stops the character while the platform continues. Stand between a wall and a platform moving toward it: assert the result is the chosen crush rule and never an overlap. Repeat while the character runs and jumps on the platform, and with a platform faster than the character.",
-  "terms": [
-   "collide and slide",
-   "kinematic controller",
-   "skin width",
-   "moving platform",
-   "platform carry",
-   "crush",
-   "squish"
-  ],
-  "levers": [
-   "Skin width (stand-off): stability at contact against visible gaps.",
-   "Slide iterations and how the remainder is clipped: behaviour in corners and creases.",
-   "Step height and maximum slope: what counts as walkable.",
-   "Ground probe distance and snap: staying attached on slopes and steps.",
-   "Platform carry: riders moved by the platform's displacement through the swept move.",
-   "Platform push and the crush rule: what happens to a character the platform runs into, and when geometry blocks the push.",
-   "Order within the step: platform motion, then carry and push, then the character's own motion."
-  ],
-  "bar": {
-   "shipped": "Celeste and TowerFall move platforms with two separate rules. A rider is carried by the platform's movement through its own collision-checked move, so a wall simply stops it. An actor the platform runs into is pushed by the overlap distance, push takes priority over carry, and a push that other geometry blocks calls a squish handler (destroy by default, or wiggle the actor out, depending on the game). Riders are collected before the platform moves, and the platform is non-collidable while it moves them.",
-   "tells": [
-    "A rider ends up inside a wall the platform passes, or is left behind by a fast platform",
-    "A character squeezed between a platform and a wall stays stuck inside one of them, because no rule was chosen",
-    "A character moved by a platform snags on the platform that is moving it"
-   ],
-   "source": "Celeste & TowerFall Physics"
-  }
- },
- "conservative-advancement": {
-  "prompt": "Set t = 0. Repeat at most 24 times: place both shapes at time t, find the gap d and the unit direction n from A to B. If d is at most the tolerance (2 mm for objects around a meter), return a hit at t. The closing speed bound is dot(vA - vB, n) + |spinA| * radiusA + |spinB| * radiusB, where each radius reaches the farthest point from the center. If the bound is 0 or less, or if it cannot close the gap in the time left, return clear. Otherwise add (d - half the tolerance) / bound to t. If the loop runs out, return unresolved with the last safe t, and let the caller stop the body there. Check for an overlap at t = 0 before the loop, and treat it as its own case.",
-  "symptoms": [
-   "a spinning blade passes through a post without a hit",
-   "A fast puck passes through a post between two samples",
-   "my time of impact search says clear and the object still goes through"
-  ],
-  "engines": {
-   "unity": "There is no public call for this. For motion without spin, use Rigidbody.SweepTest or Physics.SphereCast. For spinning bodies, Continuous Speculative considers the rotation. Write this search only for shapes you simulate yourself.",
-   "unreal": "A sweep such as SweepSingleByChannel returns Time, the fraction of the path, in FHitResult. It keeps the rotation fixed. For a spinning blade, sweep between the old and new position of several points along it.",
-   "godot": "cast_motion on PhysicsDirectSpaceState2D or 3D returns the safe and unsafe fraction of a straight motion. It ignores rotation and shapes that already overlap. Split a fast spin into several short casts."
-  },
-  "vr": "Include rotational tip speed for a tracked bat.",
-  "avoid": "Prefer a closed-form sweep for simple known shapes.",
-  "verify": "Compare with the exact answer: a disk that moves 10 m in one step past a post, with 1 m between centers at contact and a side offset of 0.8 m, must hit at 0.44 of the step. Offset 1.2 m must be clear. Offset 1.0 m may come back unresolved but never clear. Then spin a rod past a post 1,000 times, check each case against 400 small steps, and assert that no hit is reported as clear.",
-  "terms": [
-   "CCD",
-   "time of impact",
-   "closing speed"
-  ]
- },
- "gjk-epa": {
-  "prompt": "support(d) = the corner of A farthest along d minus the corner of B farthest along -d. GJK in 2D: start with one support point and search from it towards the origin. Add support(d); if it does not pass the origin along d, the shapes are apart. With two points, set d perpendicular to the edge, towards the origin. With three points a (newest), b and c, look at the outward perpendiculars of ab and ac: if the origin lies beyond one, drop the point opposite that edge and search that way, otherwise the origin is inside and the shapes overlap. EPA: wind the triangle counterclockwise, find the edge closest to the origin with its outward unit normal n and distance d, and get support(n). If it is no farther than d + 0.000001, the depth is d and moving B by n * d separates the shapes. Otherwise insert the point into that edge and repeat. Cap GJK at 32 and EPA at 64 rounds, and report when a cap is reached.",
-  "symptoms": [
-   "GJK finds contact across the open notch of a U-shaped collider",
-   "A convex overlap test reports a hit but gives no push-out vector",
-   "my GJK loops forever or flickers when shapes just touch"
-  ],
-  "engines": {
-   "unity": "For colliders, Physics.ComputePenetration gives the direction and depth, and one of the two must be convex. Write GJK only for shapes without colliders or for a deterministic simulation.",
-   "unreal": "For components, use UPrimitiveComponent::ComputePenetration. Chaos already runs GJK and EPA inside, so write your own only for shapes without collision.",
-   "godot": "Shape2D.collide_and_get_contacts, or collide_shape on the space state, cover engine shapes. For your own arrays of points, transform both to the same space first and plot the difference hull in _draw while you debug."
-  },
-  "vr": "Keep margins distinct from the visible controller mesh.",
-  "avoid": "For boxes and simple polygons, the separating axis test is shorter and easier to debug. For spheres and capsules, compare distances. Split concave meshes into convex parts first, because this test only sees their hull.",
-  "verify": "Run 10,000 random pairs of convex polygons against a separating axis test: the answers must match, and the depths must agree to 0.0001. Move B by the depth plus a small margin and assert a gap. Include identical shapes, shapes that only touch, one inside the other, and flat triangles. No case may reach the iteration cap.",
-  "terms": [
-   "Gilbert Johnson Keerthi",
-   "expanding polytope algorithm",
-   "Minkowski difference"
   ]
  },
  "tile-collisions": {
@@ -512,59 +307,216 @@
    "source": "Celeste 64 Player.cs"
   }
  },
- "collision-layers-and-triggers": {
-  "prompt": "Write the game's collision table before the scripts: name a layer for each role (world, player, enemy, player shot, enemy shot, pickup, sensor) and mark each pair as blocking, overlap only or ignored, ignoring by default. Make pickups, checkpoints and damage zones triggers. Give every projectile an owner and skip the owner in its hit test. Handle each contact once: mark a pickup or shot as spent on first touch and destroy it after the step. For zones that care who is inside, keep a set of ids, add on enter, remove on exit, and also remove anything destroyed or disabled.",
+ "kinematic-controller": {
+  "prompt": "Sweep a capsule along the desired displacement. Advance to contact minus skin (start with a tenth of the radius), then remove from the remaining displacement the part that points into the surface, and sweep again, 4 times at most. When the result points into a surface already hit in this step, move along the line where the two meet; with a third, stop. Stop too when the result points against the original request. Resolve initial overlap separately. For moving platforms, move the platform first and handle its two effects on a character separately. Carry: a character standing on the platform (collect the riders before the platform moves) is moved by the platform's displacement through the same swept move, so a wall or ceiling stops it instead of the carry placing it inside geometry. Push: a character the platform now overlaps is moved out along the platform's motion by the overlap distance, also through the swept move, and push wins when both apply. Decide what happens when other geometry blocks a push (crush, stop or reverse the platform, or let the character through the platform) and implement it, so a character is never left inside a collider. Ignore the platform's own collider while it moves its characters, and apply the character's own motion after the platform's.",
   "symptoms": [
-   "my bullets hit the player who fired them",
-   "the coin gets collected twice",
-   "OnTriggerEnter is never called",
-   "the door stays open after the enemy on the plate dies",
-   "enemies collect my pickups",
-   "enemies push each other around when they should pass through",
-   "the trigger fires again and again",
-   "the object passes through the trigger without an event"
+   "A character speeds up parallel to walls after a late collision",
+   "The player sticks to a flat wall while moving diagonally",
+   "A character riding a moving platform is pushed into a wall or left behind",
+   "A moving platform squeezes the player against geometry and they get stuck inside it"
   ],
   "engines": {
-   "unity": "Layers plus the Layer Collision Matrix; Is Trigger with OnTriggerEnter, which needs a Rigidbody on one side; Physics.IgnoreCollision for a shot and its owner. Destroying or deactivating a collider inside a trigger sends no OnTriggerExit.",
-   "unreal": "Object types with Block, Overlap or Ignore per channel, where both bodies' settings decide the result; turn on Generate Overlap Events. IgnoreActorWhenMoving skips the owner.",
-   "godot": "collision_layer and collision_mask, Area2D or Area3D with body_entered and body_exited, add_collision_exception_with for the owner when the shot is a physics body; a shot made as an Area compares the owner in its signal. The overlap lists update once per physics step."
+   "unity": "CharacterController.Move takes a displacement, slides and returns which sides were hit. Set Skin Width to about 10% of Radius, plus Step Offset and Slope Limit. It does not ride moving platforms or push rigidbodies, so add both yourself.",
+   "unreal": "CharacterMovementComponent already slides, climbs steps and follows the object it stands on. For a pawn of your own, call SafeMoveUpdatedComponent, then SlideAlongSurface with the remaining time, and TwoWallAdjust for corners.",
+   "godot": "Inspect slide collisions after move_and_slide. CharacterBody2D already follows floor bodies on platform_floor_layers and platform_on_leave sets what happens to the platform's velocity when the character leaves it, so build platforms as AnimatableBody2D and test the wall and crush cases before writing your own carry."
   },
-  "vr": "Put hands and held objects on their own layers that ignore the player's body capsule, or picking something up can shove the player across the room.",
-  "avoid": "Don't add a layer for every single object type: group by what they do, since engines have a limited number. Don't use triggers for hits by very fast things; sweep or raycast instead.",
-  "verify": "Print the table and test each pair once in an empty scene, including pairs that should ignore each other. Fire a shot point blank and while running forward. Touch a pickup with every shape of the character in the same step and assert one award. Destroy and disable objects while inside a zone and assert the zone is empty after. Cross the thinnest trigger at top speed and assert the event.",
+  "vr": "Resolve the locomotion base without forcibly snapping tracked head rotation.",
+  "avoid": "Use a dynamic body when free tumbling and impulse exchange are essential. Try the engine's own controller before writing one: a custom version pays off for unusual gravity, wall walking, rollback or pixel-exact movement.",
+  "verify": "Drive diagonally into a wall and then a corner. Assert no penetration, preserved tangential distance and finite iterations. Ride a platform whose path carries the character into a wall and under a low ceiling: assert zero penetration on every step and that the wall stops the character while the platform continues. Stand between a wall and a platform moving toward it: assert the result is the chosen crush rule and never an overlap. Repeat while the character runs and jumps on the platform, and with a platform faster than the character.",
   "terms": [
-   "collision matrix",
-   "layer mask",
-   "collision mask",
-   "collision filtering",
-   "category bits",
-   "sensor",
-   "trigger volume",
-   "overlap event",
-   "ignore owner",
-   "OnTriggerEnter not called",
-   "friendly fire"
+   "collide and slide",
+   "kinematic controller",
+   "skin width",
+   "moving platform",
+   "platform carry",
+   "crush",
+   "squish"
   ],
   "levers": [
-   "Layer table: which pairs can notice each other at all",
-   "Trigger or solid: whether contact blocks or only reports",
-   "Owner rule: whether shots can hit their shooter",
-   "Shapes per object: how many events one touch produces",
-   "Spent flag or set of ids: double pickups and repeated damage",
-   "Removal while inside: missing exit events",
-   "Which side has a physics body: whether events fire at all",
-   "Event timing: the delay between moving and knowing",
-   "Speed against trigger size: events that never happen",
-   "Cooldown: how soon a zone may fire again"
+   "Skin width (stand-off): stability at contact against visible gaps.",
+   "Slide iterations and how the remainder is clipped: behaviour in corners and creases.",
+   "Step height and maximum slope: what counts as walkable.",
+   "Ground probe distance and snap: staying attached on slopes and steps.",
+   "Platform carry: riders moved by the platform's displacement through the swept move.",
+   "Platform push and the crush rule: what happens to a character the platform runs into, and when geometry blocks the push.",
+   "Order within the step: platform motion, then carry and push, then the character's own motion."
   ],
   "bar": {
-   "shipped": "Quake III drops duplicates from the list of things the player's movement touched, so each one is told once, even if the move hit it several times.",
+   "shipped": "Celeste and TowerFall move platforms with two separate rules. A rider is carried by the platform's movement through its own collision-checked move, so a wall simply stops it. An actor the platform runs into is pushed by the overlap distance, push takes priority over carry, and a push that other geometry blocks calls a squish handler (destroy by default, or wiggle the actor out, depending on the game). Riders are collected before the platform moves, and the platform is non-collidable while it moves them.",
    "tells": [
-    "One touch plays the sound twice",
-    "A door stays open after the thing holding it is gone",
-    "A shot damages its own shooter at point blank"
+    "A rider ends up inside a wall the platform passes, or is left behind by a fast platform",
+    "A character squeezed between a platform and a wall stays stuck inside one of them, because no rule was chosen",
+    "A character moved by a platform snags on the platform that is moving it"
    ],
-   "source": "g_active.c, Quake III Arena"
+   "source": "Celeste & TowerFall Physics"
   }
+ },
+ "tunneling": {
+  "prompt": "Sweep fast objects instead of testing positions: cast a ray or shape from the previous position to the next one and stop at the first hit. Use the object's own shape or a sphere of its radius, since a center ray misses corners. Where a sweep is not possible, sub-step until each move is shorter than half the size of the object. Enable continuous collision detection only on fast rigidbodies. Give any time-of-impact search an iteration limit, and when it runs out stop at the last safe time instead of reporting a miss.",
+  "symptoms": [
+   "bullets or fast objects pass through walls",
+   "thin colliders are ignored at high speed",
+   "it only happens at low frame rates"
+  ],
+  "engines": {
+   "unity": "Rigidbody.collisionDetectionMode = ContinuousDynamic (sweep) or ContinuousSpeculative, which also covers spin and kinematic bodies but can stop at an edge it would have missed. Move the body with forces or MovePosition, because setting its Transform skips the sweep. For projectiles, Physics.Raycast/SphereCast from last to current position instead of a rigidbody.",
+   "unreal": "BodyInstance > Use CCD (bUseCCD). For kinematic movement use SetActorLocation(..., bSweep=true) or a SweepSingleByChannel.",
+   "godot": "RigidBody3D.continuous_cd = true (RigidBody2D has Cast Ray and Cast Shape). For bullets, move by hand in _physics_process and query first: PhysicsDirectSpaceState3D.cast_motion for a shape, intersect_ray for a point. A RayCast3D or ShapeCast3D node needs force_raycast_update or force_shapecast_update after you change its target in the same step."
+  },
+  "vr": "Hand-held weapons reach 10+ m/s in a swing and move between frames by more than their own thickness. Enable CCD on held items and tracked hand colliders, and sweep blade edges between frames for slicing and stabbing.",
+  "avoid": "Don't turn on continuous detection for every body, and don't thicken walls and hope. First compute speed x step time for the fastest object (for example speed * Time.fixedDeltaTime) and compare it with the thinnest collider it can meet; if the step is under about half that thickness, normal detection is fine and CCD only costs time. Instant-hit weapons should use a raycast, not a fast rigidbody, and a game that moves things one tile or pixel at a time has nothing to tunnel through.",
+  "verify": "Write a test that fires a body at the thinnest wall in the scene at 2x and 10x the game's top speed, at fixed steps of 1/30, 1/60 and 1/144 s, 100 runs each, and assert that zero runs end on the far side. Log speed * dt next to the wall thickness for the fastest objects; the ratio should stay under 0.5 for bodies without CCD. Compare physics time in the profiler with CCD on and off for N fast bodies (try 50 and 500) to confirm you only enabled it where it was needed.",
+  "terms": [
+   "bullet through paper",
+   "CCD",
+   "continuous collision detection",
+   "ContinuousDynamic",
+   "speculative CCD",
+   "projectiles pass through walls",
+   "fast objects through walls",
+   "swept collision",
+   "sweep test",
+   "thin wall",
+   "continuous_cd",
+   "falling through the floor"
+  ],
+  "bar": {
+   "shipped": "Diablo 3's physics uses a time-of-impact solver with sub-stepping, and because that is expensive it runs only between dynamic and static objects, where thrown ragdolls and debris would otherwise fall out of the world or stick in walls.",
+   "tells": [
+    "Thicker geometry catches the object at one speed and misses it again at a higher one",
+    "Speculative contacts stop an object against an invisible wall (a ghost collision)",
+    "A body stopped at the time of impact loses the rest of its step, which shows as a hitch"
+   ],
+   "source": "Continuous Collision"
+  },
+  "levers": [
+   "Speed times step against thickness: the numbers that tell you whether this is tunneling at all",
+   "Sweep or continuous mode on the fast object: the real fix",
+   "Physics rate: a shorter step helps everything a little and costs everything",
+   "Collider thickness: buys time until someone raises the speed",
+   "How the object is moved: writing the position directly skips every sweep",
+   "Layer matrix: an object that never collides, even when slow, has a wrong layer"
+  ]
+ },
+ "spatial-partitioning": {
+  "prompt": "Divide the world into square cells at least as wide as the largest object or search radius. Each step, put every object into its cell, then test each one against that cell and its eight neighbors. Skip pairs you have already tested. If cells are hashed into a table, two cells of the same query can share a bucket, so check each object's own cell before you report it. The grid only suggests pairs; run the real collision test on them.",
+  "symptoms": [
+   "collision or proximity checks scale as N²",
+   "'find enemies near me' is slow",
+   "frame time grows with object count"
+  ],
+  "engines": {
+   "unity": "Physics already has a broad phase; use Physics.OverlapSphereNonAlloc for physics objects. For non-physics queries (AI, boids) build your own grid: arrays filled by a counting sort in a Burst job, or a NativeParallelMultiHashMap to start with.",
+   "unreal": "Chaos already has a broad phase; use OverlapMultiByChannel. For gameplay queries without colliders, THierarchicalHashGrid2D in the AIModule, a hashed grid with several cell sizes, so big and small items can share it.",
+   "godot": "PhysicsDirectSpaceState3D.intersect_shape for physics; your own Dictionary-keyed grid for logic-only entities."
+  },
+  "vr": "Same as flat games. Useful for hand-proximity queries (what can I grab?) that run every frame for both hands.",
+  "avoid": "Don't add a grid or tree below roughly 50 objects, or when the profiler does not show the pair loop as the hot spot; brute force is as fast there and has no cell-size bugs. Physics colliders already sit in the engine's own broad phase, so a custom grid only makes sense for logic-only queries such as boids, AI sensing or bullet-vs-enemy checks outside the physics engine. If object sizes differ by more than about 10x, a single uniform grid performs badly and a quadtree or BVH is the better pick.",
+  "verify": "Print the number of pair tests per frame before and after: with 200 objects brute force is 19,900 and the grid should be a small fraction of that. Add a test that runs both methods on 1,000 random frames (include negative coordinates and objects sitting exactly on cell borders) and asserts that the sets of colliding pairs are identical. Then stress it with 1,000, 5,000 and 20,000 objects and record frame time; it should grow roughly linearly with N, not quadratically.",
+  "terms": [
+   "uniform grid",
+   "spatial hash",
+   "spatial hashing",
+   "quadtree",
+   "octree",
+   "BVH",
+   "bounding volume hierarchy",
+   "sweep and prune",
+   "broad phase",
+   "k-d tree",
+   "neighbor queries",
+   "O(n^2) collision"
+  ],
+  "levers": [
+   "Cell size: as wide as the search radius or the largest object, and at most twice that",
+   "Memory layout: flat arrays filled in one pass, no list per cell",
+   "How often you ask: spread sensing over several frames before you optimize the query",
+   "Density: no grid helps when everyone stands in one cell, so limit how many neighbors each one needs",
+   "Object sizes: keep the few giant ones in a separate list"
+  ]
+ },
+ "sweep-and-prune": {
+  "prompt": "Pick the axis along which the boxes are most spread out. Keep an array of boxes sorted by their minimum on that axis, and on each step repair the order with an insertion sort, which is almost free when things move little. For each box i, walk forward from i + 1 while min[j] <= max[i], and stop at the first box beyond it. Compare the other axes for each candidate, with <= so that touching counts, and emit the pair as (smaller id, larger id). Pass the pairs on to the exact shape test. Count comparisons per step, and choose the axis again when the count grows.",
+  "symptoms": [
+   "collision checks get slow when everything lines up or stacks",
+   "A hallway produces almost every possible candidate when swept across its width",
+   "Two touching crates disappear from the broad phase on an axis change"
+  ],
+  "engines": {
+   "unity": "PhysX has this built in. Project Settings > Physics > Broadphase Type offers Sweep and Prune, Multibox Pruning and Automatic Box Pruning, which suit wide flat worlds better. Write your own only for objects without colliders.",
+   "unreal": "Chaos has its own broad phase, so do not add one for physics bodies. For objects without collision, sort plain structs by their minimum X and sweep.",
+   "godot": "Physics bodies already have a broad phase. For objects without collision, sort an array of Rect2 or AABB with sort_custom on position.x and sweep."
+  },
+  "vr": "Keep hand colliders in the candidate set even during fast swings.",
+  "avoid": "Use a grid when the objects are similar in size and spread in every direction, and a bounding volume tree when you also need rays. Do not sweep along an axis where every box spans nearly the full range, such as X for a tower.",
+  "verify": "On 300 random scenes, compare the set of pairs with brute force: they must be identical, along every axis. Include equal edges, objects that teleport and boxes inside other boxes. Then line 100 boxes up in a long hallway and log comparisons for both axes: the long axis should need several times fewer.",
+  "terms": [
+   "SAP",
+   "broad phase",
+   "interval endpoints"
+  ]
+ },
+ "separating-axis": {
+  "prompt": "For each edge of both polygons, take the outward normal and normalize it. Project all corners of both shapes on it to get [minA, maxA] and [minB, maxB]. Moving B along the normal takes maxA - minB to clear, and against it takes maxB - minA. If either is below 0, the shapes are apart: stop. Otherwise keep the smallest value seen and its direction. This also handles one shape inside the other. At the end, move B by that depth in that direction, or split it between both bodies. In 3D, test the face normals of both shapes and the cross products of their edges: 15 axes for two boxes. Try the axis that separated the pair last step first, because it usually still does.",
+  "symptoms": [
+   "A small crate stays embedded after moving it by the length of the interval intersection",
+   "A pair of rotated boxes passes the AABB test but has a visible gap",
+   "my rotated boxes get pushed out in the wrong direction"
+  ],
+  "engines": {
+   "unity": "For colliders, call Physics.ComputePenetration: it returns the direction and distance that separate them. Write this test only for shapes without colliders, and draw the winning axis in OnDrawGizmos.",
+   "unreal": "For components, use UPrimitiveComponent::ComputePenetration, which returns the direction and distance out. Write this test only for shapes without collision, and draw the axes with DrawDebugLine.",
+   "godot": "Shape2D.collide_and_get_contacts compares two shapes directly, without a physics body. For your own polygons, read points from a ConvexPolygonShape2D and transform them first."
+  },
+  "vr": "Test controller proxies outside the rendering loop.",
+  "avoid": "Compare distances for two circles, and clamp the center into the box for a circle and a box. For many-sided or rounded 3D shapes, use GJK. Split concave shapes into convex parts first.",
+  "verify": "Test rotated corners, touching, one shape inside the other and swapped shape order. After moving B by the depth plus a small margin, the test must report a gap. Compare the depth with a worked case: [4, 5] inside [2, 8] must exit by 3, not by 1. Run 10,000 random convex pairs against another method, such as GJK, and assert the same answer.",
+  "terms": [
+   "SAT",
+   "minimum translation vector",
+   "convex polygon"
+  ]
+ },
+ "conservative-advancement": {
+  "prompt": "Set t = 0. Repeat at most 24 times: place both shapes at time t, find the gap d and the unit direction n from A to B. If d is at most the tolerance (2 mm for objects around a meter), return a hit at t. The closing speed bound is dot(vA - vB, n) + |spinA| * radiusA + |spinB| * radiusB, where each radius reaches the farthest point from the center. If the bound is 0 or less, or if it cannot close the gap in the time left, return clear. Otherwise add (d - half the tolerance) / bound to t. If the loop runs out, return unresolved with the last safe t, and let the caller stop the body there. Check for an overlap at t = 0 before the loop, and treat it as its own case.",
+  "symptoms": [
+   "a spinning blade passes through a post without a hit",
+   "A fast puck passes through a post between two samples",
+   "my time of impact search says clear and the object still goes through"
+  ],
+  "engines": {
+   "unity": "There is no public call for this. For motion without spin, use Rigidbody.SweepTest or Physics.SphereCast. For spinning bodies, Continuous Speculative considers the rotation. Write this search only for shapes you simulate yourself.",
+   "unreal": "A sweep such as SweepSingleByChannel returns Time, the fraction of the path, in FHitResult. It keeps the rotation fixed. For a spinning blade, sweep between the old and new position of several points along it.",
+   "godot": "cast_motion on PhysicsDirectSpaceState2D or 3D returns the safe and unsafe fraction of a straight motion. It ignores rotation and shapes that already overlap. Split a fast spin into several short casts."
+  },
+  "vr": "Include rotational tip speed for a tracked bat.",
+  "avoid": "Prefer a closed-form sweep for simple known shapes.",
+  "verify": "Compare with the exact answer: a disk that moves 10 m in one step past a post, with 1 m between centers at contact and a side offset of 0.8 m, must hit at 0.44 of the step. Offset 1.2 m must be clear. Offset 1.0 m may come back unresolved but never clear. Then spin a rod past a post 1,000 times, check each case against 400 small steps, and assert that no hit is reported as clear.",
+  "terms": [
+   "CCD",
+   "time of impact",
+   "closing speed"
+  ]
+ },
+ "gjk-epa": {
+  "prompt": "support(d) = the corner of A farthest along d minus the corner of B farthest along -d. GJK in 2D: start with one support point and search from it towards the origin. Add support(d); if it does not pass the origin along d, the shapes are apart. With two points, set d perpendicular to the edge, towards the origin. With three points a (newest), b and c, look at the outward perpendiculars of ab and ac: if the origin lies beyond one, drop the point opposite that edge and search that way, otherwise the origin is inside and the shapes overlap. EPA: wind the triangle counterclockwise, find the edge closest to the origin with its outward unit normal n and distance d, and get support(n). If it is no farther than d + 0.000001, the depth is d and moving B by n * d separates the shapes. Otherwise insert the point into that edge and repeat. Cap GJK at 32 and EPA at 64 rounds, and report when a cap is reached.",
+  "symptoms": [
+   "GJK finds contact across the open notch of a U-shaped collider",
+   "A convex overlap test reports a hit but gives no push-out vector",
+   "my GJK loops forever or flickers when shapes just touch"
+  ],
+  "engines": {
+   "unity": "For colliders, Physics.ComputePenetration gives the direction and depth, and one of the two must be convex. Write GJK only for shapes without colliders or for a deterministic simulation.",
+   "unreal": "For components, use UPrimitiveComponent::ComputePenetration. Chaos already runs GJK and EPA inside, so write your own only for shapes without collision.",
+   "godot": "Shape2D.collide_and_get_contacts, or collide_shape on the space state, cover engine shapes. For your own arrays of points, transform both to the same space first and plot the difference hull in _draw while you debug."
+  },
+  "vr": "Keep margins distinct from the visible controller mesh.",
+  "avoid": "For boxes and simple polygons, the separating axis test is shorter and easier to debug. For spheres and capsules, compare distances. Split concave meshes into convex parts first, because this test only sees their hull.",
+  "verify": "Run 10,000 random pairs of convex polygons against a separating axis test: the answers must match, and the depths must agree to 0.0001. Move B by the depth plus a small margin and assert a gap. Include identical shapes, shapes that only touch, one inside the other, and flat triangles. No case may reach the iteration cap.",
+  "terms": [
+   "Gilbert Johnson Keerthi",
+   "expanding polytope algorithm",
+   "Minkowski difference"
+  ]
  }
 }

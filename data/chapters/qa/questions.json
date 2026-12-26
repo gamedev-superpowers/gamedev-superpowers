@@ -104,32 +104,79 @@
    }
   ]
  },
- "automated-gameplay-tests": {
-  "question": "A test presses jump, waits 2 seconds and checks that the player landed. It fails about one run in thirty on the build machine. What is the best fix?",
+ "telemetry-heatmaps": {
+  "question": "Your map of player deaths shows one bright spot at the boss and nothing else. But testers complain about a corridor full of traps. How do you make the corridor visible?",
   "answers": [
-   "Check every frame for the landing, and fail only after a long timeout",
-   "Raise the wait to 5 seconds, so that a slow machine can finish in time",
-   "Retry up to three times, and pass the test if any one of the runs passes"
+   "Use a logarithmic color scale, so that smaller counts show up too",
+   "Turn off the blur, so that the boss's spot does not hide the corridor",
+   "Count only one in 10 boss deaths, so that the numbers are closer"
   ],
-  "why": "The test assumes how long something takes. Polling ends as soon as it happens and waits as long as needed, and a failure still means something is wrong.",
+  "why": "An ordinary scale measures every color against the highest count, so the corridor comes out almost black. A logarithmic scale gives small counts a color of their own, and changes no data. Coloring each area by its own maximum works as well. The blur reaches only a few cells, and leaving out boss deaths makes the map wrong.",
   "practice": [
    {
-    "question": "You fix a bug where a picked up key vanishes after loading. Your new test passes. What is missing before you trust it?",
+    "question": "Deaths on level 4 doubled on the heatmap after your new build. You also had three times as many testers that week. What do you do before touching the level?",
     "answers": [
-     "Seeing it fail on the code as it was before the fix",
-     "Running it ten more times to see that it stays green",
-     "Adding checks for every other item in the inventory"
+     "Divide the counts of each map by its number of sessions",
+     "Scale each map so its hottest cell is the same red",
+     "Switch both maps from a linear to a log color scale"
     ],
-    "why": "A test that has never failed may not test the bug at all. With the wrong save path or the wrong item it stays green either way."
+    "why": "More sessions make more deaths even if nothing changed. Scaling to the hottest cell hides the overall rate, and a log scale changes the colors without making the two builds comparable."
    },
    {
-    "question": "A test expects a door to report open on the same frame it is used. A cleanup moves that one frame later and the test fails. What should change?",
+    "question": "Your dashboard shows very few quits during level 6, yet half of the testers never start level 7. Events are sent every 30 seconds. What do you check first?",
     "answers": [
-     "The test should wait until the door is open, which is what players see",
-     "The cleanup should be undone, since it changed behavior a test relies on",
-     "The test should wait exactly one frame, to match how the door works now"
+     "Whether quitting sends what is still in the buffer",
+     "Whether the grid cells on level 6 are too coarse",
+     "Whether the color scale of level 6 is linear or log"
     ],
-    "why": "Assert outcomes, not internal timing. Waiting exactly one frame keeps the same weakness and moves it."
+    "why": "The events just before a player leaves sit in the buffer and are lost unless quitting flushes it to disk or the server. Cell size and color scale change how events look on the map, and these never arrived."
+   },
+   {
+    "question": "A heatmap shows a bright spot at one bridge: players die there far more than anywhere else. Widening it would take two weeks, and nobody has seen how they die. What do you ask for, to learn whether that would help?",
+    "answers": [
+     "Recordings of some players dying on the bridge",
+     "A finer grid with less blur over the bridge",
+     "Another month of deaths from the same build"
+    ],
+    "why": "Telemetry says where, and watching says why: an archer, a camera angle or a bridge meant to be dangerous would each need a different fix. A sharper or larger map still only says where."
+   }
+  ]
+ },
+ "automated-playtest-bots": {
+  "question": "Your reachability bot passed every level for months, but players now report that two levels can't be finished after a movement tweak. The bot reads jump height from a constant in its own code. What is the fix?",
+  "answers": [
+   "Read jump metrics straight from the shipped character config rather than hardcoded copies",
+   "Increase bot cadence from nightly to hourly so movement regressions surface much sooner",
+   "Replace reachability bots with recorded human input runs that match live player timing"
+  ],
+  "why": "A bot testing its own copy of the rules keeps passing after the real rules change. It must read the shipped settings. Running more often does not help a test that checks the wrong thing, and recorded playthroughs break with every level edit.",
+  "practice": [
+   {
+    "question": "Your gameplay test presses jump, waits half a second of real time and checks the landing. It fails on the busy build machine about once in ten. What do you change?",
+    "answers": [
+     "Advance a fixed number of game ticks instead",
+     "Retry the test until it passes three times over",
+     "Wait two seconds of real time before checking"
+    ],
+    "why": "Real time covers a different number of simulation steps on a slow machine. Retries and longer waits hide the problem, slow the suite and teach people to ignore red."
+   },
+   {
+    "question": "Your game has six hand-made levels and you play all of them every day while building it. A teammate wants a reachability bot. What is the better use of the week?",
+    "answers": [
+     "Keep playing them and test the rules that can regress",
+     "Write the bot now so that the levels stay completable",
+     "Train a learning agent to explore all of the levels"
+    ],
+    "why": "A few levels replayed daily already catch blocked paths, while cheap tests on combat or save rules guard what your runs may miss. A search bot or a trained agent pays off with many levels, generated ones or large spaces."
+   },
+   {
+    "question": "The bot finishes a puzzle level on every build, but testers give up there because they never notice the ledge they need. What does this tell you to do?",
+    "answers": [
+     "Watch people play, since the bot already knows the map",
+     "Count the bot's deaths as a measure of difficulty",
+     "Make the bot's jump shorter until it fails there too"
+    ],
+    "why": "A bot can use what a person never sees, so a pass proves only that a path exists. Its deaths say nothing about noticing, and a shortened jump would test rules that are not the game's."
    }
   ]
  },
@@ -159,6 +206,64 @@
      "They drop to about 9 px, which only just clears the Deck's minimum"
     ],
     "why": "1280 is two thirds of 1920, and two thirds of 12 px is 8 px. Measure the captured frame, not the font size in the editor."
+   }
+  ]
+ },
+ "automated-gameplay-tests": {
+  "question": "A test presses jump, waits 2 seconds and checks that the player landed. It fails about one run in thirty on the build machine. What is the best fix?",
+  "answers": [
+   "Check every frame for the landing, and fail only after a long timeout",
+   "Raise the wait to 5 seconds, so that a slow machine can finish in time",
+   "Retry up to three times, and pass the test if any one of the runs passes"
+  ],
+  "why": "The test assumes how long something takes. Polling ends as soon as it happens and waits as long as needed, and a failure still means something is wrong.",
+  "practice": [
+   {
+    "question": "You fix a bug where a picked up key vanishes after loading. Your new test passes. What is missing before you trust it?",
+    "answers": [
+     "Seeing it fail on the code as it was before the fix",
+     "Running it ten more times to see that it stays green",
+     "Adding checks for every other item in the inventory"
+    ],
+    "why": "A test that has never failed may not test the bug at all. With the wrong save path or the wrong item it stays green either way."
+   },
+   {
+    "question": "A test expects a door to report open on the same frame it is used. A cleanup moves that one frame later and the test fails. What should change?",
+    "answers": [
+     "The test should wait until the door is open, which is what players see",
+     "The cleanup should be undone, since it changed behavior a test relies on",
+     "The test should wait exactly one frame, to match how the door works now"
+    ],
+    "why": "Assert outcomes, not internal timing. Waiting exactly one frame keeps the same weakness and moves it."
+   }
+  ]
+ },
+ "crash-reporting": {
+  "question": "Your crash reports show only addresses for the build you released last month. The build machine has been cleaned since. What should have been done?",
+  "answers": [
+   "Archive the symbol files of each distributed build, keyed to the identifier in its dumps",
+   "Ship the symbol files with the game, so that reports arrive with function names in them",
+   "Rebuild the same commit when a report arrives and read the report against the new symbols"
+  ],
+  "why": "Only the symbols made with those binaries are sure to match. A rebuild may move code, and shipped symbols make a larger download that gives away your names.",
+  "practice": [
+   {
+    "question": "One crash group has 5,000 reports from 12 installs, another 900 reports from 800 installs. Which first?",
+    "answers": [
+     "The one on 800 installs, because it stops many more people from playing",
+     "The one with 5,000 reports, because frequency shows how easy it is to hit",
+     "Neither until the reports are matched with written descriptions from players"
+    ],
+    "why": "A machine in a loop can send the same crash all day. Distinct installs show how many players are hurt; the other group may be one bad setup."
+   },
+   {
+    "question": "Some players crash, yet no dump is ever written, even with an in-process handler. What is a likely reason?",
+    "answers": [
+     "The stack was smashed or the system ended the process before the handler could run",
+     "The upload server refused the reports because they were larger than its size limit",
+     "The players declined consent, so the handler never received the exception at all"
+    ],
+    "why": "Some failures kill the process without dispatching an exception. An outside watcher or the system's own dump collection catches more of them; consent only controls upload."
    }
   ]
  }

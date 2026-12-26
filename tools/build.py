@@ -103,12 +103,13 @@ def status(key):
     return "blocked" if v.get("blocked") or v.get("status") in (429, 503) else "broken"
 
 
+LEVELS = ("intro", "core", "deep")
 chapters, stages, concepts, questions = {}, [], [], {}
 seen_slugs = set()
 titles = set()
 
 for stage in curriculum:
-    stages.append({"name": stage["name"], "ids": list(stage["chapters"])})
+    stages.append({"name": stage["name"], "pitch": stage["pitch"], "ids": list(stage["chapters"])})
     for key, chapter in stage["chapters"].items():
         assert key not in chapters and chapter["lessons"], key
         chapters[key] = [chapter["title"], chapter["description"]]
@@ -182,6 +183,10 @@ for stage in curriculum:
             questions[slug] = q_map[slug]
 
         assert not human_by_slug, f"Unused lessons in {ch_dir / 'human.json'}: {list(human_by_slug)}"
+        levels = [LEVELS.index(concept["level"]) for concept in concepts[-len(chapter["lessons"]):]]
+        assert levels[0] == 0, f"data/chapters.json: {key} opens with a lesson that is not 'intro'"
+        for before, after, slug in zip(levels, levels[1:], chapter["lessons"][1:]):
+            assert before <= after, f"data/chapters.json: {key} gets easier again at {slug}"
 
 # Resolve technique family cross-references (a row's src may point at any ref title across concepts)
 by_title = {r["title"]: r for c in concepts for r in c["refs"]}
@@ -319,6 +324,12 @@ def art_lessons(node):
 for path in sorted((D / "art").glob("*.json")):
     unknown = {slug for slug in art_lessons(load(path)) if slug} - slugs
     assert not unknown, f"data/art/{path.name}: unknown lessons {sorted(unknown)}"
+chapter_of = {c["slug"]: c["category_id"] for c in concepts}
+for topic in load(D / "art/topics.json"):
+    place = f"data/art/topics.json: {topic['id']}"
+    assert set(topic["chapters"]) <= set(chapters), f"{place} names a chapter that does not exist"
+    twice = [slug for slug in topic.get("lessons", []) if chapter_of[slug] in topic["chapters"]]
+    assert not twice, f"{place} has {twice} through its chapter already"
 
 # Consoles, each with the credit its photo has to show
 consoles = load(D / "consoles.json")
@@ -612,8 +623,23 @@ canonical_people.sort(key=lambda p: (-len(p["lessonSlugs"]), -p["totalWorks"], p
 
 translations, translation_report = compile_translations()
 
+path_shelves = load(D / "paths.json")
+path_ids = [key for shelf in path_shelves for key in shelf["paths"]]
+assert len(path_ids) == len(set(path_ids)), "data/paths.json: two paths have the same id"
+for shelf in path_shelves:
+    for key, path in shelf["paths"].items():
+        place, slugs = f"data/paths.json: {key}", path["lessons"]
+        unknown = [slug for slug in slugs if slug not in seen_slugs]
+        assert not unknown, f"{place} names lessons that do not exist: {unknown}"
+        assert len(slugs) == len(set(slugs)), f"{place} has a lesson twice"
+        assert 10 <= len(slugs) <= 15, f"{place} has {len(slugs)} lessons, and a path has 10 to 15"
+        assert path["cover"] in slugs, f"{place}: the cover is the demo of one of its lessons"
+        assert all(other in path_ids and other != key for other in path["next"]), f"{place}: 'next' names a path that does not exist, or itself"
+        assert (ROOT / f"web/public/paths/{key}.webp").exists(), f"{place} has no picture yet: python tools/posters.py --paths --only {key}"
+
 data = {
     "stages": stages,
+    "paths": path_shelves,
     "questions": questions,
     "engines": load(D / "engines.json"),
     "chapters": chapters,

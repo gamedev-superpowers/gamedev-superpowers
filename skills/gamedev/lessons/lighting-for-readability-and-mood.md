@@ -46,7 +46,7 @@ From [VALORANT Shaders and Gameplay Clarity](https://technology.riotgames.com/ne
 
 ## Targets and checks
 
-Capture each gameplay space in grayscale from the game camera: the light and shadow sides of characters differ, and they stand apart from what is behind them in every corner. Walk each critical path both ways. Repeat with the darkest and lightest character skins and outfits. Ask a new player to point to the way forward on entering each space.
+Capture each gameplay space in grayscale from the game camera: the light and shadow sides of characters differ, and they stand apart from what is behind them in every corner. Walk each critical path both ways. Repeat with the darkest and lightest character skins and outfits. Ask a new player to point to the way forward on entering each space. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

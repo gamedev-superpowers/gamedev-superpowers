@@ -58,6 +58,36 @@
    "procedural vegetation"
   ]
  },
+ "seeded-noise": {
+  "prompt": "Build every value from the seed and the coordinates, not from a shared stream of random numbers. Add three to five octaves of 2D noise, doubling the frequency and halving the strength each time, and divide by the total strength. Save the seed and a version number for the generator. Give terrain, trees and loot their own seeds derived from the main one.",
+  "symptoms": [
+   "the same seed gives a different world",
+   "worlds look blobby or repetitive",
+   "generation differs between platforms"
+  ],
+  "engines": {
+   "unity": "Mathf.PerlinNoise has NO seed (offset the input instead). Prefer Unity.Mathematics noise.snoise/cnoise and Unity.Mathematics.Random(seed); avoid UnityEngine.Random for world gen.",
+   "unreal": "FRandomStream(Seed) for deterministic randoms; FMath::PerlinNoise2D/3D (unseeded, offset input).",
+   "godot": "FastNoiseLite with .seed, .fractal_octaves; RandomNumberGenerator with .seed (don't use the global randi())."
+  },
+  "vr": "No VR-specific concern, but deterministic generation also makes multiplayer and bug reproduction easier.",
+  "avoid": "Do not use noise for levels, landmarks, quests or anything that must be exactly authored: noise makes ground, so place important things by hand. Do not use an engine's unseeded noise (Mathf.PerlinNoise, FMath::PerlinNoise) when the world must be reproduced from a seed; offset the input or use a seeded generator. If maps are hand-made and nothing is saved by seed, there is no reason to add it. If generation is slow, that is a job for chunking, time slicing or jobs, not a different noise.",
+  "verify": "Generate the world twice with seed 42, including once in a fresh process, and assert the heightmap hashes match; a different seed must give a different hash. Generate chunk (3,5) first and again after generating others, and assert identical hashes (order independence). Keep a golden hash for seed 42 per generator version in the repo so a change without a version bump fails. Fire an unrelated random call (a particle effect) and assert the map hash does not change. Assert samples at integer coordinates are not all zero, and render a heightmap image to check for coastlines with three to five octaves.",
+  "terms": [
+   "Perlin noise",
+   "simplex noise",
+   "value noise",
+   "FastNoiseLite",
+   "FBM",
+   "fractal noise",
+   "octaves",
+   "Worley noise",
+   "cellular noise",
+   "random seed",
+   "PRNG",
+   "world seed"
+  ]
+ },
  "gradient-noise-fbm": {
   "prompt": "Implement 2D gradient noise per Perlin 2002: permutation table of 256 shuffled by the seed (duplicated to 512), 8 gradient directions, fade 6t^5-15t^4+10t^3, bilinear blend of the four corner dot products. fBm: sum octaves k = 0..N-1 with frequency lacunarity^k and amplitude gain^k, offset each octave by a constant so octaves do not align at the origin, and divide by the sum of amplitudes so output stays in [-1, 1]. Clamp octave count so the last octave's wavelength is >= 2 pixels. Expose seed, octaves, lacunarity, gain and base frequency. Debug view: the map, one row split into its octaves, and the noise calls per pixel.",
   "symptoms": [
@@ -194,41 +224,6 @@
    "source": "Procedural World Generation of 'Far Cry 5'"
   }
  },
- "splines": {
-  "prompt": "Implement a Bezier segment (p0, h0, h1, p1) with eval(t) and tangent(t). Build splines from knots with Bezier handles, or from Catmull-Rom points converted to handles with centripetal knots (knot gap = |P(i+1) - P(i)|^0.5). Per segment build a 32-sample arc-length table of cumulative lengths, and distanceToT(s) with a binary search plus a linear lerp. Carry a rotation-minimizing frame along the table samples with the double-reflection step, starting from up = (0,1,0) made perpendicular to the first tangent (pick another axis if the track starts vertically). Extrude a road: every 1 m along the curve place the cross-section in that frame, with the road UV v = distance / width. Add a closed-loop flag; on a loop, measure the twist left between the last frame and the first and spread it over the length, or the road jumps at the seam. Debug view: ticks every 1 m, the frames, and a curvature comb.",
-  "symptoms": [
-   "the car speeds up and slows down along my path",
-   "my camera path has kinks or loops at some points",
-   "the road mesh twists or flips along the curve",
-   "i need a road, river or rail that designers can edit",
-   "the curve overshoots between control points"
-  ],
-  "engines": {
-   "unity": "Add the Splines package (com.unity.splines, Unity 2022.3 and later). A SplineContainer holds Bezier splines whose knots have a TangentMode: AutoSmooth (tangents from the neighbor knots, close to Catmull-Rom), Linear, Mirrored, Continuous or Broken. Evaluate(spline index, t, out position, tangent, up) uses normalized t; use the PathIndexUnit.Distance conversion (ConvertIndexUnit) or SplineAnimate with its Speed method for constant speed. CalculateLength gives the length. Spline Extrude builds Circle, Square or Road meshes from a spline. Only Bezier is provided (EvaluateNurbs is a utility).",
-   "unreal": "USplineComponent: point types such as Curve, Linear, Constant, Curve Clamped and Curve Custom Tangent; query by distance with GetLocationAtDistanceAlongSpline, GetRotationAtDistanceAlongSpline, GetTransformAtDistanceAlongSpline and GetUpVectorAtDistanceAlongSpline, and GetSplineLength; ReparamStepsPerSegment sets the arc-length table resolution. Pass bUseConstantVelocity when sampling by time so the speed is steady. USplineMeshComponent bends a mesh between two points and tangents (ForwardAxis, SplineUpDir) for roads and rails; Landscape Splines carve the terrain and place meshes along roads. Roll comes from the control point rotation.",
-   "godot": "Path3D holds a Curve3D (Bezier points with in and out handles and tilt). The curve is baked at bake_interval (default 0.2 m): sample_baked(offset) and sample_baked_with_rotation(offset, cubic, apply_tilt) take the offset as a distance along the curve, so a PathFollow3D's progress (meters) moves at constant speed. Set rotation_mode to ROTATION_ORIENTED, which uses the up vectors baked when Curve3D.up_vector_enabled is on; tilt_enabled adds the per-point tilt as roll. Use loop for closed paths. For roads, extrude a polygon along the path with CSGPolygon3D in Path mode or write the sweep yourself."
-  },
-  "vr": "A camera or platform riding a spline is a comfort risk. Keep the speed profile smooth (ease the distance, not t), match curvature (G2) so lateral acceleration does not jump, and never roll or turn the headset view with the rail; bank only the vehicle and give the player a fixed reference such as a cockpit.",
-  "avoid": "Do not reach for splines for a straight corridor, a grid-aligned path or a pathfinder route; a polyline is simpler and exact. Do not use Catmull-Rom for a path that must not overshoot. Do not use Frenet frames for orientation. If you only need an easing curve for a value, use cubic Bezier easing and skip the arc-length table, because a 1D curve has no speed problem.",
-  "verify": "Walk the spline in 1 m steps for 1000 steps and print the straight-line distance between consecutive samples: the maximum error from 1 m must be under 1 percent on a track with bends wider than about 3 m (in tighter bends the straight line is shorter than the curve); compare with stepping t evenly, which should show a clearly larger spread. Check every joint: position difference under 1e-4 and tangent angle difference under 0.5 degrees. On a 3D test curve with an inflection, print the twist of the normal between consecutive frames: it must stay under 0.5 degrees per step with the rotation-minimizing frame, while the Frenet frame jumps. Feed Catmull-Rom points spaced 1 m and 10 m apart: the centripetal version must have no self-intersection and a bounded overshoot, the uniform one will not.",
-  "terms": [
-   "Bezier curve",
-   "cubic Bezier",
-   "Hermite spline",
-   "Catmull-Rom",
-   "centripetal Catmull-Rom",
-   "B-spline",
-   "NURBS",
-   "arc length parameterization",
-   "constant speed along a curve",
-   "rotation minimizing frame",
-   "parallel transport frame",
-   "Frenet frame",
-   "SplineComponent",
-   "Path3D",
-   "SplineContainer"
-  ]
- },
  "dungeon-generation": {
   "prompt": "Generate a 60 by 40 grid of floor and wall cells from a seed. Implement three carvers: BSP (split until leaves are about 10 by 8, put a room at 70% of each leaf, join sibling rooms with an L-shaped corridor), cellular automata (45% random walls, then 4 smoothing passes with the 5-wall rule) and a drunkard walk (stop at 40% floor). After carving, run a breadth-first flood fill from the start cell and keep the largest region. Put the exit at the cell with the longest path from the start. If the region is under 35% of the grid or the path is under 30 steps, retry, up to 20 attempts. Debug view: unreachable floor in red, the start-to-exit path highlighted, and the floor percentage and region count printed.",
   "symptoms": [
@@ -338,122 +333,6 @@
    "Paul Merrell"
   ]
  },
- "hydraulic-erosion": {
-  "prompt": "Implement droplet erosion (after Beyer 2015): per drop, random start; per step (max 30) compute height and gradient by bilinear interpolation; dir = dir*inertia - grad*(1-inertia), normalized; move one cell; dh = newHeight - oldHeight; capacity = max(-dh * speed * water * capacityFactor, minCapacity). If carrying more than capacity or dh > 0, deposit (fill up to dh when going uphill, else (sediment-capacity)*depositRate) bilinearly at the old position; else erode min((capacity-sediment)*erodeRate, -dh) using a radius-3 weighted brush. speed = sqrt(max(0, speed^2 - dh*gravity)), water *= (1 - evaporation). When a drop ends or leaves the map, put its remaining sediment back with the same brush at its last cell. Starting values for heights in 0-1: inertia 0.05, capacityFactor 4, minCapacity 0.01, erodeRate 0.3, depositRate 0.3, evaporation 0.01, gravity 4, speed 1, water 1, 100,000 drops on 256 x 256. Expose drops, erode, deposit, inertia, seed. Never erode more than -dh in a step. Debug view: drop paths this frame, total soil moved.",
-  "symptoms": [
-   "noise terrain looks fake and lumpy",
-   "my terrain has no valleys or rivers",
-   "erosion leaves spikes and pits",
-   "erosion simulation takes too long",
-   "terrain looks the same at every slope"
-  ],
-  "engines": {
-   "unity": "Run droplets in a compute shader (Lague's project shows how) or a Burst job over a float array, then write it to TerrainData.SetHeights. Bake in the editor; store the eroded heightmap.",
-   "unreal": "Landscape has an Erosion tool and the Landscape Patch and Water plugins; for procedural maps run droplets in C++ or use an external tool such as Gaea or World Machine and import the height map.",
-   "godot": "Run droplets in C# or a compute shader (RenderingDevice) on an Image or float array, then build a mesh or a HeightMapShape3D. Bake to a 16-bit height texture for runtime."
-  },
-  "vr": "Eroded terrain reads especially well in VR flight and landscape games, where depth cues come from valleys and ridges; bake at high resolution and keep runtime cost at zero.",
-  "avoid": "Do not erode when the terrain is mostly hand-sculpted; use the editor's erosion brush on regions instead. Do not run it at runtime on low-end hardware or when the map regenerates often.",
-  "verify": "Track total soil moved and max height change per 10,000 drops; changes should shrink, not grow (growth means pits or spikes). Compare the mean height before and after: it must stay within 0.1% (a drop of several percent means sediment is lost). Count cells lower than all 8 neighbors: after 100,000 drops there must not be more than before. Time the bake and keep it under your load budget, or move it offline.",
-  "terms": [
-   "hydraulic erosion",
-   "thermal erosion",
-   "droplet erosion",
-   "terrain erosion",
-   "sediment",
-   "talus angle",
-   "Gaea",
-   "World Machine"
-  ]
- },
- "constraint-level-gen": {
-  "prompt": "Split the generator into three lists in one file the designer can read: choices (what the solver may place, with minimum and maximum counts), derived facts (reachability, distances, what a key opens) and constraints that must never happen. Prototype in clingo, or a CP-SAT or SAT solver if the project already has one. Generate offline and ship the levels as data unless runtime generation is required; then run the solver off the main thread with a seed, a time limit and a hand-made fallback. Check every output with an independent validator that uses the game's own movement and rules. Where a level must force a skill or item, state the unwanted route and reject levels that allow it: solve again with that item removed or that rule banned and require no solution. Randomize the solver's choices and compare outputs for sameness.",
-  "symptoms": [
-   "generated levels are sometimes impossible to finish",
-   "the puzzle can be solved without the mechanic it teaches",
-   "every fix to the generator breaks another rule",
-   "the generator rerolls for a long time and sometimes hangs",
-   "all generated levels look the same"
-  ],
-  "engines": {
-   "unity": "No built-in constraint solver for level layout. Run clingo or another solver from an editor script and import its output into ScriptableObject assets, so builds ship data and no solver binary.",
-   "unreal": "The PCG framework scatters and filters content and is not a general constraint solver. Run the solver from an editor utility or commandlet and save the results as Data Assets; if players need new levels at runtime, check that the solver's license and target platforms allow linking it.",
-   "godot": "No built-in solver. Call it from an @tool script or an EditorScript and save each result as a Resource."
-  },
-  "vr": "A solve of unpredictable length must not sit in the frame. Generate before the level starts or ship the levels.",
-  "levers": [
-   "Grid size and number of placeable things: preparation time and memory",
-   "How the rules are encoded (reachability, not move sequences): solve time by orders of magnitude",
-   "Which constraints are hard: whether any level exists",
-   "Solver randomness and heuristic: variety of the output",
-   "Shortcut checks: level quality and a much harder search",
-   "Splitting into stages or rooms: size of each solve and loss of global guarantees",
-   "Offline batch or runtime: the time you can afford"
-  ],
-  "avoid": "Do not use a solver for large maps in one piece, for graded qualities such as fun, or where carving plus a flood fill already guarantees what the game needs. Do not add a solver dependency to a shipped build without the user's agreement. Do not call a level valid because the solver returned it: the encoding can disagree with the game.",
-  "verify": "Generate at least 1,000 levels from recorded seeds and assert every one passes the game-rules validator. For each forced mechanic, assert no solution exists without it. Log preparation time and search time separately, at the largest map size, with the 50th and 99th percentiles and the number of timeouts. Measure variety with a figure that matters in play (route length, key position, open area) and plot its spread. Feed the constraints an impossible case and assert the fallback loads. Regenerate after a game-rule change and rerun the validator.",
-  "terms": [
-   "answer set programming",
-   "ASP",
-   "clingo",
-   "constraint solving",
-   "constraint programming",
-   "SAT",
-   "CP-SAT",
-   "declarative level generation",
-   "design space",
-   "shortcut-free puzzle"
-  ]
- },
- "mission-space-grammars": {
-  "prompt": "Keep two data models. Mission: a directed graph of typed task nodes (start, goal, obstacle, lock, key, reward, boss) with an explicit link from every key to its lock. Space: rooms and connections on a grid, each room recording the mission node it came from. Write rewrite rules as data (pattern, replacement, weight, limits) and apply them with a seeded generator until a size target, with an attempt cap; resolve abstract nodes into concrete content last. Start from a loop between entrance and goal if the level should offer two routes or a way back. Validate the graph by simulating a player who collects keys, then embed it so that connections exist only where the graph has edges, and validate the finished map again with the game's movement. Retry with a new seed on failure and keep a hand-made fallback. Add a viewer that prints the graph after each rule with the rule's name.",
-  "symptoms": [
-   "the dungeon is just random rooms with no sense of progress",
-   "a key spawns behind the door it opens",
-   "players can skip most of the level through a shortcut",
-   "every generated level is a corridor with dead ends",
-   "the boss room is next to the start"
-  ],
-  "engines": {
-   "unity": "No built-in graph grammar. Author rules as ScriptableObject assets, generate the graph in plain C#, then place room prefabs or paint a Tilemap from it, with System.Random seeded per level.",
-   "unreal": "No built-in mission grammar. Store rules in Data Assets, generate in C++ or Blueprint with an FRandomStream, then load room levels or spawn modules from the result. The PCG framework can dress rooms after the layout is fixed.",
-   "godot": "No built-in grammar. Define rules as custom Resource classes, generate with a seeded RandomNumberGenerator, then instance room scenes or fill TileMapLayer cells."
-  },
-  "vr": "Loops and shortcuts cut backtracking, which matters more when walking is tiring. Check room sizes at headset scale, since a grid cell that reads well on a monitor can feel cramped.",
-  "levers": [
-   "Rule set and weights: what kinds of structure appear",
-   "Starting shape (line, loop, hub): pacing and backtracking",
-   "Size target and recursion limit: length and depth of the level",
-   "Order of resolution: whether theme and difficulty stay consistent",
-   "Embedding method and grid: how often a layout fails and how rooms feel",
-   "Room templates per node type: the look, separate from the structure",
-   "Obstacle and key variety: how repetitive the same graph feels"
-  ],
-  "avoid": "Do not build a grammar for levels without locks, order or branching, or for a game with only one kind of obstacle. Do not rewrite an existing generator that players like: add the mission as a layer that places keys and gates on its rooms. Do not expect the grammar to make an encounter fun; it arranges content someone has to author.",
-  "verify": "Generate 10,000 seeds: assert each mission graph is solvable by collecting keys in order, each key is linked to one lock and reachable without passing it, and the finished map passes the same test with the player's real moves. Assert no connection in the map is missing from the graph, since that would be a shortcut. Report retries and fallbacks per 1,000 seeds, generation time at the 99th percentile, the share of seeds that use each rule, and the spread of route length. A rule used under 1% of the time is dead or mis-weighted.",
-  "bar": {
-   "shipped": "Unexplored grows each floor by graph rewriting on a fixed grid, starting from a loop with one of 24 cycle types, keeps lock and key links through every later rule, leaves obstacles abstract until themes and enemy pools are chosen, and only then expands the graph into tiles in several passes.",
-   "tells": [
-    "Every level is a tree with keys at the ends of dead ends",
-    "The same three rooms in the same order on every seed",
-    "A lock whose key was placed by a separate random pass"
-   ],
-   "cost": "About 5,000 authored find-and-replace rules in each of the game's two generators.",
-   "source": "Dungeon Generation in Unexplored"
-  },
-  "terms": [
-   "graph grammar",
-   "mission and space",
-   "cyclic dungeon generation",
-   "graph rewriting",
-   "lock and key",
-   "shape grammar",
-   "Ludoscope",
-   "Unexplored",
-   "Joris Dormans",
-   "quest graph"
-  ]
- },
  "text-grammars": {
   "prompt": "Store the grammar as data writers can edit: symbol to a list of templates, each with optional conditions on world facts and a weight. Expand recursively with a seeded generator, a depth limit and variables that are chosen once per scope (speaker, quest, save) and reused. Filter by conditions before picking, keep a short history per symbol to avoid repeats, and give every symbol an unconditional fallback. For quests, expand a structure first (giver's motive, strategy, steps with real targets taken from the world), check that every step can be done now, and only then write text from that structure. Keep each translatable unit a whole sentence with named arguments. Save the seed and chosen variables so a reloaded game shows the same text. Provide a tool that prints 200 samples and any unused or missing symbols.",
   "symptoms": [
@@ -499,6 +378,34 @@
    "quest generation",
    "procedural oatmeal",
    "barks"
+  ]
+ },
+ "hydraulic-erosion": {
+  "prompt": "Implement droplet erosion (after Beyer 2015): per drop, random start; per step (max 30) compute height and gradient by bilinear interpolation; dir = dir*inertia - grad*(1-inertia), normalized; move one cell; dh = newHeight - oldHeight; capacity = max(-dh * speed * water * capacityFactor, minCapacity). If carrying more than capacity or dh > 0, deposit (fill up to dh when going uphill, else (sediment-capacity)*depositRate) bilinearly at the old position; else erode min((capacity-sediment)*erodeRate, -dh) using a radius-3 weighted brush. speed = sqrt(max(0, speed^2 - dh*gravity)), water *= (1 - evaporation). When a drop ends or leaves the map, put its remaining sediment back with the same brush at its last cell. Starting values for heights in 0-1: inertia 0.05, capacityFactor 4, minCapacity 0.01, erodeRate 0.3, depositRate 0.3, evaporation 0.01, gravity 4, speed 1, water 1, 100,000 drops on 256 x 256. Expose drops, erode, deposit, inertia, seed. Never erode more than -dh in a step. Debug view: drop paths this frame, total soil moved.",
+  "symptoms": [
+   "noise terrain looks fake and lumpy",
+   "my terrain has no valleys or rivers",
+   "erosion leaves spikes and pits",
+   "erosion simulation takes too long",
+   "terrain looks the same at every slope"
+  ],
+  "engines": {
+   "unity": "Run droplets in a compute shader (Lague's project shows how) or a Burst job over a float array, then write it to TerrainData.SetHeights. Bake in the editor; store the eroded heightmap.",
+   "unreal": "Landscape has an Erosion tool and the Landscape Patch and Water plugins; for procedural maps run droplets in C++ or use an external tool such as Gaea or World Machine and import the height map.",
+   "godot": "Run droplets in C# or a compute shader (RenderingDevice) on an Image or float array, then build a mesh or a HeightMapShape3D. Bake to a 16-bit height texture for runtime."
+  },
+  "vr": "Eroded terrain reads especially well in VR flight and landscape games, where depth cues come from valleys and ridges; bake at high resolution and keep runtime cost at zero.",
+  "avoid": "Do not erode when the terrain is mostly hand-sculpted; use the editor's erosion brush on regions instead. Do not run it at runtime on low-end hardware or when the map regenerates often.",
+  "verify": "Track total soil moved and max height change per 10,000 drops; changes should shrink, not grow (growth means pits or spikes). Compare the mean height before and after: it must stay within 0.1% (a drop of several percent means sediment is lost). Count cells lower than all 8 neighbors: after 100,000 drops there must not be more than before. Time the bake and keep it under your load budget, or move it offline.",
+  "terms": [
+   "hydraulic erosion",
+   "thermal erosion",
+   "droplet erosion",
+   "terrain erosion",
+   "sediment",
+   "talus angle",
+   "Gaea",
+   "World Machine"
   ]
  },
  "voxel-meshing": {
@@ -556,5 +463,93 @@
    "cost": "No Man's Sky's regions of 32 m are polygonized with overlap, about 36 voxels on a side, at about 6 bytes a voxel (GDC 2017).",
    "source": "Continuous World Generation in 'No Man's Sky'"
   }
+ },
+ "mission-space-grammars": {
+  "prompt": "Keep two data models. Mission: a directed graph of typed task nodes (start, goal, obstacle, lock, key, reward, boss) with an explicit link from every key to its lock. Space: rooms and connections on a grid, each room recording the mission node it came from. Write rewrite rules as data (pattern, replacement, weight, limits) and apply them with a seeded generator until a size target, with an attempt cap; resolve abstract nodes into concrete content last. Start from a loop between entrance and goal if the level should offer two routes or a way back. Validate the graph by simulating a player who collects keys, then embed it so that connections exist only where the graph has edges, and validate the finished map again with the game's movement. Retry with a new seed on failure and keep a hand-made fallback. Add a viewer that prints the graph after each rule with the rule's name.",
+  "symptoms": [
+   "the dungeon is just random rooms with no sense of progress",
+   "a key spawns behind the door it opens",
+   "players can skip most of the level through a shortcut",
+   "every generated level is a corridor with dead ends",
+   "the boss room is next to the start"
+  ],
+  "engines": {
+   "unity": "No built-in graph grammar. Author rules as ScriptableObject assets, generate the graph in plain C#, then place room prefabs or paint a Tilemap from it, with System.Random seeded per level.",
+   "unreal": "No built-in mission grammar. Store rules in Data Assets, generate in C++ or Blueprint with an FRandomStream, then load room levels or spawn modules from the result. The PCG framework can dress rooms after the layout is fixed.",
+   "godot": "No built-in grammar. Define rules as custom Resource classes, generate with a seeded RandomNumberGenerator, then instance room scenes or fill TileMapLayer cells."
+  },
+  "vr": "Loops and shortcuts cut backtracking, which matters more when walking is tiring. Check room sizes at headset scale, since a grid cell that reads well on a monitor can feel cramped.",
+  "levers": [
+   "Rule set and weights: what kinds of structure appear",
+   "Starting shape (line, loop, hub): pacing and backtracking",
+   "Size target and recursion limit: length and depth of the level",
+   "Order of resolution: whether theme and difficulty stay consistent",
+   "Embedding method and grid: how often a layout fails and how rooms feel",
+   "Room templates per node type: the look, separate from the structure",
+   "Obstacle and key variety: how repetitive the same graph feels"
+  ],
+  "avoid": "Do not build a grammar for levels without locks, order or branching, or for a game with only one kind of obstacle. Do not rewrite an existing generator that players like: add the mission as a layer that places keys and gates on its rooms. Do not expect the grammar to make an encounter fun; it arranges content someone has to author.",
+  "verify": "Generate 10,000 seeds: assert each mission graph is solvable by collecting keys in order, each key is linked to one lock and reachable without passing it, and the finished map passes the same test with the player's real moves. Assert no connection in the map is missing from the graph, since that would be a shortcut. Report retries and fallbacks per 1,000 seeds, generation time at the 99th percentile, the share of seeds that use each rule, and the spread of route length. A rule used under 1% of the time is dead or mis-weighted.",
+  "bar": {
+   "shipped": "Unexplored grows each floor by graph rewriting on a fixed grid, starting from a loop with one of 24 cycle types, keeps lock and key links through every later rule, leaves obstacles abstract until themes and enemy pools are chosen, and only then expands the graph into tiles in several passes.",
+   "tells": [
+    "Every level is a tree with keys at the ends of dead ends",
+    "The same three rooms in the same order on every seed",
+    "A lock whose key was placed by a separate random pass"
+   ],
+   "cost": "About 5,000 authored find-and-replace rules in each of the game's two generators.",
+   "source": "Dungeon Generation in Unexplored"
+  },
+  "terms": [
+   "graph grammar",
+   "mission and space",
+   "cyclic dungeon generation",
+   "graph rewriting",
+   "lock and key",
+   "shape grammar",
+   "Ludoscope",
+   "Unexplored",
+   "Joris Dormans",
+   "quest graph"
+  ]
+ },
+ "constraint-level-gen": {
+  "prompt": "Split the generator into three lists in one file the designer can read: choices (what the solver may place, with minimum and maximum counts), derived facts (reachability, distances, what a key opens) and constraints that must never happen. Prototype in clingo, or a CP-SAT or SAT solver if the project already has one. Generate offline and ship the levels as data unless runtime generation is required; then run the solver off the main thread with a seed, a time limit and a hand-made fallback. Check every output with an independent validator that uses the game's own movement and rules. Where a level must force a skill or item, state the unwanted route and reject levels that allow it: solve again with that item removed or that rule banned and require no solution. Randomize the solver's choices and compare outputs for sameness.",
+  "symptoms": [
+   "generated levels are sometimes impossible to finish",
+   "the puzzle can be solved without the mechanic it teaches",
+   "every fix to the generator breaks another rule",
+   "the generator rerolls for a long time and sometimes hangs",
+   "all generated levels look the same"
+  ],
+  "engines": {
+   "unity": "No built-in constraint solver for level layout. Run clingo or another solver from an editor script and import its output into ScriptableObject assets, so builds ship data and no solver binary.",
+   "unreal": "The PCG framework scatters and filters content and is not a general constraint solver. Run the solver from an editor utility or commandlet and save the results as Data Assets; if players need new levels at runtime, check that the solver's license and target platforms allow linking it.",
+   "godot": "No built-in solver. Call it from an @tool script or an EditorScript and save each result as a Resource."
+  },
+  "vr": "A solve of unpredictable length must not sit in the frame. Generate before the level starts or ship the levels.",
+  "levers": [
+   "Grid size and number of placeable things: preparation time and memory",
+   "How the rules are encoded (reachability, not move sequences): solve time by orders of magnitude",
+   "Which constraints are hard: whether any level exists",
+   "Solver randomness and heuristic: variety of the output",
+   "Shortcut checks: level quality and a much harder search",
+   "Splitting into stages or rooms: size of each solve and loss of global guarantees",
+   "Offline batch or runtime: the time you can afford"
+  ],
+  "avoid": "Do not use a solver for large maps in one piece, for graded qualities such as fun, or where carving plus a flood fill already guarantees what the game needs. Do not add a solver dependency to a shipped build without the user's agreement. Do not call a level valid because the solver returned it: the encoding can disagree with the game.",
+  "verify": "Generate at least 1,000 levels from recorded seeds and assert every one passes the game-rules validator. For each forced mechanic, assert no solution exists without it. Log preparation time and search time separately, at the largest map size, with the 50th and 99th percentiles and the number of timeouts. Measure variety with a figure that matters in play (route length, key position, open area) and plot its spread. Feed the constraints an impossible case and assert the fallback loads. Regenerate after a game-rule change and rerun the validator.",
+  "terms": [
+   "answer set programming",
+   "ASP",
+   "clingo",
+   "constraint solving",
+   "constraint programming",
+   "SAT",
+   "CP-SAT",
+   "declarative level generation",
+   "design space",
+   "shortcut-free puzzle"
+  ]
  }
 }

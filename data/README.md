@@ -4,7 +4,8 @@ Everything the site and the plugin say is in this folder. This file says where a
 
 | File or folder | What it holds |
 | --- | --- |
-| `chapters.json` | The order of the chapters, and of the lessons in each |
+| `chapters.json` | The parts of the course, their chapters and the lessons in each, all in order |
+| `paths.json` | The ready paths on the Learn page |
 | `chapters/<chapter>/` | The lessons |
 | `lessons/<slug>.md` | The long read of a lesson. Optional |
 | `sources.json`, `library.json` | Sources that two or more lessons cite, and books |
@@ -51,8 +52,6 @@ If `text` reads like a specification ("Integrate the ball every step"), or `prom
 
 ### Levels
 
-A chapter opens with `intro` lessons and climbs. It never opens on a `deep` one.
-
 | `level` | The reader | The lesson |
 | --- | --- | --- |
 | `intro` | Has played games | One idea, and something to see and feel. No mathematics beyond arithmetic |
@@ -67,6 +66,21 @@ An agent tends to change the first thing that explains a complaint, and to stop 
 - `bar` describes a version good enough to ship. `shipped` says in sentences what it does that a first version leaves out. `tells` lists the signs of a first version, to look for in a run or a picture. `cost` is a measured cost with its hardware. `source` is the exact title of one of the lesson's references. `shipped` and `source` are required.
 
 Take every number in a `bar` from a production source you opened. An invented bar is worse than none, because agents build to it.
+
+## Chapters and paths
+
+The lessons have two orders. A chapter holds one subject, and every lesson is in exactly one. A path answers "I want to make a card game": it takes the lessons for that from any chapter.
+
+A **chapter** opens with `intro` and only climbs: `build.py` stops when it gets easier again. Six to twenty lessons is a good size. When a chapter grows past that, look for the two subjects inside it. A new chapter also needs an icon in `web/src/lib/chapter-icons.ts`. When one goes away, its old address needs a line in `web/public/_redirects` and in `web/src/scripts/lesson-list.ts`.
+
+A **path** has 10 to 15 lessons.
+
+- A lesson needs only the ones before it, or what anybody who plays games knows. The first lessons give something to feel, and the hard ones come late.
+- `name` answers "What do you want to make?" or "get good at", `pitch` is one short line, and `description` says what the visitor will be able to do. `terms` are other words people type for it.
+- `cover` is the lesson whose demo is the picture, and `frame` the part of it to show: left, top and width on a canvas 640 pixels wide. `python tools/posters.py --paths --only <id>` makes the picture. Look at it.
+- `next` names three paths to follow after this one.
+
+The kinds of games are in the plugin too, as `goals.md`.
 
 ## Sources
 

@@ -306,5 +306,36 @@
    "Inputs: recorded at the tick that used them, not when they arrived",
    "Floating point: compiler, CPU and math functions, once more than one build has to agree"
   ]
+ },
+ "fixed-point-math": {
+  "prompt": "Introduce a Fixed type for all simulation state: int64 storage with 32 fractional bits (or int32 with 16 if range allows), operators +,-,* (128-bit or split multiply, then >> FRAC with rounding), / (pre-shift, check divide-by-zero), comparisons, saturating variants, and conversions from float only at load time or for display. Provide sin/cos via a 4096-entry table with interpolation, sqrt via integer Newton steps, and atan2 via table. Add unit tests that compare with double precision over the expected range and a fuzz test for overflow. Ban float in the simulation module with a lint rule.",
+  "symptoms": [
+   "objects teleport or wrap around when they go far from the origin",
+   "slow movement stops completely because small steps round to 0",
+   "replays diverge only between platforms or compiler settings",
+   "jittery rotation from a coarse sine table",
+   "audio crackles or clips after gain changes in integer DSP code"
+  ],
+  "engines": {
+   "unity": "No fixed-point type in the engine or Unity.Mathematics. Write or adopt a Fixed struct for simulation code, keep it in a separate assembly with no UnityEngine float maths, and convert to Vector3 only for rendering.",
+   "unreal": "No engine fixed-point type. Implement one in a plain C++ module (int64 with operators), keep it out of Blueprint-exposed gameplay floats, and convert to FVector for display.",
+   "godot": "No built-in fixed type, but GDScript ints are 64-bit, so a 32.32 or 48.16 scheme works in script; use C# or GDExtension for heavy maths and convert to Vector3 for nodes."
+  },
+  "vr": "Rendering in VR should stay in floats, but if a VR game uses lockstep or rollback, cross-play between Quest (ARM), PC VR (x86) and PSVR2 (x86) is exactly the case where float results can differ. Keep the shared simulation in fixed point and quantize tracked head and hand poses into it at a known precision.",
+  "avoid": "Don't use fixed-point for rendering, UI, audio effects, or any code whose results never need to match across machines; floats are simpler and fast. If the game isn't lockstep, rollback or replay-critical, or ships on one platform and build, a float simulation with a fixed timestep and a seeded RNG is usually deterministic enough, but test it. Look for an existing library before writing your own.",
+  "verify": "Unit test every operation against double precision over the expected range, and require an error of at most one unit of the last place (2^-16 for 16.16) for add, subtract, multiply and divide. Give sine and atan2 their own limit: a 4096-entry table with linear interpolation is good to about 3e-7, which is one unit in 16.16 but more than a thousand units with 32 fractional bits. Run a fuzz test of millions of random pairs that compares results with a wider type to catch overflow. Test edge cases: multiplying maximum values, divide by zero, negative rounding, sqrt(0), atan2(0, 0). Run the same simulation on two platforms (for example Windows x64 and Android ARM) and compare the state hash after 100,000 ticks. Search the simulation module for float and double: the count should be 0.",
+  "terms": [
+   "fixed point",
+   "fixed-point arithmetic",
+   "16.16",
+   "fixed_t",
+   "FRACBITS",
+   "Q16.16",
+   "integer math determinism",
+   "cross-platform determinism",
+   "float vs fixed",
+   "FixedMath",
+   "deterministic floats"
+  ]
  }
 }

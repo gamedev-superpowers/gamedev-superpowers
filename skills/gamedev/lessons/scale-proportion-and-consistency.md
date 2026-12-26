@@ -34,7 +34,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Walk the test map with the gameplay camera: the character passes doors without snagging, the camera does not clip at corners, ceilings do not crowd the frame. A script lists meshes whose bounds fall outside the table for their category. Line up random assets under one light and compare texel density and bevel width.
+Walk the test map with the gameplay camera: the character passes doors without snagging, the camera does not clip at corners, ceilings do not crowd the frame. A script lists meshes whose bounds fall outside the table for their category. Line up random assets under one light and compare texel density and bevel width. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

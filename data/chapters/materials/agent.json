@@ -156,6 +156,56 @@
    "source": "Company of Heroes 2 Rendering Tech: The cold facts of recreating the hardest winter conditions of World War 2"
   }
  },
+ "pbr-maps": {
+  "prompt": "Make a base color map with no shadows or highlights, a roughness map, a metalness map with hardly any values between 0 and 1, and a normal map. Mark the base color as sRGB and the rest as linear data. Store the grayscale maps together, one per color channel. Always give the scene something to reflect, from an environment map or a probe.",
+  "symptoms": [
+   "metal looks like plastic",
+   "materials look different under each light",
+   "baked shadows in textures"
+  ],
+  "engines": {
+   "unity": "URP/HDRP Lit use SMOOTHNESS (1 − roughness), usually in the metallic map's alpha (URP) or the Mask Map's alpha (HDRP: R metallic, G AO, B detail mask, A smoothness).",
+   "unreal": "Roughness directly; pack ORM (R AO, G roughness, B metallic) with sRGB off.",
+   "godot": "ORMMaterial3D takes one packed texture (R occlusion, G roughness, B metallic). StandardMaterial3D takes separate maps and lets you pick the channel of each."
+  },
+  "vr": "Specular aliasing (sparkling highlights on bumpy shiny surfaces) is very visible in VR. Use geometric specular anti-aliasing (HDRP and URP have options) or raise roughness slightly at distance.",
+  "avoid": "Do not build a full set of maps for flat, cartoon, pixel or unlit styles, or for small and distant props where one roughness value and a base color are enough. On mobile and web, pack grayscale maps into channels to save memory. Do not paint partial metalness except at transitions. If a metal looks black, the scene has nothing to reflect (add a probe or environment map); changing the maps will not fix it.",
+  "verify": "Assert import flags: base color sRGB on, roughness, metalness and AO sRGB off. Check the metalness histogram: over 95% of pixels at 0.05 or below, or 0.95 or above. Check that base color has no pixel below about 40 or above about 240 in sRGB (2% to 87% of light), apart from metals. Render the material on a sphere under three lights (noon, indoor, night probe) and take screenshots; none should look broken. Invert the roughness map once and confirm shiny and dull swap, to prove which convention the engine uses.",
+  "terms": [
+   "PBR",
+   "physically based rendering",
+   "metallic roughness",
+   "metallic smoothness",
+   "ORM texture",
+   "roughness map",
+   "metallic map",
+   "albedo",
+   "base color map",
+   "mask map",
+   "specular glossiness",
+   "metalness workflow"
+  ],
+  "levers": [
+   "Environment: a metal with nothing to reflect is black whatever its maps say.",
+   "Color flags: a roughness map read as color turns shiny.",
+   "Roughness: the width of the highlight, which people read as the material.",
+   "Metalness: paint, rust and dirt are 0 and bare metal is 1.",
+   "Base color: shadows and highlights painted in stay put when the light moves.",
+   "Normal map convention: a flipped green channel turns bumps into dents.",
+   "Exposure and tone mapping: make correct materials look flat or burnt.",
+   "Smoothness or roughness: an inverted map swaps shiny and dull."
+  ],
+  "bar": {
+   "shipped": "Every material fills the same few attributes, base color, smoothness, metal mask, reflectance and normal, chosen so decals can blend them, fine crevices come from a baked micro-occlusion applied to direct and indirect light, and debug views flag texture values outside their valid range for artists.",
+   "tells": [
+    "Materials that look right in one lighting and wrong in another",
+    "Base color maps with shadows or near-black and near-white values",
+    "Nobody can tell which texture is out of range without opening it",
+    "Crevices lit as brightly as the surface"
+   ],
+   "source": "Moving Frostbite to Physically Based Rendering 3.0"
+  }
+ },
  "triplanar-mapping": {
   "prompt": "Add a triplanar function: inputs position (world or object), normal, texture set, tile size in meters, sharpness. Use position and normal in the same space. Divide position by tile size to get p. Build uvX = p.zy, uvY = p.xz, uvZ = p.xy. Multiply u by sign(n.x), sign(n.y) and −sign(n.z) respectively (treat zero as positive). These signs are for a left-handed, y-up engine such as Unity. Negate all three in a right-handed one (Godot, OpenGL). In Unreal, which is z-up, swap y and z first. Check with a texture that has text on it. Apply each flip to the sampled tangent normal’s x component so grain and text do not mirror on back faces. Weights w = pow(abs(n), sharpness), w /= w.x + w.y + w.z; start sharpness at 4 (2 for soft soil, 8 for rock). Blend albedo, normal and packed data by w. For normals use the whiteout blend: add the surface normal's matching components, multiply z, swizzle to the projection frame and normalize after blending. For local projection transform the final normal to world space with the normal matrix and normalize again. Use world position for terrain, object position for moving props. Add a debug view that colors pixels by dominant axis, and a checker toggle.",
   "symptoms": [
@@ -437,6 +487,49 @@
    "source": "Real Shading in Unreal Engine 4"
   }
  },
+ "multiscatter-energy": {
+  "prompt": "First render the furnace spheres with the material you have. If the rough white metal already matches the room, stop: the engine compensates. Otherwise add Kulla-Conty multiple-scattering compensation to your GGX specular lobe. Offline, integrate the single-scatter lobe with Fresnel = 1 using the same D and Smith visibility as the shader: E[roughness][mu] on a 32 x 32 grid (4 KB as floats) and Eavg[roughness] = 2 * integral of E * mu dmu on 32 entries. At runtime, per light or per probe sample: Eo = E(NoV), Ei = E(NoL), Ea = Eavg. Favg = f0 + (1 - f0) / 21 for Schlick Fresnel. Fms = Favg^2 * Ea / (1 - Favg * (1 - Ea)). Add fms = Fms * (1 - Eo) * (1 - Ei) / (pi * max(1 - Ea, 1e-4)) to D * V * F, then multiply by NoL. Index E by cosine and roughness and Eavg by roughness alone. Reuse those tables as an approximation for anisotropic surfaces. Add a debug view of the white furnace and a view of 1 - E.",
+  "symptoms": [
+   "rough metal looks darker than polished metal",
+   "roughness slider on a metal also changes its brightness",
+   "rough gold or copper looks pale after I fixed the darkening",
+   "artists raise base color on rough metals to compensate"
+  ],
+  "engines": {
+   "unity": "HDRP Lit already compensates by rescaling its specular lobe (LIT_USE_GGX_ENERGY_COMPENSATION in Lit.hlsl), so never add this lobe on top of it. For URP Lit, render the furnace spheres to see. A custom Shader Graph function or HDRP custom lighting needs the two tables as a 2D texture and a 1D texture, baked offline with the same BRDF.",
+   "unreal": "Project Settings > Rendering has Enable Energy Conservation on Material, which its description limits to the Path Tracer. Render the furnace spheres in the renderer you ship to see what you have. A custom shading path needs the two tables as texture assets.",
+   "godot": "Forward+ rescales specular for multiple scattering since 4.5, so never add this lobe to a StandardMaterial3D there. Mobile and Compatibility do not. In a custom spatial shader, sample the two tables as textures in light()."
+  },
+  "vr": "Share the tables between eyes. Evaluate Eo and Ea once per shading point, then Ei per incident direction. Measure the extra work in stereo.",
+  "avoid": "Do not add it to cloth, hair or skin lobes, or to stylised looks where highlights are drawn. Do not index a separate table per anisotropy axis. Do not demand that a tinted metal reads 100 percent in a furnace, since Fresnel absorption is real. Do not reuse tables baked with a different D or V.",
+  "verify": "Run three checks. White furnace: base color 1, metallic 1, spheres at roughness 0, 0.25, 0.5, 0.75 and 1 in a uniform white environment with tone mapping off; each sphere's mean should be within 3 percent of 1.0 (a starting threshold), and without the lobe the roughness 1 sphere should read well below 1. Identity: for roughness 0.1, 0.5 and 1 and for several view cosines, integrate the added lobe over the light hemisphere on a grid finer than the table and compare with 1 - E(mu); with Fresnel = 1 they should agree within about 2 percent. Tinted metal: render gold-like f0 with and without the Fresnel factor and confirm the factor reduces brightness, keeps the colour close to the single-bounce colour with at most slight extra saturation, and that no channel exceeds the single-bounce value plus (1 - E).",
+  "terms": [
+   "multiple scattering",
+   "energy compensation",
+   "Kulla-Conty",
+   "white furnace test",
+   "directional albedo",
+   "energy preservation",
+   "average Fresnel",
+   "microfacet",
+   "GGX"
+  ],
+  "levers": [
+   "The tables E(mu, roughness) and Eavg(roughness): baked with the same D and visibility terms as the shader, or the lobe returns the wrong amount.",
+   "The Fresnel factor on the added lobe: it decides the colour and brightness of tinted metals.",
+   "Full added lobe (two directional lookups plus the average) or a per-channel scale of the existing lobe (one lookup, shared with image-based lighting).",
+   "Where it applies: analytic lights, image-based lighting or both. Applied to one only, the two disagree on rough metals."
+  ],
+  "bar": {
+   "shipped": "Imageworks adds a compensation lobe built from a 32 by 32 table of directional albedo and a 32-entry average, and multiplies it by a factor made from the average Fresnel, so a tinted metal keeps its colour across the roughness range with slightly more saturation.",
+   "tells": [
+    "A rough white metal reads far below 1 in a white furnace: the talk puts the missing energy close to 60% at roughness 1",
+    "Rough gold looks dull next to polished gold"
+   ],
+   "cost": "The 32 by 32 table is about 4 KB as floats, plus the 32-entry average, and the lookups for each light or probe sample.",
+   "source": "Revisiting Physically Based Shading at Imageworks"
+  }
+ },
  "material-lobes": {
   "prompt": "Keep the base material and add one lobe at a time behind a material flag. Clear coat: a second GGX lobe with F0 0.04 (IOR 1.5), its own roughness (start at 0.1, never below 0.045) and the smooth surface normal. Multiply everything under it by (1 − F(NoL)) × (1 − F(NoV)), then add the coat lobe with F(VoH). Sheen: a Charlie lobe, with the base scaled by 1 − max(sheenColor) × E(NoV, sheenRoughness) from a baked table. Start its roughness near 0.5, because near 0 it collapses to a thin ring. Brushed metal: alpha along the tangent = lerp(alpha, 1, strength²), alpha across it unchanged, with the matching anisotropic visibility term and a tangent frame that is continuous across UV seams. Thin film: IOR 1.3 and 100 to 400 nm of thickness to start (the glTF defaults), evaluated with the Belcour-Barla code or a thickness-by-angle table, never at three single wavelengths. Check a lossless white furnace and isolate each lobe. Record shader and storage cost with each lobe off and on.",
   "symptoms": [
@@ -580,49 +673,6 @@
    ],
    "cost": "Indiana Jones and the Great Circle, all hair passes with async compute off: 1.94 ms on Xbox Series X at 1800p, 2.39 ms on Series S at 1080p.",
    "source": "Strand-based hair and fur in Indiana Jones and the Great Circle"
-  }
- },
- "multiscatter-energy": {
-  "prompt": "First render the furnace spheres with the material you have. If the rough white metal already matches the room, stop: the engine compensates. Otherwise add Kulla-Conty multiple-scattering compensation to your GGX specular lobe. Offline, integrate the single-scatter lobe with Fresnel = 1 using the same D and Smith visibility as the shader: E[roughness][mu] on a 32 x 32 grid (4 KB as floats) and Eavg[roughness] = 2 * integral of E * mu dmu on 32 entries. At runtime, per light or per probe sample: Eo = E(NoV), Ei = E(NoL), Ea = Eavg. Favg = f0 + (1 - f0) / 21 for Schlick Fresnel. Fms = Favg^2 * Ea / (1 - Favg * (1 - Ea)). Add fms = Fms * (1 - Eo) * (1 - Ei) / (pi * max(1 - Ea, 1e-4)) to D * V * F, then multiply by NoL. Index E by cosine and roughness and Eavg by roughness alone. Reuse those tables as an approximation for anisotropic surfaces. Add a debug view of the white furnace and a view of 1 - E.",
-  "symptoms": [
-   "rough metal looks darker than polished metal",
-   "roughness slider on a metal also changes its brightness",
-   "rough gold or copper looks pale after I fixed the darkening",
-   "artists raise base color on rough metals to compensate"
-  ],
-  "engines": {
-   "unity": "HDRP Lit already compensates by rescaling its specular lobe (LIT_USE_GGX_ENERGY_COMPENSATION in Lit.hlsl), so never add this lobe on top of it. For URP Lit, render the furnace spheres to see. A custom Shader Graph function or HDRP custom lighting needs the two tables as a 2D texture and a 1D texture, baked offline with the same BRDF.",
-   "unreal": "Project Settings > Rendering has Enable Energy Conservation on Material, which its description limits to the Path Tracer. Render the furnace spheres in the renderer you ship to see what you have. A custom shading path needs the two tables as texture assets.",
-   "godot": "Forward+ rescales specular for multiple scattering since 4.5, so never add this lobe to a StandardMaterial3D there. Mobile and Compatibility do not. In a custom spatial shader, sample the two tables as textures in light()."
-  },
-  "vr": "Share the tables between eyes. Evaluate Eo and Ea once per shading point, then Ei per incident direction. Measure the extra work in stereo.",
-  "avoid": "Do not add it to cloth, hair or skin lobes, or to stylised looks where highlights are drawn. Do not index a separate table per anisotropy axis. Do not demand that a tinted metal reads 100 percent in a furnace, since Fresnel absorption is real. Do not reuse tables baked with a different D or V.",
-  "verify": "Run three checks. White furnace: base color 1, metallic 1, spheres at roughness 0, 0.25, 0.5, 0.75 and 1 in a uniform white environment with tone mapping off; each sphere's mean should be within 3 percent of 1.0 (a starting threshold), and without the lobe the roughness 1 sphere should read well below 1. Identity: for roughness 0.1, 0.5 and 1 and for several view cosines, integrate the added lobe over the light hemisphere on a grid finer than the table and compare with 1 - E(mu); with Fresnel = 1 they should agree within about 2 percent. Tinted metal: render gold-like f0 with and without the Fresnel factor and confirm the factor reduces brightness, keeps the colour close to the single-bounce colour with at most slight extra saturation, and that no channel exceeds the single-bounce value plus (1 - E).",
-  "terms": [
-   "multiple scattering",
-   "energy compensation",
-   "Kulla-Conty",
-   "white furnace test",
-   "directional albedo",
-   "energy preservation",
-   "average Fresnel",
-   "microfacet",
-   "GGX"
-  ],
-  "levers": [
-   "The tables E(mu, roughness) and Eavg(roughness): baked with the same D and visibility terms as the shader, or the lobe returns the wrong amount.",
-   "The Fresnel factor on the added lobe: it decides the colour and brightness of tinted metals.",
-   "Full added lobe (two directional lookups plus the average) or a per-channel scale of the existing lobe (one lookup, shared with image-based lighting).",
-   "Where it applies: analytic lights, image-based lighting or both. Applied to one only, the two disagree on rough metals."
-  ],
-  "bar": {
-   "shipped": "Imageworks adds a compensation lobe built from a 32 by 32 table of directional albedo and a 32-entry average, and multiplies it by a factor made from the average Fresnel, so a tinted metal keeps its colour across the roughness range with slightly more saturation.",
-   "tells": [
-    "A rough white metal reads far below 1 in a white furnace: the talk puts the missing energy close to 60% at roughness 1",
-    "Rough gold looks dull next to polished gold"
-   ],
-   "cost": "The 32 by 32 table is about 4 KB as floats, plus the 32-entry average, and the lookups for each light or probe sample.",
-   "source": "Revisiting Physically Based Shading at Imageworks"
   }
  }
 }

@@ -212,15 +212,30 @@ If the lists above do not settle it, or the first fix did not work, open the pag
 """
 
 
-def goals_page(translator, link):
-    rows = "\n".join(f"| {goal} | {', '.join(link(slug) for slug in slugs)} |" for goal, slugs in translator["goals"])
+def goals_page(shelves, goals, by_slug):
+    def rows(entries):
+        unknown = {slug for _, slugs in entries for slug in slugs} - set(by_slug)
+        assert not unknown, f"data/translator.json: unknown lessons {sorted(unknown)}"
+        return "\n".join(f"| {name} | {', '.join(f'`{slug}`' for slug in slugs)} |" for name, slugs in entries)
+
+    games = next(shelf["paths"] for shelf in shelves if shelf["name"] == "Make a game")
     return f"""# What they want to build
 
-Where to start reading for a kind of game. These are starting points, not a checklist: open what the request needs now. Paths are relative to this file.
+Where to start reading. These are starting points, not a checklist: open what the request needs now. A slug is the file `lessons/<slug>.md`.
+
+## A kind of game
+
+A row starts with what to build first.
+
+| Game | Lessons |
+| --- | --- |
+{rows([(f"{path['name']} ({', '.join(path['terms'])})", path["lessons"]) for path in games.values()])}
+
+## A look, a feature or a machine
 
 | Goal | Lessons |
 | --- | --- |
-{rows}
+{rows(goals)}
 """
 
 
@@ -411,7 +426,7 @@ def build_gamedev(data, output, variants):
         write(folder / "lessons" / f"{lesson['slug']}.md", lesson_page(lesson, cases, recipes))
     translator = load("data/translator.json")
     write(folder / "translator.md", with_contents(translator_page(translator, families, link)))
-    write(folder / "goals.md", goals_page(translator, link))
+    write(folder / "goals.md", goals_page(load("data/paths.json"), translator["goals"], by_slug))
     for family, areas in families:
         write(folder / "symptoms" / f"{family['slug']}.md", symptom_page(family, areas))
     write(folder / "lessons.md", index_page(chapters))

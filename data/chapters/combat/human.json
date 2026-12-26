@@ -1,0 +1,513 @@
+[
+ {
+  "slug": "hitbox-hurtbox",
+  "num": "21",
+  "name": "Hitbox and hurtbox",
+  "title": "What is a hitbox? Hitbox vs hurtbox",
+  "level": "intro",
+  "tagline": "Let each swing hit each target once",
+  "text": "One sword swing drains half a health bar because the blade touches your sleeve for five updates. The game asked whether two pictures overlap, and the answer was yes five times. Two separate shapes ask a better question. A ==hitbox== marks where an attack can deal damage, and a ==hurtbox== marks where you can receive it.\n\nThe hitbox exists only during part of the swing. ==Startup== is the wind-up the opponent can react to, the active frames deal damage, and recovery is the moment when a miss can be punished. With 6, 3 and 12 frames at 60 fps, the swing lasts 350 ms and is dangerous for only 50 ms of it. The attack also remembers who it has hit until the next swing starts.\n\nIn the demo, raise Active to 15 frames. The top fighter takes damage on every overlapping frame, so the count climbs. The bottom one still takes a single hit. That list of victims costs a little state, and you must clear it when a new swing begins and not on every frame. In return, one slash can hit two enemies once each.",
+  "sections": [
+   [
+    "When to use it",
+    "Use separate shapes in fighting games, melee combat and shooters with weak spots. A puzzle game or a simple shoot 'em up can use one shape per object. For the player, a hurtbox smaller than the sprite feels fair, and for attacks a hitbox slightly larger does."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction tickAttack(attack):\n    attack.frame += 1\n    if attack.frame == 1: attack.alreadyHit.clear()\n    if attack.frame in attack.active:  // e.g. 7 to 9\n        for body in overlap(attack.hitbox, HURTBOXES):\n            if body.team != owner.team and attack.alreadyHit.add(body):\n                body.takeDamage(attack)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Using the sprite's rectangle, with its empty corners and its long scarf. Clearing the list of victims every frame, so one swing hits three times. Leaving the hitbox on when the attack is interrupted. Building all of this with no way to draw the boxes on screen, when that view is how you will find every other bug."
+   ]
+  ],
+  "related": [
+   [
+    "invincibility-frames",
+    "Invincibility frames"
+   ],
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "tunneling",
+    "Tunneling"
+   ]
+  ]
+ },
+ {
+  "slug": "telegraphing",
+  "num": "67",
+  "name": "Telegraphing attacks",
+  "title": "Telegraphed attacks: wind-ups and enemy tells",
+  "level": "intro",
+  "tagline": "show it coming, then make it hurt",
+  "text": "Getting hit by an attack you never saw coming feels like cheating; getting hit by one you saw and misjudged feels like a lesson. The difference is the ==telegraph==: the wind-up pose, glow, sound or ground marker before damage.\n\nPeople need about a ==quarter of a second== just to react to a simple light, and more when they must choose which way to dodge. So the gap between the first clear warning and the damage frame has to be longer than that, and longer still for new players, crowds and attacks from off-screen. Strong telegraphs differ from everything else in one basic feature (color, a sudden pause, a distinct sound) so they pop out without searching. In the demo the top brute attacks with no warning and the bottom one winds up with a flash; watch the dodge rate.\n\nThe cost is predictability. Once every attack is readable, difficulty has to come from shorter windows, feints and overlapping attacks, not from hidden information.",
+  "sections": [
+   [
+    "When to use it",
+    "Melee and ranged enemy attacks, boss patterns, environmental hazards (falling rocks, lasers), and any player-avoidable damage. Less needed for chip damage the player cannot avoid by design."
+   ],
+   [
+    "Implementation example",
+    "```\nattack.phase = ANTICIPATE; attack.timer = attack.windup * difficulty.windupScale\nplayPose(attack.keyPose); flash(attack.color); playSfx(attack.tellSound)\n// every frame\nattack.timer -= dt\nif attack.phase == ANTICIPATE and attack.timer <= 0:\n    attack.phase = ACTIVE; enableHitbox(attack.hitbox, attack.activeTime)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Wind-ups shorter than reaction time (under ~250 ms) for avoidable attacks. Tells that are the same color or sound as normal idle animation. Several enemies attacking at once with no attack-token limit. Telegraph and hitbox out of sync after animation retiming. Off-screen attacks with no audio cue."
+   ]
+  ],
+  "related": [
+   [
+    "hit-stop",
+    "Hit-stop"
+   ],
+   [
+    "invincibility-frames",
+    "Invincibility frames"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "behavior-trees",
+    "Behavior trees"
+   ],
+   [
+    "easing",
+    "Easing"
+   ]
+  ],
+  "brain": {
+   "fact": "Even the simplest visual reaction (press a button when a light appears) averages about 213 ms in healthy adults once hardware delay is removed, and it slows with age. Choosing between dodge directions adds more time. A tell shorter than about 250 ms is therefore close to unreactable for most people.",
+   "source": {
+    "source": "factors-influencing-the-latency-of-simple-reaction-time",
+    "why": "Calibrated reaction-time test on 1,469 adults: mean visual simple RT of 213 ms after correcting for hardware delay, slower with age."
+   }
+  }
+ },
+ {
+  "slug": "showing-enemy-intent",
+  "num": "434",
+  "name": "Showing what will happen next",
+  "title": "Enemy intent: showing what will happen next",
+  "level": "core",
+  "tagline": "when the player can see the next move",
+  "text": "Most turn-based games hide what the enemy will do, so you guess. Into the Breach shows it: each monster marks the tile it will hit, and then you get your turn to push, block or move out of the way. Subset Games wanted every death to feel like your own fault, and telegraphed attacks were how they got there.\n\nThis changes what a turn is. You are no longer betting on a dice roll; you are solving a small puzzle with a known threat. Keith Burgun calls noise added between your choice and its result ==output randomness==, and random information you see before choosing ==input randomness==. Showing ==enemy intent== moves the uncertainty to the second kind. Slay the Spire does the same with an icon over each enemy.\n\nThe cost is that a solved puzzle is boring and an unsolvable one is cruel. Subset found that one extra enemy could turn a fun battle into an impossible one, and cut weapons whose effects they could not show clearly.",
+  "sections": [
+   [
+    "When to use it",
+    "Turn-based tactics, deck-builders and any game where planning is the fun and a lost fight should be explainable. Real-time games use the same idea with a wind-up pose or a ground marker, which telegraphing covers. It fits less where bluffing or reading a hidden opponent is the point, as in poker or fog-of-war strategy."
+   ],
+   [
+    "Implementation example",
+    "```\n// Decide first, show, then let the player answer. Never re-roll after showing.\nbeginTurn():\n    for enemy in enemies:\n        enemy.intent = ai.choose(enemy, board)      // target, tiles, damage\n        ui.draw(enemy.intent)\nplayerActs()\nfor enemy in enemies:\n    resolve(enemy.intent)                          // against the board as it is now\n    // if the player pushed it, the same attack lands on the new tile\n```"
+   ],
+   [
+    "Common mistakes",
+    "Showing the intent and then resolving something else because the board changed. Showing damage without saying who it hits. Icons that need a manual. Filling the board with so many warnings that reading them is the whole turn. Keeping every number visible and every option safe, so the best move is obvious."
+   ]
+  ],
+  "related": [
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "puzzle-design",
+    "Designing puzzles"
+   ],
+   [
+    "risk-reward",
+    "Risk and reward"
+   ],
+   [
+    "hicks-law-choice",
+    "Hick's law and choices"
+   ],
+   [
+    "flow-and-difficulty",
+    "Flow and difficulty curves"
+   ]
+  ]
+ },
+ {
+  "slug": "attack-phases-and-cancel-windows",
+  "num": "234",
+  "name": "Attack phases and cancel windows",
+  "title": "Startup, active and recovery frames, and cancels",
+  "level": "core",
+  "tagline": "Wind-up, active frames, recovery, and when you may bail out",
+  "text": "Press attack and the sword does not hit at once. It rises (the ==startup== or wind-up), cuts for a few frames that can actually hurt (the ==active frames==), then the arm comes back while you stand open (==recovery==). Fighting games publish these as frame data, and action games tune them the same way, because they decide how an attack feels and how fair it is.\n\nIn the demo you fight a brute. The strip at the bottom records both fighters' phases. A short startup feels responsive; a long recovery makes a whiff punishable. The brute's long, readable wind-up is the telegraph that lets you react. The switch is the ==cancel window==: if a dodge may interrupt your recovery, you can swing and still escape; turn it off and every swing is a commitment.\n\nThe cost is balance work. Every attack gets three numbers and a list of what it can cancel into, and each change shifts who is safe after what. Cancel too freely and nothing is risky; never cancel and controls feel sluggish.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for any melee or ability system where actions take time: brawlers, action RPGs, fighting games, shooters with melee or reload animations. Use short startup and generous cancels for heroic, fast games; long recovery and few cancels for deliberate games where commitment is the point."
+   ],
+   [
+    "Implementation example",
+    "```\nSlash = { startup: 0.13, active: 0.06, recovery: 0.42,\n          cancels: [ { from: 0.25, into: [\"dodge\"] },        // seconds into the attack\n                     { from: 0.20, to: 0.40, into: [\"slash2\"] } ] }\n\nfunction update(f, dt):\n    a = f.attack\n    f.t += dt\n    f.hitbox.on = f.t >= a.startup and f.t < a.startup + a.active\n    want = f.buffer.peek()\n    if want and canCancel(a, f.t, want): start(f, want)\n    elif f.t >= a.startup + a.active + a.recovery: f.state = idle\n```"
+   ],
+   [
+    "Common mistakes",
+    "Running phase timers on animation events that can be skipped at low frame rates. Letting the hitbox stay on for the whole swing animation. Making every attack cancel into dodge from frame one, which removes all risk. Dropping inputs pressed during recovery instead of buffering them for the cancel window. Adding effects at contact while the attack still hits on the frame of the press, so there is no wind-up for them to pay off. Adding a phase without deciding what dash, jump or taking damage do during it, which breaks cancels that worked before."
+   ]
+  ],
+  "related": [
+   [
+    "telegraphing",
+    "Telegraphing"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ]
+  ]
+ },
+ {
+  "slug": "invincibility-frames",
+  "num": "09",
+  "name": "Invincibility frames",
+  "title": "What are i-frames? Invincibility frames in games",
+  "level": "core",
+  "tagline": "A moment of safety after taking damage",
+  "text": "Touch a spike for a sixth of a second and the game checks the collision ten times. If every check takes health, one mistake costs the whole bar. ==Invincibility frames== (i-frames) stop that: the first hit counts, then the character ignores damage for a moment and has time to get away. A ==blinking sprite== tells the player they are safe.\n\nIn the demo the top lane takes damage on every frame of contact and the bottom lane is safe for 0.75 s after a hit. Dodge rolls use the same idea in reverse: the safe window sits at the start of the roll, which is why timing a dodge feels skillful.\n\nThe cost is exploitability. Long i-frames let players walk through hazards, and i-frames on a dodge make it the answer to everything if the window is generous. Tune the window per action, and make it visible.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for players in action games and for anything that can stand inside a hazard. Give most enemies no timer, or quick weapons will feel weak; remember which targets each swing already hit instead. Shorten the window on harder settings."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction takeDamage(amount, source):\n    if now < safeUntil and not source.ignoresSafety:\n        return\n    health -= amount\n    safeUntil = now + 0.75\n    velocity = away(source.position) * KNOCKBACK\n\nfunction draw():\n    visible = now >= safeUntil or fract(now * 10) < 0.5\n```"
+   ],
+   [
+    "Common mistakes",
+    "Stopping the blink before the protection ends, or after it. The player trusts what they see, so both must use one timer. Leaving the character inside the hazard when the window closes, which makes a slow version of the same bug. Giving an enemy one shared timer, so a weak hit blocks a strong one. Flashing the whole screen at high contrast, which can trigger seizures."
+   ]
+  ],
+  "related": [
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "state-machine",
+    "Finite state machine"
+   ]
+  ],
+  "brain": {
+   "fact": "After noticing one important event, people are poor at detecting a second one presented 180-450 ms later (the attentional blink). A hit followed immediately by another is often not perceived as two separate events, so brief invulnerability matches what the player can actually follow.",
+   "source": {
+    "kind": "paper",
+    "title": "Temporary suppression of visual processing in an RSVP task: An attentional blink?",
+    "by": "Jane E. Raymond, Kimron L. Shapiro, Karen M. Arnell",
+    "year": 1992,
+    "venue": "Journal of Experimental Psychology: Human Perception and Performance 18(3)",
+    "doi": "10.1037/0096-1523.18.3.849",
+    "why": "After identifying one target, a second is poorly detected in a ~270 ms window starting ~180 ms later."
+   },
+   "caveat": "The attentional blink was measured with rapid letter streams; it supports the timing scale of i-frames rather than proving their exact length."
+  }
+ },
+ {
+  "slug": "knockback-and-launch",
+  "num": "716",
+  "name": "Knockback and launch",
+  "title": "Knockback in games: impulse, launch angle and hit stun",
+  "level": "core",
+  "tagline": "A hit should move somebody, without taking the game away from them",
+  "text": "Your hammer lands and the enemy keeps walking as if nothing happened. Or it flies across the whole room and you have to jog after it. ==Knockback== is the shove a hit gives, and it decides where you both stand a second later.\n\nYou can give an impulse, adding speed and letting friction and gravity finish the job. Or you can move the victim along a curve with a set distance and time, which is easier to build combos around. Either way, pick the ==launch angle== on purpose. In Smash Bros. each attack sets its own direction, and the path also changes with the weight and fall speed of whoever is hit. Some hits use a fixed strength, so that every part of a multi-hit move connects.\n\nThe second half is ==hit stun==, the time before the victim has full control again. Quake III's version is mild and lasts 50 to 200 milliseconds, longer for heavier damage. The ground stops slowing you and you steer as weakly as in the air. Another hit during that time pushes again but does not restart the clock.\n\nWalls and ledges turn a shove into something else. In Dreamscaper an enemy sent flying into a wall takes extra damage and bounces back, and one that hits other enemies knocks them aside. In For Honor, one parried attack could end with you thrown off a ledge at full health. Ubisoft weakened that punishment, partly so players got control back sooner.\n\nThat is the trade. A big launch feels powerful and clears space. For the player on the receiving end, every moment of it is time spent watching.",
+  "sections": [
+   [
+    "When to use it",
+    "Use an impulse for explosions, shooters and physics play, where bodies should react to the world. Use a fixed curve for melee combos, and near pits, where you need to know where a body will stop. Shrink or skip the player's knockback in precise platforming, where a shove turns one mistake into a fall, and on large enemies that are meant to hold their ground."
+   ],
+   [
+    "Implementation example",
+    "```\n# Quake III's shape, speeds in its units per second\nfunction on_hit(target, dir, damage):\n    push = min(damage, 200)\n    target.velocity += dir * (1000 * push / target.mass)   # mass 200\n    if target.stun <= 0:                                   # no restart\n        target.stun = clamp(push * 0.002, 0.05, 0.2)       # seconds\n\nfunction update(target, dt):\n    target.stun -= dt\n    stunned = target.stun > 0\n    friction = stunned ? 0 : GROUND_FRICTION\n    accel    = stunned ? 1 : 10                            # air or ground\n```"
+   ],
+   [
+    "Common mistakes",
+    "Movement code that sets the velocity from the stick on the next frame and erases the push. Multiplying a one-time impulse by the frame time. Pushing straight from the attacker's center, which drives targets into the floor. Letting each new hit restart the stun, so two enemies can hold a player forever. No rule for walls, so a launched body passes through or sticks."
+   ]
+  ],
+  "related": [
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "invincibility-frames",
+    "Invincibility frames"
+   ],
+   [
+    "attack-phases-and-cancel-windows",
+    "Attack phases and cancel windows"
+   ],
+   [
+    "physical-hit-reactions",
+    "Physical hit reactions"
+   ],
+   [
+    "ragdolls",
+    "Ragdolls and physical animation"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ]
+  ]
+ },
+ {
+  "slug": "combat-lethality",
+  "num": "500",
+  "name": "Lethality and hits to kill",
+  "title": "Time to kill and hits to kill in combat design",
+  "level": "core",
+  "tagline": "Decide how fast a fight ends before you tune any health bar",
+  "text": "Your samurai cuts a man across the chest and he shrugs it off. You cut again, and again, and the sword might as well be a foam bat. Raising enemy health is the easy way to make a game harder, and it changes what every weapon means.\n\n==Lethality== is how quickly damage ends a fight, and the number to hold on to is ==hits to kill==: how many times a player must connect before this enemy falls. Ghost of Tsushima kept it in a narrow band. Theodore Fishman's GDC 2021 talk says Sucker Punch tried level differences and a protective second bar, found they broke the fantasy, and lowered the hits instead. With so little health, enemies had to block and parry, and players got a stagger meter and stances to break through. Harder settings raised enemy damage and aggression and left enemy health alone.\n\nThe band also has to survive progression. Obsidian first set health for The Outer Worlds 2 around the starting pistol's damage. Players in the opening region were soon dealing about twice as much, and playtests said the game was too easy.\n\nThe cost is that short fights leave little time for anything else. An enemy that dies in two hits cannot show a second behavior, and a player who dies in two needs clear warnings and a quick retry. Bosses often need their own rule: Sucker Punch's duels had to be longer, with a health bar.",
+  "sections": [
+   [
+    "When to use it",
+    "Any game where damage ends fights: action, shooters, RPGs, survival. Set the target before tuning weapons, health or difficulty. Damage and armor formulas decide the arithmetic; this decides what result the arithmetic should give."
+   ],
+   [
+    "Implementation example",
+    "```\n# derive health from the target, per point in the game\nfor stage in stages:\n    damage = expected_damage(stage)         # with the gear players really have\n    for enemy in roster:\n        hp[enemy, stage] = (enemy.hits_to_kill - 0.5) * damage\n# log actual hits per kill and compare with the target\n```"
+   ],
+   [
+    "Common mistakes",
+    "Raising health for every difficulty step. Balancing against the starting weapon. Showing big damage numbers that mean nothing without the health they are taken from. Using one lethality rule for crowds, duels and bosses. Lowering health without giving enemies a way to defend it."
+   ]
+  ],
+  "related": [
+   [
+    "damage-formulas",
+    "Damage formulas and armor"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "flow-and-difficulty",
+    "Flow and difficulty curves"
+   ],
+   [
+    "melee-enemy-behaviour",
+    "Designing melee enemies"
+   ],
+   [
+    "attack-phases-and-cancel-windows",
+    "Attack phases and cancel windows"
+   ]
+  ]
+ },
+ {
+  "slug": "melee-enemy-behaviour",
+  "num": "501",
+  "name": "Designing melee enemies",
+  "title": "Melee enemy AI: attack tokens and the kung fu circle",
+  "level": "core",
+  "tagline": "Decide who may attack now, and give everyone else something to do",
+  "text": "Eight enemies see you. All eight run in and swing at once, you cannot read any of them, and you die. Make them polite and take turns in single file, and the fight becomes a queue.\n\nThe usual answer is an ==attack token==: an enemy must get one before it may use an attack. id Software's 2018 GDC talk on DOOM describes tokens per kind of attack, with a cooldown when one is returned and more of them on higher difficulties. An enemy without a token does something else, such as a weaker attack, moving or taunting. Kingdoms of Amalur counted weight instead: each creature took up part of the player's capacity, and each attack did too, so a troll used up more than a soldier.\n\nSpacing carries the other half. In Amalur, creatures with permission stepped inside an inner circle and the rest waited outside, so you could see who the threat was. Ghost of Tsushima let one enemy start winding up while another finished, as long as the hits landed at separate times. Each attack needs a ==tell== long enough to answer: Naughty Dog made melee wind-ups longer and clearer for The Last of Us Part II and added a dodge.\n\nThe cost is believability. A crowd that waits too obviously looks staged, and limits that are too strict make ten enemies play like one.",
+  "sections": [
+   [
+    "When to use it",
+    "Brawlers, action adventures and shooters with melee enemies, whenever more than one can reach the player. Single duels need spacing and tells but no token limit."
+   ],
+   [
+    "Implementation example",
+    "```\n# a small director shared by all enemies\ndef request(enemy, attack):\n    if used + attack.weight > capacity[difficulty]: return False\n    if now < cooldown.get(attack.kind, 0):           return False\n    used += attack.weight\n    return True\n# release on finish, stagger, death and despawn\n```"
+   ],
+   [
+    "Common mistakes",
+    "A token that is never returned when its holder dies. Waiting enemies standing still and staring. Two wind-ups that hit in the same instant from opposite sides. Attacks from off screen with no sound. Fixing an unfair fight by cutting health when the problem is how many may attack."
+   ]
+  ],
+  "related": [
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "combat-lethality",
+    "Lethality and hits to kill"
+   ],
+   [
+    "encounter-design",
+    "Combat encounters"
+   ],
+   [
+    "steering-behaviors",
+    "Steering behaviors"
+   ],
+   [
+    "attack-phases-and-cancel-windows",
+    "Attack phases and cancel windows"
+   ]
+  ]
+ },
+ {
+  "slug": "parry-and-stamina",
+  "num": "657",
+  "name": "Parry, block and stamina",
+  "title": "Parry, block and stamina: how defense sets the pace",
+  "level": "core",
+  "tagline": "Decide what waiting is worth, and what acting costs",
+  "text": "You raise your shield and hold it. Nothing gets through, nothing forces you to lower it, and the fight stops while you wait for the enemy to do something foolish. Add a timed counter that beats every attack and it stops in a new way: now you only wait for the right frame.\n\n==Blocking== is the safe answer: hold a button and take less. A ==parry== is the risky one: press just before the hit and the attacker is left open. ==Stamina== is a budget that attacks, dodges or blocks spend and that refills over time, so that no action can go on forever.\n\nEach one sets the pace. In Ghost of Tsushima, holding block was safe but gave no opening, and a timed parry did. Sucker Punch then found that testers could mash the block button and parry everything, and kept doing it although they were not having fun. The fix ignores mashed presses when judging the timing. Ubisoft described For Honor drifting to a defensive game where waiting beat attacking. Its public test lowered the reward for a parry, raised the damage that leaks through a block and paused stamina recovery while blocking or dodging.\n\nFuncom made attacks in Conan Exiles much more expensive and stamina much faster to return, to create short moments when the enemy has the turn. That is the trade. A tight budget makes players think and a harsh one makes them stand around.",
+  "sections": [
+   [
+    "When to use it",
+    "Melee-focused action games where the choice between attacking and defending is the point. A parry asks for reading enemy timing, so it needs attacks that can be read. Stamina suits deliberate fights. Fast power fantasies and crowd brawlers often work better with cooldowns or with no budget at all."
+   ],
+   [
+    "Implementation example",
+    "```\non defend_pressed:\n    if now - last_press >= mash_lockout: parry_armed_at = now\n    last_press = now\non hit(attack):\n    if attack.parryable and now - parry_armed_at <= parry_window: parry(attacker)\n    elif holding_defend: take(attack.damage * chip); stamina -= attack.guard_cost\n    else: take(attack.damage)\n    if stamina <= 0: guard_break()\n// each tick\nif now - last_spend >= regen_delay and not holding_defend:\n    stamina = min(max_stamina, stamina + regen * dt)\n```"
+   ],
+   [
+    "Common mistakes",
+    "A parry that beats every attack, so nothing else needs choosing. Mashing that parries. Punishing an empty stamina bar so hard that the fight stops while it refills. Charging stamina for running between fights. A penalty that skilled players never meet and new players meet constantly."
+   ]
+  ],
+  "related": [
+   [
+    "attack-phases-and-cancel-windows",
+    "Attack phases and cancel windows"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "combat-lethality",
+    "Time to kill and hits to kill"
+   ],
+   [
+    "melee-enemy-behaviour",
+    "Designing melee enemies"
+   ],
+   [
+    "boss-fights",
+    "Boss fights"
+   ]
+  ]
+ },
+ {
+  "slug": "boss-fights",
+  "num": "658",
+  "name": "Boss fights",
+  "title": "Boss fight design: phases, arenas and retries",
+  "level": "core",
+  "tagline": "Build one fight the player can read, learn and want to try again",
+  "text": "The boss rears back, something happens, and you are dead. You walk for a minute, sit through the entrance again and die to something else. By the fifth try you have learned the walk very well and the fight hardly at all.\n\nA boss is a test of something the game has taught. Itay Keren's GDC talk on boss design suggests picking the skill first and building attacks and ==arena== around it. A ledge, a pillar or an open floor is part of the moveset. Every attack needs a warning that can be read, and the player needs to see progress. Keren points out that Cuphead shows how far you got when you die, at the moment you are most likely to quit.\n\n==Phases== break a long fight into parts. Each should ask something new, and a change of phase can give a short breath before it. A phase added only to make the fight longer is just more health. Studio MDHR says it tries to keep final phases in Cuphead from being the longest or the hardest, because players arrive there with little health and a lot to lose.\n\nThe last decision is ==retry cost==, what a death takes away. Quick retries suit learning a pattern. Titan Souls made players walk back on purpose, so that survival meant more and dying was not a quick way to reset the fight. Some players disliked it. And someone has to test the fight as a stranger would meet it, not only its author, who knows every move.",
+  "sections": [
+   [
+    "When to use it",
+    "A boss earns its cost at the end of a chapter, to test what was just taught, or as the center of a game built around duels. When a fight only needs to be harder than usual, a mixed group of normal enemies in a good arena is cheaper and often better."
+   ],
+   [
+    "Implementation example",
+    "```\nphases = [ {until_hp: 0.66, moves: [sweep, slam]},\n           {until_hp: 0.33, moves: [sweep, slam, charge], arena: collapse_left},\n           {until_hp: 0.0,  moves: [charge, ring]} ]\n# pick a move, then walk to where it works\nmove = choose(phase.moves, not_the_last_one)\ngo_to(range_of(move)); windup(move); strike(move); recover(move)\n# on death\nlog(attempt, phase, move_that_hit, seconds)\nrestart at the boss door, skip the seen intro\n```"
+   ],
+   [
+    "Common mistakes",
+    "An unreadable or off-screen attack that kills. A health bar padded with phases that repeat the first. The hardest and longest section at the end. A long runback or an unskippable cutscene before every retry. Invulnerable stretches in which the player only waits. Tuning against the designer's own skill."
+   ]
+  ],
+  "related": [
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "combat-lethality",
+    "Time to kill and hits to kill"
+   ],
+   [
+    "encounter-design",
+    "Encounter design"
+   ],
+   [
+    "parry-and-stamina",
+    "Parry, block and stamina"
+   ],
+   [
+    "hierarchical-state-machines",
+    "Hierarchical state machines"
+   ],
+   [
+    "running-a-playtest",
+    "Running a playtest"
+   ]
+  ]
+ },
+ {
+  "slug": "frame-data-balance",
+  "num": "502",
+  "name": "Frame data as a balance tool",
+  "title": "Fighting game frame data and frame advantage explained",
+  "level": "deep",
+  "tagline": "Count who can act first, then give different characters different answers",
+  "text": "Two fighters, two completely different move sets. One player says the other character is broken, and \"it feels fast\" is all the evidence either side has. Frame data turns that argument into numbers you can check.\n\nEvery move has startup, active and recovery frames. What decides the next exchange is ==frame advantage==: how many frames sooner you can act than your opponent after the move hits or is blocked. Capcom publishes it for Street Fighter 6. Ryu's standing light punch becomes active on frame 4, leaves him 4 frames ahead on hit and 1 behind on block. Since 4 is enough, it can ==link== into itself on hit. His standing medium kick is 4 behind on block, so a defender in range with a 4-frame attack can ==punish== it.\n\nAsymmetry then becomes a set of trades you can read side by side: a fast poke that wins little, a slow kick that stays ahead even when blocked, a long weapon that loses when you get close. Matthew DeLucas proposes writing this table early, as a shared target for design and animation, and notes that it can expose an infinite combo before anyone plays it.\n\nThe cost is that the table leaves out most of a fight: reach, pushback, movement, how hard a move is to perform and how readable it looks. Equal numbers do not make equal characters.",
+  "sections": [
+   [
+    "When to use it",
+    "Fighting games and any action game where characters or weapons differ and timing decides exchanges. Skip it for games decided by positioning or economy, where frames change little."
+   ],
+   [
+    "Implementation example",
+    "```\n# first_active is the frame the hitbox first appears (1 = first frame)\ntotal = first_active - 1 + active + recovery\n# advantage when the move connects on its first active frame\nadvantage = stun_frames - (total - first_active)\nlinks    = [m for m in moves if m.first_active <= advantage_on_hit]\npunishes = [m for m in theirs if m.first_active <= -advantage_on_block]\n# both lists still need a range check\n```"
+   ],
+   [
+    "Common mistakes",
+    "Mixing two conventions for startup, which shifts every result by one frame. Forgetting that a later active frame changes the advantage. Ignoring pushback, so a punish on paper cannot reach. Hit stun longer than the next attack's startup with no scaling, which loops forever. Animation changed after the data was tuned."
+   ]
+  ],
+  "related": [
+   [
+    "attack-phases-and-cancel-windows",
+    "Attack phases and cancel windows"
+   ],
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "balancing-with-simulation",
+    "Balancing with spreadsheets and simulation"
+   ],
+   [
+    "metrics-driven-balance",
+    "Metrics-driven balance"
+   ]
+  ]
+ }
+]

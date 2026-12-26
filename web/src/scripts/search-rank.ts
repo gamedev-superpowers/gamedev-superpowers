@@ -11,6 +11,8 @@ const ENOUGH = 0.5;
 
 interface Findable {
   name: string;
+  /** What else it is called. It counts as much as the name. */
+  names?: string;
   words: string;
 }
 
@@ -26,9 +28,9 @@ export function searchTerms(query: string) {
   return [...new Set(telling.length ? telling : all)];
 }
 
-const texts = new WeakMap<Findable, Record<keyof Findable, ReturnType<typeof readyText>>>();
+const texts = new WeakMap<Findable, Record<'name' | 'words', ReturnType<typeof readyText>>>();
 function textOf(entry: Findable) {
-  const known = texts.get(entry) ?? { name: readyText(entry.name), words: readyText(entry.words) };
+  const known = texts.get(entry) ?? { name: readyText([entry.name, entry.names].filter(Boolean).join(' ')), words: readyText(entry.words) };
   texts.set(entry, known);
   return known;
 }

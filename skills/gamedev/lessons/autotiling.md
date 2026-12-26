@@ -51,7 +51,7 @@ From [Friday Facts #214 - Concrete rendering](https://factorio.com/blog/post/fff
 
 ## Targets and checks
 
-Paint a test map holding every case (all 256 neighborhoods for a blob set, all 16 for a corner set) and assert that no lookup misses. Make many random paint and erase edits, then compare the result with a full rebuild: they must match. Reload a chunk and assert identical variants. Zoom out and look for stripes, seams and repeated landmarks. Walk the shoreline with collision shapes drawn. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Paint a test map holding every case (all 256 neighborhoods for a blob set, all 16 for a corner set) and assert that no lookup misses. Make many random paint and erase edits, then compare the result with a full rebuild: they must match. Reload a chunk and assert identical variants. Zoom out and look for stripes, seams and repeated landmarks. Walk the shoreline with collision shapes drawn. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

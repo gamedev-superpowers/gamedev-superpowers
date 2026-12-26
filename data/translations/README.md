@@ -7,6 +7,7 @@ Each folder is a language: `zh` (Simplified Chinese), `pt-br` (Brazilian Portugu
 | `glossary.md` | The terms to use and how the language should sound. Read it first |
 | `interface.json` | Buttons, menus, the home page and the Learn page |
 | `chapters.json` | Names and descriptions of the chapters |
+| `paths.json` | The ready paths by id, each as its name and its line, and the names of their shelves |
 | `cases.json` | What the case studies on translated lessons say |
 | `daily.json` | The days of the Daily, by game: what it is about, who made it and its five secrets, in the order of `data/daily.json`. One part of each secret stands between `*asterisks*` |
 | `techniques.json` | The names of the techniques the Daily shows, by the English name |

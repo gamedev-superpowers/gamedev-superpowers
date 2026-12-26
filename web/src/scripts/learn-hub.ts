@@ -1,11 +1,9 @@
 import type { LearnPayload } from '../lib/learn';
 import { last, lessonMemory, onProgress, paintProgress, resetAllProgress, snapshot, studyPath } from './progress';
 import { fill, isTranslated, words } from './words';
-import { mountStageBanner } from './scenes/stage-banner';
 
 export async function mountLearnHub(root: HTMLElement) {
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  root.querySelectorAll<HTMLCanvasElement>('[data-world-canvas]').forEach(mountStageBanner);
 
   let catalog: LearnPayload | undefined;
 

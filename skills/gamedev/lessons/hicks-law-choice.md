@@ -22,7 +22,7 @@ Don't cut options from menus aimed at expert players of strategy, crafting or RP
 
 ## Targets and checks
 
-Count the items on every screen and assert time-pressured menus have 8 or fewer and long lists are grouped in chunks of 3-5. Log time from menu open to selection and misclicks for at least 5 players, before and after the change; the median time should drop. Count new abilities unlocked in the first 10 minutes, which should stay at 2-3, and check that the default focus is the most common action. Runnable recipes: [feel](../../game-verify/feel.md).
+Count the items on every screen and assert time-pressured menus have 8 or fewer and long lists are grouped in chunks of 3-5. Log time from menu open to selection and misclicks for at least 5 players, before and after the change; the median time should drop. Count new abilities unlocked in the first 10 minutes, which should stay at 2-3, and check that the default focus is the most common action. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

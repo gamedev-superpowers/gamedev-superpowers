@@ -60,6 +60,104 @@
    "Visible Collision Shapes"
   ]
  },
+ "version-control-for-games": {
+  "prompt": "Before changing files, check the version control: is there a repository, what does .gitignore exclude, which large or binary types are committed without LFS, and is there uncommitted work you could overwrite. Commit in small steps that each run. Before editing a scene or binary asset, ask who else is editing it and lock it where the system supports locking. Never resolve a binary or scene conflict by silently taking one side. If the repository has no rules for large files, propose .gitattributes and .gitignore before adding any. Commit an asset together with its metadata and everything that references it.",
+  "symptoms": [
+   "someone's scene changes disappeared after a merge",
+   "merge conflict in a scene or prefab file",
+   "the repository is huge and slow to clone",
+   "a push is rejected because a file is too large",
+   "the project opens with missing references on another computer"
+  ],
+  "engines": {
+   "unity": "Set Asset Serialization Mode to Force Text, commit every .meta file with its asset, set UnityYAMLMerge as the merge tool for scenes and prefabs, and ignore Library/, Temp/ and Logs/.",
+   "unreal": "Turn on One File Per Actor (on by default with World Partition), connect source control in the editor and check out an asset before editing it. Ignore Intermediate/, Saved/ and DerivedDataCache/.",
+   "godot": "Use Project > Version Control > Generate Version Control Metadata, keep .godot/ out of the repository and set up Git LFS before the first commit."
+  },
+  "vr": "The same large-file and locking rules apply. Keep the build output for each headset out of the repository.",
+  "avoid": "Do not rewrite shared history, run git lfs migrate or force another person's lock without agreement: each can destroy someone's work.",
+  "verify": "Clone into an empty folder, open the project and run it: no missing references and no files copied by hand. Run `git lfs ls-files` and check that the large types are listed. Check that `git status` is clean after opening the project. Try `git lfs lock` on a file someone else has locked and confirm it is refused. On two clones, edit two different objects of one level and combine them: both edits must survive.",
+  "terms": [
+   "version control",
+   "source control",
+   "git",
+   "git lfs",
+   "perforce",
+   "merge conflict",
+   "binary files",
+   "file locking",
+   "one file per actor",
+   "smart merge"
+  ],
+  "levers": [
+   "format: text files can be merged, binary files cannot",
+   "granularity: many small scene, prefab or actor files collide less than one big one",
+   "locking: stops two edits to one file, at the price of waiting",
+   "branch life: the longer a branch lives, the more there is to merge",
+   "large-file storage: LFS or a server that handles big files, set up before they are committed",
+   "ignore rules: keeping generated files out",
+   "ownership: an agreement on who edits which level or asset now"
+  ],
+  "bar": {
+   "shipped": "Code and assets live in one repository with large files handled for it (Git LFS in the Legends of Runeterra monorepo, about 100 GB and nearly a million files), and artists and designers have a tool that makes it safe for them to use: Riot built a narrow one of their own.",
+   "tells": [
+    "Assets passed around by chat or a shared drive",
+    "Engine cache folders in the history",
+    "Files named final_v2",
+    "One scene that everyone is afraid to touch"
+   ],
+   "source": "The Legends Of Runeterra CI/CD Pipeline"
+  }
+ },
+ "build-automation": {
+  "prompt": "Find how the game is built today. If it takes clicks in the editor, write one script that builds a named target from a clean checkout, exits non-zero on failure and writes a log, and run it yourself from an empty clone. Then add a smoke test that starts the built game, loads a level and exits with a status. Only then wire it into the project's CI service, starting with one platform. Report the build time and where it goes before trying to make it faster. Name each stored build after its commit.",
+  "symptoms": [
+   "it works on my machine",
+   "nobody knows which change broke the build",
+   "a release build takes a day of manual steps",
+   "the build fails right before a demo",
+   "some platforms are only tried at the end"
+  ],
+  "engines": {
+   "unity": "Run the editor with -batchmode -quit and -executeMethod calling a static build method, or -build with -activeBuildProfile; an unhandled exception exits with code 1. GameCI's unity-builder action does this on GitHub Actions.",
+   "unreal": "Describe the steps (compile, cook, test, package) as a BuildGraph script and run it with AutomationTool; a node can name who is notified when it fails.",
+   "godot": "`godot --headless --export-release <preset> <path>`, with the preset in export_presets.cfg and the export templates installed on the build machine."
+  },
+  "vr": "Build every headset target. A test without a headset can show that the game starts and loads, not frame rate or comfort, which still need a device.",
+  "avoid": "Do not put license files, passwords or signing keys in the repository or the log: use the CI service's secrets. Do not make a red build green by disabling a test without saying so. Do not add more changes on top of a broken build: undo the change that broke it.",
+  "verify": "Run the build script from a fresh clone on a machine without the editor's caches and start the result. Break a script on purpose and check that the pipeline turns red, names the change and exits non-zero. Time a cold build and a cached one. Break the game on purpose in three ways, on a branch: a compile error, a missing asset and a crash on start. Each must fail the build.",
+  "terms": [
+   "build automation",
+   "automatic builds",
+   "continuous integration",
+   "continuous delivery",
+   "ci pipeline",
+   "nightly build",
+   "broken build",
+   "smoke test",
+   "headless build"
+  ],
+  "levers": [
+   "trigger: every push, a schedule or by hand",
+   "content of a build: compile only, cook, package, tests",
+   "build time: caches, incremental builds, fast stages first",
+   "batch size: fewer changes per build point to the culprit sooner",
+   "response: who is told and whether a red build blocks others",
+   "flaky tests: each one lowers trust in all the others",
+   "machines: how many builds can run at once"
+  ],
+  "bar": {
+   "shipped": "One pipeline run builds, tests and deploys, rebuilds only the artifacts whose inputs changed, gives branches their own test environments so one break does not stop everyone, and turns a failed run into a short notice that says what went wrong.",
+   "tells": [
+    "A build that only one person knows how to make",
+    "A red build that stays red for days",
+    "Tests rerun until they pass",
+    "The build is first tried on the target platform the week of release"
+   ],
+   "cost": "Riot's Legends of Runeterra pipeline: about 100 full runs a day at about 60 minutes each on average, on a farm that includes 100 Windows t3.2xlarge, 5 Ubuntu and 2 macOS build nodes.",
+   "source": "The Legends Of Runeterra CI/CD Pipeline"
+  }
+ },
  "hot-reload": {
   "prompt": "Add live reload in this order. 1) Data: watch the tuning files, re-parse and validate on change, apply the new values to live objects, and keep the old values and log an error if the file is broken. 2) Shaders and textures: rebuild the resource on change and swap it at a frame boundary. 3) Code: split into a small host that owns memory and a game module with update(state, input, dt) and render(state); load a copy of the module so the compiler can overwrite the original; when the original changes and the linker has closed it, unload, copy, load, look up the functions again, and keep calling with the same state pointer. With MSVC give every build a new .pdb name (/PDB), because an attached debugger keeps the old one open and the next link fails. Add a hotkey that records input for a few seconds and loops it, so a change can be tested on the same moment again. Show 'reloaded <file> in N ms' on screen.",
   "symptoms": [
@@ -229,60 +327,44 @@
    "source": "How We Made Cannon Clash Load Fast and Boosted Conversion"
   }
  },
- "telemetry-heatmaps": {
-  "prompt": "Add an event logger: event {name, time, session id, build, map, position (x,y,z), context dict}; batch to disk or HTTP every N seconds, never per event, and flush on quit, pause and level end, because quits are the events you need most; schema-version events. Heatmap tool: filter by map, build, event name and context; bin positions into a grid (cell size ~1-2 m, measured from the map's minimum corner), splat with a Gaussian kernel (sigma 1-2 cells), normalize by max or by total sessions, offer linear and log color scales, overlay on the level's top-down render. Show counts per region on hover. Sample high-volume events (footsteps) and cap events per session.",
+ "mod-support": {
+  "prompt": "First decide the tier and say which one you are building: data and assets only, sandboxed scripts, or native code (which runs with the player's full rights and must be presented that way). Give every piece of content a namespaced string ID, load the base game through the same loader as mods, and resolve order from declared dependencies and version ranges. Validate every file and report errors with the mod's name. For scripts, create a fresh environment per mod containing only allowed functions, reject precompiled bytecode, bound steps and memory, and give no file, network or process access. Do not load engine resource packs or assemblies from untrusted sources as data, since they can carry code. Record the active mods and versions in saves and multiplayer handshakes. Offer a safe start with mods off.",
   "symptoms": [
-   "i do not know where players die or quit",
-   "playtest feedback is vague",
-   "dot plots of events are unreadable",
-   "telemetry causes frame hitches",
-   "heatmaps from different builds cannot be compared"
+   "how do I let players mod my game",
+   "a mod crashes the game",
+   "an update broke all the mods",
+   "save will not load after removing a mod",
+   "players in multiplayer have different mods",
+   "Steam Workshop support"
   ],
   "engines": {
-   "unity": "Unity Analytics (UGS) records custom events with parameters; for positional heatmaps log x, y, z yourself and build the heatmap in a notebook or an editor window that draws a texture over a top-down capture. Flush on a background thread.",
-   "unreal": "The Analytics provider interface (FAnalytics, IAnalyticsProvider) sends events to a backend; Insights traces are for performance, not player telemetry. Build an editor utility widget to draw heatmaps over a top-down render of the level.",
-   "godot": "No built-in telemetry; batch events to a file or HTTPRequest, then render a heatmap with an Image you fill per cell and display over a top-down screenshot."
+   "unity": "Ship content as data or asset bundles built by a mod tool; a loaded managed assembly is native-level code with full access, so do not treat it as sandboxed. Embed a script interpreter for untrusted logic.",
+   "unreal": "Package content as plugins or paks mounted at run time. Blueprints and native modules from strangers are code: decide whether you accept that, and say so.",
+   "godot": "ProjectSettings.load_resource_pack() loads PCK or ZIP mods, and the documentation calls this a security vulnerability for malicious mods because they can contain scripts. For untrusted logic, accept data or a sandboxed interpreter."
   },
-  "vr": "VR telemetry should include comfort signals: head speed, snap-turn use, play session length and where players take the headset off; a heatmap of where people stop playing is often a comfort map.",
-  "avoid": "Do not build telemetry before you have playtesters; watch players first. Do not log continuous position streams for every player in a live game when a few events answer the question. Do not ship collection without a privacy policy, and ask for consent or offer an opt-out where the law requires it.",
-  "verify": "Compare event counts in the tool with a known scripted session (target: exact). Measure the logger's per-frame cost and bandwidth per minute. Check that heatmaps normalized per session look the same when you double the number of sessions with the same behavior.",
+  "vr": "A mod can add something that breaks comfort: a camera that moves by itself, a flashing effect or a heavy model. Keep the camera and frame pacing out of reach of scripts and let players disable a mod from inside the headset.",
+  "avoid": "Do not promise mod support for a game whose content is still changing shape every week, or add a script layer only so that developers can tune numbers: data files do that.",
+  "verify": "Load a test mod that tries to read a file, launch a process, load bytecode, loop forever and allocate without limit: the first three fail and the last two are stopped. Remove a mod used by a save and load it: a clear message, no corruption. Rename nothing and add one base item, then confirm old mods still resolve their IDs. Join a server with different mods and check the mismatch is reported.",
   "terms": [
-   "telemetry",
-   "game analytics",
-   "heatmap",
-   "gameplay metrics",
-   "death map",
-   "player tracking",
-   "event logging"
-  ]
- },
- "automated-playtest-bots": {
-  "prompt": "Build a test pyramid: unit tests for pure logic; gameplay tests that load a tiny map, set up a situation, advance a fixed number of ticks headless and assert outcomes; reachability bots that, for every level, search from start to goal using the game's real movement capabilities (jump height/distance from the character settings, not hard-coded) and report unreachable goals and stuck points. Run headless in CI on every commit for unit/gameplay tests and nightly for full-level bots; fail the build on new failures; attach seed, level and the bot's path to the report. Track flaky tests and quarantine them.",
-  "symptoms": [
-   "a change broke old levels and nobody noticed",
-   "testers keep finding the same regressions",
-   "we cannot replay every level after every change",
-   "tests fail randomly",
-   "generated levels are sometimes unwinnable"
+   "mod support",
+   "modding",
+   "Steam Workshop",
+   "user generated content",
+   "Lua sandbox",
+   "script sandbox",
+   "load order",
+   "mod compatibility",
+   "level editor",
+   "custom content"
   ],
-  "engines": {
-   "unity": "Unity Test Framework (NUnit) for Edit Mode and Play Mode tests, run headless with -batchmode -runTests in CI; use NavMesh.CalculatePath or your own search for reachability bots; ML-Agents for learned exploration.",
-   "unreal": "Automation tests (IMPLEMENT_SIMPLE_AUTOMATION_TEST, Functional Test actors placed in test maps) run with the Session Frontend or -ExecCmds=\"Automation RunTests\"; Gauntlet orchestrates packaged-build tests on devices.",
-   "godot": "Use GUT or GdUnit4 for unit and scene tests and run Godot headless (--headless) in CI; write reachability bots with NavigationServer queries or grid search."
-  },
-  "vr": "Bots cannot judge VR comfort, but they can catch VR breakage: walk every level with a scripted head and hand rig at standing and seated heights, check every interactable is within reach, and flag places where the player's head clips geometry.",
-  "avoid": "Do not write bots for a short game with a few levels you replay yourself every day. Do not let a flaky test stay in the suite; fix or quarantine it. Do not treat a passing bot run as proof a level is fun or fair.",
-  "verify": "Track per build: tests run, new failures, flaky rate (target: under 1%), suite time. Break something on purpose (lower jump height) and check the bot run turns red and names the affected levels. Make sure every failure links to a seed or replay that reproduces it.",
-  "terms": [
-   "automated testing",
-   "playtest bots",
-   "gameplay tests",
-   "functional tests",
-   "continuous integration",
-   "test automation",
-   "Gauntlet",
-   "Unity Test Framework",
-   "smoke test"
+  "levers": [
+   "What can be changed: data, assets, scripts or native code",
+   "What the sandbox exposes and what budgets it enforces",
+   "Stability promise for IDs and the script interface",
+   "Distribution: folder, in-game browser or store workshop, and whether it auto-updates",
+   "Review and takedown of published mods",
+   "Terms on selling and ownership",
+   "Documentation, examples and tools"
   ]
  },
  "replay-systems": {
@@ -311,47 +393,6 @@
    "snapshot replay",
    "rewind",
    "desync detection"
-  ]
- },
- "crash-reporting": {
-  "prompt": "Use the engine's crash reporter or an existing SDK (Crashpad, Breakpad or a service built on them) before writing anything. Run capture out of process where the platform allows. In the build pipeline, archive symbol files from unstripped binaries for every distributed build, keyed by the identifier the dump will carry, and fail the build if the upload fails. Attach small annotations while the game runs: build, platform, GPU and driver, level, mode, memory in use, last few actions; never names, chat or tokens. Ask consent before upload, keep the dump until answered and state what it may contain. Limit repeat uploads per client. On the server symbolicate, group by the top frames in your own code, and rank groups by distinct installs and build. Add a developer command that crashes on purpose in each way you care about: null read, stack overflow, assert, out of memory, hang.",
-  "symptoms": [
-   "players say the game just closes and nothing reproduces",
-   "crash reports are only hexadecimal addresses",
-   "the dump from last month's build cannot be read",
-   "crashes in the field but never in the editor",
-   "one crash floods the reports and hides the others",
-   "no report arrives after some crashes"
-  ],
-  "engines": {
-   "unity": "Player logs are written by default (Application.consoleLogPath gives the location). For native crashes add an SDK such as Sentry for Unity, and generate and upload symbols for every build; on Android Unity can package symbol files for libunity and libil2cpp.",
-   "unreal": "Enable Include Crash Reporter under Project Settings > Packaging, point the Crash Report Client at your endpoint, add game context with FPlatformCrashContext::SetGameData, and keep each build's symbols. Ensures report without crashing.",
-   "godot": "Sentry's Godot SDK captures native crashes with minidumps on Windows and Linux and script errors with GDScript stack traces. Keep the symbols of the export templates you ship."
-  },
-  "vr": "Log the headset, runtime and its version as annotations. A crash in VR drops the player into the headset's home space, so ask about upload on the next launch in the headset.",
-  "avoid": "Do not build your own unwinder or dump format. Do not collect full memory dumps from players by default. Do not add a custom handler over the engine's without checking which of the two will run.",
-  "verify": "On a clean machine with a release build, trigger each deliberate crash and confirm a report arrives with function names and line numbers. Confirm that declining consent sends nothing. Delete the local build and symbolicate from the archive alone. Crash in a loop ten times and check the client throttles and the server counts one install.",
-  "terms": [
-   "crash reporting",
-   "minidump",
-   "symbolication",
-   "symbol server",
-   "PDB",
-   "dSYM",
-   "Crashpad",
-   "Breakpad",
-   "stack trace",
-   "crash signature",
-   "out of process handler"
-  ],
-  "levers": [
-   "Where the handler runs: whether a broken process can still report",
-   "What the dump includes: diagnosis against size and privacy",
-   "Symbol archiving: whether any report can be read",
-   "Annotations: how fast a crash can be reproduced",
-   "Grouping rule: one bug as one group",
-   "Consent and throttling: how many reports you get",
-   "Ranking by affected players: what gets fixed first"
   ]
  },
  "asset-pipeline-at-scale": {
@@ -392,46 +433,6 @@
    "Where checks run: at export, on commit or on the built world",
    "Who sees the report: whether problems get fixed",
    "Branch strategy: isolation against merge pain"
-  ]
- },
- "mod-support": {
-  "prompt": "First decide the tier and say which one you are building: data and assets only, sandboxed scripts, or native code (which runs with the player's full rights and must be presented that way). Give every piece of content a namespaced string ID, load the base game through the same loader as mods, and resolve order from declared dependencies and version ranges. Validate every file and report errors with the mod's name. For scripts, create a fresh environment per mod containing only allowed functions, reject precompiled bytecode, bound steps and memory, and give no file, network or process access. Do not load engine resource packs or assemblies from untrusted sources as data, since they can carry code. Record the active mods and versions in saves and multiplayer handshakes. Offer a safe start with mods off.",
-  "symptoms": [
-   "how do I let players mod my game",
-   "a mod crashes the game",
-   "an update broke all the mods",
-   "save will not load after removing a mod",
-   "players in multiplayer have different mods",
-   "Steam Workshop support"
-  ],
-  "engines": {
-   "unity": "Ship content as data or asset bundles built by a mod tool; a loaded managed assembly is native-level code with full access, so do not treat it as sandboxed. Embed a script interpreter for untrusted logic.",
-   "unreal": "Package content as plugins or paks mounted at run time. Blueprints and native modules from strangers are code: decide whether you accept that, and say so.",
-   "godot": "ProjectSettings.load_resource_pack() loads PCK or ZIP mods, and the documentation calls this a security vulnerability for malicious mods because they can contain scripts. For untrusted logic, accept data or a sandboxed interpreter."
-  },
-  "vr": "A mod can add something that breaks comfort: a camera that moves by itself, a flashing effect or a heavy model. Keep the camera and frame pacing out of reach of scripts and let players disable a mod from inside the headset.",
-  "avoid": "Do not promise mod support for a game whose content is still changing shape every week, or add a script layer only so that developers can tune numbers: data files do that.",
-  "verify": "Load a test mod that tries to read a file, launch a process, load bytecode, loop forever and allocate without limit: the first three fail and the last two are stopped. Remove a mod used by a save and load it: a clear message, no corruption. Rename nothing and add one base item, then confirm old mods still resolve their IDs. Join a server with different mods and check the mismatch is reported.",
-  "terms": [
-   "mod support",
-   "modding",
-   "Steam Workshop",
-   "user generated content",
-   "Lua sandbox",
-   "script sandbox",
-   "load order",
-   "mod compatibility",
-   "level editor",
-   "custom content"
-  ],
-  "levers": [
-   "What can be changed: data, assets, scripts or native code",
-   "What the sandbox exposes and what budgets it enforces",
-   "Stability promise for IDs and the script interface",
-   "Distribution: folder, in-game browser or store workshop, and whether it auto-updates",
-   "Review and takedown of published mods",
-   "Terms on selling and ownership",
-   "Documentation, examples and tools"
   ]
  }
 }

@@ -135,6 +135,133 @@
   ]
  },
  {
+  "slug": "telemetry-heatmaps",
+  "num": "339",
+  "name": "Telemetry and heatmaps",
+  "title": "What is game telemetry? Events and heatmaps",
+  "level": "core",
+  "tagline": "log what players do with positions, then aggregate it into maps you can read",
+  "text": "Your playtest notes say 'level 3 feels hard'. Hard where? Twelve testers die, quit and retry in different places, and nobody remembers the details. Designers need to know the exact corner where half the deaths happen before they can fix it.\n\n==Telemetry== means the game logs events as it is played: a death, a kill, a purchase, a quit, each with a time, a ==position== and context (weapon, enemy type, build). Sent to a server or written to files, thousands of sessions become data. A ==heatmap== turns positional events into a picture: divide the map into cells, count events per cell, blur the counts with a small kernel so single cells become readable regions, and color by count. Bungie published Halo 3 death heatmaps per map in 2007, and studios such as BioWare built internal telemetry tools to watch levels during development.\n\nPlotting raw dots does not work past a few hundred events: dots overlap and 300 deaths look like 30. Binning keeps the totals, and a log color scale keeps rare spots visible next to a hot one. The cost is privacy and bandwidth: log what answers a design question, sample when volume is large, and tell players what you collect.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it once more than a handful of people play builds: playtests, betas, live games. Deaths, quits and time spent per area answer level design questions; purchases and progression answer economy questions. Pair numbers with watching sessions: telemetry tells you where, recordings and interviews tell you why. For very small playtests, watching players directly beats any dashboard."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction log(name, pos, ctx):\n    buffer.append({ name, t: now(), session, build, map, pos, ctx })\n    if len(buffer) > 200 or sinceFlush > 10s: flush()\n\nfunction flush():                                // also call it on quit, on pause and when a level ends\n    batch = buffer; buffer = []\n    saveThenSendAsync(batch)                     // a file on disk survives a crash or a lost connection\n\nfunction heatmap(events, mapMin, mapSize, cell, sigma):\n    bins = zeros(ceil(mapSize / cell))\n    for e in events:\n        c = floor((e.pos - mapMin) / cell)       // levels often have negative coordinates\n        if c is inside bins: bins[c] += 1\n    heat = convolve(bins, gaussian(sigma))\n    if max(heat) == 0: return heat               // no events yet\n    return heat / max(heat)                      // or log1p(heat) / log1p(max(heat)) for a log scale\n```"
+   ],
+   [
+    "Common mistakes",
+    "Plotting every event as a dot, so dense areas saturate and counts disappear. Comparing heatmaps from different builds or player counts without normalizing per session. Logging positions in local space or without the map name. Sending one HTTP request per event, which costs frames and bandwidth. Never flushing on quit, so the events just before players leave are the ones you lose. Collecting personal data you do not need, or without saying so. Treating a hot spot as a problem by default: a boss arena should be hot."
+   ]
+  ],
+  "related": [
+   [
+    "automated-playtest-bots",
+    "Automated playtest bots"
+   ],
+   [
+    "replay-systems",
+    "Replay systems"
+   ],
+   [
+    "playtesting-and-kill-your-darlings",
+    "Playtesting"
+   ],
+   [
+    "ai-director",
+    "AI director"
+   ]
+  ]
+ },
+ {
+  "slug": "automated-playtest-bots",
+  "num": "340",
+  "name": "Automated playtest bots",
+  "title": "Playtest bots: automated testing for games",
+  "level": "core",
+  "tagline": "let bots play every level on every build and report what broke",
+  "text": "A designer lowers the jump height by 10% to make platforming feel tighter. Two weeks later a tester finds that three levels can no longer be finished. Nobody connected the two, and the build shipped to a milestone that way. With 200 levels, no human can replay everything after every change.\n\n==Automated tests== for games come in layers. ==Unit tests== check pure logic (damage formulas, inventory rules) in milliseconds. ==Functional or gameplay tests== load a small test map, script a situation (spawn a player above a pressure plate, press jump) and assert the outcome; Rare's Sea of Thieves team ran thousands of these on every check-in. ==Playtest bots== go further: an agent plays real levels with the game's real movement rules, using search (breadth-first over jumps), navmesh queries or learned policies, and reports levels it cannot finish, places it gets stuck and crashes. Run on every build in continuous integration, they turn 'someone noticed weeks later' into 'the build that broke it is red'.\n\nBots are not players: they do not judge fun, and a bot that knows the map can solve what a human cannot see. The cost is engineering time and keeping tests fast and reliable; a flaky test that fails randomly is soon ignored.",
+  "sections": [
+   [
+    "When to use it",
+    "Use unit and gameplay tests as soon as systems have rules that can regress (combat math, progression, save data). Use reachability bots for games with many levels or generated content, and smoke-test bots (load every level, walk around, check for crashes and frame spikes) for any shipped game. Use learned agents (reinforcement learning) only when scripted search cannot cover the space, as in large open worlds."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction testAllLevels(build):\n    caps = build.characterSettings            // real jump height and distance\n    failures = []\n    for level in build.levels:\n        start, goal = level.start, level.goal\n        path = bfs(start, goal, neighbors = reachableJumps(level, caps))\n        if not path: failures.append((level.name, furthestReached(level)))\n    report(failures)\n    return len(failures) == 0                 // CI turns red on regressions\n```"
+   ],
+   [
+    "Common mistakes",
+    "Hard-coding the jump in the bot instead of reading the character's real settings, so the bot keeps passing after the player can no longer finish. Tests that depend on frame rate or real time and fail randomly; run gameplay tests on a fixed tick. Only testing in the editor, never in a packaged build. Long nightly suites nobody reads; report only new failures, with a link to the replay. Treating bots as a replacement for human playtests; they find breakage, not boredom."
+   ],
+   [
+    "Why it matters today",
+    "Live games ship updates every few weeks to content made over years; automated tests and bots are the only way to know an update did not break an old level. Engines now ship test frameworks (Unreal Automation and Gauntlet, Unity Test Framework) that run headless in CI."
+   ]
+  ],
+  "related": [
+   [
+    "telemetry-heatmaps",
+    "Telemetry and heatmaps"
+   ],
+   [
+    "replay-systems",
+    "Replay systems"
+   ],
+   [
+    "in-game-console",
+    "In-game console and cheats"
+   ],
+   [
+    "pathfinding",
+    "Pathfinding"
+   ]
+  ]
+ },
+ {
+  "slug": "store-review-and-compatibility",
+  "num": "429",
+  "name": "Store review and compatibility",
+  "title": "Console certification and Steam Deck review",
+  "level": "core",
+  "tagline": "Fail your own review before the store does",
+  "text": "Your game is done, you press submit, and it comes back: the controller dropped out during play and the game never accepted another one.\n\nConsole makers and most big stores check builds against written rules before players get them. The rules cover things you seldom try on your own machine, such as a ==clean install==, waking from sleep, a lost controller, or text read on a handheld screen. Microsoft publishes which Xbox checks fail most often, and the first on the list is plain stability.\n\nSo run the list yourself, early, as a normal part of testing. It costs a few dull hours per platform and some code you would rather not write. A rejection costs a new submission, and sometimes the launch date.",
+  "sections": [
+   [
+    "When to use it",
+    "Read the rules of every store you target before you design menus, saves and input, then run the checks on each release candidate. Apple reviews every update, so for an app they come back each time. A web game on your own site has no review, but the same list still finds what players will hit. Some console documents sit behind a developer agreement, so take the current list from your platform's own pages."
+   ],
+   [
+    "Implementation example",
+    "```\nUse a release build, installed the way a player gets it\n\nStart and stop\n  new machine or new user account: installs and starts with no manual steps\n  quit from the menu, quit during a load, close the window\nController only\n  reach every screen and finish the first level, no mouse or keyboard\n  unplug mid-fight and plug back: the game asks, then carries on\n  button prompts match the pad in your hands\nInterruptions\n  sleep for five minutes and wake, switch to another app and back\n  cut the network while something online is loading\nScreen\n  smallest target resolution: read every label\n  a phone with a notch, a TV that crops the edges\nSettings and saves\n  change every setting, restart, check that each held\n  load a save made by the previous version\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing only from the editor or the build folder, never from a clean install through the store. Reading the rules for the first time in release week. Showing keyboard prompts while a controller is in use. Listing a feature or a language on the store page that the build does not fully support. Shrinking menu text until it fits and never reading it on the smallest screen. Shipping a placeholder screen or an image that names a competing platform."
+   ]
+  ],
+  "related": [
+   [
+    "bug-reports-and-triage",
+    "Bug reports and triage"
+   ],
+   [
+    "embedded-qa",
+    "Testers inside the team"
+   ],
+   [
+    "automated-gameplay-tests",
+    "Automated gameplay tests"
+   ],
+   [
+    "profiling-instrumentation",
+    "Profiling and instrumentation"
+   ]
+  ]
+ },
+ {
   "slug": "automated-gameplay-tests",
   "num": "428",
   "name": "Automated gameplay tests",
@@ -180,43 +307,43 @@
   ]
  },
  {
-  "slug": "store-review-and-compatibility",
-  "num": "429",
-  "name": "Store review and compatibility",
-  "title": "Console certification and Steam Deck review",
-  "level": "core",
-  "tagline": "Fail your own review before the store does",
-  "text": "Your game is done, you press submit, and it comes back: the controller dropped out during play and the game never accepted another one.\n\nConsole makers and most big stores check builds against written rules before players get them. The rules cover things you seldom try on your own machine, such as a ==clean install==, waking from sleep, a lost controller, or text read on a handheld screen. Microsoft publishes which Xbox checks fail most often, and the first on the list is plain stability.\n\nSo run the list yourself, early, as a normal part of testing. It costs a few dull hours per platform and some code you would rather not write. A rejection costs a new submission, and sometimes the launch date.",
+  "slug": "crash-reporting",
+  "num": "512",
+  "name": "Crash reporting and minidumps",
+  "title": "Crash reports, minidumps and symbols for games",
+  "level": "deep",
+  "tagline": "The crash happens on a stranger's PC, so bring enough of it home to debug",
+  "text": "A player writes that the game \"just closes\". You cannot reproduce it, you do not know their driver, and most players write nothing at all. A ==crash reporter== turns that silence into a file: what was loaded, what every thread was doing and why the process died.\n\nThe usual file is a ==minidump==: the list of loaded modules, each thread's registers and stack memory and some facts about the machine, small enough to upload. By itself it is a column of addresses. Turning them back into functions and lines is ==symbolication==, and it needs the symbol files of exactly that build, which you keep on your side and never ship. Lose the symbols of a released build and its crashes stay unreadable.\n\nThe awkward part is writing the file from a process that is already broken. Its memory may be corrupt and its stack may be gone, so Crashpad, the Chromium project's library, does the work in a ==second process== that watches the game. Even then some deaths leave nothing: a smashed stack or a hard fail-fast can end the process before any handler runs.\n\nReports also need reading. ArenaNet's Guild Wars offered to send one after a crash, and some described things that could not happen. The team added a small self-test to the game loop, computing known answers in a block of memory. It failed on about 1% of the computers that ran the game: bad memory, overclocking, heat. Those players were told about their hardware, and the programmers stopped chasing bugs that were not theirs.",
   "sections": [
    [
     "When to use it",
-    "Read the rules of every store you target before you design menus, saves and input, then run the checks on each release candidate. Apple reviews every update, so for an app they come back each time. A web game on your own site has no review, but the same list still finds what players will hit. Some console documents sit behind a developer agreement, so take the current list from your platform's own pages."
+    "Add it before the first build leaves your team, because the first hardware you do not own is where crashes start. Use your engine's reporter or a hosted service unless you have a reason to run the server yourself. A web game needs error and stack collection with source maps instead of minidumps, and console platforms bring their own reporting and rules."
    ],
    [
     "Implementation example",
-    "```\nUse a release build, installed the way a player gets it\n\nStart and stop\n  new machine or new user account: installs and starts with no manual steps\n  quit from the menu, quit during a load, close the window\nController only\n  reach every screen and finish the first level, no mouse or keyboard\n  unplug mid-fight and plug back: the game asks, then carries on\n  button prompts match the pad in your hands\nInterruptions\n  sleep for five minutes and wake, switch to another app and back\n  cut the network while something online is loading\nScreen\n  smallest target resolution: read every label\n  a phone with a notch, a TV that crops the edges\nSettings and saves\n  change every setting, restart, check that each held\n  load a save made by the previous version\n```"
+    "```\n// at build time, for every build you hand to anyone\nbuild_id = hash(commit, config, platform)\narchive(symbols_from_unstripped_binaries, key=build_id)   // PDB, dSYM, ELF\n\n// at start-up\nstart_handler_process(database_dir, upload_url)           // not inside the game\nannotate(\"build\", build_id)\n\n// while playing: cheap facts, set before anything can crash\nannotate(\"level\", name);  annotate(\"gpu\", adapter);  annotate(\"last_action\", a)\n\n// next launch, if a dump is waiting\nif player_agrees(): upload(dump)        // else delete it\n\n// server\nstack = symbolicate(dump, symbols_for(dump.modules))\nbucket = signature(top_game_frames(stack))\nrank buckets by players affected, not by report count\n```"
    ],
    [
     "Common mistakes",
-    "Testing only from the editor or the build folder, never from a clean install through the store. Reading the rules for the first time in release week. Showing keyboard prompts while a controller is in use. Listing a feature or a language on the store page that the build does not fully support. Shrinking menu text until it fits and never reading it on the smallest screen. Shipping a placeholder screen or an image that names a competing platform."
+    "Shipping without archiving symbols, or archiving a rebuild that only looks the same. Writing the dump from the crashing thread's own handler. Uploading without asking: a dump can hold whatever was in memory, including names and passwords. Full memory dumps by default, which are too big to send. Sorting by number of reports, so one machine in a crash loop looks like the top bug. Treating a hang or an out-of-memory kill as covered when your handler only sees exceptions. Never testing the pipeline with a deliberate crash in a release build."
    ]
   ],
   "related": [
+   [
+    "replay-systems",
+    "Replay systems"
+   ],
    [
     "bug-reports-and-triage",
     "Bug reports and triage"
    ],
    [
-    "embedded-qa",
-    "Testers inside the team"
+    "build-automation",
+    "Build automation"
    ],
    [
-    "automated-gameplay-tests",
-    "Automated gameplay tests"
-   ],
-   [
-    "profiling-instrumentation",
-    "Profiling and instrumentation"
+    "telemetry-heatmaps",
+    "Telemetry and heatmaps"
    ]
   ]
  }
