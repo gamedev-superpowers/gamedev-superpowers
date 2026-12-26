@@ -143,9 +143,9 @@
   const NAMES = Object.keys(SOLVERS), HALF = 1.62, PIVOT = 5, LINK = 0.29, LINKS = 6;
   const LOAD = [1, 5, 10, 20, 50, 100, 200], CLOWNS = [2, 3, 4, 5, 6, 7, 8], LOOPS = [4, 8, 16, 32];
   const ACTS = [
-    { name: 'Heavy on light', sub: 'an elephant on mice', knob: 'The elephant weighs', unit: (v) => `${v} ${v > 1 ? 'mice' : 'mouse'}`, steps: LOAD, start: 4 },
-    { name: 'Long chain', sub: 'six acrobats, one elephant', knob: 'The elephant weighs', unit: (v) => `${v} acrobat${v > 1 ? 's' : ''}`, steps: LOAD, start: 4 },
-    { name: 'Overlap', sub: 'they all start in one car', knob: 'Clowns in the car', unit: (v) => `${v}`, steps: CLOWNS, start: 4 },
+    { name: 'Heavy on light', sub: 'an elephant on mice', short: 'elephant on mice', knob: 'The elephant weighs', unit: (v) => `${v} ${v > 1 ? 'mice' : 'mouse'}`, steps: LOAD, start: 4 },
+    { name: 'Long chain', sub: 'six acrobats, one elephant', short: 'six acrobats', knob: 'The elephant weighs', unit: (v) => `${v} acrobat${v > 1 ? 's' : ''}`, steps: LOAD, start: 4 },
+    { name: 'Overlap', sub: 'they all start in one car', short: 'all in one car', knob: 'Clowns in the car', unit: (v) => `${v}`, steps: CLOWNS, start: 4 },
   ];
   function stage(kind, act, value) {
     const w = newWorld(kind), add = (b) => { w.bodies.push(b); return b; };
@@ -309,7 +309,7 @@
     }
     TICKETS.forEach((t, k) => {
       const on = S.act === k; blob(ctx, (c) => { const { x, y, w, h } = t; c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h / 2 - 7); c.arc(x + w, y + h / 2, 7, -Math.PI / 2, Math.PI / 2, true); c.lineTo(x + w, y + h); c.lineTo(x, y + h); c.lineTo(x, y + h / 2 + 7); c.arc(x, y + h / 2, 7, Math.PI / 2, -Math.PI / 2, true); c.closePath(); }, on ? RED : MILK, INK, 2.4);
-      wood(ctx, ACTS[k].name, t.x + t.w / 2, t.y + 22, 19, t.w - 28, on ? MILK : INK); wood(ctx, on ? 'tap to run it again' : ACTS[k].sub, t.x + t.w / 2, t.y + 39, 14, t.w - 26, on ? MILK : INK, 'center', 600, 1);
+      wood(ctx, ACTS[k].name, t.x + t.w / 2, t.y + 22, 19, t.w - 28, on ? MILK : INK); wood(ctx, on ? (U.phone ? 'run it again' : 'tap to run it again') : U.phone ? ACTS[k].short : ACTS[k].sub, t.x + t.w / 2, t.y + 39, 14, t.w - 26, on ? MILK : INK, 'center', 600, 1);
     });
     const act = ACTS[S.act];
     knob(ctx, KNOBS[0], act.knob, act.unit(act.steps[S.value[S.act]]), S.value[S.act], act.steps.length); knob(ctx, KNOBS[1], 'Passes over the contacts', `${LOOPS[S.loops]} per frame`, S.loops, LOOPS.length);

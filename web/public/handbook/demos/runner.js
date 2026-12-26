@@ -71,10 +71,32 @@
       <ul class="demo-captions" aria-label="What each view shows"></ul>
       <div class="demo-params"></div>
       <details class="demo-help"><summary>What you are looking at</summary><p class="demo-hint">${def.hint || ''}</p>${def.modelNote ? `<p class="demo-note" data-fidelity="${fidelity}"><b>${fidelityLabel}:</b> ${esc(def.modelNote)}</p>` : ''}</details>`;
-    const canvas = host.querySelector('canvas'), ctx = canvas.getContext('2d');
+    const canvas = host.querySelector('canvas'), page = canvas.getContext('2d');
+    // On a phone a split demo draws on a sheet of its own, and its views are laid out on the canvas from there.
+    const phone = window.Demo.phone, type = phone.type(page);
+    let ctx = page, words = type, plan = null, pieces = null, sheet = null, split = -1;
     let sc = 1; // the canvas keeps the demo's aspect ratio through its width and height attributes
     // render at the size the canvas is shown at (times the screen's pixel ratio), so text and lines stay sharp when it is stretched
-    const fit = () => { const css = canvas.clientWidth || U.W; sc = Math.min(3, (css * (window.devicePixelRatio || 1)) / U.W); const w = Math.round(U.W * sc), h = Math.round(H * sc); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } };
+    const width = () => canvas.clientWidth || U.W;
+    const narrow = () => width() < phone.WIDTH && matchMedia('(width < 44rem)').matches;
+    const fit = () => {
+      const ratio = window.devicePixelRatio || 1;
+      if (plan && !narrow()) { apart(null); split = -1; }
+      sc = Math.min(3, (width() * ratio * (plan?.zoom || 1)) / U.W);
+      const w = Math.round(U.W * sc), h = Math.round(H * sc), { canvas: paper } = ctx;
+      if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; }
+    };
+    function apart(next) {
+      plan = next; pieces = null;
+      if (plan && !sheet) {
+        const paper = document.createElement('canvas');
+        paper.closest = (selector) => canvas.closest(selector);
+        sheet = { ctx: paper.getContext('2d') };
+        sheet.words = phone.type(sheet.ctx);
+      }
+      if (plan) type.begin(1, 1, H);
+      ctx = plan ? sheet.ctx : page; words = plan ? sheet.words : type;
+    }
     let dirty = true;
     const resize = new ResizeObserver(() => { fit(); dirty = true; });
     fit(); resize.observe(canvas);
@@ -188,7 +210,10 @@
         if (canvas.hasPointerCapture(event.pointerId)) drag(event);
       });
     }
-    const pos = (e) => { const r = canvas.getBoundingClientRect(); I.mouse.x = ((e.clientX - r.left) / r.width) * U.W; I.mouse.y = ((e.clientY - r.top) / r.height) * H; };
+    const pos = (e) => {
+      const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      Object.assign(I.mouse, pieces ? phone.point(pieces, x, y) : { x: (x / r.width) * U.W, y: (y / r.height) * H });
+    };
     canvas.addEventListener('pointermove', (e) => { pos(e); I.mouse.inside = true; dirty = true; });
     canvas.addEventListener('pointerleave', () => { I.mouse.inside = false; release(); dirty = true; });
     canvas.addEventListener('pointerdown', (e) => { pos(e); I.mouse.inside = true; I.mouse.down = true; I.mouse.clicked = true; I.auto = false; I.lastInput = performance.now(); canvas.focus(); press(); });
@@ -245,7 +270,7 @@
         const { x, y, w, h } = views[k];
         const still = document.createElement('canvas');
         still.width = Math.max(1, Math.round(w)); still.height = Math.max(1, Math.round(h));
-        still.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, still.width, still.height);
+        still.getContext('2d').drawImage(ctx.canvas, x, y, w, h, 0, 0, still.width, still.height);
         stills.set(k, { still, caption: U.captions.length === views.length ? U.captions[k] : null });
       }
       paintView(k);
@@ -263,7 +288,8 @@
         viewButtons.length = 0;
         viewsEl.replaceChildren();
         viewsEl.hidden = count < 2;
-        viewsEl.dataset.layout = def.tracks ? 'tracks' : views[1] && views[1].y > views[0].y ? 'rows' : 'columns';
+        const across = plan?.bands.length === 1 ? plan.bands[0].across : count;
+        viewsEl.dataset.layout = def.tracks ? 'tracks' : across === 1 || (views[1] && views[1].y > views[0].y) ? 'rows' : across < count ? 'pairs' : 'columns';
         if (count > 1) for (let k = 0; k < count; k++) {
           const button = viewsEl.appendChild(document.createElement('button'));
           button.type = 'button';
@@ -299,19 +325,35 @@
         try { def.update(st.S, st.step ? 1/60 : dt * Number(speed.value), P, I); st.step = false; } catch (err) { console.error(slug, err); setPaused(true); }
       }
       syncTime();
-      ctx.setTransform(sc, 0, 0, sc, 0, 0);
-      window.Demo._mouse = I.mouse;
-      U.captions = []; U.views = [];
-      try { def.draw(ctx, st.S, P, U.W, H, I); } catch (err) { console.error(slug, err); setPaused(true); }
+      try { draw(); } catch (err) { console.error(slug, err); setPaused(true); }
       syncViews();
+      show();
       syncCaptions();
       I.pressed.clear(); I.mouse.clicked = false;
     }
+    function draw() {
+      window.Demo._mouse = I.mouse;
+      U.captions = []; U.views = []; U.parts = []; U.apart = Boolean(plan); U.phone = narrow();
+      words.begin(sc, narrow() && !def.asDrawn ? width() / U.W : 1, H, pieces);
+      ctx.setTransform(sc, 0, 0, sc, 0, 0);
+      try { def.draw(ctx, st.S, P, U.W, H, I); } finally { U.apart = false; words.end(); }
+      if (!narrow() || split === U.parts.length) return;
+      split = U.parts.length;
+      apart(phone.arrange(unitViews(), H));
+      fit();
+      draw();
+    }
+    function show() {
+      if (plan) pieces = phone.compose(page, ctx.canvas, sc, unitViews(), plan, H, width(), Math.min(3, window.devicePixelRatio || 1));
+    }
+    const unitViews = () => U.parts.map(({ head, x, y, w, h }) => ({ head: { ...head, top: head.top / sc, bottom: head.bottom / sc }, x: x / sc, y: y / sc, w: w / sc, h: h / sc }));
     // First frame: drawing it asks for the art of this demo. The demo starts when that art is there.
     let ready = false;
     const first = () => {
-      U.captions = [];
-      try { ctx.setTransform(sc, 0, 0, sc, 0, 0); window.Demo._mouse = I.mouse; def.draw(ctx, st.S, P, U.W, H, I); } catch (err) { console.error(slug, err); }
+      try {
+        draw(); show();
+        if (narrow()) { draw(); draw(); show(); } // now every word knows its place and its neighbours
+      } catch (err) { console.error(slug, err); }
     };
     // A demo may have measured a picture that was not complete yet, so it starts over.
     const begin = () => { restart(); try { def.update(st.S, 1 / 60, P, I); } catch (err) { console.error(slug, err); } };

@@ -15,6 +15,7 @@
     note: (P) => VOICE.find((q) => q[0] === P.v)[4], draw(c, S, P, W, h) { paper(c, W, h); const v = VOICE.find((q) => q[0] === P.v); let s = 50; c.font = `${v[3]} ${s}px ${v[2]}`; s *= Math.min(1.15, 560 / c.measureText(P.t).width); put(c, P.t, W / 2, 140, `${v[3]} ${s}px ${v[2]}`, ink, 'center'); put(c, 'a g R e & 5', W / 2, 252, `${v[3]} 64px ${v[2]}`, css([0.6, 0.13, 35]), 'center'); } });
 
   define('type-hierarchy', {
+    asDrawn: true,
     hint: 'Slide the ratio from timid to bold. Around 1.1 everything looks like an accident. Find the setting where it looks meant.',
     h: 380, params: [range('r', 'Size ratio', 1.08, 1, 1.9, 0.01), toggle('w', 'Weight and color too', true)],
     note: (P) => `Sizes: ${[2, 1, 0, -0.6].map((k) => Math.round(15 * P.r ** k)).join(', ')} px. ${P.r < 1.15 ? 'So close that it looks like a mistake.' : P.r < 1.4 ? 'Quiet and orderly. Good for tools and documents.' : P.r < 1.7 ? 'Clearly meant. Good for articles.' : 'A poster. Lovely for one headline, tiring for ten.'}`,
@@ -22,12 +23,14 @@
 
   const LONG = 'The harbor wakes in the wrong order. First the gulls, then the ropes, then the men who are paid to be first. By six the ice has come down the chute and the crates stand open, and for a few minutes the whole quay smells of nothing but cold. Then the first boat turns in past the light, low in the water, and everyone looks up at once without wanting to seem as if they had been waiting.';
   define('line-length-and-leading', {
+    asDrawn: true,
     hint: 'Slide line length to the maximum and actually read it. Notice the small effort at each line start. Then fix it, and feel that effort vanish.',
     h: 340, params: [range('w', 'Line length', 600, 150, 616, 2, ' px'), range('l', 'Line spacing', 1.05, 0.95, 2.2, 0.01)],
     note: (P) => { const n = Math.round(P.w / 6.75); return `About ${n} characters per line, spacing ${P.l.toFixed(2)}. ${n > 78 ? 'Long lines: you lose your place on the way back.' : n < 38 ? 'Short lines: the eye never settles.' : P.l < 1.25 ? 'Good length, but the lines touch.' : P.l > 1.75 ? 'The lines have stopped being a paragraph.' : 'Comfortable. You were probably reading and not looking.'}`; },
     draw(c, S, P, W, h) { paper(c, W, h); const f = `450 15px ${F}`, L = wrap(c, LONG, P.w, f), x = (W - P.w) / 2; L.forEach((l, i) => { const y = 34 + i * 15 * P.l; if (y < h + 10) put(c, l, x, y, f); }); } });
 
   define('kerning-and-tracking', {
+    asDrawn: true,
     hint: 'Drag the letters until all gaps feel equal, then show the solution. Most people leave the diagonals too far apart.',
     h: 320, pointer: true, params: [toggle('s', 'Show the solution')], init: () => ({ o: [0, 15, -9, 17, 8, 0], on: -1 }),
     note: (P, S) => P.s ? 'The solution, by eye and not by ruler. A and V overlap in width and still look evenly spaced.' : (S.err ?? 9) < 5 ? 'Very close to the solution. Good eye.' : 'Drag the inner letters until all gaps hold the same amount of air.',
@@ -38,17 +41,20 @@
 
   const PAIR = [['1', 'Bold grotesque + book serif', `800 {}px ${D}`, 'Georgia, serif', 'Contrast. Each has a job, and you can tell them apart from across the room.'], ['2', 'Two similar sans', `700 {}px Arial, sans-serif`, 'Verdana, sans-serif', 'Nearly the same. It looks as if a font failed to load.'], ['3', 'Heavy display + handwriting', '400 {}px Impact, sans-serif', '"Segoe Script", "Comic Sans MS", cursive', 'Clash. Both want to be the funny one at the party.'], ['4', 'One family, two weights', `750 {}px ${F}`, F, 'Contrast by weight and size only. The safest pair is one family.'], ['5', 'Two book serifs', '700 {}px Georgia, serif', '"Times New Roman", serif', 'Nearly the same again. Readers feel the wobble and cannot name it.'], ['6', 'Typewriter + clean sans', '700 {}px "Courier New", monospace', F, 'Contrast with a flavor. Works when machines are the subject.']];
   define('pairing-type', {
+    asDrawn: true,
     hint: 'Step through the pairs and sort them into three piles: contrast, clash and "nearly the same". The last pile is the largest source of amateur-looking pages.',
     h: 330, params: [select('p', 'Pair', PAIR.map((q) => [q[0], q[1]]))], note: (P) => PAIR[P.p - 1][4], draw(c, S, P, W, h) { paper(c, W, h); const p = PAIR[P.p - 1]; let y = 92; for (const l of ['Salt, smoke', 'and patience']) { put(c, l, 70, y, p[2].replace('{}', 52), ink); y += 54; } y += 4; const f = `400 17px ${p[3]}`; for (const l of wrap(c, 'You need less than you think: a barrel, a fish, and the willingness to leave both alone for two days.', 470, f)) { put(c, l, 71, y, f, '#4a433d'); y += 27; } } });
 
   // ---------- UI ----------
   define('grids-and-alignment', {
+    asDrawn: true,
     hint: 'Slide the disorder up by a few pixels. You will feel it before you can find it. That is what users feel too.',
     h: 370, params: [range('d', 'Disorder', 0, 0, 14, 0.5, ' px'), toggle('g', 'Show the grid')],
     note: (P) => P.d < 0.5 ? 'Everything shares a few lines. You never notice them.' : P.d < 5 ? `Only ${P.d} px off. Something feels cheap, and it is hard to say what.` : 'Now you can point at it.',
     draw(c, S, P, W, h) { paper(c, W, h, [0.94, 0.008, 250]); const R = U.rng(6), j = () => (R() - 0.5) * 2 * P.d, x0 = 40, gw = 176, gap = 16; put(c, 'This week', x0 + j(), 52, `750 26px ${D}`); put(c, 'See all', 600 + j() * 0.7, 52, `600 14px ${F}`, css([0.5, 0.15, 260]), 'right'); for (let i = 0; i < 3; i++) { const x = x0 + i * (gw + gap) + j(), y = 76 + j(), w = gw + j(); rr(c, x, y, w, 246 + j(), 10, '#fff'); c.save(); c.beginPath(); c.roundRect(x + 10 + j() * 0.4, y + 10, w - 20, 112 + j(), 6); c.clip(); c.translate(x + 10, y + 10); Kit.abstract(c, gw - 20, 120, { seed: i + 3, cols: [[[0.85, 0.07, 80], [0.35, 0.08, 265], [0.62, 0.19, 32], [0.93, 0.05, 90], [0.5, 0.08, 200]], [[0.4, 0.07, 200], [0.8, 0.1, 170], [0.85, 0.14, 90], [0.65, 0.17, 30], [0.95, 0.02, 90]], [[0.8, 0.06, 330], [0.45, 0.13, 330], [0.88, 0.1, 80], [0.3, 0.06, 280], [0.95, 0.02, 90]]][i] }); c.restore(); put(c, ['Clay for beginners', 'Night drawing', 'Ink and salt'][i], x + 14 + j(), y + 152 + j() * 0.6, `700 16px ${F}`); put(c, ['Tue 18:00, room 2', 'Thu 20:30, garden', 'Sat 11:00, room 1'][i], x + 14 + j(), y + 174 + j() * 0.6, `450 13px ${F}`, mut); rr(c, x + 14 + j(), y + 196 + j(), 78 + j(), 32, 7, css([0.42, 0.13, 262])); put(c, 'Join', x + 53, y + 217 + j() * 0.6, `650 14px ${F}`, '#fff', 'center'); put(c, ['€12', '€9', '€15'][i], x + gw - 14 + j(), y + 217 + j() * 0.6, `650 15px ${F}`, ink, 'right'); } if (P.g) for (let i = 0; i < 3; i++) for (const q of [0, 14, gw - 14, gw]) U.line(c, x0 + i * (gw + gap) + q, 14, x0 + i * (gw + gap) + q, 356, 'rgba(230,70,40,.55)', 1); } });
 
   define('spacing-systems', {
+    asDrawn: true,
     hint: 'Toggle between random and system spacing. The content is the same. Then turn on the measuring boxes and compare the numbers.',
     h: 412, params: [select('s', 'Spacing', [['r', 'Random'], ['s', 'System of 8']]), toggle('m', 'Measuring boxes')],
     note: (P) => P.s === 'r' ? 'Every gap was chosen on a different day: 13, 21, 9, 17, 26…' : 'Only 8, 16, 24 and 32. Small gaps inside a group, large gaps between groups.',

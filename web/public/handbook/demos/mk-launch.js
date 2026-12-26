@@ -72,10 +72,10 @@
         c.fillStyle = C.yellow + '3a'; c.fillRect(X(0.1), y - 9, X(0.15) - X(0.1), 18);
         c.fillStyle = C.line; c.fillRect(x0, y - 1, x1 - x0, 2);
         U.text(c, 'median', X(0.15) - 6, y + 26, C.yellow, 11, 'right');
-        REPORTED.forEach((r) => {
+        REPORTED.forEach((r, k) => {
           const x = X(r.ratio); U.circle(c, x, y, 5, C.info);
           c.fillStyle = C.info + '66'; c.fillRect(x, y + 6, 1, 8 + r.row * 16);
-          U.text(c, `${r.name} ${r.ratio.toFixed(2)}`, x, y + 26 + r.row * 16, C.info, 11, 'center');
+          U.text(c, U.phone ? r.name : `${r.name} ${r.ratio.toFixed(2)}`, x, y + 26 + (U.phone ? (k % 2) * 20 : r.row * 16), C.info, 11, 'center');
         });
         const you = X(P.ratio); c.fillStyle = C.accent; c.beginPath(); c.moveTo(you, y - 3); c.lineTo(you - 7, y - 15); c.lineTo(you + 7, y - 15); c.fill();
         U.text(c, 'you', you, y - 20, C.accent, 12, 'center');

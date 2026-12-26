@@ -1713,7 +1713,7 @@ void main(){ vec2 d=uv-ball.xy; d.x*=res.x/res.y; float l=length(d); if(l>ball.z
           let x = x0; const sc = (x1 - x0) / Math.max(R.total, 1);
           const lit = Math.floor((S.t * 2.5) % R.L.length);
           R.L.forEach((p, k) => { const pw = p.b * sc; c.fillStyle = p.hue; c.globalAlpha = k === lit ? 1 : 0.7; c.fillRect(x, 46, Math.max(1, pw - 2), 34); c.globalAlpha = 1;
-            if (pw > 46) { U.text(c, p.name, x + 4, 96, C.ink, 10); U.text(c, `${MB(p.b)} MB`, x + 4, 110, C.mute, 10); }
+            if (pw > 46) { U.text(c, U.phone ? p.name.replace('Post ', 'P') : p.name, x + 4, 96, C.ink, 10); U.text(c, U.phone ? `${MB(p.b)}` : `${MB(p.b)} MB`, x + 4, 110, C.mute, 10); }
             x += pw; });
           return;
         }

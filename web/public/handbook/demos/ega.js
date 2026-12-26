@@ -428,7 +428,7 @@
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(S.up, 0, 0, VIEW.w, VIEW.h);
     memory(ctx, S, P); graph(ctx, S); U.text(ctx, 'Memory: 4 planes of 64 KB', MEM.x, 17, C.ink, 14);
     steps(ctx, GRAPH.x, 452, 'Steps inside a tile, across', S.show.x % TILE, S.crossX); steps(ctx, GRAPH.x + 192, 452, 'and down', S.show.y % TILE, S.crossY);
-    let left = GRAPH.x; for (const [color, label] of [[C.accent, 'new strip'], [C.info, 'sprites, moving tiles'], [C.yellow, 'whole screen']]) { ctx.fillStyle = color; ctx.fillRect(left, 485, 10, 10); U.text(ctx, label, left + 15, 495, C.mute, 13); left += 30 + ctx.measureText(label).width; }
+    let left = GRAPH.x; for (const [color, label] of [[C.accent, 'new strip'], [C.info, U.phone ? 'sprites' : 'sprites, moving tiles'], [C.yellow, 'whole screen']]) { ctx.fillStyle = color; ctx.fillRect(left, 485, 10, 10); U.text(ctx, label, left + 15, 495, C.mute, 13); left += 30 + ctx.measureText(label).width * (U.phone ? 1.4 : 1); }
     const says = P.draws === DRAWS[1] ? ['Every picture copies the whole screen again, so the game shows about five a second.', C.bad] : !P.repair ? ['Nothing puts the background back under the sprites, so they leave their old pictures behind.', C.bad]
       : P.card === CARDS[1] ? ['This card does not wrap. When a screen crosses the end of the 64 KB, the monitor shows whatever lies behind it.', C.bad] : S.copied > 0 ? ['The end of memory: the game copies the whole screen to the other end, and stops for a moment.', C.yellow]
         : ['The view slides through a picture that is already there. A new strip is drawn only when it enters another tile.', C.good];

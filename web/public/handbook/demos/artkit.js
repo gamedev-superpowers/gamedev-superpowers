@@ -425,9 +425,12 @@
         if (!kept || kept.key !== key) {
           const picture = kept && kept.scale === scale ? kept.picture : surface(W * scale, H * scale);
           const at = picture.getContext('2d', { willReadFrequently: true });
-          at.setTransform(picture.width / W, 0, 0, picture.height / H, 0, 0);
-          at.clearRect(0, 0, W, H);
-          paint(at, S, Q, W, H, I);
+          const fresh = () => {
+            at.setTransform(picture.width / W, 0, 0, picture.height / H, 0, 0);
+            at.clearRect(0, 0, W, H);
+            paint(at, S, Q, W, H, I);
+          };
+          if (c.twin) c.twin(at, fresh); else fresh();
           kept = { key, scale, picture, captions: Demo.U.captions };
           pictures.set(S, kept);
         }

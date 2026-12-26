@@ -3,6 +3,7 @@
 //         tracks:['name', ..] for things in one view the visitor can pause one by one; update() skips I.held.has(index),
 //         hint: what to do and what to look for, watch: what happens when nobody touches it, for a demo with no params,
 //         play:{controls, tap:'Space'|'steer'} for demos the visitor can play, tip for a pointer action,
+//         asDrawn: true when the size of its letters is the subject, so a phone must not enlarge them,
 //         init(P) -> S, update(S, dt, P, I), draw(ctx, S, P, W, H) }
 // I = { keys:Set (held), pressed:Set (this frame), mouse:{x,y,down,clicked,inside}, auto:bool (no user input yet) }
 (() => {
@@ -18,6 +19,7 @@
   const font = (size, weight = 500, family = SANS) => `${weight} ${size}px ${family}`;
 
   function shape(ctx, x, y, w, h, fill, stroke) {
+    [x, y, w, h] = ctx.plate?.(x, y, w, h) || [x, y, w, h];
     ctx.beginPath();
     ctx.moveTo(x + 2, y); ctx.lineTo(x + w - 2, y); ctx.lineTo(x + w - 2, y + 2); ctx.lineTo(x + w, y + 2);
     ctx.lineTo(x + w, y + h - 2); ctx.lineTo(x + w - 2, y + h - 2); ctx.lineTo(x + w - 2, y + h); ctx.lineTo(x + 2, y + h);
@@ -47,15 +49,25 @@
   }
 
   // Where each view of a split demo sits, in canvas pixels, so the page can pause one view and let the other run.
-  const viewsOf = (ctx, items, box) => {
+  // Its head holds the words of its strips and their heights, for a phone, where phone.js draws them beside the picture (U.apart).
+  const viewsOf = (ctx, items, top, bottom, box, last = bottom) => {
     const m = ctx.getTransform();
     return items.map((item, i) => {
       const [x, y, w, h] = box(i);
-      return { label: (typeof item === 'string' ? item : item.label) || '', x: m.e + x * m.a, y: m.f + y * m.d, w: w * m.a, h: h * m.d };
+      const lane = typeof item === 'string' ? { label: item } : item || {}, { good, verdictGood = good } = lane;
+      const head = { label: lane.label || '', result: (lane.verdict || '').replace(/ ?[✓✗]/g, ''), good, resultGood: verdictGood, top: top * m.d, bottom: (i === items.length - 1 ? last : bottom) * m.d };
+      return { label: head.label, head, x: m.e + x * m.a, y: m.f + y * m.d, w: w * m.a, h: h * m.d };
     });
   };
 
+  // Keeps the views for the page. Returns whether phone.js draws their strips, which it does for the outer views only.
+  let inside = false;
+  const note = (views) => { U.views = views; if (!inside) U.parts.push(...views); return U.apart && !inside; };
+  const within = (draw) => { const outer = inside; inside = true; try { draw(); } finally { inside = outer; } };
+
   const U = {
+    views: [], parts: [], captions: [],
+    phone: false, // true while a demo is drawn for a phone, for a label that needs shorter words there
     W, C, SANS, MONO, font, shape,
     clamp: (x, a, b) => Math.max(a, Math.min(b, x)),
     lerp: (a, b, t) => a + (b - a) * t,
@@ -77,11 +89,11 @@
     // split canvas into n columns; fn(ctx, w, h, i) is called with translated/clipped context
     cols(ctx, H, labels, fn, { goodIndex = labels.length - 1 } = {}) {
       const n = labels.length, w = W / n;
-      U.views = viewsOf(ctx, labels, (i) => [i * w, 0, w, H]);
+      const apart = note(viewsOf(ctx, labels.map((label, i) => ({ label, good: n < 2 || goodIndex < 0 ? null : i === goodIndex })), 0, 0, (i) => [i * w, 0, w, H]));
       for (let i = 0; i < n; i++) {
         ctx.save(); ctx.translate(i * w, 0); ctx.beginPath(); ctx.rect(0, 0, w, H); ctx.clip();
-        fn(ctx, w, H, i);
-        if (labels[i]) {
+        within(() => fn(ctx, w, H, i));
+        if (labels[i] && !apart) {
           const col = n < 2 || goodIndex < 0 ? C.ink : i === goodIndex ? C.good : C.bad;
           const tw = fitText(ctx, labels[i], w - 24, 12, 600) + 16;
           shape(ctx, w / 2 - tw / 2, 5, tw, 20, C.bg);
@@ -105,10 +117,11 @@
     // lanes = [{label, good:bool, verdict:'text'|null, caption:'text'}]; fn(ctx, w, h, i). Captions are shown by the page, below the canvas.
     lanes(ctx, H, lanes, fn) {
       const h = H / lanes.length;
-      U.views = viewsOf(ctx, lanes, (i) => [0, i * h, W, h]);
+      const apart = note(viewsOf(ctx, lanes, HEADER, FOOTER, (i) => [0, i * h, W, h], 0));
       lanes.forEach((lane, i) => {
-        ctx.save(); ctx.translate(0, i * h); ctx.beginPath(); ctx.rect(0, 0, W, h); ctx.clip();
-        fn(ctx, W, h, i);
+        ctx.save(); ctx.translate(0, i * h); ctx.beginPath(); ctx.rect(0, 0, W, apart ? h - FOOTER : h); ctx.clip();
+        within(() => fn(ctx, W, h, i));
+        if (apart) { ctx.restore(); ctx.fillStyle = C.bg; ctx.fillRect(0, (i + 1) * h - FOOTER, W, FOOTER); return; }
         const { label = '', good, verdict, verdictGood = good } = lane;
         const result = (verdict || '').replace(/ ?[✓✗]/g, '');
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, HEADER); ctx.fillRect(0, h - FOOTER, W, FOOTER);
@@ -130,11 +143,12 @@
     // panels = same shape as lanes; fn(ctx, w, top, bottom, i) draws between the strips.
     pair(ctx, H, panels, fn) {
       const w = W / panels.length, base = H - HEADER;
-      U.views = viewsOf(ctx, panels, (i) => [i * w, 0, w, H]);
+      const apart = note(viewsOf(ctx, panels, HEADER, HEADER, (i) => [i * w, 0, w, H]));
       U.captions = panels.map(({ good, caption }) => ({ color: tone(good), caption }));
       panels.forEach(({ label = '', good, verdict = '', verdictGood = good }, i) => {
         ctx.save(); ctx.translate(i * w, 0); ctx.beginPath(); ctx.rect(0, 0, w, H); ctx.clip();
-        fn(ctx, w, HEADER, base, i);
+        within(() => fn(ctx, w, HEADER, base, i));
+        if (apart) { ctx.restore(); return; }
         ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, HEADER); ctx.fillRect(0, base, w, HEADER);
         if (i) ctx.fillRect(0, 0, 2, H);
         if (good != null) U.circle(ctx, 16, HEADER / 2, 3.5, tone(good));
@@ -172,9 +186,12 @@
     strip(ctx, x, y, w, o) {
       const X = (t) => x + ((t - o.from) / (o.to - o.from)) * w, step = o.tick || 0.05, fmt = o.fmt || ((t) => `${Math.round(t * 1000)}`);
       ctx.fillStyle = C.line; ctx.fillRect(x, y, w, 1);
+      ctx.rise = 0;
       for (let k = Math.ceil(o.from / step - 1e-6); k * step <= o.to + 1e-6; k++) { const t = k * step, big = k % 2 === 0; ctx.fillStyle = Math.abs(t) < 1e-6 ? C.ink : C.line; ctx.fillRect(Math.round(X(t)), y - (big ? 3 : 1), 1, big ? 7 : 3); if (big) U.text(ctx, fmt(t), X(t), y + 13, C.mute, 8, 'center'); }
-      (o.bars || []).forEach((b) => { const x0 = X(Math.max(o.from, b.t0)), x1 = X(Math.min(o.to, b.t1)); if (x1 <= x0) return; ctx.fillStyle = b.color + '30'; ctx.fillRect(x0, y - 6, x1 - x0, 12); ctx.fillStyle = b.color; ctx.fillRect(x0, y - 6, x1 - x0, 2); if (b.label) U.text(ctx, b.label, x0 + 3, y - 10, b.color, 9); });
+      ctx.rise = 1;
+      (o.bars || []).forEach((b) => { const x0 = X(Math.max(o.from, b.t0)), x1 = X(Math.min(o.to, b.t1)); if (x1 <= x0) return; ctx.fillStyle = b.color + '30'; ctx.fillRect(x0, y - 6, x1 - x0, 12); if (!U.phone || !b.label) { ctx.fillStyle = b.color; ctx.fillRect(x0, y - 6, x1 - x0, 2); } if (b.label) U.text(ctx, b.label, x0 + 3, y - 10, b.color, 9); });
       (o.marks || []).forEach((m) => { if (m.t < o.from || m.t > o.to) return; const mx = X(m.t); ctx.fillStyle = m.color || C.ink; ctx.fillRect(Math.round(mx) - 1, y - (m.small ? 4 : 9), 2, m.small ? 8 : 18); if (m.label) U.text(ctx, m.label, mx + (m.align === 'right' ? -4 : m.align === 'left' ? 4 : 0), y - 12, m.color || C.ink, 9, m.align || 'center'); });
+      ctx.rise = null;
       if (o.now != null && o.now >= o.from && o.now <= o.to) { const nx = X(o.now); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(nx, y + 1); ctx.lineTo(nx - 4, y + 7); ctx.lineTo(nx + 4, y + 7); ctx.fill(); }
       U.text(ctx, o.unit ?? 'ms', x + w + 6, y + 3, C.mute, 8);
     },
