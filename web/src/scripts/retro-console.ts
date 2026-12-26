@@ -1,7 +1,7 @@
 import { cartridges, type Cartridge } from './arcade-cartridges';
 import { canRunWebGL } from './gpu';
 import { createLessonPlayer } from './lesson-demo';
-import { preloadScript } from './pixel-kit';
+import { needsWebGL, preloadScript } from './pixel-kit';
 import { drawSetup, GREETING_MS, POWER_ON_MS, SETUP } from './power-on';
 import { fill, lessonHref, words } from './words';
 
@@ -292,6 +292,13 @@ export function mountConsole(root: HTMLElement) {
     }
     setTrick(true);
     try {
+      if (needsWebGL(scripts[slug]) && !wanted && !(await canRunWebGL())) {
+        if (id === request) {
+          const next = (slot + 1) % SECRET;
+          if (next !== slot) load(next);
+        }
+        return;
+      }
       const player = await insert(cartridge, scripts[slug]);
       if (cold) await new Promise((done) => setTimeout(done, asked + POWER_ON_MS - performance.now()));
       if (id !== request) return;
@@ -467,16 +474,19 @@ export function mountConsole(root: HTMLElement) {
     machine.querySelectorAll<HTMLImageElement>('img.pose').forEach((img) => { img.loading = 'eager'; });
   };
   for (const type of ['pointerenter', 'focusin']) machine.addEventListener(type, warmPoses, { once: true });
-  // GPU probing and script downloads overlap with the greeting animation off the main thread.
+  // Pure-2D cartridges boot without touching WebGL; WebGL cartridges probe off-thread during the greeting.
   const boot = async () => {
     await greeted;
     if (request) return;
-    const probe = canRunWebGL();
-    for (const path of ['demos/core', 'demos/world', ...scripts[cartridges[0].slug].split(' ')]) preloadScript(path);
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (connection?.saveData) return showStill();
+    const firstScripts = scripts[cartridges[0].slug];
+    const probe = needsWebGL(firstScripts) ? canRunWebGL() : undefined;
+    for (const path of ['demos/core', 'demos/world', ...firstScripts.split(' ')]) preloadScript(path);
     const delay = Math.max(0, asked + GREETING_MS - performance.now());
     if (delay > 0) await new Promise((done) => setTimeout(done, delay));
     if (request) return;
-    if (!(await probe)) return showStill();
+    if (probe && !(await probe)) return showStill();
     if (!request) await load(0);
     warmPoses();
   };

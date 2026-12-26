@@ -27,7 +27,7 @@ MOMENTS = {"first-read": 0.7, "deformable-snow": 1.2, "path-tracing": 6, "gpu-pa
 # The same for the covers of paths, by path.
 COVER_MOMENTS = {"platformer": 12, "shooter": 2.5, "racing-game": 9}
 # The first demo in web/src/scripts/arcade-cartridges.ts, set up and cropped as it is there.
-ARCADE = {"slug": "weather-effects", "state": {"held": True, "goal": 0.03}, "frame": [70, 34, 499, 366]}
+ARCADE = {"slug": "juice-and-feedback-layers", "state": {"px": 215}, "frame": [155, 50, 392, 288]}
 # `part` is a piece of the demo to cut out, and `scale` how much larger than its 640 pixels the demo is drawn for that.
 DRAW = """async ([slug, seconds, width, often, part, scale = 1]) => {
   const { defs, art } = Demo, def = defs[slug];

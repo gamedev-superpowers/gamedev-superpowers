@@ -114,6 +114,8 @@ export function loadScript(path: string) {
 
 const WEBGL_SCRIPTS = /^demos\/(gl|weather-effects|explosions|post|space)$/;
 
+export const needsWebGL = (scripts: string) => scripts.split(' ').some((path) => WEBGL_SCRIPTS.test(path));
+
 // Scripts are paths under handbook/ without .js, in load order, e.g. demos/vr.
 export async function loadEngine(...scripts: string[]) {
   const list = ['demos/core', 'demos/world', ...scripts];

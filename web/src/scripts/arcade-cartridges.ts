@@ -24,16 +24,6 @@ const clamp = (x: number, min: number, max: number) => Math.min(Math.max(x, min)
 
 export const cartridges: Cartridge[] = [
   {
-    slug: 'weather-effects',
-    frame: () => [70, 34, 499, 366],
-    step({ state }, { on, stick }) {
-      const storm = state as { held: boolean; goal: number };
-      storm.held = true;
-      if (!stick) storm.goal = on ? 0.03 : 0.97;
-    },
-    fire: ({ state }) => { (state as { t: number }).t = 8.05; },
-  },
-  {
     slug: 'juice-and-feedback-layers',
     plays: true,
     frame: ({ px }) => [clamp(px - 60, 0, 248), 50, 392, 288],
@@ -59,6 +49,16 @@ export const cartridges: Cartridge[] = [
       input.mouse.inside ||= stick !== 0;
       if (stick) input.mouse.x = 320 + stick * 130;
     },
+  },
+  {
+    slug: 'weather-effects',
+    frame: () => [70, 34, 499, 366],
+    step({ state }, { on, stick }) {
+      const storm = state as { held: boolean; goal: number };
+      storm.held = true;
+      if (!stick) storm.goal = on ? 0.03 : 0.97;
+    },
+    fire: ({ state }) => { (state as { t: number }).t = 8.05; },
   },
   {
     slug: 'toon-shading',
