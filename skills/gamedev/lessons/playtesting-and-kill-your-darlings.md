@@ -52,4 +52,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **The Legend of Zelda: Breath of the Wild**: Nintendo tested core systemic ideas in a 2D NES-style prototype first, then built a compact Chemistry Engine where fire, water, metal and wind obey uniform rules across the entire world. [Breaking Conventions with The Legend of Zelda: Breath of the Wild](https://www.gdcvault.com/play/1024562/Breaking-Conventions-with-The-Legend)
+- **The Legend of Zelda: Breath of the Wild**: Nintendo tested the idea in a prototype that looks like the first Zelda but ran on a 3D engine with the new physics and chemistry. The chemistry engine has three rules: elements such as fire, water and wind change materials, elements change each other, and materials never change one another. [Breaking Conventions with The Legend of Zelda: Breath of the Wild](https://www.gdcvault.com/play/1024562/Breaking-Conventions-with-The-Legend)

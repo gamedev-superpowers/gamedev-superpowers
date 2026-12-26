@@ -77,3 +77,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Playtesting 'God of War'](https://www.gdcvault.com/play/1025978/Playtesting-God-of-War) (Ed Dearien (Santa Monica Studio), 2019). A large studio's account of how playtests shaped a shipped game.
 - [The Cabal: Valve's Design Process For Creating Half-Life](https://www.gamedeveloper.com/design/the-cabal-valve-s-design-process-for-creating-i-half-life-i-) (Ken Birdwell, 1999). Silent observers, two-hour sessions with about 100 things to change each, and more than 200 sessions in total.
 - [Best Practices: Five Tips for Better Playtesting](https://www.gamedeveloper.com/design/best-practices-five-tips-for-better-playtesting) (Vin St. John, 2013). Whom to invite, how to put them at ease, how to word a survey, and why to look at all players together.
+
+Shipped games:
+
+- **Half-Life 2 (2004)**: Small groups of designers and programmers built 15 minutes of rough play at a time in plain orange maps, watched outside testers without helping them, and let each playtest set the next week's work. Art came after a level had tested well. [Valve's Design Process for Creating Half-Life 2](https://cdn.fastly.steamstatic.com/apps/valve/2006/GDC2006_HL2DesignProcess.pdf)

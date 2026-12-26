@@ -1,0 +1,154 @@
+{
+ "title": "How The Witness cut its lightmaps to a quarter for iOS",
+ "steam": 210970,
+ "tldr": {
+  "problem": "The island's soft light is baked into textures, and the PC version's ==did not fit in the memory== the team had on iOS.",
+  "trick": "They ==changed compression, lowered resolution== and packed tighter, then stored light ==on the vertices== of small repeated props.",
+  "price": "Vertex baking ==exposed bad light samples== that had been hidden, and artists spent time cleaning up geometry.",
+  "steal": "For tiny meshes copied many times, try baking light ==per vertex instead of per texel==."
+ },
+ "facts": [
+  [
+   "Machine",
+   "iOS devices with Metal",
+   "Requiring Metal meant every supported device could read ETC2 textures.",
+   "ios"
+  ],
+  [
+   "Memory",
+   "234 MB to 60 MB",
+   "Lightmaps at the most expensive spot in the game, PC against iOS.",
+   "ios"
+  ],
+  [
+   "Package",
+   "1781 MB to 304 MB",
+   "The lightmap files in the package that ships, PC against iOS.",
+   "ios"
+  ],
+  [
+   "Bake",
+   "10 to 20% of the samples",
+   "What the baker worked out in full on typical meshes, as described during development.",
+   "caching"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Light painted into textures",
+   "text": [
+    "Walk under the fall trees in The Witness and the shade is tinted orange. That soft bounced light is not worked out while you play. It is computed in advance and stored in ==lightmaps==, textures wrapped over the world. [[compression]] [[param]]",
+    "To compute it, Ignacio Castaño had the game's own engine draw what a point on a surface sees, in five views that make half a cube. Doing that for every point would not have been practical. On typical meshes the baker draws 10 to 20 percent of them and fills in the rest. [[hemi]] [[caching]]"
+   ],
+   "lesson": "bounce-light"
+  },
+  {
+   "title": "A compression format iOS could read",
+   "text": [
+    "On PC the lightmaps used DXT5 with RGBM, a way of keeping bright values by storing a multiplier in the alpha channel. iOS has no DXT5. [[ios]]",
+    "The usual iOS format, PVR, would have needed several texture reads. ==ETC2 keeps color and alpha in separate blocks==, so the same trick carried over. Quality is a little lower, and Castaño says you can hardly see it. [[ios]]"
+   ],
+   "lesson": "texture-compression"
+  },
+  {
+   "title": "Half the resolution is not a quarter of the memory",
+   "text": [
+    "Size was now the same as on PC, and they wanted less. The obvious move was lower resolution. It helped, but less and less. [[ios]]",
+    "Each surface unwraps into patches that need a gap between them in the texture, and ==smaller patches waste more==. In one example a quarter of the area only halved the number of texels, the pixels of a texture. So they also packed the patches more tightly. [[ios]] [[param]]"
+   ],
+   "number": [
+    "1/2",
+    "the texels, for 1/4 of the area"
+   ],
+   "lesson": "lightmaps"
+  },
+  {
+   "title": "Pebbles keep light on their corners",
+   "text": [
+    "The biggest help was to skip the texture for some objects and store light at the vertices, the corners of the triangles. The values are solved together by ==least squares==, so that the blend across each triangle comes as close as it can to the samples taken on it. [[ios]]",
+    "For the PC game the team had decided against light on vertices. It gives away the triangles, and the plain style of the island has no busy detail to hide them. On pebbles and small rocks, tiny meshes placed over and over, it worked especially well. [[param]] [[ios]]"
+   ],
+   "read": "flat-smooth-shading"
+  },
+  {
+   "title": "Hidden mistakes come to light",
+   "text": [
+    "A sample taken from inside a wall is garbage. The baker spots one by counting how much of what it sees is ==the backs of polygons==, and replaces it with its neighbors. [[ios]]",
+    "Many meshes were not properly closed, so the test was lenient and some bad samples passed. In textures they mostly sat under the ground, where nobody looks. In a vertex solve they bleed into visible corners. A stricter test caused new artifacts that artists had to clean up. Castaño still found the result worth the effort. [[ios]]"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Early in development the lightmaps held 16-bit floating point numbers. They looked excellent and took far too much memory. A 10-bit format was smaller and left visible steps in smooth light.",
+   "source": "compression"
+  },
+  {
+   "text": "A planar compression mode looked ideal for smooth light, and Castaño wrote a compressor for it. The older block mode still won almost everywhere: only 4 percent of blocks used planar.",
+   "source": "ios"
+  },
+  {
+   "text": "To see half the surroundings in fewer views, Castaño tried curved projections. They bent the scene until gaps opened between objects, so the baker stayed with the half cube.",
+   "source": "hemi"
+  },
+  {
+   "text": "Castaño wrote the tool that unwraps the meshes, and called it the greatest mistake so far not to have looked harder at the ones that already existed.",
+   "source": "param"
+  }
+ ],
+ "copy": [
+  "Measure lightmap memory at your worst spot, not on average.",
+  "Bake per vertex for small meshes used many times, and per texel for the rest.",
+  "Check your meshes are closed before a solve that spreads one sample across a triangle."
+ ],
+ "avoid": [
+  "Big flat walls with few vertices. Vertex light cannot show a shadow edge between them.",
+  "Your lights move at run time. Both kinds of bake hold one lighting setup.",
+  "Meshes are full of holes and overlaps and nobody can clean them."
+ ],
+ "sources": [
+  {
+   "id": "ios",
+   "kind": "article",
+   "title": "Lightmap optimizations for iOS",
+   "by": "Ignacio Castaño",
+   "year": 2017,
+   "url": "https://www.ludicon.com/castano/blog/2017/10/lightmap-optimizations-ios/",
+   "why": "The whole port in a few minutes, with the before and after numbers.",
+   "first": true
+  },
+  {
+   "id": "compression",
+   "kind": "article",
+   "title": "Lightmap Compression in The Witness",
+   "by": "Ignacio Castaño",
+   "year": 2016,
+   "url": "https://www.ludicon.com/castano/blog/2016/09/lightmap-compression-in-the-witness/",
+   "why": "How the PC lightmaps got small first: every format tried, with the errors measured."
+  },
+  {
+   "id": "param",
+   "kind": "article",
+   "title": "Lightmap Parameterization",
+   "by": "Ignacio Castaño",
+   "url": "https://www.ludicon.com/castano/blog/articles/lightmap-parameterization/",
+   "why": "What the lightmaps hold and how surfaces are unwrapped, first published on The Witness blog."
+  },
+  {
+   "id": "hemi",
+   "kind": "article",
+   "title": "Hemicube Rendering and Integration",
+   "by": "Ignacio Castaño",
+   "url": "https://www.ludicon.com/castano/blog/?p=1273",
+   "why": "How the baker reuses the game's renderer, and the problems it met."
+  },
+  {
+   "id": "caching",
+   "kind": "article",
+   "title": "Irradiance Caching – Part 1",
+   "by": "Ignacio Castaño",
+   "url": "https://www.ludicon.com/castano/blog/?p=912",
+   "why": "How the baker gets away with a fraction of the samples."
+  }
+ ]
+}

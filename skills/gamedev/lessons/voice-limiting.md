@@ -58,7 +58,3 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Understanding HDR](https://www.audiokinetic.com/en/library/edge/?source=Help&id=understanding_hdr) (Audiokinetic, 2024). How middleware implements the HDR idea: loud sounds push the window up and quiet ones drop below it and can go virtual.
 - [How Distance Has Shaped the Sound of Our Games](https://gdcvault.com/play/1027544/How-Distance-Has-Shaped-the) (Matthew Florianz (Frontier Developments), 2021). Managing huge numbers of emitters in management games like Planet Zoo, where thousands of things could make sound at once.
 - [Game Audio Programming: Principles and Practices](https://www.routledge.com/Game-Audio-Programming-Principles-and-Practices/Somberg/p/book/9781498746731) (Guy Somberg (ed.), 2016, Virtual Voices & Priority Stealing). How real audio engines rank, virtualise and steal voices cleanly under heavy combat.
-
-Shipped games:
-
-- **The Last of Us**: Obstruction and occlusion, a mix that changes with game state, and protected dialogue kept the soundscape both realistic and readable. [Aural Immersion: Audio Technology in The Last of Us](https://www.gdcvault.com/play/1020444/Aural-Immersion-Audio-Technology-in)

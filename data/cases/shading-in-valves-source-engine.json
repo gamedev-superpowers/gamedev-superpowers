@@ -1,0 +1,143 @@
+{
+ "title": "How Half-Life 2 lets baked light catch bumps and characters",
+ "steam": 220,
+ "tldr": {
+  "problem": "Half-Life 2's baked light is soft and cheap, but too coarse for ==the bumps on a brick wall==, and it does not follow Alyx across the room.",
+  "trick": "Bake each patch of wall ==toward three directions==, and give moving models ==six colors of bounced light== sampled from the same solution.",
+  "price": "The lightmaps take ==three times the memory==, and a character uses the nearest sample without smoothing in space, so its light can jump.",
+  "steal": "Store a ==little direction== with baked light, not only its brightness."
+ },
+ "facts": [
+  [
+   "Released",
+   "November 2004",
+   "The game that introduced the lighting system, on Valve's own Source engine.",
+   "course"
+  ],
+  [
+   "Machine",
+   "PCs of many ages",
+   "On graphics cards with pixel shader 2.0 or older, a model gets at most two local lights.",
+   "course"
+  ],
+  [
+   "Lightmap size",
+   "4 by 4 inches",
+   "That is the typical patch of wall one lightmap texel covers.",
+   "course"
+  ],
+  [
+   "Memory",
+   "3 times the lightmaps",
+   "The memory cost of storing direction with the baked light.",
+   "course"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "No shot to light for",
+   "text": [
+    "A film crew tunes its lights for one camera angle at a time. In a game the player holds the camera, so nobody can light shot by shot. [[course]]",
+    "Valve leaned on ==radiosity==, an offline solver that works out how light bounces between surfaces: a red floor tints what stands on it. The result tends to look good from many angles, needs less fiddling with single lamps and costs little to draw. It is stored in lightmaps, small textures of baked light. [[course]]"
+   ],
+   "lesson": "bounce-light"
+  },
+  {
+   "title": "Three lightmaps instead of one",
+   "text": [
+    "Light from one side should catch the bumps on a brick wall. One baked color cannot say which side of a bump is bright, because the usual lightmap keeps the total light arriving and drops its direction. [[course]]",
+    "Valve's solver bakes ==three lightmaps, one for each of three directions== tilted out from the surface. The pixel shader reads the normal map, the texture that says which way each bump faces, and blends the three to match. Valve calls this Radiosity Normal Mapping. [[course]] [[slides]]"
+   ],
+   "number": [
+    "3",
+    "lightmaps for every bumped wall"
+   ],
+   "lesson": "normal-map"
+  },
+  {
+   "title": "A cube of six colors for characters",
+   "text": [
+    "Lightmaps only cover the walls. A character walking past needs the room's light too, or they look pasted on. Most games of the time filled it in with one flat gray. [[course]]",
+    "Valve stored, at points through each level, six colors of ==bounced light, one per side of a cube==. A model looks up its surface direction and mixes the colors. Six is fewer than the nine that spherical harmonics, the common alternative, would need. [[course]]"
+   ],
+   "number": [
+    "6",
+    "colors describe the light at a point"
+   ],
+   "lesson": "light-probes"
+  },
+  {
+   "title": "Nearest sample, then smooth in time",
+   "text": [
+    "The samples sit about 4 by 4 by 8 feet apart. A moving model takes the single one nearest its center, without blending neighbors. [[course]]",
+    "That can switch the light abruptly, so they ==average the lighting over time== to soften the step. On heroes such as Alyx, strong direct lights could drown the bounced light and look harsh, so its share gets boosted by a rule of thumb. [[course]]"
+   ]
+  },
+  {
+   "title": "Two real lights, the rest folded in",
+   "text": [
+    "The graphics cards Valve aimed at could afford two lamps on a model, so direct light comes from ==the two most important ones== nearby. Every weaker lamp is added into the six colors on the fly. [[course]]",
+    "Walls get their shine another way. Level designers place points, the engine renders a cube-shaped picture of the surroundings at each, and a surface reflects the nearest one. At a boundary, a designer can assign one by hand. [[course]]"
+   ],
+   "read": "reflections"
+  },
+  {
+   "title": "A back side that keeps its shape",
+   "text": [
+    "Standard diffuse lighting drops to zero where a surface turns away from the lamp, so the dark side of a character turns into one flat tone. [[course]]",
+    "Valve's answer, ==Half Lambert==, halves the lighting term, adds a half and squares it, and the light now fades all the way around. Their games have used it since the first Half-Life in 1998. Valve calls it completely non-physical, and worth far more than it costs. [[course]] [[tf2]]"
+   ],
+   "read": "dot-product"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Characters got highlights from lamps only in 2006, with Episode One, and only on newer graphics cards. By Valve's own survey, about 60 percent of its users still saw the older look.",
+   "source": "course"
+  },
+  {
+   "text": "In 2006 Valve named one thing to improve: spherical harmonics could follow the bounced light more closely than the six colors, and newer cards had room for the nine they need.",
+   "source": "course"
+  }
+ ],
+ "copy": [
+  "If walls have normal maps and baked light, bake a few directions instead of one color.",
+  "Sample the same bake for moving objects, so they match the room without hand-placed fill lights.",
+  "Fold weak lamps into the ambient term and keep real shading for the two that matter."
+ ],
+ "avoid": [
+  "Lights or walls move a lot. This light is solved before the game ships.",
+  "Memory is tight and surfaces are flat. Three lightmaps buy nothing without normal maps.",
+  "Characters pass through sharp light boundaries up close. One unfiltered sample will pop."
+ ],
+ "sources": [
+  {
+   "id": "course",
+   "kind": "paper",
+   "title": "Shading in Valve's Source Engine",
+   "by": "Jason Mitchell, Gary McTaggart and Chris Green",
+   "year": 2006,
+   "url": "https://cdn.fastly.steamstatic.com/apps/valve/2006/SIGGRAPH06_Course_ShadingInValvesSourceEngine.pdf",
+   "why": "Valve's full write-up, with the formulas, the hardware survey and the compromises.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Half-Life 2 / Source Shading",
+   "by": "Gary McTaggart",
+   "year": 2004,
+   "url": "https://drivers.amd.com/developer/gdc/D3DTutorial10_Half-Life2_Shading.pdf",
+   "why": "Slides from eight months before release, with each lighting layer shown alone and the shader code."
+  },
+  {
+   "id": "tf2",
+   "kind": "paper",
+   "title": "Illustrative Rendering in Team Fortress 2",
+   "by": "Jason Mitchell, Moby Francke and Dhabih Eng",
+   "year": 2007,
+   "url": "https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf",
+   "why": "The same two tricks, Half Lambert and the six colors, three years later in a cartoon game."
+  }
+ ]
+}

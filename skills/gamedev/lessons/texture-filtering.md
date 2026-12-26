@@ -64,4 +64,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Half-Life 2 (2004)**: Valve stored a distance field in a texture's alpha and alpha-tested it, getting sharp text and decals from tiny textures. Outlines and glows cost almost nothing, and it runs on any GPU that supports alpha testing. [Improved Alpha-Tested Magnification for Vector Textures and Special Effects](https://cdn.fastly.steamstatic.com/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf)
+- **Team Fortress 2**: Valve stored a signed distance field in one 8-bit channel and alpha-tested it at 0.5, which gives sharp text and decals from small textures: 128×128 for a sign in Team Fortress 2. That simple form runs on any GPU with alpha testing. Soft edges, outlines and glows need a few more pixel shader instructions. [Improved Alpha-Tested Magnification for Vector Textures and Special Effects](https://cdn.fastly.steamstatic.com/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf)

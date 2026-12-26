@@ -56,4 +56,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Hi-Fi RUSH**: The team connected Blueprint events to a shared rhythm system. The first stage teaches timing by making the environment move to the music. [Hi-Fi RUSH was inspired by Shaun of the Dead and Futurama](https://www.unrealengine.com/developer-interviews/hi-fi-rush-was-inspired-by-shaun-of-the-dead-and-futurama)
+- **Hi-Fi RUSH**: One rhythm system tells every object where the beat is, through Unreal delegates that Blueprints can use. When a player attacks early or late, the start of the animation is stretched or sped up so the impact lands on the beat, and pressing in time earns extras instead of avoiding a penalty. Jumps, dashes and parries are left alone. [Hi-Fi RUSH was inspired by Shaun of the Dead and Futurama](https://www.unrealengine.com/developer-interviews/hi-fi-rush-was-inspired-by-shaun-of-the-dead-and-futurama)

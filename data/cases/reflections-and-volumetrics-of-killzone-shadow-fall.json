@@ -1,0 +1,156 @@
+{
+ "title": "How Killzone Shadow Fall always has something to reflect",
+ "searchTitle": "Killzone Shadow Fall: reflections and volumetric light",
+ "tldr": {
+  "problem": "Look down at wet ground and the tower it should mirror leaves the screen, yet Guerrilla wanted ==reflections on every surface== of a PS4 launch game.",
+  "trick": "Each reflection ==falls back in stages==: the screen first, then a cubemap an artist placed, then one of the far background.",
+  "price": "Tracing at half resolution gives a ==jittery image== that needs older frames to settle, and rough reflections can leak.",
+  "steal": "Give every screen-space effect a ==cheaper answer to fall back on== when it finds nothing."
+ },
+ "facts": [
+  [
+   "Machine",
+   "PlayStation 4",
+   "Shadow Fall was an exclusive launch title for the console.",
+   "talk"
+  ],
+  [
+   "Team",
+   "about 200 people",
+   "Guerrilla in Amsterdam, with a smaller sister studio in Cambridge.",
+   "talk"
+  ],
+  [
+   "Frame",
+   "30 fps in single player",
+   "1080p at 30 frames a second; multiplayer aimed for 60.",
+   "gdc"
+  ],
+  [
+   "Cost",
+   "about 2.8 ms for reflections",
+   "On PlayStation 4, with the compose pass, which also applies cubemaps, ambient occlusion and fog.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Three answers for one mirror",
+   "text": [
+    "Stand on wet ground and look straight down. The building it should mirror has left the screen, so a trace through the picture on screen finds nothing. [[talk]]",
+    "So there are three layers: a real-time trace for whatever is visible, moving things included; ==cubemaps==, pictures of a place taken in advance from all sides, which artists position by area; and one background cubemap. When one has no answer, the next one does. [[talk]]",
+    "Slides from a year earlier, before the game was out, already show the three layers. [[lighting]]"
+   ],
+   "lesson": "reflections"
+  },
+  {
+   "title": "March across the screen",
+   "text": [
+    "The trace walks the depth buffer, the distance stored for each pixel, in equal steps on screen. Nothing helps it skip empty space, partly because there was no time to tune such a search. Rougher surfaces take longer steps, since their reflection is blurred anyway. [[talk]]",
+    "The color comes from ==the previous frame==, so particles and post effects show up in reflections, and each bounce feeds the next. [[talk]]",
+    "For the blur, the hits are filtered into smaller and smaller copies, and a rougher surface reads a smaller one. The filter ignores depth, so very rough reflections can leak across edges. The team saw no problem in the game. [[talk]]"
+   ],
+   "number": [
+    "0.73 ms",
+    "for the half-resolution trace on PS4"
+   ],
+   "lesson": "screen-space-reflections"
+  },
+  {
+   "title": "Your own gun is in the way",
+   "text": [
+    "In first person a weapon covers much of the view. A ray behind it would stop there and leave a large hole in the reflection. [[talk]]",
+    "One simple rule fixed it: rays that head away from the camera ==ignore things closer than where they started==, so they pass under the weapon. [[talk]]"
+   ]
+  },
+  {
+   "title": "A quarter of the pixels, remembered",
+   "text": [
+    "Each frame traces a different pixel of every 2 by 2 block, so four frames cover them all. Alone the result shimmers badly. [[talk]]",
+    "It is blended with the previous reflection, moved to follow the motion, and the history is trusted only when its color fits the pixel's neighbors. This ==temporal reprojection== works as extra sampling over time. [[talk]]",
+    "Multiplayer used the idea for the whole picture. To aim for 60 frames a second it drew every second column of pixels and rebuilt the others from past frames. [[gdc]]"
+   ],
+   "number": [
+    "4 frames",
+    "to cover every pixel once"
+   ],
+   "read": "temporal-reprojection"
+  },
+  {
+   "title": "Few steps through the fog, shifted each frame",
+   "text": [
+    "Light shafts are found by walking each view ray through every light's volume, at half resolution, with a repeating 4 by 4 pattern that offsets the start. A blur that respects depth removes the pattern. [[talk]]",
+    "Odd and even frames use two different patterns and blend with history, which ==about doubles the samples== at almost no cost. [[talk]]"
+   ],
+   "number": [
+    "about 2 ms",
+    "for volumetrics with sunlight on PS4"
+   ],
+   "lesson": "volumetric-fog"
+  }
+ ],
+ "tried": [
+  {
+   "text": "For fog in front of glass and particles they tried describing the light along each ray with polynomials. It did not work, so they store it in a small 3D buffer.",
+   "source": "talk"
+  },
+  {
+   "text": "Plain light shafts looked uniform, even boring. Particles drawn into a coarse 3D buffer gave them drifting smoke and dust, and artists full control over it.",
+   "source": "talk"
+  },
+  {
+   "text": "A year later two Frostbite programmers named another limit of the blur: the small bumps of a rough surface vanish from its reflection. They built a method that keeps them.",
+   "source": "stochastic"
+  }
+ ],
+ "copy": [
+  "Chain the sources: trace, then a local cubemap, then a far one, and keep their blur matched.",
+  "Put reflections and fog in early, so levels are designed with them.",
+  "Trace a fraction of the pixels and let reprojection fill the rest.",
+  "Handle the first-person weapon as its own case in any screen-space ray."
+ ],
+ "avoid": [
+  "A flat mirror is the point of the room. Drawing the scene a second time shows what the screen lacks.",
+  "Fast, noisy motion fills the view. History gets rejected or smears.",
+  "Surfaces are all matte. A cubemap alone is enough."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "Reflections and Volumetrics of Killzone Shadow Fall",
+   "by": "Michal Valient",
+   "year": 2014,
+   "url": "https://advances.realtimerendering.com/s2014/valient/Valient_Siggraph14_Killzone.pptx",
+   "why": "Slides with full speaker notes and per-pass timings.",
+   "first": true
+  },
+  {
+   "id": "gdc",
+   "kind": "slides",
+   "title": "Taking Killzone Shadow Fall Image Quality into the Next Generation",
+   "by": "Michal Valient",
+   "year": 2014,
+   "url": "https://www.guerrilla-games.com/media/News/Files/GDC2014_Valient_Killzone_Graphics.pdf",
+   "why": "The whole renderer around these two effects, including the frame rate targets."
+  },
+  {
+   "id": "lighting",
+   "kind": "slides",
+   "title": "Lighting Killzone: Shadow Fall",
+   "by": "Michal Drobot",
+   "year": 2013,
+   "url": "https://d3d3g8mu99pzk9.cloudfront.net/MichalDrobot/drobotlightingofkillzoneshadowfall.pdf",
+   "why": "A year earlier, the same three-tier reflection plan next to the game's area lights, mostly in pictures."
+  },
+  {
+   "id": "stochastic",
+   "kind": "slides",
+   "title": "Stochastic Screen-Space Reflections",
+   "by": "Tomasz Stachowiak and Yasin Uludag",
+   "year": 2015,
+   "url": "https://advances.realtimerendering.com/s2015/Stochastic%20Screen-Space%20Reflections.pptx",
+   "why": "Frostbite's answer a year later. It opens with what Killzone's method can and cannot do."
+  }
+ ]
+}

@@ -77,3 +77,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Level Design Fundamentals & Techniques](https://www.gdcvault.com/play/1022444/) (Joel Burgess, Lee Perry). Vault page of a level design tutorial covering layout, pacing and difficulty; the abstract lists the games used as examples.
 - [Prototyping levels with CSG](https://docs.godotengine.org/en/stable/tutorials/3d/csg_tools.html) (Godot Engine documentation). Boxes, cylinders and boolean operations for greyboxing inside the engine.
 - [Blocktober: Dirty Bomb](https://splashdamage.com/?p=5172) (Splash Damage, 2020). Level designers on blocking out a competitive map: main-path timing, combat ranges and daily playtests.
+
+Shipped games:
+
+- **Half-Life 2 (2004)**: Small groups of designers and programmers built 15 minutes of rough play at a time in plain orange maps, watched outside testers without helping them, and let each playtest set the next week's work. Art came after a level had tested well. [Valve's Design Process for Creating Half-Life 2](https://cdn.fastly.steamstatic.com/apps/valve/2006/GDC2006_HL2DesignProcess.pdf)

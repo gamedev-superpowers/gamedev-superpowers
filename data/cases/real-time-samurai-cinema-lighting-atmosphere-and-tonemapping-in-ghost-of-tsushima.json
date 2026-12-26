@@ -1,0 +1,170 @@
+{
+ "title": "How Ghost of Tsushima relights an island as the day goes by",
+ "steam": 2215430,
+ "tldr": {
+  "problem": "On Tsushima the sun moves and storms roll in, but the studio's earlier way of storing light assumed a ==fixed time of day==.",
+  "trick": "Store ==how much sky each spot can see==, then rebuild the indirect light from the current sky while the game runs.",
+  "price": "What was baked ==never moves==, and the guess for bounced sunlight is often too strong or too dim.",
+  "steal": "Bake the part that ==depends on geometry==, and multiply in the sky at run time."
+ },
+ "facts": [
+  [
+   "Team",
+   "160 people at peak",
+   "That counts the whole studio, 25 of them in quality assurance.",
+   "talk"
+  ],
+  [
+   "Machine",
+   "PlayStation 4",
+   "The timings in the talk are mostly from the base model.",
+   "talk"
+  ],
+  [
+   "Released",
+   "July 2020",
+   "A co-op expansion and 60 frames per second on PlayStation 5 followed that fall.",
+   "talk"
+  ],
+  [
+   "Sky",
+   "24-hour clock, with weather",
+   "The effects team, two people for most of the project, had to make wide views work under both.",
+   "vfx"
+  ],
+  [
+   "Probe cost",
+   "60 µs for about 5,000",
+   "One mesh of probes is relit each frame, on a base PlayStation 4.",
+   "talk"
+  ],
+  [
+   "Haze cost",
+   "about 0.5 ms",
+   "Measured in a heavy scene with many local lights, on a base PlayStation 4.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Probes that remember the sky",
+   "text": [
+    "Infamous: Second Son baked its bounce light into ==probes==, points that store the light arriving from every side. That worked because its time and weather changed only behind loading screens. [[talk]]",
+    "Tsushima stores something that does not change: how much sky each probe sees, and in which directions, in nine numbers. While you play, the GPU multiplies that by the current sky. A second set, captured under a plain white sky, stands in for light that bounced off the surroundings. [[talk]]"
+   ],
+   "number": [
+    "12.5 m",
+    "between probes across the open ground"
+   ],
+   "lesson": "light-probes"
+  },
+  {
+   "title": "Sunlight off an imaginary wall",
+   "text": [
+    "A sunlit field throws its color onto everything near it. In clear weather that is most of the bounced light, and the team did not want to store more data for it. [[talk]]",
+    "So they pretend the sun reflects off ==an imaginary ground and an imaginary wall==. Those two directions, times the bounce data already in the probe, times the sun's color, give a usable answer. It assumes that surfaces which see little sky are in shade from the sun too. Often they are not, and the bounce comes out too strong or too dim. The team judged it good enough. [[talk]]"
+   ],
+   "lesson": "bounce-light"
+  },
+  {
+   "title": "Walls too thin for a probe grid",
+   "text": [
+    "A bright probe outside a house can light the inside, straight through the wall. Infamous had few interiors, and its walls were thick enough to hide extra probes in. Tsushima had many rooms, and houses of the period have very thin walls. [[talk]]",
+    "The fix that shipped is plain. Villages, farmsteads and castles have their own finer set of probes, each marked ==interior or exterior==. Every surface gets a mask saying which of the two it is, and the blend favors the matching probes. [[talk]]"
+   ],
+   "lesson": "global-illumination"
+  },
+  {
+   "title": "One reflection probe per frame",
+   "text": [
+    "Reflections go stale when the sky changes too. The game stores the color of each probe's surroundings without light, plus their shape and depth, and relights ==one probe each frame== beside its other GPU work. [[talk]]",
+    "Interiors still glowed, because the distant shadow maps were too coarse. The depth already in the probe became a rough shadow map: trace toward the sun inside the probe and see whether something is there. [[talk]]"
+   ],
+   "number": [
+    "700 µs",
+    "to relight, filter and compress one probe on a base PS4"
+   ],
+   "lesson": "image-based-lighting"
+  },
+  {
+   "title": "A coarse grid for haze",
+   "text": [
+    "Haze is computed in a 3D grid laid over the view, only 128 by 64 by 64 cells, reaching 100 km. Built the usual way, it drew bands along the horizon. [[talk]]",
+    "Their fix is to ==divide the stored light by how opaque the haze is==, which leaves a smoother value. Opacity has a formula, so each pixel puts it back exactly. Reading the grid with a wider filter took out almost all the stripes that were left. [[talk]]"
+   ],
+   "number": [
+    "100 km",
+    "covered by 64 slices of depth"
+   ],
+   "read": "volumetric-fog"
+  },
+  {
+   "title": "Dim rooms, bright skies",
+   "text": [
+    "Rooms from that time are dim. One can sit up to 10 stops darker than the outdoors, and each stop halves the light. The team wanted both to be readable without washing the color out of the sky. [[talk]]",
+    "It lowers the contrast between large areas and keeps small detail, with a fast edge-aware blur called a ==bilateral grid==. Alone that left ringing around clouds and soft shadows, so they blended in a very wide ordinary blur, 60 percent of the mix. [[talk]]",
+    "An essay that Bart Wronski published a few months later suggests a similar answer, and shows on photographs why one exposure for the whole screen falls short. [[wronski]]"
+   ],
+   "lesson": "tone-mapping"
+  }
+ ],
+ "tried": [
+  {
+   "text": "On Infamous they had experimented with storing how each probe answers to light from any direction. That worked for small worlds. An island would need at least nine times the storage and far too long to capture.",
+   "source": "talk"
+  },
+  {
+   "text": "Against leaking light they tried blocking cones, occlusion planes and small shadow maps per probe. None solved it well enough, and all cost a lot to run.",
+   "source": "talk"
+  },
+  {
+   "text": "A standard film-industry color space for tonemapping pushed reds toward yellow, and the art director disliked what it did to sunsets. They moved its red primary.",
+   "source": "talk"
+  },
+  {
+   "text": "Fog particles lit like the haze came out too dark with the sun behind the viewer. Effects artists complained, and a cheap extra term brightened them.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Split baked light into what depends on geometry and what depends on the sky, and combine them at run time.",
+  "Spread updates out: one reflection probe a frame is enough for a sky that moves slowly.",
+  "Tag probes and surfaces as indoors or outdoors before trying anything cleverer against leaks.",
+  "At night, shift colors the way dim-light vision does instead of only turning the light down."
+ ],
+ "avoid": [
+  "Your time of day never changes. An ordinary bake is simpler and can afford more bounces.",
+  "Walls get built or destroyed during play. These bakes stay as they were captured.",
+  "Lamps and fires carry the mood indoors. This probe system gives local lights no bounce."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima",
+   "by": "Jasmin Patry",
+   "year": 2021,
+   "url": "https://advances.realtimerendering.com/s2021/jpatry_advances2021.pdf",
+   "why": "Slides with speaker notes, before and after pictures, and what failed first.",
+   "first": true
+  },
+  {
+   "id": "wronski",
+   "kind": "article",
+   "title": "Localized tonemapping",
+   "by": "Bart Wronski",
+   "year": 2016,
+   "url": "https://bartwronski.com/2016/08/29/localized-tonemapping/",
+   "why": "The problem of bright windows and dark rooms, shown with photographs and early God of War screenshots."
+  },
+  {
+   "id": "vfx",
+   "kind": "article",
+   "title": "How stunning visual effects bring Ghost of Tsushima to life",
+   "by": "Matt Vainio",
+   "year": 2021,
+   "url": "https://blog.playstation.com/2021/01/12/how-stunning-visual-effects-bring-ghost-of-tsushima-to-life/",
+   "why": "The game's lead effects artist on wind, weather and particles under a moving clock."
+  }
+ ]
+}
