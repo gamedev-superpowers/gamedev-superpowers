@@ -47,6 +47,7 @@ A demo is `Demo.define('<slug>', { h, params, init, update, draw })`. The first 
 - Take the header, the controls, the colors and the type from `core.js`. `world.js` has ready scenes and props, and `U.hero` draws our robot, the easy choice for a main character. A new character has to be modeled and animated as well as he is.
 - `play: { controls, tap }` shows the "Play it yourself" button. Use it only when the visitor steers something and feels the difference. When a click just changes the scene, a short `tip` is enough.
 - `draw()` paints the whole canvas on every frame.
+- On a phone, `phone.js` stacks the views of a demo and makes its words bigger where there is room. Write few, short labels, and look at the demo 390 pixels wide too. `U.phone` is true there, for a label that needs fewer words.
 - List a new script in `tools/demo-test.html`. If it uses another demo's script, say so in its first lines, as in `// needs: light`. The shared helpers `GL`, `Diorama` and `FX` need no such line.
 - `vendor/three.min.js` holds only the parts of Three.js that something uses. To add one, export it in `tools/three-build/entry.js` and build it there.
 - A demo can run without an error and show nothing, so look at the picture. Then `python tools/posters.py --only <slug>` saves the still that the site shows before the demo starts.
