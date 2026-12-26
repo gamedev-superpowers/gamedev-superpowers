@@ -85,4 +85,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Gears of War 4**: Triton simulates waves offline from probes on the navigation mesh and stores a few perceptual numbers per source and listener pair, such as occlusion and decay time, which drive a small set of ordinary reverbs. Sound designers can then reshape those numbers. [Gears of War 4, Project Triton: Pre-Computed Environmental Wave Acoustics](https://www.youtube.com/watch?v=qCUEGvIgco8)
+- **Gears of War 4**: Triton simulates waves offline from probes on the navigation mesh and stores four numbers per source and listener pair, two loudnesses and two decay times, which drive a small set of ordinary reverbs. Sound designers can then reshape those numbers. [Gears of War 4, Project Triton: Pre-Computed Environmental Wave Acoustics](https://www.youtube.com/watch?v=qCUEGvIgco8)

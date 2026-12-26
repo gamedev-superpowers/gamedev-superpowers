@@ -54,4 +54,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Overwatch**: Using the path data built for flying AI, the game compares the walkable route to a sound with the straight line and muffles by the length of the detour: 6 m counts as 30% and 20 m as fully occluded. For direction on headphones it added Dolby Atmos, so players can pick out an enemy above them. [Overwatch - The Elusive Goal: Play by Sound](https://www.youtube.com/watch?v=zF_jcrTCMsA)
+- **Overwatch**: The game compares the way around to a sound with the straight line, using path data built for flying AI, and muffles by the length of the detour: 6 m counts as 30% and 20 m as fully occluded. It also ranks every player by threat to the listener and mixes them in buckets, with one enemy in the loudest. For direction on headphones it added Dolby Atmos, so players can pick out an enemy above them. [Overwatch - The Elusive Goal: Play by Sound](https://www.youtube.com/watch?v=zF_jcrTCMsA)

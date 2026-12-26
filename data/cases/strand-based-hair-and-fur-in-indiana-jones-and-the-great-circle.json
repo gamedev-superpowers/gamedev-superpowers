@@ -1,0 +1,158 @@
+{
+ "title": "How Indiana Jones draws hair as strands at 60 fps",
+ "tldr": {
+  "problem": "First-person fights and about four hours of cutscenes put faces close up, and ==hair cards were slow== for artists to make.",
+  "trick": "MachineGames drew strands with their own software rasterizer, ==baked the self-shadowing== ahead of time and ==capped every part== of the workload.",
+  "price": "Baked shadows ==break down a little under strong wind==, and dogs still ended up with cards.",
+  "steal": "Set a ==hard worst-case limit== for every part of a hair system, or content will sooner or later break your budget."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Motor, from id Tech 7",
+   "MachineGames' engine shares much of its rendering code with id Tech 7.",
+   "slides"
+  ],
+  [
+   "Machines",
+   "Xbox Series, PS5, PC",
+   "The PC versions targeted cards that can trace rays, and Steam Deck got the low setting.",
+   "slides"
+  ],
+  [
+   "Budget",
+   "About 2 ms",
+   "The estimate for simulating and drawing all hair on the weakest machine, with about a dozen characters and some close up.",
+   "slides"
+  ],
+  [
+   "Measured",
+   "2.39 ms on Series S",
+   "An average shot at 1080p with async compute off. Overlapping other GPU work hid about 0.5 ms.",
+   "slides"
+  ],
+  [
+   "Memory",
+   "131 MB",
+   "Fixed hair buffers on Xbox Series S and low PC settings, before any hair asset.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "One version of every head of hair",
+   "text": [
+    "Much game hair is ==cards==: flat strips with hair painted on them. An artist models strands, bakes them into textures, places the strips and fixes their normals. [[slides]]",
+    "With strands, the artist styles the curves and exports them. The team did not want to build a card version as well, so the strand system had to be fast enough to be used everywhere. [[slides]]"
+   ],
+   "watch": [
+    "video",
+    "2:55"
+   ]
+  },
+  {
+   "title": "Fewer strands, thicker ones",
+   "text": [
+    "A crowded enemy camp can fill the screen with hair. The strands of each model are stored in random order, so the game can draw just a part of the list and make each strand thicker. The shape stays. [[slides]]",
+    "Each frame it counts segments, the short straight pieces of a strand, and ==scales models down== until all of them together stay under 2 million. [[slides]]"
+   ],
+   "number": [
+    "2 million",
+    "hair segments a frame at most"
+   ],
+   "watch": [
+    "video",
+    "7:25"
+   ]
+  },
+  {
+   "title": "A rasterizer made for thin lines",
+   "text": [
+    "A hair segment is often much thinner than a pixel, and graphics hardware is slow at drawing such tiny shapes. MachineGames wrote a ==software rasterizer== that runs as a compute shader and keeps the three nearest pieces of hair in each pixel. [[slides]]",
+    "Three hairs cannot make a pixel look solid, so it also adds up how much of the pixel all of them cover and rebuilds the rest from that sum. [[slides]]"
+   ],
+   "watch": [
+    "video",
+    "13:00"
+   ]
+  },
+  {
+   "title": "Shadows baked into each strand",
+   "text": [
+    "Hair without ==self-shadowing==, strands shading each other, glows far too bright. Ray marching toward every light scaled badly, and tracing in all directions cost 6 ms for a single hair piece on Series S. [[slides]]",
+    "The grooms were mostly short and still, so the team ==ray traced the shadowing offline== and stored a small record at every hair vertex. At run time it is almost free, for any number of lights. [[slides]]"
+   ],
+   "number": [
+    "6 ms",
+    "for one hair piece, the method they dropped"
+   ],
+   "watch": [
+    "video",
+    "28:06"
+   ],
+   "read": "hair-shading"
+  },
+  {
+   "title": "A fake shadow caster for the hero",
+   "text": [
+    "Shadows from hair onto skin come from marching through a coarse grid of hair density. Hair casts no shadow on walls or floors, and mostly nobody notices. [[slides]]",
+    "The player character was the exception: the missing shadow broke the outline on the floor. The fix is a ==simple sculpted mesh== drawn only into the shadow maps. [[slides]]"
+   ],
+   "watch": [
+    "video",
+    "32:40"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "An early version spent 8.4 ms just culling and rasterizing two hair models on Xbox Series X, far over the budget.",
+   "source": "slides"
+  },
+  {
+   "text": "Deep opacity maps for shadows were dropped: they needed memory and drew every hair piece again for every light.",
+   "source": "slides"
+  },
+  {
+   "text": "Strands for all animal fur did not fully work out. Spiders and a monkey use them, dogs kept cards.",
+   "source": "slides"
+  },
+  {
+   "text": "Baked shadows still count strands that lower detail levels removed. Fixed detail steps might have been better, but the artifacts were small enough to keep the system.",
+   "source": "video"
+  }
+ ],
+ "copy": [
+  "Store strands in random order, so that drawing the first part of the list is a level of detail.",
+  "Give strands, segments per area and pixels each a ceiling, and decide what shrinks when one is reached.",
+  "If your hairstyles barely move, bake their self-shadowing offline and look it up for every light.",
+  "Where an effect is missing only on the hero, patch the hero with a cheap stand-in."
+ ],
+ "avoid": [
+  "Very long hair that swings. Shadows baked on the resting shape may stop matching it.",
+  "A budget with no room for your own rasterizer work. This one took a long time to get fast.",
+  "Furry animals that bend a lot: these hair shadows follow one head joint only."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Strand-based hair and fur in “Indiana Jones and the Great Circle” (slides with notes)",
+   "by": "Sergei Kulikov",
+   "year": 2025,
+   "url": "https://www.advances.realtimerendering.com/s2025/content/Strand%20Hair%20in%20IJGC%20-%20Final%20Slides%20(Post-Conference).pdf",
+   "why": "Every number, shader excerpt and dead end, with the speaker's notes.",
+   "first": true
+  },
+  {
+   "id": "video",
+   "kind": "talk",
+   "title": "SIGGRAPH 2025 Advances: Strand-based hair and fur rendering in Indiana Jones and the Great Circle",
+   "by": "Sergei Kulikov",
+   "year": 2025,
+   "url": "https://www.youtube.com/watch?v=jSE1XXBEK-w",
+   "why": "The 38-minute recording, with the pictures moving."
+  }
+ ],
+ "steam": 2677660
+}

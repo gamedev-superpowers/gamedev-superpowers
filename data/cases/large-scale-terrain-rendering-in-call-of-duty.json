@@ -1,0 +1,141 @@
+{
+ "title": "How Call of Duty paints huge terrain from one material per point",
+ "searchTitle": "How Call of Duty paints and tiles its huge terrain",
+ "tldr": {
+  "problem": "Keeping a mask for every ground material ==took too much memory==, made shader cost unpredictable, and stopped at 32 materials.",
+  "trick": "Each terrain vertex now stores ==one material number and a color tint==, and the finished ground is cached in a virtual texture.",
+  "price": "Material borders turn sharp, and ==hiding repetition== can make one pixel sample the same grass four times.",
+  "steal": "Rotate the material by ==a random angle picked from world position== to break up visible repeats."
+ },
+ "facts": [
+  [
+   "Studio",
+   "High Moon Studios",
+   "An Activision studio, building on technology first made by JT Hooker's crew at Treyarch.",
+   "slides"
+  ],
+  [
+   "Platforms",
+   "Mobile to high-end PC",
+   "The system has five quality settings for its texture cache.",
+   "slides"
+  ],
+  [
+   "Materials",
+   "Up to 256 layers",
+   "The older mask method stopped at 32.",
+   "slides"
+  ],
+  [
+   "Reach",
+   "10.6 by 10.6 miles",
+   "What the adaptive virtual texture can cover at 25 pixels per inch.",
+   "slides"
+  ],
+  [
+   "Presented",
+   "SIGGRAPH 2023",
+   "Part of the Advances in Real-Time Rendering course.",
+   "course"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "One number instead of a stack of masks",
+   "text": [
+    "At first every ground material had its own ==alpha mask==, a picture saying where it shows. All of them had to be loaded, and nothing stopped a single pixel from using all 32. [[slides]]",
+    "Treyarch replaced them for Black Ops Cold War. One map holds a single byte per point, the ==most prominent material== there, and a second holds a color tint. A pixel reads its four surrounding points and blends what they name. [[slides]]"
+   ],
+   "number": [
+    "1 byte",
+    "per point, for the material"
+   ]
+  },
+  {
+   "title": "Borders need help",
+   "text": [
+    "Dirt meets sand with a hard edge under this scheme. So far artists have ==painted transition materials== by hand, which works but costs their time and texture memory. [[slides]]",
+    "At the time of the talk the team was building a replacement. It takes two materials and a threshold and uses a ==reveal map==, a picture of which spots appear first, to make the transition while the game runs. [[slides]]"
+   ],
+   "lesson": "height-blending"
+  },
+  {
+   "title": "Tile hiding",
+   "text": [
+    "Lay the same grass over half a map and the eye finds the repeat. Every vertex gets one of ==16 rotations== computed from where it stands, and the material is sampled turned by that angle. [[slides]]",
+    "Four neighbors that all say grass used to cost one sample. Now their angles usually differ, so it costs four. Etienne says the picture is well worth it. [[slides]]"
+   ],
+   "number": [
+    "16",
+    "possible rotations"
+   ],
+   "lesson": "anti-tiling"
+  },
+  {
+   "title": "Build the ground once, reuse it",
+   "text": [
+    "Blending materials every frame is wasteful, so results are built into ==pages of a virtual texture==, a huge picture of which only the needed squares exist in memory. A small buffer written while drawing tells the game which pages to make. [[slides]]",
+    "Low-end mobile builds at most 4 pages a frame and a strong PC 20. If source textures are not loaded in time, the game builds a blurry page and ==redoes it later==. [[slides]]"
+   ],
+   "lesson": "virtual-texturing"
+  },
+  {
+   "title": "Roads and marks go into the same pages",
+   "text": [
+    "Ground materials are only the first coat. Flat stamps, stamps bent along a curve and stamps that wrap any surface are drawn on top while a page is built. The curved ones ==make the roads==. [[slides]]",
+    "Because it is all cached, a big event such as a crashed plane only marks its area as changed, and those pages are built again. [[slides]]"
+   ],
+   "lesson": "decals"
+  }
+ ],
+ "tried": [
+  {
+   "text": "The first version kept one alpha mask per material. Memory use was large and shader cost could not be predicted.",
+   "source": "slides"
+  },
+  {
+   "text": "They hoped to keep the whole height map loaded in a squeezed form and never stream it. Streaming was still needed.",
+   "source": "slides"
+  },
+  {
+   "text": "A small neural network predicted heights better than their best hand-made predictor of that kind, but cost too much.",
+   "source": "slides"
+  },
+  {
+   "text": "Larger-scale detail for distant views relies on camera distance, which a cached texture does not know. Guessing the distance from the page's level of detail works in many places, not all.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Store which material is on top, not a weight for every material.",
+  "Distort the texture coordinates with a noise map to hide the blocky pattern of per-point materials.",
+  "Show a blurry page at once and rebuild it when the sharp textures arrive.",
+  "Tell the streaming system where the camera will teleport, so the ground is ready on arrival."
+ ],
+ "avoid": [
+  "Your level is small and uses a handful of ground materials. Plain masks are simpler.",
+  "Players must see soft, many-way blends everywhere. One material per point needs extra work at every border.",
+  "The ground changes every frame. A cached texture suits surfaces that mostly stay put."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Large Scale Terrain Rendering in Call of Duty (slides with notes)",
+   "by": "Stephane Etienne",
+   "year": 2023,
+   "url": "https://advances.realtimerendering.com/s2023/Etienne%28ATVI%29-Large%20Scale%20Terrain%20Rendering%20with%20notes%20%28Advances%202023%29.pdf",
+   "why": "The whole pipeline, its sizes and what still did not work.",
+   "first": true
+  },
+  {
+   "id": "course",
+   "kind": "course",
+   "title": "SIGGRAPH 2023 Advances in Real-Time Rendering in Games",
+   "by": "Natalya Tatarchuk and the course speakers",
+   "year": 2023,
+   "url": "https://advances.realtimerendering.com/s2023/index.html",
+   "why": "The talk's summary and the speaker's background."
+  }
+ ]
+}

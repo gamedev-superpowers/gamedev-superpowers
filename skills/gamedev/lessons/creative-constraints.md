@@ -52,4 +52,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Spelunky**: Combining hand-authored room templates with a guaranteed main path and consistent systemic traps gave procedural levels both readability and unforgettable chain-reaction stories. [Spelunky](https://bossfightbooks.com/products/spelunky-by-derek-yu)
+- **Spelunky**: Walls can be broken, so the generator may leave places closed off. New monsters attack from directions the old ones do not, so pairs seem to cooperate, and items, monsters and shopkeepers follow simple rules that collide into stories nobody scripted. [Spelunky](https://bossfightbooks.com/products/spelunky-by-derek-yu)

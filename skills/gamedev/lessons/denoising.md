@@ -88,4 +88,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Metro Exodus**: Accumulate over time before filtering, then run two spatial passes whose radius shrinks with distance, low variance and dark corners. The wider first pass ignores normals and the second uses them, and each output is mixed with its noisy input to keep small details. [Exploring Raytraced Future in Metro Exodus](https://developer.download.nvidia.com/video/gputechconf/gtc/2019/presentation/s9985-exploring-ray-traced-future-in-metro-exodus.pdf)
+- **Metro Exodus**: Accumulate over time before filtering, then run two spatial passes whose radius is scaled with distance and shrinks where variance is low and in dark corners. The wider first pass ignores normals and the second uses them, and each output is mixed with its noisy input to keep small details. [Exploring Raytraced Future in Metro Exodus](https://developer.download.nvidia.com/video/gputechconf/gtc/2019/presentation/s9985-exploring-ray-traced-future-in-metro-exodus.pdf)

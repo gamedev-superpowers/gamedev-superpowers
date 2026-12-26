@@ -75,3 +75,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [10 Learnings from 10 Years](https://supercell.com/en/news/10-learnings-10-years/7436/) (Supercell). Lessons on small teams from the studio behind Clash of Clans.
 - [Quality is worth killing for: Supercell's ruthless approach to production](https://www.gamedeveloper.com/business/quality-is-worth-killing-for-supercell-s-ruthless-approach-to-production) (Game Developer). How small teams at Supercell decide for themselves when to stop a game.
 - [How do committees invent?](https://blog.acolyer.org/2019/12/13/how-do-committees-invent/) (Adrian Colyer, 2019). A readable summary of the 1968 paper behind Conway's law.
+
+Shipped games:
+
+- **Half-Life 2 (2004)**: Small groups of designers and programmers built 15 minutes of rough play at a time in plain orange maps, watched outside testers without helping them, and let each playtest set the next week's work. Art came after a level had tested well. [Valve's Design Process for Creating Half-Life 2](https://cdn.fastly.steamstatic.com/apps/valve/2006/GDC2006_HL2DesignProcess.pdf)

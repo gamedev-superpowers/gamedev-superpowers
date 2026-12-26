@@ -1,0 +1,155 @@
+{
+ "title": "How Hitman makes voices come through the door",
+ "tldr": {
+  "problem": "Distance alone lets a man two meters away ==talk through a thick wall== as if nothing stood there.",
+  "trick": "A hand-built graph of ==rooms and openings== lets sound travel the way a person would, losing strength at each step.",
+  "price": "Somebody has to ==set up and maintain== that geometry, one to two days for a production level.",
+  "steal": "Make sound from another room ==appear to come from the doorway==, not through the wall."
+ },
+ "facts": [
+  [
+   "Team",
+   "6 sound designers, 1 programmer",
+   "That is the audio team named in the talk.",
+   "slides"
+  ],
+  [
+   "Engine",
+   "Glacier 2, Wwise",
+   "The studio's own engine, with Wwise as the sound system.",
+   "slides"
+  ],
+  [
+   "CPU budget",
+   "1 ms main thread",
+   "All of audio had that much on the main thread and up to half of one core.",
+   "slides"
+  ],
+  [
+   "Level size",
+   "275 rooms, 800 portals",
+   "Averages per level, counted in 2015 while the game was still being made.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Three things sound should do",
+   "text": [
+    "In a game about listening to people in disguise, sound must not confuse. The goals were to muffle what walls block, muffle a bit what objects block, and make sounds seem to come out of openings. [[slides]]",
+    "Physical simulation costs too much, so the team wanted a ==cheap approximation== with no sudden jumps in volume. [[slides]]"
+   ],
+   "read": "sound-occlusion"
+  },
+  {
+   "title": "Rooms and portals",
+   "text": [
+    "The level gets a second, rough shape just for sound. A ==room== is a space, indoor or outdoor. A ==portal== is an opening between two, such as a door. Each has a value for how much sound it swallows, and gameplay can change it. [[slides]]",
+    "If one wall must behave differently, say because it is blown open, the designer puts a portal on it. [[slides]]"
+   ],
+   "number": [
+    "1–2 days",
+    "to set up one production level"
+   ],
+   "read": "portal-rendering"
+  },
+  {
+   "title": "Walk the graph from the listener",
+   "text": [
+    "Rooms are nodes and portals are edges. Starting in the listener's room, a breadth-first search spreads outward, adding up the cost of each portal. A cheaper path replaces the old one. [[slides]]",
+    "Fully blocked rooms are not queued and far portals are skipped, so only a small part of the level is visited. Running it ==10 to 15 times a second== is enough. [[slides]]",
+    "In the game that came out in 2016, the search took about 0.1 ms a frame. [[intel]]"
+   ],
+   "number": [
+    "0.1 ms",
+    "a frame for the search in the 2016 game"
+   ],
+   "lesson": "pathfinding"
+  },
+  {
+   "title": "The doorway becomes the speaker",
+   "text": [
+    "As you step in front of an open door, the muffling eases toward the portal's own value. Only your angle to the opening counts, not where the person talking stands, so one value serves every sound in that room. [[slides]]",
+    "The sound is also made quieter for the whole way around, not the straight line. The slides then advise putting a ==virtual speaker== in the direction of the doorway, so the voice seems to come from there. [[slides]]"
+   ],
+   "read": "audio-attenuation"
+  },
+  {
+   "title": "Crates and other small things",
+   "text": [
+    "Crates and moving objects are not in the room shapes. A cone of rays checks them, and the share that hits something sets a mild muffling, 9 decibels in this game. Walls and doors are ignored, since the graph handles them. [[slides]]",
+    "Only sounds in the listener's room, or seen straight through a portal, get rays. [[slides]]"
+   ],
+   "number": [
+    "-9 dB",
+    "the mild muffling from objects"
+   ],
+   "lesson": "sound-occlusion"
+  },
+  {
+   "title": "Which room's echo?",
+   "text": [
+    "The talk lists echo as an open problem. Giving every sound the echo of the listener's room is easy, and gives the wrong clue about a shot fired somewhere else. Boev suggests the longest echo along the path, so that a large hall wins. [[slides]]",
+    "Hitman 2 gave each sound the echo of ==the room it is in==. That meant 8 to 10 reverbs at a time instead of two or three, and over 50 percent more work for each slice of sound, so the studio spread it over spare processor cores. [[intel]]"
+   ],
+   "number": [
+    "2–3 → 8–10",
+    "reverbs running at once in Hitman 2"
+   ],
+   "lesson": "baked-reverb"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Muffling was also computed from the angle between the sound and the doorway. It sounded less immersive, and it needed a calculation for every single sound.",
+   "source": "slides"
+  },
+  {
+   "text": "The richer echo of Hitman 2 did not ship everywhere. Consoles kept the old system, and so do PCs with four cores or fewer unless the player changes the setting.",
+   "source": "intel"
+  },
+  {
+   "text": "Before that, the series gave every sound the echo of the room you stand in. Take cover in a bunker, and shots from the hills ring as if fired inside it.",
+   "source": "intel"
+  }
+ ],
+ "copy": [
+  "Keep one occlusion value per room and per portal, and add a portal where one wall differs.",
+  "Compute one value per room, not per sound, so short sounds cost nothing extra.",
+  "Use the path length for distance fading, and aim the sound from the opening.",
+  "Run the search at a low rate and apply results smoothly."
+ ],
+ "avoid": [
+  "Your world is mostly open ground. A raycast and distance fading already cover it.",
+  "Walls change shape all the time without clear openings. Hand-made rooms will lag behind.",
+  "Nobody can spare days per level for markup and upkeep."
+ ],
+ "quotes": [
+  {
+   "text": "Man talking two meters away from you should not be heard if there is a thick wall in between",
+   "by": "Stepan Boev",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Sound Propagation in Hitman",
+   "by": "Stepan Boev",
+   "year": 2015,
+   "url": "https://www.gdcvault.com/play/mediaProxy.php?sid=1022824",
+   "why": "The audio programmer's slides from GDC Europe 2015, with the traversal drawn step by step.",
+   "first": true
+  },
+  {
+   "id": "intel",
+   "kind": "article",
+   "title": "Hitman 2: Enhancing Reverb on Modern CPUs",
+   "by": "Stepan Boev",
+   "year": 2019,
+   "url": "https://www.intel.com/content/www/us/en/developer/articles/case-study/hitman-2-enhancing-reverb-on-modern-cpus.html",
+   "why": "The same programmer on what came next: echo by room, its cost, and what the consoles kept."
+  }
+ ]
+}

@@ -65,3 +65,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [A Tale of One Game](https://giantbomb.com/articles/a-tale-of-one-game/1100-4736/) (Giant Bomb interview with Josef Fares, 2013). A control scheme designed together with the ending. It contains spoilers.
 - [We Are Not Heroes: Contextualizing Violence Through Narrative](https://gdcvault.com/play/1017980/We-Are-Not-Heroes-Contextualizing) (Walt Williams, 2013). Spec Ops: The Line's lead writer on building story and choices around shooting.
 - [MDA: A Formal Approach to Game Design and Game Research](https://users.cs.northwestern.edu/~hunicke/MDA.pdf) (Robin Hunicke, Marc LeBlanc, Robert Zubek, 2004). A frame for how rules turn into behavior and feeling, which is where the gap appears.
+
+Shipped games:
+
+- **Portal (2007)**: Portal was playtested from its first week, every week. Afterward testers told the story back, and what they had missed was mostly cut, or moved into the scenery. The companion cube came from testing too: players forgot a box, so GLaDOS talks about it, and burning it teaches the move that wins the last fight. [Integrating Narrative and Design: A Portal Post-Mortem](https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_PortalPostMortem.pdf)

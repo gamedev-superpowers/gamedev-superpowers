@@ -1,0 +1,143 @@
+{
+ "title": "How Battlefield 3's engine lets light through thin things",
+ "tldr": {
+  "problem": "Light should ==glow through thin parts==, but DICE did not want to pay for extra depth maps or texture blurs.",
+  "trick": "==Bake thickness into a texture== ahead of time, then add one short shader term that lets more light through where it is thin.",
+  "price": "The stored thickness ==does not follow an animated shape==, misses some hollows and works best on rounded, convex objects.",
+  "steal": "Bake thickness with your ==ambient occlusion tool==: flip the normals, render, invert the result."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Frostbite 2",
+   "DICE's engine at the time, and the one behind Battlefield 3.",
+   "blog"
+  ],
+  [
+   "Shown on",
+   "A statue and skin",
+   "The talk shows the engine. It does not say which objects in the game use the effect.",
+   "slides"
+  ],
+  [
+   "Machines",
+   "Xbox 360, PS3, PC",
+   "The talk gives a cost for each, with DirectX 11 on PC.",
+   "slides"
+  ],
+  [
+   "Cost",
+   "0.6 to 1.0 ms",
+   "Xbox 360 and PS3 with the effect covering the full screen. A Radeon 6970 in a PC took 0.03 ms.",
+   "slides"
+  ],
+  [
+   "Shader",
+   "About 13 instructions",
+   "The count shifts a little by platform: 12 on PC and 17 on PS3.",
+   "slides"
+  ],
+  [
+   "Presented",
+   "GDC 2011",
+   "Frostbite described it as a method for the video game systems of the time and the next ones.",
+   "ea"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Glow without the heavy machinery",
+   "text": [
+    "Hold your hand in front of a lamp and the edges of your fingers light up. Games had ways to copy that, using extra depth maps or blurs on an object's texture. Both cost memory or a lot of computing. [[slides]]",
+    "The authors bet on something cruder. A convincing effect needs only two things: ==thin places pass more light than thick ones==, and the glow changes as you or the lamp move. Full accuracy could go. [[slides]]"
+   ],
+   "lesson": "subsurface-scattering"
+  },
+  {
+   "title": "An occlusion bake, turned inside out",
+   "text": [
+    "Ambient occlusion is the soft darkening in places that nearby surfaces crowd in on. A baking tool can already work it out. [[slides]]",
+    "Turn every surface normal to point inward, render the occlusion, then invert the colors and save the texture. Now ==bright means thin== and dark means thick. It can also live in vertex colors, if the mesh is dense enough. [[slides]]"
+   ],
+   "lesson": "ambient-occlusion"
+  },
+  {
+   "title": "Four lines of shader",
+   "text": [
+    "The light's direction is bent a little by the surface normal. The shader then checks how directly your eye looks back toward the light, sharpens that with a power, adds a constant share that shows from every angle, and multiplies by the stored thickness. [[slides]]",
+    "Each knob has a job. ==Distortion== breaks up the uniform look, the power shapes the bright spot, and a scale per light is the main control. [[slides]]"
+   ]
+  },
+  {
+   "title": "Cheap enough to use anywhere",
+   "text": [
+    "Frostbite 2 applied it during the deferred light pass, where lights are added after the scene's surfaces are stored in textures. On PS3 it rode on the engine's tiled lighting, which hands each block of the screen its own lights. [[slides]]",
+    "One gray value per pixel could be enough for a game. The glow then takes its color only from the lamp and the surface. Storing a color instead gave ==better results==, because the inside of a thing could have its own. [[slides]]"
+   ],
+   "number": [
+    "0.6 ms",
+    "on Xbox 360, full screen"
+   ],
+   "read": "lighting-models"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Extra depth maps and texture-space blurs were still possible, but the authors looked for a way to do without their memory and computing cost.",
+   "source": "slides"
+  },
+  {
+   "text": "A full model of light scattering under a surface was judged usually too expensive. They took a surface reflection and transmission model with a few borrowed ideas.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Store thickness per texel or vertex, made with the occlusion baker you already have.",
+  "Give each material its own distortion, power and ambient amount, and give each light a scale.",
+  "Start with one gray translucency value in the textures your deferred renderer stores. Add color only if the game needs it.",
+  "Judge it by eye next to a moving light. It was never meant to be physically exact."
+ ],
+ "avoid": [
+  "The object morphs or is animated. A baked thickness no longer matches its shape.",
+  "The mesh has deep hollows. The bake does not account for every concave part.",
+  "A close-up depends on accurate scattering in skin. A heavier method earns its cost there."
+ ],
+ "quotes": [
+  {
+   "text": "Most users will be convinced even if not fully accurate!",
+   "by": "Colin Barré-Brisebois and Marc Bouchard",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look",
+   "by": "Colin Barré-Brisebois and Marc Bouchard",
+   "year": 2011,
+   "url": "https://www.slideshare.net/slideshow/colin-barrebrisebois-gdc-2011-approximating-translucency-for-a-fast-cheap-and-convincing-subsurfacescattering-look-7170855/7170855",
+   "why": "The whole method: the bake, the shader code, the costs and the limits.",
+   "first": true
+  },
+  {
+   "id": "blog",
+   "kind": "article",
+   "title": "GDC 2011: Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look",
+   "by": "Colin Barré-Brisebois",
+   "year": 2011,
+   "url": "https://colinbarrebrisebois.com/2011/03/07/gdc-2011-approximating-translucency-for-a-fast-cheap-and-convincing-subsurface-scattering-look/",
+   "why": "The speaker's own post, which ties the talk to Frostbite 2 and Battlefield 3."
+  },
+  {
+   "id": "ea",
+   "kind": "article",
+   "title": "Approximating Translucency for a Fast, Cheap and Convincing Subsurface Scattering Look",
+   "by": "Frostbite",
+   "year": 2011,
+   "url": "https://web.archive.org/web/20211227180324/https://www.ea.com/frostbite/news/approximating-translucency-for-a-fast-cheap-and-convincing-subsurface-scattering-look",
+   "why": "The engine team's own summary of what the talk set out to do, in an archived copy."
+  }
+ ],
+ "steam": 1238820
+}

@@ -1,0 +1,180 @@
+{
+ "title": "How Metro Exodus gets bounce light from very few rays",
+ "steam": 412020,
+ "tldr": {
+  "problem": "Walk out of a dark room in Metro Exodus and ==sunlight should bounce off everything==, but the few rays a PC could afford gave a very noisy picture.",
+  "trick": "Trace one bounce, ==reuse past frames==, then filter twice, blurring less where the signal is already calm.",
+  "price": "On an RTX 2080 at 1440p, about ==20 percent more frame time== on High and 30 on Ultra, and a denoiser that a small change could ruin.",
+  "steal": "==Accumulate over time before you blur==, so each frame needs fewer samples and leaves less ghosting."
+ },
+ "facts": [
+  [
+   "Machine",
+   "PC with an RTX card",
+   "The timings in the talk are from an RTX 2080 at 2560 by 1440.",
+   "slides"
+  ],
+  [
+   "Settings",
+   "High and Ultra",
+   "High traces in a checkerboard pattern, about half the resolution of Ultra.",
+   "interview"
+  ],
+  [
+   "Cost",
+   "about 1.6 ms to denoise",
+   "The filter for bounced light alone, on High. Tracing the rays takes 1 to 3 ms.",
+   "slides"
+  ],
+  [
+   "Work",
+   "about one person-month",
+   "For the first version of the ray-tracing stages inside the existing engine.",
+   "slides"
+  ],
+  [
+   "Timing",
+   "stable only late 2018",
+   "The content was mostly locked by the time the technique settled down.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "One ray replaces a stack of tricks",
+   "text": [
+    "Earlier Metro games took place in railway tunnels. Exodus steps outside, so 4A chose to trace what sunlight does after it lands. In NVIDIA's before and after of one scene, a red rubber ball picks up light from the floor. [[nvidia]]",
+    "The usual fakes add light to shadows with one set of tools and take it away in corners with another. ==One traced ray answers both==: what light comes back, and how close the nearest surface is. [[studio]] [[slides]]",
+    "Corner shadows worked out from the screen reach about 1 meter. Rays reach 50 meters, so the same method works for pencils on a table and for a ship. The team stopped at one bounce, since a second gives little for its cost. [[slides]]"
+   ],
+   "number": [
+    "50 m",
+    "per ray, against 1 m for screen corner shadows"
+   ],
+   "lesson": "bounce-light"
+  },
+  {
+   "title": "Try the screen first",
+   "text": [
+    "Before firing a real ray, a compute shader walks the same ray through the ==depth buffer==, the picture of how far away each pixel is. A hardware ray goes out only when that finds nothing, for instance because the wall it should hit is out of view. The gain in speed is small. [[slides]]",
+    "The screen also has things the ray scene lacks. Shapes cut out of a texture, as leaves and fences often are, are left out of it whenever possible, and the walk through the screen brings most of them back. [[slides]]"
+   ],
+   "lesson": "ambient-occlusion"
+  },
+  {
+   "title": "A thinner copy of the world for rays",
+   "text": [
+    "Rays need their own tree of boxes around the triangles, and Metro's scenes are heavy. Drawing 20 million triangles just for the sun's shadow was already a burden, so simpler meshes existed for that. The rays use them too. [[slides]]",
+    "These copies are ==about 4 times smaller==. Memory fell from about 4 GB to 1 GB, some scenes traced 30 percent faster, and the team saw next to no difference. Animated objects wait their turn: each frame updates the 16 most urgent and 4 picked at random. [[slides]]"
+   ],
+   "number": [
+    "4x",
+    "smaller meshes for the rays"
+   ],
+   "lesson": "ray-tracing"
+  },
+  {
+   "title": "Old frames first, blur second",
+   "text": [
+    "A ray that reaches light can be one bright pixel among thousands of dark ones. So each frame's result is ==blended with the history before any blurring==. History is thrown away where the point was off screen or hidden. [[interview]] [[slides]]",
+    "Then come two blurs. The first is wide and ignores which way surfaces face. The second is narrower and respects it. Their reach changes with distance, and shrinks where the light has settled and in dark corners. Each mixes some of its noisy input back in to keep tiny details. [[slides]]"
+   ],
+   "number": [
+    "6 m then 3 m",
+    "base reach of the two blurs"
+   ],
+   "lesson": "svgf-denoising"
+  },
+  {
+   "title": "What color did the ray hit?",
+   "text": [
+    "Bounced light takes on the color of the spot where the ray lands. That shows most where things nearly touch, and there the walk through the screen reads the real color. For the rest the team stores ==one average color for each object==: a bounce gathered from all directions blurs detail anyway. [[slides]]",
+    "Metals broke it, since their plain color is near black. A short formula that counts what they reflect fixed that. Objects with complex shaders or shared texture sheets needed more: a tool draws that exact mix from six directions, averages it and stores it in a table. The table shipped in the first hotfix. [[slides]]"
+   ],
+   "read": "pbr-maps"
+  },
+  {
+   "title": "The levels were lit for the old look",
+   "text": [
+    "Lamps could bounce too, for almost nothing. That clashed with light placed by hand and ==broke the stealth==. The technique had settled only in late 2018, with the game nearly finished, so only the sun, the moon and the sky bounce. [[slides]]",
+    "The game also had to look good twice. With ray tracing off, hidden lamps fake the sun bouncing around a room. With it on, the sun does that alone. So the team took fakes out again and, in extreme cases, changed the ordinary version to match. The slides do not promise that traced light is better, only that it is believable. [[interview]] [[slides]]"
+   ],
+   "number": [
+    "0.2 ms",
+    "to let every lamp bounce, on an RTX 2080 Ti"
+   ],
+   "read": "perception-and-stealth"
+  }
+ ],
+ "tried": [
+  {
+   "text": "A single blur worked badly or cost too much. Small fixes on top of small fixes turned the filter into what the slides call Frankenstein's creature.",
+   "source": "slides"
+  },
+  {
+   "text": "They tried to shrink the stored light from 96 bits per pixel to 64 and failed, mostly because the denoiser builds on its own earlier output and needs the precision.",
+   "source": "slides"
+  },
+  {
+   "text": "The traced version still shipped with light added by hand in a few rare spots, to cover a bug or a case the rays did not support yet. 4A meant to clear these up in patches.",
+   "source": "interview"
+  }
+ ],
+ "copy": [
+  "Blend with reprojected history first, then filter what is left.",
+  "Turn the blur pattern once per frame, not per pixel. The slides warn that per pixel is 2 to 5 times slower.",
+  "Keep a simplified copy of heavy meshes for rays.",
+  "Decide early which lights may bounce, before artists tune levels around the old look."
+ ],
+ "avoid": [
+  "Your levels and lights never move. Baked light is cheaper and has no noise.",
+  "The target has no ray tracing hardware. These costs were measured on RTX cards.",
+  "Stealth or puzzles depend on hand-set darkness, and you add bounce late."
+ ],
+ "quotes": [
+  {
+   "text": "Friendship is very fragile - a small change can ruin IQ completely",
+   "by": "Metro Exodus denoising slide, IQ meaning image quality",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Exploring Raytraced Future in Metro Exodus",
+   "by": "Oles Shyshkovtsov, Sergei Karmalsky, Benjamin Archard and Dmitry Zhdan",
+   "year": 2019,
+   "url": "https://developer.download.nvidia.com/video/gputechconf/gtc/2019/presentation/s9985-exploring-ray-traced-future-in-metro-exodus.pdf",
+   "why": "The pipeline, the denoiser settings, the dead ends and the timing table.",
+   "first": true
+  },
+  {
+   "id": "interview",
+   "kind": "article",
+   "title": "Interview with the Team Behind Metro Exodus",
+   "by": "NVIDIA Developer, with 4A Games",
+   "year": 2019,
+   "url": "https://developer.nvidia.com/blog/the-team-behind-metro-exodus/",
+   "why": "The developers' short list of denoising advice, and what High and Ultra differ in."
+  },
+  {
+   "id": "studio",
+   "kind": "article",
+   "title": "Metro Exodus: A Deeper Look at Raytracing",
+   "by": "4A Games",
+   "year": 2018,
+   "url": "https://www.4a-games.com.mt/4a-dna/2018/9/19/the-tech-behind-metro-exodus-geforce-rtx-real-time-ray-traced-global-illumination",
+   "why": "The studio's own page from before release, on the old tricks and why rays replace them."
+  },
+  {
+   "id": "nvidia",
+   "kind": "article",
+   "title": "Ray Tracing in 4A’s Metro Exodus and Remedy’s Control",
+   "by": "NVIDIA, from a talk by Martin Stich",
+   "year": 2019,
+   "url": "https://developer.nvidia.com/blog/ray-tracing-in-4as-metro-exodus-and-remedys-control",
+   "why": "The same scene with tracing off and on, and what to look at in it."
+  }
+ ]
+}
