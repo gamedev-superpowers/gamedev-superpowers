@@ -1,3 +1,4 @@
+import { canRunWebGL, gpuQuiet } from './gpu';
 import { loadScript } from './pixel-kit';
 
 // One WebGL context and one model draw every cartridge. Each canvas keeps its last frame at rest.
@@ -11,12 +12,12 @@ let last = 0;
 
 /** The fine texture of molded plastic. */
 function grain(T) {
-  const size = 512;
+  const size = 256;
   const pixels = new Uint8Array(size * size * 4).fill(255);
   for (let i = 0; i < pixels.length; i += 4) pixels.fill(110 + Math.random() * 90, i, i + 3);
   const map = new T.DataTexture(pixels, size, size, T.RGBAFormat);
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(4, 4);
+  map.repeat.set(8, 8);
   map.magFilter = T.LinearFilter;
   map.minFilter = T.LinearMipmapLinearFilter;
   map.generateMipmaps = true;
@@ -25,12 +26,21 @@ function grain(T) {
 }
 
 async function openStudio(model) {
-  await loadScript('vendor/three.min');
+  if (!(await canRunWebGL())) return null;
+  const [buffer] = await Promise.all([
+    fetch(model).then((response) => {
+      if (!response.ok) throw new Error(`Could not load ${model}`);
+      return response.arrayBuffer();
+    }),
+    loadScript('vendor/three.min'),
+  ]);
   const T = window.THREE;
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
-  if (!context) throw new Error('WebGL 2 is not available');
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: true, failIfMajorPerformanceCaveat: true });
+  if (!context) return null;
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  // Checking built-in material logs synchronously stalls the GPU pipeline for ~300 ms.
+  renderer.debug.checkShaderErrors = false;
   renderer.setPixelRatio(1);
 
   const room = new T.Scene();
@@ -51,7 +61,29 @@ async function openStudio(model) {
   panel(2, -8, 7, 9, 1.8, 7);
 
   const scene = new T.Scene();
-  scene.environment = new T.PMREMGenerator(renderer).fromScene(room, 0.012).texture;
+  const pmrem = new T.PMREMGenerator(renderer);
+  // Pre-compile PMREM's internal blur, GGX, and integration shaders asynchronously before drawing.
+  const programs = new Set();
+  const render = renderer.render;
+  renderer.render = (target, view) => {
+    for (const material of renderer.compile(target, view)) {
+      for (const program of renderer.properties.get(material).programs?.values() ?? []) programs.add(program);
+    }
+  };
+  let dry;
+  try {
+    dry = pmrem.fromScene(room, 0.012);
+  } finally {
+    renderer.render = render;
+    dry?.dispose();
+  }
+  await gpuQuiet(context);
+  const start = performance.now();
+  while (performance.now() - start < 10000 && !context.isContextLost() && [...programs].some((p) => !p.isReady())) {
+    await new Promise((next) => setTimeout(next, 8));
+  }
+  scene.environment = pmrem.fromScene(room, 0.012).texture;
+  pmrem.dispose();
   scene.environmentIntensity = 0.7;
   // The lamp stands close, so its light falls off across the face.
   const lamp = new T.PointLight(0xfff0de, 54);
@@ -63,7 +95,7 @@ async function openStudio(model) {
   const pivot = new T.Group();
   scene.add(pivot, lamp, key, rim);
   const parts = {};
-  pivot.add((await new T.GLTFLoader().loadAsync(model)).scene);
+  pivot.add((await new T.GLTFLoader().parseAsync(buffer, '')).scene);
   pivot.traverse((part) => { if (part.isMesh) parts[part.material.name] = part.material; });
 
   parts.Shell.bumpMap = grain(T);
@@ -79,6 +111,7 @@ async function openStudio(model) {
     paper.map = blank;
     paper.color.setScalar(1);
   }
+  await gpuQuiet(context);
   await renderer.compileAsync(scene, camera);
   return { T, renderer, scene, pivot, parts, camera, blank, width: 0, height: 0 };
 }
@@ -266,6 +299,8 @@ async function show(item) {
   item.visible = true;
   const { element, canvas } = item;
   studio = await (observeCartridges.opening ??= openStudio(element.dataset.cartridge));
+  if (!studio) return;
+  item.plastic ??= getComputedStyle(element.querySelector('.still'), '::after').backgroundColor;
   const cover = element.querySelector('.label img');
   const [art] = await Promise.all([cover?.decode().then(() => createImageBitmap(cover)), document.fonts.ready]);
   await turn();
@@ -310,12 +345,14 @@ export function observeCartridges() {
     }
   }, { rootMargin: '300px' });
   document.querySelectorAll('[data-cartridge]').forEach((element) => {
+    // Inert fans cannot be hovered or turned, so the static picture needs no WebGL context.
+    if (element.closest('[inert]')) return;
     const canvas = element.querySelector('canvas');
     items.set(element, {
       element,
       canvas,
       context: canvas.getContext('2d'),
-      plastic: getComputedStyle(element.querySelector('.still'), '::after').backgroundColor,
+      plastic: undefined,
       pose: { yaw: 0, pitch: 0, lift: 0 },
       speed: { yaw: 0, pitch: 0, lift: 0 },
       goal: { ...REST },

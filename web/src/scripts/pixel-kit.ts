@@ -1,3 +1,4 @@
+import { warmWebGL } from './gpu';
 import { url } from '../lib/site';
 
 type Context = CanvasRenderingContext2D;
@@ -81,6 +82,18 @@ declare global {
 }
 
 const loaded = new Map<string, Promise<void>>();
+const preloaded = new Set<string>();
+
+/** Hints the browser to download a script in parallel before loadScript appends and runs it in order. */
+export function preloadScript(path: string) {
+  if (loaded.has(path) || preloaded.has(path)) return;
+  preloaded.add(path);
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'script';
+  link.href = url(`handbook/${path}.js`);
+  document.head.append(link);
+}
 
 // Loads a script once. Paths are under handbook/ without .js, e.g. demos/vr or ui/learning.
 export function loadScript(path: string) {
@@ -99,9 +112,17 @@ export function loadScript(path: string) {
   return loaded.get(path)!;
 }
 
+const WEBGL_SCRIPTS = /^demos\/(gl|weather-effects|explosions|post|space)$/;
+
 // Scripts are paths under handbook/ without .js, in load order, e.g. demos/vr.
 export async function loadEngine(...scripts: string[]) {
-  for (const path of ['demos/core', 'demos/world', ...scripts]) await loadScript(path);
+  const list = ['demos/core', 'demos/world', ...scripts];
+  for (const path of list) preloadScript(path);
+  const warm = scripts.some((path) => WEBGL_SCRIPTS.test(path)) ? warmWebGL() : undefined;
+  for (const path of list) {
+    if (warm && WEBGL_SCRIPTS.test(path)) await warm;
+    await loadScript(path);
+  }
   return window.Demo!;
 }
 

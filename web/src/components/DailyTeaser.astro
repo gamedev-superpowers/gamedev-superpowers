@@ -21,17 +21,34 @@ const { language, t: { home } } = pageLanguage(Astro.url.pathname);
 <script>
   import { type Puzzle, puzzleOf, readCalendar } from '../scripts/daily/rules';
 
-  document.querySelectorAll<HTMLElement>('.teaser').forEach(async (teaser) => {
-    const { today, count } = readCalendar(teaser.dataset);
-    const { base, puzzles } = teaser.dataset;
-    const { secrets }: Puzzle = await fetch(`${puzzles}${puzzleOf(today, count)}.json`).then((response) => response.json());
+  document.querySelectorAll<HTMLElement>('.teaser').forEach((teaser) => {
     const video = teaser.querySelector('video')!;
-    teaser.querySelector('[data-day]')!.textContent = `#${today}`;
-    teaser.querySelector('[data-secret]')!.textContent = secrets[0].text.replaceAll('*', '');
-    video.poster = `${base}${secrets[0].clip}.jpg`;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    video.src = `${base}${secrets[0].clip}.mp4`;
-    new IntersectionObserver(([entry]) => (entry.isIntersecting ? void video.play().catch(() => {}) : video.pause())).observe(teaser);
+    let loaded = false;
+    let visible = false;
+    const load = async () => {
+      const { today, count } = readCalendar(teaser.dataset);
+      const { base, puzzles } = teaser.dataset;
+      const { secrets }: Puzzle = await fetch(`${puzzles}${puzzleOf(today, count)}.json`).then((response) => response.json());
+      teaser.querySelector('[data-day]')!.textContent = `#${today}`;
+      teaser.querySelector('[data-secret]')!.textContent = secrets[0].text.replaceAll('*', '');
+      video.poster = `${base}${secrets[0].clip}.jpg`;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      video.src = `${base}${secrets[0].clip}.mp4`;
+      if (visible) void video.play().catch(() => {});
+    };
+    new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible && !loaded) {
+          loaded = true;
+          void load().catch(console.error);
+        } else if (loaded && video.src) {
+          if (visible) void video.play().catch(() => {});
+          else video.pause();
+        }
+      },
+      { rootMargin: '400px' },
+    ).observe(teaser);
   });
 </script>
 

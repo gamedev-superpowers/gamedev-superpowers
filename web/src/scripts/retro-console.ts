@@ -1,5 +1,7 @@
 import { cartridges, type Cartridge } from './arcade-cartridges';
+import { canRunWebGL } from './gpu';
 import { createLessonPlayer } from './lesson-demo';
+import { preloadScript } from './pixel-kit';
 import { drawSetup, GREETING_MS, POWER_ON_MS, SETUP } from './power-on';
 import { fill, lessonHref, words } from './words';
 
@@ -20,19 +22,6 @@ const SLOW_MS = 1200;
 const SLOW_FRAME_MS = 50;
 /** One long hiccup counts for this much, so it does not stop a game that runs well. */
 const HICCUP_MS = 250;
-const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render/i;
-
-/** Without a graphics card the processor draws the 3D itself, and the whole page stutters. */
-function canRunGames() {
-  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-  if (connection?.saveData) return false;
-  const gl = document.createElement('canvas').getContext('webgl', { failIfMajorPerformanceCaveat: true });
-  if (!gl) return false;
-  const names = gl.getExtension('WEBGL_debug_renderer_info');
-  const renderer = String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return !SOFTWARE_RENDERER.test(renderer);
-}
 
 async function insert(cartridge: Cartridge, scripts: string) {
   const buffer = document.createElement('canvas');
@@ -105,23 +94,29 @@ export function mountConsole(root: HTMLElement) {
   const hint = find('.hint');
   const spill = find<HTMLCanvasElement>('.spill').getContext('2d')!;
   const tube = find<HTMLCanvasElement>('.tube').getContext('2d')!;
-  const pixels = Math.round(tube.canvas.clientWidth * Math.max(devicePixelRatio, 2));
-  if (pixels < tube.canvas.width) Object.assign(tube.canvas, { width: pixels, height: pixels * 0.75 });
-  const sharpness = tube.canvas.width / 960;
-  tube.scale(sharpness, sharpness);
-  // The glass corners come from the projection in media/retro/workstation.py.
-  tube.beginPath();
-  tube.moveTo(329,109);
-  tube.lineTo(641,109);
-  tube.quadraticCurveTo(687,109,683,155);
-  tube.lineTo(668,366);
-  tube.quadraticCurveTo(665,416,620,412);
-  tube.lineTo(319,383);
-  tube.quadraticCurveTo(278,380,281,340);
-  tube.lineTo(290,148);
-  tube.quadraticCurveTo(293,109,329,109);
-  tube.clip();
-  tube.transform(1,0,-.045,1,0,0);
+  let tubePrepared = false;
+  // Sized on first draw instead of during module load, so reading clientWidth does not force an early layout.
+  function prepareTube() {
+    if (tubePrepared) return;
+    tubePrepared = true;
+    const pixels = Math.round(tube.canvas.clientWidth * Math.max(devicePixelRatio, 2));
+    if (pixels > 0 && pixels < tube.canvas.width) Object.assign(tube.canvas, { width: pixels, height: Math.round(pixels * 0.75) });
+    const sharpness = tube.canvas.width / 960;
+    tube.scale(sharpness, sharpness);
+    // The glass corners come from the projection in media/retro/workstation.py.
+    tube.beginPath();
+    tube.moveTo(329, 109);
+    tube.lineTo(641, 109);
+    tube.quadraticCurveTo(687, 109, 683, 155);
+    tube.lineTo(668, 366);
+    tube.quadraticCurveTo(665, 416, 620, 412);
+    tube.lineTo(319, 383);
+    tube.quadraticCurveTo(278, 380, 281, 340);
+    tube.lineTo(290, 148);
+    tube.quadraticCurveTo(293, 109, 329, 109);
+    tube.clip();
+    tube.transform(1, 0, -0.045, 1, 0, 0);
+  }
 
   // Use the same projection for the picture and the pointer on the tilted glass.
   const glassLeft = 294;
@@ -144,6 +139,7 @@ export function mountConsole(root: HTMLElement) {
   let touring = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function project(picture: HTMLCanvasElement | HTMLImageElement, x0: number, y0: number, width: number, height: number) {
+    prepareTube();
     // Project narrow strips to follow the perspective of the glass.
     const strips = 40;
     for (let i = 0; i < strips; i++) {
@@ -169,8 +165,11 @@ export function mountConsole(root: HTMLElement) {
     if (current || !root.isConnected) return;
     waiting = requestAnimationFrame(wait);
     if (!cold && now - asked < PATIENCE_MS) return;
+    const seconds = Math.max(0, now - asked) / 1000;
+    // The opening beam runs at 60 fps; once the 14 fps loading bar takes over, redraw at ~16 fps to leave the GPU free for shader compilation.
+    if (previous && now - previous < (cold && seconds < 0.4 ? FRAME_MS - TIMER_SLACK : 60)) return;
     previous = now;
-    drawSetup(setupContext, Math.max(0, now - asked) / 1000, words.arcade[cartridges[index].slug].name, cold);
+    drawSetup(setupContext, seconds, words.arcade[cartridges[index].slug].name, cold);
     project(setup, 0, 0, setup.width, setup.height);
   }
 
@@ -306,6 +305,7 @@ export function mountConsole(root: HTMLElement) {
     } catch (error) {
       if (id !== request) return;
       cancelAnimationFrame(waiting);
+      prepareTube();
       tube.clearRect(0, 0, 960, 720);
       find('.lesson-words').textContent = words.console.failed;
       console.error(error);
@@ -460,12 +460,25 @@ export function mountConsole(root: HTMLElement) {
   // The PC switches on once its picture is there: before that, a screen would hang in the air.
   const picture = find<HTMLImageElement>('.machine img');
   const greeted = picture.decode().catch(() => {}).then(turnOn);
-  // Opening the graphics card can hold up a cold browser, so the page appears first and the game loads after it.
+  let posesWarmed = false;
+  const warmPoses = () => {
+    if (posesWarmed) return;
+    posesWarmed = true;
+    machine.querySelectorAll<HTMLImageElement>('img.pose').forEach((img) => { img.loading = 'eager'; });
+  };
+  for (const type of ['pointerenter', 'focusin']) machine.addEventListener(type, warmPoses, { once: true });
+  // GPU probing and script downloads overlap with the greeting animation off the main thread.
   const boot = async () => {
     await greeted;
     if (request) return;
-    if (!canRunGames()) return showStill();
-    setTimeout(() => request || load(0), Math.max(0, asked + GREETING_MS - performance.now()));
+    const probe = canRunWebGL();
+    for (const path of ['demos/core', 'demos/world', ...scripts[cartridges[0].slug].split(' ')]) preloadScript(path);
+    const delay = Math.max(0, asked + GREETING_MS - performance.now());
+    if (delay > 0) await new Promise((done) => setTimeout(done, delay));
+    if (request) return;
+    if (!(await probe)) return showStill();
+    if (!request) await load(0);
+    warmPoses();
   };
   if (document.readyState === 'complete') boot();
   else window.addEventListener('load', boot, { once: true });

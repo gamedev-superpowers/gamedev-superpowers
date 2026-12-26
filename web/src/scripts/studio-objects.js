@@ -1,20 +1,29 @@
+import { canRunWebGL, gpuQuiet } from './gpu';
 import { loadScript } from './pixel-kit';
 
 // One WebGL context for all exhibits. Each canvas retains its last frame at rest.
 let renderer;
 async function mount(element) {
-  await loadScript('vendor/three.min');
+  if (!(await canRunWebGL())) return;
+  const [buffer] = await Promise.all([
+    fetch(element.dataset.model).then(response => {
+      if (!response.ok) throw new Error(`Could not load ${element.dataset.model}`);
+      return response.arrayBuffer();
+    }),
+    loadScript('vendor/three.min'),
+  ]);
   const T = window.THREE;
   if (!renderer) {
     const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
+    const context = canvas.getContext('webgl2', { antialias: true, alpha: true, failIfMajorPerformanceCaveat: true });
     if (!context) return;
     renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+    renderer.debug.checkShaderErrors = false;
     renderer.setSize(640, 480, false);
   }
   const button = element.querySelector('button');
   const ctx = button.querySelector('canvas').getContext('2d');
-  const model = (await new T.GLTFLoader().loadAsync(element.dataset.model)).scene;
+  const model = (await new T.GLTFLoader().parseAsync(buffer, '')).scene;
   const scene = new T.Scene();
   const pivot = new T.Group();
   pivot.add(model);
@@ -31,6 +40,7 @@ async function mount(element) {
   const camera = new T.OrthographicCamera(-scale/2, scale/2, scale*3/8, -scale*3/8, .1, 40);
   camera.position.set(4, 3.3, 11);
   camera.lookAt(0,0,0);
+  await gpuQuiet(renderer.getContext());
   await renderer.compileAsync(scene, camera);
   let yaw = 0, pitch = 0, rest = 0, frame = 0;
   let drag;
@@ -83,5 +93,8 @@ export function observeModels() {
       mount(entry.target).catch(error => console.warn('Using studio poster', error));
     }
   }, { rootMargin: '100px' });
-  document.querySelectorAll('[data-model]').forEach(el => observer.observe(el));
+  document.querySelectorAll('[data-model]').forEach(el => {
+    // Inert posters cannot be hovered or rotated, so the static render needs no WebGL context.
+    if (!el.closest('[inert]')) observer.observe(el);
+  });
 }

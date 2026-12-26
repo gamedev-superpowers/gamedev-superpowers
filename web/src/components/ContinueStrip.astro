@@ -1,17 +1,15 @@
 ---
 // Home-page strip for returning learners: the lesson to open next and overall progress.
 // Hidden until this browser has progress, so first-time visitors see the normal home page.
-import { stripMarks } from '../lib/markdown';
 import { url } from '../lib/site';
-import { lessonAddress, lessonsIn, pageLanguage } from '../lib/translations';
+import { lessonsIn, pageLanguage } from '../lib/translations';
 
 const { language, t: { resume } } = pageLanguage(Astro.url.pathname);
-const courseOrder = lessonsIn(language);
-const order = courseOrder.map((lesson) => [lesson.slug, lesson.name, stripMarks(lesson.tagline), lessonAddress(language, lesson.slug)]);
-const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
+const total = lessonsIn(language).length;
+const catalogUrl = url(language === 'en' ? 'learn.json' : `${language}/learn.json`);
 ---
 
-<section class="container continue" data-continue hidden aria-labelledby="continue-title">
+<section class="container continue" data-continue data-catalog={catalogUrl} hidden aria-labelledby="continue-title">
   <div class="continue-card">
     <div class="continue-main">
       <div class="continue-meta">
@@ -33,9 +31,9 @@ const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
       <div class="continue-meter-wrap">
         <div class="continue-meter-row">
           <span class="continue-meter-label">{resume.progress}</span>
-          <span class="progress-count" data-progress-count={allSlugs}></span>
+          <span class="progress-count" data-progress-count=""></span>
         </div>
-        <progress class="meter" data-progress-of={allSlugs} max={courseOrder.length} value="0">{resume.course}</progress>
+        <progress class="meter" data-progress-of="" max={total} value="0">{resume.course}</progress>
       </div>
 
       <div class="continue-actions">
@@ -44,48 +42,65 @@ const allSlugs = courseOrder.map(({ slug }) => slug).join(' ');
       </div>
     </div>
   </div>
-  <script type="application/json" data-continue-order set:html={JSON.stringify(order)} />
 </section>
 
 <script>
+  import type { LearnPayload } from '../lib/learn';
   import { words } from '../scripts/words';
   import { doneSet, last, onProgress, paintProgress } from '../scripts/progress';
 
   const box = document.querySelector<HTMLElement>('[data-continue]');
   if (box) {
-    const order = JSON.parse(box.querySelector('[data-continue-order]')!.textContent!) as [string, string, string, string][];
-    const index = new Map(order.map((entry, i) => [entry[0], i]));
-    const paint = () => {
+    let catalog: Promise<LearnPayload> | undefined;
+    let index: Map<string, number> | undefined;
+    const plain = (html: string) => {
+      const node = document.createElement('span');
+      node.innerHTML = html;
+      return node.textContent ?? '';
+    };
+    const paint = async () => {
       const done = doneSet();
       const lastSlug = last();
-      if (!done.size && !lastSlug) return;
-      let target: [string, string, string, string] | undefined;
+      if (!done.size && !lastSlug) {
+        box.hidden = true;
+        return;
+      }
+      const data = await (catalog ??= fetch(box.dataset.catalog!).then((response) => response.json() as Promise<LearnPayload>));
+      const { lessons, lessonBaseUrl } = data;
+      if (!index) {
+        index = new Map(lessons.map((lesson, i) => [lesson.slug, i]));
+        const slugs = lessons.map(({ slug }) => slug).join(' ');
+        box.querySelector<HTMLElement>('[data-progress-count]')!.dataset.progressCount = slugs;
+        box.querySelector<HTMLProgressElement>('[data-progress-of]')!.dataset.progressOf = slugs;
+      }
+      let target: LearnPayload['lessons'][number] | undefined;
       let label = words.resume.next;
       const from = lastSlug !== undefined ? index.get(lastSlug) : undefined;
-      if (from !== undefined && !done.has(order[from][0])) {
-        target = order[from];
+      if (from !== undefined && !done.has(lessons[from].slug)) {
+        target = lessons[from];
         label = words.resume.continue;
       } else {
         const start = from === undefined ? 0 : from + 1;
-        target = [...order.slice(start), ...order.slice(0, start)].find(([slug]) => !done.has(slug));
+        target = [...lessons.slice(start), ...lessons.slice(0, start)].find(({ slug }) => !done.has(slug));
       }
       if (!target) label = words.resume.complete;
       box.querySelector('[data-continue-label]')!.textContent = label;
-      box.querySelector('[data-continue-name]')!.textContent = target ? target[1] : words.resume.allDone;
-      box.querySelector('[data-continue-tagline]')!.textContent = target ? target[2] : '';
+      box.querySelector('[data-continue-name]')!.textContent = target ? target.name : words.resume.allDone;
+      box.querySelector('[data-continue-tagline]')!.textContent = target ? plain(target.taglineHtml) : '';
       if (target) {
-        box.querySelector<HTMLAnchorElement>('[data-continue-link]')!.href = target[3];
+        const href = `${lessonBaseUrl}${target.slug}/`;
+        box.querySelector<HTMLAnchorElement>('[data-continue-link]')!.href = href;
         const cta = box.querySelector<HTMLAnchorElement>('[data-continue-cta]');
         if (cta) {
-          cta.href = target[3];
+          cta.href = href;
           cta.textContent = words.resume.cta;
         }
       }
       paintProgress(box);
       box.hidden = false;
     };
-    onProgress(paint);
-    paint();
+    onProgress(() => void paint().catch(console.error));
+    void paint().catch(console.error);
   }
 </script>
 

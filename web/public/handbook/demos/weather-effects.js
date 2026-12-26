@@ -57,11 +57,9 @@
 
   const FULLSCREEN = `in vec2 position; void main() { gl_Position = vec4(position * 2.0 - 1.0, 0.0, 1.0); }`;
 
-  const SCENE = `${COMMON}
-    out vec4 result;
-    uniform sampler2D uColor, uWarm, uCold, uShape, uMask, uNormal;
-    uniform vec4 uBox, uHouse, uWeather, uOverlay, uMore; uniform vec3 uFirePx, uLanternPx, uChimneyPx, uMugPx; uniform vec2 uFrames; uniform float uShowRoof, uFloor;
-    // uWeather, uOverlay = rain, wet, pools, flash; uMore = storm, flicker, wind
+  // Four small passes (sky, reflection, scene, atmosphere) compile in parallel without hitting D3D11/FXC inlining limits.
+  const LIGHTS = `
+    uniform vec4 uWeather, uOverlay, uMore;
     const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
     const vec3 LUM = vec3(0.2126, 0.7152, 0.0722), FIRE = vec3(3.5, 1.22, 0.34), LAMP = vec3(1.75, 1.02, 0.46), LANTERN = vec3(2.1, 1.15, 0.42);
     const vec3 MOON = vec3(0.30, 0.46, 0.72), SKY = vec3(0.075, 0.125, 0.215), BOLT = vec3(0.95, 1.15, 1.45);
@@ -69,9 +67,22 @@
     float bayer(vec2 p) { ivec2 i = ivec2(p) & 3; return (BAYER[i.y * 4 + i.x] + 0.5) / 16.0; }
     vec3 open(vec3 e) { vec3 q = e * e; return q / (1.004 - q); }
     float distanceIn(vec2 rg) { return uNear + (uFar - uNear) * (floor(rg.x * 255.0 + 0.5) * 256.0 + floor(rg.y * 255.0 + 0.5)) / 65535.0; }
+    vec3 lights(vec3 warm, vec3 cold, float fire, float moon, float flash, vec2 p) {
+      vec3 w = open(warm), k = open(cold);
+      vec3 l = FIRE * w.r * fire + LAMP * w.g + LANTERN * w.b * (0.94 + 0.06 * uMore.y) + MOON * k.r * moon + SKY * k.g + BOLT * k.b * flash;
+      // Light falls off in steps, like paint: a few shades per doubling, with the edge between two of them dithered.
+      float lum = dot(l, LUM) + 1e-4, shade = exp2((floor(log2(lum) * 3.4 + bayer(p) * 0.85) + 0.35) / 3.4);
+      return l * mix(1.0, shade / lum, 0.85);
+    }
+  `;
 
+  // Sky covering y in [-30, 270] so both direct sky and inverted puddle reflections read from one pass.
+  const SKY_PASS = `${COMMON}${LIGHTS}
+    out vec4 result;
     float ridge(float x, float s, float a) { return a * (noise(vec2(x * 0.012 * s, s)) + 0.45 * noise(vec2(x * 0.05 * s, s + 4.0))); }
-    vec3 sky(vec2 p, float storm, float flash) {
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, SIZE.y - gl_FragCoord.y - 30.0);
+      float storm = uMore.x, flash = p.x > uSplit ? uWeather.w : 0.0;
       float h = clamp(p.y / 150.0, -0.2, 1.0);
       vec3 clear = mix(vec3(0.007, 0.015, 0.050), vec3(0.040, 0.098, 0.180), smoothstep(-0.1, 1.0, h));
       vec3 dark = mix(vec3(0.007, 0.012, 0.028), vec3(0.020, 0.043, 0.074), smoothstep(-0.1, 1.0, h));
@@ -93,8 +104,31 @@
       float far = 128.0 - ridge(p.x, 1.0, 62.0), near = 142.0 - ridge(p.x + 90.0, 1.7, 44.0) - 5.0 * abs(fract(p.x * 0.11) - 0.5) - 3.0 * abs(fract(p.x * 0.27) - 0.5);
       c = mix(c, mix(vec3(0.024, 0.058, 0.108), vec3(0.015, 0.030, 0.052), storm) + flash * 0.10, step(far, p.y));
       c = mix(c, mix(vec3(0.012, 0.034, 0.062), vec3(0.009, 0.019, 0.032), storm) + flash * 0.05, step(near, p.y));
-      return c;
-    }
+      result = vec4(c, 1.0);
+    }`;
+
+  // Reflected scene: lit upside-down layers, or the sky behind them (alpha marks solid vs sky).
+  const MIRROR_PASS = `${COMMON}${LIGHTS}
+    out vec4 result;
+    uniform sampler2D uColor, uWarm, uCold, uShape, uMask, uSky;
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, SIZE.y - gl_FragCoord.y);
+      bool aware = p.x > uSplit;
+      vec4 now = aware ? uWeather : uOverlay; float wetness = now.y, flash = aware ? now.w : 0.0;
+      float storm = uMore.x, moon = 1.0 - 0.93 * storm;
+      float fire = (0.80 + 0.20 * uMore.y) * (aware ? 1.0 : 1.0 - 0.72 * wetness);
+      ivec2 i = ivec2(p) + ivec2(0, ${H});
+      vec3 shape = texelFetch(uShape, i, 0).rgb, mask = texelFetch(uMask, i, 0).rgb; float z = distanceIn(shape.rg);
+      if (z > uFar - 1.0) { result = vec4(texelFetch(uSky, ivec2(clamp(p, vec2(0.0), SIZE - 1.0)), 0).rgb, 0.0); return; }
+      vec3 a = pow(texelFetch(uColor, i, 0).rgb, vec3(2.2));
+      vec3 c = a * lights(texelFetch(uWarm, i, 0).rgb, texelFetch(uCold, i, 0).rgb, fire, moon, flash, p) + a * mask.b * 3.0;
+      result = vec4(mix(c, vec3(0.018, 0.040, 0.070), clamp((z - 22.0) * 0.03, 0.0, 0.6)), 1.0);
+    }`;
+
+  const SCENE = `${COMMON}${LIGHTS}
+    out vec4 result;
+    uniform sampler2D uColor, uWarm, uCold, uShape, uMask, uNormal, uSky, uMirror;
+    uniform vec4 uBox, uHouse; uniform vec2 uFrames; uniform float uShowRoof, uFloor;
     // One branch of lightning: a line that is pushed sideways by noise.
     float strike(vec2 p, float seed) {
       float y = p.y, x = 318.0 + (noise(vec2(y * 0.05, seed)) - 0.5) * 50.0 + (noise(vec2(y * 0.21, seed + 3.0)) - 0.5) * 20.0;
@@ -102,13 +136,6 @@
       float k = y - 44.0, side = x + k * 0.75 + (noise(vec2(y * 0.24, seed + 8.0)) - 0.5) * 16.0;
       float glow = exp(-abs(p.x - 318.0 - (noise(vec2(y * 0.05, seed)) - 0.5) * 50.0) * 0.075) * smoothstep(128.0, 60.0, y);
       return main * 6.0 + step(0.0, k) * step(k, 34.0) * step(abs(p.x - side), 0.6) * 3.0 + glow * 0.55;
-    }
-    vec3 lights(vec3 warm, vec3 cold, float fire, float moon, float flash, vec2 p) {
-      vec3 w = open(warm), k = open(cold);
-      vec3 l = FIRE * w.r * fire + LAMP * w.g + LANTERN * w.b * (0.94 + 0.06 * uMore.y) + MOON * k.r * moon + SKY * k.g + BOLT * k.b * flash;
-      // Light falls off in steps, like paint: a few shades per doubling, with the edge between two of them dithered.
-      float lum = dot(l, LUM) + 1e-4, shade = exp2((floor(log2(lum) * 3.4 + bayer(p) * 0.85) + 0.35) / 3.4);
-      return l * mix(1.0, shade / lum, 0.85);
     }
     // Rings where drops land in standing water. xy = how far the reflection is bent, z = the bright rim.
     vec3 rings(vec2 g, float rain) {
@@ -123,14 +150,9 @@
       }
       return sum;
     }
-    vec3 mirrored(vec2 p, float fire, float moon, float storm, float flash) {
-      p = clamp(p, vec2(0.0), SIZE - 1.0); ivec2 i = ivec2(p) + ivec2(0, ${H});
-      vec3 shape = texelFetch(uShape, i, 0).rgb, mask = texelFetch(uMask, i, 0).rgb; float z = distanceIn(shape.rg);
-      vec3 far = sky(vec2(p.x, 270.0 - p.y), storm, flash);
-      if (z > uFar - 1.0) return far;
-      vec3 a = pow(texelFetch(uColor, i, 0).rgb, vec3(2.2));
-      vec3 c = a * lights(texelFetch(uWarm, i, 0).rgb, texelFetch(uCold, i, 0).rgb, fire, moon, flash, p) + a * mask.b * 3.0;
-      return mix(c, vec3(0.018, 0.040, 0.070), clamp((z - 22.0) * 0.03, 0.0, 0.6));
+    vec4 mirrored(vec2 p, bool aware) {
+      float x = aware ? max(p.x, uSplit + 0.5) : min(p.x, uSplit - 0.5);
+      return texelFetch(uMirror, ivec2(clamp(vec2(x, SIZE.y - p.y), vec2(0.0), SIZE - 1.0)), 0);
     }
 
     void main() {
@@ -158,7 +180,7 @@
       float z = distanceIn(shape.rg); bool solid = z < uFar - 1.0;
       vec3 c;
       if (!solid) {
-        c = sky(p, storm, flash);
+        c = texelFetch(uSky, ivec2(clamp(vec2(p.x, 270.0 - p.y), vec2(0.0), SIZE - 1.0)), 0).rgb;
         if (flash > 0.02) c += vec3(0.85, 0.93, 1.25) * strike(p, floor(uTime / 6.0)) * min(1.0, flash * 1.4);
       } else {
         vec3 world = worldAt(p, z); vec2 g = world.xy;
@@ -180,7 +202,7 @@
         vec3 ring = rings(g, rain) * step(0.05, water);
         if (water > 0.01) {
           vec2 q = p + vec2(ring.x * 9.0, ring.y * 6.0 + lift) + vec2(noise(g * vec2(2.0, 5.0) + uTime * 0.6) - 0.5, 0.0) * 2.4;
-          vec3 r = mirrored(q, fire, moon, storm, flash);
+          vec3 r = mirrored(q, aware).rgb;
           vec3 pool = a * l * 0.22 + r * 0.92 + ring.z * (vec3(0.055, 0.085, 0.130) + 0.14 * l);
           float gleam = exp(-abs(p.x - MOON_AT.x + (noise(vec2(p.y * 0.9, uTime * 0.8)) - 0.5) * 22.0) * 0.13) * moon * (0.5 + 0.5 * sin(p.y * 1.7 + uTime * 1.3 + noise(g * 4.0) * 5.0));
           pool += vec3(0.80, 0.86, 0.90) * gleam * 0.40 * smoothstep(150.0, 230.0, p.y) * (1.0 - covered);
@@ -189,7 +211,11 @@
         float film = wet * up * (1.0 - water) * (mask.g > 0.1 ? 0.25 : 1.0);
         if (film > 0.02 && world.z < 0.75) {
           vec3 r = vec3(0.0); float grain = 0.35 + 0.9 * noise(vec2(p.x * 0.9, p.y * 0.35));
-          for (int k = 0; k < 4; k++) r += mirrored(p + vec2(0.0, lift + float(k) * 4.0 - 5.0 + 3.0 * hash(p + float(k))), fire, moon, 1.0, flash);
+          vec3 darkSky = vec3(0.014, 0.026, 0.046) + flash * 0.06;
+          for (int k = 0; k < 4; k++) {
+            vec4 m = mirrored(p + vec2(0.0, lift + float(k) * 4.0 - 5.0 + 3.0 * hash(p + float(k))), aware);
+            r += m.a > 0.5 ? m.rgb : mix(darkSky, m.rgb, storm);
+          }
           r *= 0.25; c += r * min(1.0, 0.35 / max(dot(r, LUM), 0.01)) * film * 0.42 * grain * (mask.g > 0.1 ? 0.35 : 1.0);
         } else if (film > 0.02) {
           // Roofs and walls shine towards the moon and the lightning.
@@ -207,6 +233,21 @@
         vec3 air = mix(mix(vec3(0.026, 0.064, 0.112), vec3(0.016, 0.034, 0.058), storm), mix(vec3(0.013, 0.036, 0.065), vec3(0.009, 0.020, 0.034), storm), smoothstep(26.0, 42.0, z)) + flash * vec3(0.10, 0.13, 0.19);
         c = mix(c, air, floor(mist * 24.0 + bayer(p)) / 24.0);
       }
+      result = vec4(c, z);
+    }`;
+
+  const FX_PASS = `${COMMON}${LIGHTS}
+    out vec4 result;
+    uniform sampler2D uBase;
+    uniform vec3 uFirePx, uLanternPx, uChimneyPx, uMugPx;
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, SIZE.y - gl_FragCoord.y);
+      bool aware = p.x > uSplit;
+      vec4 now = aware ? uWeather : uOverlay; float rain = now.x, wetness = now.y, flash = aware ? now.w : 0.0;
+      float storm = uMore.x, wind = uMore.z, moon = 1.0 - 0.93 * storm;
+      float fire = (0.80 + 0.20 * uMore.y) * (aware ? 1.0 : 1.0 - 0.72 * wetness);
+      vec4 base = texelFetch(uBase, ivec2(gl_FragCoord.xy), 0);
+      vec3 c = base.rgb; float z = base.a;
 
       // Fire: noise that climbs, cut into four colours.
       vec2 f = vec2(p.x - uFirePx.x, uFirePx.y + 3.0 - p.y);
@@ -328,20 +369,6 @@
     const gl = document.createElement('canvas').getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
     studio = { ready: false, failed: !gl || !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float') };
     if (studio.failed) return studio;
-    const images = {};
-    const load = async (name) => {
-      // The images hold numbers, not colours: no colour management on the way in.
-      const file = await fetch(at(`${name}.webp`));
-      images[name] = await createImageBitmap(await file.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    };
-    const loading = Promise.all([fetch(at('info.json')).then((r) => r.json()), ...LAYERS.map(load)])
-      .then(async ([info]) => Object.assign(studio, await build(gl, info, images), { ready: true }))
-      .catch((error) => { studio.failed = true; console.error('weather-effects', error); });
-    window.Demo.art.wait('weather-effects', loading);
-    return studio;
-  }
-
-  async function build(gl, info, images) {
     const texture = (filter, setup) => {
       const x = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, x); setup();
@@ -349,13 +376,6 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return x;
     };
-    const x = Object.fromEntries(LAYERS.map((name) => [name, texture(name === 'roof' ? gl.LINEAR : gl.NEAREST, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, images[name]))]));
-    const target = (width, height) => {
-      const image = texture(gl.LINEAR, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)), frame = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
-      return { image, frame, width, height };
-    };
-
     function compile(vertex, fragment) {
       const id = gl.createProgram(), shaders = [];
       for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -366,12 +386,40 @@
       gl.bindAttribLocation(id, 0, 'position'); gl.bindAttribLocation(id, 1, 'seed'); gl.linkProgram(id);
       return { id, shaders };
     }
+    // Compile shaders while textures download so GPU work and network I/O overlap.
+    const programs = [
+      compile(FULLSCREEN, SKY_PASS), compile(FULLSCREEN, MIRROR_PASS), compile(FULLSCREEN, SCENE),
+      compile(FULLSCREEN, FX_PASS), compile(RAIN_VERTEX, RAIN_FRAGMENT), compile(FULLSCREEN, BLUR), compile(FULLSCREEN, FINISH),
+    ];
+    const x = {};
+    const load = async (name) => {
+      // The images hold numbers, not colours: no colour management on the way in.
+      const file = await fetch(at(`${name}.webp`));
+      const bitmap = await createImageBitmap(await file.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      x[name] = texture(name === 'roof' ? gl.LINEAR : gl.NEAREST, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap));
+      bitmap.close();
+    };
+    const loading = Promise.all([fetch(at('info.json')).then((r) => r.json()), ...LAYERS.map(load)])
+      .then(async ([info]) => Object.assign(studio, await build(gl, info, x, texture, programs), { ready: true }))
+      .catch((error) => { studio.failed = true; console.error('weather-effects', error); });
+    window.Demo.art.wait('weather-effects', loading);
+    return studio;
+  }
+
+  async function build(gl, info, x, texture, programs) {
+    const target = (width, height) => {
+      const image = texture(gl.LINEAR, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)), frame = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
+      return { image, frame, width, height };
+    };
     // Asking a program anything before the driver has compiled it freezes the page until it has.
-    async function compiled(programs) {
+    async function compiled(list) {
+      await window.Demo.art.quiet(gl);
       const parallel = gl.getExtension('KHR_parallel_shader_compile');
-      if (parallel) await window.Demo.art.until(() => gl.isContextLost() || programs.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR)));
+      if (parallel) await window.Demo.art.until(() => gl.isContextLost() || list.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR)));
     }
-    function program({ id, shaders }, fixed = {}) {
+    async function program({ id, shaders }, fixed = {}) {
+      await window.Demo.art.quiet(gl);
       if (!gl.getProgramParameter(id, gl.LINK_STATUS)) throw new Error(shaders.map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(id));
       const slots = {}, units = {};
       for (let k = 0; k < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); k++) {
@@ -392,16 +440,19 @@
       return { use: (values) => set({ ...fixed, ...values }) };
     }
 
-    const programs = [compile(FULLSCREEN, SCENE), compile(RAIN_VERTEX, RAIN_FRAGMENT), compile(FULLSCREEN, BLUR), compile(FULLSCREEN, FINISH)];
     await compiled(programs);
+    const skyImg = target(W, H), mirrorImg = target(W, H), baseImg = target(W, H);
     const [cos, sin, houseX, houseY] = [info.house[0][0], info.house[1][0], info.house[0][3], info.house[1][3]];
     const camera = { uCam: info.cam, uRight: info.right, uUp: info.up, uBack: info.back, uTan: info.tan, uNear: info.near, uFar: info.far, uRoof: x.roof, uShape: x.shape };
-    const scene = program(programs[0], {
-      ...camera, uColor: x.color, uWarm: x.warm, uCold: x.cold, uMask: x.mask, uNormal: x.normal,
-      uBox: info.box, uHouse: [houseX, houseY, cos, sin], uFloor: info.floor, uFirePx: info.firePx, uLanternPx: info.lanternPx, uChimneyPx: info.chimneyPx, uMugPx: info.mugPx,
+    const skyPass = await program(programs[0]);
+    const mirrorPass = await program(programs[1], { ...camera, uColor: x.color, uWarm: x.warm, uCold: x.cold, uMask: x.mask, uSky: skyImg.image });
+    const scene = await program(programs[2], {
+      ...camera, uColor: x.color, uWarm: x.warm, uCold: x.cold, uMask: x.mask, uNormal: x.normal, uSky: skyImg.image, uMirror: mirrorImg.image,
+      uBox: info.box, uHouse: [houseX, houseY, cos, sin], uFloor: info.floor,
     });
-    const falling = program(programs[1], { ...camera, uFloorZ: info.floor, uFireAt: info.fire, uLampAt: info.lamp, uLanternAt: info.lantern });
-    const blur = program(programs[2]), finish = program(programs[3]);
+    const fxPass = await program(programs[3], { uBase: baseImg.image, uFirePx: info.firePx, uLanternPx: info.lanternPx, uChimneyPx: info.chimneyPx, uMugPx: info.mugPx });
+    const falling = await program(programs[4], { ...camera, uFloorZ: info.floor, uFireAt: info.fire, uLampAt: info.lamp, uLanternAt: info.lantern });
+    const blur = await program(programs[5]), finish = await program(programs[6]);
 
     const place = (lx, ly) => [houseX + cos * lx - sin * ly, houseY + sin * lx + cos * ly];
     const inside = (gx, gy) => { const dx = gx - houseX, dy = gy - houseY, lx = cos * dx + sin * dy, ly = -sin * dx + cos * dy; return Math.abs(lx) < info.half && ly > 0 && ly < info.depth; };
@@ -441,7 +492,11 @@
       const looks = (t > 8.3 && t < 9.7) || (t > 16.6 && t < 18.6), calm = looks ? 5 : t % 3.7 < 0.14 ? 4 : Math.floor(t * 1.6) % 4;
       const soaked = 6 + (Math.floor(t / 2.2) % 3 === 2 ? 2 : Math.floor(t * 9) % 2);
       gl.disable(gl.BLEND);
-      paint(scene, { ...every, uWeather: [now.rain, now.wet, now.pools, now.flash], uOverlay: [layer.rain, layer.wet, layer.pools, layer.flash], uMore: [now.storm, flicker, wind, 0], uFrames: [calm, layer.wet < 0.5 ? calm : soaked], uShowRoof: roof ? 1 : 0 }, picture);
+      const state = { ...every, uWeather: [now.rain, now.wet, now.pools, now.flash], uOverlay: [layer.rain, layer.wet, layer.pools, layer.flash], uMore: [now.storm, flicker, wind, 0] };
+      paint(skyPass, state, skyImg);
+      paint(mirrorPass, state, mirrorImg);
+      paint(scene, { ...state, uFrames: [calm, layer.wet < 0.5 ? calm : soaked], uShowRoof: roof ? 1 : 0 }, baseImg);
+      paint(fxPass, state, picture);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       const lit = { ...every, uKnows: 1, uDripping: 0, uStorm: now.storm, uFlash: now.flash, uFire: 0.8 + 0.2 * flicker, uWind: wind * 0.16 };
       if (now.rain > 0) { pour(rainfall, { ...lit, uAmount: now.rain }); pour(rainfall, { ...lit, uAmount: layer.rain, uKnows: 0, uWind: 0 }); }

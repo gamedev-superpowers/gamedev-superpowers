@@ -7,8 +7,23 @@ export function mountSkillRack(root: HTMLElement) {
   let active = buttons.findIndex((button) => 'active' in button.dataset);
   let timer = 0;
 
+  const splitWords = (example: HTMLElement) => {
+    const line = example.querySelector<HTMLElement>('.symptom');
+    if (!line || line.firstElementChild) return;
+    const words = (line.textContent ?? '').split(' ');
+    line.replaceChildren(
+      ...words.map((word, index) => {
+        const span = document.createElement('span');
+        span.dataset.i = String(Math.min(index, 63));
+        span.textContent = `${word} `;
+        return span;
+      }),
+    );
+  };
+
   const show = (index: number) => {
     active = index;
+    splitWords(examples[index]);
     buttons.forEach((button, position) => {
       button.toggleAttribute('data-active', position === index);
       button.setAttribute('aria-pressed', String(position === index));
