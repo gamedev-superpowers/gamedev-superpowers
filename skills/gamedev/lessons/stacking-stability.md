@@ -2,7 +2,7 @@
 
 Also called: warm start, sequential impulses, contact cache.
 
-Carry last tick’s support into the next solve. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/stacking-stability/
+Start each step from the answer of the last one. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/stacking-stability/
 
 ## Symptoms
 

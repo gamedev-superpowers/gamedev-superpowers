@@ -30,7 +30,7 @@
       const lanes = [
         { label: 'no hit stop', good: false, verdict: 'contact lasts 1 frame', caption: 'the blade passes through before you can see it land' },
         { label: `both freeze for ${P.ms} ms`, good: true, verdict: readable ? `contact lasts ${held} ms` : `only ${held} ms, too short to see`, verdictGood: readable,
-          caption: P.ms > 160 ? 'this long feels like lag, so keep heavy hits under 150 ms' : 'the orange marks are frozen frames: the fighters stop, the sparks do not' },
+          caption: P.ms > 160 ? 'this long feels like lag, so keep heavy hits under 150 ms' : 'the red marks are frozen frames: the fighters stop, the sparks do not' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
         const s = S.L[i], ground = 136, attacker = 236, target = 356, frozen = s.freeze > 0, impact = frozen || s.flash > 0;
@@ -247,7 +247,7 @@
 
   // ---------- Invincibility frames ----------
   define('invincibility-frames', {
-    h: H2, hint: 'The player walks into a spike trap. Strip: every damage event over the run; amber bars are invincibility windows.',
+    h: H2, hint: 'The player walks into a spike trap. Strip: every damage event over the run; red bars are invincibility windows.',
     params: [{ k: 'dur', label: 'Invincibility', min: 0, max: 1.5, step: 0.05, v: 0.75, unit: ' s' }, { k: 'hz', label: 'Blink rate', min: 0, max: 20, step: 1, v: 10, unit: ' Hz' }, { k: 'knock', label: 'Knockback', min: 0, max: 500, step: 10, v: 260, unit: ' px/s' }],
     init: () => ({ p: [0, 1].map(() => ({ x: 200, vx: 0, hp: 100, inv: 0, pops: [], t: 0, done: 0, ev: [], invs: [], hurt: 0, run: 0 })) }),
     update(S, dt, P) {

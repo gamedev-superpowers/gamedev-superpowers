@@ -81,3 +81,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Move or Die**: Berbece rebuilds the death one layer at a time: animation, stacked impact sounds, paint that stays on the level, particles, screen shake, a shockwave and controller rumble. The loud effects also tell players that someone died elsewhere on the screen. [Game Feel: Why Your Death Animation Sucks](https://www.youtube.com/watch?v=pmSAG51BybY)
+- **Balatro**: Dress a new system in a theme people already know, put a hobby project down when the drive goes, and limit a demo by its content instead of its rounds. [The Balatro Timeline](https://localthunk.com/blog/balatro-timeline-3aarh)

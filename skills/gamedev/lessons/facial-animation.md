@@ -2,7 +2,7 @@
 
 Also called: morph targets, blend shapes, blendshapes, shape keys, FACS, action units, ARKit blendshapes, ARKit 52, Live Link Face, MetaHuman Animator, MetaHuman, RigLogic, DNA file, visemes, lip sync, Oculus Lipsync, Meta Lipsync, Rhubarb Lip Sync, JALI, Preston Blair mouth shapes, corrective shapes, combination shapes, pose space deformation, saccades, eye look-at, XRFaceModifier3D, facial rig.
 
-Faces from weights: blend shapes, face bones and lip sync. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/facial-animation/
+Sliders that open the jaw, raise a brow and make a mouth talk. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/facial-animation/
 
 ## Symptoms
 
@@ -48,7 +48,7 @@ Ways to deform a face, from the long-standing basics to the full hybrids of toda
 - **Blend shapes compressed to bones** (2013): Fit the scanned blendshape animation to a small bone rig, and keep the fine detail in blended wrinkle maps. Cost: about 70 bones and a 3,000-point mesh for Digital Ira. Good: Fits a game budget and keeps the scanned look.. Watch out: An offline solve; loses what the bones cannot express..
 - **Audio-driven visemes (JALI)** (2016): Generate jaw and lip animation from the audio and a transcript on a FACS-based rig. Cost: an offline or real-time solve per line. Good: Lip sync for every language and every line with little animator work.. Watch out: Reads as generic without a pass for eyes, brows and head..
 - **FACS-style capture set (ARKit 52)** (2017): A fixed set of 52 named coefficients that a phone camera reports each frame. Cost: a phone with a depth camera; one weight per shape. Good: One standard that capture, lip sync and many avatar formats share.. Watch out: 52 shapes are coarse for hero faces; left and right are relative to the face..
-- **Hybrid joints, shapes and maps (MetaHuman)** (2021): A rig description that evaluates correctives, joint transforms, blend shape weights and animated map weights from a few controls. Cost: a runtime rig evaluation per face. Good: Hero quality with solved capture from a phone or a head camera.. Watch out: Heavy; tied to Epic's tools and licence..
+- **Hybrid joints, shapes and maps (MetaHuman)** (2021): A rig description that evaluates correctives, joint transforms, blend shape weights and animated map weights from a few controls. Cost: a runtime rig evaluation per face. Good: Hero quality with solved capture from a phone or a head camera.. Watch out: Heavy; tied to Epic's tools and license..
 
 ## In VR
 

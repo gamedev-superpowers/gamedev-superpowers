@@ -75,6 +75,14 @@ broken[HEADER.size + 136] &= ~FIRE
 print(compare(broken, trace, 60))
 print(compare(broken, trace, 1))
 ```
+```plain
+Records a game as button presses and nothing else, and finds the moment where a replay goes wrong.
+
+1. The recording starts with the version of the game and the state at the start. Then comes one byte per tick for the buttons. 600 ticks take 620 bytes.
+2. To play it back, start from the same state and feed in the same buttons. The same rules lead to the same game.
+3. To check it, compare the state with the recorded one.
+4. The test removes one shot at tick 137. A check every 60 ticks reports it at tick 180, and a check at every tick reports the right one.
+```
 
 The first line prints `(180, 'ammo', 2, 3)`. The second prints `(137, 'ammo', 2, 3)`. Both runs end at x = 640. A perfect position track would have hidden the missing shot.
 

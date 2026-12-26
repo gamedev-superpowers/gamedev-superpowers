@@ -1,0 +1,186 @@
+{
+ "title": "How Factorio hunts the bugs that split a multiplayer game",
+ "searchTitle": "How Factorio hunts desyncs in multiplayer",
+ "steam": 427520,
+ "tldr": {
+  "problem": "Every player runs the whole factory, so ==one tiny difference== between two machines ends the shared game.",
+  "trick": "Compare saves, ==save and load on every tick== to flush out forgotten state, and pin each desync to its exact tick.",
+  "price": "Anything that affects the game must be ==saved and iterated in the same order==, mods included.",
+  "steal": "Test that a freshly loaded game ==behaves exactly like the one that never stopped==."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Wube Software",
+   "The accounts come from the studio's weekly blog, Friday Facts, and its wiki.",
+   "fff340"
+  ],
+  [
+   "Model",
+   "deterministic lockstep",
+   "Machines send only what players do, and each one simulates every tick itself.",
+   "wiki"
+  ],
+  [
+   "Traffic",
+   "a few hundred bytes/s",
+   "That is what a person at a keyboard can produce, however large the map is.",
+   "fff76"
+  ],
+  [
+   "Mods",
+   "written in Lua",
+   "Scripts run inside the same simulation, so a careless mod can desync it too.",
+   "fff340"
+  ],
+  [
+   "Crowds",
+   "over 200 players",
+   "Big community events reached that size.",
+   "fff302"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Send the clicks, not the world",
+   "text": [
+    "A factory has too much in it to send. So each player's machine gets only the ==inputs of the others== and works out the rest. A map with a hundred objects costs the network the same as one with a million. [[fff76]]",
+    "The catch: nobody ever sees anybody else's world, so a small error is never corrected. It grows until the two games disagree. That is a ==desync==, and the player has to reconnect and download the map again. [[fff76]] [[fff188]]"
+   ],
+   "lesson": "deterministic-lockstep"
+  },
+  {
+   "title": "Save and load, every single tick",
+   "text": [
+    "A report holds the client's copy of the game and the server's, to compare. It shows that they differ and does not say why. [[wiki]]",
+    "Most causes turned out to be ==hidden state==: something not set up properly or not saved. A developer built a \"heavy mode\" that saves and loads the game every tick and complains when anything changes. One save file alone turned up four different problems. [[fff63]] [[wiki]]"
+   ],
+   "number": [
+    "4",
+    "bugs found from one save"
+   ]
+  },
+  {
+   "title": "A placeholder that deleted keys",
+   "text": [
+    "A drone remembers its owner and the owner remembers the drones. The library that saves mod data wrote a placeholder for the second visit, then filled it in later. The placeholder was nil. [[fff340]]",
+    "In Lua, setting a key to nil deletes it. So peers saved tables in ==different orders==, and loops ran differently after loading. Writing 0 as the placeholder fixed it. [[fff340]]"
+   ],
+   "number": [
+    "nil to 0",
+    "was the whole fix"
+   ],
+   "lesson": "simulation-determinism"
+  },
+  {
+   "title": "A speed nobody saved",
+   "text": [
+    "A desync with two mods installed looked like their fault: the differences were all unit positions, and one mod is about units. The developers caught the exact tick, with a biter just stepping onto creep, ground that slows it. [[fff340]]",
+    "A group of units ==cached its top speed== from the slowest member and did not save it. A player who had just loaded the game recalculated it on the creep and got a lower number than everyone else. Now a unit tells its group when its speed changes. [[fff340]]"
+   ]
+  },
+  {
+   "title": "A second, throwaway copy of the world",
+   "text": [
+    "Lockstep alone would make every click wait for a round trip. So the client keeps the sacred game state and, on top, a small ==latency state== that guesses at your own actions. [[fff302]]",
+    "Each time news arrives, the guess is thrown away, copied fresh and your unconfirmed actions applied again. Code that decided what to send by reading the guess later produced a giant packet that dropped players. [[fff302]]"
+   ],
+   "lesson": "client-prediction"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Multiplayer was first written as peer to peer. Joining, leaving and lag spikes all had to be agreed between everyone, and Wube ended up moving to a server.",
+   "source": "fff147"
+  },
+  {
+   "text": "Infinite maps desynced all the time in 2014, until a new determinism test found a sort that ordered equal items differently with different compilers.",
+   "source": "fff52"
+  }
+ ],
+ "copy": [
+  "Give the game a mode that saves and loads every tick, and run your worst saves through it.",
+  "Have a desync report pack both states, so a player can attach it to a bug.",
+  "Treat every cached value as part of the save, or recompute it the same way everywhere.",
+  "Keep predicted state apart from real state, and never let game decisions read the prediction."
+ ],
+ "avoid": [
+  "A server can afford to own the world and send what changed. Then a small difference repairs itself.",
+  "Your engine's math differs between machines and you cannot control it. Lockstep will not hold.",
+  "Matches are short and small. Sending state costs little and saves months of hunting."
+ ],
+ "sources": [
+  {
+   "id": "fff340",
+   "kind": "article",
+   "title": "Friday Facts #340 - Deep desyncs",
+   "by": "Klonan",
+   "year": 2020,
+   "url": "https://factorio.com/blog/post/fff-340",
+   "why": "Two real desyncs, from report to one-line cause.",
+   "first": true
+  },
+  {
+   "id": "fff76",
+   "kind": "article",
+   "title": "Friday Facts #76",
+   "by": "Wube Software",
+   "year": 2015,
+   "url": "https://factorio.com/blog/post/fff-76",
+   "why": "Why the game uses lockstep and what that costs, in plain words."
+  },
+  {
+   "id": "fff63",
+   "kind": "article",
+   "title": "Friday Facts #63",
+   "by": "Wube Software",
+   "year": 2014,
+   "url": "https://factorio.com/blog/post/fff-63",
+   "why": "The moment heavy mode appears, and what it was catching."
+  },
+  {
+   "id": "fff52",
+   "kind": "article",
+   "title": "Friday Facts #52",
+   "by": "Wube Software",
+   "year": 2014,
+   "url": "https://factorio.com/blog/post/fff-52",
+   "why": "Early determinism tests and the sort that broke infinite maps."
+  },
+  {
+   "id": "wiki",
+   "kind": "docs",
+   "title": "Desynchronization",
+   "by": "Factorio Wiki",
+   "url": "https://wiki.factorio.com/Desynchronization",
+   "why": "What a desync report holds and how heavy mode is used today."
+  },
+  {
+   "id": "fff188",
+   "kind": "article",
+   "title": "Friday Facts #188 - Bug, Bug, Desync",
+   "by": "Wube Software",
+   "year": 2017,
+   "url": "https://factorio.com/blog/post/fff-188",
+   "why": "What a desync means for a player, and what the studio asks them to send."
+  },
+  {
+   "id": "fff302",
+   "kind": "article",
+   "title": "Friday Facts #302 - The multiplayer megapacket",
+   "by": "Twinsen",
+   "year": 2019,
+   "url": "https://factorio.com/blog/post/fff-302",
+   "why": "The latency state explained through a bug that dropped players."
+  },
+  {
+   "id": "fff147",
+   "kind": "article",
+   "title": "Friday Facts #147 - Multiplayer rewrite",
+   "by": "Wube Software",
+   "year": 2016,
+   "url": "https://factorio.com/blog/post/fff-147",
+   "why": "Why the peer to peer design was given up."
+  }
+ ]
+}

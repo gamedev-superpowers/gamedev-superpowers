@@ -3,7 +3,7 @@
 // sheets in front of it are thrown away and drawn again. The session below is real: two simulations, delayed packets.
 (() => {
   const { U, GL, define } = window.Demo;
-  const { clamp, lerp } = U;
+  const { clamp } = U;
   const { T } = GL;
   const W = U.W, VIEW = 404, H = 660, TAU = Math.PI * 2, FPS = 60;
   const smooth = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };

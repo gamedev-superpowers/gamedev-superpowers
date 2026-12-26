@@ -2,7 +2,7 @@
 
 Also called: denoiser, NRD, NVIDIA Real-Time Denoisers, SVGF, ReBLUR, OptiX denoiser, OIDN, Open Image Denoise, DLSS Ray Reconstruction, ray reconstruction, temporal accumulation, noisy ray tracing.
 
-Reuse last frame's samples without dragging its ghosts. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/denoising/
+Turn one noisy sample per pixel into a calm picture. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/denoising/
 
 ## Symptoms
 
@@ -88,4 +88,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Metro Exodus**: Accumulate over time before filtering, then run two spatial passes whose radius shrinks with distance, low variance and dark corners. The wider first pass ignores normals and the second uses them, and each output is mixed with its noisy input to keep small details. [Exploring Raytraced Future in Metro Exodus](https://developer.download.nvidia.com/video/gputechconf/gtc/2019/presentation/s9985-exploring-ray-traced-future-in-metro-exodus.pdf)
+- **Metro Exodus**: Accumulate over time before filtering, then run two spatial passes whose radius is scaled with distance and shrinks where variance is low and in dark corners. The wider first pass ignores normals and the second uses them, and each output is mixed with its noisy input to keep small details. [Exploring Raytraced Future in Metro Exodus](https://developer.download.nvidia.com/video/gputechconf/gtc/2019/presentation/s9985-exploring-ray-traced-future-in-metro-exodus.pdf)

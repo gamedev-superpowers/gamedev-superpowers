@@ -349,10 +349,6 @@ def p_sword(k, m):
     k.base = Matrix.Identity(4)
 
 
-def disc_points(r, n=28, cz=0.5):
-    return [(r * math.cos(2 * math.pi * i / n), cz + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
-
-
 def p_barrel(k, m):
     """Seen from its end, so that it can roll."""
     k.base = m

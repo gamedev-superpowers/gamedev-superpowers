@@ -2,7 +2,7 @@
 
 Also called: BC1, BC5, BC7, DXT1, ASTC, block compression.
 
-Find the four-by-four squares hiding in a damaged gradient. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/texture-compression/
+Pack a picture into small blocks the graphics card can read. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/texture-compression/
 
 ## Symptoms
 

@@ -14,7 +14,7 @@ Load it before you need it, off the main thread. Background for people (explanat
 
 ## Use it when
 
-Any game larger than a prototype: open worlds, level transitions, character customisation, ability VFX and anything spawned on demand. Small games that fit in memory can load everything up front.
+Any game larger than a prototype: open worlds, level transitions, character customization, ability VFX and anything spawned on demand. Small games that fit in memory can load everything up front.
 
 ## Not when
 

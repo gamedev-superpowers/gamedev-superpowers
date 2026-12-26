@@ -1,57 +1,63 @@
-## The core scaling problem: pixels × lights
+## Pixels times lights
 
-Shade a 1920×1080 screen (~2.07 million pixels) with 200 dynamic point lights.
+Take a screen of `1920 × 1080`, which is about `2.07 million` pixels, and a scene with `200` dynamic point lights.
 
-- **Naive Forward shading** evaluates every light for every pixel of every mesh: `2.07M × 200 ≈ 415 million` light evaluations per frame (even worse with overdraw). Most of those 200 lights are 80 meters away and contribute literally `0.0` to that pixel.
-- You have three ways to break the `O(pixels × lights)` bottleneck: **Deferred**, **Tiled Forward (Forward+)**, and **Clustered**.
+Plain forward shading evaluates every light for every pixel of every mesh. That is `2.07M × 200 ≈ 415 million` light evaluations per frame, and more with overdraw, where a pixel is drawn several times. Most of those 200 lights may be 80 meters away and add exactly `0.0` to the pixel.
+
+Three methods avoid multiplying all pixels by all lights: deferred shading, tiled shading and clustered shading.
 
 ---
 
-## Deferred vs Forward+ vs Clustered: the bandwidth math
+## Three ways to check fewer lights
 
-### 1. Deferred Shading
-Split rendering into two passes:
-1. **Geometry pass:** Rasterize every opaque mesh once and write its surface properties into a fat **G-Buffer** (typically 3–4 render targets: albedo, normal, roughness/metallic, emissive + depth).
-2. **Lighting pass:** Draw each light's bounding sphere/cone as geometry; only pixels inside the light's radius read the G-Buffer and accumulate lighting.
+### Deferred shading
 
-**The trade-off is memory bandwidth and material flexibility:**
-At 1920×1080, a 24-byte-per-pixel G-Buffer is `~50 MB` written in the geometry pass and read back in the lighting pass (at 4K, `~200 MB` per pass). On mobile tile-based GPUs this can be kept in on-chip tile memory, but on desktop GPUs it is real VRAM traffic. Worse:
-- **Transparency cannot use the G-Buffer** (a pixel only holds one surface depth/normal), forcing a separate forward pass anyway.
-- **Hardware MSAA explodes G-Buffer size** (four samples per pixel can quadruple raw sample storage, though compression and caching affect traffic), which is why deferred engines rely on TAA.
+The frame is drawn in two passes:
 
-### 2. Tiled Shading (Forward+ / Tiled Deferred)
-Cut the screen into 2D tiles (typically `16×16` pixels → `120 × 68 = 8,160` tiles at 1080p):
-1. **Depth pre-pass:** Render opaque depth only (fast, no shading).
-2. **Tile culling (compute shader):** One workgroup per tile finds `minDepth` and `maxDepth` of its 256 pixels, builds a tight 3D frustum for that tile, tests all scene lights against it, and writes a short list of light indices into a tile buffer.
-3. **Shading pass:** Each pixel looks up its tile `(floor(gl_FragCoord.xy / 16.0))` and loops **only** over that tile's light list.
+1. The geometry pass draws every opaque mesh once and writes the properties of its surface into a set of images, the ==G-buffer==. There are usually 3 or 4 of them, for the base color (albedo), the normal, roughness and metallic, and emitted light, plus the depth.
+2. The lighting pass draws a sphere or a cone for each light. Only the pixels inside it read the G-buffer and add that light.
 
-**The catch: depth discontinuities.** If a tile contains both a foreground gun barrel (0.5 m) and the distant sky (500 m), `minDepth..maxDepth` spans the entire level—so every light along that 500 m hallway falls into that tile's list.
+The price is memory traffic. At `1920×1080`, a G-buffer with 24 bytes per pixel is about `50 MB`, which is written in the first pass and read in the second. At 4K it is about `200 MB` per pass. A phone can keep one screen tile at a time in fast memory on the chip. On a desktop GPU everything goes through video memory. There are two more limits:
 
-### 3. Clustered Shading (the modern default)
-Extend 2D tiles into 3D **froxels** (frustum-aligned voxels) by slicing depth exponentially (logarithmic Z), so near clusters are thin and far clusters are deep:
+- Transparent surfaces cannot use the G-buffer, because each pixel has room for the depth and the normal of only one surface. They need a separate forward pass.
+- Hardware MSAA smooths edges by storing several samples per pixel, and that makes the G-buffer much larger. Four samples can take four times the raw storage, although compression and caches change the real traffic. That is why deferred engines rely on TAA, which smooths edges with the help of earlier frames.
+
+### Tiled shading
+
+Tiled shading cuts the screen into squares, typically `16×16` pixels. At 1080p that makes `120 × 68 = 8,160` tiles. With forward shading it is called Forward+, and with a G-buffer tiled deferred.
+
+1. A first pass draws only the depth of the opaque surfaces. It is quick, because nothing is shaded.
+2. A compute shader goes through the tiles. For each one it finds the smallest and the largest depth of its 256 pixels (`minDepth` and `maxDepth`) and builds a narrow 3D volume between them. It tests all lights against that volume and writes a short list of lights.
+3. In the shading pass, each pixel looks up its tile (`floor(gl_FragCoord.xy / 16.0)`) and loops over the lights in that list only.
+
+The weak spot is a tile that holds something near and something far. With a gun barrel at 0.5 m and the sky at 500 m, `minDepth..maxDepth` covers the whole level, so every light along those 500 m lands in the list.
+
+### Clustered shading
+
+Clustered shading also cuts the tiles in depth, which gives a 3D grid of cells called ==froxels==, or clusters. The slices follow a logarithm: thin near the camera and deep far away.
 
 ```text
 Logarithmic slices for positive view depth z, with 0 < zNear < zFar:
 slice = clamp(floor(log(max(z, zNear) / zNear) / log(zFar / zNear) * numSlices), 0, numSlices - 1)
 
 Example (DOOM 2016): 16 × 8 × 24 = 3,072 clusters
-  - No depth pre-pass required just to cull lights!
-  - Works identically for opaque AND transparent geometry!
-  - Depth discontinuities no longer poison the whole tile!
+  - No depth pre-pass required just to cull lights
+  - Works identically for opaque and transparent geometry
+  - A jump in depth no longer fills the list of the whole tile
 ```
 
-| Method | Light checks/pixel | G-Buffer RAM | MSAA | Transparents | Main weakness |
+| Method | Light checks per pixel | G-buffer | MSAA | Transparent surfaces | Main weakness |
 | --- | --- | --- | --- | --- | --- |
-| Naive Forward | $N$ (all lights) | None | Native | Native | Work grows with every light |
-| Deferred | Overlapping lights | High (16–32 B/px) | Painful | Needs forward pass | Bandwidth, material count, MSAA |
-| Tiled Forward (Forward+) | Tile list | None (depth pre-pass) | Native | Needs depth-blind fallback | Depth discontinuities inflate tile lists |
-| Clustered | Froxel list | None (optional G-Buf) | Native | **Native** | Froxel list memory + compute pass |
+| Forward | N (all lights) | None | Native | Native | Work grows with every light |
+| Deferred | Overlapping lights | Large (16–32 bytes per pixel) | Costly | Need a forward pass | Memory traffic, number of materials, MSAA |
+| Tiled forward (Forward+) | List of the tile | None (first pass for depth) | Native | Need a list that ignores the depth of the opaque surfaces | Jumps in depth make the lists long |
+| Clustered | List of the froxel | None (optional) | Native | Native | Memory for the lists, and a compute pass |
 
 ---
 
-## Tiled shading functions (GLSL)
+## A tiled shader in GLSL
 
-This fragment shader reads lists built earlier. Store the full hit count but only write indices that fit. The shader uses all lights on overflow.
+This fragment shader reads lists that were built earlier. Each tile stores the full number of lights that touch it, but only as many indices as fit. When there are more lights than that, the shader uses all lights of the scene.
 
 ```glsl
 struct Light {
@@ -98,15 +104,23 @@ vec3 shadeTiled(vec3 P, vec3 N, vec3 albedo) {
     return sum;
 }
 ```
+```plain
+Lights one pixel with only the lamps that can reach this part of the screen.
 
-> [!IMPORTANT] Always force light attenuation to hit exact zero at `radius`
-> Pure inverse-square (`1 / d²`) never reaches zero. If a light's contribution is still 2% at its culling sphere boundary, you will see hard circular pop-in borders along tile edges. Multiply by a smooth window like `saturate(1 - (d/r)^4)^2`.
+1. The screen is cut into tiles of 16 × 16 pixels. An earlier step has made a list of lamps for each tile. Find the tile of this pixel, and its list.
+2. Add up the light of the lamps in the list. It depends on the distance, and on how directly the light falls on the surface.
+3. The light of a lamp ends exactly at its reach, so that you never see an edge.
+4. If a tile has more lamps than its list can hold, go through all lamps instead. This is slow, but correct.
+```
+
+> [!IMPORTANT] Let every light fade to zero at its radius
+> `1 / d²` never reaches zero. If a light still adds 2% at the edge of its culling sphere, you see a hard step along the borders of the tiles. Multiply by a smooth window such as `saturate(1 - (d/r)^4)^2`.
 
 ---
 
-## Common failure modes
+## What goes wrong
 
-- **Fixed per-tile cap too small:** If `uMaxLightsPerTile = 32` and a bright particle explosion spawns 60 lights in one room, extra lights silently vanish and flicker as the camera pans. Use an offset+count indirection list or the fallback above and record overflow.
-- **Scalarization / wave divergence in clustered loops:** Lanes can read different indices at the same iteration. Shorter lists leave lanes idle while longer lists finish. Broadcasting a single index across lanes with different lists would shade some pixels with the wrong light.
-- **Forgetting transparents in Deferred:** Transparent water, glass, and particles cannot write into the G-Buffer; if you only build a deferred light pipeline, every transparent surface ends up unlit or missing dynamic lights.
-- **No heatmap debug view:** Never tune tile size or cluster counts blind. Always build a shader overlay that colors each tile by `count / maxLights` so you spot depth-discontinuity hot spots immediately.
+- A list that is too short. With `uMaxLightsPerTile = 32`, an explosion that adds 60 lights to one room does not fit. The extra lights go missing, and they flicker as the camera turns. Keep one shared list with an offset and a count for each tile, or use the fallback above, and record every overflow.
+- Pixels that wait for each other. A GPU shades a group of pixels in step, and in the same round of the loop they can read different lights. Pixels with a short list then wait for those with a long one. Do not hand one light index to the whole group when the lists differ, or some pixels are shaded with the wrong light.
+- Transparent surfaces in a deferred renderer. Water, glass and particles cannot write into the G-buffer. If the deferred path is the only one, they stay unlit or miss the dynamic lights.
+- Tuning without a debug view. Before you change the size of the tiles or the number of clusters, draw an overlay that colors each tile by `count / maxLights`. It shows where jumps in depth make the lists long.

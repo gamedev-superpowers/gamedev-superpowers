@@ -1,25 +1,25 @@
-## Why CPU draw-call loops starve modern GPUs
+## What draw calls cost the CPU
 
-In a traditional renderer, the CPU loops over every visible object, tests its bounding box against the camera frustum, binds its vertex buffer and material descriptors, and records a draw call (`vkCmdDrawIndexed` / `DrawIndexedInstanced`).
+In a traditional renderer, the CPU goes through the objects of the scene one by one. It tests each bounding box against the camera frustum, binds the vertex buffer and the material, and records a draw call (`vkCmdDrawIndexed` / `DrawIndexedInstanced`).
 
-Look at where the time goes:
+This is where the time goes:
 
-- Every draw call costs CPU time to cull, record and submit. That time grows with the number of objects in the scene, not with what ends up on screen.
+- Every draw call costs CPU time to cull, record and submit. That time grows with the number of objects in the scene, even when few of them end up on screen.
 - At 60 fps a frame lasts 16.7 ms. Say culling and recording take 1 µs per object (an example; measure your own): 10,000 objects cost 10 ms, and 50,000 cost 50 ms, before the GPU has drawn anything.
 - Meanwhile the GPU can sit idle, waiting for commands it could easily handle.
-- Hardware occlusion queries (`BeginQuery` / `GetQueryObject`) don't save the CPU. Their answer has to travel back from the GPU, so it stalls the pipeline or arrives a few frames late, and props pop in when the camera turns fast.
+- Hardware occlusion queries (`BeginQuery` / `GetQueryObject`) do not save the CPU. Their answer has to travel back from the GPU, so it stalls the pipeline or arrives a few frames late, and props pop in when the camera turns fast.
 
-**GPU-driven rendering** flips the architecture: the CPU uploads scene data once and issues **one** indirect draw command. Compute shaders on the GPU perform frustum culling, occlusion culling, LOD selection, and command generation at full memory bandwidth.
+In ==GPU-driven rendering==, the CPU uploads the scene data once and issues a single indirect draw command. Compute shaders on the GPU test which objects are visible, choose their level of detail and write the draw commands.
 
 ---
 
-## The hardware mental model: megabuffers + two-phase Hi-Z culling
+## Shared buffers and two-phase culling
 
-To draw thousands of different meshes from a single `vkCmdDrawIndexedIndirectCount` (or DX12 `ExecuteIndirect`), three pieces must line up:
+One `vkCmdDrawIndexedIndirectCount` (or `ExecuteIndirect` in DirectX 12) can draw thousands of different meshes. Three things have to be in place for that:
 
-1. **Unified geometry megabuffers.** Concatenate all static mesh vertices into one giant vertex SSBO and all indices into one giant index buffer. Each mesh is just a 16-byte record: `{indexCount, firstIndex, vertexOffset}`.
-2. **Bindless / indexed materials.** Pass `gl_DrawID` (or `firstInstance` / `gl_BaseInstance`) into the vertex and fragment shaders so each draw looks up its own transform matrix and material/texture indices from global descriptor arrays — zero descriptor rebinds between meshes.
-3. **Two-phase Hierarchical Z-Buffer (Hi-Z) occlusion.** To avoid 1-frame pop-in without ever reading back to the CPU, render in two passes:
+1. Shared geometry buffers. The vertices of all static meshes go into one large storage buffer, and their indices into one large index buffer. Each mesh is then three numbers, 12 bytes: `{indexCount, firstIndex, vertexOffset}`.
+2. Materials that are looked up by number. `gl_DrawID` (or `firstInstance` / `gl_BaseInstance`) tells the vertex and fragment shaders which draw they belong to. With it, they find the transform matrix, the material and the textures of the object in global arrays. This is called bindless, because nothing has to be bound between two meshes.
+3. Occlusion culling in two phases. It uses a ==depth pyramid== (hierarchical Z-buffer, or Hi-Z), which is the depth buffer plus a chain of smaller and smaller copies, so that a few reads can test a whole object. The only pyramid that exists when a frame starts is the one of the last frame, and it is out of date wherever something has moved. So the renderer draws, builds a new pyramid and tests the rejected objects again. No object appears a frame late, and the CPU never has to read anything back:
 
 ```text
   All N Instances (SSBO)
@@ -44,14 +44,14 @@ To draw thousands of different meshes from a single `vkCmdDrawIndexedIndirectCou
   [Rebuild Final Hi-Z]    ──► Saved as next frame's Prev-Frame Hi-Z
 ```
 
-> [!NOTE] Reverse-Z makes Hi-Z math exact and conservative
-> With **Reverse-Z** (near plane = `1.0`, far plane = `0.0`, `GL_GREATER` depth test), every Hi-Z mip takes the **`min()`** of its 2×2 child texels (the *farthest* depth in that screen tile). Use a power-of-two pyramid, because a mip of odd size leaves a row out. An object whose *closest* projected bounding-box depth `maxZ` is strictly less than the Hi-Z texel `hizMinZ` is **100% mathematically guaranteed** to be hidden behind nearer geometry.
+> [!NOTE] The depth pyramid with reverse-Z
+> With reverse-Z, the near plane is `1.0`, the far plane is `0.0` and the depth test is `GL_GREATER`. Each texel of a smaller copy then takes the `min()` of the 2×2 texels it replaces, which is the farthest depth in that tile of the screen. Use a power-of-two pyramid, because a copy with an odd size leaves a row out. When the closest depth of an object's projected bounding box (`maxZ`) is less than the texel (`hizMinZ`), nearer geometry is certain to hide the object.
 
 ---
 
-## Complete GLSL compute culling shader (Frustum + Reverse-Z Hi-Z + Indirect Draw)
+## A culling shader in GLSL
 
-This Vulkan GLSL 4.60 compute shader culls instances in parallel, projects bounding spheres to screen space, picks the exact Hi-Z mip level covering the sphere's 2×2 footprint, and atomically appends surviving `VkDrawIndexedIndirectCommand` structs.
+This Vulkan GLSL 4.60 compute shader culls instances in parallel. It projects each bounding sphere onto the screen, picks the level of the pyramid where the sphere covers at most 2×2 texels, and appends one `VkDrawIndexedIndirectCommand` for every instance that survives.
 
 ```glsl
 #version 460
@@ -80,7 +80,7 @@ layout(std430, binding = 1) writeonly buffer OutDraws  { DrawIndexedIndirectComm
 layout(std430, binding = 2) writeonly buffer OutIds    { uint visibleInstanceIds[]; };
 layout(std430, binding = 3) buffer DrawCounter         { uint drawCount; };
 
-layout(binding = 4) uniform sampler2D hizPyramid; // Reverse-Z min-depth mip chain. Point sampling, clamp to edge!
+layout(binding = 4) uniform sampler2D hizPyramid; // Reverse-Z min-depth mip chain. Point sampling, clamp to edge.
 
 layout(push_constant) uniform CullParams {
     mat4 view;
@@ -157,7 +157,7 @@ void main() {
         }
     }
 
-    // 3. Subgroup ballot compaction: 1 global atomic per 32/64 threads instead of 64!
+    // 3. Subgroup ballot compaction: 1 global atomic per wave of 32 or 64 threads.
     uvec4 ballot = subgroupBallot(visible);
     uint localCount = subgroupBallotBitCount(ballot);
     uint baseSlot = 0;
@@ -179,10 +179,18 @@ void main() {
     }
 }
 ```
+```plain
+Lets the graphics card decide what it has to draw. It runs once for every object in the scene.
+
+1. Put a ball around the object. If the ball lies outside the view, drop the object.
+2. Find the rectangle that the ball covers on the screen.
+3. Look up the farthest thing that is already drawn in this rectangle. A set of ever smaller copies of the depth picture answers that with four samples. If the whole ball lies behind it, the object is hidden, so drop it.
+4. Write a draw command for each object that is left. A group of 32 or 64 reserves its places in the list with one request. Single requests would have to queue.
+```
 
 ---
 
-## Measured numbers: where the speedup comes from
+## Measured timings
 
 Ubisoft published timings for a stress scene (SIGGRAPH 2015): 250,000 separate moving objects and 1 GB of mesh data on an Xbox One at 1080p.
 
@@ -192,23 +200,23 @@ Ubisoft published timings for a stress scene (SIGGRAPH 2015): 250,000 separate m
 | Cluster culling | 0.09 ms | 0.04 ms |
 | Draw (G-buffer) | 1.60 ms | under 0.01 ms |
 | Depth pyramid | 0.06 ms | |
-| **GPU in total** | **2.3 ms** | |
-| **CPU in total** | **0.2 ms** on one core | |
+| GPU in total | 2.3 ms | |
+| CPU in total | 0.2 ms on one core | |
 
-The CPU row is the point: a quarter of a million objects for 0.2 ms. In Assassin's Creed Unity itself, the same talk reports 1 to 2 orders of magnitude fewer draw calls, but less than 10% off the GPU's geometry work.
+The last row shows the gain: a quarter of a million objects for 0.2 ms of CPU time. In Assassin's Creed Unity itself, the same talk reports 1 to 2 orders of magnitude fewer draw calls, but less than 10% off the GPU's geometry work.
 
-Culling itself is mostly reading memory. At **32 bytes** per instance, 100,000 instances are 3.2 MB per pass, so keep `InstanceData` small.
+Culling itself is mostly reading memory. At 32 bytes per instance, 100,000 instances are 3.2 MB per pass, so keep `InstanceData` small.
 
-The **subgroup compaction** at the bottom of the shader matters too. Without `subgroupBallot`, every surviving thread does its own `atomicAdd` on the same counter, and they queue up. With it, each wave of 32 or 64 threads does one.
+The last part of the shader saves time as well. Without `subgroupBallot`, every surviving thread does its own `atomicAdd` on the same counter, and they queue up. With it, each wave of 32 or 64 threads does one.
 
-To go further, split large meshes into **meshlets** (typically 64 vertices and up to 126 triangles each) and run the same frustum and Hi-Z tests per meshlet, plus a cone test for backfaces. A detailed statue half behind a pillar then loses most of its hidden triangles before a vertex shader runs. Unreal's Nanite works on clusters of 128 triangles in the same spirit.
+To go further, split large meshes into ==meshlets==, small pieces with typically 64 vertices and up to 126 triangles each. Run the same frustum and Hi-Z tests for every meshlet, plus a cone test that rejects those facing away from the camera. A detailed statue half behind a pillar then loses most of its hidden triangles before a vertex shader runs. Unreal's Nanite works on clusters of 128 triangles in the same spirit.
 
 ---
 
-## Common failure modes and when NOT to use GPU-driven rendering
+## Common failure modes, and when to leave it out
 
-- **Single-phase Hi-Z without re-testing false negatives:** Using only the previous frame's depth buffer causes obvious 1-frame black holes whenever the camera strafes past a wall corner or cuts to a new shot. Always either implement two-phase culling or force-skip Hi-Z on camera cuts (`dot(prevForward, curForward) < 0.9` or teleport).
-- **Testing the sphere center depth instead of the nearest point (`-centerV.z - radius`):** Large objects behind a thin pillar appear farther than the pillar at their center while sticking out in front of it, causing premature culling.
-- **Material/PSO fragmentation:** `DrawIndexedIndirectCount` executes **one** Pipeline State Object per indirect call. If `10,000` objects use `400` distinct shaders/blend states, you are right back to `400` buckets unless you unify opaque geometry behind an uber-material or a **Visibility Buffer** (write `triangleID + instanceID` in one PSO, then shade materials in fullscreen compute).
-- **Forgetting memory barriers between compute and indirect draw:** Reading `OutDraws` and `DrawCounter` in the graphics queue without a `COMPUTE_SHADER → DRAW_INDIRECT` pipeline barrier produces corrupted geometry, zero draws, or random GPU hangs.
-- **When NOT to use GPU-driven rendering:** If your game has up to a few thousand objects (most 2D games, stylized indie games, small indoor arenas), a simple CPU frustum cull + instancing is simpler, easier to debug in RenderDoc, and avoids Hi-Z synchronization bubbles. Likewise, skip it on legacy targets (WebGL2 / OpenGL ES 3.0) that lack compute shaders and `DrawIndirectCount`.
+- Only one phase. The depth of the last frame is out of date when the camera moves past the corner of a wall or cuts to a new shot. Objects are then missing for a frame. Add the second phase, or skip the Hi-Z test after a teleport or a camera cut (`dot(prevForward, curForward) < 0.9`).
+- Testing the center of the sphere instead of its nearest point (`-centerV.z - radius`). The center of a large object can lie behind a thin pillar while the front of the object sticks out before it. The object is then culled although you can see it.
+- Too many kinds of material. One `DrawIndexedIndirectCount` runs with one pipeline state object. If 10,000 objects use 400 different shaders and blend states, you still need 400 calls. Draw all opaque geometry with one large shader, or use a visibility buffer: write `triangleID + instanceID` with a single pipeline, then shade the materials in a full-screen compute pass.
+- A missing barrier between the compute pass and the draw. The graphics queue reads `OutDraws` and `DrawCounter`. Without a `COMPUTE_SHADER → DRAW_INDIRECT` pipeline barrier, it may read them too early, and you get broken geometry, no geometry or a GPU that hangs.
+- Using it for a small game. Up to a few thousand objects (most 2D games, stylized indie games, small indoor arenas), frustum culling on the CPU plus instancing is simpler. It is easier to debug in RenderDoc and never waits for a depth pyramid. On older targets such as WebGL2 and OpenGL ES 3.0 you have no choice, because they lack compute shaders and `DrawIndirectCount`.

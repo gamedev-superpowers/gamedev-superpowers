@@ -1,0 +1,197 @@
+{
+ "title": "How Alan Wake 2 draws a forest with no walls to hide behind",
+ "searchTitle": "Alan Wake 2: culling a forest with mesh shaders",
+ "tldr": {
+  "problem": "A forest scene held about ==200 million triangles==, much of it photo-scanned and cut out with alpha testing, and hardly any large wall.",
+  "trick": "Cut every mesh into ==small clusters of triangles== and let the GPU throw away each one that cannot be seen.",
+  "price": "Remedy ==rewrote the whole geometry pipeline==, from how materials are defined to how triangles are culled and drawn.",
+  "steal": "When nothing large blocks the view, use ==what was visible last frame== as the blocker for this one."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Northlight, Remedy's own",
+   "About 60 engineers and testers worked on it at the time of the talk.",
+   "talk"
+  ],
+  [
+   "Before",
+   "Control, culled on the CPU",
+   "An indoor game with flat walls that made hidden things easy to find.",
+   "talk"
+  ],
+  [
+   "Frame rates",
+   "30 and 60 fps modes",
+   "Remedy's slides set these against 30 fps for Control.",
+   "reac"
+  ],
+  [
+   "Machine measured",
+   "Xbox Series X",
+   "Times and triangle counts here come from that console, except where the last step names other hardware.",
+   "talk"
+  ],
+  [
+   "Detail",
+   "Remedy's densest yet",
+   "The studio says the world has more geometric detail than any it shipped before.",
+   "blog"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "No wall anywhere",
+   "text": [
+    "Control was full of walls, so it was easy to tell what hid what. In the woods of Alan Wake 2 any tree might block the view and none blocks much. ==Alpha testing==, which punches holes in a triangle to shape leaves, is everywhere. [[talk]]",
+    "One ordinary view holds about 200 million triangles before culling. The team's answer was to move nearly all of that decision from the processor to the graphics chip. [[talk]]"
+   ],
+   "number": [
+    "200 million",
+    "triangles before culling"
+   ],
+   "watch": [
+    "talk",
+    "6:29"
+   ]
+  },
+  {
+   "title": "Meshlets of 64 triangles",
+   "text": [
+    "Each mesh is cut into ==meshlets== of up to 64 triangles and 64 vertices, with an open source library. A mesh shader can draw or skip each one by itself. [[talk]]",
+    "Tatu Aalto, the lead graphics programmer, says the team rewrote the whole geometry pipeline for this. [[aalto]]",
+    "Plants are all skinned, so their clusters move. A compute pass recomputes the bounding spheres for a bit under 0.2 ms, and another 0.1 ms covers the direction each cluster faces. [[talk]]"
+   ],
+   "number": [
+    "64",
+    "triangles and vertices per meshlet, at most"
+   ],
+   "lesson": "mesh-shaders"
+  },
+  {
+   "title": "The cheap test does the most",
+   "text": [
+    "Meshes are tested first and their meshlets after. Skipping what falls outside the camera's view comes first. In the talk's forest scene that cut the geometry passes from ==42.4 to 10.6 ms== and left 25 million triangles. [[talk]]",
+    "Objects too small to matter on screen are dropped from shadow maps only, because the levels of detail already suit the main camera. [[talk]]"
+   ],
+   "number": [
+    "25 million",
+    "triangles left after the view test"
+   ],
+   "lesson": "frustum-culling"
+  },
+  {
+   "title": "Last frame's survivors hide this one",
+   "text": [
+    "To skip hidden things you need a depth picture, and to get one you must draw something. Remedy first redraws ==what was visible last frame==, from the new camera and with the new animation. [[talk]]",
+    "The rest is tested against that depth, and whatever turns out to be visible is drawn to fill the holes. One bit per meshlet remembers the result, about 56 MB for a complicated scene. [[talk]]"
+   ],
+   "number": [
+    "56 MB",
+    "of visibility bits in a complicated scene"
+   ],
+   "lesson": "gpu-driven-rendering"
+  },
+  {
+   "title": "A small copy of the depth",
+   "text": [
+    "The depth picture is shrunk again and again, keeping the ==farthest value==, so one object needs only four reads at the right size. Building it takes 50 microseconds. [[talk]]",
+    "This test took off 2.2 ms and brought the count to 12.3 million triangles. It has to stay careful: the team fought flickering for quite a while. [[talk]]"
+   ],
+   "number": [
+    "2.2 ms",
+    "less rendering time"
+   ],
+   "lesson": "hi-z-occlusion-culling"
+  },
+  {
+   "title": "Then single triangles",
+   "text": [
+    "A mesh shader can also reject triangles one at a time, such as those that fall between pixel sample points. That gave the final ==10.6 million==. [[talk]]",
+    "The gain depends on the chip. It saved 0.8 ms on Series X and 1.67 ms on Series S. On PC it lost time on NVIDIA cards, broke even on AMD RDNA 3 and won 1.8 ms on RDNA 2. [[talk]]"
+   ],
+   "number": [
+    "10.6 million",
+    "triangles drawn in the end"
+   ],
+   "watch": [
+    "talk",
+    "30:47"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Meshlets can be skipped by which way they face. In the talk's scene it saved 0.5 ms. Alan Wake 2 still did not use it, mainly because the hidden-object test already removed most back sides.",
+   "source": "talk"
+  },
+  {
+   "text": "The team's own code for squeezing out rejected triangles inside the mesh shader did not perform well on PC or Xbox.",
+   "source": "talk"
+  },
+  {
+   "text": "Remedy shipped with meshlets also tested inside the mesh shader, for convenience. Jansson says not to, and to compact the list in a compute pass first.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Test against the view first, then size, then what is in front.",
+  "Redraw last frame's visible set before testing, so that animation and camera are current.",
+  "Keep the farthest depth when you shrink the depth picture, never the average.",
+  "Choose your meshlet size by measuring your own scenes, not a synthetic test."
+ ],
+ "avoid": [
+  "Your levels are rooms with big flat walls. Simple occluders already find most of what is hidden.",
+  "You must support hardware without mesh shaders as a first-class target, because you then keep two geometry paths fast.",
+  "Your scenes hold a few thousand objects and the CPU is not struggling. The new pipeline costs more than it returns."
+ ],
+ "quotes": [
+  {
+   "text": "meshlets are a surprisingly powerful new primitive to do culling on",
+   "by": "Erik Jansson",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "GPU driven Rendering with Mesh Shaders in Alan Wake 2",
+   "by": "Erik Jansson",
+   "year": 2024,
+   "venue": "Digital Dragons",
+   "url": "https://www.youtube.com/watch?v=EtX7WnFhxtQ",
+   "why": "Every culling stage with its time and triangle count on Xbox Series X.",
+   "first": true
+  },
+  {
+   "id": "reac",
+   "kind": "slides",
+   "title": "Modernizing geometry drawing in Alan Wake II",
+   "by": "Tatu Aalto",
+   "year": 2024,
+   "venue": "Rendering Engine Architecture Conference",
+   "url": "https://enginearchitecture.org/downloads/REAC_2024_Remedy.pdf",
+   "why": "Where Control hit its limits and how the draw data is organized."
+  },
+  {
+   "id": "blog",
+   "kind": "article",
+   "title": "How Northlight makes Alan Wake 2 shine",
+   "by": "Remedy Entertainment",
+   "year": 2023,
+   "venue": "Remedy",
+   "url": "https://www.remedygames.com/article/how-northlight-makes-alan-wake-2-shine",
+   "why": "The studio's short overview, with pictures of the meshlets."
+  },
+  {
+   "id": "aalto",
+   "kind": "interview",
+   "title": "Alan Wake 2 Dev Talks Integration of Mesh Shaders & DLSS 3.5",
+   "by": "Wccftech, with Tatu Aalto",
+   "year": 2023,
+   "url": "https://wccftech.com/alan-wake-2-dev-talks-integration-of-mesh-shaders-dlss-3-5-explains-work-graphs-importance-in-future-games/",
+   "why": "The lead graphics programmer on why the pipeline had to be rewritten."
+  }
+ ]
+}

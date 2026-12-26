@@ -66,10 +66,10 @@ Baked geometry holds up in stereo where flat cards do not, so it suits close deb
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Animated Crowd Rendering](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-2-animated-crowd-rendering) (Bryan Dudash, 2007). The alternative for big crowds with many clips: put bone matrices in the texture and add levels of detail.
 - [Labs Vertex Animation Textures 3.0](https://www.sidefx.com/docs/houdini/nodes/out/labs--vertex_animation_textures-3.0.html) (SideFX, docs). The four kinds of bake and every choice about precision, normals, rotation and level of detail, with what each one costs.
 - [Vertex Animation Texture (VAT)](https://stoyan3d.wordpress.com/2021/07/23/vertex-animation-texture-vat/) (Stoyan Dimitrov (Space Ape Games), 2021). A mobile crowd from bake to shader, with the measured limit before and after and the bugs met on the way.
 - [Technical Artist Bootcamp: Introduction to Proceduralism](https://www.youtube.com/watch?v=-LHj7-kROoo) (Luiz Kruel (SideFX), 2017, Minutes 38 to 44). Cloth, debris, fluid and sprites explained one after another, with what each stores.
 - [Using Vertex Animation Texture for Complex Visual Effects](https://www.gamedeveloper.com/art/using-vertex-animation-texture-for-complex-visual-effects) (Game Developer, article). Which combat effects in the game Gord needed baked geometry, and why a skeleton could not do them.
+- [Animated Crowd Rendering](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-2-animated-crowd-rendering) (Bryan Dudash, 2007). The alternative for big crowds with many clips: put bone matrices in the texture and add levels of detail.
 - [Vertex Animation Tool in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/vertex-animation-tool-in-unreal-engine) (Epic Games, docs). The vertex limit that comes from the largest texture size, and what the built-in script cannot bake.
 - [Spatial shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/spatial_shader.html) (Godot Engine contributors, Vertex built-ins). The vertex index and the other inputs a Godot version needs.

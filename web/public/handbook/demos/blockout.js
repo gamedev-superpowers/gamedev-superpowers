@@ -6,7 +6,7 @@
   const { U, GL, Levels, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { NOISE, VERTEX, BUMP, SHADOW, FULL, OVER, soft, near, pill } = Levels;
+  const { NOISE, VERTEX, BUMP, SHADOW, FULL, OVER, soft, pill } = Levels;
   const W = U.W, H = 400, TAU = Math.PI * 2;
 
   // ---------------------------------------------------------------- the rules: one runner, boxes and a roof, in metres

@@ -63,7 +63,3 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Linear or gamma workflow](https://docs.unity3d.com/Manual/LinearLighting.html) (Unity, 2024). Color space setting, sRGB texture flags and what changes when switching.
 - [HDR in Valve's Source Engine (slides)](https://cdn.fastly.steamstatic.com/apps/valve/2006/SIGGRAPH06_Course_HDRInValvesSourceEngine_Slides.pdf) (Gary McTaggart, 2006). How HDR shipped in Lost Coast on 2004-era GPUs: tone mapping, auto-exposure from a luminance histogram, and the compromises taken.
 - [Foundations of Game Engine Development, Volume 2: Rendering](https://foundationsofgameenginedev.com/) (Eric Lengyel, 2019, §5.2 Color Science; §5.3 Gamma Correction). What sRGB encoding is and where to convert so lighting math stays linear.
-
-Shipped games:
-
-- **INSIDE**: A small team got a filmic look in Unity with temporal AA, dithering against banding, and careful fog and lighting tricks. [Low Complexity, High Fidelity - INSIDE Rendering](https://www.gdcvault.com/play/1023002/Low-Complexity-High-Fidelity-INSIDE)

@@ -43,7 +43,7 @@ Make a chunk a pure function of the seed and its coordinates. Load a radius of c
 
 ## 4. Mesh the chunks cheaply
 
-Turn each chunk into a mesh and merge neighbouring faces or add distance rings of lower detail. Cull chunks outside the camera view.
+Turn each chunk into a mesh and merge neighboring faces or add distance rings of lower detail. Cull chunks outside the camera view.
 
 **Check:** On a flat test chunk the merged mesh has at least 5 times fewer triangles than one cube per voxel and the rendered image is identical. Chunk edges show no cracks between detail levels.
 
@@ -63,7 +63,7 @@ Place random non-overlapping rooms, fill the space between them with maze corrid
 
 ## 6. Generate tiles with wave function collapse
 
-Define tiles and their allowed neighbours by edge labels. Collapse the cell with the lowest entropy, propagate the constraints and restart on contradiction.
+Define tiles and their allowed neighbors by edge labels. Collapse the cell with the lowest entropy, propagate the constraints and restart on contradiction.
 
 **Check:** A validator checks all four sides of every cell: 0 mismatching edges in 1,000 generated 32x32 maps. Report the contradiction rate; it is below 20% for your tile set, or you change the tile set.
 

@@ -9,53 +9,53 @@
   "why": "A lighting sample can belong to the next room even if its position is close. Inspect probe contributions with direct lighting disabled.",
   "practice": [
    {
-    "question": "A dark windowless bunker sits next to a bright sunlit courtyard separated by a thin 20 cm wall, and bright blue sky light leaks across the interior bunker floor. Why do coarse 2 m light-probe grids cause this?",
+    "question": "A bunker without windows stands beside a sunny courtyard. The wall between them is 20 cm thick, and light probes sit on a grid with 2 m between them. Why does blue light from the sky show up on the bunker floor?",
     "answers": [
-     "Trilinear sampling blends indoor and outdoor probes across the wall without visibility checks",
-     "Second-order spherical harmonics ring negatively next to dark surfaces, adding bright lobes",
-     "Thin 20 cm walls are skipped by coarse probe-bake ray marches unless marked double-sided"
+     "The floor blends the nearest probes, and some of those stand outside",
+     "The shadow map is too coarse, so sunlight slips past the thin wall",
+     "The camera brightens dark rooms, and that turns the floor blue"
     ],
-    "why": "When a probe grid cell spans a wall, interpolating all 8 corners pulls bright exterior probe energy inside. Tighter probe placement, probe offsets, or visibility/Chebyshev weights stop light leaks."
+    "why": "Each spot on the floor blends the 8 probes around it. With 2 m between them, some stand in the bright courtyard behind the wall. Sunlight through a gap would be a sharp bright patch, and exposure adds no color. Place the probes closer together, or ignore those that the wall hides."
    }
   ]
  },
  "area-lights": {
-  "question": "A strip light makes a long reflection but the shadow stays razor sharp as the strip widens. What should you inspect?",
+  "question": "A neon tube leaves a long reflection on the floor, as it should. You make the tube larger, and its shadows still end in a hard line. What should you check?",
   "answers": [
-   "Whether visibility still tests only the light center",
-   "Whether the floor samples enough reflection mip levels",
-   "Whether the camera compensates for the larger emitter"
+   "Whether the shadow test looks only at the center of the lamp",
+   "Whether the floor is polished enough to show a soft shadow",
+   "Whether the camera's exposure was changed for the larger lamp"
   ],
-  "why": "The reflection can integrate an entire shape while a single shadow ray still returns only blocked or visible.",
+  "why": "A shadow gets a soft edge where part of the lamp is hidden. A test of one point can only answer hidden or visible, however large the lamp is. Polish and exposure do not change the edge of a shadow.",
   "practice": [
    {
-    "question": "When approximating a sphere area light of radius r at distance d with the representative point method, you evaluate GGX at the original width a. Why scale the result by (a / a')^2, where a' = saturate(a + r / (2 * d))?",
+    "question": "A shader fakes a ball-shaped lamp: it moves the light to the point of the ball nearest to the reflection. Then it multiplies the highlight by (a / a')^2. Here a is the width of the highlight for a point light, and a' its larger width for the ball. What is this factor for?",
     "answers": [
-     "Widening the specular lobe without normalizing energy makes highlights look unnaturally bright and glowing",
-     "Dividing by a'^2 cancels out inverse-square distance attenuation so the highlight stays constant size",
-     "Raising the ratio to the second power converts perceptual roughness back into sRGB gamma space"
+     "It dims the highlight, so a larger lamp does not add extra light",
+     "It shrinks the highlight as the lamp moves farther away",
+     "It turns the roughness from the texture into linear values"
     ],
-    "why": "Moving the sample toward the reflection ray puts more pixels near the peak. The ratio estimates how much to lower that peak. The wider value a' is used only for this correction."
+    "why": "Moving the light toward the reflection makes more pixels bright. The same light now covers a wider highlight, so its peak has to drop. The factor changes how bright the highlight is and leaves its size alone. It has nothing to do with how the texture stores roughness."
    }
   ]
  },
  "light-units": {
-  "question": "Two artists compare an identical gray card under different lamps. Both screenshots show the same gray. What makes this a useful brightness test?",
+  "question": "Two artists photograph the same gray card, each under a different lamp. Both screenshots show the same gray, although one lamp is much stronger. How do you make the comparison fair?",
   "answers": [
-   "Lock exposure and compare linear values before display mapping",
-   "Speed up auto-exposure adaptation before capturing each card",
-   "Compare the brightest clipped highlights after tone mapping"
+   "Lock the exposure and compare the values before tone mapping",
+   "Let the automatic exposure settle before each screenshot",
+   "Compare the brightest spots of both pictures after tone mapping"
   ],
-  "why": "Automatic exposure can cancel the difference you want to measure. A fixed camera and unsaturated linear values preserve ratios.",
+  "why": "Automatic exposure brightens the darker picture until both look alike, so it hides the difference you want to measure. With a fixed exposure the values keep the ratio between the lamps. The brightest spots may be cut off at white and look equal again.",
   "practice": [
    {
-    "question": "A player walks from a 100,000-lux noon courtyard into a 100-lux indoor hallway using physical light units and a fixed outdoor camera exposure (EV100 ~14.6). What happens to the indoor view?",
+    "question": "At noon a courtyard gets 100,000 lux and the hallway next to it gets 100 lux. The exposure value (EV100) stays at about 14.6, which suits the courtyard. What does the player see in the hallway?",
     "answers": [
-     "The hallway stays nearly black, about ten stops below the courtyard",
-     "The hallway renders at normal brightness because tone mapping stretches 100 lux to middle gray",
-     "The indoor lamps overflow 16-bit half-float buffers because 100 lux exceeds 65,504"
+     "Almost black, about ten stops darker than the courtyard",
+     "A normal picture, because tone mapping lifts it to middle gray",
+     "A normal picture, because every lamp uses real units"
     ],
-    "why": "The courtyard gets a thousand times as much light. A fixed exposure keeps that difference. To recover detail in the hallway you can lower EV100 manually or enable adaptation."
+    "why": "The courtyard gets a thousand times as much light, and ten doublings make about a thousand. A fixed exposure keeps that difference, and real units do not hide it. Tone mapping handles very bright values and does not adapt to a room. Lower the EV100 for the hallway, or let the exposure adapt."
    }
   ]
  },
@@ -69,33 +69,33 @@
   "why": "A coarse filter footprint can cross a chart boundary. More samples in the bake cannot undo that later mix.",
   "practice": [
    {
-    "question": "A brick wall baked with a single scalar RGB lightmap looks completely flat in shadowed areas even though it has a detailed normal map. What lightmap upgrade restores normal-mapped shading in bounce light?",
+    "question": "A brick wall has a detailed normal map, but it looks flat in the shade. Its lightmap stores one color for each spot. What has to change so that the bricks show up in bounced light?",
     "answers": [
-     "Store directional or SH lightmaps so bounce light reacts to the surface normal map",
-     "Double the scalar lightmap texel density from 10 to 20 texels per meter on brick walls",
-     "Bake ambient micro-occlusion from the normal map directly into the diffuse albedo texture"
+     "Store the direction the light comes from as well",
+     "Raise the lightmap from 10 to 20 texels per meter",
+     "Paint the dark cracks into the color of the wall"
     ],
-    "why": "A flat RGB irradiance value assumes all incoming indirect light hits the flat geometric normal uniformly. Directional or SH lightmaps preserve incoming light direction so per-pixel normals catch subtle gradients."
+    "why": "A normal map works by tilting the surface toward or away from the light. One color per spot forgets where the light came from, so a tilt changes nothing. A directional lightmap remembers it. More texels only sharpen the shadows, and painted cracks stay dark in direct light too."
    }
   ]
  },
  "ambient-occlusion": {
-  "question": "A dark halo follows a foreground railing across a distant bright wall. Disabling screen-space AO removes it. What should you test?",
+  "question": "A railing near the camera has a dark outline on the bright wall far behind it. The outline goes away when you switch off screen-space ambient occlusion. What should you fix?",
   "answers": [
-   "Reject samples beyond the intended view-space radius",
-   "Increase the tap radius in pixels across all depths",
-   "Multiply the direct sun by the same occlusion term"
+   "Skip neighbors whose depth lies outside the radius of the effect",
+   "Use a larger radius in pixels, the same at every distance",
+   "Darken the direct sunlight by the same amount as the rest"
   ],
-  "why": "Close neighbors on screen can be meters apart in the scene. Check reconstructed separation and depth-aware filtering.",
+  "why": "The railing and the wall are neighbors on the screen and meters apart in the scene, so the railing cannot darken the wall. Compare depths before a neighbor counts. A larger radius in pixels makes the outline wider, and direct sunlight already has its own shadows.",
   "practice": [
    {
-    "question": "Why should ambient occlusion attenuate indirect and ambient lighting only, rather than multiplying the final lit pixel including direct sunlight?",
+    "question": "Ambient occlusion darkens corners. Why should it darken only the ambient and bounced light there, and leave direct sunlight alone?",
     "answers": [
-     "Direct sunlight visibility comes from shadows; multiplying it by AO muddies sunlit crevices",
-     "Applying AO to direct light clips bright specular lobes in half-float HDR buffers",
-     "Direct shadow-map PCF passes already include contact AO, so multiplying again double-darkens"
+     "The shadow map already decides where the sun reaches",
+     "Sunlight is so bright that nobody would see the darkening",
+     "The shadow map already contains the ambient occlusion"
     ],
-    "why": "AO approximates how much omnidirectional sky/bounce light nearby geometry blocks. A beam of direct sunlight shining straight into a corner is not blocked by surrounding walls, so applying AO to it looks unnaturally dark."
+    "why": "Ambient occlusion estimates how much light from all around is blocked by nearby surfaces. Sunlight comes from one direction and may shine straight into the corner, where the darkening shows as a gray patch. A shadow map knows only what blocks the sun, so it does not contain the occlusion."
    }
   ]
  },
@@ -109,33 +109,33 @@
   "why": "A longer search cannot recover off-screen color. Use another source and fade near the screen edge.",
   "practice": [
    {
-    "question": "Walking across an indoor tiled lobby using a standard infinite-distance cubemap reflection probe makes the reflected walls slide at the wrong perspective. What fixes indoor reflection parallax?",
+    "question": "A hotel lobby has a shiny floor and one reflection probe. As you walk, the reflected walls slide across the floor instead of staying under the real ones. What fixes it?",
     "answers": [
-     "Box-project the reflection ray against the room's local bounding box before sampling the cubemap",
-     "Increase the cubemap resolution from 256 to 1024 per face so walls align with floor tiles",
-     "Switch the lobby floor from roughness 0.1 to 0.5 so parallax errors blur out completely"
+     "Let each reflection end at a box as large as the room",
+     "Raise the probe's picture from 256 to 1024 pixels per side",
+     "Make the floor rougher, from 0.1 to 0.5, to blur the walls"
     ],
-    "why": "An infinite cubemap assumes reflected scenery is infinitely far away. Intersecting the reflection ray with the room's AABB gives a corrected lookup direction from the probe center, locking reflections to walls."
+    "why": "A plain probe treats its picture as infinitely far away, so the reflection ignores where you stand. Box projection finds the spot where the reflected ray meets a box around the room and looks up that direction. More pixels sharpen the wrong picture, and a rough floor only hides it."
    }
   ]
  },
  "image-based-lighting": {
-  "question": "A rough sphere reflects a sharp skyline even though direct highlights broaden correctly. Which path needs inspection?",
+  "question": "You make a metal ball rougher. The highlight of the lamp spreads out as it should, but the skyline reflected in the ball stays sharp. What is missing?",
   "answers": [
-   "Select the prefiltered environment level from material roughness",
-   "Increase the sun radius in the direct-light shading loop",
-   "Select environment detail from camera distance alone"
+   "The roughness has to choose a blurrier copy of the sky",
+   "The sun needs a larger radius in the lighting code",
+   "The distance to the camera has to choose the copy of the sky"
   ],
-  "why": "A rough lobe gathers many incoming directions. A sharp lookup ignores that spread even when the material fills the screen.",
+  "why": "A rough surface gathers light from many directions, so it needs a version of the sky that was blurred for its roughness. The lamp is calculated separately and already works. A ball close to the camera is just as rough as one far away.",
   "practice": [
    {
-    "question": "In the Split-Sum Approximation for real-time specular IBL, what two precomputed lookup assets let a PBR shader evaluate rough reflections in two texture fetches?",
+    "question": "Adding up the light of a whole sky for every pixel is too slow. The split-sum approximation computes two textures in advance, so that a reflection takes two texture reads. What do they hold?",
     "answers": [
-     "A roughness-prefiltered cubemap mip chain and a 2D BRDF LUT indexed by (NdotV, roughness)",
-     "A 9-coefficient spherical harmonic irradiance map and a 3D voxel specular reflection grid",
-     "A hierarchical screen-space depth pyramid and a 1D Fresnel LUT indexed by metallic value"
+     "The sky, blurred for each roughness, and a table of how much the surface reflects",
+     "Nine numbers for the light from all sides, and a 3D grid of reflections",
+     "A depth image of the screen, and a list of reflection strengths for metals"
     ],
-    "why": "Karis's split-sum factors the specular integral into environment radiance (stored per roughness in cubemap mips) and a material-independent 2D BRDF scale/bias LUT, giving fast, accurate PBR reflections."
+    "why": "The first texture says what a surface of that roughness sees. The table says how strongly it reflects, for each roughness and viewing angle. Nine numbers are enough only for matte surfaces, and the depth image belongs to screen-space reflections."
    }
   ]
  },
@@ -160,13 +160,13 @@
   ]
  },
  "shadow-resolution": {
-  "question": "An outdoor view has crisp shadows while still, but edges swim during tiny camera translations. The cascade extent is fixed. What next?",
+  "question": "Outdoors, the edges of shadows look fine while the camera stands still. When it moves a little, they crawl. Each shadow map always covers the same size of ground. What should you do?",
   "answers": [
-   "Snap the light-space origin to the cascade texel pitch",
-   "Increase the constant receiver bias at every split",
-   "Reduce the distance between near and far camera planes"
+   "Move each shadow map only in steps of whole texels",
+   "Increase the shadow bias in every slice of the view",
+   "Bring the far plane closer to the near plane"
   ],
-  "why": "A continuously moving sampling grid changes which points represent a stationary edge. Quantized translation keeps the grid stable."
+  "why": "When the map slides by a fraction of a texel, the same edge falls on different texels in each frame. Whole steps keep it on the same ones. Bias cures stripes on lit surfaces, and a closer far plane makes the texels smaller without keeping them in place."
  },
  "ray-tracing": {
   "question": "A mirror shows yesterday’s pose on a waving arm. Static objects and the character root move correctly. Which update is missing?",
@@ -178,33 +178,33 @@
   "why": "A rigid transform moves the entire mesh. Its internal triangles and bounds must follow the deformed vertices as well.",
   "practice": [
    {
-    "question": "Why can a Surface Area Heuristic (SAH) BVH builder outperform an equal-count split on scenes with huge floors and tiny dense props?",
+    "question": "A scene has one huge floor and thousands of tiny props. You can split the triangles into two boxes with equal counts, or use the surface area heuristic (SAH). Why do rays run faster with SAH?",
     "answers": [
-     "Ray hit probability scales with box surface area, so SAH avoids giant overlapping bounds",
-     "SAH guarantees balanced leaf sizes so every GPU warp traverses the same triangle count",
-     "Midpoint splitting fails to separate coplanar floor triangles that straddle the origin"
+     "Rays hit large boxes more often, so SAH avoids large boxes full of triangles",
+     "SAH puts equally many triangles in each box, so all rays take equally long",
+     "Equal counts cannot separate triangles that lie in the same plane"
     ],
-    "why": "Minimizing expected traversal cost weights triangle counts by child surface area relative to the parent box, keeping tiny dense clusters tight instead of stretching bounds across the room."
+    "why": "A ray that enters a box has to test what is inside. SAH estimates the cost of a box as its surface area times its number of triangles, and picks the cheapest split. With equal counts, half of the props can share a box with the floor, and almost every ray enters that box. Both methods can split a flat floor."
    }
   ]
  },
  "soft-shadows": {
-  "question": "A seat shadow softens properly but the touching legs remain equally blurry. Which measurement should drive the filter?",
+  "question": "A chair has a soft shadow under its seat, which is right. The shadow at its feet is just as blurry, although they touch the floor. What should decide the width of the blur?",
   "answers": [
-   "Local receiver-to-blocker separation in linear light distance",
-   "Camera-to-receiver distance at the center of the chair",
-   "Average raw shadow depth including unblocked samples"
+   "The gap between the floor and what blocks the light there",
+   "The distance from the camera to the middle of the chair",
+   "The average of all shadow depths nearby, lit ones included"
   ],
-  "why": "Different chair parts sit at different heights above the same floor. A local blocker search lets the penumbra collapse at contact."
+  "why": "The seat is high above the floor and the feet touch it, so the gap differs from place to place. With no gap, the edge should be sharp. The camera plays no part in this. Counting the lit samples puts the blocker at a depth where nothing stands."
  },
  "light-probes": {
-  "question": "A diffuse probe looks correct outdoors but the lighting rotates when only the camera turns. Where is the mismatch?",
+  "question": "A statue is lit by a light probe. When only the camera turns, the blue of the sky wanders over the statue, as if the sky were turning too. What is the mistake?",
   "answers": [
-   "View-space normals evaluated against world-space coefficients",
-   "Too few directional bands to reproduce a mirror image",
-   "Too few spatial probes along an otherwise empty road"
+   "The normals are in camera space and the probe is in world space",
+   "The probe stores too few bands to show a mirror image of the sky",
+   "There are too few probes in the area around the statue"
   ],
-  "why": "A diffuse world-space response should not move with the camera. Transform the normal or rotate the coefficient basis consistently."
+  "why": "The light on a matte surface depends on where it faces in the world. If the shader reads world data with directions measured from the camera, the light turns with the view. More bands or more probes add detail and keep that mistake."
  },
  "dynamic-gi": {
   "question": "An opaque partition leaks light even after thousands of stationary frames. Neighbor probes on opposite sides have equal blend weights. What helps?",
@@ -225,33 +225,33 @@
   "why": "A centroid routes the whole primitive to one child. A ray can hit its tip well outside the centroid range."
  },
  "path-tracing": {
-  "question": "A small ceiling panel is twice as bright after you add explicit light sampling. Rays that randomly hit it still add full emission. What fixes the bias?",
+  "question": "You add a ray aimed at the ceiling lamp at every bounce, and the room gets twice as bright. Rays that hit the lamp by chance still add its full light. How do you fix it?",
   "answers": [
-   "Weight the overlapping strategies by their sampling densities",
-   "Average twice as many frames with the same contribution rules",
-   "Clamp all bright paths to the mean wall brightness"
+   "Weight both kinds of hit by how likely each was to find the lamp",
+   "Average twice as many frames with the same two kinds of hit",
+   "Limit every bright path to the average brightness of the wall"
   ],
-  "why": "Both estimators count the same direct path. Multiple importance sampling divides that contribution between strategies.",
+  "why": "Both methods find the same light, so it is counted twice. Multiple importance sampling gives each a share, and the shares add up to one. More frames only settle on the same wrong value, and a limit cuts off light that should be there.",
   "practice": [
    {
-    "question": "Monte Carlo path-tracing standard error falls as 1 / sqrt(N). If a render at 16 samples per pixel is still twice as noisy as you want, how many samples per pixel are required to halve the noise?",
+    "question": "A path-traced picture with 16 samples per pixel is twice as noisy as you want. The noise falls with the square root of the number of samples. How many samples per pixel do you need?",
     "answers": [
-     "64 samples per pixel, because halving 1 / sqrt(N) requires 4x as many samples",
-     "32 samples per pixel, because doubling the sample count cuts random noise in half",
-     "256 samples per pixel, because variance grows quadratically with ray bounce count"
+     "64, because half the noise takes 4 times the samples",
+     "32, because twice the samples give half the noise",
+     "256, because the number of samples has to be squared"
     ],
-    "why": "Because Monte Carlo error shrinks with the square root of sample count, cutting noise by 2x costs 2^2 = 4x the samples (16 * 4 = 64 spp)—which is why real-time path tracers rely heavily on importance sampling and denoisers."
+    "why": "The square root of 4 is 2, so 16 × 4 = 64 samples halve the noise. Going to 32 removes only about 30% of it, and 256 would cut it to a quarter. This is why real-time path tracers depend on better sampling and a denoiser."
    }
   ]
  },
  "restir": {
-  "question": "A stationary scene brightens when candidate count doubles. The final shadow ray is unchanged. Which normalization should you inspect?",
+  "question": "Nothing moves in the scene, yet the picture gets brighter when you draw twice as many candidate lamps per pixel. How should the final weight of the winner be calculated?",
   "answers": [
-   "Divide the weight sum by represented count and selected target",
-   "Divide the winner’s contribution by the number of visible lamps",
-   "Divide the accumulated weight only by the selected target"
+   "Sum of all weights / (number of candidates × brightness of the winner)",
+   "Sum of all weights / brightness of the winner, for any number of draws",
+   "Brightness of the winner / number of lamps that can be seen from there"
   ],
-  "why": "The reservoir summarizes a sample average. Without the represented count, expected weight grows along with the stream."
+  "why": "Every candidate adds to the sum, so twice as many make it about twice as large. Dividing by their number turns it back into an average. Without that, the picture brightens with each extra candidate. How many lamps are visible is unknown, because only one shadow ray is sent."
  },
  "denoising": {
   "question": "A wall becomes visible behind a moving character. Motion vectors on the wall are correct but a silhouette lingers. What should change?",
@@ -263,44 +263,44 @@
   "why": "A stationary wall can have valid motion and no visible history. Compare against the expected previous depth before trusting the sample.",
   "practice": [
    {
-    "question": "You flip a room's light switch off, yet with your temporal GI denoiser active the walls take over a full second to slowly fade to dark. What causes this lighting lag?",
+    "question": "You switch off the light in a room, and the walls take about a second to go dark. The denoiser gives each new frame a weight of 5% (alpha = 0.05). What causes the delay?",
     "answers": [
-     "Retaining 95% history (alpha = 0.05) without clamping or resetting slows luminance response",
-     "The a-trous spatial kernel is too narrow to propagate sudden dark samples across walls",
-     "Zero motion vectors on static walls tell the denoiser to pause tracing new bounce rays"
+     "Each frame is 95% old light, and nothing throws the old light away",
+     "The blur between neighboring pixels is too narrow to spread the dark",
+     "The walls do not move, so the denoiser traces no new rays for them"
     ],
-    "why": "With alpha = 0.05, history decays exponentially and takes dozens of frames to flush out sudden lighting changes. Variance-guided neighborhood clamping or reactive history reset lets lighting respond briskly."
+    "why": "With 5% of new light per frame, it takes about 58 frames until only 5% of the old brightness is left. That is one second at 60 fps. Limit the old value or reset it when the light changes. The width of the blur and the motion of the walls do not matter here."
    }
   ]
  },
  "clustered-shading": {
-  "question": "After switching a clustered shader to a right-handed camera (near = 0.1, far = 1000, 24 slices), every fragment collapses into slice 0. Which bug caused it?",
+  "question": "You switch a clustered shader to a camera that looks down negative Z. Its 24 slices run from 0.1 to 1,000 m. Now every pixel lands in slice 0. What went wrong?",
   "answers": [
-   "Passing negative view Z to max(viewZ, near) before taking the logarithm",
-   "Using logarithmic slices instead of linear slices on a wide FOV projection",
-   "Forgetting to rebuild cluster AABBs when local lights move each frame"
+   "The depth is negative, so max(viewZ, near) always returns near",
+   "Logarithmic slices do not work with a wide field of view",
+   "The cluster boxes were not rebuilt when the lights moved"
   ],
-  "why": "This camera looks down negative Z. Negate view-space Z to get positive depth. Otherwise the clamp replaces every visible depth with the near distance and the logarithmic index becomes zero.",
+  "why": "Points in front of this camera have a negative Z. The max replaces each of them with the near distance, and its logarithm gives slice 0. Use -viewZ as the depth. The boxes depend on the projection and not on the lights, and logarithmic slices fit any field of view.",
   "practice": [
    {
-    "question": "With near = 0.1 m, far = 1000 m, and 24 linear depth slices, why does a foreground hallway (1 m to 30 m) lose depth culling?",
+    "question": "A camera sees from 0.1 m to 1,000 m, cut into 24 slices of equal depth. Why do the slices not help in a hallway that runs from 1 m to 30 m?",
     "answers": [
-     "Slice 0 spans 0.1 m to 41.7 m, so the entire hallway sits in one slice",
-     "Linear slices overflow uint32 global index offsets beyond 16 meters",
-     "Axis-aligned bounding boxes shrink below zero depth past slice 8"
+     "The first slice is 41.7 m deep, so the whole hallway is in it",
+     "The slices near the camera are too thin, so each lamp is in many",
+     "The lists of 24 slices are too long, so lamps have to be dropped"
     ],
-    "why": "Linear spacing divides 999.9 m evenly into 41.66 m slices, lumping the foreground into slice 0 while distant empty space eats most slices. Exponential slicing keeps the depth ratio constant."
+    "why": "999.9 m divided by 24 is about 41.7 m per slice. Everything in the hallway shares one list, and most slices cover empty distance. Logarithmic slices are thin near the camera, so the hallway gets about nine of them."
    }
   ]
  },
  "radiance-cascades": {
-  "question": "A small lamp far across the scene casts a sharp shadow edge. Which probes resolve that edge with the fewest rays?",
+  "question": "Light reaches a room from a small lamp far away. Which probes catch that light with the fewest rays?",
   "answers": [
-   "Probes spread far apart, each looking in many directions",
-   "Probes packed close together, each looking in many directions",
-   "Probes spread far apart, each looking in only a few directions"
+   "Probes far apart, each looking in many directions",
+   "Probes close together, each looking in many directions",
+   "Probes far apart, each looking in only a few directions"
   ],
-  "why": "The penumbra condition ties probe spacing to the distance and the angular step to its inverse. Far light needs fine angles but only coarse spacing, so packing probes close spends rays on detail nobody can see, and a few directions blur the edge.",
+  "why": "A small lamp far away covers a narrow angle, so a few directions can miss it. Its light changes little from one spot to the next, so the probes can stand far apart. Packing them close together only adds rays. For light from nearby it is the other way round.",
   "practice": [
    {
     "question": "Cascade 0 casts 4 rays from each of 3,584 probes. Cascade 2 has probes 4 pixels apart and 64 directions each. How many rays does cascade 2 cast?",
@@ -316,7 +316,7 @@
     "answers": [
      "Whatever cascade 2 sees in that direction, read from nearby probes",
      "Zero, because nothing was hit in its band",
-     "The colour of the nearest lamp, since it must see something"
+     "The color of the nearest lamp, since it must see something"
     ],
     "why": "A miss means the band lets everything through, so the light over the longer stretch is the rest of the stretch, which the next cascade stores. Zero would drop everything beyond the band."
    }

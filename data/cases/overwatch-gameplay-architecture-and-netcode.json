@@ -1,0 +1,173 @@
+{
+ "title": "How Overwatch predicts every ability without the netcode taking over",
+ "searchTitle": "How Overwatch netcode predicts abilities and hits",
+ "tldr": {
+  "problem": "Waiting for the server feels dead, so Overwatch ==predicts movement, abilities and weapons==, and every guess has to be replayable.",
+  "trick": "==Components hold state, systems hold behavior==, time runs in fixed steps, and big side effects happen in one place.",
+  "price": "The rules force ==one way of solving problems==, and the team spent about a year and a half settling them.",
+  "steal": "When code wants a big side effect, ==write a record== and let one system carry it out later."
+ },
+ "facts": [
+  [
+   "Game",
+   "online team hero shooter",
+   "Each hero has abilities of their own, which is what makes prediction hard.",
+   "talk"
+  ],
+  [
+   "Team",
+   "started summer 2013",
+   "Tim Ford was lead gameplay programmer from the start of the project.",
+   "talk"
+  ],
+  [
+   "Step",
+   "16 ms, fixed",
+   "Simulation runs in command frames, shortened to 7 ms in the tournament setup.",
+   "talk"
+  ],
+  [
+   "Scale",
+   "46 systems, 103 components",
+   "That is the client as Ford showed it in 2017.",
+   "talk"
+  ],
+  [
+   "Referee",
+   "the server",
+   "It trusts clients with their inputs and nothing else.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Press, and it happens",
+   "text": [
+    "Jump, fire or turn into a wraith, and your screen does it at once. The server still decides. Your machine keeps a ring of its inputs and movement states, and when the server disagrees it ==rewinds and replays== them up to now. [[talk]]",
+    "Abilities are written in a scripting language that can scrub back and forth through time, so they roll back the same way movement does. [[talk]]"
+   ],
+   "lesson": "client-prediction"
+  },
+  {
+   "title": "The killcam finds the hidden state",
+   "text": [
+    "The team's rule was that systems keep no state, but a few old ones did, and others reached for them through global accessors. Then came the ==killcam==, which runs a second world next to the live one. [[talk]]",
+    "Every global lookup was suddenly wrong: which world did it mean? The fix was the singleton component, one shared record per world, for things such as the buttons held this frame. About 40% of component types ended up that way. [[talk]]"
+   ],
+   "number": [
+    "40%",
+    "of components are singletons"
+   ],
+   "watch": [
+    "talk",
+    "11:00"
+   ]
+  },
+  {
+   "title": "One place makes the mess",
+   "text": [
+    "A bullet, a beam and a spray can all scar a wall. A dozen places in the code wanted to create that mark, each dragging in loading, detail levels and cleanup of older marks. [[talk]]",
+    "Now they only ==add a record to a list==. One system later in the frame creates every effect. That also lets the game spread a wall's worth of hits from twelve heroes over several frames. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "20:34"
+   ],
+   "read": "ecs-netcode"
+  },
+  {
+   "title": "When packets drop, run fast",
+   "text": [
+    "The client runs ahead of the server by half the round trip plus one buffered frame, so inputs arrive just in time. If the server runs out of yours, it repeats the last one and tells you. [[talk]]",
+    "Your client then ==simulates a bit faster==, with steps of 15.2 ms where 16 is normal, until the server has a bigger cushion. Each packet also repeats every input the server has not confirmed, so one loss leaves no hole. [[talk]]"
+   ],
+   "number": [
+    "15.2 ms",
+    "a step, while recovering"
+   ],
+   "watch": [
+    "talk",
+    "29:48"
+   ]
+  },
+  {
+   "title": "How far back a shot may reach",
+   "text": [
+    "The server rewinds targets, doors and platforms to what the shooter saw, and checks only those the bullet path comes near. Above about 220 ms of round trip, the client stops predicting the hit and waits for the server. [[talk]]",
+    "A ==cap on the rewind== keeps a victim from being dragged back far behind the wall they reached. A Reaper who turns invulnerable in time also survives, whatever the shooter saw. [[talk]]"
+   ],
+   "number": [
+    "220 ms",
+    "of ping, where hit guesses stop"
+   ],
+   "lesson": "lag-compensation"
+  },
+  {
+   "title": "Three times the updates",
+   "text": [
+    "The 16 ms step is how often the game simulates. How often the server and the players exchange news is a separate number. PC Gamer reported that Overwatch launched with a ==tick rate of 21== a second, in that second sense. [[pcgamer]]",
+    "It also reported that Blizzard was rolling out 63 from mid-August, with poorer connections accommodated. Its verdict was that most players would not notice. These figures come from the magazine. Ford's talk does not give them. [[pcgamer]]"
+   ],
+   "number": [
+    "21 to 63",
+    "updates a second, as PC Gamer reported"
+   ],
+   "lesson": "tick-rate-bandwidth"
+  }
+ ],
+ "tried": [
+  {
+   "text": "New entities were first created at the end of the frame, which left systems a frame behind. The team made creation immediate in a patch after release, and Ford did not sleep that night.",
+   "source": "talk"
+  },
+  {
+   "text": "Old systems that did not fit were parked behind a compile switch to be revisited, and then simply deleted.",
+   "source": "talk"
+  },
+  {
+   "text": "Other studios had advised against predicting rockets. Blizzard did it anyway, and accepts that a mispredicted rocket can vanish.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Put anything a replay needs in components, including the things there is only one of.",
+  "Call each large side effect from one place, late in the frame.",
+  "Simulate at a fixed step and quantize positions, so client and server rarely disagree.",
+  "Leave code that does not fit your architecture behind a thin component that wraps it."
+ ],
+ "avoid": [
+  "Only one character needs prediction. The engine's own character movement is far less work than a new architecture.",
+  "You would have to convert a working game just to get netcode. Ford advises against forcing old code into the pattern.",
+  "Your game needs exact agreement, as lockstep strategy games do. Ford says Overwatch is only deterministic enough."
+ ],
+ "quotes": [
+  {
+   "text": "behaviors are much less complex if they are expressed in a single call site",
+   "by": "Tim Ford",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Overwatch Gameplay Architecture and Netcode",
+   "by": "Timothy Ford",
+   "year": 2017,
+   "venue": "GDC",
+   "url": "https://www.youtube.com/watch?v=W3aieHjyNvw",
+   "why": "Blizzard's lead gameplay programmer on the architecture, then prediction and hit registration, with slowed-down video.",
+   "first": true
+  },
+  {
+   "id": "pcgamer",
+   "kind": "article",
+   "title": "Overwatch's high bandwidth update is live, here's a rundown of what it means",
+   "by": "Shaun Prescott",
+   "year": 2016,
+   "venue": "PC Gamer",
+   "url": "https://pcgamer.com/overwatchs-high-bandwidth-update-is-live-heres-a-rundown-of-what-it-means",
+   "why": "The tick rate at launch and after, from the time of the change."
+  }
+ ]
+}

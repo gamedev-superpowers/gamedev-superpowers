@@ -4,7 +4,7 @@ Make a square from four 20 cm sticks with loose joints. Push the top edge sidewa
 
 A diagonal crosses the square in about 28.3 cm. With the corner closed to 30 degrees, the long diagonal measures about 38.6 cm. Now the solver has something to correct.
 
-Turn off **Diagonal threads** in the demo. Watch the gold diamond under the same wind. The readout keeps measuring the diagonals even when the solver stops correcting them. Turn them back on and compare the two errors.
+Turn off **Diagonal threads** in the demo. Watch the yellow diamond under the same wind. The readout keeps measuring the diagonals even when the solver stops correcting them. Turn them back on and compare the two errors.
 
 ## A fold can keep every triangle intact
 
@@ -45,6 +45,13 @@ def fold(bend):
 
 print(fold(False))
 print(fold(True))
+```
+```plain
+Three points joined by two links, like a piece of cloth that is folded at a right angle. It shows that links between neighbors do not stop cloth from folding.
+
+1. If a link is too long or too short, move its two ends until the length is right. A pinned point does not move, so the other end moves the whole way.
+2. The first run has only the two links. Their length is right already, so nothing happens and the fold stays. The outer points are 28 apart.
+3. The second run adds a weak third link between the outer points, which wants them 40 apart, and that means flat. It pushes the fold open, to 39.
 ```
 
 With two links the span stays at 28.28 cm. With three it grows to 38.64 cm. Look at what happened to the first strip. It grew to 20.2 cm. Correcting the second strip moves the shared point and can undo some of the first correction. This is why the solver revisits the same links. A collapsed pair needs special handling in a game, since a zero-length vector has no direction. This experiment skips that pair.

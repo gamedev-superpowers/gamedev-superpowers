@@ -78,4 +78,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Far Cry 5**: Find the cause instead of darkening the sun. Real values show it: a full moon is barely brighter than a 500-lumen bulb 100 m away. Ubisoft made the moon brighter, and used local tone mapping driven by average indirect light to tame the gap between interiors and outdoors. [The Challenges of Rendering an Open World in Far Cry 5](https://advances.realtimerendering.com/s2018/The%20Challenges%20of%20Rendering%20an%20Open%20World%20in%20Far%20Cry%205%20(With%20Notes).pdf)
+- **Far Cry 5**: Find the cause instead of darkening the sun. Real values show it: a full moon is barely brighter than a 500-lumen bulb 100 m away. Ubisoft made the moon brighter, and used local tone mapping driven by average sky and bounced light to tame the gap between interiors and outdoors. [The Challenges of Rendering an Open World in Far Cry 5](https://advances.realtimerendering.com/s2018/The%20Challenges%20of%20Rendering%20an%20Open%20World%20in%20Far%20Cry%205%20(With%20Notes).pdf)

@@ -26,6 +26,8 @@ export interface Build {
   time: string;
   why: string;
   result: string;
+  /** A file in data/starters to begin with. `plain` says in Markdown what it does. */
+  starter?: { file: string; note: string; plain: string };
   prereqs?: string[];
   steps: BuildStep[];
   stretch?: string[];
@@ -45,6 +47,7 @@ const data: { builds: Build[]; teachers: Teacher[] } = existsSync(path)
 
 export const builds = data.builds;
 export const teachers = data.teachers;
+export const readStarter = (file: string) => readFileSync(resolve('../data/starters', file), 'utf8');
 export const getBuild = (slug: string) => builds.find((build) => build.slug === slug);
 
 export type BuildLevelTone = 'intro' | 'core' | 'deep';

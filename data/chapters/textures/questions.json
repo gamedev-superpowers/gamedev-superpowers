@@ -29,13 +29,13 @@
   "why": "Downsampling mixes neighboring texels before the draw even starts. Build gutters wide enough for the smallest level you sample.",
   "practice": [
    {
-    "question": "Why should atlas gutters repeat each sprite's edge pixels (extrusion) instead of leaving transparent black (0, 0, 0, 0) padding between sprites?",
+    "question": "The gaps between the icons in an atlas are transparent black, (0, 0, 0, 0). On screen the icons get a thin dark rim. Why does it help to fill the gaps with each icon's edge color?",
     "answers": [
-     "Bilinear taps blend border texels with transparent black, creating dark edge halos",
-     "Transparent padding doubles atlas VRAM because the GPU allocates a separate alpha plane",
-     "Block texture compression drops transparent gutter blocks and shifts adjacent sprite UVs"
+     "The border then blends with the icon's own color",
+     "Transparent gaps take up twice the memory",
+     "Compression drops transparent gaps and moves the icons"
     ],
-    "why": "When a bilinear tap straddles a sprite edge into (0, 0, 0, 0) padding, RGB interpolates toward black even where alpha is non-zero, creating ugly dark seams. Extruding edge colors keeps borders clean."
+    "why": "At its border, an icon is blended with the pixel next to it on the sheet. If that one is black, the edge turns dark, even where it should only fade out. A gap takes the same memory whatever color it has, and compression never moves an icon."
    }
   ]
  },
@@ -58,13 +58,13 @@
     "why": "Widths 256, 128, 64, 32, 16, 8, 4, 2, 1 make 9 levels. Each level has 1/4 the texels of the previous one, and the geometric series 1/4 + 1/16 + 1/64 + ... converges to 1/3 (~33%)."
    },
    {
-    "question": "A paved road stops shimmering in the distance once mipmaps are enabled, yet looks smeared and blurry at shallow grazing angles. What should you enable first?",
+    "question": "With mipmaps on, a road no longer flickers in the distance. Seen at a low angle, it now looks smeared. What do you turn on first?",
     "answers": [
-     "Anisotropic filtering (4x or 8x) to sample along the stretched oblique footprint",
-     "Disable mipmaps on roads and rely on 4x MSAA to hide distant shimmering",
-     "Apply a -2.0 global mip bias so the road always pulls sharper base texels"
+     "Anisotropic filtering, at 4x or 8x",
+     "4x MSAA, with the road's mipmaps off",
+     "A mip bias of -2.0 for the whole game"
     ],
-    "why": "Square mipmaps pick the mip level from the longest screen-space derivative, over-blurring the narrow axis at grazing angles. Anisotropic filtering takes multiple taps along the elongated footprint."
+    "why": "At a low angle a pixel covers a long, narrow strip of road, and anisotropic filtering takes several samples along it. MSAA smooths only the edges of triangles, so without mipmaps the flicker comes back. A negative bias picks levels that are too sharp, which brings it back as well."
    }
   ]
  },
@@ -78,13 +78,13 @@
   "why": "The color transfer curve maps 0.5 to roughly 0.214. A material control needs the stored numeric value.",
   "practice": [
    {
-    "question": "Two lights each contributing 0.5 intensity overlap on a wall in a legacy sRGB-lit pipeline. Why does the overlap look overly harsh with dark midtones compared to linear lighting?",
+    "question": "An old renderer adds up light with the numbers stored in sRGB. Where two lamps of 0.5 overlap on a wall, the spot is glaring white and the light around it looks too dark. Why?",
     "answers": [
-     "Adding gamma-encoded values breaks energy linearity and exaggerates midtone contrast",
-     "sRGB render targets clamp sums above 0.5 toward white before tone mapping compresses highlights",
-     "Display gamma boosts dim values faster than bright values whenever multiple lights overlap"
+     "The stored numbers are not light, so you cannot just add them",
+     "Every sum above 0.5 is cut off and turned into white",
+     "A display brightens dark values more than bright ones"
     ],
-    "why": "Physical light adds linearly. Computing lighting math in gamma-encoded space distorts falloffs, midtone gradients, and color blending; always shade in linear and encode to sRGB once at output."
+    "why": "A stored 0.5 is only about 21% of white's light. Two of them should give 43%, but the stored numbers add up to 1, which is full white. Decode to linear light, add, and encode once at the end. Nothing is cut off at 0.5, and a display treats the overlap like any other spot."
    }
   ]
  },
@@ -118,24 +118,24 @@
   "why": "Mirroring changes the orientation of the local basis. A global channel flip would break the half that already matches the bake.",
   "practice": [
    {
-    "question": "A normal-mapped cobblestone wall looks deeply sculpted head-on, yet its outer edge against the sky is a razor-straight line. What can give the silhouette real bumps?",
+    "question": "A cobblestone wall with a normal map looks deeply carved from the front. Against the sky, its edge is a perfectly straight line. What gives that edge real bumps?",
     "answers": [
-     "Displace vertices or model real geometry, since normal maps only perturb shading normals",
-     "Raise normal-map strength above 2.0 so grazing pixels bend light past the flat silhouette",
-     "Switch the normal map from tangent space to object space to push outward-facing edge normals"
+     "Real geometry, modeled or moved by a height map",
+     "A normal map with a strength above 2.0",
+     "A normal map in object space, not tangent space"
     ],
-    "why": "Normal maps alter how light reflects across flat triangles without moving vertex positions. Changing the physical outline requires geometry, tessellation displacement, or silhouette-clipping parallax."
+    "why": "A normal map only changes the direction the light uses. The outline stays as flat as the triangles are. More strength or another space changes the light again, and still no triangle moves."
    }
   ]
  },
  "height-maps": {
-  "question": "Doubling terrain subdivisions leaves the same three-meter ledges across an 800 m range. Which test distinguishes a height precision problem?",
+  "question": "Your terrain is 800 m high and has ledges of about 3 m. You double the number of triangles and the ledges stay. How do you check whether the height map is to blame?",
   "answers": [
-   "Count distinct source elevations before tessellation",
-   "Count visible triangles after distance culling",
-   "Compare the color texture at two mip levels"
+   "Count the different heights in the source file",
+   "Count the triangles that are visible on screen",
+   "Compare the ground texture at two mip levels"
   ],
-  "why": "An 8-bit source has only 255 intervals. More vertices interpolate the same quantized input.",
+  "why": "With 8 bits there are 256 heights and 255 steps between them, and 800 m / 255 is about 3 m. More triangles only follow the same steps. The visible triangles and the color of the ground say nothing about the heights in the file.",
   "practice": [
    {
     "question": "Flying over a chunked LOD terrain reveals thin bright slivers of sky along borders where a high-detail tile meets a lower-detail tile. What prevents these T-junction cracks?",
@@ -155,7 +155,36 @@
    "Increase anisotropy without rebuilding the texture blocks",
    "Change the sprite draw order and keep the same encoded bytes"
   ],
-  "why": "A one-texel shift changes which colors compete for endpoints. A block-aligned error moves with that grouping."
+  "why": "A one-texel shift changes which colors compete for endpoints. A block-aligned error moves with that grouping.",
+  "practice": [
+   {
+    "question": "Your pixel art hero gets muddy colors along the outline after the build turns on BC7 and BC1 for every texture. The sprite sheet is small. What do you change?",
+    "answers": [
+     "Leave the sprite sheet without compression",
+     "Move the sprite sheet from BC1 to BC7",
+     "Draw the sprite sheet at double size first"
+    ],
+    "why": "In pixel art a small color error breaks an edge, and a small sheet costs little memory as it is. BC7 still approximates each block, and a doubled sheet takes more memory only to be approximated too."
+   },
+   {
+    "question": "Your phone game uses ASTC 8x8 for everything and has little memory to spare. Testers say the small text on signs is hard to read. What do you change?",
+    "answers": [
+     "Switch only the text textures to 4x4 blocks",
+     "Switch every texture in the game to 4x4 blocks",
+     "Save the text textures as full quality PNG"
+    ],
+    "why": "A 4x4 block spends the same 16 bytes on a quarter of the texels, and only the text needs that. Doing it everywhere costs about four times the memory, and PNG quality affects the download, not what the GPU holds."
+   },
+   {
+    "question": "A normal map packed as BC1 shows square steps across a smooth car door. You target desktop. Which format do you use?",
+    "answers": [
+     "BC5, which stores two separate channels",
+     "BC4, which stores a single channel",
+     "BC6H, which stores high range color"
+    ],
+    "why": "A normal map needs two well-kept channels, from which the shader rebuilds the third. One channel cannot hold a direction, and BC6H is for HDR images such as a bright sky."
+   }
+  ]
  },
  "texture-streaming": {
   "question": "A cut always reveals blurry signs for six frames. The pool has ample space and the upload queue starts only after the cut. What helps?",
@@ -164,7 +193,36 @@
    "Increase the pool again and preserve demand-only requests",
    "Lower the eviction threshold for textures behind the camera"
   ],
-  "why": "Spare capacity cannot make a late request arrive early. Preloading overlaps the transfer with the old shot."
+  "why": "Spare capacity cannot make a late request arrive early. Preloading overlaps the transfer with the old shot.",
+  "practice": [
+   {
+    "question": "Your profiler shows the same wall textures loading, leaving and loading again while the player stands in a doorway turning left and right. The pool has room for both views, but a level is evicted as soon as it is out of sight. What do you change?",
+    "answers": [
+     "Hold a level for a while after it leaves view",
+     "Raise the number of uploads allowed per frame",
+     "Enlarge the pool so that more levels will fit"
+    ],
+    "why": "Each turn throws out what the next turn needs, and a short hold stops that. Faster uploads just repeat the churn faster, and a larger pool is no help while levels leave a pool that still has room."
+   },
+   {
+    "question": "Your texture pool is 3 MiB and two signs side by side each need a 2048 x 2048 BC1 top level. One is always blurry, even after standing still. What fixes it?",
+    "answers": [
+     "Make room for both, or settle for a smaller mip",
+     "Load from a faster disk with a shorter queue",
+     "Request both signs earlier, before they are seen"
+    ],
+    "why": "Each top level is 2 MiB, so 4 MiB can never fit in 3. A faster disk and earlier requests help with lateness, and this is a lack of room."
+   },
+   {
+    "question": "After a teleport, frames stutter as dozens of textures arrive at once. Memory has room and every request is for something on screen. What do you change?",
+    "answers": [
+     "Cap how much is uploaded in each frame",
+     "Enlarge the pool for resident textures",
+     "Evict the old area's textures at once"
+    ],
+    "why": "Spreading the uploads keeps each frame short while sharp levels arrive over a few frames. Pool size and eviction change what fits in memory, not how much work lands in one frame."
+   }
+  ]
  },
  "signed-distance-fields": {
   "question": "A distance-field label looks clean at one scale and develops a broad fuzzy rim when enlarged. Corners are fine. What should change?",
@@ -176,13 +234,13 @@
   "why": "A constant width in texture space expands on screen. Derivatives estimate how much distance changes across one output pixel.",
   "practice": [
    {
-    "question": "An SDF icon shader uses a hardcoded smoothstep(0.45, 0.55, sd), making tiny HUD icons blurry and huge zoomed-in icons aliased. What replaces the fixed 0.05 half-width?",
+    "question": "A shader always fades the edge of an icon between 0.45 and 0.55 in the distance field. Small icons come out jagged and large ones blurry. What should set the width of the fade?",
     "answers": [
-     "Derive transition width per pixel from fwidth(sd) or screenPxRange for 1-pixel AA",
-     "Replace smoothstep with step(0.5, sd) and let 4x MSAA anti-alias the icon boundary",
-     "Generate mipmapped SDF levels and blend adjacent mips with trilinear filtering by size"
+     "The change of the distance across one screen pixel",
+     "Nothing: cut hard at 0.5 and let 4x MSAA smooth it",
+     "The size of the icon, with a blend between mip levels"
     ],
-    "why": "A fixed distance threshold covers many screen pixels when zoomed in (blurry) and less than one pixel when tiny (jagged). Scaling the smoothing band with fwidth(sd) keeps edges crisp at every size."
+    "why": "On a large icon that fade covers many screen pixels, and on a tiny one less than a single pixel. fwidth(distance) gives the change across one pixel, so the edge is always about one pixel soft. MSAA smooths only the edges of triangles, and this edge lies inside one. Mip levels leave the fixed width as it is."
    }
   ]
  },
@@ -193,7 +251,36 @@
    "Increase the tile border width before applying anisotropic filtering",
    "Switch feedback to a coarser mip while retaining the same mappings"
   ],
-  "why": "A stale address can point to perfectly valid bytes belonging to a different page. Parent fallback is safe while a new upload runs."
+  "why": "A stale address can point to perfectly valid bytes belonging to a different page. Parent fallback is safe while a new upload runs.",
+  "practice": [
+   {
+    "question": "Your virtual textured ground shows thin lines of wrong color along page edges, mostly when seen at a shallow angle with anisotropic filtering. What do you change?",
+    "answers": [
+     "Give every page a wider border of texels",
+     "Give the physical cache more page slots",
+     "Give the feedback pass more resolution"
+    ],
+    "why": "Filtering reads past the edge of a page into an unrelated neighbor in the cache, and stronger anisotropy reaches farther. More slots or finer feedback change which pages are loaded, not what lies beside them."
+   },
+   {
+    "question": "Your game tiles one brick texture across every wall, and most of it is visible at once. A teammate wants virtual texturing to save memory. What do you choose?",
+    "answers": [
+     "Plain streaming of whole mip levels",
+     "Virtual pages with a small cache",
+     "Virtual pages with a larger cache"
+    ],
+    "why": "Virtual texturing saves memory when only small parts of a huge surface are read. Here nearly the whole texture is needed, so you would pay for page tables, borders and an extra read and save little."
+   },
+   {
+    "question": "After a fast turn, one corner of the terrain turns sharp while large areas stay very blurry for seconds. Uploads are limited per frame. What do you change?",
+    "answers": [
+     "Load the coarse parents of visible pages first",
+     "Load the finest pages of the center first",
+     "Load pages in the order feedback listed them"
+    ],
+    "why": "A few coarse parents cover the whole view at once, then detail fills in. Fine pages first spend the budget on small patches, wherever they happen to be."
+   }
+  ]
  },
  "stochastic-texture-filtering": {
   "question": "A renderer switches a normal-mapped floor to stochastic filtering. After many frames the glint at a distance looks different from hardware filtering. What does that most likely mean?",
@@ -214,13 +301,13 @@
     "why": "The gain comes with a temporal resolve and expensive or nonlinear textures. Flat art has neither and shows grain plainly."
    },
    {
-    "question": "After enabling it, foliage edges crawl and shadows from leaves boil. Which change do you make first?",
+    "question": "You turn on stochastic texture filtering for the whole game. Now the edges of leaves crawl, and their shadows boil. What do you change first?",
     "answers": [
-     "Return alpha test and shadow passes to ordinary sampling",
-     "Raise the noise texture resolution so each leaf gets more distinct values",
-     "Sharpen the upscaler output to bring the edges back into focus"
+     "Use ordinary filtering again for cutouts and shadow maps",
+     "Use a larger noise texture with more values for each leaf",
+     "Sharpen the upscaled picture to bring the edges back"
     ],
-    "why": "Cutout coverage is a threshold, so a random texel flips it on and off, and a shadow map is not averaged by the temporal pass. The SDK leaves alpha test off for this reason."
+    "why": "A leaf is cut out by comparing its alpha with a limit, so a randomly chosen texel switches a pixel on and off. A shadow map is not averaged over several frames, so its noise stays. More noise values or sharpening leave the random choice in place. NVIDIA's SDK switches the technique off for alpha-tested materials."
    }
   ]
  },

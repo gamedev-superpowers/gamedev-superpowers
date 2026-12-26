@@ -96,3 +96,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Galak-Z**: Rooms sit on a grid, ordered along a Hilbert curve. Sampling a random window of a larger curve keeps the path from being recognizable, and leftover neighbor cells become dead ends for treasure and objectives. Cellular automata only shape each fixed-size room, from templates that designers paint over. [Galak-Z: Forever: Building Space-Dungeons Organically](https://www.youtube.com/watch?v=38xLmlomvyE)
+- **Stardew Valley**: Let skill catch up by redoing early work, and cut what still is not fun after real effort. [Stardew Valley 10-year Anniversary Video (Retrospective & New Spouse Reveal)](https://www.youtube.com/watch?v=geiTg6Z7w3A)

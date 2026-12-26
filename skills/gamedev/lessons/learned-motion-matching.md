@@ -2,7 +2,7 @@
 
 Also called: LMM, learned projector, stepper, decompressor, neural motion matching, motion database memory, Inference Engine, Sentis, NNE, ONNX.
 
-Replace a growing search table with fitted functions. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/learned-motion-matching/
+Replace a growing motion library with three small neural networks. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/learned-motion-matching/
 
 ## Symptoms
 

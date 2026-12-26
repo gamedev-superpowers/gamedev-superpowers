@@ -90,3 +90,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The challenges of developing the colony sim, from Dungeon Keeper to Dwarf Fortress and beyond](https://www.pcgamer.com/games/strategy/the-challenges-of-developing-the-colony-sim-from-dungeon-keeper-to-dwarf-fortress-and-beyond/) (Rick Lane, PC Gamer, with Tarn Adams, Tynan Sylvester and Simon Roth, 2017). Three makers on how much control to give, pacing and showing what a colonist feels.
 - [How RimWorld fleshes out the Dwarf Fortress formula](https://gamedeveloper.com/design/how-i-rimworld-i-fleshes-out-the-i-dwarf-fortress-i-formula) (Game Developer, interview with Tynan Sylvester). Small casts, abstract pictures and a storyteller that eases off.
 - [Dwarf Fortress dwarves are more human than human, creator says](https://www.pcgamer.com/games/sim/dwarf-fortress-dwarves-are-more-human-than-human-creator-says-theyre-allowed-to-embody-bigger-emotions-theyre-allowed-to-make-bigger-mistakes-theyre-allowed-to-do-anything) (PC Gamer, interview with Tarn Adams, 2025). Why agents driven by needs feel right even when they make bad choices.
+
+Shipped games:
+
+- **RimWorld**: Treat the game as a story generator: threaten what characters care about instead of ending the run, make trouble last so events overlap, show little so players fill in intent, and cut what does not touch a character's emotional life. [RimWorld: Contrarian, Ridiculous, and Impossible Game Design Methods](https://www.youtube.com/watch?v=VdqhHKjepiE)

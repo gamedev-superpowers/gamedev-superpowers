@@ -5,7 +5,7 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light, pill } = Glow;
+  const { light } = Glow;
   const W = U.W, VIEW = 404, PANEL = 196, H = VIEW + PANEL, TAU = Math.PI * 2;
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 

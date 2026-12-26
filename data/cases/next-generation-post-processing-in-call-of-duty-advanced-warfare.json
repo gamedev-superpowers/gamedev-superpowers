@@ -1,0 +1,149 @@
+{
+ "title": "How Advanced Warfare fit film-like blur into 60 fps",
+ "searchTitle": "Call of Duty Advanced Warfare post processing explained",
+ "steam": 209650,
+ "tldr": {
+  "problem": "Cheap blurs give moving and unfocused things ==hard edges==, and bright specks make glow flicker.",
+  "trick": "Let each pixel ==ask its neighbors whether their blur reaches it==, and work out how see-through each edge should be.",
+  "price": "The background behind a blurred edge ==has to be guessed==, and few samples leave noise.",
+  "steal": "Plan the ==edges and the flicker== of each effect, not only how soft it looks."
+ },
+ "facts": [
+  [
+   "Frame rate",
+   "60 fps",
+   "The whole frame had 16.6 milliseconds, and every effect took a slice.",
+   "page"
+  ],
+  [
+   "Studio",
+   "Sledgehammer Games",
+   "Jimenez, of Activision, presented the work on the studio's behalf.",
+   "slides"
+  ],
+  [
+   "Art direction",
+   "Photorealism",
+   "Post effects play a large role in that look, so they got a lot of attention.",
+   "slides"
+  ],
+  [
+   "Measured on",
+   "Xbox One",
+   "The timings the talk gives, before release, are for this console.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A small slice for each effect",
+   "text": [
+    "The game aimed for photorealism, and Jimenez saw ==quality and stability of post effects== as a clear gap between games and film. [[slides]]",
+    "On Xbox One the glow cost 0.35 ms, motion blur 0.52 ms while running, depth of field 1.27 ms in a portrait and light scattering in skin 0.46 ms. The talk was given before release, with images from development builds. [[slides]]"
+   ],
+   "number": [
+    "16.6 ms",
+    "the whole frame at 60 frames per second"
+   ],
+   "lesson": "post-stack"
+  },
+  {
+   "title": "Look as far as the fastest neighbor",
+   "text": [
+    "Each pixel checks whether nearby pixels would have smeared over it. Its own speed is the wrong guide, because a faster object can reach it from farther away. [[slides]]",
+    "So the screen is cut into tiles, each records its highest speed, and each tile then takes the highest of the tiles around it. That sets how far to search. The idea came from ==published work by Morgan McGuire==, which the team built on. [[slides]]"
+   ],
+   "number": [
+    "20",
+    "pixels on the side of each velocity tile"
+   ],
+   "lesson": "motion-blur"
+  },
+  {
+   "title": "Guessing what was behind",
+   "text": [
+    "A moving object should turn partly see-through at its edge, but the picture holds no background there. The shader ==rebuilds it from nearby background pixels==. [[slides]]",
+    "That guess looks blurry next to the sharp, real background just outside the edge, which showed most on detailed backgrounds. The fix was to blur the outer side to match, by mirroring the sample weights. The notes say it solved most of the problem, not all. [[slides]]"
+   ]
+  },
+  {
+   "title": "Focus blur in two layers",
+   "text": [
+    "The depth of field filter runs at half resolution. Sorting every sample by depth was too expensive, so they are split, smoothly, into ==just foreground and background==. [[slides]]",
+    "A small prefilter fills the gaps between samples, and a median pass afterward removes the noise that is left. [[slides]]"
+   ],
+   "number": [
+    "49",
+    "taps in the circular main filter"
+   ],
+   "lesson": "depth-of-field"
+  },
+  {
+   "title": "Glow that does not pulse",
+   "text": [
+    "The glow takes the whole picture with no brightness cutoff. The blurred layer is added very faintly, and the range of light is wide, so ==only very bright pixels bloom== noticeably. The whole picture still softens a little. [[page]]",
+    "Each smaller copy of the image is made with a custom 13-fetch filter, and the copies are added back up one size at a time with a 3x3 tent filter. [[slides]]",
+    "On the first shrink, bright specks are weighted down in small groups, not across all 13 at once, which pulsed less. [[slides]]"
+   ],
+   "number": [
+    "13",
+    "texture fetches per downsample, covering 36 texels"
+   ],
+   "lesson": "hdr-bloom"
+  },
+  {
+   "title": "Noise that moves well",
+   "text": [
+    "Shadow edges get few samples at 60 fps. The team made a pattern halfway between random and dithered, called ==interleaved gradient noise==, and used it to turn the sample positions. [[slides]]",
+    "It gives many different values like random noise, yet stays steady from frame to frame much like dithering. [[slides]]"
+   ],
+   "read": "shadow-maps"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Separable hexagon and octagon bokeh filtered very well, but their two-pass form was hard to make work with the neighbor search. A circle was chosen.",
+   "source": "slides"
+  },
+  {
+   "text": "Turning a Poisson disk of shadow samples by a random amount per pixel looked poor with eight samples and was very unstable in motion.",
+   "source": "slides"
+  },
+  {
+   "text": "Softening bright outliers by averaging all 13 glow samples together still pulsed on small moving objects, so the average is done block by block.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Find the fastest or blurriest thing in each tile first, and let it set the search area.",
+  "Simplify tiles where everything moves alike into a plain color average.",
+  "Shrink the glow with a wide, overlapping filter and grow it back one step at a time.",
+  "Weight down bright specks before the first shrink, in small groups."
+ ],
+ "avoid": [
+  "Smooth, stylized looks with little detail. The talk suggests a fixed shadow filter there, because noise would show.",
+  "Scenes where you cannot accept a guessed background behind blurred silhouettes.",
+  "Low dynamic range rendering, where a glow without a cutoff would soften far more of the picture."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Next Generation Post Processing in Call of Duty: Advanced Warfare",
+   "by": "Jorge Jimenez",
+   "year": 2014,
+   "url": "https://www.iryoku.com/downloads/Next-Generation-Post-Processing-in-Call-of-Duty-Advanced-Warfare-v18.pptx",
+   "why": "The full deck with speaker notes, shader code and the console timings.",
+   "first": true
+  },
+  {
+   "id": "page",
+   "kind": "article",
+   "title": "Next Generation Post Processing in Call of Duty: Advanced Warfare",
+   "by": "Jorge Jimenez",
+   "year": 2014,
+   "url": "https://www.iryoku.com/next-generation-post-processing-in-call-of-duty-advanced-warfare",
+   "why": "A short summary, with answers to readers about glow thresholds and fireflies."
+  }
+ ]
+}

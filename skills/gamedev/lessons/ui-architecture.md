@@ -64,11 +64,11 @@ The same split applies to panels in the world. Route the pointer to one panel at
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Using signals](https://docs.godotengine.org/en/stable/getting_started/step_by_step/signals.html) (Godot Engine contributors). A life bar that follows health without the two knowing each other.
-- [UMG Best Practices](https://www.unrealengine.com/en-US/tech-blog/umg-best-practices) (Chris Gagnon (Epic Games)). An engine programmer's way to split data, widget logic and layout, worked through on an item shop.
 - [How hard can it be: UI development at Keen Games](https://fr2.slideshare.net/julienkoenen/how-hard-can-it-be-ui-development-at-keen-games) (Julien Koenen (keen core), 2018). Ten years of UI approaches on shipped games, and what each one cost.
+- [UMG Best Practices](https://www.unrealengine.com/en-US/tech-blog/umg-best-practices) (Chris Gagnon (Epic Games)). An engine programmer's way to split data, widget logic and layout, worked through on an item shop.
 - [A UI System Architecture and Workflow for Unity](https://www.gamedeveloper.com/programming/a-ui-system-architecture-and-workflow-for-unity) (Game Developer community blog). A screen manager with layers and history, from a developer who used it on a released mobile game.
 - [Optimization Guidelines for UMG](https://dev.epicgames.com/documentation/en-us/unreal-engine/optimization-guidelines-for-umg-in-unreal-engine) (Epic Games). Why bindings that poll are slow and what to do instead.
 - [Unity UI performance optimization tips](https://unity.com/how-to/unity-ui-optimization-tips) (Unity Technologies). What one changed element costs and how to fence it off.
 - [ListView](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/UIElements.ListView.html) (Unity Technologies, 2026). A virtualized list with the calls that fill a recycled row.
+- [Using signals](https://docs.godotengine.org/en/stable/getting_started/step_by_step/signals.html) (Godot Engine contributors). A life bar that follows health without the two knowing each other.
 - [Separating View from Model](https://funkinessfactor.itch.io/adventures-of-bruce/devlog/158669/separating-view-from-model) (funkinessfactor). Why a puzzle game keeps a second model for what is on screen, so that animation can lag behind the rules.

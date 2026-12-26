@@ -5,7 +5,7 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light, pill } = Glow;
+  const { light } = Glow;
   const W = U.W, VIEW = 470, PANEL = 108, H = VIEW + PANEL, TAU = Math.PI * 2;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const back = (x) => { const u = clamp(x, 0, 1) - 1; return 1 + u * u * (2.4 * u + 1.4); };
@@ -103,7 +103,7 @@
   };
   // [figure, x, z, size, moment it stands up, height above the sheet]
   const CAST = [['hills', 1.2, -2.12, 1.05, 0.05], ['hills', -2.0, -2.16, 0.7, 0], ['pine', -2.75, -1.3, 1.0, 0.1], ['pine', -2.35, -1.7, 0.85, 0.14], ['tree', -2.55, -0.35, 0.9, 0.18], ['pine', -2.9, -0.55, 0.9, 0.12], ['tree', 0.45, -1.45, 0.95, 0.2], ['tree', 0.62, -0.95, 0.75, 0.26], ['pine', -0.95, -1.75, 0.9, 0.1], ['boat', -2.45, 1.72, 0.95, 0.12], ['wave', -2.3, 1.86, 0.92, 0.16], ['wave', -1.35, 1.92, 0.6, 0.2], ['fish', -2.6, 0.8, 0.9, 0.3, 0.05], ['bridge', -1.24, 0.74, 1.15, 0.24], ['troll', -1.22, 0.98, 0.82, 0.38], ['mill', -0.38, -1.08, 1.05, 0.3], ['wall', 1.62, 0.3, 0.92, 0.36], ['wall', 2.48, 0.3, 0.92, 0.42], ['gate', 1.0, 0.4, 1.0, 0.4], ['tower', 2.1, -0.6, 1.05, 0.44], ['tree', 2.75, -1.2, 0.95, 0.4], ['cat', 2.0, 0.98, 0.92, 0.54]];
-  const PIE = [2.1, 1.08, -0.52], TOP = [2.1, 1.3, -0.5], DOWN = [-2.42, 0.62, 1.72], rope = (u) => [lerp(TOP[0], DOWN[0], u), lerp(TOP[1], DOWN[1], u) - Math.sin(u * Math.PI) * 0.35, lerp(TOP[2], DOWN[2], u)];
+  const TOP = [2.1, 1.3, -0.5], DOWN = [-2.42, 0.62, 1.72], rope = (u) => [lerp(TOP[0], DOWN[0], u), lerp(TOP[1], DOWN[1], u) - Math.sin(u * Math.PI) * 0.35, lerp(TOP[2], DOWN[2], u)];
 
   // The words, each a small picture of itself. They leave the sheet, turn, and arrive where the drawing stands up.
   const WORD_VERT = `uniform float uFold, uTime; varying vec2 vAt; varying float vAlpha, vGo; varying vec3 vTint;

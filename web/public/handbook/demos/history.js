@@ -246,7 +246,7 @@
     h: 300, fidelity: 'model',
     modelNote: 'Models 8-bit tilemap memory savings and per-scanline sprite limits with OAM priority rotation in canvas 2D rather than emulating real PPU hardware registers.',
     params: [range('n', 'Sprites', 4, 20, 16, 1), range('limit', 'Sprites per scanline', 4, 16, 8, 1), toggle('rotate', 'Rotate priority each frame', true), toggle('grid', 'Show tile grid', false), toggle('align', 'Align sprites', false)],
-    tip: 'Point at a tile to light up its copies', hint: 'Left: the background is a grid of tile numbers. Point at a tile to light up every copy of it. Right: a line can only show a few sprites and drops the rest. Align them and switch rotation off. Drag the gold-outlined sprite away from the row to free a slot.',
+    tip: 'Point at a tile to light up its copies', hint: 'Left: the background is a grid of tile numbers. Point at a tile to light up every copy of it. Right: a line can only show a few sprites and drops the rest. Align them and switch rotation off. Drag the red-outlined sprite away from the row to free a slot.',
     init: () => ({ t: 0, frame: 0, acc: 0 }),
     update(s, dt) { s.t += dt; s.acc += dt; while (s.acc >= 1 / 60) { s.acc -= 1 / 60; s.frame++; } },
     draw(c, s, P, W, H, I) {
@@ -320,7 +320,7 @@
     h: 320,
     params: [range('cols', 'Screen columns', 16, 400, 200, 8), range('fov', 'Field of view', 40, 110, 76, 2, '°'), toggle('fix', 'Correct fisheye', true), toggle('face', 'Face a flat wall', false)],
     play: { controls: 'W/S or arrows · hold sides to turn', tap: 'steer' },
-    hint: 'Point across the view to trace one column. The gold cells show its DDA steps. Face a flat wall and disable correction to see the edges shrink. Hold the top center to walk.',
+    hint: 'Point across the view to trace one column. The red cells show its DDA steps. Face a flat wall and disable correction to see the edges shrink. Hold the top center to walk.',
     init: () => ({ t: 0, clock: 0, x: 2.5, y: 8.5, a: 0, image: masonry() }),
     update(s, dt, P, I) {
       s.clock += dt;
@@ -401,7 +401,7 @@
     modelNote: 'A capacity comparison using binary units for published memory sizes. It ignores code, reserved memory, mipmaps and separate video memory.',
     params: [range('year', 'Console year', 1977, 2020, 1994), pick('side', 'Square texture side', ['8', '64', '256', '1024'], '64'), toggle('alpha', 'RGBA8 instead of one byte per pixel', true)],
     tip: 'Point at a tower to try its memory budget',
-    hint: 'The gold line is one texture. Raise its size until the selected console can no longer fit a single copy. Each labeled grid step multiplies capacity by 1,024.',
+    hint: 'The yellow line is one texture. Raise its size until the selected console can no longer fit a single copy. Each labeled grid step multiplies capacity by 1,024.',
     init: () => ({ t: 0 }),
     update(s, dt, P, I) {
       s.t += dt;

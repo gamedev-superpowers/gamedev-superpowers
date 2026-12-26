@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { getPlainCodeExplanation, isDiagramOrNonCode } from './plain-code';
 
 export interface Heading {
   level: 2 | 3;
@@ -98,44 +97,26 @@ const LANG_LABELS: Record<string, string> = {
   py: 'Python',
   python: 'Python',
   gdscript: 'GDScript',
-  pseudo: 'Pseudocode',
-  text: 'Diagram',
+  html: 'HTML',
+  sh: 'Shell',
 };
 
-/** Code without its plain-language side. */
-export function codeBlock(code: string, lang: string, copy: string): string {
-  const key = lang.trim().toLowerCase();
-  return `<div class="code-block"><div class="code-head"><span class="code-lang">${escape(LANG_LABELS[key] ?? lang)}</span><button type="button" class="code-copy" data-copy-code>${copy}</button></div><pre><code>${highlightCode(code.replace(/^\n+|\n+$/g, ''), key)}</code></pre></div>`;
-}
-
-export function renderCodeBlock(code: string, rawLang = ''): string {
-  const lang = rawLang.trim().toLowerCase();
-  const trimmed = code.replace(/^\n+|\n+$/g, '');
-
-  if (isDiagramOrNonCode(trimmed, lang)) {
-    const diagramLabel =
-      lang === 'text' || lang === 'ascii' || lang === 'diagram'
-        ? 'Diagram'
-        : lang
-          ? (LANG_LABELS[lang] ?? lang.toUpperCase())
-          : 'Reference';
-    return `<div class="code-block" data-code-kind="diagram"><div class="code-head"><span class="code-lang">${escape(diagramLabel)}</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><pre><code>${escape(trimmed)}</code></pre></div>`;
-  }
-
-  const label = LANG_LABELS[lang] ?? (lang ? lang.toUpperCase() : 'Code');
-  const highlighted = highlightCode(trimmed, lang);
-  const { walkthrough, source } = getPlainCodeExplanation(trimmed, lang);
-  const stepsHtml = walkthrough.steps
-    .map(
-      (step) =>
-        `<li><span class="code-plain-step-body"><strong class="code-plain-lead">${inline(step.lead)}</strong> ${inline(step.detail)}</span></li>`,
-    )
-    .join('');
-  const tunablesHtml = walkthrough.tunables
-    ? `<p class="code-plain-tunables">${inline(walkthrough.tunables)}</p>`
+/** A block of code. `plain` says in Markdown what the code does, and adds a switch between the two. */
+export function renderCodeBlock(
+  code: string,
+  lang = '',
+  plain = '',
+  t = { code: 'Code', pseudocode: 'Pseudocode', copy: 'Copy' },
+): string {
+  const source = code.replace(/^\n+|\n+$/g, '');
+  // Diagrams, tables and output. They have no language to name and no words to color.
+  const isText = lang === 'text';
+  const label = isText ? '' : lang === 'pseudo' ? t.pseudocode : lang ? (LANG_LABELS[lang] ?? lang) : t.code;
+  const view = plain
+    ? '<div class="code-view" role="group" aria-label="Show this as"><button type="button" data-code-view="code" aria-pressed="true">Code</button><button type="button" data-code-view="plain" aria-pressed="false">Plain language</button></div>'
     : '';
-
-  return `<div class="code-block" data-code-toggleable data-plain-source="${source}"><div class="code-head"><span class="code-lang">${escape(label)}</span><div class="code-head-actions"><div class="code-view-switch" role="group" aria-label="View format for this example"><button type="button" class="code-view-btn" data-block-view="code" aria-pressed="true">Code</button><button type="button" class="code-view-btn" data-block-view="plain" aria-pressed="false">Plain language</button></div><button type="button" class="code-copy" data-copy-code aria-label="Copy source code">Copy</button></div></div><div class="code-plain" data-plain-panel><p class="code-plain-kicker">Plain-language walkthrough</p><p class="code-plain-summary">${inline(walkthrough.summary)}</p><ol class="code-plain-steps">${stepsHtml}</ol>${tunablesHtml}<div class="code-plain-foot"><span class="code-plain-hint" data-plain-hint>Viewing plain language for this example.</span><div class="code-plain-foot-actions"><button type="button" class="code-plain-action" data-code-mode-promote>Use plain language site-wide</button><button type="button" class="code-plain-action" data-block-view="code">Inspect code</button></div></div></div><pre data-code-panel><code>${highlighted}</code></pre></div>`;
+  const words = plain ? `<div class="code-plain prose">${renderMarkdown(plain).html}</div>` : '';
+  return `<div class="code-block"><div class="code-head"><span>${escape(label)}</span>${view}<button type="button" class="code-copy" data-copy-code>${t.copy}</button></div>${words}<pre><code>${isText ? escape(source) : highlightCode(source, lang)}</code></pre></div>`;
 }
 
 export function renderMarkdown(markdown: string, renderFence = renderCodeBlock): { html: string; headings: Heading[] } {
@@ -143,6 +124,13 @@ export function renderMarkdown(markdown: string, renderFence = renderCodeBlock):
   const html: string[] = [];
   const headings: Heading[] = [];
   let i = 0;
+
+  /** The lines of the fenced block that opens at line i. */
+  const fenced = () => {
+    const start = ++i;
+    while (i < lines.length && !lines[i].startsWith('```')) i++;
+    return lines.slice(start, i++).join('\n');
+  };
 
   while (i < lines.length) {
     const line = lines[i];
@@ -156,15 +144,11 @@ export function renderMarkdown(markdown: string, renderFence = renderCodeBlock):
     // Fenced code block
     const fence = line.match(/^```([\w+-]*)\s*$/);
     if (fence) {
-      const lang = fence[1] ?? '';
-      const buf: string[] = [];
-      i++;
-      while (i < lines.length && !lines[i].startsWith('```')) {
-        buf.push(lines[i]);
-        i++;
-      }
-      if (i < lines.length) i++;
-      html.push(renderFence(buf.join('\n'), lang));
+      const code = fenced();
+      while (lines[i]?.trim() === '') i++;
+      // A ```plain block right after the code says in words what the code does.
+      const plain = lines[i]?.trim() === '```plain' ? fenced() : '';
+      html.push(renderFence(code, fence[1], plain));
       continue;
     }
 
@@ -280,10 +264,6 @@ const DEEP_LESSONS_DIR = resolve('../data/lessons');
 
 export function deepDivePath(slug: string): string {
   return resolve(DEEP_LESSONS_DIR, `${slug}.md`);
-}
-
-export function hasDeepDive(slug: string): boolean {
-  return existsSync(deepDivePath(slug));
 }
 
 export function loadDeepDive(slug: string, renderFence = renderCodeBlock): { html: string; headings: Heading[] } | null {

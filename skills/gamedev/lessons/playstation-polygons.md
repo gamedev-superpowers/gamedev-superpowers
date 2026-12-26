@@ -2,7 +2,7 @@
 
 Also called: PlayStation 1, PS1, PSX, GTE, affine texture mapping, vertex snapping, ordering table.
 
-Separate a bent checkerboard from a jumping corner. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/playstation-polygons/
+Why corners jump and textures bend, and how to tell the two apart. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/playstation-polygons/
 
 ## Symptoms
 

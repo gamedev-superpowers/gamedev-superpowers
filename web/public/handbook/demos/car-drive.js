@@ -2,7 +2,7 @@
 // Every number on screen comes from the simulation in cars.js or from the small ones here.
 // needs: cars
 (() => {
-  const { U, define, GL, Cars } = window.Demo;
+  const { U, define, Cars } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = Cars;
   const KMH = 3.6;

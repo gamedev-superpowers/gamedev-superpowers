@@ -80,3 +80,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Destructible Environments in 'Control': Lessons in Procedural Destruction](https://gdcvault.com/play/1030643/Destructible-Environments-in-Control-Lessons) (Johannes Richter (Remedy), 2020). The content pipeline for a game full of breakable office. The summary is public.
 - [Destruction Overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/destruction-overview) (Epic Games, 2026). Geometry collections, clusters, the connection graph and caching in Chaos.
 - [Blast SDK Documentation](https://nvidia-omniverse.github.io/PhysX/blast/index.html) (NVIDIA, 2026). An open source library for chunk hierarchies, bonds and damage, with no tie to one physics engine.
+
+Shipped games:
+
+- **Teardown**: Make every object its own small voxel volume, draw it by marching rays inside its box, and keep a one-bit copy of the world for shadows. [GDC Plays Teardown with Dennis Gustafsson](https://www.youtube.com/watch?v=Z8QbY-xmbUQ)

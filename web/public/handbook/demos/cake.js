@@ -12,7 +12,7 @@
   const wrap = (a) => ((a % 360) + 360) % 360, apart = (a, b) => Math.abs(wrap(a - b + 180) - 180);
 
   // ---------------------------------------------------------------- the city, in degrees round the cake
-  const SECTORS = 24, STEP = 360 / SECTORS, WIDE = 3, RIM = 2.1, CORE = 0.42, ROAD = 1.4, LANE = 0.17, TOP = 0.86;
+  const SECTORS = 24, STEP = 360 / SECTORS, RIM = 2.1, CORE = 0.42, ROAD = 1.4, LANE = 0.17, TOP = 0.86;
   const MEET = 202.5, RIVER = 277.5;
   // The city is streamed in three pieces. Two of them share the road for a third of the way, and in one place all three meet.
   const pieceAt = (angle, r) => { const a = wrap(angle - MEET); return a < 140 ? 0 : a < 250 || r < ROAD ? 2 : 1; };

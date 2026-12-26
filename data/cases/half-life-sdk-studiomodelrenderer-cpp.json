@@ -1,0 +1,161 @@
+{
+ "title": "How Half-Life built each pose from a skeleton",
+ "searchTitle": "Half-Life's skeletal animation, read from its source",
+ "steam": 70,
+ "tldr": {
+  "problem": "Quake's models hold ==every corner of the mesh in every frame==, and the format has ==no bones to turn separately==.",
+  "trick": "Valve stored ==how each bone moves== and built the pose while drawing, mixing animations and pushing single bones from code.",
+  "price": "The pose is ==rebuilt every time the model is drawn==, and the code still carries comments about hacks and bugs.",
+  "steal": "When you switch animations, ==fade from the old pose for 0.2 seconds== instead of snapping."
+ },
+ "facts": [
+  [
+   "Bones",
+   "Up to 128",
+   "A model may bring 512 bones into the build tools, but the game uses at most 128.",
+   "header"
+  ],
+  [
+   "Vertices",
+   "Up to 2,048",
+   "The limit for one model in the format's header, marked as something still to tune.",
+   "header"
+  ],
+  [
+   "Starting point",
+   "The Quake engine",
+   "Valve licensed it and rewrote large parts. The skeletal system was new.",
+   "xda"
+  ],
+  [
+   "Released",
+   "1998",
+   "The files read here are Valve's public code, which may differ from the first release.",
+   "cabal"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Store the motion, not the shape",
+   "text": [
+    "A Quake model is a list of frames, and each frame holds a position for every vertex, the mesh's corners. [[quake]]",
+    "Half-Life's format gives each bone ==six channels==, three for position and three for turning, stored as runs of values. Each vertex notes which bone carries it. [[header]]"
+   ],
+   "number": [
+    "6",
+    "channels for each bone"
+   ],
+   "lesson": "animation-compression"
+  },
+  {
+   "title": "Two animations, or four",
+   "text": [
+    "A sequence can hold 2 or 4 versions of itself. A value sent with the character says ==how far between them== to mix, and the renderer blends every bone. [[renderer]]",
+    "For players one of those values follows where they look, up or down. [[renderer]]"
+   ],
+   "number": [
+    "2 or 4",
+    "versions mixed in one sequence"
+   ],
+   "lesson": "animation-blending-ik"
+  },
+  {
+   "title": "Fade out of the last one",
+   "text": [
+    "When the sequence changes, the renderer keeps posing the old one, frozen on its last frame. It mixes it into the new one, and ==the old share falls to zero in 0.2 seconds==. [[renderer]]",
+    "A soldier who stops running to shoot does not jump between the two poses. The price is that both are computed during the fade. [[renderer]]"
+   ],
+   "number": [
+    "0.2 s",
+    "of cross-fade between sequences"
+   ],
+   "read": "inertialization"
+  },
+  {
+   "title": "Legs that run their own animation",
+   "text": [
+    "A player can carry a second animation, the ==gait==, just for walking. The renderer computes it too, then copies its bones into the legs. [[renderer]]",
+    "It finds the split by bone name: from the pelvis down takes the gait, from the spine up keeps the main animation. So a character can run and aim without a clip for every pair. [[renderer]]"
+   ],
+   "read": "animation-blending-ik"
+  },
+  {
+   "title": "A mouth driven by one number",
+   "text": [
+    "Some bones have ==controllers==, a value from game code that turns or slides that bone between two limits, on top of the animation. [[renderer]]",
+    "One index is reserved for the mouth. A number called mouthopen, divided by 64 and capped at 1, sets how far that controller moves between its limits. The mouth can open on top of whatever the body is playing. [[renderer]]"
+   ],
+   "lesson": "facial-animation"
+  }
+ ],
+ "tried": [
+  {
+   "text": "A comment admits that changing sequences too quickly can ask for a frame past the end of the animation. The fix is to jump back to frame zero.",
+   "source": "renderer"
+  },
+  {
+   "text": "Smoothing a moving model's position and angle is labeled an ugly hack in the code itself.",
+   "source": "renderer"
+  },
+  {
+   "text": "Where on-demand animation files are loaded, a comment marks a memory leak that was left to do.",
+   "source": "renderer"
+  }
+ ],
+ "copy": [
+  "Keep a few named limits, such as bone count, in one header so artists know them.",
+  "Blend from the previous pose for a short, fixed time when a new animation starts.",
+  "Drive the mouth, the head turn and similar details from code with one value per bone."
+ ],
+ "avoid": [
+  "Your shapes cannot be made with bones, like melting slime or cloth in a cutscene. Stored vertex frames are still simpler there.",
+  "Upper and lower body must react to each other, as in a heavy swing. A cut at the spine looks like two people."
+ ],
+ "sources": [
+  {
+   "id": "renderer",
+   "kind": "code",
+   "title": "StudioModelRenderer.cpp, Half-Life SDK",
+   "by": "Valve",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/ValveSoftware/halflife/master/cl_dll/StudioModelRenderer.cpp",
+   "why": "The client code that turns sequences, blends and controllers into bone matrices.",
+   "first": true
+  },
+  {
+   "id": "header",
+   "kind": "code",
+   "title": "studio.h, Half-Life SDK",
+   "by": "Valve",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/ValveSoftware/halflife/master/engine/studio.h",
+   "why": "The model format: bones, sequences, controllers and the hard limits."
+  },
+  {
+   "id": "quake",
+   "kind": "code",
+   "title": "modelgen.h, Quake source",
+   "by": "id Software",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/modelgen.h",
+   "why": "The model format of the engine Half-Life started from, for comparison."
+  },
+  {
+   "id": "xda",
+   "kind": "article",
+   "title": "The Source engine should've died a decade ago, but Valve kept finding ways to keep it alive",
+   "by": "XDA",
+   "url": "https://www.xda-developers.com/source-engine-shouldve-died-decade-ago-valve-finding-ways/",
+   "why": "Where the engine came from, with Valve's own description of what was new."
+  },
+  {
+   "id": "cabal",
+   "kind": "article",
+   "title": "The Cabal: Valve's Design Process For Creating Half-Life",
+   "by": "Ken Birdwell",
+   "year": 1999,
+   "url": "https://www.gamedeveloper.com/design/the-cabal-valve-s-design-process-for-creating-i-half-life-i-",
+   "why": "When the game shipped, from someone who worked on its animation."
+  }
+ ]
+}

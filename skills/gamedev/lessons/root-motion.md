@@ -64,7 +64,7 @@ Moving the character by the root delta directly instead of through the character
 
 ## Keeping a planted foot still
 
-For in-place locomotion, read the export notes or measure the source clips before guessing a speed. For each gait, divide distance per loop by loop duration (frames / fps). Choose walk or run near its natural speed and set playback to actual horizontal distance travelled per second divided by that speed. Switch back at a slightly lower threshold to avoid chatter. Reset the rate outside locomotion. A faster walk cannot cover every sprint.
+For in-place locomotion, read the export notes or measure the source clips before guessing a speed. For each gait, divide distance per loop by loop duration (frames / fps). Choose walk or run near its natural speed and set playback to actual horizontal distance traveled per second divided by that speed. Switch back at a slightly lower threshold to avoid chatter. Reset the rate outside locomotion. A faster walk cannot cover every sprint.
 
 Match contact phase across a switch. Mark left and right foot strikes in both clips and start the incoming clip the same fraction of the way between matching strikes. Starting every blend at frame zero can put both feet in the air. If feet still float only on slopes, raycast under each foot, lower the pelvis to keep the lower contact in reach and blend a two-bone IK target onto each hit during stance.
 

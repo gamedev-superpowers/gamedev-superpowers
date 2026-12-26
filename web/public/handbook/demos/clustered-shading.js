@@ -83,7 +83,7 @@
     fidelity: 'model',
     modelNote: '2D side-view frustum cross-section running the real exponential vs linear depth-slicing formula and circle-vs-AABB culling math in JS. A real GPU renderer extends this across a 2D screen-tile grid (e.g. 16×9×24 = 3,456 clusters) in a compute shader.',
     tip: 'Click inside a view to drop a light; drag the near wall left/right',
-    hint: 'Top: 2D tiled shading keeps every light along the whole sightline in one list, so the near railing pays for lights 60 m behind it. Bottom: 3D clustered shading splits the frustum along depth so each slice only tests nearby lights. Switch Depth split from Exponential to Linear to see slice 0 swallow the foreground.',
+    hint: 'Top: 2D tiled shading keeps every light along the whole sightline in one list, so the near railing pays for lights 60 m behind it. Bottom: 3D clustered shading splits the frustum along depth so each slice only tests nearby lights. Set Z slices to 8, drag the wall to 3 m and switch Depth split to Linear. The first slice is now 9 m deep, and the near wall tests 16 lights instead of 8.',
     params: [
       { k: 'n', label: 'Lights', min: 10, max: 250, step: 5, v: 90 },
       { k: 'slices', label: 'Z slices', min: 4, max: 32, step: 2, v: 16 },
@@ -141,7 +141,7 @@
       ctx.fillStyle = C.bg;
       ctx.fillRect(0, 0, W, H);
 
-      const active = Math.min(MAX_LIGHTS, P.n);
+      const active = S.totalLights;
       const nSlices = P.slices;
       const mode = P.split;
       const range = P.range;

@@ -224,7 +224,7 @@
   }
   define('poisson-disk-sampling', {
     h: 330, tip: 'Click the right panel to restart from that point',
-    hint: 'The same number of trees on both sides. Left: every position is an independent random number. Right: Bridson’s algorithm only accepts a new tree at least r away from every other. Orange trees are still trying to place neighbors.',
+    hint: 'The same number of trees on both sides. Left: every position is an independent random number. Right: Bridson’s algorithm only accepts a new tree at least r away from every other. Red trees are still trying to place neighbors.',
     params: [range('r', 'Minimum distance r', 9, 30, 16, 1, ' px'), range('k', 'Tries per point (k)', 1, 30, 30), range('speed', 'Points per second', 20, 800, 140, 10), toggle('grid', 'Show the background grid', false)],
     init: () => ({ key: '', seed: 3, hold: 0 }),
     update(S, dt, P, I) {
@@ -266,7 +266,7 @@
   const BIOME_TONES = ['#8fae5a', '#5a8a4f', '#e2cd94', '#7b8586', '#b9cf6d', '#6f9a4f', '#c98560', '#2f7585', '#9cbf97', '#a67a3e'];
   define('voronoi-and-worley', {
     h: 320, tip: 'Point at either map to see the two nearest sites',
-    hint: 'One site per grid square, nudged by a random amount. Left: every pixel takes the color of its nearest site (Voronoi regions). Right: the same distances used as a texture (Worley noise). The lines show the nearest (orange) and second nearest (blue) site.',
+    hint: 'One site per grid square, nudged by a random amount. Left: every pixel takes the color of its nearest site (Voronoi regions). Right: the same distances used as a texture (Worley noise). The lines show the nearest (red) and second nearest (blue) site.',
     params: [range('cells', 'Grid squares across', 3, 14, 7), range('jitter', 'Jitter', 0, 1, 0.85, 0.05), choose('view', 'Right panel shows', ['F2 − F1 (edges)', 'F1 (distance)', 'F2 (second distance)'], 'F2 − F1 (edges)'), toggle('move', 'Animate the sites', true), range('seed', 'Seed', 1, 30, 3)],
     init: () => ({ t: 0, probe: [80, 70], img: null }),
     update(S, dt, P, I) {
@@ -1575,7 +1575,7 @@
   const btPath = (prev, end) => { const p = [end]; while (prev[p[0]] >= 0) p.unshift(prev[p[0]]); return p; };
   define('automated-playtest-bots', {
     h: 340, tip: 'Click to ship a new build with the jump nerfed by one tile',
-    hint: 'Every build, a bot plays all 24 levels: a breadth-first search from the start column to the flag, using the jump height and distance the build gives the player. Green levels it finished; red ones it could not, with a mark where it got stuck. Lower the jump and watch which levels a designer would have to fix.',
+    hint: 'Every build, a bot plays all 24 levels: a breadth-first search from the start column to the flag, using the jump height and distance the build gives the player. Green levels it finished; pink ones it could not, with a mark where it got stuck. Lower the jump and watch which levels a designer would have to fix.',
     params: [range('rise', 'Jump height', 1, 4, 3, 1, ' tiles'), range('reach', 'Jump distance', 2, 5, 4, 1, ' tiles'), range('levels', 'Levels in the test set', 6, 24, 24, 1)],
     init: () => ({ build: 1, nerf: 0, t: 0, key: '', res: [], prevFail: 0 }),
     update(S, dt, P, I) {

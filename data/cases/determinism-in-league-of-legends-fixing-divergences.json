@@ -1,0 +1,162 @@
+{
+ "title": "How League of Legends learned to rewind a live match",
+ "tldr": {
+  "problem": "A rare bug on stage could force a professional match to be ==played again from the start==.",
+  "trick": "Record only ==what comes into the server==, play it back to the moment before the bug, and let players reconnect.",
+  "price": "Making the old server repeat itself took ==almost a full year== of work by several engineers.",
+  "steal": "Log named game values every frame, and ==compare two runs== to find the first one that differs."
+ },
+ "facts": [
+  [
+   "Tool",
+   "Project Chronobreak",
+   "It lets officials of a pro match restore the server to an earlier moment.",
+   "intro"
+  ],
+  [
+   "Server",
+   "variable frame time",
+   "League measures each frame's length and does not use a fixed step.",
+   "impl"
+  ],
+  [
+   "Time",
+   "almost a full year",
+   "That was to make the server deterministic, with multiple engineers.",
+   "impl"
+  ],
+  [
+   "Ready",
+   "December 2016",
+   "The first version arrived in time for the 2017 Spring Split.",
+   "intro"
+  ],
+  [
+   "Testing",
+   "2–3 thousand games a day",
+   "Automated tests replay that many real matches, taken from the public beta servers, to catch new differences.",
+   "fix"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Save the inputs, replay the match",
+   "text": [
+    "A remake is like replaying a whole baseball game after a rain delay. Riot looked at snapshots of memory, rebuilding a match by hand and even a virtual machine running minutes behind. None could return to an exact moment. [[intro]]",
+    "So the server records each frame's ==network traffic in the order it arrives==, plus its settings, and plays it again as fast as it can. Reaching minute 40 often takes less than 3 minutes. [[intro]] [[impl]]"
+   ],
+   "number": [
+    "under 3 min",
+    "to replay 40 minutes"
+   ],
+   "lesson": "replay-systems"
+  },
+  {
+   "title": "Six clocks become one",
+   "text": [
+    "The server had grown ==six different clock systems==, each feeding different parts of the game. Riot called this the largest single barrier and spent nearly six months merging them. [[impl]]",
+    "Many of them added tiny frame times into a 32 bit float holding the whole match, which loses detail as the total grows. The frame time itself stayed variable, and the recording stores each value. That was the safer way to ship sooner. [[clock]] [[impl]]"
+   ],
+   "number": [
+    "6",
+    "clock systems, merged into one"
+   ],
+   "read": "delta-time"
+  },
+  {
+   "title": "Order that came from memory addresses",
+   "text": [
+    "One C++ map was keyed by pointers to game objects. It sorts by address, so ==which object updates first== depends on where memory happened to be handed out. [[impl]]",
+    "Runs on one system often looked identical. Recording on one and replaying on another brought the differences out. Variables that started with whatever was left in memory were another source. [[impl]]"
+   ],
+   "lesson": "simulation-determinism"
+  },
+  {
+   "title": "One game in five thousand",
+   "text": [
+    "A checksum says two runs differ and not where. So the server writes named values to a log, only when they change, and a script reports ==the first one that differs==. Everything after it is noise. [[fix]]",
+    "One bug struck about one game in 5,000 and hid an unset variable. Engineers filled new vectors with a huge number to make it happen every time, then halved a list of 580,000 constructions until the guilty one stood alone. It took 20 rounds of about 6 seconds. It sat in code deciding which minion updates to send. [[fix]]"
+   ],
+   "number": [
+    "580,000",
+    "suspects, cleared in 20 halvings"
+   ],
+   "read": "automated-playtest-bots"
+  }
+ ],
+ "tried": [
+  {
+   "text": "To trigger the rare bug, engineers filled heap memory with garbage as it was handed out and returned. Nothing happened, which hinted that the bad value lived on the stack.",
+   "source": "fix"
+  },
+  {
+   "text": "Changing how pause worked broke spectator streaming. A two week estimate turned into two months of fixes.",
+   "source": "clock"
+  },
+  {
+   "text": "The old server spread long updates over several frames when it ran late. That depended on real time, so it was removed, and the game turned out not to need it.",
+   "source": "impl"
+  }
+ ],
+ "copy": [
+  "Funnel every clock and random number through one controlled source before anything else.",
+  "Record what enters the simulation, and replay on a different machine to shake out luck.",
+  "Run replays of real games automatically, on hardware close to the live servers.",
+  "Roll out the replacement beside the old code, so a mistake can be switched off."
+ ],
+ "avoid": [
+  "A saved snapshot of the state is small and cheap. Loading it beats replaying a whole match.",
+  "Nobody will ever rewind or replay. The cost was a year, and determinism must be watched afterwards.",
+  "Your physics or middleware cannot repeat its results. Record positions for a replay instead."
+ ],
+ "quotes": [
+  {
+   "text": "The price of determinism is eternal vigilance.",
+   "by": "Rick Hoskinson",
+   "source": "fix"
+  }
+ ],
+ "sources": [
+  {
+   "id": "fix",
+   "kind": "article",
+   "title": "Determinism in League of Legends: Fixing Divergences",
+   "by": "Rick Hoskinson",
+   "year": 2018,
+   "venue": "Riot Games Tech Blog",
+   "url": "https://www.riotgames.com/en/news/determinism-league-legends-fixing-divergences",
+   "why": "How differences are found, with one bug hunted from start to end.",
+   "first": true
+  },
+  {
+   "id": "intro",
+   "kind": "article",
+   "title": "Determinism in League of Legends: Introduction",
+   "by": "Rick Hoskinson",
+   "year": 2017,
+   "venue": "Riot Games Tech Blog",
+   "url": "https://technology.riotgames.com/news/determinism-league-legends-introduction",
+   "why": "The problem on stage, the options rejected and the first use."
+  },
+  {
+   "id": "impl",
+   "kind": "article",
+   "title": "Determinism in League of Legends: Implementation",
+   "by": "Rick Hoskinson",
+   "year": 2017,
+   "venue": "Riot Games Tech Blog",
+   "url": "https://technology.riotgames.com/news/determinism-league-legends-implementation",
+   "why": "Every source of difference they had to control, with code."
+  },
+  {
+   "id": "clock",
+   "kind": "article",
+   "title": "Determinism in League of Legends: Unified Clock",
+   "by": "Rick Hoskinson",
+   "year": 2017,
+   "venue": "Riot Games Tech Blog",
+   "url": "https://technology.riotgames.com/news/determinism-league-legends-unified-clock",
+   "why": "The clock merge and the trouble it caused with pause and spectating."
+  }
+ ]
+}

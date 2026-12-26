@@ -1,19 +1,20 @@
-## Why sharp textures shimmer and crawl in the distance
+## Why textures flicker in the distance
 
-Stand on a high-frequency checkerboard floor and move the camera forward slowly. Without mipmaps, the far floor explodes into flickering static ("texture aliasing" / moiré shimmer).
+Stand on a checkerboard floor and move the camera slowly forward. Without mipmaps, the far end of the floor turns into flickering noise.
 
-The cause is **Nyquist undersampling**:
-- Close to the camera, 1 screen pixel covers less than 1 texel (magnification).
-- Far down the floor, **1 screen pixel covers 20×20 = 400 texels** (minification).
-- A standard bilinear sample only reads **4 texels** out of those 400—essentially picking one random black or white square per pixel. Move the camera by half a millimeter and the sample jumps to the neighboring square, flipping the entire pixel from black to white!
+The reason is how much of the texture one pixel on the screen covers. A pixel of the texture is called a ==texel==:
 
-To stop aliasing, a pixel covering 400 texels needs the **average** of all 400 texels. Averaging 400 texels inside the fragment shader would kill frame rate—so we pre-average them offline into a **mipmap pyramid**.
+- Close to the camera, 1 screen pixel covers less than 1 texel.
+- Far down the floor, 1 screen pixel covers 20×20 = 400 texels.
+- An ordinary lookup (bilinear) reads only 4 of those 400. The pixel shows whatever these 4 happen to be, black or white. When the camera moves a little, they land on the next square, and the whole pixel flips.
+
+To stay calm, a pixel that covers 400 texels has to show the average of all 400. Adding them up in the shader would take far too long. So the averages are computed in advance and stored in smaller copies of the texture.
 
 ---
 
-## The mipmap pyramid and exact memory cost
+## The levels and what they cost
 
-Each mip level is half the width and half the height of the previous level, down to `1×1`:
+Each copy is called a ==mip level==. It is half as wide and half as high as the one before, down to `1×1`:
 
 ```text
 Level 0: 1024 × 1024  (1.0000× pixels)
@@ -26,13 +27,13 @@ Level 10:   1 ×    1
 Total memory = 1 + 1/4 + 1/16 + 1/64 + ... = 4/3  (+33.3% memory)
 ```
 
-Not only does that stop shimmering, **mipmaps usually make rendering FASTER!** When a far-away mesh samples from a `64×64` mip level instead of a `4096×4096` base texture, neighboring screen pixels hit the **exact same GPU texture cache lines** instead of thrashing VRAM across megabytes of unused high-res texels.
+So the copies need a third more memory. They usually make drawing faster as well. When a distant object reads a level of `64×64` and not the full `4096×4096` texture, neighboring pixels need texels that lie close together in memory. The GPU then has them ready in its cache, a small and fast memory, and does not have to fetch megabytes of detail that nobody can see.
 
 ---
 
-## How the GPU picks the mip level (`ddx` / `ddy`)
+## How the GPU picks the level
 
-GPUs always execute fragment shaders in **2×2 pixel quads**. That lets the hardware estimate screen-space UV derivatives (`dFdx(uv)` and `dFdy(uv)`) by simply subtracting neighboring lanes inside the quad:
+GPUs always run a fragment shader, the program that colors a pixel, for squares of 2×2 pixels. By subtracting the texture coordinates of two neighbors, they learn how far the texture moves from one pixel to the next. In a shader these differences are called `dFdx(uv)` and `dFdy(uv)`:
 
 ```glsl
 // How hardware computes the mip LOD (simplified isotropic formula)
@@ -43,18 +44,26 @@ vec2 dy = dFdy(vUV) * texSize; // texels spanned across 1 vertical screen pixel
 float footprint = max(dot(dx, dx), dot(dy, dy));
 float lod = 0.5 * log2(max(footprint, 1.0)); // log2(sqrt(footprint))
 ```
+```plain
+How the graphics card picks the size of a texture.
 
-- **Bilinear + nearest mip:** picks `round(lod)` → visible hard seam ("mip pop") across the floor where level 2 switches to level 3.
-- **Trilinear (`GL_LINEAR_MIPMAP_LINEAR`):** samples both `floor(lod)` and `ceil(lod)` and blends by `fract(lod)` → smooth transition, 8 texel reads total.
+1. Look how far the texture moves from this pixel to the next one, to the side and up, counted in dots of the texture.
+2. Take the larger of the two. One dot per pixel means the full size. Two dots mean half the size, four mean a quarter, and so on.
+```
+
+The result `lod` is rarely a whole number. There are two ways to use it:
+
+- Take the nearest level, `round(lod)`. Where level 2 changes to level 3, you see a hard line across the floor.
+- Read both `floor(lod)` and `ceil(lod)` and blend them by `fract(lod)`. This is trilinear filtering (`GL_LINEAR_MIPMAP_LINEAR`). The change is smooth, and each lookup reads 8 texels.
 
 ---
 
-## Why trilinear blurs floors — and how anisotropic filtering fixes it
+## Why floors look blurry, and anisotropic filtering
 
-Look at a road or hallway floor at a shallow grazing angle. A square 1×1 screen pixel projects onto the floor as a **long, skinny trapezoid**:
+Look along a road or a hallway at a low angle. The patch of floor behind one square pixel is then long and narrow:
 
 ```text
-Pixel footprint on a floor viewed at 15°:
+Pixel footprint on a floor viewed at about 7°:
   Horizontal span (dx):  2 texels wide
   Vertical span   (dy): 16 texels deep!
 
@@ -62,20 +71,22 @@ Trilinear uses max(dx, dy) = 16 -> picks Mip 4 (16×16 box average) -> blurry ho
 Anisotropic 8× uses min(dx, dy) = 2 -> picks Mip 1 (2×2), then takes 8 taps along the 16-texel major axis!
 ```
 
-| Filter mode | Taps per sample | Shimmering | Floor sharpness at grazing angles |
-| --- | --- | --- | --- |
-| No mipmaps (bilinear) | 4 | Severe moiré + texture cache thrash | Sharp but noisy |
-| Trilinear | 8 | None | Blurry at shallow angles |
-| Anisotropic 4×–16× | 4–16 (adaptive, only on oblique pixels!) | None | Crisp all the way to the horizon |
+Trilinear filtering can only average over a square. It has to use the long side of the patch, so the floor gets blurry sideways as well. ==Anisotropic filtering== takes a sharper level and reads it several times along the patch.
 
-Because hardware anisotropic filtering only takes extra taps when `max(dx, dy) / min(dx, dy) > 1`, flat walls facing the camera cost **nothing extra**. Slanted pixels pay for their extra taps, so measure `8×` against `16×` in a view that is mostly floor.
+| Filter mode | Reads per pixel | Flicker in the distance | Floor seen at a low angle |
+| --- | --- | --- | --- |
+| No mipmaps (bilinear) | 4 texels | Strong, and the cache does not help | Sharp but noisy |
+| Trilinear | 8 texels | None | Blurry |
+| Anisotropic 4×–16× | Up to 4–16 samples of 8 texels, only where the patch is long | None | Sharp into the distance |
+
+The extra samples are only taken when `max(dx, dy) / min(dx, dy) > 1`, so a flat wall that faces the camera costs nothing extra. A floor does cost more. Compare `8×` with `16×` in a view that is mostly floor.
 
 ---
 
 ## Common failure modes
 
-- **Generating mipmaps in sRGB instead of linear light:** Averaging gamma-encoded `0.0` (black) and `1.0` (white) gives `0.5` in sRGB, which displays at `0.5^2.2 = 21.8%` brightness instead of `50%`! Distant foliage, brick, and metallic patterns turn noticeably darker as they recede. Always decode sRGB → linear, downsample, then re-encode.
-- **Normal maps losing roughness at distance (specular aliasing):** Averaging unit normal vectors in mipmaps shortens them toward `(0, 0, 1)`, making bumpy distant surfaces look like smooth plastic mirrors (or sparkle violently). Convert normal variance into increased roughness in lower mip levels (Toksvig / LEAN mapping).
-- **Texture atlas bleeding across mip levels:** Downsampling an atlas blends neighboring sprites together at mip 2+. Pad atlas tiles (or switch to `Texture2DArray`, where each slice has its own independent mip chain with zero bleeding).
-- **Alpha-cutout foliage vanishing at distance:** Averaging alpha across thin leaves drops distant texels below the `0.5` alpha-test threshold, making trees go bald 30 meters away. Scale alpha coverage per mip level so the fraction of opaque texels matches mip 0.
-- **Calling `texture()` inside a divergent branch:** Because `dFdx`/`dFdy` rely on 2×2 quads, sampling inside a non-uniform branch can compute garbage derivatives and pick the wrong mip level (visible as 1-pixel colored outlines). Use `textureGrad()` or compute derivatives outside the branch.
+- Averaging sRGB values. Pictures store brightness on a curve called sRGB. The average of black (`0.0`) and white (`1.0`) on that curve is `0.5`, and the screen shows it at `0.5^2.2 = 21.8%` of the light of white, where `50%` would be right. Leaves, bricks and metal get darker with distance. Convert from sRGB to linear light, shrink the picture, then convert it back.
+- Bumps that turn smooth in the distance. A normal map stores the direction of every bump. Averaged, those directions point almost straight out, `(0, 0, 1)`, so a rough surface far away shines like plastic or starts to sparkle. Make up for the lost bumps with more roughness in the smaller levels. Two known methods are Toksvig and LEAN mapping.
+- Neighbors that mix in a texture atlas. From about level 2 on, the pictures on the sheet run into each other. Leave a strip of edge color around each one, or use a `Texture2DArray`, where every picture has its own mip levels.
+- Leaves that vanish. A leaf is cut out where its alpha is above `0.5`. Averaging thin leaves pulls the alpha below that, and trees look bald 30 meters away. Scale the alpha of each level until the same share of texels passes the test as in level 0.
+- Calling `texture()` inside an `if` that differs from pixel to pixel. `dFdx` and `dFdy` need all four pixels of the 2×2 square. When some of them skip the branch, the GPU picks a wrong level, and you see colored outlines 1 pixel wide. Compute the derivatives before the branch and pass them to `textureGrad()`.

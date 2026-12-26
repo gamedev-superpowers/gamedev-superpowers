@@ -75,8 +75,8 @@ Tile collision works the same in VR. If the tiles are blocks around the player, 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Celeste & TowerFall Physics](https://maddymakesgames.com/articles/celeste_and_towerfall_physics/index.html) (Maddy Thorson, Actor Basics). How two shipped games keep integer positions, move a pixel at a time and keep the leftover fraction.
 - [The guide to implementing 2D platformers](http://higherorderfun.com/blog/2012/05/20/the-guide-to-implementing-2d-platformers/) (Rodrigo Monteiro (Higher-Order Fun), 2012, Type #2: Tile Based (Smooth)). The clearest step-by-step account of which tiles to look at and in what order, with slopes and one-way ground after it.
+- [Celeste & TowerFall Physics](https://maddymakesgames.com/articles/celeste_and_towerfall_physics/index.html) (Maddy Thorson, Actor Basics). How two shipped games keep integer positions, move a pixel at a time and keep the leftover fraction.
 - [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), OnCollideV and UpwardCornerCorrection). The shipped movement code, including the corner correction on a head bump.
 - [Ghost Collisions](https://box2d.org/posts/2020/06/ghost-collisions/) (Erin Catto, 2020). Why a box trips on flat ground made of several shapes, and what a physics engine has to know to stop it.
 - [Collision detection and response](https://jonathanwhiting.com/tutorial/collision/) (Jonathan Whiting). The smallest version: find the few tiles under a rectangle, then move and test x and y separately.

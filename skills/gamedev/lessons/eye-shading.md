@@ -72,4 +72,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **The Last of Us Part II**: Naughty Dog shot its own reference and rebuilt the shader: a diffuse normal for the inner iris and a specular normal for the cornea, a computed limbus, screen-space shadows from lids and lashes, and a caustic tuned by hand. [The Technical Art of The Last of Us Part II](https://advances.realtimerendering.com/s2020/NaughtyDog_TechArt_TLOU2-final.pptx)
+- **The Last of Us Part II**: Naughty Dog shot its own reference, took most features from Jorge Jimenez's published work, and changed the rest: a diffuse normal for the inner iris and a specular normal for the cornea, a computed limbus, screen-space shadows from lids and lashes, and a caustic tuned by hand. [The Technical Art of The Last of Us Part II](https://advances.realtimerendering.com/s2020/NaughtyDog_TechArt_TLOU2-final.pptx)

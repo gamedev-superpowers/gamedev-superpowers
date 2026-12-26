@@ -64,10 +64,10 @@ Cutout edges shimmer badly in a headset. With forward rendering and MSAA turn on
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Finding Next Gen: CryEngine 2](https://advances.realtimerendering.com/s2007/Mittring-Finding_NextGen_CryEngine2(Siggraph07%20Course%20Notes).pdf) (Martin Mittring (Crytek), 2007, Section 8.6.2, Dissolve). An engine dissolving between levels of detail in the early depth pass.
 - [Disintegrating Meshes with Particles in 'God of War'](https://www.youtube.com/watch?v=ajNSrTprWsg) (Rupert Renard (Santa Monica Studio), 2019, Minutes 3 to 8). The cutout test with a noise texture, and particles born from the pixels about to disappear.
 - [Dissolve Shader Breakdown](https://www.cyanilux.com/tutorials/dissolve-shader-breakdown/) (Cyanilux, tutorial). The step-by-step graph, with a glowing edge and a height-based direction.
 - [Shader Sauce: How to Use Shaders to Create Stylized VFX](https://www.youtube.com/watch?v=pqdVG_qcKok) (Veer Sharma (ProbablyMonsters), 2021, Minutes 11 to 15). Why eating a texture away from its dark parts looks richer than fading it.
 - [Restoring the Forest: Capturing the Themes of 'Kena' Through VFX](https://www.youtube.com/watch?v=bpFdfrg8SvY) (Nolan Carnahan (Ember Lab), 2022, Minutes 13 to 15). A shipped world clearing with noise dissolves, and the draw call problem that came with it.
 - [To Early-Z, or Not To Early-Z](https://therealmjp.github.io/posts/to-earlyz-or-not-to-earlyz/) (Matt Pettineo, 2021, Discard/Alpha Test). What throwing pixels away does to early depth testing.
+- [Finding Next Gen: CryEngine 2](https://advances.realtimerendering.com/s2007/Mittring-Finding_NextGen_CryEngine2(Siggraph07%20Course%20Notes).pdf) (Martin Mittring (Crytek), 2007, Section 8.6.2, Dissolve). An engine dissolving between levels of detail in the early depth pass.
 - [Spatial shaders](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/spatial_shader.html) (Godot Engine contributors). Alpha scissor, discard and which outputs push a material into the transparent pipeline.

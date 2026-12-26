@@ -247,7 +247,7 @@
   }
   // Puts everything where position `id` has it.
   function stand(S, id) {
-    const { room, states } = S.graph;
+    const { states } = S.graph;
     S.id = id; S.step = null; S.me = { from: states[id].at, at: states[id].at, via: -1 };
     S.stones = states[id].blocks.map((at) => ({ from: at, at, via: -1 }));
     
@@ -376,7 +376,7 @@
     if (S.refused) { const v = S.refused.t; dots.put(S.refused.x, 0.06, S.refused.z, 0.36 + v * 0.15, light('#ff4a5e', 2), 1 - v, DOT.ring); }
 
     // the sky: one star for each position
-    const seen = S.bloom * (graph.deepest + 2), at = stars.map((p) => skyPoint(p, S.turn, S.tilt)), faint = graph.states.length > 200 ? 0.75 : 1, inPath = new Set(S.path);
+    const seen = S.bloom * (graph.deepest + 2), at = stars.map((p) => skyPoint(p, S.turn, S.tilt)), faint = graph.states.length > 200 ? 0.75 : 1;
     for (const [a, b] of graph.edges) { const late = seen - Math.max(depth[a], depth[b]); if (late <= 0) continue; const tint = mix(starTint(graph, a), starTint(graph, b), 0.5), gone = graph.left[b] < 0; lines.put(at[a], late < 1 ? mix(at[a], at[b], late) : at[b], 0.7, tint, (gone ? 0.13 : 0.30) * faint); }
     states.forEach((_, i) => { const late = seen - depth[i]; if (late <= 0) return; const [px, py, pz] = at[i], tint = starTint(graph, i), exit = graph.left[i] === 0, pop = 1 + Math.exp(-late * 2.5) * 1.6, dim = graph.left[i] < 0 ? 0.55 : 1, blink = 0.82 + 0.18 * Math.sin(t * 1.7 + i * 2.7); dots.put(px, py, pz, (exit ? 0.085 : 0.042) * pop, exit ? GOLD : tint.map((v) => v * 1.5), dim * blink, DOT.disc); dots.put(px, py, pz, (exit ? 0.34 : 0.15) * pop, exit ? GOLD : tint, 0.32 * dim * blink); });
     const ribbon = (ids, tint, width, alpha, upto = 1e9) => { for (let k = 0; k < ids.length - 1 && k < upto; k++) { const part = Math.min(1, upto - k); lines.put(at[ids[k]], part < 1 ? mix(at[ids[k]], at[ids[k + 1]], part) : at[ids[k + 1]], width, tint, alpha); } };

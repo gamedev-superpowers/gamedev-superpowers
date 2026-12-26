@@ -75,3 +75,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [How Not To Sort By Average Rating](https://www.evanmiller.org/how-not-to-sort-by-average-rating.html) (Evan Miller). Why a raw percentage misleads on small samples, and the Wilson lower bound with code.
 - [Evaluating Competitive Game Balance with Restricted Play](https://homes.cs.washington.edu/~zoran/jaffe2012ecg.pdf) (Alexander Jaffe, Alex Miller, Erik Andersen, Yun-En Liu, Anna Karlin, Zoran Popović, 2012). Measure balance before there are players, by pitting a restricted agent against a normal one.
 - ["Embarrassingly Causal": Causal Use of Associational Data in Magic The Gathering Drafts](https://arxiv.org/pdf/2604.18314) (Mark Louie F. Ramos, 2026). How public card win rates are confounded and selected, and what it takes to read them as cause.
+
+Shipped games:
+
+- **Clash Royale**: Let levels scale only damage and hit points so interactions hold, give every card a moment and a counter, change old cards by small stat steps about monthly, and judge them by use rate, win rate and your own play. [Balancing Cards in Clash Royale](https://www.youtube.com/watch?v=bHLQQh8Ctu4)
+- **Opus Magnum**: Give a small toolset, an open task and unlimited room, so any working machine passes, then offer cost, cycles and area to players who want to improve. [Open-Ended Puzzle Design at Zachtronics](https://www.youtube.com/watch?v=U4uH1ynH3Rs)
+- **Slay the Spire**: Aim for every card to have a place, not equal strength; send data from every finished run to your own server, question what inflates it, and ship changes often enough to see their effect. [Slay the Spire: Metrics Driven Design and Balance](https://www.youtube.com/watch?v=7rqfbvnO_H0)

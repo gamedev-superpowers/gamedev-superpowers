@@ -1,8 +1,8 @@
 ## Why Euler angles break in 3D
 
-Storing a character or camera orientation as three angles `(yaw, pitch, roll)` feels intuitive until you pitch straight up—and suddenly lose an entire axis of rotation.
+Three angles `(yaw, pitch, roll)` are an easy way to store where a character or a camera points. They work until the pitch goes straight up. Then one way to turn disappears.
 
-Consider the standard intrinsic `Z-Y-X` Euler rotation matrix `R = R_z(psi) * R_y(theta) * R_x(phi)` (yaw `psi`, pitch `theta`, roll `phi`). When you apply small angular increments `(dphi, dtheta, dpsi)` over time, the resulting world-space angular velocity `omega` is linked to the Euler rates by the **Euler Jacobian** `J`:
+Take the usual order `R = R_z(psi) * R_y(theta) * R_x(phi)`, with yaw `psi`, pitch `theta` and roll `phi`. When the three angles change over time, the object turns around some axis at some speed. That is its angular velocity `omega`. A matrix `J`, the Jacobian, says how `omega` follows from the speeds of the three angles:
 
 ```text
 omega = J(theta, psi) * [ dphi/dt, dtheta/dt, dpsi/dt ]^T
@@ -14,90 +14,90 @@ J     = [ sin(psi)*cos(theta)    cos(psi)   0 ]
 det(J) = cos(theta)
 ```
 
-Now look at what happens as pitch `theta` approaches `±90°`:
+Three things go wrong. The first two happen when the pitch `theta` gets close to `±90°`:
 
-1. **Rank collapse (gimbal lock).** At `theta = +90°`, `cos(theta) = 0`, so `det(J) = 0`. Column 1 becomes `[0, 0, -1]^T` and column 3 is `[0, 0, +1]^T`. Roll and yaw now spin around the **exact same world axis**—your 3-DOF controller has collapsed into a 2-DOF mechanism, and there is an entire direction of angular velocity it cannot produce.
-2. **Velocity explosion near the poles.** Even before hitting `90°`, inverting `J` to compute the Euler rates needed for a smooth turn divides by `cos(theta)`. At `theta = 89.5°`, `1 / cos(89.5°) = 114.6`—a gentle `1°/s` turn about a horizontal axis demands `114.6°/s` of both roll and yaw, making cameras and aircraft violently snap overhead.
-3. **Interpolation arcs wildly.** Linearly interpolating `(yaw, pitch, roll)` between two orientations does not follow a shortest path on the sphere of rotations (`SO(3)`); a turret rotating between two clean poses dips, rolls, and sweeps through a bloated curve.
+1. One axis is lost. At `theta = +90°`, `cos(theta) = 0`, so `det(J) = 0`. Column 1 becomes `[0, 0, -1]^T` and column 3 is `[0, 0, +1]^T`, so roll and yaw now turn around the same axis of the world. Of three ways to turn, two are left. This is ==gimbal lock==.
+2. The angles race near the pole. For a smooth turn you need the speeds of the three angles that give a certain `omega`, and working backward divides by `cos(theta)`. At `theta = 89.5°`, `1 / cos(89.5°) = 114.6`. A gentle `1°/s` turn around a horizontal axis can then need `114.6°/s` of both roll and yaw, so cameras and aircraft snap around when they point almost straight up.
+3. The path between two orientations bends. Blend the three angles one by one, and the object does not take the shortest way. A turret that turns from one good pose to another dips and rolls in between.
 
-**Unit quaternions** avoid the coordinate singularity altogether by lifting 3D rotations onto the 4D unit hypersphere `S^3`.
+Unit quaternions have no such place where an axis disappears. They use four numbers in place of three, and every orientation becomes a point on the unit sphere in four dimensions, written `S^3`.
 
 ---
 
-## Unit quaternions and the rotation sandwich
+## Unit quaternions and how they turn a vector
 
-A quaternion `q = w + xi + yj + zk` (stored as `(x, y, z, w)` or `(w, v)` where `v = (x, y, z)`) represents a rotation of angle `theta` around a unit axis `u` using the **half-angle**:
+A quaternion `q = w + xi + yj + zk` is stored as `(x, y, z, w)`, or as a number and a vector, `(w, v)` with `v = (x, y, z)`. It stands for a turn by the angle `theta` around an axis `u` of length 1, and it stores half of that angle:
 
 ```text
 q = [ cos(theta / 2),  u * sin(theta / 2) ]
 ||q||^2 = w^2 + x^2 + y^2 + z^2 = 1
 ```
 
-Hamilton's multiplication rule for `p = (p_w, p_v)` and `q = (q_w, q_v)` is:
+Two quaternions `p = (p_w, p_v)` and `q = (q_w, q_v)` are multiplied with Hamilton's rule:
 
 ```text
 p * q = ( p_w * q_w - dot(p_v, q_v),
           p_w * q_v + q_w * p_v + cross(p_v, q_v) )
 ```
 
-To rotate a 3D vector `v` by a unit quaternion `q`, embed `v` as a pure quaternion `(0, v)` and evaluate the **sandwich product**:
+To turn a vector `v`, write it as the quaternion `(0, v)`, multiply it by `q` from the left and by the inverse of `q` from the right:
 
 ```text
 v' = q * (0, v) * q^-1
 ```
 
-Because `||q|| = 1`, the inverse is just the conjugate `q^-1 = q* = (w, -x, -y, -z)`—no division or matrix inversion needed. Multiplying on both sides cancels the scalar part back to zero and applies the half-angle twice, yielding a full `theta` rotation.
+Because `||q|| = 1`, the inverse only flips three signs: `q^-1 = q* = (w, -x, -y, -z)`. There is no division and no matrix to invert. Each of the two multiplications adds half of the angle, so together they turn the vector by the full `theta`. The first number of the result comes out as zero again, which leaves a plain vector.
 
-### The fast cross-product form
+### A shorter form
 
-Expanding `q * (0, v) * q*` naively runs two full quaternion multiplies (32 multiplies, 24 adds). Simplifying the algebra using the BAC-CAB vector identity collapses it to **15 multiplies and 15 adds**—faster than building a 3×3 matrix when rotating a single vector:
+Written out, `q * (0, v) * q*` takes two full quaternion multiplications, which is 32 multiplies and 24 adds. With some algebra it shrinks to 15 multiplies and 15 adds. For a single vector, that is less work than building a 3×3 matrix first:
 
 ```text
 t  = 2 * cross(q.xyz, v)
 v' = v + q.w * t + cross(q.xyz, t)
 ```
 
-| Operation | Multiplies | Adds | Storage | Best use case |
+| Operation | Multiplies | Adds | Storage | Best for |
 | --- | --- | --- | --- | --- |
-| Rotate 1 vector (sandwich cross form) | 15 | 15 | 16 B (`float4`) | Per-entity transform, bone/joint queries |
-| Convert quat to 3×3 matrix + rotate `N` vectors | 15 + 9N | 12 + 6N | 36 B (`mat3`) | Skinning or transforming batches (`N >= 3`) |
-| Compose two rotations (quat vs `mat3`) | 16 vs 27 | 12 vs 18 | 16 B vs 36 B | Deep skeletal hierarchies (`50–200` joints) |
+| Turn 1 vector (shorter form) | 15 | 15 | 16 B (`float4`) | One point per object, one bone or joint |
+| Convert to a 3×3 matrix and turn `N` vectors | 15 + 9N | 12 + 6N | 36 B (`mat3`) | Skinning, or batches of `N >= 3` |
+| Combine two rotations (quaternion or `mat3`) | 16 or 27 | 12 or 18 | 16 B or 36 B | Skeletons with `50–200` joints |
 
 ---
 
-## Double cover and the sign-flip trap
+## Two quaternions for every orientation
 
-Because `q` uses `theta / 2`, negating every component gives:
+Because `q` holds half of the angle, changing all four signs does this:
 
 ```text
 -q = [ -cos(theta / 2), -u * sin(theta / 2) ]
    = [  cos((theta + 2*pi) / 2),  u * sin((theta + 2*pi) / 2) ]
 ```
 
-Rotating by `theta + 360°` lands on the exact same 3D orientation, and indeed `(-q) * v * (-q)* = (-1)^2 * (q * v * q*) = q * v * q*`. Mathematically, unit quaternions (`SU(2)`) are a **double cover** of 3D rotations (`SO(3)`): every physical orientation corresponds to two antipodal points `q` and `-q` on `S^3`.
+That is a turn by `theta + 360°`, which ends in the same orientation. The two minus signs cancel when you turn a vector: `(-q) * v * (-q)* = (-1)^2 * (q * v * q*) = q * v * q*`. So every orientation has two quaternions, `q` and `-q`, on opposite sides of the sphere. This is called the ==double cover==.
 
-This causes one of the most notorious animation bugs in game development. Suppose keyframe `A` is at `0°` (`q_a = [1, 0, 0, 0]`) and keyframe `B` is at `10°`—except the exporter stored it in the opposite hemisphere as `-q_b ≈ [-0.996, -0.087, 0, 0]`.
+For a single pose it makes no difference which one you store. For a blend it does. Say keyframe `A` is at `0°` (`q_a = [1, 0, 0, 0]`) and keyframe `B` is at `10°`, but the exporter stored `B` on the other side, as `-q_b ≈ [-0.996, -0.087, 0, 0]`.
 
-- Their 4D dot product is `dot(q_a, -q_b) = -0.996 < 0`.
-- Interpolating from `q_a` to `-q_b` travels `175°` across `S^3`, which rotates the 3D bone by **350° the long way around** instead of `10°`!
+- Their dot product is `dot(q_a, -q_b) = -0.996 < 0`.
+- The way from `q_a` to `-q_b` is `175°` long on the sphere, and the bone turns twice as far. It goes `350°` the long way around where `10°` would do.
 
-> [!WARNING] Always align hemispheres before blending
-> Before any SLERP, NLERP, or multi-pose weighted sum, test `dot(q0, q1) < 0.0f`. If negative, negate `q1` (all four components). In an N-way blend, align every input quaternion against the first (or highest-weight) quaternion so all operands sit in the same half-space.
+> [!WARNING] Check the sign before every blend
+> Before a SLERP, an NLERP or a weighted sum of several poses, test `dot(q0, q1) < 0.0f`. If it is negative, negate all four components of `q1`. When you blend more than two, compare each one with the first, or with the one that has the most weight.
 
 ---
 
-## SLERP vs NLERP: angular velocity and cost
+## SLERP and NLERP: speed and cost
 
-Once `q0` and `q1` are in the same hemisphere (`cosTheta = dot(q0, q1) >= 0`), there are two standard ways to interpolate at `t in [0, 1]`:
+Once `q0` and `q1` are on the same side (`cosTheta = dot(q0, q1) >= 0`), there are two usual ways to blend them with a `t` in `[0, 1]`:
 
-1. **SLERP (Spherical Linear Interpolation)** walks the exact great-circle geodesic on `S^3` at **strictly constant angular velocity**:
+1. ==SLERP==, spherical linear interpolation, follows the arc between them at a constant turning speed:
    `slerp(q0, q1, t) = (sin((1 - t) * omega) * q0 + sin(t * omega) * q1) / sin(omega)`, where `omega = acos(cosTheta)`.
-2. **NLERP (Normalized Linear Interpolation)** blends linearly along the 4D chord and projects back onto the unit sphere:
+2. NLERP, normalized linear interpolation, takes the straight line between them and then sets the length back to 1:
    `nlerp(q0, q1, t) = normalize((1 - t) * q0 + t * q1)`.
 
-They trace the **exact same 3D path**; the only difference is speed along the arc. NLERP moves slightly faster near `t = 0.5` and slightly slower near the endpoints.
+Both turn the object along the same path. Only the speed differs. NLERP is a little faster near `t = 0.5` and a little slower at both ends.
 
-| Angle between `q0` and `q1` (3D) | Largest NLERP error (3D) |
+| Turn between `q0` and `q1` | Largest error of NLERP |
 | --- | --- |
 | `10°` (`omega = 5°` on `S^3`) | `0.001°` |
 | `30°` (`omega = 15°` on `S^3`) | `0.03°` |
@@ -105,16 +105,14 @@ They trace the **exact same 3D path**; the only difference is speed along the ar
 | `120°` (`omega = 60°` on `S^3`) | `2.2°` |
 | `170°` (`omega = 85°` on `S^3`) | `6.8°` |
 
-SLERP needs an `acos`, three `sin` calls and a division. NLERP needs one square root and a division.
+SLERP needs an `acos`, three `sin` calls and a division. NLERP needs one square root and a division. Which one to use depends on how far apart the two poses are:
 
-Notice two practical consequences for real engines:
-
-- **Animation sampling (30–60 Hz keyframes):** Adjacent keyframes rarely differ by more than `15°–30°`. NLERP's speed deviation is invisible (`< 0.1°`), and a weighted sum that you normalize once at the end is **commutative** (`A + B + C` does not depend on order, unlike a chain of SLERPs). It also avoids every trigonometric call.
-- **Camera rails & large-step turns (`> 60°`):** Use SLERP (or a fast polynomial SLERP approximation) when angular velocity constancy is noticeable or when interpolating sparsely placed waypoints.
+- Animation with 30–60 keys per second. Neighboring keys rarely differ by more than `15°–30°`, where NLERP is off by less than `0.1°`. Nobody sees that. When you add up several poses and normalize once at the end, the order does not matter (`A + B + C`), which is not true for a chain of SLERPs.
+- Camera rails and turns of more than `60°`. Use SLERP, or a polynomial that comes close to it, when the points lie far apart or a change of speed would show.
 
 ---
 
-## Core quaternion math in C++
+## Quaternion math in C++
 
 ```cpp
 #include <algorithm>
@@ -211,21 +209,30 @@ inline Quat slerp(Quat a, Quat b, float t) {
     };
 }
 ```
+```plain
+The basic tools for turning things with four numbers instead of three angles.
+
+1. Keep the four numbers at length one. Small rounding errors add up, and after many steps a turn would also change the size of things.
+2. Multiplying two of them gives one turn that does both, one after the other.
+3. A point is turned with a short formula that needs only two cross products.
+4. There are two ways to go from one turn to another. The quick one blends the numbers and corrects the length, and moves a little faster in the middle. The exact one keeps an even speed.
+5. The same turn can be written in two ways. Both functions flip one of the two if needed, so that the movement takes the short way round.
+```
 
 ---
 
-## Tangent-frame packing into a single SNORM16 quaternion
+## Packing a tangent frame into 8 bytes
 
-In a standard mesh vertex buffer, storing a full normal-mapping TBN basis (`Normal`, `Tangent`, `Bitangent` as three `float3`s) takes **36 bytes per vertex**—or **28 bytes** with `Normal` (`float3`) + `Tangent.xyzw` (`float4`). On a 5-million-vertex scene, that is 140–180 MB of vertex data for every pass that reads normals.
+A normal map needs three directions at every vertex: the normal, the tangent and the bitangent. Three `float3` take 36 bytes per vertex. A normal (`float3`) and a tangent with a sign (`float4`) take 28 bytes. In a scene with 5 million vertices, that is 140–180 MB to read in every pass that uses normals.
 
-Because `[T, B, N]` is an orthonormal 3×3 rotation matrix (with optional reflection `handedness = ±1` for mirrored UV islands), you can convert the proper right-handed basis `[T, handedness * B, N]` into a single unit quaternion and quantize it into **`int16_t[4]` (`SNORM16`) = 8 bytes per vertex**—a **3.5× to 4.5× reduction** in tangent-frame memory.
+The three directions stand at right angles to each other, so together they are a rotation, and a rotation fits into one quaternion. Where the UVs of a mesh are mirrored, the frame is mirrored too, and a sign called the handedness (`+1` or `-1`) records that. So convert `[T, handedness * B, N]` to a unit quaternion and store it as `int16_t[4]` (`SNORM16`). That takes 8 bytes per vertex, 3.5 to 4.5 times less.
 
-The trick is encoding the 1-bit UV handedness (`+1` or `-1`) **without adding another byte**, using the double-cover property:
+The handedness still needs one bit, and the double cover has one to spare:
 
-1. Build a right-handed basis matrix (`det = +1`) by flipping `B` if `dot(cross(N, T), B) < 0`.
-2. Convert that matrix to a unit quaternion `q` with `q.w >= 0`.
-3. Clamp `q.w` away from zero (`bias = 1.0f / 32767.0f`) and renormalize `(x, y, z)`, so `q.w` is **strictly positive** after 16-bit quantization.
-4. If the original TBN frame was left-handed (`handedness < 0`), negate the entire quaternion `q = -q`. Because `q` and `-q` decode to the **same** 3×3 rotation, the sign of `q.w` survives intact as a free 1-bit handedness flag!
+1. Build a right-handed matrix (`det = +1`). If `dot(cross(N, T), B) < 0`, flip `B`.
+2. Convert it to a unit quaternion `q` with `q.w >= 0`.
+3. Keep `q.w` at least one step above zero (`bias = 1.0f / 32767.0f`) and scale `(x, y, z)` to match, so that `q.w` is still positive after it is rounded to 16 bits.
+4. If the original frame was left-handed (`handedness < 0`), store `-q`. Both `q` and `-q` unpack to the same rotation, so the sign of `q.w` is free to carry the handedness.
 
 ```cpp
 #include <array>
@@ -288,8 +295,17 @@ PackedTBN packTangentFrame(Vec3 T, Vec3 B, Vec3 N) {
     return { toSnorm16(q.x), toSnorm16(q.y), toSnorm16(q.z), toSnorm16(q.w) };
 }
 ```
+```plain
+Stores how a point of a surface is turned in 8 bytes instead of 36.
 
-And the matching vertex shader unpack recovers `N`, `T`, and `B` in a handful of MAD instructions:
+1. A point has three arrows at right angles: along the texture, across it, and straight out of the surface. Together they are one turn, and four numbers are enough for that.
+2. In a mirrored texture, one arrow points the other way. Note this, and turn the arrow round before you go on.
+3. Convert the arrows to a turn. There are four formulas for it. Take the one that does not divide by a number close to zero.
+4. A turn stays the same when all its signs are flipped. So the sign is free to say whether the texture was mirrored.
+5. Round each number to 16 bits. The last one must not become zero, because zero has no sign.
+```
+
+The vertex shader unpacks `N`, `T` and `B` with a few multiplications and additions:
 
 ```glsl
 void unpackTangentFrame(vec4 q, out vec3 T, out vec3 B, out vec3 N) {
@@ -310,15 +326,18 @@ void unpackTangentFrame(vec4 q, out vec3 T, out vec3 B, out vec3 N) {
     B = cross(N, T) * handedness;
 }
 ```
+```plain
+The way back, in the shader: four numbers become three arrows again. The first arrow and the third follow from the turn, and the second stands at right angles to both. The sign of the last number says whether it has to be turned round, for a mirrored texture.
+```
 
-> [!TIP] Watch vertex interpolation across UV mirror seams
-> Never interpolate a packed `q` directly across a triangle whose vertices have opposite handedness signs (`q.w` positive on one vertex, negative on another). Split vertices along mirrored UV seams—just as you already do for normal-mapped tangents—so every triangle has consistent `sign(q.w)`.
+> [!TIP] Split the vertices along mirrored UV seams
+> Never let one triangle mix corners with a positive and a negative `q.w`, because the values between them mean nothing. Split the vertices along mirrored UV seams, as you already do for the tangents of a normal map. Then `sign(q.w)` is the same in every corner.
 
 ---
 
 ## Common failure modes
 
-- **Forgetting periodic renormalization:** Repeatedly multiplying incremental rotations (`q = dq * q`) drifts `||q||` off `1.0` due to float32 rounding. `q * v * q*` scales vectors by `||q||^2`, and in a float32 test that was off by 0.1 to 0.2% after 60,000 updates and still growing. Renormalize after every integration step.
-- **Unclamped `acos(dot)` NaNs:** Two identical unit quaternions can have `dot(a, b) = 1.0000001f` from rounding; `std::acos(1.0000001f)` returns `NaN` and propagates across the entire skeletal hierarchy in one frame.
-- **Using raw `mat3`-to-`quat` without Shepperd's branching:** Dividing by `sqrt(1 + trace)` alone blows up whenever the rotation approaches `180°` (`trace -> -1`), producing `NaN` tangents on back-facing UV islands.
-- **Expecting quaternions to store non-uniform scale or shear:** A unit quaternion strictly represents `SO(3)` rigid rotations. Always decompose TRS transforms into separate `(translation, rotation, scale)` before converting to quaternions.
+- Never normalizing. Each `q = dq * q` rounds a little, and `||q||` drifts away from `1.0`. `q * v * q*` scales vectors by `||q||^2`. In a float32 test that was off by 0.1 to 0.2% after 60,000 updates and still growing. Normalize after every update.
+- Calling `acos(dot)` without a clamp. Two equal unit quaternions can give `dot(a, b) = 1.0000001f` after rounding. `std::acos(1.0000001f)` returns `NaN`, and within one frame it spreads to the whole skeleton.
+- Converting every matrix with the same formula. Dividing by `sqrt(1 + trace)` fails when the turn comes close to `180°` (`trace -> -1`), and the tangents become `NaN`. Shepperd's method, used in the code above, picks the largest of four values to divide by.
+- Expecting a quaternion to store scale or shear. A unit quaternion holds a rotation and nothing else. Split a transform into `(translation, rotation, scale)` before you convert it.

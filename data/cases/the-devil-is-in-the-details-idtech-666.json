@@ -1,0 +1,157 @@
+{
+ "title": "How Doom (2016) fits hundreds of lights into a 60 fps frame",
+ "searchTitle": "Doom (2016): many lights and decals at 60 fps",
+ "steam": 379720,
+ "tldr": {
+  "problem": "id wanted 60 frames a second at 1080p with ==dynamic lights everywhere==, decals on the walls and lit smoke.",
+  "trick": "Cut the view into a 3D grid, give ==each box its own list== of lights and decals, and draw with one shader path.",
+  "price": "The shaders had to be ==tuned to the console GPUs== by hand, down to how many registers they use.",
+  "steal": "Light smoke and sparks ==at a small fixed size== in a separate image, away from the screen resolution."
+ },
+ "facts": [
+  [
+   "Target",
+   "60 Hz at 1080p",
+   "It was one of the first requirements written down.",
+   "talk"
+  ],
+  [
+   "Shaders",
+   "about 100",
+   "The team also aimed at about 350 pipeline states, to avoid a flood of shader variants.",
+   "talk"
+  ],
+  [
+   "Frame",
+   "about 6.5 ms for surfaces",
+   "The opaque pass, with shadow caching at about 3 ms and post-processing about 2.5 ms in the talk's breakdown.",
+   "talk"
+  ],
+  [
+   "Hotspot",
+   "about 300 lights",
+   "The busiest scene shown also had about 1,200 decals.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A list for every box",
+   "text": [
+    "A forward renderer lights each surface while drawing it, so every extra light normally costs every pixel. Doom cuts the view into ==16 by 8 by 24 boxes==, thinner near the camera. [[talk]]",
+    "A programmer who took the game apart counted 3,072 boxes, each with room for 256 lights and 256 decals. [[study]]",
+    "The processor works out which lights, decals and reflection probes reach each box. A pixel then loops over its own box only, and glass gets the same lists without an extra pass. [[talk]]"
+   ],
+   "number": [
+    "16 × 8 × 24",
+    "boxes in the view"
+   ],
+   "lesson": "clustered-shading"
+  },
+  {
+   "title": "Decals without draw calls",
+   "text": [
+    "Decals, the small pictures that add detail to walls and props, are boxes projecting from one ==8k atlas==. They are applied while the wall itself is being shaded, so they add no draw calls. [[talk]]",
+    "Artists place them by hand and set how far each stays visible. The limit is 4,000 in view, with 1,000 or fewer usually on screen. [[talk]]"
+   ],
+   "number": [
+    "0",
+    "draw calls for decals"
+   ],
+   "lesson": "decals"
+  },
+  {
+   "title": "Lighting smoke on the cheap",
+   "text": [
+    "Lighting every pixel of a smoke cloud is costly, and lighting only its corners loses shadows. Smoke is soft, so each particle's light is computed on a small square, from ==8 to 32 pixels== wide, inside an atlas. [[talk]]",
+    "The particle is still drawn at full resolution and reads that square with a smooth filter. The cost no longer grows with the screen, and was about 0.1 ms, up to about 1 ms at worst. [[talk]]"
+   ],
+   "number": [
+    "~0.1 ms",
+    "typical cost of particle lighting"
+   ],
+   "read": "particle-system",
+   "watch": [
+    "panel",
+    "28:58"
+   ]
+  },
+  {
+   "title": "Neighbors ask for the same things",
+   "text": [
+    "Looking at their GPU traffic, the programmers saw that pixels processed together nearly always read the ==same box==, or boxes with much the same contents. Each was fetching the data on its own. [[talk]]",
+    "Stepping through the list together, with a shortcut when all sit in one box, took the PlayStation 4 opaque pass at 1080p from 8.9 ms to 6.2 ms. [[talk]]"
+   ],
+   "number": [
+    "8.9 → 6.2 ms",
+    "for the PS4 opaque pass"
+   ]
+  },
+  {
+   "title": "Start the next frame early",
+   "text": [
+    "Shadow and depth passes hardly use the GPU's compute units. So post-processing, anti-aliasing and blending in the interface for one frame run on the compute queue ==while the next frame's shadows== are being drawn. [[talk]]",
+    "Limiting how much of the GPU each pass may grab saved up to 1.5 ms in some scenes. [[talk]]"
+   ],
+   "lesson": "async-compute"
+  },
+  {
+   "title": "Fewer pixels when it gets hot",
+   "text": [
+    "When the GPU is loaded, the game draws into a smaller part of the same image and lets ==temporal anti-aliasing== blend samples taken at different sizes. [[talk]]",
+    "The PlayStation 4 mostly stayed at 100%. The Xbox version scaled more aggressively. The price was extra shader code, and at the time this was the only option on OpenGL. [[talk]]"
+   ],
+   "lesson": "render-scale"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Lighting particles per corner lost detail, adding tessellation suited the consoles badly, and doing it per pixel cost too much.",
+   "source": "talk"
+  },
+  {
+   "text": "Stepping through lists together gets much slower when neighboring pixels touch many boxes. So it was switched off for the pass that lights particles.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Sort lights, decals and probes into the same 3D grid, so one lookup serves them all.",
+  "Compute soft, blurry effects at their own low resolution and upscale them.",
+  "Look for passes that leave compute units idle and overlap work on them."
+ ],
+ "avoid": [
+  "You have a handful of lights and no decals. A plain forward renderer is simpler and as fast.",
+  "Your engine already clusters lights. Build content for it, not a second system.",
+  "Your scene's cost is CPU-bound, so lighting tricks on the GPU will not move the frame time."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "slides",
+   "title": "The Devil is in the Details: idTech 666",
+   "by": "Tiago Sousa and Jean Geffroy",
+   "year": 2016,
+   "url": "https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf",
+   "why": "The renderer's authors, with frame costs, grid sizes and dead ends.",
+   "first": true
+  },
+  {
+   "id": "study",
+   "kind": "article",
+   "title": "DOOM (2016) - Graphics Study",
+   "by": "Adrian Courrèges",
+   "year": 2016,
+   "url": "https://www.adriancourreges.com/blog/2016/09/09/doom-2016-graphics-study/",
+   "why": "Pictures of each pass of one frame, including the particle lighting atlas."
+  },
+  {
+   "id": "panel",
+   "kind": "video",
+   "title": "QuakeCon - DOOM Uncapped",
+   "by": "Robert Duffy, Billy Khan, Tiago Sousa and Shale Williams",
+   "year": 2016,
+   "url": "https://www.youtube.com/watch?v=4mr5uezENlg",
+   "why": "Sousa explains to players why smoke is lit in small squares."
+  }
+ ]
+}

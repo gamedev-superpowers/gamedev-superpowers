@@ -1,0 +1,154 @@
+{
+ "title": "How Far Cry 5 made rivers that run downhill",
+ "steam": 552520,
+ "tldr": {
+  "problem": "Montana needed ==fast, sloping rivers and many waterfalls==, which flat water with a moving normal map cannot show.",
+  "trick": "Artists draw water as splines, and the renderer builds the wavy surface ==on screen, pixel by pixel==, moved by baked flow maps.",
+  "price": "Letting water write depth meant ==two depth buffers== in the engine, and a long list of bugs.",
+  "steal": "==Bake the flow of the whole world== ahead of time, and give artists water types instead of a color picker."
+ },
+ "facts": [
+  [
+   "Budget",
+   "2 ms",
+   "The GPU time set for water. Async compute brought it to about 1.34 ms, if the frame has gaps. No machine is named.",
+   "talk"
+  ],
+  [
+   "Waterfalls",
+   "50 or more",
+   "Grujic's estimate of how many Montana has, which earlier games had built by hand.",
+   "talk"
+  ],
+  [
+   "Team",
+   "Ubisoft Toronto and AMD",
+   "A 3D team lead and an AMD engineer who helped speed up the shaders gave the talk.",
+   "talk"
+  ],
+  [
+   "Released",
+   "2018",
+   "The talk was given shortly before the game shipped.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Flat water would not do",
+   "text": [
+    "You walk up to a Montana river and it is rushing downhill. A normal map can fake ripples, but ==not a sloped, moving surface==, and rapids on flat water look wrong. [[talk]]",
+    "The old tools hurt too. A lake could mean switching on water in 20 or 30 sectors, and every terrain change broke the hand made joins at waterfalls. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "2:17"
+   ]
+  },
+  {
+   "title": "Draw a line, get a river",
+   "text": [
+    "Now an artist drops points for a lake, or draws a spline for a river and sets its width and depth. The tool, made in Houdini, ==reshapes the terrain underneath== and adds rocks, moss and dirt. [[talk]]",
+    "The same world tools pass a water map on, so plants know where the banks are. Level artists mostly shaped the ground themselves and then laid the river in it. [[world]]"
+   ],
+   "watch": [
+    "talk",
+    "5:19"
+   ],
+   "read": "splines"
+  },
+  {
+   "title": "Triangles only where you look",
+   "text": [
+    "Artists hand over a very coarse mesh. The renderer notes which 32 pixel screen tiles contain water, and draws a ==finely divided sheet on each one==. [[talk]]",
+    "Each vertex reads the depth of the water itself to find its place in the world, then is pushed by noise and splashes. Splashes are stamped by particles, so a helicopter can churn a pond. [[talk]]"
+   ],
+   "number": [
+    "600",
+    "water bodies on screen in some heavy scenes"
+   ],
+   "watch": [
+    "talk",
+    "16:02"
+   ],
+   "read": "occlusion-culling"
+  },
+  {
+   "title": "Water that bends around rocks",
+   "text": [
+    "A ==flow map== stores which way the water moves at each spot. The whole world's is baked offline by a flood fill, steered around corners by a map of distances to shores and rocks. [[talk]]",
+    "The same distances place foam along banks and stones. The foam texture is sampled twice, out of step, so it never visibly pulses. [[talk]]"
+   ],
+   "lesson": "flow-maps"
+  },
+  {
+   "title": "Pick a water, not a color",
+   "text": [
+    "Artists choose from a table of water types, or make one. Each says ==how much red, green and blue the water scatters== and how cloudy it is. [[talk]]",
+    "From those numbers the same shader gives clear streams, muddy rivers, ocean and sulfur ponds, with the materials blending where two waters meet. [[talk]]"
+   ],
+   "lesson": "water-shading"
+  },
+  {
+   "title": "The cost of writing depth",
+   "text": [
+    "This water writes its own depth, so every later effect must choose between depth with water and depth without. Grujic warns that you are ==setting yourself up for a lot of bugs==. [[talk]]",
+    "The screen space reflections had a surprise too: the fishing rod left a flickering line across the water, fixed by an extra pass. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "40:53"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Artists used to paint the water's normal maps. It repeated too much, so the shape now comes from layered noise.",
+   "source": "talk"
+  },
+  {
+   "text": "Where two water bodies touched on screen, the mesh could stretch off into the distance. A compute pass finds those joins and lowers the displacement there.",
+   "source": "talk"
+  },
+  {
+   "text": "The distant noise still works in screen space, and the team planned to move it into world space.",
+   "source": "talk"
+  },
+  {
+   "text": "The water tool could also carve riverbeds by itself, and almost no level artist used that.",
+   "source": "world"
+  }
+ ],
+ "copy": [
+  "Ask one engine function for water height and flow, and use it for physics and rendering alike.",
+  "Bake flow from the shoreline offline, and reuse the same distance map for foam.",
+  "Describe water by how it scatters light, and let artists pick from a table.",
+  "Filter the surface's roughness with distance, or its glint will sparkle."
+ ],
+ "avoid": [
+  "Calm lakes and ponds only. A flat plane with scrolling normal maps does the job.",
+  "An engine where many effects already read one depth buffer. Writing water into it touches all of them.",
+  "A game at sea. This system was built for inland rivers, lakes and falls, and open waves need another method."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Water Rendering in 'Far Cry 5'",
+   "by": "Branislav Grujic and Cristian Cutocheras",
+   "year": 2018,
+   "url": "https://www.youtube.com/watch?v=4oDtGnQNCx4",
+   "why": "Tools, tessellation, flow and lighting, with a long list of what went wrong.",
+   "first": true
+  },
+  {
+   "id": "world",
+   "kind": "talk",
+   "title": "Procedural World Generation of Far Cry 5",
+   "by": "Étienne Carrier",
+   "year": 2018,
+   "url": "https://www.youtube.com/watch?v=JBp8zvLVsgg",
+   "why": "The other side of the water tool: how it feeds the plants and how level artists really used it."
+  }
+ ]
+}

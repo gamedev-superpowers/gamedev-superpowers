@@ -50,12 +50,12 @@ Add a plane, a box and a rounded shape from a function library. Combine them wit
 
 **Lessons:** [Signed distance fields](../lessons/signed-distance-fields.md), [Debug drawing and in-game tools](../lessons/debug-visualization.md)
 
-- [Distance functions](https://iquilezles.org/articles/distfunctions/) (Inigo Quilez, 2013). A catalogue of the distance functions and the operators that combine them.
+- [Distance functions](https://iquilezles.org/articles/distfunctions/) (Inigo Quilez, 2013). A catalog of the distance functions and the operators that combine them.
 - [Smooth minimum](https://iquilezles.org/articles/smin/) (Inigo Quilez). Smooth blending of two shapes and the variants that exist.
 
 ## 5. Add soft shadows and ambient occlusion
 
-March a second ray toward the light and keep the smallest ratio of distance to travelled length for a penumbra. Add ambient occlusion by sampling the distance field along the normal.
+March a second ray toward the light and keep the smallest ratio of distance to traveled length for a penumbra. Add ambient occlusion by sampling the distance field along the normal.
 
 **Check:** The shadow of a pole is sharp at its base and widens with distance from the pole. Moving the sharpness constant from 8 to 64 narrows the penumbra. Creases between shapes become darker with occlusion on and not with it off.
 

@@ -67,4 +67,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Cyberpunk 2077**: A translation pass maps light indices from one frame to the next. Primitive lights go through ReSTIR with uniform sampling, emissive surfaces and the sky use BRDF sampling, and spatial samples are not fed back into the temporal loop. [Cyberpunk 2077 – Ray Tracing: Overdrive, ReSTIR Integration](https://intro-to-restir.cwyman.org/presentations/2023ReSTIR_Course_Cyberpunk_2077_Integration.pdf)
+- **Cyberpunk 2077**: A translation pass maps light indices from one frame to the next. Primitive lights go through ReSTIR with uniform sampling, while emissive surfaces and the sky use BRDF sampling. Build it in steps and compare each one with a slow reference path tracer. [Cyberpunk 2077 – Ray Tracing: Overdrive, ReSTIR Integration](https://intro-to-restir.cwyman.org/presentations/2023ReSTIR_Course_Cyberpunk_2077_Integration.pdf)

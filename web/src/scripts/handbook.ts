@@ -1,5 +1,5 @@
 import type { HandbookPayload } from '../pages/handbook.json';
-import { mountCopyButtons } from './copy-code';
+import { mountCodeBlocks } from './code-blocks';
 import { mountDemo } from './demo-player';
 import { doneSet, isDone, onProgress, paintProgress, rememberHandbookPlace, setDone } from './progress';
 import { mountStageBanner } from './scenes/stage-banner';
@@ -98,7 +98,7 @@ function mountPage(root: HTMLElement, slug: string) {
 
   rememberHandbookPlace(slug);
   mountStageBanner(root.querySelector('.page-opening canvas')!);
-  mountCopyButtons(root);
+  mountCodeBlocks(root);
   if (demo) mountDemo(demo).catch(console.error);
 
   // The section on screen is lit in the list.

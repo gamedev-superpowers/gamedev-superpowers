@@ -78,3 +78,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Prime, Teach, Observe: Tutorializing Innovative Mechanics](https://www.gdcvault.com/play/1020512/Prime-Teach-Observe-Tutorializing-Innovative) (Asher Vollmer, 2014). Preparing the player, helping them internalize a mechanic, and iterating on the result.
 - [Teaching Complex Games: Onboarding Redesign for 'Rainbow Six Siege'](https://www.gdcvault.com/play/1034254/Teaching-Complex-Games-Onboarding-Redesign) (Marc Ballart Germ (Ubisoft Barcelona), 2024). Onboarding a very complex live game, past the first tutorial into the early player journey.
 - [Master of the Katana: Melee Combat in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=1ih5BxnJu2I) (Chris Zimmerman (Sucker Punch), 2021, Minutes 31 to 35). Makes a new ability's first use easy and rewarding, trained at a moment that suits it.
+
+Shipped games:
+
+- **Hearthstone**: Remove each rule and check whether depth goes with it: cut phases, resource cards and tapping, keep summoning sickness, and add one cheap class power to restore choices. [Hearthstone: 10 Bits Of Design Wisdom](https://www.youtube.com/watch?v=pyjDMPTgxxk)
+- **Opus Magnum**: Give a small toolset, an open task and unlimited room, so any working machine passes, then offer cost, cycles and area to players who want to improve. [Open-Ended Puzzle Design at Zachtronics](https://www.youtube.com/watch?v=U4uH1ynH3Rs)

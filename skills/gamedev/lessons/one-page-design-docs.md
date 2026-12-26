@@ -72,3 +72,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Find the Elements](https://basecamp.com/shapeup/1.3-chapter-04) (Ryan Singer). Two quick ways to sketch a feature before detail: a map of places and actions, and rough marker drawings.
 - [Myth vs. Method](https://media.gdcvault.com/GD_Mag_Archives/GDM_June_2002.pdf) (Mark Cerny and Michael John, 2002). The case against writing a huge design document before the game can be played.
 - [The Cabal: Valve's Design Process For Creating Half-Life](https://www.gamedeveloper.com/design/the-cabal-valve-s-design-process-for-creating-i-half-life-i-) (Ken Birdwell, 1999). The other side: a team that wrote more than 200 pages, and gave one person the job of keeping it.
+
+Shipped games:
+
+- **FTL: Faster Than Light**: Hold one target feeling, build the simplest version of each idea and cut whatever does not serve it, even space combat's ship movement. ['FTL: Faster Than Light' Postmortem: Designing Without a Pitch](https://www.youtube.com/watch?v=P4Um97AUqp4)

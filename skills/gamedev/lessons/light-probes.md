@@ -66,4 +66,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Tom Clancy's The Division**: Probes store precomputed radiance transfer: which surfaces each one sees and how much sky. The GPU relights them from the current sun, sky and local lights, in about 1 ms on Xbox One, so lights change with no rebake. [Global Illumination in Tom Clancy's The Division](https://www.youtube.com/watch?v=04YUZ3bWAyg)
+- **Tom Clancy's The Division**: Probes store precomputed radiance transfer: which surfaces each one sees and how much sky. Each frame the GPU relights two 64 m sectors of them from the current sun, sky and local lights, in about 1 ms on Xbox One, so lights change with no rebake. [Global Illumination in Tom Clancy's The Division](https://www.youtube.com/watch?v=04YUZ3bWAyg)

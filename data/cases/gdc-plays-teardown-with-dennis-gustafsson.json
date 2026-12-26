@@ -1,0 +1,230 @@
+{
+ "title": "How Teardown breaks anything without a single mesh wall",
+ "searchTitle": "How Teardown breaks anything, voxel by voxel",
+ "steam": 1167630,
+ "tldr": {
+  "problem": "Surfaces do not know what is inside them, so ==cutting meshes apart== in real time is hard and usually faked with prepared pieces.",
+  "trick": "Every object is ==its own small grid of voxels==, drawn and collided directly from that data.",
+  "price": "A custom engine, ==no bounced light== in the original renderer, and a house can stand on one voxel.",
+  "steal": "Keep a second, ==one-bit copy of the world== that only answers whether a ray is blocked."
+ },
+ "facts": [
+  [
+   "Team",
+   "2 main developers",
+   "Dennis Gustafsson and Emil Bengtsson, with contractors, as told in November 2020.",
+   "gdc"
+  ],
+  [
+   "Voxel",
+   "10 centimeters",
+   "Far smaller than in typical voxel games, so a level holds a great many of them.",
+   "podcast"
+  ],
+  [
+   "Engine",
+   "Written from scratch",
+   "The graphics used OpenGL, and a later console port moved them to Direct3D 12.",
+   "podcast"
+  ],
+  [
+   "Time",
+   "2017 to 2019 prototyping",
+   "The technology came first, and the heist game was settled on about two years in.",
+   "podcast"
+  ],
+  [
+   "Released",
+   "Early access, 2020",
+   "The finished game followed in 2022.",
+   "podcast"
+  ],
+  [
+   "Lighting",
+   "No bounced light",
+   "The renderer was designed before graphics cards had hardware ray tracing, and it has no global illumination.",
+   "lv"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Thousands of little grids, not one",
+   "text": [
+    "Knock a chunk out of a brick wall and it tumbles, turns and lands at an angle. In Minecraft everything stays lined up with one world grid. Teardown instead has ==thousands of small voxel volumes==, and each is square only to itself. [[gdc]]",
+    "A wall, a chair and a piece of debris are each a volume that can move and rotate freely. Physics and rendering both work straight on the voxels, with no triangles. Water surfaces and power lines are the exceptions. [[gdc]]"
+   ],
+   "number": [
+    "10 cm",
+    "per voxel"
+   ],
+   "watch": [
+    "gdc",
+    "10:43"
+   ]
+  },
+  {
+   "title": "Draw a box, then walk into it",
+   "text": [
+    "To put a volume on screen, the graphics card rasterizes its bounding box. For each pixel of that box, a shader steps along the ray through the grid until it hits a filled voxel. That walk is ==ray marching==. [[gdc]]",
+    "The hit voxel is one byte that points into a palette holding color and material. Break an object and there is no surface to rebuild: the pieces are new, smaller volumes that keep the same palette. [[gdc]] [[spray]]"
+   ],
+   "watch": [
+    "gdc",
+    "50:27"
+   ],
+   "read": "raymarching-sdf"
+  },
+  {
+   "title": "A shadow world made of bits",
+   "text": [
+    "Boxes solve what you see, not what blocks the light. Gustafsson stamps every object into one large 3D texture where a voxel is ==only one bit==, full or empty. Shadows are traced through it, and so is ambient occlusion, the darkening in corners. It knows no colors, so the image in a mirror has to come from the screen. [[blog]] [[gdc]]",
+    "The processor keeps the copy current and the graphics card traces it. In a 2018 prototype, a 100 by 100 by 25 meter world at 5 centimeters fit in 292 MB instead of the two gigabytes that one byte per voxel would take. [[blog]] [[podcast]]",
+    "Driving something huge, such as the yacht, is expensive because so many voxels must be stamped again. [[podcast]]"
+   ],
+   "number": [
+    "292 MB",
+    "for the prototype's shadow volume"
+   ],
+   "watch": [
+    "gdc",
+    "19:09"
+   ],
+   "read": "ray-tracing"
+  },
+  {
+   "title": "A spray can with 255 slots",
+   "text": [
+    "One byte per voxel saves memory and leaves no room for paint. Each palette has at most 255 materials, and spraying yellow or scorching black needs another color, not an edit to a pixel. [[spray]]",
+    "So while loading, the game ==fills unused slots with tinted variants== and builds a table from each material to its painted one. When a palette is full, the closest existing color stands in, and a few never change. [[spray]]"
+   ],
+   "read": "palette-tricks"
+  },
+  {
+   "title": "A house on one voxel",
+   "text": [
+    "Cut away almost a whole ground floor and the house stays up, as long as something still connects it. Teardown does ==not simulate structural stress==. Gustafsson says they still do not know how to build it for hundreds of millions of voxels. [[podcast]]",
+    "Even finding what had come loose was hard. At early access, a very large house could stay floating with nothing under it, because the search could span the whole level. A faster method arrived a few months later. [[podcast]]"
+   ],
+   "read": "destruction-and-fracture"
+  },
+  {
+   "title": "Send the cut, not the voxels",
+   "text": [
+    "A test in 2021 sent changed voxel data to other players, and breaking a large object choked the connection. The multiplayer added years later sends ==commands such as cut a hole here==, applied by every machine in the same order, with the cutting rewritten in integer math so results match. [[multi]]",
+    "Moving objects use ordinary state updates instead. The host keeps a priority queue per player and stays near one megabit for each. [[multi]]"
+   ],
+   "lesson": "state-sync-priority",
+   "number": [
+    "1 Mbit",
+    "per client, about"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Lighting in screen space, which only knew what the camera saw, so things behind your head cast no proper shadow. It moved to voxel space.",
+   "source": "podcast"
+  },
+  {
+   "text": "A heist limited by supplies, such as a single bomb. With endless destruction and so little to do it with, it was not much fun.",
+   "source": "podcast"
+  },
+  {
+   "text": "A driving game where destruction was mostly decoration. Gustafsson wanted it to decide how you solve a problem.",
+   "source": "podcast"
+  },
+  {
+   "text": "Levels that change a lot when you come back, partly because of what you had broken. Gustafsson had pictured far more of that than the game has, and cut it back.",
+   "source": "design"
+  }
+ ],
+ "copy": [
+  "Give every breakable object its own grid and transform, so debris needs no special case.",
+  "Separate the data that answers visibility from the data that holds color.",
+  "Design the goal around what the technology cannot forbid: Teardown lets you plan freely, and the alarm timer only runs once the heist begins.",
+  "Show a limit early. The first house teaches that walls do not fall from their own weight."
+ ],
+ "avoid": [
+  "Your levels depend on walls and locked doors to steer the player. Gustafsson says most games would not work with everything breakable.",
+  "You need bounced light or smooth curved shapes. This renderer was built for neither.",
+  "A commercial engine already covers your game. No engine supported this technique natively."
+ ],
+ "quotes": [
+  {
+   "text": "it’s one of those games where gameplay was designed to fit the technology, rather than the other way around",
+   "by": "Dennis Gustafsson",
+   "source": "design"
+  }
+ ],
+ "sources": [
+  {
+   "id": "gdc",
+   "kind": "video",
+   "title": "GDC Plays Teardown with Dennis Gustafsson",
+   "by": "GDC Festival of Gaming",
+   "year": 2020,
+   "venue": "YouTube",
+   "url": "https://www.youtube.com/watch?v=Z8QbY-xmbUQ",
+   "first": true,
+   "why": "Gustafsson explains volumes, rendering and collision while the game plays on screen."
+  },
+  {
+   "id": "podcast",
+   "kind": "interview",
+   "title": "Teardown and Voxel-Based Rendering with Dennis Gustafsson (episode 1772)",
+   "by": "Joe Nash, Software Engineering Daily",
+   "year": 2024,
+   "url": "https://softwareengineeringdaily.com/wp-content/uploads/2024/12/SED1772-Teardown.txt",
+   "why": "Looks back at the prototypes, the voxel size and what the engine cannot do."
+  },
+  {
+   "id": "blog",
+   "kind": "article",
+   "title": "From screen space to voxel space",
+   "by": "Dennis Gustafsson",
+   "year": 2018,
+   "venue": "Voxagon Blog",
+   "url": "https://blog.voxagon.se/2018/10/17/from-screen-space-to-voxel-space.html",
+   "why": "The shadow volume with its sizes and costs, written while it was being built."
+  },
+  {
+   "id": "spray",
+   "kind": "article",
+   "title": "The Spraycan",
+   "by": "Dennis Gustafsson",
+   "year": 2020,
+   "venue": "Voxagon Blog",
+   "url": "https://blog.voxagon.se/2020/12/03/spraycan.html",
+   "why": "How materials are stored per voxel and how paint fits into the palette."
+  },
+  {
+   "id": "design",
+   "kind": "article",
+   "title": "Teardown design notes",
+   "by": "Dennis Gustafsson",
+   "year": 2020,
+   "venue": "Voxagon Blog",
+   "url": "https://blog.voxagon.se/2020/11/05/teardown-design-notes.html",
+   "why": "What destruction did to level design and why the game is a two-phase heist."
+  },
+  {
+   "id": "multi",
+   "kind": "article",
+   "title": "The unlikely story of Teardown Multiplayer",
+   "by": "Dennis Gustafsson",
+   "year": 2026,
+   "venue": "Voxagon Blog",
+   "url": "https://blog.voxagon.se/2026/03/13/teardown-multiplayer.html",
+   "why": "How destruction and physics are kept the same for several players."
+  },
+  {
+   "id": "lv",
+   "kind": "interview",
+   "title": "Teardown Developer Breaks Down Multiplayer and Voxel Destruction Tech",
+   "by": "80 Level",
+   "year": 2026,
+   "url": "https://80.lv/articles/teardown-developer-breaks-down-multiplayer-and-voxel-destruction-tech",
+   "why": "Gustafsson compares voxel volumes with meshes and says what the lighting leaves out."
+  }
+ ]
+}

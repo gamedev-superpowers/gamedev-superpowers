@@ -76,8 +76,8 @@ Never slow the headset view or the tracked hands, which must follow the body at 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/watch?v=3Omb5exWpd4) (Ian Cofino (Afterburner Studios), 2022, Minutes 36 to 38). How one system for freezing and slowing time was built, and why it eases in and out.
 - [Slow-mo Tips And Tricks](https://gamedeveloper.com/design/slow-mo-tips-and-tricks) (Megan Fox, 2017). When to start the effect, how to tween it, and how to leave some objects out, with video and Unity code.
+- [Dreamscaper: Killer Combat on an Indie Budget](https://www.youtube.com/watch?v=3Omb5exWpd4) (Ian Cofino (Afterburner Studios), 2022, Minutes 36 to 38). How one system for freezing and slowing time was built, and why it eases in and out.
 - [How Killing Floor's coolest mechanic made it in at the last minute](https://www.pcgamesn.com/killing-floor-2/killing-floor-2-zed-time-trigger) (PCGamesN, with John Gibson (Tripwire), 2017). Audio trouble, multiplayer trouble and the rules that decide when the effect fires.
 - [Max Payne 3 multiplayer details: a chat with the lead designer](https://gamesradar.com/max-payne-3-multiplayer-details-chat-lead-designer) (GamesRadar, with Charlie Bewsher (Rockstar), 2012, The last questions). A line-of-sight rule that makes bullet time work between players.
 - [The origin and future of frozen time FPS hit SUPERHOT, and the positive crunching behind it](https://www.gamedeveloper.com/disciplines/the-origin-and-future-of-frozen-time-fps-hit-superhot-and-the-positive-crunching-behind-it) (John Polson, 2013). Why a game about stopped time kept its sound playing.

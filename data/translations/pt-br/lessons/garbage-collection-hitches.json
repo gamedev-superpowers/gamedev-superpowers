@@ -1,8 +1,8 @@
 {
-  "source": "b579cf1375c8",
+  "source": "a1517f68524e",
   "name": "Travadas do coletor de lixo",
   "title": "Travadas do garbage collector: ache e elimine os picos",
-  "tagline": "pare de gerar lixo a cada frame",
+  "tagline": "Pare de gerar lixo a cada frame",
   "text": "Seu jogo roda cravado a 60 fps e, a cada poucos segundos, engasga por um frame. Em lutas grandes, os engasgos vêm mais vezes. Nada no profiler parece lento, a não ser um pico com a etiqueta GC.\n\nEm C#, Java, Lua ou no sistema de UObjects da Unreal, a memória de objetos que ninguém mais referencia é recuperada por um ==coletor de lixo== que roda de vez em quando. Cada lista, string ou closure nova criada no Update aumenta a pilha. Quando o coletor roda, pode ter que percorrer muitos objetos vivos e gastar vários milissegundos: uma ==travada==. Lutas grandes geram mais lixo, então as travadas vêm mais rápido.\n\nHá dois caminhos. Gerar menos lixo: reaproveite listas e buffers, use um ==pool== para os objetos que nascem e somem, e evite montar strings, boxing, LINQ e closures no código que roda todo frame; a coluna GC Alloc do profiler deve marcar zero na maioria dos frames. E controlar quando a coleta roda: ligue a coleta incremental, que espalha o trabalho por vários frames, e colete de propósito em pausas naturais, como telas de carregamento e menus.",
   "sections": {
     "When to use it": "Qualquer engine com uma camada de script que usa coletor de lixo: Unity (C#), Unreal (UObjects), Godot (C#), além de scripts em Lua/JS. Aparece mais em sessões longas, nos consoles e em celulares com pouca memória.",
@@ -10,22 +10,22 @@
     "Common mistakes": "Medir o GC só em testes curtos, quando a travada aparece depois de minutos.\nUsar pool e ainda alocar no código que reinicia os objetos.\nChamar uma coleta completa no meio do jogo para “fazer uma limpeza”.\nMontar strings todo frame para uma interface que não mudou.\nNa Unreal, ter uma quantidade enorme de UObjects que o coletor precisa percorrer toda vez."
   },
   "question": {
-    "question": "Seu jogo em C# roda cravado a 60 FPS por 40 segundos e congela por 18 ms, em um ritmo constante que acelera em batalhas grandes. O profiler mostra concatenação de strings e new List<Enemy>() no Update(). Por que isso causa picos periódicos, e não uma lentidão constante?",
+    "question": "Um jogo em C# roda a 60 fps, mas a cada 40 segundos congela por 18 ms, e com mais frequência em batalhas grandes. Em cada frame, Update() monta strings e cria uma nova List<Enemy>(). Por que isso causa um congelamento de vez em quando, e não uma lentidão constante?",
     "answers": [
-      "As alocações de cada frame enchem o heap gerenciado até a coleta parar tudo e pausar o jogo",
-      "Alocar novas instâncias de List esvazia a fila de comandos da GPU quando o heap passa de 64 MB",
-      "A concatenação de strings roda em uma thread de fundo que bloqueia o Update() a cada 40 segundos"
+      "Cada objeto é barato de criar, mas o lixo se acumula até o coletor rodar",
+      "Cada lista faz a GPU esperar um pouco, e com 64 MB de listas ela precisa recomeçar",
+      "As strings são montadas em outra thread, que para o Update() a cada 40 segundos"
     ],
-    "why": "Alocar pequenos objetos temporários é barato um a um, então o FPS médio parece ótimo. Até o heap gerenciado encher e o GC pausar o jogo para achar e varrer o lixo. Reaproveite listas e buffers para manter perto de zero as alocações por frame.",
+    "why": "Um objeto pequeno é rápido de criar, então a maioria dos frames parece normal. Os que ninguém usa mais ficam na memória até o coletor de lixo vasculhar tudo, e é isso que leva os 18 ms. Batalhas grandes enchem a memória mais cedo, então crie a lista uma vez e reaproveite. A GPU não sabe nada de listas do C#, e o Update() monta as strings na própria thread.",
     "practice": [
       {
-        "question": "Para evitar picos de 18 ms do coletor durante o combate, alguém chama GC.Collect() no fim de cada frame. Por que isso costuma ser uma má solução?",
+        "question": "O coletor de lixo congela o jogo por 18 ms durante o combate. Agora um dev chama GC.Collect() no fim de cada frame. Por que isso é uma correção ruim?",
         "answers": [
-          "Percorrer o heap vivo a cada frame gasta ms sem parar; reaproveite buffers e colete nas transições",
-          "Chamar GC.Collect() no Update() desliga a coleta incremental até o fim da sessão",
-          "Runtimes gerenciados ignoram o GC.Collect() até o lixo alocado passar de 1 GB"
+          "Ele vasculha todos os objetos vivos a cada vez, então agora todo frame paga por isso",
+          "Ele desliga a coleta incremental até o jogo ser iniciado de novo",
+          "Ele é ignorado pelo runtime até haver mais de 1 GB de lixo"
         ],
-        "why": "Uma coleta completa percorre as referências vivas do heap toda vez que roda. Tirar as alocações do código mais executado (pools, arrays reaproveitados, nada de boxing ou LINQ) e limpar no carregamento das fases deixa o combate sem travadas."
+        "why": "Uma coleta completa leva tempo mesmo com pouco lixo, porque olha todos os objetos que ainda estão em uso. Gere menos lixo: reaproveite listas e buffers e use um pool para objetos que aparecem e somem. Depois faça a coleta em uma tela de carregamento, onde uma pausa não importa. A chamada não muda nenhuma configuração, e a coleta roda mesmo quando você pede."
       }
     ]
   },

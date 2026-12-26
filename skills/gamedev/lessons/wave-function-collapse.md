@@ -68,3 +68,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Bad North**: The island is collapsed from about 300 modules, starting with rules such as sky around the outside and water at the bottom. Each module carries a simple idea of how it can be walked, a heuristic keeps the walkable area growing, and islands without enough beach are discarded. [Wave Function Collapse in Bad North](https://www.youtube.com/watch?v=0bcZb-SsnrA)
+- **Townscaper**: Let the player build on an irregular grid whose dual is made only of four-sided cells, fill those with skewed corner pieces, and let a constraint solver pick pieces that fit together. Give rare pieces a high priority and strict edges. [How Townscaper Works: A Story Four Games in the Making](https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making)

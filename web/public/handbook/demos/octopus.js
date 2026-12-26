@@ -59,7 +59,6 @@
   }
   // The answer is the move with the most visits, which one lucky game cannot change.
   const pick = (s) => s.root.kids.reduce((a, k) => (!a || k.visits > a.visits ? k : a), null);
-  const answer = (board, who, passes, options) => { const s = newSearch(board, who, options); for (let k = 0; k < passes; k++) pass(s); return pick(s).move; };
 
   // ---------------------------------------------------------------- where things are
   const CELL = 62, ROW = 35, LEFT = 72, TOP = 286, FLOOR = TOP + ROWS * ROW, TIP = 196, HEAD = [320, 79];

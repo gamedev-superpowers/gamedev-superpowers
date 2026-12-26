@@ -49,3 +49,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Art of Game Design: A Book of Lenses, 3rd ed.](https://www.routledge.com/The-Art-of-Game-Design-A-Book-of-Lenses-Third-Edition/Schell/p/book/9781138632059) (Jesse Schell, 2019, Chapter 7, Brainstorming Tips (Defer Judgement & Incubate)). Practical habits for separating wild idea generation from analytical filtering.
 - [Game Design Workshop: A Playcentric Approach to Creating Innovative Games, 4th ed.](https://www.gamedesignworkshop.com/) (Tracy Fullerton, 2018, Chapter 6, Conceptualization). Structured divergent brainstorming, mind-mapping and selection workflows for game teams.
 - [Designing Games: A Guide to Engineering Experiences](https://tynansylvester.com/book/) (Tynan Sylvester, 2013, Part Three, on the process of design). How to keep yourself and a team motivated without fear, and how that bends decisions.
+
+Shipped games:
+
+- **Balatro**: Dress a new system in a theme people already know, put a hobby project down when the drive goes, and limit a demo by its content instead of its rounds. [The Balatro Timeline](https://localthunk.com/blog/balatro-timeline-3aarh)

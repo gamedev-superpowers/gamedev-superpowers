@@ -47,6 +47,14 @@ for roughness in (0.1, 0.25, 0.5, 0.75, 1.0):
 
 assert abs(furnace(1.0, 4096) - (1 - log(2))) < 1e-8
 ```
+```plain
+Puts a shiny material into a room in which every wall glows equally. A material that loses no light would look exactly as bright as the walls. This formula comes out darker.
+
+1. Go through all directions from which light can come, and add up what the material sends back.
+2. A rough surface has tiny hills that stand in each other's way. The formula drops the light that hits a second hill, although it would really bounce on and get out. The roughest surface keeps only 31%.
+3. Print the result for five surfaces, once with 512 steps and once with 131,072. For a very smooth surface, 512 steps are too few, because they miss its narrow highlight.
+4. The last column divides the exact value by the rough one. It should be 1. For the smoothest surface it is 2.7, and a correction built on it would make the material far too bright.
+```
 
 The columns are roughness, coarse E, fine E and the corrected result. At 0.1 roughness a mostly smooth mirror appears to need enormous compensation. The coarse integration missed the narrow peak. Increasing the lookup texture's dimensions alone cannot fix an inaccurate integral at each entry. Concentrate samples around the peak or use a better quadrature rule.
 

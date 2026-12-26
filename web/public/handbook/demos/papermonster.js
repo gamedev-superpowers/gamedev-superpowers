@@ -6,7 +6,6 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light } = Glow;
   const W = U.W, VIEW = 408, PANEL = 192, H = VIEW + PANEL, TAU = Math.PI * 2;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); }, spring = (x) => { const u = clamp(x, 0, 1); return 1 - Math.exp(-6 * u) * Math.cos(9 * u) * (1 - u); };
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -16,7 +15,7 @@
     { name: 'Movement', color: '#e2604a', hair: '#4a2f2a', skin: '#f3c39a', cut: 0 }, { name: 'Graphics', color: '#3b86bd', hair: '#e8b04a', skin: '#e9b48a', cut: 1 }, { name: 'Animation', color: '#eeb03a', hair: '#2c2430', skin: '#8f5b3f', cut: 2 },
     { name: 'AI', color: '#6d5fd0', hair: '#c4552f', skin: '#f6cfae', cut: 3 }, { name: 'Writing', color: '#35a077', hair: '#efe6d6', skin: '#c98c62', cut: 1 }, { name: 'Levels', color: '#d2699f', hair: '#3a2a4a', skin: '#a86f4c', cut: 0 },
   ];
-  const [MOVE, LOOK, POSE, MIND, WORDS, ROOM] = CREW.map((_, k) => k), WAIT = 1;
+  const [, LOOK, POSE, MIND, WORDS, ROOM] = CREW.map((_, k) => k), WAIT = 1;
   // Part k is drawn by person k. The levels person draws no part and builds the room.
   const PARTS = [
     { name: 'legs', options: ['boots', 'spider', 'tentacles'] }, { name: 'body', options: ['fur', 'neck', 'box'] }, { name: 'arms', options: ['wings', 'claws', 'noodles'] }, { name: 'head', options: ['one eye', 'three eyes', 'big mouth'] }, { name: 'hat', options: ['fire', 'crown', 'umbrella'] },

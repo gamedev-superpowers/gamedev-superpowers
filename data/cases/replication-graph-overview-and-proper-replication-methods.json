@@ -1,0 +1,147 @@
+{
+ "title": "How Fortnite's server stopped asking every object",
+ "tldr": {
+  "problem": "With ==100 players and about 50,000 replicated objects==, asking each object about each connection overloads the server's processor.",
+  "trick": "Keep ==lists that last across frames== and are shared between players, such as one list per square of the map.",
+  "price": "Game code must ==tell the system when things change==, and someone has to write rules for the special cases.",
+  "steal": "Do a ==cheap rough sort first==, so the exact distance and priority checks run on a short list."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Epic Games",
+   "Epic built the Replication Graph plugin for its own battle royale and ships it with Unreal Engine.",
+   "docs"
+  ],
+  [
+   "Players",
+   "100 per match",
+   "Every game starts with that many connected players.",
+   "docs"
+  ],
+  [
+   "Objects",
+   "about 50,000",
+   "These are the actors in the map that the server may have to send.",
+   "docs"
+  ],
+  [
+   "Released",
+   "Unreal Engine 4.20",
+   "The livestream presents it as one of the main server optimizations made for the game.",
+   "live"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "See why asking each object fails",
+   "text": [
+    "In Unreal's older method each object answers for itself, through functions that say whether a player should receive it and how urgent it is. The server cannot know when the answers will change, so it must ==ask again and again==. [[live]]",
+    "The cost grows with connections and objects together. Updating less often or in turns would save processor time, but every player would see staler data. [[docs]]"
+   ],
+   "watch": [
+    "live",
+    "9:16"
+   ],
+   "number": [
+    "50,000",
+    "actors, for 100 connections"
+   ]
+  },
+  {
+   "title": "Keep the lists between frames",
+   "text": [
+    "The new system is a graph of ==nodes==. For each connection, the server asks the graph for lists of objects to send. A node may keep a list ready, build it on demand, or take one that the game code maintains. [[live]]",
+    "Because the lists persist, much of the work is ==shared across players and frames==. Player states, team objects and things that matter to one owner get nodes of their own, since sorting them by place makes no sense. [[live]]",
+    "Epic's blog shows the general layout of the graph that Fortnite uses, and says the code had heavy testing in the live game. [[blog]]"
+   ],
+   "watch": [
+    "live",
+    "13:48"
+   ]
+  },
+  {
+   "title": "File each object under every cell it reaches",
+   "text": [
+    "Most objects only matter nearby, so the map is cut into a ==flat grid== with a list per cell. An object is not filed only where it stands: a chest goes into every cell that its visible range touches. [[live]]",
+    "A player then just reads the list of the cell they are in, without measuring the distance to every object on the island. [[live]]"
+   ],
+   "lesson": "spatial-partitioning"
+  },
+  {
+   "title": "Check distance on the short list",
+   "text": [
+    "Being in the list does not mean being sent. The grid is a ==rough first pass==, like the one physics engines make, and a distance check and a priority sort still follow. [[live]]",
+    "The point is where the check runs. In a given spot some ==45,000 objects are nowhere near==, and measuring each of them for 100 connections every frame would add up. The engineer guesses the grid leaves a few percent to look at. [[live]]"
+   ],
+   "lesson": "interest-management",
+   "number": [
+    "45,000",
+    "objects typically far from a given spot"
+   ]
+  },
+  {
+   "title": "Treat still and owned things differently",
+   "text": [
+    "Each cell separates objects that ==never move==, ones that usually do, and ones that can fall asleep. A dropped weapon may roll down a hill, then settles and stops needing position checks. [[live]]",
+    "A player's own pawn, inventory and current weapon need no stored list: the server can ==look them up from the connection== when it gathers. During the lobby, where everyone stands close together, update rates are turned down and then restored. [[live]]"
+   ],
+   "watch": [
+    "live",
+    "42:46"
+   ]
+  }
+ ],
+ "copy": [
+  "Keep relevance lists alive between frames and share them across players.",
+  "File an object in every grid cell its range overlaps, then check exact distance.",
+  "Print the graph and what each connection pulled from it, then shrink that list."
+ ],
+ "avoid": [
+  "The game is small. Epic's engineer calls this advanced work, for around 100 players and very many objects.",
+  "Everybody needs to know about almost everything, as in a small arena. A grid would filter nothing.",
+  "The project is made only in Blueprint. The nodes are written in C++, and the engineer would not use it there."
+ ],
+ "sources": [
+  {
+   "id": "live",
+   "kind": "talk",
+   "title": "Networking in 4.20: The Replication Graph (Unreal Engine livestream)",
+   "by": "Epic Games",
+   "year": 2018,
+   "venue": "Unreal Engine",
+   "url": "https://www.youtube.com/watch?v=CDnNAAzgltw",
+   "first": true,
+   "why": "Epic's engineers walk through the code and Fortnite's own graph."
+  },
+  {
+   "id": "blog",
+   "kind": "article",
+   "title": "Replication Graph Overview and Proper Replication Methods",
+   "by": "Epic Games",
+   "year": 2018,
+   "venue": "Unreal Engine tech blog",
+   "url": "https://www.unrealengine.com/tech-blog/replication-graph-overview-and-proper-replication-methods",
+   "why": "The short version, with a picture of the general layout of Fortnite's graph."
+  },
+  {
+   "id": "docs",
+   "kind": "docs",
+   "title": "Replication Graph in Unreal Engine",
+   "by": "Epic Games",
+   "venue": "Unreal Engine documentation",
+   "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/replication-graph-in-unreal-engine",
+   "why": "The reference, with the scale of a match and how to enable the system."
+  }
+ ],
+ "tried": [
+  {
+   "text": "Epic had an octree, a tree of nested boxes, for sorting objects by place. It had downsides, and a plain grid replaced it.",
+   "source": "live"
+  },
+  {
+   "text": "The old code asked, for every object and every player, whether that player had the object's part of the map loaded. With 30 or more parts, it became a hot spot. Now each part has its own list, skipped whole.",
+   "source": "live"
+  }
+ ]
+}

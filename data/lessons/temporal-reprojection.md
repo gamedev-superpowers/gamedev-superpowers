@@ -34,6 +34,13 @@ function jitteredProjection(proj, frame, width, height) {
   return p;
 }
 ```
+```plain
+Moves the camera by less than a pixel in every frame, so that each pixel looks at a slightly different point. After 16 frames, it has looked at 16.
+
+1. Take the next of 16 points. They are spread evenly, without clumps and gaps.
+2. Move them so that they lie around the middle of the pixel.
+3. Add this distance to the camera in such a way that near and far things move by the same amount on the screen.
+```
 
 Keep the ==unjittered== matrices too. Motion vectors must describe how the *surface* moved, not how the jitter moved, or a perfectly still scene shows motion and the history wobbles by half a pixel.
 
@@ -64,6 +71,13 @@ in vec4 clipNow, clipPrev; out vec2 velocity;
 void main() {
   velocity = (clipNow.xy / clipNow.w - clipPrev.xy / clipPrev.w) * 0.5; // in UV units
 }
+```
+```plain
+Works out how far each surface has moved on the screen since the last frame.
+
+1. Work out where a point is on the screen now, and where it was in the last frame. The movement of the camera counts, and so do that of the object and that of the character's pose.
+2. The tiny shift of the camera is left out here. With it, things that stand still would seem to move. It is used only for drawing.
+3. The difference between the two places is the motion.
 ```
 
 Any object that skips this pass (a skinned mesh writing the same pose twice, a shader that scrolls UVs, a particle) may retain only camera motion. With a fixed camera that means reading the same screen location, which may have held a different surface: that is the classic ==ghost trail==.
@@ -120,6 +134,14 @@ void main() {
 
   outColor = vec4(toRGB(mix(hist, cur, alpha)), 1.0);
 }
+```
+```plain
+Mixes the new frame with the result of the frames before it.
+
+1. Among the 3 × 3 pixels around this one, find the nearest surface and take its motion. So edges move along with their object.
+2. Follow the motion back to where the point was. Take the new color alone if this place is outside the screen, if it was hidden until now, or after a cut.
+3. Look which colors the 3 × 3 pixels have now. If the old color does not fit in, pull it toward their middle until it does. This removes ghosts.
+4. Mix a small part of the new color into the old one, for example a tenth.
 ```
 
 Three choices in that code carry most of the quality:

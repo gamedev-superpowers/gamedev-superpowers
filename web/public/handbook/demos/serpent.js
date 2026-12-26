@@ -5,9 +5,8 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light, pill, DOT } = Glow;
+  const { pill, DOT } = Glow;
   const W = U.W, VIEW = 398, PANEL = 198, H = VIEW + PANEL, TAU = Math.PI * 2;
-  const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
@@ -72,7 +71,7 @@
     const { rings, frames, spine, lift, jaw, jl, jt } = pose(S), { base, side } = S.head; skin.begin(); bone.begin();
     skin.loft(rings, { ...o, lengths: [2.4, 2.4, 2.2, 1.9, 1, 0.55, 0.5, 0.5, 0.35, 0.1] }); skin.loft(jaw, { ...o, lengths: [0.6, 0.6, 0.4, 0.1] });
     skin.loft([[-22, -80, -190], [-6, 62, -196], [-58, 150, -200], [-126, 128, -196], [-112, 74, -186]].map((c, i, all) => { const way = unit(sub(all[Math.min(4, i + 1)], all[Math.max(0, i - 1)])), z = [0, 0, 1], r = [40, 36, 27, 15, 0.5][i]; return corners(c, z, cross(way, z), r, r); }), { ...o, lengths: [1.8, 1.6, 1.2] });
-    for (let i = 1; i < 5; i++) for (let k = 0; k < 3; k++) { const t = k / 3, a = spine[i], b = spine[Math.min(5, i + 1)], up = unit(add(frames[i].up.map((v) => v * (1 - t)), frames[Math.min(5, i + 1)].up, t)), way = unit(sub(b, spine[i - 1])), r = lerp(RADII[i] || 36, RADII[i + 1] || 34, t), j = t < 0.5 ? i : Math.min(5, i + 1), next = spine[j + 1] || rings[j + 1].reduce((m, q) => add(m, q, 0.25), [0, 0, 0]), c = seat(mid(spine[j - 1], spine[j]), spine[j], mid(spine[j], next), t < 0.5 ? 0.5 + t : t - 0.5); spike(bone, add(c, up, r * 0.86), up, way.map((v) => -v * 0.5), 8 + r * 0.07, r * 0.75, o); }
+    for (let i = 1; i < 5; i++) for (let k = 0; k < 3; k++) { const t = k / 3, b = spine[Math.min(5, i + 1)], up = unit(add(frames[i].up.map((v) => v * (1 - t)), frames[Math.min(5, i + 1)].up, t)), way = unit(sub(b, spine[i - 1])), r = lerp(RADII[i] || 36, RADII[i + 1] || 34, t), j = t < 0.5 ? i : Math.min(5, i + 1), next = spine[j + 1] || rings[j + 1].reduce((m, q) => add(m, q, 0.25), [0, 0, 0]), c = seat(mid(spine[j - 1], spine[j]), spine[j], mid(spine[j], next), t < 0.5 ? 0.5 + t : t - 0.5); spike(bone, add(c, up, r * 0.86), up, way.map((v) => -v * 0.5), 8 + r * 0.07, r * 0.75, o); }
     for (const m of [-1, 1]) {
       const spot = (z, y, x) => add(add(add(base, lift[0], z), lift[1], y), side, x * m), out = (z, y, x) => unit(add(add(lift[0].map((v) => v * z), lift[1], y), side, x * m)); spike(bone, spot(36, 40, 30), out(-0.5, 0.7, 0.45), lift[1].map((v, k) => v * 0.25 - lift[0][k] * 0.5), 11, 92, o); spike(bone, spot(30, 14, 50), out(-0.4, 0.15, 0.9), lift[0].map((v) => -v * 0.5), 9, 50, o); spike(bone, spot(76, 36, 26), out(0.2, 0.8, 0.5), lift[0].map((v) => -v * 0.3), 7, 26, o);
       for (let k = 0; k < 5; k++) { spike(bone, spot(84 + k * 16, -6 - k * 0.6, 31 - k * 2.6 - (k === 4 ? 5 : 0)), lift[1].map((v) => -v), [0, 0, 0], 4.4, k === 3 ? 30 : 17, o); if (k < 4) spike(bone, add(add(add(add(base, S.head.look, 16), S.head.top, -20), jl, 60 + k * 17), side, m * (25 - k * 2.6)), jt, [0, 0, 0], 3.8, k === 3 ? 24 : 14, o); }

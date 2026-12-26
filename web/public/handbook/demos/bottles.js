@@ -145,7 +145,7 @@
       const ring = (u) => { const w = 0.62 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u * 1.02), 2.6)), 0.6), keel = -0.42 + 0.30 * Math.pow(Math.abs(u), 3); return { x: u * 1.9, w, keel, rim: 0.30 + 0.26 * u * u }; };
       const n = 9; for (let k = 0; k < n; k++) for (const z of [1, -1]) {
         const a = ring(lerp(from, to, k / n)), b = ring(lerp(from, to, (k + 1) / n)), rows = 4; if (k === 4 && z > 0) continue;
-        for (let r = 0; r < rows; r++) { const at = (q, v) => { const u = v / rows; return [q.x, lerp(q.keel, q.rim, u), z * q.w * Math.pow(u, 0.55)]; }, tint = r % 2 ? wood : r ? dark : dark; for (const side of [1, -1]) { s.middle = [(a.x + b.x) / 2, 0, side * z * 20 ? (side > 0 ? 0 : z * 20) : 0]; s.face([at(a, r), at(b, r), at(b, r + 1), at(a, r + 1)], tint); } }
+        for (let r = 0; r < rows; r++) { const at = (q, v) => { const u = v / rows; return [q.x, lerp(q.keel, q.rim, u), z * q.w * Math.pow(u, 0.55)]; }, tint = r % 2 ? wood : dark; for (const side of [1, -1]) { s.middle = [(a.x + b.x) / 2, 0, side * z * 20 ? (side > 0 ? 0 : z * 20) : 0]; s.face([at(a, r), at(b, r), at(b, r + 1), at(a, r + 1)], tint); } }
       }
       s.middle = [0, 0, 0];
     };

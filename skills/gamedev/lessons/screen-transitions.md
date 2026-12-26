@@ -67,10 +67,10 @@ A wipe stuck to the screen has no sensible depth in a headset. Fade both eyes to
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [GTA V - Graphics Study - Part 2: LOD and Reflections](https://www.adriancourreges.com/blog/2015/11/02/gta-v-graphics-study-part-2/) (Adrian Courrèges, 2015, Level of Detail). How the camera move at a character switch gives streaming the seconds it needs.
 - [Shaders Case Study: Pokémon Battle Transitions, Part II](https://guilhermesimoes.github.io/blog/shaders-case-study-pokemon-battles-part-2) (Guilherme Simões, 2020). Why one shader and a set of gray pictures covers almost any wipe, with many mask shapes.
 - [Former Retro Studios Developer Shared Metroid Prime Trivia](https://siliconera.com/?p=939578) (Siliconera, 2022). Zoid Kirsch on the doors of Metroid Prime and the loading they hide.
 - [Crafting Destruction: The Evolution of the Dead Space User Interface](https://www.youtube.com/watch?v=pXGWJRV1Zoc) (Dino Ignacio (Visceral Games), 2013, Minutes 5 to 7). Loading screens and save points turned into doors, trams and other things that belong in the world.
+- [GTA V - Graphics Study - Part 2: LOD and Reflections](https://www.adriancourreges.com/blog/2015/11/02/gta-v-graphics-study-part-2/) (Adrian Courrèges, 2015, Level of Detail). How the camera move at a character switch gives streaming the seconds it needs.
 - [AsyncOperation.allowSceneActivation](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AsyncOperation-allowSceneActivation.html) (Unity Technologies, docs). How to hold a loaded scene until the screen is covered, and why the progress value stops short.
 - [Background loading](https://docs.godotengine.org/en/stable/tutorials/io/background_loading.html) (Godot Engine, 2026). Loading on another thread while the transition keeps moving, and the call that can block.
 - [Xbox Accessibility Guideline 118](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118) (Microsoft, docs, Luminance flash failure). What counts as a flash, before anyone designs a battle intro around one.

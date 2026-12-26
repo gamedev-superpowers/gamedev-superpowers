@@ -1,0 +1,176 @@
+{
+ "title": "How The Division relights its streets as the hour changes",
+ "steam": 365590,
+ "tldr": {
+  "problem": "The Division's Manhattan has a moving sun and snowstorms, was ==too big to lightmap==, and its artists wanted to see every change at once.",
+  "trick": "Each probe, a point in space, stores ==which surfaces and how much sky it sees==, and the GPU relights those with the current sun and lamps.",
+  "price": "Only ==one bounce is worked out offline==, and thin walls and missing probes needed their own fixes.",
+  "steal": "Precompute ==what sees what==, not the light itself, so the light can change freely."
+ },
+ "facts": [
+  [
+   "World",
+   "more than 6 km²",
+   "A Manhattan with almost two million placed objects, 22,300 of them vehicles.",
+   "slides"
+  ],
+  [
+   "Engine",
+   "Snowdrop",
+   "Developed at Massive at the same time as the game.",
+   "talk"
+  ],
+  [
+   "Cost",
+   "about 1 ms on Xbox One",
+   "To relight two sectors, 600 to 800 probes, each frame. A GTX 760 takes about half that.",
+   "slides"
+  ],
+  [
+   "Data",
+   "about 1 GB on disk",
+   "About a million probes. A full bake takes around eight hours, and artists work from the nightly one.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A city too big to lightmap",
+   "text": [
+    "One street corner in The Division can have noon sun, a night of street lamps or a blizzard. The usual home for soft bounced light, the lightmap, stores it finished in a texture. That needs every model unwrapped and a new bake when one changes, and this map holds almost two million objects. [[talk]]",
+    "So the team used ==probes==, points in the air that nearby surfaces ask for their soft light. They are placed automatically: rays drop on a 4 meter grid and leave a probe at every hit, and more go up along the building walls. [[slides]]"
+   ],
+   "number": [
+    "4 m",
+    "between the rays that place probes"
+   ],
+   "watch": [
+    "talk",
+    "3:20"
+   ]
+  },
+  {
+   "title": "Each probe keeps a list, not a color",
+   "text": [
+    "Ahead of time, a tool renders the surroundings of every probe and keeps small patches of the surfaces it sees, called surfels: position, color and which way each faces. Where a direction hits nothing, the probe sees sky. [[talk]]",
+    "Nothing about the sun is stored, so a lamp can move or the weather can turn with ==no rebake==. The idea is called precomputed radiance transfer. Papers look for elegant, compact ways to store it. Nikolay Stefanov, technical lead at Ubisoft Massive, calls this plain list brute force. [[talk]] [[slides]]"
+   ],
+   "watch": [
+    "talk",
+    "11:01"
+   ]
+  },
+  {
+   "title": "Light the patches, then the probes",
+   "text": [
+    "Every frame the GPU lights the surface patches much like it lights the screen, with the sun, its shadow and the local lamps. Each probe then adds up the patches it sees and the current sky. [[talk]]",
+    "Probes in a 64 meter sector ==share their patches==, merged into 1 meter cells, so the same wall is lit once. Two sectors are relit per frame: the one the player is in and one other. [[slides]]",
+    "Stefanov shows what that buys: a strong orange bounce that lasts only a few minutes of the day. Blending between lights baked for a few hours would need luck to catch it. [[talk]]"
+   ],
+   "number": [
+    "0.95 ms",
+    "to relight two sectors on Xbox One"
+   ],
+   "watch": [
+    "talk",
+    "25:02"
+   ]
+  },
+  {
+   "title": "Eight directions made the streets dark",
+   "text": [
+    "A probe cannot keep the whole view around it, only a handful of numbers: here, the light from a few fixed directions. They first used eight, spread around a sphere. Artists said the streets looked too dark and could not say why. [[talk]]",
+    "None of the eight pointed ==straight up or straight down==, so light from the sky and bounce from the street came out wrong. They went back to the six-sided ambient cube from Half-Life 2: fewer numbers, and better for their streets. [[talk]]"
+   ],
+   "number": [
+    "6",
+    "directions per probe, after trying 8"
+   ],
+   "lesson": "light-probes"
+  },
+  {
+   "title": "Sky light through the wall",
+   "text": [
+    "Surfaces do not read the probes directly. The light goes into a coarse 3D texture around the camera, with cells about 3 meters wide. A probe outside, lit by the sky, got blended into the room behind the wall, and an entrance turned blue. [[talk]] [[slides]]",
+    "The fix keeps ==separate indoor and outdoor textures==. A tag on each pixel, in the stencil buffer, says which one to read. Reads are also clamped to the room's box, which only works when rooms line up with the world's axes. [[talk]]"
+   ],
+   "lesson": "global-illumination",
+   "number": [
+    "32 × 16 × 32",
+    "cells for 100 × 50 × 100 m around the camera"
+   ]
+  },
+  {
+   "title": "The second bounce is last frame's light",
+   "text": [
+    "The bake only finds one bounce, so ceilings came out dark. [[talk]]",
+    "A programmer fed the loop back on itself: each patch also reads the ==nearest probe's light from the previous frame==, so every frame adds a bounce. Outdoors it visibly brightens the lower side of objects. Indoors, Stefanov admits, it does little. [[talk]]",
+    "Later games on Snowdrop, Avatar and Star Wars Outlaws, trace a ray per pixel and ask probes only for the light at the spot it hits. That comes from a 2025 talk by another Ubisoft team. [[later]]"
+   ],
+   "lesson": "bounce-light"
+  }
+ ],
+ "tried": [
+  {
+   "text": "The first version rendered probe pictures on the fly while the game ran. Updates were too slow for a moving sun, and areas popped from dark to bright.",
+   "source": "talk"
+  },
+  {
+   "text": "Automatic placement sometimes skipped whole floors or a crane and left dark spots. A debug view painted those places so they could be found. Next time, artists should be able to add and move probes.",
+   "source": "talk"
+  },
+  {
+   "text": "Probes at entrances and windows would have softened the hard line between indoor and outdoor light. They thought of it too late to ship it.",
+   "source": "talk"
+  },
+  {
+   "text": "There was no time to write a bake that follows more than one bounce. For the next Snowdrop they planned one that traces the paths on the GPU.",
+   "source": "talk"
+  },
+  {
+   "text": "Short of time to fix bugs, they handed artists settings to tweak until it looked right. The result was a pile of controls, some of which did nothing.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Store what each probe sees, and do the lighting at run time.",
+  "Share surface samples between neighboring probes before lighting them.",
+  "Pick probe directions that include straight up and straight down if you have a sky and a street.",
+  "Make a view that paints places with no probe data."
+ ],
+ "avoid": [
+  "The sun and lamps never move. Baked lightmaps cost less to run and can hold more bounces.",
+  "Sharp shadows or glossy reflections must come from the probes. These probes hold soft diffuse light.",
+  "Geometry is built or destroyed during play. The lists were made for a fixed scene."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Global Illumination in Tom Clancy's The Division",
+   "by": "Nikolay Stefanov",
+   "year": 2016,
+   "url": "https://www.youtube.com/watch?v=04YUZ3bWAyg",
+   "why": "The whole system from bake to shading, ending with what went wrong in production.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Global Illumination in Tom Clancy's The Division",
+   "by": "Nikolay Stefanov",
+   "year": 2016,
+   "url": "http://mrakobes.com/Nikolay.Stefanov.GDC.2016.pdf",
+   "why": "The exact figures, the data layout and the relighting pseudocode."
+  },
+  {
+   "id": "later",
+   "kind": "slides",
+   "title": "Ray tracing the world of Assassin's Creed Shadows",
+   "by": "Melino Conte and Luc Leblanc",
+   "year": 2025,
+   "url": "https://www.realtimerendering.com/advances/s2025/content/Advances%202025%20-%20Raytracing%20the%20world%20of%20Assassin's%20Creed%20Shadows.pdf",
+   "why": "The same problem at Ubisoft nine years later, solved with traced rays and probes together."
+  }
+ ]
+}

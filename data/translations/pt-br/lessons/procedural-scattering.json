@@ -1,8 +1,8 @@
 {
-  "source": "0ad60645533c",
+  "source": "d5cfb56c6647",
   "name": "Distribuição procedural e biomas",
   "title": "Distribuição procedural: árvores por regras de bioma",
-  "tagline": "ponha árvores, pedras e grama com regras e máscaras, e o mundo se preenche sozinho",
+  "tagline": "Ponha árvores, pedras e grama com regras e máscaras, e o mundo se preenche sozinho",
   "text": "Um mundo aberto tem milhões de árvores, pedras e tufos de grama, e ninguém os coloca à mão. Mas espalhe tudo com números aleatórios comuns e você terá amontoados, clareiras, uma árvore no meio da estrada e uma pedra flutuando no penhasco. Pior: afaste-se, volte, e a floresta mudou de lugar, porque os números saíram em outra ordem.\n\nA solução é escrever regras, não posições. Primeiro, uma ==máscara de densidade== de 0 a 1 em cada ponto, feita da multiplicação de inclinação, altura, distância da estrada e um mapa pintado. Depois, transforme densidade em pontos com ==blue noise== (pontos em disco de Poisson, que mantêm um espaço mínimo). Dê a cada ponto uma posição fixa em um ranking e só o mantenha onde ranking < densidade, e assim aumentar a densidade cria árvores sem mover as antigas. As camadas grandes vêm antes (árvores, depois arbustos, pedras, grama), e cada camada menor evita o que já está lá. Horizon Zero Dawn, da Guerrilla, roda isso na GPU em volta do jogador: mais de 500 tipos de assets, mais de 100.000 objetos, cerca de 250 microssegundos de GPU.\n\nA propriedade que mais importa é a ==estabilidade==: o mesmo ponto precisa dar o mesmo resultado em qualquer ordem de visita. Tire a seed da célula do mundo, nunca de um fluxo aleatório que vai andando, ou o streaming, o multiplayer e os objetos de missão salvos quebram.",
   "sections": {
     "When to use it": "Use quando o mundo é grande demais para povoar à mão: florestas, campos de pedra, destroços, vegetação rasteira, lixo urbano. A arte mantém o controle pelas máscaras, e a técnica combina com streaming, porque cada tile nasce só da seed. Não use no que o jogador precisa achar ou de que depende: itens de missão, cobertura, marcos e layouts de arena devem ser postos à mão ou fixados, com uma máscara que os livra da distribuição. Em uma fase pequena, pôr à mão é mais rápido e fica melhor. Não use aleatório puro nem para um teste rápido: ele amontoa e sobrepõe, e uma grade com jitter ou uma tabela de blue noise quase não custa a mais.",
@@ -47,22 +47,22 @@
     ]
   },
   "question": {
-    "question": "Subir a densidade do bioma de floresta de 0,4 para 0,6 faz toda árvore existente saltar para outra coordenada, o que quebra objetos de missão e a sincronia do multiplayer. Como o blue noise com ranking evita essas mudanças?",
+    "question": "Você sobe a densidade de uma floresta de 0,4 para 0,6. Deveriam aparecer algumas árvores, mas todas as antigas também mudam de lugar, e agora um item de missão está preso dentro de um tronco. O que evita isso?",
     "answers": [
-      "Dá a cada ponto um ranking fixo em [0, 1] e faz o spawn quando ranking < densidade",
-      "Refaz a seed do sorteio uniforme de cada chunk com a densidade desejada como sal",
-      "Faz antes o bake de cada faixa de densidade em camadas estáticas escolhidas à mão, por bioma"
+      "Dar a cada ponto uma posição fixa em um ranking de 0 a 1 e plantar se ela for menor que a densidade",
+      "Pôr a densidade na seed, para cada valor ter a sua própria floresta",
+      "Posicionar à mão um conjunto de árvores para cada densidade que um designer possa querer"
     ],
-    "why": "Se a quantidade de pontos muda a sequência de sorteios, mexer na densidade embaralha o mapa inteiro. No blue noise progressivo (ou em conjuntos de Halton/Poisson com ranking), a densidade menor é um subconjunto exato da maior, estável entre edições e LODs.",
+    "why": "A posição de um ponto no ranking nunca muda, então toda árvore que existia em 0,4 continua lá em 0,6, e só entram novas. Uma seed que contém a densidade gera uma floresta nova a cada mudança, que é justamente o seu bug. Conjuntos posicionados à mão também seriam diferentes entre si, e alguém teria de fazer todos.",
     "practice": [
       {
-        "question": "Espalhar pedregulhos em uma encosta com coordenadas (x, y) aleatórias, uniformes e independentes cria pilhas feias ao lado de grandes vazios. Por quê, e que distribuição conserta o espaçamento?",
+        "question": "Você dá a cada pedra de uma encosta uma posição aleatória. Algumas se sobrepõem em montes, e ao lado dos montes o chão fica vazio. O que está acontecendo e o que ajuda?",
         "answers": [
-          "O ruído branco uniforme se amontoa por acaso; use disco de Poisson (Bridson) ou blue noise com jitter",
-          "Geradores comuns de 32 bits correlacionam os eixos X e Y se cada coordenada não tiver o seu fluxo",
-          "Coordenadas uniformes se juntam nas bordas dos chunks se não forem pesadas com ruído de Perlin"
+          "Pontos aleatórios independentes se amontoam, então use pontos com distância mínima",
+          "Os números de x e y estão ligados, então use um gerador separado para cada um",
+          "Pontos aleatórios se juntam nas bordas do tile, então pese-os com ruído"
         ],
-        "why": "Amostras uniformes independentes seguem um processo de Poisson, com muitos pares próximos e grandes vãos. O disco de Poisson impõe um raio mínimo `r` entre vizinhos e dá um espaçamento natural, sem amontoados."
+        "why": "Nada impede dois sorteios independentes de cair lado a lado, então montes e vazios são a cara do puro acaso. Pontos em disco de Poisson ou uma grade com jitter mantêm as pedras afastadas. Bons geradores não ligam x e y, e dois deles dariam o mesmo tipo de monte. Pontos aleatórios não preferem as bordas, e o ruído criaria montes por conta própria."
       }
     ]
   },

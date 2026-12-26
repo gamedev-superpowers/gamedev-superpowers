@@ -75,3 +75,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - ['Into the Breach' Design Postmortem](https://www.gdcvault.com/play/1025772/) (Matthew Davis (Subset Games), 2019). The design history, including how much randomness to keep.
 - [Randomness and Game Design](https://www.gamedeveloper.com/design/randomness-and-game-design) (Keith Burgun, 2014). Input and output randomness, the distinction behind showing intent.
 - [Slay the Spire](https://en.wikipedia.org/wiki/Slay_the_Spire) (Wikipedia contributors). The development section follows the intent system through its versions, with its interview sources.
+
+Shipped games:
+
+- **Into the Breach**: Let one rule dictate the rest: enemies attack buildings that cannot move, pushing matters more than killing, weapons are only those the screen can explain, and upgrade systems that the combat cannot carry are cut. [Into the Breach Design Postmortem](https://www.youtube.com/watch?v=s_I07Iq_2XM)
+- **Slay the Spire**: Aim for every card to have a place, not equal strength; send data from every finished run to your own server, question what inflates it, and ship changes often enough to see their effect. [Slay the Spire: Metrics Driven Design and Balance](https://www.youtube.com/watch?v=7rqfbvnO_H0)

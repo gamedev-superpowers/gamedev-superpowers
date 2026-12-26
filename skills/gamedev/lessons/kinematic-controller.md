@@ -77,4 +77,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Quake III Arena**: The movement code clips velocity against contact planes. When two planes block the player it tries their crease, preserving motion along the corner. [Quake III Arena bg_slidemove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_slidemove.c)
+- **Quake III Arena**: The code sweeps the player's box, removes the part of the velocity that points into the surface it hit, and goes on with the time left. When two planes block the move, it keeps only the speed along their crease. If a plain slide hits something, it tries again from up to 18 units higher, which climbs stairs. [Quake III Arena bg_slidemove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_slidemove.c)

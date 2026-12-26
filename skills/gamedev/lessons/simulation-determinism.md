@@ -68,3 +68,4 @@ Shipped games:
 
 - **Factorio**: A value that is cached but not saved can break determinism. Each unit group stored its top speed and recalculated it on load, so a game loaded while a unit was walking on slow ground no longer matched the others. [Friday Facts #340: Deep Desyncs](https://factorio.com/blog/post/fff-340)
 - **League of Legends**: Riot built Chronobreak so tournament officials could replay server inputs up to a chosen moment and reconnect players there. To test playback, engineers compared named game fields frame by frame against the live match. [Determinism in League of Legends: Fixing Divergences](https://www.riotgames.com/en/news/determinism-league-legends-fixing-divergences)
+- **Teardown**: Make every object its own small voxel volume, draw it by marching rays inside its box, and keep a one-bit copy of the world for shadows. [GDC Plays Teardown with Dennis Gustafsson](https://www.youtube.com/watch?v=Z8QbY-xmbUQ)

@@ -1,21 +1,21 @@
 ## Hit stop and the 100 ms budget
 
-A sword swing in an action game is fast: the blade crosses the enemy in two or three frames. At 60 fps that is 33 to 50 ms, and the frame in which the two touch lasts 17. ==Hit stop== (also called hit-lag or hit pause) holds the attacker and the target still at the moment of contact so the contact becomes visible. Masahiro Sakurai opened his game design video series with it, and Jonasson and Purho's "Juice It or Lose It" uses the same trick to make a breakout ball feel heavy.
+A sword swing in an action game is fast: the blade crosses the enemy in two or three frames. At 60 fps that is 33 to 50 ms, and the frame in which the two touch lasts 17 ms. ==Hit stop== (also called hit-lag or hit pause) holds the attacker and the target still at the moment of contact, so that the player can see it. Masahiro Sakurai opened his game design video series with it. Jonasson and Purho use the same trick in their talk "Juice It or Lose It" to make the ball of a breakout game feel heavy.
 
-The freeze is not free. While it runs, the player's character does not respond. That makes hit stop a spending decision against a ==latency budget==.
+While the freeze runs, the player's character does not respond. So each freeze is paid from a ==latency budget==, the time that can pass before the player notices a wait.
 
 ### Where the 100 ms comes from
 
-Jakob Nielsen's response-time limits put about 0.1 s as the limit for a response to feel instantaneous; past that, people notice they are waiting. Fast games already spend part of that before any hit stop:
+Jakob Nielsen puts the limit at about 0.1 s. Up to there, a response feels immediate. After that, people notice that they are waiting. Fast games already spend part of this time before any hit stop:
 
 | Stage | Rough cost at 60 fps (measure your own) |
 | --- | --- |
 | Input polling and game update | 8 to 17 ms |
 | Render and display queue | 17 to 33 ms |
 | Monitor scan-out and pixel response | 5 to 15 ms |
-| **Already spent before the game reacts** | **30 to 65 ms** |
+| All of this, before the game reacts | 30 to 65 ms |
 
-The freeze adds to the time before the attacker can act again. A 120 ms freeze on top of 50 ms of pipeline means the next attack cannot start for at least 170 ms after the hit, even if the button was pressed on time. That is why freezes are short and scaled to weight:
+The freeze adds to the time before the attacker can act again. With 50 ms for the stages above and a freeze of 120 ms, the next attack starts at least 170 ms after the hit, even if the button was pressed on time. That is why freezes are short, and why light hits get shorter ones than heavy hits:
 
 | Hit | Freeze | Frames at 60 fps |
 | --- | --- | --- |
@@ -24,27 +24,27 @@ The freeze adds to the time before the attacker can act again. A 120 ms freeze o
 | Heavy or finishing hit | 100 to 120 ms | 6 to 7 |
 | Parry or knockout moment | up to 200 ms, once | 12 |
 
-The long ones are reserved for moments when the player is not expected to act anyway, such as the end of a fight.
+The long ones are for moments when the player is not expected to act anyway, such as the end of a fight.
 
-### Rule 1: freeze the fighters, not the world
+### Rule 1: freeze only the fighters
 
-The tempting implementation is a global time scale of zero. Everything that reads scaled time stops: the timer that should end the freeze, the input buffer, the camera shake that sells the hit, the particles and the UI. Instead, give each fighter a ==local pause== and keep everything cosmetic on real time:
+The first idea is often to set the global time scale to zero. Then everything that uses scaled time stops: the timer that should end the freeze, the input buffer, the camera shake, the particles and the interface. Give each fighter a ==local pause== instead, and let everything that is only for show run on real time:
 
-- **Frozen:** the attacker's and target's animation, movement and attack timers.
-- **Running:** input reading, particles, sound, camera shake, the UI, other characters (optionally).
-- **Running on the target only:** a one or two pixel tremble, so the freeze looks like impact and not a stall.
+- Frozen: the animation, movement and attack timers of the attacker and the target.
+- Running: input, particles, sound, camera shake, the interface and, if you like, other characters.
+- Running on the target only: a tremble of one or two pixels, so that nobody takes the freeze for a stall.
 
-### Rule 2: overlapping hits take the maximum, under a cap
+### Rule 2: the longest freeze counts, up to a limit
 
-A shotgun that lands eight pellets in one frame should not freeze eight times. Combine freezes with max(current, new), never by adding, and clamp to a cap. Multi-hit attacks and area attacks then feel as heavy as their heaviest hit without stalling the game.
+A shotgun that lands eight pellets in one frame should not freeze eight times. Combine freezes with `max(current, new)`, never by adding them, and set an upper limit. An attack that hits many times or in a wide area then feels as heavy as its heaviest hit, and the game does not stall.
 
-### Rule 3: buffered input must age on the fighter's clock
+### Rule 3: a stored press must not age during the freeze
 
-A player who lands a hit and presses the next attack during the freeze expects it to come out. If the input buffer ages in real time, a 120 ms freeze eats most of a 150 ms buffer, and the press is gone by the time the first attack ends. Age the buffer on the same local clock the freeze stops, or extend it by the freeze length.
+A player who lands a hit and presses the next attack during the freeze expects it to come out. If the input buffer ages in real time, a freeze of 120 ms eats most of a 150 ms buffer, and the press is gone by the time the first attack ends. Let the buffer age on the fighter's own clock, which stops during the freeze. Or make the buffer longer by the length of the freeze.
 
-### Runnable model
+### A script with all three rules
 
-This Node.js script runs all three rules, and shows the buffer bug:
+This Node.js script runs all three rules, and shows what goes wrong when the buffer ages in real time:
 
 ```js
 // Hit stop as a per-fighter local pause. Run: node hitstop.js
@@ -90,48 +90,56 @@ const target = fighter('local');
 for (let k = 0; k < 8; k++) applyHitStop(target, 0.3);
 console.log(`8 pellets: pause ${Math.round(target.pause * 1000)} ms (summing would give ${Math.round(8 * (0.05 + 0.07 * 0.3) * 1000)} ms)`);
 ```
+```plain
+Freezes a fighter for a moment when a blow lands. That makes the blow feel heavy. Everything else goes on.
+
+1. A hit sets a pause of 50 to 120 ms, depending on its strength. If several hits land together, the longest one counts. They are never added up.
+2. During the pause, the clock of this fighter stands still. The shaking goes on.
+3. Button presses are still read during the pause, and remembered for 150 ms.
+4. The test plays the same two presses twice. If the memory runs out during the pause, the second attack is lost. If the memory pauses along with the fighter, the attack comes.
+```
 
 Output:
 
-```
+```text
 buffer on real time: slash1 at 17 ms
 buffer on local time: slash1 at 17 ms, slash2 at 233 ms
 8 pellets: pause 71 ms (summing would give 568 ms)
 ```
 
-With a real-time buffer, the second slash is silently dropped: the player pressed it on time and the game ignored it, which feels like the controls broke. With the buffer on the fighter's clock, it comes out on the first frame the first attack ends. The shotgun freezes for 71 ms instead of more than half a second.
+With a buffer on real time, the second slash is lost. The player pressed on time and the game ignored it, which feels as if the controls were broken. With a buffer on the fighter's clock, it comes out in the first frame after the first attack ends. The shotgun freezes for 71 ms, where adding up would make it more than half a second.
 
-### When hit stop hurts melee — and what sells impact instead
+### When hit stop hurts, and what else shows an impact
 
-Hit stop is only one lever for impact, and it is the wrong tool for many melee games:
+Hit stop is one of several ways to show an impact, and it does not suit every game with melee combat:
 
-- **Momentum- and physics-driven melee** (directional swings, mounted combat, blade-on-blade physics) relies on continuous spatial tracking; pausing mid-arc breaks spacing reads and feels like lag.
-- **Fast crowd-flow melee** (horde slashers, sweeping AoE builds) triggers contact every few frames; repeated freezes chop up movement rhythm.
-- **Competitive online melee** suffers if hit stop alters parry/dodge timing asymmetrically across latency.
-- **VR melee** cannot freeze a player's physical hand without decoupling the weapon from reality.
+- Fights driven by momentum and physics, such as directional swings, mounted combat or blades that push against each other. Players follow the weapon through the whole swing. A pause in the middle makes distances hard to judge and feels like lag.
+- Fast fights against crowds, where a wide swing touches somebody every few frames. The freezes chop up the rhythm of the movement.
+- Competitive online games, when the connection makes the freeze change the timing of a parry or a dodge for one player more than for the other.
+- VR. A game cannot freeze the player's real hand, so the weapon would come loose from it.
 
-Before reaching for a freeze, inspect the four levers that work in *every* melee game without pausing control:
+Four other things make a hit feel heavy without taking control away. Look at them first:
 
-1. **Anticipation, snap, and follow-through** — clear startup weight, fast active swing frames, and committed recovery sell mass before contact even occurs (`attack-phases-and-cancel-windows`, `timing-and-spacing`).
-2. **Target physical reaction** — directional flinch, stagger, ragdoll impulse, or knockback shows force transferring into the body (`physical-hit-reactions`).
-3. **Layered impact audio & mix** — a sharp transient crack plus low-end body thump, slight pitch/layer variation, and brief ducking of background noise (`sound-variation`, `audio-ducking`).
-4. **Directional visual feedback** — sparks, weapon trail flare, brief target flash, or subtle directional camera kick (`juice-and-feedback-layers`).
+1. The movement of the attacker. A clear wind-up, a fast swing and a recovery that cannot be skipped show weight before anything touches (`attack-phases-and-cancel-windows`, `timing-and-spacing`).
+2. The reaction of the target. A flinch, a stagger or a push in the direction of the blow shows that the force arrives in the body (`physical-hit-reactions`).
+3. The sound. Use a sharp crack with a low thump under it, change the pitch a little from hit to hit, and lower the background noise for a moment (`sound-variation`, `audio-ducking`).
+4. Effects that show the direction, such as sparks, a trail behind the weapon, a short flash on the target or a small kick of the camera (`juice-and-feedback-layers`).
 
 ### Online games
 
-In a networked game the attacker and the target may be simulated on different machines. If only one side pauses its simulation, the two drift by the length of the freeze on every hit. Either make the freeze part of the deterministic simulation that both sides run (common in rollback fighting games), or freeze only the visuals (animation playback and the tremble) while the simulation keeps moving, and catch up the animation afterwards.
+In a networked game the attacker and the target may be simulated on different machines. If only one side pauses its simulation, the two drift apart by the length of the freeze on every hit. There are two ways out. The freeze can be part of a simulation that both sides run in exactly the same way, which is common in fighting games with rollback. Or only the visuals freeze, which means the animation and the tremble. The simulation keeps moving, and the animation catches up afterwards.
 
-### Failure modes checklist
+### Common problems
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Game locks up after a hit | Freeze timer counts down on scaled time that is zero | Count the freeze on real time, per fighter |
-| Camera shake freezes mid-jolt | Shake runs on scaled time | Drive cosmetic effects on unscaled time |
-| Combo presses vanish | Input buffer ages during the freeze | Age the buffer on the fighter's local clock |
-| Multi-hit attacks stall the game | Freezes added together | max(current, new), capped |
-| Freeze restarts every frame of overlap | Hit stop triggered on overlap, not on new contact | Trigger once per hit ID |
-| Light and heavy hits feel the same | One fixed freeze length | Scale 50 to 120 ms by weight |
-| Desync online | Only one machine paused the simulation | Deterministic freeze on both sides, or visuals-only freeze |
+| The game locks up after a hit | The freeze timer counts scaled time, which is zero | Count the freeze in real time, per fighter |
+| The camera shake stops halfway | The shake uses scaled time | Run effects on unscaled time |
+| Combo presses vanish | The input buffer ages during the freeze | Let the buffer age on the fighter's own clock |
+| Attacks with many hits stall the game | The freezes are added up | `max(current, new)` with an upper limit |
+| The freeze restarts in every frame of overlap | It is triggered by the overlap and not by a new contact | Trigger it once per hit ID |
+| Light and heavy hits feel the same | Every freeze has the same length | Scale it from 50 to 120 ms by weight |
+| The two machines disagree online | Only one of them paused the simulation | The same freeze on both sides, or a freeze of the visuals only |
 
 ### Sources
 

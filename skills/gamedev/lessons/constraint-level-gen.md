@@ -64,3 +64,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Quantifying over Play: Constraining Undesirable Solutions in Puzzle Design](https://grail.cs.washington.edu/wp-content/uploads/2015/08/smith2013qop.pdf) (Adam M. Smith, Eric Butler, Zoran Popović, 2013). Why a solvable puzzle can still be broken by a shortcut, and how to forbid every unwanted solution.
 - [clingo](https://potassco.org/clingo/) (Potassco). The solver most ASP level generators are prototyped with.
 - [Beyond WaveFunctionCollapse: Constraint-Based Tile Map Generation and Editing](https://www.gdcvault.com/play/1028925/AI-Summit-Beyond-WaveFunctionCollapse-Constraint) (Seth Cooper, 2023). General solvers for tile maps: constraints learned from examples, placement and reachability, infilling and repair.
+
+Shipped games:
+
+- **Townscaper**: Let the player build on an irregular grid whose dual is made only of four-sided cells, fill those with skewed corner pieces, and let a constraint solver pick pieces that fit together. Give rare pieces a high priority and strict edges. [How Townscaper Works: A Story Four Games in the Making](https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making)

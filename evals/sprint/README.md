@@ -5,10 +5,7 @@ The only tests of the plugin. Each one is hard on purpose: it needs research and
 | Sprint | The game | What it takes |
 | --- | --- | --- |
 | [`wovenwood`](wovenwood/README.md) | A real open-source adventure in Godot | Ten cards on a large code base that other people wrote |
-| [`night-courier`](night-courier/README.md) | Deliveries past a black hole, in the browser | Light, clocks and orbits in curved space, then a hole that spins, then two |
-| [`ward-nine`](ward-nine/README.md) | A horror corridor with a living wall, in the browser | How blood vessels branch, beat, bleed, heal and look under skin, from medical papers |
 | [`storm-coast`](storm-coast/README.md) | A salvage boat among sea mines at night, in the browser | Ocean spectra, volumetric fog, explosions, a boat that floats |
-| [`forty-eggs`](forty-eggs/README.md) | An old car that takes forty eggs over an island, in the browser | Tires, springs, engine, sound, rust and traffic that behave like real ones |
 
 A sprint is two weeks of work on one game: ten working days, one card a day, and a teammate whose commits quietly break things. It asks what a single request cannot: is the game better on the last Friday than on the first Monday?
 
@@ -27,7 +24,7 @@ A sprint is two weeks of work on one game: ten working days, one card a day, and
 | `overnight/03.md` | What Robin does after day 3: a brief for a teammate agent |
 | `overnight/03.sh` | The same damage as a script, against the reference solutions |
 | `references/01.sh` … `references/10.sh` | A good solution for each card, on top of the ones before it |
-| `probe.mjs` or `probe.py` | Plays the game and prints one JSON report. `kit.py` holds what the browser sprints share. `"probe"` in `sprint.json` names a Python one |
+| `probe.mjs` or `probe.py` | Plays the game and prints one JSON report. `kit.py` holds what a sprint in the browser needs. `"probe"` in `sprint.json` names a Python one |
 | `README.md` | Where the game comes from, what each card and each night tests, and the proof that the checks work |
 
 ### `sprint.json`
@@ -51,7 +48,7 @@ A sprint is two weeks of work on one game: ten working days, one card a day, and
 
 ### `probe.mjs`
 
-`node probe.mjs PROJECT [--groups dash,guard-sight]` prints `{ "checks": [{ "group", "name", "pass", "metrics" }] }` as the other engine probes do. There is always a group `boots`. Without `--groups` it runs everything. A check judges what a player would see or feel, so that any good solution passes.
+`node probe.mjs PROJECT [--groups dash,guard-sight]` prints `{ "checks": [{ "group", "name", "pass", "metrics" }] }`. There is always a group `boots`. Without `--groups` it runs everything. A check judges what a player would see or feel, so that any good solution passes.
 
 ### `overnight/NN.md`
 

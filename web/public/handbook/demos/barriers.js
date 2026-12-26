@@ -113,7 +113,6 @@
   const blocksOf = (g) => PARTS.filter((p) => p.gate === g && !p.extra).length;
 
   // ---------------------------------------------------------------- rendering
-  const KINDS = ['box', 'cyl', 'ball', 'cone'];
   const NOISE = `
     float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }`;
@@ -226,7 +225,7 @@
     return (stage = { scene, sun, lamp, meshes, signs, camera, sharp: 2, slow: 0, last: 0 });
   }
 
-  const matrix = T && new T.Matrix4(), quat = T && new T.Quaternion(), euler = T && new T.Euler(), vPos = T && new T.Vector3(), vSize = T && new T.Vector3(), tint = T && new T.Color();
+  const matrix = T && new T.Matrix4(), quat = T && new T.Quaternion(), euler = T && new T.Euler(), vPos = T && new T.Vector3(), vSize = T && new T.Vector3();
   const colors = new Map();
   const colorOf = (hex) => { if (!colors.has(hex)) colors.set(hex, new T.Color(hex)); return colors.get(hex); };
   function emit(kind, x, y, z, w, h, d, color, { rx = 0, ry = 0, rz = 0, made = 1, seed = 0.5, raw = 0, glow = 0, order = 'XYZ' } = {}) {
@@ -259,7 +258,7 @@
     let cy = y + (p.kind === 'cyl' && p.rz || p.kind === 'cone' && p.prop ? w / 2 : h / 2), cx = x, cz = z;
     if (p.lean) { cy = y + Math.cos(p.rx) * h / 2; cz = z; }
     if (m.pivot) {
-      const [, py, pz] = m.pivot, a = m.rx || 0, b = m.rz || 0, oy = p.move === 'lever' ? cy - (YB + 0.16) : 0, oz = -pz;
+      const [, , pz] = m.pivot, a = m.rx || 0, b = m.rz || 0, oy = p.move === 'lever' ? cy - (YB + 0.16) : 0, oz = -pz;
       if (p.move === 'lever') { cx = x - Math.sin(b) * oy; cy = YB + 0.16 + Math.cos(b) * oy; rz += b; } else { cz = z + pz + Math.cos(a) * oz; cy += -Math.sin(a) * oz; rx += a; }
     }
     const g = (m.grow || 1) * size;

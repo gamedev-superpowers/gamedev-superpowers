@@ -1,0 +1,155 @@
+{
+ "title": "How The Witcher 3 fits its landscape into memory",
+ "searchTitle": "How The Witcher 3 draws and paints its terrain",
+ "steam": 292030,
+ "tldr": {
+  "problem": "The world was planned ==35 times bigger than The Witcher 2==, with fine terrain detail, caves, moving shadows and a relatively small team.",
+  "trick": "Only ==windows of the terrain around the camera== stay in memory, and grass is scattered from the ground's materials as you arrive.",
+  "price": "Cave holes broke a ==GPU shortcut==, so the blocks with holes had to be drawn separately from the rest.",
+  "steal": "Keep ==detail where the camera is==, and let painted ground decide what grows there instead of saving every tuft."
+ },
+ "facts": [
+  [
+   "Area",
+   "About 74 km²",
+   "The working setup for the Novigrad region, with less than half a meter between points.",
+   "slides"
+  ],
+  [
+   "Memory",
+   "About 53 MB",
+   "The terrain windows and their maps, not counting the ground textures.",
+   "slides"
+  ],
+  [
+   "Engine",
+   "REDengine 3",
+   "CD Projekt Red's own engine, for PC, Xbox One and PlayStation 4.",
+   "slides"
+  ],
+  [
+   "Grass placement",
+   "At most 1 ms",
+   "The most that placing grass and debris on the fly cost in a cooked build. No machine is named.",
+   "slides"
+  ],
+  [
+   "Stage",
+   "Before release",
+   "The talk is from 2014, with release planned for February 2015. The final game may differ.",
+   "slides"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Keep only what surrounds you",
+   "text": [
+    "The land is far too large to keep every height loaded at once. The engine keeps a ==clipmap==: five square windows of 1024 × 1024 samples around the camera, each covering more ground more coarsely. [[slides]]",
+    "Heights, material choices and colors stream into three such stacks, and normals and shadows are computed from them on the fly. [[slides]]"
+   ],
+   "number": [
+    "5",
+    "clipmap levels in the Novigrad setup"
+   ],
+   "lesson": "terrain-clipmaps"
+  },
+  {
+   "title": "Paint with two textures at once",
+   "text": [
+    "An artist picks a ground texture such as rock and a cover such as snow, and paints both together. Each point stores the two choices, a texture scale and a slope limit in 16 bits. [[slides]]",
+    "The limit lets the slope of the rock decide where snow or grass stays. Thick cover was hard to get, and boosting it drowned the cobblestones, so each ground material got ==a damping setting==. [[slides]]"
+   ],
+   "lesson": "height-blending"
+  },
+  {
+   "title": "Grass that grows from the paint",
+   "text": [
+    "Storing every tuft takes memory and painting them takes time. Instead, grass types are tied to ground materials and ==placed as each patch comes into view==. [[slides]]",
+    "Grass that does not match the ground looks pasted on. So the terrain is rendered from above into a color map, and the base of each blade takes its tint from it. [[slides]]"
+   ],
+   "number": [
+    "1 ms",
+    "the most the placement cost in a cooked build"
+   ],
+   "read": "grass-rendering"
+  },
+  {
+   "title": "A generator that follows water and sun",
+   "text": [
+    "For trees and larger growth an offline tool moves a resource down the slopes, as water carries sediment, and tracks how long each spot sits in shadow. [[slides]]",
+    "Plants spawn where both suit them, and are ==scaled by how good the spot is==. [[slides]]",
+    "Hands finished the job. After release an environment artist described painting plants with brushes for each terrain, then moving or deleting some until it looked natural. [[world]]"
+   ],
+   "lesson": "procedural-scattering"
+  },
+  {
+   "title": "Holes for the caves",
+   "text": [
+    "A cave needs an opening in the ground. Cutting it by throwing away pixels turns off the chip's early test that skips hidden pixels. [[slides]]",
+    "So the few tessellation blocks with a hole get ==their own draw call==. The other call, usually over 99% of the terrain, keeps the fast path. [[slides]]"
+   ],
+   "number": [
+    "99%+",
+    "of the terrain drawn without the slow path"
+   ],
+   "read": "overdraw"
+  },
+  {
+   "title": "Stamps beat raise and lower",
+   "text": [
+    "Terrain started in World Machine. In the editor, artists copy a piece of land with its heights, materials, colors and plants, then rotate, scale and ==stamp it elsewhere==. [[slides]]",
+    "It became the most popular tool, and artists moved away from raising and lowering the ground, keeping that for fine work around quests. [[slides]]"
+   ],
+   "read": "modular-kits"
+  }
+ ],
+ "tried": [
+  {
+   "text": "A first texturing idea, with a fixed default pair per level and layers on top, missed all the goals and was replaced by free two-texture painting.",
+   "source": "slides"
+  },
+  {
+   "text": "Boosting the cover where the surface faces up looked good enough for one case and failed others, such as cobblestones.",
+   "source": "slides"
+  },
+  {
+   "text": "Placing grass spots on the graphics chip was still an idea to try at the time of the talk.",
+   "source": "slides"
+  },
+  {
+   "text": "Too many automatic grass types made the editor slow.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Stream terrain as nested windows around the camera, and derive what you can at run time.",
+  "Tie grass types to ground materials, and give artists a mask to switch it off.",
+  "Color the base of the grass from the ground under it.",
+  "Build a copy and paste tool for terrain early, with preview and undo."
+ ],
+ "avoid": [
+  "A map small enough to load whole. A plain mesh or height map is far less code.",
+  "Terrain with overhangs as the norm. A height map stores one height per point, so caves need holes and separate meshes.",
+  "Handmade gardens where each plant is placed for a shot. Automatic scattering will fight the artist."
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Landscape creation and rendering in REDengine 3",
+   "by": "Marcin Gollent",
+   "year": 2014,
+   "url": "https://media.gdcvault.com/GDC2014/Presentations/Gollent_Marcin_Landscape_Creation_and.pdf",
+   "why": "Clipmaps, texturing, shadows, grass and tools, with memory figures.",
+   "first": true
+  },
+  {
+   "id": "world",
+   "kind": "interview",
+   "title": "World Building of Witcher 3",
+   "by": "80 Level with Michał Janiszewski",
+   "url": "https://80.lv/articles/world-building-of-witcher-3/",
+   "why": "A CD Projekt Red environment artist on how the forests and places were composed."
+  }
+ ]
+}

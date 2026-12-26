@@ -6,7 +6,36 @@
    "Increase metalness while keeping roughness fixed",
    "Darken the base color while keeping the lamp fixed"
   ],
-  "why": "Roughness controls the spread of reflected directions. Changing material class also changes which colors reflect."
+  "why": "Roughness controls the spread of reflected directions. Changing material class also changes which colors reflect.",
+  "practice": [
+   {
+    "question": "A plastic crate has a glaring white spot, so an artist darkened its texture. Now its shadow side is nearly black. What should they have done?",
+    "answers": [
+     "Raise the roughness and leave the color alone",
+     "Raise the metallic value and keep the color",
+     "Lower the roughness and brighten the color"
+    ],
+    "why": "Roughness spreads the same light into a wider, dimmer patch and leaves the paint alone. Metal would remove the diffuse color, and a lower roughness makes the spot tighter and brighter."
+   },
+   {
+    "question": "Your chrome pipe uses metallic 1 and roughness 0.2. In the test scene, with one lamp and an empty black background, it looks almost black. What do you add?",
+    "answers": [
+     "A sky or a reflection probe around the pipe",
+     "A higher roughness to spread the lamp",
+     "A metallic value of 0.5 to get diffuse back"
+    ],
+    "why": "Polished metal shows mostly what it reflects, and here there is nothing but one lamp. Roughness only widens that lamp's patch, and a half metal value describes a material that is neither."
+   },
+   {
+    "question": "You import a roughness map painted with a middle gray for satin wood. In the engine the wood looks far glossier than painted. What do you check first?",
+    "answers": [
+     "That the map is imported as linear, not sRGB",
+     "That the wood's metallic value is really 0",
+     "That the base color is imported as linear"
+    ],
+    "why": "Read as sRGB, a middle gray decodes to a much smaller number, so the surface turns glossy. Metallic changes the color of the highlight and not its width, and the base color does not set the gloss."
+   }
+  ]
  },
  "decals": {
   "question": "Bullet holes on a thin door appear on its back and the jamb. What can keep the mark on the struck face?",
@@ -18,13 +47,13 @@
   "why": "Projection reaches every receiver in the volume. Depth limits reach and a normal test excludes the jamb and reverse face.",
   "practice": [
    {
-    "question": "A bullet-hole box decal placed near a doorway corner smears into long ugly streaks along the perpendicular wall face inside the box. What shader check prevents stretching?",
+    "question": "A bullet hits a wall close to a corner. The hole looks right on that wall. On the wall around the corner, which is also inside the decal's box, it smears into long streaks. What stops this?",
     "answers": [
-     "Compare G-buffer normal against the decal projection axis and fade grazing angles",
-     "Shrink decal box depth to 1 mm so the projector never clips neighboring corner walls",
-     "Disable mipmaps on decal textures so stretched grazing UVs sample sharper texels"
+     "Check which way each surface faces, and fade the mark on the one that turns away",
+     "Make the box deeper, so that the picture has enough room for both walls",
+     "Use a larger picture of the hole, so that the stretched part looks sharper"
     ],
-    "why": "Box projection projects straight along one local axis, so faces nearly parallel to that axis smear texels sideways. Checking dot(surfaceNormal, -decalForward) cleanly clips perpendicular surfaces."
+    "why": "The picture is shone in one direction, and a wall that runs along that direction catches it as long streaks. The check finds that wall and leaves it out. A deeper box makes the streaks longer, and a larger picture only makes them sharper."
    }
   ]
  },
@@ -38,13 +67,13 @@
   "why": "Both staircases have the same shape. A roof changes exposure, which a local normal cannot measure.",
   "practice": [
    {
-    "question": "Your procedural snow shader uses dot(worldNormal, up) > 0.7 to place snow on rooftops, yet snow also paints across the floors inside covered rooms and caves. What mask is missing?",
+    "question": "Your snow covers every surface that is tilted less than 45 degrees. That looks right on the roofs, but the floors inside houses and caves are white too. What is missing?",
     "answers": [
-     "A sky-visibility or top-down height/shadow mask to block snow under overhead roofs",
-     "A stricter normal cutoff like 0.95 so angled interior surfaces exclude snow naturally",
-     "A baked curvature mask so snow gathers only along exposed convex rooftop edges"
+     "A mask for shelter, which says whether something is above each spot",
+     "A stricter limit, such as 18 degrees, so that only flat surfaces get snow",
+     "A mask for edges, so that snow gathers only along the edges of the roof"
     ],
-    "why": "World-up normals alone cannot distinguish an outdoor rooftop from an indoor floor. Combining the slope test with sky visibility (top-down depth map or baked sky AO) keeps snow outdoors."
+    "why": "A roof and a floor inside a house face the same way, so direction alone cannot tell them apart. A shelter mask looks down from above and marks everything that is covered. A stricter limit still lets flat floors through, and snow does not fall on edges alone."
    },
    {
     "question": "You are weathering a wooden staircase. Where does it wear first?",
@@ -87,33 +116,33 @@
   "why": "Thresholding can discard every contribution. Preserve a valid winner or a defined base before dividing.",
   "practice": [
    {
-    "question": "In a height-blended terrain shader, reducing the blend window from 0.2 toward 0.001 makes the transition look better up close—what visual artifact appears at distance?",
+    "question": "You blend sand and stones by height. You lower the blend window from 0.2 to 0.001, and up close the border looks sharper. What goes wrong when the path is far away?",
     "answers": [
-     "Hard binary transitions alias and shimmer because mipmapped height averages still switch abruptly",
-     "The two layers blend 50/50 uniformly across the entire terrain regardless of painted weights",
-     "Lower contrast doubles texture fetches by forcing all four splat layers to sample twice"
+     "The border flickers, because each pixel jumps from one material to the other",
+     "The sand and the stones mix half and half over the whole path",
+     "The shader has to read every texture twice, so it takes twice as long"
     ],
-    "why": "Too small a blend window turns height blending into a hard step function that aliases across pixels. Keep a modest blend margin (or widen slightly with distance) for crisp yet stable borders."
+    "why": "With almost no window, a tiny change in height switches a whole pixel from sand to stone. Far away, many stones share one pixel, so this happens all the time while the camera moves. A window that grows with distance keeps the border calm. The window changes neither the painted amounts nor the number of texture reads."
    }
   ]
  },
  "anti-tiling": {
-  "question": "A randomized ground texture develops blurry lines exactly at cell borders. Which gradients should drive mip selection?",
+  "question": "Every cell of your ground reads the texture at a random offset, and blurry lines appear where two cells meet. The GPU picks its blurrier copies (mipmaps) by how quickly the texture coordinates change. Which coordinates should it look at?",
   "answers": [
-   "Derivatives of continuous UVs taken before adding cell offsets",
-   "Derivatives of the final UVs including each random jump",
-   "A fixed highest-resolution mip for every distance and cell"
+   "The smooth ones, from before the random offsets were added",
+   "The final ones, with the random jumps in them",
+   "None of them: it should always use the sharpest copy"
   ],
-  "why": "A discontinuous offset looks like a huge pixel footprint to implicit derivatives. Carry the original gradients through each local transform.",
+  "why": "At a cell border the coordinates jump, and to the GPU a jump looks like a surface that is very far away. The smooth coordinates change by the same amount on both sides of the border. Always using the sharpest copy removes the lines, but then the ground flickers in the distance.",
   "practice": [
    {
-    "question": "You add procedural UV jitter inside sampleNoTile(tex, uv) using floor(uv), and ugly 1-pixel shimmering seams appear along every tile boundary. Why?",
+    "question": "You give each tile a random offset with floor(uv). Now a line one pixel wide shimmers along every tile border. Why?",
     "answers": [
-     "Discontinuous UV jumps spike ddx/ddy derivatives, picking an excessively coarse mip at seams",
-     "Integer discontinuities from floor(uv) wrap bilinear filter taps across opposite borders",
-     "Adding random cell offsets disables hardware anisotropic filtering along tile boundaries"
+     "The jump in the coordinates makes the GPU read a copy of the texture that is far too small",
+     "floor(uv) makes the filter mix pixels from the left and the right edge of the texture",
+     "Random offsets switch off the anisotropic filtering along the borders"
     ],
-    "why": "GPUs choose mip levels from 2x2 quad UV derivatives. A sudden UV jump across a tile border tricks the GPU into selecting a tiny mip; pass continuous ddx(uv)/ddy(uv) via tex2Dgrad / textureGrad."
+    "why": "The GPU compares the coordinates of neighboring pixels to choose a mipmap, a smaller copy for distant surfaces. Across a border they jump, so it picks a tiny copy. Pass the gradients of the original coordinates with textureGrad, and the line is gone. The filters work as usual on both sides of the border."
    }
   ]
  },
@@ -127,13 +156,13 @@
   "why": "Short surface reflections should stay sharp. A skin mask and depth rejection keep unrelated pixels out of the diffusion kernel.",
   "practice": [
    {
-    "question": "With screen-space SSS enabled, a character's brightly sunlit ear bleeds an unnatural glowing pink halo onto a dark stone wall standing 4 meters behind their head. What guard stops cross-object bleed?",
+    "question": "The sun lights a character's ear. A dark stone wall stands 4 meters behind the head, and a pink glow from the ear spreads over it. How do you keep the glow on the skin and the face soft?",
     "answers": [
-     "Reject or downweight blur taps across large scene-depth discontinuities and mismatched material stencil IDs",
-     "Shrink the diffusion blur kernel radius globally to 1 pixel so light never travels past any silhouette edge",
-     "Render all stone walls after transparent particles so walls paint over the character's ear halos"
+     "Skip blur samples that lie at a very different depth or are not skin",
+     "Shrink the blur to 1 pixel everywhere, so that it cannot leave the ear",
+     "Draw the stone walls last, so that they cover the glow"
     ],
-    "why": "A naive 2D screen-space blur doesn't know two adjacent pixels sit 4 meters apart in 3D space. Bilateral depth weighting and skin-profile stencil masks confine subsurface diffusion strictly to continuous skin surfaces."
+    "why": "The blur works on the flat picture, where the ear and the wall lie side by side. Depth tells it that they are 4 meters apart. A blur of 1 pixel also takes the softness away from the rest of the face. The order of drawing does not help, because the blur runs after all solid objects are drawn."
    },
    {
     "question": "A portrait looks like a painted statue. Values and proportions are right. What is probably missing?",
@@ -147,22 +176,22 @@
   ]
  },
  "microfacet-brdf": {
-  "question": "A lossless rough conductor dims in a white furnace even with Fresnel forced to one. Smooth samples pass. Which experiment isolates the loss?",
+  "question": "A rough metal ball that should lose no light stands in an evenly white room and looks gray. Smooth balls pass the test. How do you find out where the light goes?",
   "answers": [
-   "Integrate the single-scatter lobe and test energy compensation",
-   "Increase base color until the roughest sample matches white",
-   "Clamp the GGX peak and reduce the number of integration samples"
+   "Add up the light of a single bounce, then switch on the energy compensation and compare",
+   "Raise the base color until the roughest ball is as white as the room",
+   "Limit the brightest part of the highlight and take fewer samples"
   ],
-  "why": "At unit reflectance, blocked paths can bounce again. Measure integrated return over view angles before and after compensation.",
+  "why": "The formula for a single bounce drops light that hits a second tiny mirror. If the missing part returns with compensation, that was the loss. A brighter base color hides the error in this room and is wrong in every other one. A limit on the highlight removes even more light.",
   "practice": [
    {
-    "question": "Glossy normal-mapped cobblestones sparkle with distracting bright white fireflies whenever the camera pans back to mid-distance. What shader fix calms sub-pixel specular aliasing without blurring textures?",
+    "question": "Shiny cobblestones with a normal map sparkle with white dots when the camera moves back. How do you calm the dots without blurring the texture?",
     "answers": [
-     "Use specular anti-aliasing (Toksvig or ddx/ddy variance) to widen roughness per mip",
-     "Disable mipmapping on the cobblestone normal map so bump normals stay sharp at distance",
-     "Clamp HDR specular output to 1.0 before tone mapping so hot grazing pixels cannot sparkle"
+     "Raise the roughness where the normals inside one pixel point in many directions",
+     "Turn off mipmaps for the normal map, so that the bumps stay sharp",
+     "Limit the highlight to 1.0 before tone mapping, so that no dot gets too bright"
     ],
-    "why": "When many sharp normal orientations fall inside one pixel footprint, sampling a single averaged normal under-represents true micro-variation and strobes wildly. Folding screen-space normal variance into roughness converts sub-pixel sparkle into smooth broad sheen."
+    "why": "Far away, many bumps fall into one pixel, and a sharp highlight jumps between them. Specular anti-aliasing, for example Toksvig's method, widens the highlight by the spread of the normals, so the dots become a steady sheen. Without mipmaps there is more sparkle. A limit makes the dots darker, and they still flicker."
    }
   ]
  },
@@ -176,13 +205,13 @@
   "why": "Grazing Fresnel reflection leaves less light for the lower layer. Narrowing a normalized highlight changes its distribution without paying that energy cost.",
   "practice": [
    {
-    "question": "A brushed stainless-steel counter shows a round circular specular dot instead of the crisp elongated streak perpendicular to the brush grain. What BRDF upgrade produces directional brushed highlights?",
+    "question": "A counter of brushed steel shows a round white dot under the lamp. On real brushed steel, the highlight is a long streak across the brush marks. What does the material need?",
     "answers": [
-     "An anisotropic GGX lobe with separate tangent/bitangent roughnesses (ax, ay) via a brush map",
-     "Raising isotropic roughness to 0.8 while stretching the albedo texture's horizontal UVs 4x",
-     "Layering a thin-film iridescence lobe with a 400 nm thickness map aligned to the brush grain"
+     "A highlight with two roughnesses, one along the brush marks and one across them",
+     "A single roughness of 0.8, and a color texture that is stretched 4 times",
+     "A thin film of 400 nm that follows the direction of the brush marks"
     ],
-    "why": "An isotropic distribution has no preferred brush direction. Geometry and viewing angle can still stretch a highlight. Anisotropic GGX stretches the normal distribution along one tangent axis, producing realistic elongated reflections on brushed metal, hair, and satin."
+    "why": "The fine grooves scatter light more across than along, so the highlight needs its own roughness in each direction. This is an anisotropic lobe. A single high roughness gives a large round glow, and stretching the color does not change the reflection. A thin film adds rainbow colors."
    }
   ]
  },
@@ -193,41 +222,70 @@
    "Put the glint in a higher-resolution iris color texture",
    "Increase the iris depth while retaining the painted white dot"
   ],
-  "why": "The glint is a reflection at the outer interface. The iris is seen through that interface and has its own motion."
- },
- "hair-shading": {
-  "question": "One mirrored lock has the secondary highlight on the opposite side even with identical pigment. Where should you look?",
-  "answers": [
-   "Compare root-to-tip tangent signs across mirrored cards",
-   "Increase the absorption coefficient on the mirrored lock",
-   "Match the mip bias of both pigment textures at a distance"
-  ],
-  "why": "The longitudinal shifts are signed relative to the fiber. Absorption affects their brightness, not which way the fiber runs."
- },
- "multiscatter-energy": {
-  "question": "In a white furnace test, a perfect rough mirror (Fresnel = 1) returns 0.62 of the room's light at one viewing angle. How much should the added multiple-scattering lobe return at that angle?",
-  "answers": [
-   "0.38, exactly the missing part, 1 − E",
-   "0.62, so the total reaches 1.24 and the mirror shines brighter than the room",
-   "Whatever the roughness slider says, since the lobe is separate from the table"
-  ],
-  "why": "The lobe is built so that its own directional albedo is 1 − E(μ_o): the divisor 1 − E_avg cancels the integral of (1 − E) over the light directions. The total then returns to 1. Doubling would create light.",
+  "why": "The glint is a reflection at the outer interface. The iris is seen through that interface and has its own motion.",
   "practice": [
    {
-    "question": "The added lobe is divided by π (1 − E_avg). What is that divisor for?",
+    "question": "Seen from 80 degrees, your character's eye has a long smear of iris color at its edge. The view ray refracts and then looks for the iris disc. What do you change?",
     "answers": [
-     "It cancels the cosine-weighted integral of (1 − E) over the light directions, so the lobe returns exactly 1 − E(μ_o)",
-     "It converts perceptual roughness to alpha before the lookup",
-     "It makes the lobe brighter near grazing angles"
+     "Show eye white when the ray misses the disc",
+     "Clamp the miss to the last texel of the iris",
+     "Refract with a lower index at shallow angles"
     ],
-    "why": "E_avg is the cosine-weighted average of E, so the integral over the light directions comes out as π (1 − E_avg) and divides away."
+    "why": "A nearly parallel ray can miss the iris, and stretching its edge texel makes the smear. A clamp is that stretch, and a different index changes the eye without handling the miss."
+   },
+   {
+    "question": "Each eye in your close-up shows two highlights from your one lamp. You built a clear shell over an older eye that was already shiny. What do you change?",
+    "answers": [
+     "Let only the outer surface reflect the lamp",
+     "Make the outer shell rougher than the eye",
+     "Add the eyes to the same blur pass as the skin"
+    ],
+    "why": "Both layers are reflecting what is physically one surface, the cornea. A rougher shell leaves two spots of different sizes, and a skin blur smears the highlight."
+   },
+   {
+    "question": "Your strategy game shows units a few pixels tall, their eyes always facing ahead under fixed light. An artist wants refracted eyes for them. What do you use?",
+    "answers": [
+     "A painted eye that has its glint baked in",
+     "A refracted iris without the outer shell",
+     "A refracted eye at half the texture size"
+    ],
+    "why": "With gaze and light fixed and the eye tiny, the depth and the moving glint cannot be seen. Cheaper refraction still pays for an effect nobody gets."
+   }
+  ]
+ },
+ "hair-shading": {
+  "question": "One lock of hair is a mirrored copy of another, with the same color. Its tinted highlight sits on the wrong side. Where do you look first?",
+  "answers": [
+   "At the tangents: on the mirrored lock they may run from tip to root",
+   "At the pigment: the mirrored lock may need more absorption",
+   "At the textures: the two locks may use different mipmaps at a distance"
+  ],
+  "why": "The shader moves each band along the strand, toward the root or toward the tip. When mirroring turns that direction around, the band moves the other way. Absorption makes the tinted band weaker or stronger, and mipmaps make it blurrier, but neither moves it."
+ },
+ "multiscatter-energy": {
+  "question": "A rough mirror that should lose no light returns only 0.62 of the room's light at one viewing angle. How much should the added lobe return at that angle?",
+  "answers": [
+   "0.38, the part that is missing",
+   "0.62 again, for a total of 1.24",
+   "It depends on the roughness slider alone"
+  ],
+  "why": "E is the share that a single bounce returns, here 0.62. The lobe is built to return 1 − E, so both add up to 1 and the mirror matches the room. A total of 1.24 would make light out of nothing. Roughness alone is not enough, because E also changes with the viewing angle.",
+  "practice": [
+   {
+    "question": "The formula for the added lobe is divided by π (1 − E_avg). What is that divisor for?",
+    "answers": [
+     "It makes the lobe return exactly the missing part, 1 − E, at every viewing angle",
+     "It turns the roughness into alpha before the table is read",
+     "It makes the lobe brighter when you look along the surface"
+    ],
+    "why": "Add up (1 − E) over all light directions, weighted by their cosine, and you get π (1 − E_avg). Dividing by it leaves 1 − E for the viewing angle, which is the light that was missing. Alpha is not part of this formula. The shape of the lobe comes from its two factors, 1 − E for the view and 1 − E for the light."
    },
    {
     "question": "After adding the lobe with Fresnel = 1, a rough gold-like metal looks pale and too bright. What is missing?",
     "answers": [
      "A factor from the average Fresnel, since light that bounces twice also loses some to Fresnel at each bounce",
-     "A larger E table, because pale colour means the table is too coarse",
-     "A higher roughness, because pale colour means too little scattering"
+     "A larger E table, because pale color means the table is too coarse",
+     "A higher roughness, because pale color means too little scattering"
     ],
     "why": "The lobe at Fresnel = 1 assumes a perfect mirror. The Fresnel factor tints and dims the extra light, which is where the lost saturation comes back."
    }

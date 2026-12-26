@@ -297,7 +297,6 @@
     const q = onTrack(S.s + 2.3); return { p, moth: [q.x + 0.25 * Math.sin(t * 3.1), q.y + 1.15 + 0.22 * Math.sin(t * 4.7) + (q.air > 0 && q.air < 1 ? 0.4 : 0), q.z + 0.25 * Math.cos(t * 2.6), q.way] };
   }
 
-  const inView = T && new T.Vector3();
   function render(ctx, S) {
     const s = open(); if (!s) { ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H); U.text(ctx, 'This demo needs WebGL, which is not available in this browser', W / 2, VIEW / 2, C.bad, 12, 'center'); return; }
     const t = S.t, rig = S.rig; s.time.value = t; const { p, moth } = poseDog(s.dog, S, t);

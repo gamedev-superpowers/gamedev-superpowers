@@ -1,0 +1,129 @@
+{
+ "title": "How Team Fortress 2 keeps signs sharp from tiny textures",
+ "searchTitle": "Team Fortress 2: sharp signs from distance fields",
+ "steam": 440,
+ "tldr": {
+  "problem": "Walk right up to a sign in a shooter and its letters ==turn blurry or wiggly==, because the picture has only so many pixels.",
+  "trick": "Store in the texture ==how far each point is from the edge==, and cut the shape where that distance crosses the middle.",
+  "price": "With one channel, ==sharp corners come out rounded== as the texture gets smaller.",
+  "steal": "For flat shapes seen up close, ==keep distances, not pixels==, and let the test at 0.5 draw the edge."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Source",
+   "The method had to slot into Valve's existing shader system with few changes.",
+   "paper"
+  ],
+  [
+   "Machine",
+   "even the weakest 3D cards",
+   "The simplest form needs only alpha testing, with no custom shader.",
+   "paper"
+  ],
+  [
+   "Texture",
+   "128 by 128 pixels",
+   "The No Trespassing sign that the paper shows on a wall in Team Fortress 2.",
+   "paper"
+  ],
+  [
+   "First use",
+   "Team Fortress 2",
+   "Still unreleased when the paper appeared in 2007. Valve reported no significant slowdown against ordinary textures.",
+   "paper"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Why a sign falls apart up close",
+   "text": [
+    "Walk up to a No Trespassing sign. Blend the texture's pixels smoothly, as graphics cards do, and the letters smear. Cut them hard by opacity and the edges ==wiggle in false curves==. [[paper]]",
+    "The wiggle has a cause: opacity says how much of a texel is covered, and that does not change in a straight line from one texel to the next. A bigger texture helps, but memory is limited. [[paper]]"
+   ],
+   "lesson": "texture-filtering"
+  },
+  {
+   "title": "Store the distance instead",
+   "text": [
+    "A tool takes a large black and white picture and, for each texel of the small one, finds ==the distance to the nearest texel of the other color==. Inside and outside get opposite signs, and the result goes in an 8-bit channel. Artists can keep drawing ordinary pictures, because no vector file is needed. [[paper]]",
+    "Distance does blend well, so the card's ordinary filtering rebuilds a clean edge. A value of 0.5 is the edge. Draw what is above it and skip the rest, which even old hardware can do. [[paper]]"
+   ],
+   "number": [
+    "64×64",
+    "distance texture from a 4096×4096 drawing"
+   ],
+   "lesson": "signed-distance-fields"
+  },
+  {
+   "title": "Outlines and glows from the same number",
+   "text": [
+    "Since every point knows its distance to the edge, a few lines of shader can ==color a band as an outline==, fade a glow outward or soften the edge. A second, shifted read makes a drop shadow. [[paper]]",
+    "All of it is set by numbers the game can change while it runs. The paper suggests a health meter that blinks, or an exit sign that stands out. Valve used these textures on walls in the world and on flat overlays of the screen, and its public engine code still has the switches for outlines and soft edges. [[paper]] [[code]]"
+   ],
+   "read": "outline-rendering"
+  },
+  {
+   "title": "Corners need a second channel",
+   "text": [
+    "One distance per point rounds off corners, more so as the texture shrinks. Green's fix stores ==two edge distances in two channels== and keeps only where both say inside. For the signs in Team Fortress 2 Valve did not bother: the team liked the rounded text. [[paper]]",
+    "Others carried it further. Viktor Chlumsky's open tool msdfgen uses three color channels to keep the corners of fonts and vector shapes, and Godot can draw its fonts from such textures. [[msdf]] [[godot]]"
+   ]
+  }
+ ],
+ "copy": [
+  "Generate the small texture from a much larger one. Search for the nearest edge by brute force: 8 bits only reach a small neighborhood, so it is quick.",
+  "Start with a hard cut at 0.5, then add a soft step the width of one screen pixel.",
+  "Keep outline and glow widths as shader values, so gameplay can animate them.",
+  "For leaves and fences, raise the cut-off with distance, so they thin out instead of popping."
+ ],
+ "avoid": [
+  "The art has color and shading, like a photo. A distance field describes a shape's edge.",
+  "Crisp corners are the style and you have one channel. Use a multi-channel field or a larger texture.",
+  "The shape is never magnified. An ordinary mipmapped texture is simpler."
+ ],
+ "quotes": [
+  {
+   "text": "As it stands, we like the rounded style of this text",
+   "by": "Chris Green, on the No Trespassing sign in Team Fortress 2",
+   "source": "paper"
+  }
+ ],
+ "sources": [
+  {
+   "id": "paper",
+   "kind": "paper",
+   "title": "Improved Alpha-Tested Magnification for Vector Textures and Special Effects",
+   "by": "Chris Green",
+   "year": 2007,
+   "url": "https://cdn.fastly.steamstatic.com/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf",
+   "why": "Five pages, with the pictures that show the difference and the shader code.",
+   "first": true
+  },
+  {
+   "id": "code",
+   "kind": "code",
+   "title": "lightmappedgeneric_ps2_3_x.h from the Source SDK 2013",
+   "by": "Valve",
+   "year": 2013,
+   "url": "https://raw.githubusercontent.com/ValveSoftware/source-sdk-2013/master/src/materialsystem/stdshaders/lightmappedgeneric_ps2_3_x.h",
+   "why": "The outline, the soft edge and the 0.5 cut as they sit in Valve's published shader."
+  },
+  {
+   "id": "msdf",
+   "kind": "code",
+   "title": "msdfgen",
+   "by": "Viktor Chlumsky",
+   "url": "https://github.com/Chlumsky/msdfgen",
+   "why": "A ready tool that carries the idea further, for sharp corners."
+  },
+  {
+   "id": "godot",
+   "kind": "docs",
+   "title": "Using Fonts",
+   "by": "Godot Engine contributors",
+   "url": "https://docs.godotengine.org/en/stable/tutorials/ui/gui_using_fonts.html",
+   "why": "The same idea as a font setting in an engine you can download today, with its upsides and downsides."
+  }
+ ]
+}

@@ -93,4 +93,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Horizon Zero Dawn**: The clouds first cost about 20 ms. Updating 1 of every 16 pixels per frame and reprojecting the rest brought them to a target of around 2 ms, with about 20 MB of memory, and replaced the studio’s older cloud assets. [The Real-time Volumetric Cloudscapes of Horizon: Zero Dawn](https://advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf)
+- **Horizon Zero Dawn**: In 2015, before release, the clouds cost about 20 ms. Updating 1 of every 16 pixels per frame and reprojecting the rest brought them to about 2 ms, with about 20 MB of memory, and replaced the studio’s older cloud assets. [The Real-time Volumetric Cloudscapes of Horizon: Zero Dawn](https://advances.realtimerendering.com/s2015/The%20Real-time%20Volumetric%20Cloudscapes%20of%20Horizon%20-%20Zero%20Dawn%20-%20ARTR.pdf)

@@ -4,7 +4,7 @@ Walk toward the striped steps. You can see the riser, the underside of the low d
 
 A grid raycaster could stop at the first opaque tile in each column. DOOM projected each wall across a range of columns. With a whole range in hand the renderer could discard a hidden wall before touching a single texel. Modern occlusion tests ask the same question. Does closer geometry cover the entire area this object could occupy?
 
-Set **Seg limit** to 1. The tour stops. Each click to the right admits another projected wall segment, or ==seg==. The gold path leads from the root of the tree to the current room. The matching edge on the map projects to the gold bar above the view. When a seg is marked **hidden**, every column under that bar was sealed earlier. The renderer can skip the whole seg. Watch the green line below the picture. A column only turns green when a solid wall seals the view. At zero you see the complete frame with a cycling highlight.
+Set **Seg limit** to 1. The tour stops. Each click to the right admits another projected wall segment, or ==seg==. The red path leads from the root of the tree to the current room. The matching edge on the map projects to the red bar above the view. When a seg is marked **hidden**, every column under that bar was sealed earlier. The renderer can skip the whole seg. Watch the green line below the picture. A column only turns green when a solid wall seals the view. At zero you see the complete frame with a cycling highlight.
 
 The map, textures and numbers below are original teaching examples. The historical design comes from [John Carmack’s release notes](https://github.com/id-Software/DOOM), [Hall and Romero’s postmortem](https://www.gdcvault.com/play/1014627/ClassicGame-Postmortem) and [Fabien Sanglard’s Game Engine Black Book: DOOM](https://fabiensanglard.net/gebbdoom/).
 
@@ -108,6 +108,15 @@ assert all("." not in row for row in image)
 assert "".join(image[3]) == "BBB###BBBBBB"
 for row in image:
     print("".join(row))
+```
+```plain
+How DOOM draws a room, on a tiny screen of 12 × 8 letters.
+
+1. Go through the level from near to far.
+2. A solid wall fills its columns of the screen and closes them. Nothing behind it can be drawn there.
+3. A wall with an opening, such as a step or a window, leaves a gap in its columns. Things behind it can show only in this gap.
+4. Floor and ceiling are not drawn on the way. Note where they can be seen, and fill them in at the end, row by row.
+5. The checks make sure that no letter is drawn twice and none stays empty.
 ```
 
 The pillar survives on every row. The two rows of plus signs frame the distant B pixels. Change the seal condition to always true and the back wall disappears. That is the black-doorway bug in miniature.

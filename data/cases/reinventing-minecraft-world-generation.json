@@ -1,0 +1,185 @@
+{
+ "title": "How Minecraft 1.18 rebuilt its mountains and caves",
+ "tldr": {
+  "problem": "The team wanted ==huge mountains and much bigger caves==, and the old terrain code could not just have them added.",
+  "trick": "Several noise fields describe each place, and ==points on a curve== turn those numbers into the shape of the land.",
+  "price": "Almost all terrain generation was rewritten, and ==underground water== alone became a hard problem.",
+  "steal": "Do not use noise as height directly. ==Put an editable curve between them== and move its points."
+ },
+ "facts": [
+  [
+   "Time",
+   "About a year and a half",
+   "Kniberg had worked almost full time on world generation by the time of the talk in May 2022.",
+   "talk"
+  ],
+  [
+   "World",
+   "384 blocks tall",
+   "It is 60 million blocks wide each way and is generated in columns of 16 by 16.",
+   "video"
+  ],
+  [
+   "Download",
+   "About half a gigabyte",
+   "No world is stored in it, only the code that makes one.",
+   "video"
+  ],
+  [
+   "Machine",
+   "Cheap computers too",
+   "Many players do not have high-end machines, and every block can change, which makes optimizing hard.",
+   "talk"
+  ],
+  [
+   "Released",
+   "Version 1.18",
+   "The second part of the Caves & Cliffs update, which Kniberg says mostly recreated terrain generation from scratch.",
+   "qa"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "One question for every position",
+   "text": [
+    "Move fast enough and you can catch the horizon being built. The game is not loading that land. It is ==working it out as you arrive==, one column of 16 by 16 blocks at a time. Each column goes all the way down, which Kniberg calls a waste while you walk on the surface, but there was no time to change it. [[talk]]",
+    "For each position the generator has to answer which block belongs there. Shaping comes first and only chooses stone or air. Water, grass or sand, trees and villages come in later passes. [[video]]"
+   ],
+   "watch": [
+    "talk",
+    "6:08"
+   ],
+   "read": "chunk-streaming"
+  },
+  {
+   "title": "Smooth randomness, in layers",
+   "text": [
+    "To explain it, Kniberg builds a small generator from nothing. A random height for every block gives a field of spikes. ==Perlin noise== is randomness that changes gradually, so neighbors agree with each other. Several copies are added, each finer and weaker than the last, which puts small bumps on big hills. [[video]]",
+    "That example looks good for 10 or 15 minutes, maybe 30, Kniberg says, and then everywhere feels alike. The land goes up and down but has no drama. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "17:23"
+   ],
+   "lesson": "gradient-noise-fbm"
+  },
+  {
+   "title": "Points you can drag",
+   "text": [
+    "The fix is to stop reading the noise as height. One field is named ==continentalness==, meaning roughly how far inland a place is, and a few points on a graph say what height each value gets. A curve runs through them. [[talk]]",
+    "Put two points close together with very different heights and smooth noise suddenly makes cliffs and plateaus. Low values drop the ground far below sea level, and that alone makes the oceans. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "18:53"
+   ],
+   "read": "splines"
+  },
+  {
+   "title": "Three fields that steer each other",
+   "text": [
+    "Continentalness got two partners, ==erosion and peaks and valleys==. The points are nested: a point on one curve leads to another curve for the next field. High erosion means flat land, whatever the rest says. Low erosion far inland tends to make mountains. [[talk]]",
+    "Because the shape lives in points and not in code, a designer changes a few numbers to change the world. So can players who make mods. [[talk]]"
+   ],
+   "number": [
+    "3",
+    "noise fields shape the land"
+   ],
+   "watch": [
+    "talk",
+    "21:44"
+   ]
+  },
+  {
+   "title": "Squash a 3D noise into ground",
+   "text": [
+    "A height map gives one height per spot, so it cannot make an overhang. Minecraft also samples noise in three dimensions and calls the result density: ==positive is stone, the rest is air==. [[talk]]",
+    "Density is then pushed down with altitude and up with depth. A strong push gives nearly flat ground. A weak one lets the noise through, as broken shapes and hanging blocks. The same kind of spline points set how strong the push is. [[video]]"
+   ],
+   "watch": [
+    "video",
+    "17:37"
+   ]
+  },
+  {
+   "title": "Cheese, spaghetti and flooding",
+   "text": [
+    "Caves come from noise too. Treating one side of a threshold as air makes big rooms, which the team called ==cheese caves==. Carving only the thin band where the noise is near zero makes long tunnels, the spaghetti caves. Mixed together they keep surprising even Kniberg. [[talk]]",
+    "Then water broke the plan. With the new method, caves below height 63 were full of water by default. Making some dry, and deciding what happens where caves meet coasts and rivers, was one of the hard parts. [[qa]]"
+   ],
+   "watch": [
+    "talk",
+    "30:04"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Biomes that change with height everywhere. A jungle could sit in empty sky above a plain and change the grass color as you built upward. Height now matters only for cave biomes.",
+   "source": "talk"
+  },
+  {
+   "text": "Caves from the cheese method alone. They gave big rooms but no long tunnels, and finding the spaghetti method took a lot of experiments.",
+   "source": "talk"
+  },
+  {
+   "text": "A few numbers changed the wrong way by accident. The land was so wrecked that Kniberg joked they should perhaps not ship that version.",
+   "source": "talk"
+  },
+  {
+   "text": "Other ways to make the world, explored at the start of the update. The need to build it while people play was the biggest reason to stay with noise.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Give each noise field a name that says what it should mean, such as how far inland or how eroded.",
+  "Keep the path from noise to height in a list of spline points that a person can edit without touching code.",
+  "Choose biomes from tables over the noise values, separately from the shape, and check which ones can end up as neighbors.",
+  "Build a map view of the raw values and in-game overlays early, as Mojang did to find features and debug them."
+ ],
+ "avoid": [
+  "Your level needs particular places in a particular order. Noise gives variety, not a planned route.",
+  "Side views and gentle hills need only a height map. 3D density costs work you would not see.",
+  "You can generate worlds ahead of time. Kniberg says that would open far more options, such as methods too slow to run while playing."
+ ],
+ "quotes": [
+  {
+   "text": "We weren't planning to add local water levels originally, or more like we thought of that as a possible bonus feature.",
+   "by": "Henrik Kniberg",
+   "source": "qa"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Reinventing Minecraft world generation",
+   "by": "Henrik Kniberg",
+   "year": 2022,
+   "venue": "Jfokus 2022",
+   "url": "https://www.youtube.com/watch?v=ob3VwY4JyzE",
+   "first": true,
+   "why": "The whole system from one of the people who built it, with code sketches, spline graphs and questions from the room."
+  },
+  {
+   "id": "video",
+   "kind": "video",
+   "title": "Minecraft terrain generation in a nutshell",
+   "by": "Henrik Kniberg",
+   "year": 2022,
+   "venue": "YouTube",
+   "url": "https://www.youtube.com/watch?v=CSa5O6knuwI",
+   "why": "A shorter version of the same explanation, recorded at home with in-game footage."
+  },
+  {
+   "id": "qa",
+   "kind": "interview",
+   "title": "Caves & Cliffs Update: Part II Dev Q&A",
+   "by": "Mojang Studios",
+   "year": 2021,
+   "venue": "minecraft.net",
+   "url": "https://www.minecraft.net/en-us/article/caves---cliffs-update--part-ii-dev-q-a",
+   "why": "Short answers from the developers about what was unexpectedly hard and the tools they built."
+  }
+ ]
+}

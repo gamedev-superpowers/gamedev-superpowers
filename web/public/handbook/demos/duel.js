@@ -7,7 +7,7 @@
   const W = U.W, VIEW = 470, PANEL = 104, H = VIEW + PANEL, TAU = Math.PI * 2;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
-  const INK = '#15213b', DEEP = '#1c4270', BLUE = '#3f7ba6', PALE = '#a9c8c4', PAPER = '#f3e7cd', CREAM = '#fff8e6', RED = '#d63f2a', OCHRE = '#dca545', SOFT = '#6d6656';
+  const INK = '#15213b', PAPER = '#f3e7cd', CREAM = '#fff8e6', RED = '#d63f2a', OCHRE = '#dca545', SOFT = '#6d6656';
 
   // ---------------------------------------------------------------- the rating: TrueSkill for one winner and one loser
   const MU = 25, SIGMA = MU / 3, BETA = SIGMA / 2, TAU2 = (SIGMA / 100) ** 2, TOP = 50;
@@ -253,7 +253,7 @@
     ctx.fillStyle = PAPER; ctx.fillRect(0, VIEW, W, PANEL); ctx.fillStyle = INK; ctx.fillRect(0, VIEW, W, 3);
     const { mu, sigma } = S.mind, n = S.duels.length, y = VIEW;
     const word = (text, x, dy, tint, size, weight = 600, align = 'left') => { ctx.font = U.font(size, weight); ctx.fillStyle = tint; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(text, x, y + dy); return ctx.measureText(text).width; };
-    word(S.mine ? 'It thinks you are' : 'It thinks the straw hat is', 18, 31, SOFT, 15.5, 500); const w = word(n ? an(mu) : 'anybody', 18, 65, INK, 31, 700); word(`rank ${Math.round(mu)}, give or take ${Math.round(2 * sigma)}`, 18, 90, SOFT, 15.5, 500);
+    word(S.mine ? 'It thinks you are' : 'It thinks the straw hat is', 18, 31, SOFT, 15.5, 500); word(n ? an(mu) : 'anybody', 18, 65, INK, 31, 700); word(`rank ${Math.round(mu)}, give or take ${Math.round(2 * sigma)}`, 18, 90, SOFT, 15.5, 500);
     // every duel so far
     const list = S.duels.slice(-12), x0 = 304; word(n ? `${n} ${n === 1 ? 'duel' : 'duels'}, ${S.duels.filter((d) => d.won).length} won` : 'No duels yet', x0, 31, SOFT, 15.5, 500);
     for (let k = 0; k < 12; k++) { const d = list[k], cx = x0 + 10 + (k % 6) * 25, cy = y + 53 + Math.floor(k / 6) * 26; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, TAU); if (!d) { ctx.strokeStyle = '#cbbb96'; ctx.lineWidth = 1.5; ctx.stroke(); continue; } line(ctx, d.won ? RED : CREAM, 2); if (!d.won) { ctx.beginPath(); ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4); ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4); ctx.stroke(); } }

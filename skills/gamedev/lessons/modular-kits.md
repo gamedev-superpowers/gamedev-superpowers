@@ -72,4 +72,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Skyrim**: Strict grid footprints, shared pivot conventions and a small team of level designers built over 150 distinct dungeons by snapping reusable kits and dressing seams with clutter. [Skyrim's Modular Approach to Level Design](http://blog.joelburgess.com/2013/04/skyrims-modular-level-design-gdc-2013.html)
+- **Skyrim**: Two artists made seven kits whose pieces fit a shared grid footprint, and eight level designers snapped them into well over 400 interiors. Each kit is proved with crude pieces first, while a designer tries to break it. Free pillars, boulders and archways then hide the right angles. [Skyrim's Modular Approach to Level Design](http://blog.joelburgess.com/2013/04/skyrims-modular-level-design-gdc-2013.html)

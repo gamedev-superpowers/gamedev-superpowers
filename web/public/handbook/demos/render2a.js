@@ -48,7 +48,7 @@
   }
   define('triangle-to-pixel', {
     h: 362, tip: 'Drag across the picture to step through the four stages',
-    hint: 'The dashed frame is the view. The orange sail extends beyond it. Slide the rock forward to see which covered samples fail the depth test.',
+    hint: 'The dashed frame is the view. The red sail extends beyond it. Slide the rock forward to see which covered samples fail the depth test.',
     params: [slider('depth','Rock depth',1,9,3),slider('reach','Sail width',0,8,5)],
     init:start, update:drag,
     draw(c,s,p,w,h) {
@@ -572,7 +572,7 @@
 
   define('soft-shadows',{
     h:362,tip:'Drag upward to raise the blocker',
-    hint:'The gold strip is the source. The blue bar casts the shadow on the ground. Compare the edge widths near contact.',
+    hint:'The yellow strip is the source. The blue bar casts the shadow on the ground. Compare the edge widths near contact.',
     params:[slider('width','Emitter width',12,110,64)],
     init:start,update:drag,
     draw(c,s,p,w,h){

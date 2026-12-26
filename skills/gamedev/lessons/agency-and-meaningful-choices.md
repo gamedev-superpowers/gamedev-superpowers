@@ -75,3 +75,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Formal Abstract Design Tools](https://www.gamedeveloper.com/design/formal-abstract-design-tools) (Doug Church, 1999). Intention and perceivable consequence, worked through Super Mario 64, role-playing, sports and fighting games.
 - [Game Developer Column 17: Water Finds a Crack](https://www.designer-notes.com/game-developer-column-17-water-finds-a-crack/) (Soren Johnson, 2011). How players find the degenerate strategy and repeat it, with Civilization and Morrowind examples and what to do about it.
 - [How Slay the Spire's devs use data to balance their roguelike deck-builder](https://www.gamedeveloper.com/design/how-i-slay-the-spire-i-s-devs-use-data-to-balance-their-roguelike-deck-builder) (Game Developer, 2018). Which choice data a shipped deck-builder records, and how pick rate and win appearances drive card changes.
+
+Shipped games:
+
+- **Darkest Dungeon**: Give stress its own visible meter that breaks into behavior the player cannot fully control, and close the tactics that let players ignore it. [Darkest Dungeon: A Design Postmortem](https://www.youtube.com/watch?v=0IUaGQhlPwo)
+- **RimWorld**: Treat the game as a story generator: threaten what characters care about instead of ending the run, make trouble last so events overlap, show little so players fill in intent, and cut what does not touch a character's emotional life. [RimWorld: Contrarian, Ridiculous, and Impossible Game Design Methods](https://www.youtube.com/watch?v=VdqhHKjepiE)

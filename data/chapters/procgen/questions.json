@@ -6,152 +6,326 @@
    "Standard pseudo-random generators vary across CPU architectures, breaking cross-device seeds",
    "Numeric seeds below 32 bits collide quickly and drift across different OS runtime libraries"
   ],
-  "why": "A seed only reproduces a level if nothing else draws from the same generator in between. A particle burst or a sound variation that happens to fire during generation shifts every later number. Give the generator its own PRNG instance; the same generator code gives the same numbers on every machine."
- },
- "l-systems": {
-  "question": "Your procedural tree rewrites F -> F[+F]F[-F]F, yet after drawing iteration 4 every branch sprouts from the tip of one crooked chain instead of forking along the trunk. Which turtle operation is broken?",
-  "answers": [
-   "The [ and ] state-stack push/pop operations aren't saving and restoring turtle position and heading at forks",
-   "The + and - turn commands rotate in degrees instead of radians, collapsing every fork into a straight line",
-   "String rewriting must run backward from right to left or L-system branches cannot attach to the trunk"
-  ],
-  "why": "In bracketed L-systems, `[` pushes the turtle's current transform (and branch radius) onto a stack, and `]` pops back to that exact junction so the next symbol grows from the fork instead of the branch tip.",
+  "why": "A seed only reproduces a level if nothing else draws from the same generator in between. A particle burst or a sound variation that happens to fire during generation shifts every later number. Give the generator its own PRNG instance; the same generator code gives the same numbers on every machine.",
   "practice": [
    {
-    "question": "Bumping a tree's L-system recursion from iteration 5 to iteration 9 freezes the editor and spikes RAM past 4 GB when each F rewrites into four Fs. What drives the sudden blowup and how do you tame it?",
+    "question": "Your builder draws chunks from a shuffle bag and never places two hard ones in a row. On some seeds it hangs: the last chunk was hard, and only hard ones are left. What do you change?",
     "answers": [
-     "Symbols explode exponentially (4^n: 1,024 to 262,144); cap depth, prune, and instance leaves",
-     "Iteration 9 overflows 32-bit string indexing, reallocating duplicate buffers on every rewrite",
-     "Accumulated rotation drift past iteration 7 generates degenerate zero-area branch cylinders"
+     "Refill the bag then, and take an easy chunk from it",
+     "Shuffle what is left in the bag and draw once more",
+     "Raise the limit on build attempts for each level"
     ],
-    "why": "Parallel L-system rewriting multiplies geometry exponentially with each iteration. Bounding depth (4 to 7 rounds for a rule like this), adding branch-radius cutoff rules, and swapping fine twigs for instanced alpha cards keep polygon counts sane."
+    "why": "No order of an all-hard bag holds an allowed chunk, so new ones have to go in. The attempt limit never gets a say, because the loop that hangs is inside one attempt."
+   },
+   {
+    "question": "A patch shortens the jump in your platformer, and now some generated levels cannot be finished. How do you keep those from reaching players?",
+    "answers": [
+     "Check each built level with the new jump and reroll",
+     "Add a rule that puts a flat chunk after every gap",
+     "Block the bad seeds as players send in their reports"
+    ],
+    "why": "Only a check with the real jump arc looks at the level the player will get. A rest after a gap does nothing for a gap that is too wide, and a report means someone was already stuck."
+   },
+   {
+    "question": "Your runner picks each of its 12 tested chunks with a plain random roll. Players see the same stair three times running. What stops that?",
+    "answers": [
+     "Draw chunks from a bag that refills when empty",
+     "Author 12 more chunks and keep the plain roll",
+     "Switch to a generator with a much longer period"
+    ],
+    "why": "A bag hands out every chunk once before any comes back. A bigger library only makes triples rarer, and a better generator still rolls the same number again now and then."
+   }
+  ]
+ },
+ "l-systems": {
+  "question": "Your tree uses the rule F → F[+F]F[-F]F. After four rounds it comes out as one long crooked line without branches. What is most likely wrong with the turtle?",
+  "answers": [
+   "It does not save its place at [ or does not jump back to it at ]",
+   "It turns too little at + and -, so the branches lie on the trunk",
+   "It reads the text from left to right, and it should read from the end"
+  ],
+  "why": "A branch appears because the turtle goes back to the fork after drawing it. If ] does not bring it back, every new piece starts at the end of the last one, and the tree becomes a chain. Smaller turns would give a narrow tree, and it would still fork. Reading from left to right is correct.",
+  "practice": [
+   {
+    "question": "In your tree every F turns into four Fs in each round. Going from 5 rounds to 9 freezes the editor and uses more than 4 GB of memory. What happened, and what helps?",
+    "answers": [
+     "The number of pieces grew from 1,024 to 262,144, so use fewer rounds",
+     "The text became too long to be counted, so store it in two halves",
+     "The angles became inexact after many turns, so round them each time"
+    ],
+    "why": "Every round multiplies the pieces by four: 1,024 after five rounds, 262,144 after nine. Stay between 4 and 7 rounds, and use one shared picture of leaves for the smallest twigs. A text of that length is no problem for a computer, and inexact angles do not use memory. The time goes into making and drawing a quarter of a million pieces."
    }
   ]
  },
  "gradient-noise-fbm": {
-  "question": "Your island generator puts water below noise value −0.5 and mountains above 0.5, using 2D Perlin noise with 6 octaves. Testers say there is almost no water and no mountains. What is wrong?",
+  "question": "An island generator puts water where the noise is below −0.5 and mountains where it is above 0.5. It adds up 6 octaves of 2D Perlin noise. The map has almost no water and no mountains. What is the best fix?",
   "answers": [
-   "Normalized fBm clusters well inside ±0.5; measure the output range and remap thresholds",
-   "Six octaves cancel out toward zero mean; drop to two octaves so peaks hit ±0.5 naturally",
-   "Quintic fade curves compress midtones; swap to linear interpolation so highs reach ±0.5"
+   "Measure the range of the values, and choose both limits inside that range",
+   "Use two octaves instead of six, so that they cancel each other out less",
+   "Blend between the corners in a straight line, so that the peaks get higher"
   ],
-  "why": "2D Perlin noise is mostly within about ±0.7 and summed, normalized octaves bunch even closer to 0, so ±0.5 cuts off only the rare tails. Histogram the output and set thresholds by percentile, or remap the range before thresholding."
- },
- "poisson-disk-sampling": {
-  "question": "Your Poisson disk forest occasionally has two trees almost on top of each other, even though every candidate is checked against the grid. The grid cell size is r. What is the bug?",
-  "answers": [
-   "A cell of width r can hold two valid points but remembers only one; cells must be r/√2 wide",
-   "Processing the active list in order instead of randomly lets late points overlap",
-   "Setting k = 30 retries accepts extra candidates without checking once an annulus fills"
-  ],
-  "why": "The one-point-per-cell grid only works if a cell is too small to hold two valid points, which needs a diagonal of r: cell size r/√2. With cells of size r, the second point overwrites the first, and a later tree can then land next to the forgotten one."
- },
- "voronoi-and-worley": {
-  "question": "Your Worley shader for cobblestones shows occasional stones with one straight, axis-aligned edge. The jitter is set to 1.4 to make stones less regular. What explains it?",
-  "answers": [
-   "Jitter > 1 moves sites outside the 3×3 search, clipping Voronoi cells on grid lines",
-   "F2 − F1 distance metrics only stay curved when jitter equals 1; higher values flatten edges",
-   "Cobblestone borders require F1 alone because subtracting F2 introduces straight cell seams"
-  ],
-  "why": "The 9-cell search only holds if every site stays inside its own cell. With jitter 1.4 a site can leave its cell, so the nearest site may belong to a cell two squares away that the search never opens. The pixel takes a farther site, and the region ends on a grid line. Search 5 × 5 cells or bring the jitter back to 1."
- },
- "procedural-scattering": {
-  "question": "Increasing your forest biome's density slider from 0.4 to 0.6 causes every existing tree to jump to a brand-new coordinate, breaking nearby quest props and multiplayer sync. How does ranked blue-noise scattering prevent shifts?",
-  "answers": [
-   "Give each blue-noise point a fixed rank in [0, 1] and spawn when rank < density",
-   "Reseed uniform random placement per chunk using the target density float as a salt",
-   "Pre-bake separate density tiers into hand-curated static placement layers per biome"
-  ],
-  "why": "If point count changes the RNG call sequence, tweaking density scrambles the whole map. Progressive blue-noise (or ranked Halton/Poisson sets) makes lower-density sets strict subsets of higher-density sets—stable across edits and LODs.",
+  "why": "2D Perlin noise rarely goes beyond about ±0.7, and an average of several octaves stays even closer to 0, so few places reach ±0.5. Draw a histogram, and choose limits that give the amount of water you want. Two octaves lose the detail and still seldom get there. A straight blend leaves creases in the ground and does not raise the peaks.",
   "practice": [
    {
-    "question": "Scattering boulders across a hillside with independent uniform random (x, y) coordinates produces ugly overlapping boulder piles right next to huge barren patches. Why, and what distribution fixes spacing?",
+    "question": "Your terrain stacks noise octaves at a gain of 0.8. Going from 3 octaves to 6 pushes the peaks through your height limit. What do you change?",
     "answers": [
-     "Uniform white noise clumps randomly; use Poisson-disc (Bridson) or jittered blue noise",
-     "Standard 32-bit PRNGs correlate X and Y axes unless each coordinate uses a separate stream",
-     "Uniform random coordinates cluster near chunk boundaries unless weighted by Perlin noise"
+     "Divide each sum by the total of its amplitudes",
+     "Raise the lacunarity so new octaves are smaller",
+     "Offset each octave so that their peaks are apart"
     ],
-    "why": "Independent uniform samples follow a Poisson process with lots of close pairs and wide gaps. Poisson-disc sampling enforces a minimum radius `r` between neighbors, producing organic, clump-free natural spacing."
+    "why": "Every extra octave adds amplitude, and dividing by the total keeps the result in the same range. A higher lacunarity changes the size of the bumps and not their height, and offsets set no limit."
+   },
+   {
+    "question": "Your map has one sample per meter, the widest noise features span 256 m, and you run 12 octaves that each halve the size. Generation is too slow. What do you cut?",
+    "answers": [
+     "Run 8 octaves, so that the smallest spans 2 m",
+     "Run 4 octaves, so that the smallest spans 32 m",
+     "Keep all 12, with less gain on the smallest ones"
+    ],
+    "why": "Features under about two samples wide cannot show and only add speckle, so the last four octaves are waste. Stopping at 32 m loses hills you can see, and gain does not change the cost."
+   },
+   {
+    "question": "You sample gradient noise once per tile, passing the tile's column and row as they are. The whole map comes out perfectly flat. What fixes it?",
+    "answers": [
+     "Multiply the coordinates by something like 0.05",
+     "Multiply the result by a far larger height scale",
+     "Shuffle the permutation table with another seed"
+    ],
+    "why": "Gradient noise is zero on every corner of its grid, and whole numbers only ever hit corners. A larger scale or another seed still gives zero there."
+   }
+  ]
+ },
+ "poisson-disk-sampling": {
+  "question": "The trees in your forest should be at least r apart. Each new tree is checked against a background grid with cells of width r. Still, two trees sometimes almost touch. What is the bug?",
+  "answers": [
+   "A cell that wide can hold two trees but stores one, so one is forgotten",
+   "The active list is read in order, and it has to be picked from at random",
+   "With 30 tries per tree, the last tries are accepted without being checked"
+  ],
+  "why": "Two trees can be r apart and still stand in the same cell. The second overwrites the first, and later a new tree lands beside the forgotten one. Cells of width r/√2 have a diagonal of r, so there is room for only one. The order of the list changes how the forest grows, and the distances stay correct. Each of the 30 tries is checked.",
+  "practice": [
+   {
+    "question": "With your minimum distance, about 70 mushrooms fit in a glade. A quest needs exactly 40, spread over all of it. What do you do?",
+    "answers": [
+     "Use a larger distance, then trim any extras",
+     "Stop the sampler once it has placed 40",
+     "Lower k to 3 so that fewer spots get filled"
+    ],
+    "why": "The sampler grows outward from one point, so stopping early leaves part of the glade bare. A larger distance spreads about the right number everywhere. A low k leaves ragged gaps and no exact count."
+   },
+   {
+    "question": "Big oaks need more room than saplings, but saplings keep sprouting against the oaks. Your check uses the new tree's radius. What do you change?",
+    "answers": [
+     "Compare each pair using the larger radius",
+     "Compare each pair using the smaller radius",
+     "Size the grid cells from the largest radius"
+    ],
+    "why": "A sapling's small radius lets it in under an oak, which the larger of the two prevents. Cells sized for oaks can hold two saplings and remember only one."
+   },
+   {
+    "question": "Scattering 500 rocks is instant. Scattering 20,000, which is 40 times as many, takes about 1,600 times as long. What do you change?",
+    "answers": [
+     "Look up neighbors in a grid, not the whole list",
+     "Lower k from 30 to 15 to try half as many spots",
+     "Pick the oldest active point, not a random one"
+    ],
+    "why": "Time that grows with the square of the count means every candidate is checked against every rock. A lower k halves the time but keeps that curve, and the order of picks does not change it."
+   }
+  ]
+ },
+ "voronoi-and-worley": {
+  "question": "A cobblestone shader looks for the nearest site in the 9 grid squares around each pixel. You set the jitter to 1.4 to make the stones less regular. Now some stones are cut off along a grid line. Why?",
+  "answers": [
+   "A site can now leave its square, so the search sometimes misses the nearest",
+   "F2 − F1 works only up to a jitter of 1, and above it the edges go straight",
+   "F2 − F1 always leaves straight cuts, and cobblestones should use F1 alone"
+  ],
+  "why": "Nine squares are enough only while every site stays inside its own square. With 1.4, the nearest site can belong to a square two steps away, which is never searched. The pixel then takes the wrong site, and the stone ends at the grid line. Search 5 × 5 squares, or go back to a jitter of 1. F2 − F1 is the right choice for the gaps between stones at any jitter.",
+  "practice": [
+   {
+    "question": "You want thin cracks for a dried mud texture, but your Worley shader shows soft round blobs. What should you draw dark?",
+    "answers": [
+     "Pixels where F2 minus F1 is close to zero",
+     "Pixels where F1 on its own is near zero",
+     "Pixels where F1 is above a high threshold"
+    ],
+    "why": "F2 and F1 are equal exactly on the border between two cells. A small F1 marks dots at the sites, and a large one marks uneven patches far from any site."
+   },
+   {
+    "question": "Your strategy map needs exact polygon outlines for its provinces and a list of which ones touch. The sites never move. How do you get them?",
+    "answers": [
+     "Compute the real diagram once from the sites",
+     "Trace the borders in an image of F2 minus F1",
+     "Compare the cell ids of neighboring pixels"
+    ],
+    "why": "An image gives stair-stepped outlines and can miss a border shorter than a pixel. Building the diagram, for example through a Delaunay triangulation, gives the edges and neighbors exactly."
+   },
+   {
+    "question": "Your cobblestone texture uses a jitter of 0.8 and searches 3 by 3 cells. A seam shows where the texture repeats. What do you change?",
+    "answers": [
+     "Wrap the cell coordinates before hashing them",
+     "Search 5 by 5 cells around every pixel instead",
+     "Widen the F2 minus F1 threshold at the borders"
+    ],
+    "why": "The cells past the right edge must get the same sites as those at the left edge, which wrapping the cell numbers by the period does. A wider search or softer borders leave the two sides different."
+   }
+  ]
+ },
+ "procedural-scattering": {
+  "question": "You raise the density of a forest from 0.4 to 0.6. A few trees should appear, but all the old ones move too, and a quest item is now stuck inside a trunk. What prevents this?",
+  "answers": [
+   "Give every point a fixed rank from 0 to 1, and plant it if rank < density",
+   "Put the density into the random seed, so that each value has its own forest",
+   "Place one set of trees by hand for each density that a designer might want"
+  ],
+  "why": "The rank of a point never changes, so every tree that stood at 0.4 is still there at 0.6, and only new ones are added. A seed that contains the density gives a new forest at each change, which is the bug you have. Sets placed by hand would differ from each other too, and somebody would have to make them all.",
+  "practice": [
+   {
+    "question": "You give every boulder on a hillside a random position. Some of them overlap in piles, and beside the piles the ground is bare. What is going on, and what helps?",
+    "answers": [
+     "Independent random points clump, so use points that keep a minimum distance",
+     "The numbers for x and y are linked, so use a separate generator for each",
+     "Random points gather at the edges of a tile, so weight them with noise"
+    ],
+    "why": "Nothing stops two independent rolls from landing side by side, so piles and gaps are what plain chance looks like. Poisson disk points or a jittered grid keep the boulders apart. Good generators do not link x and y, and two of them would give the same kind of piles. Random points do not prefer the edges, and noise would add clumps of its own."
    }
   ]
  },
  "splines": {
-  "question": "A minecart moves along a cubic Bezier track by incrementing parameter t += speed * dt, yet it surges fast along long segments and crawls slowly through tight curves. What restores constant ground speed?",
+  "question": "A minecart follows a curved track. On every frame you add speed × dt to the curve's parameter t. The cart rushes through long pieces and crawls through short ones. How do you get a constant speed?",
   "answers": [
-   "Build a cumulative arc-length lookup table and map traveled world distance back to t via binary search and lerp",
-   "Insert twice as many control points along straight tracks so t advances over more curve segments per second",
-   "Switch from cubic Bezier splines to Catmull-Rom splines, which are mathematically arc-length parameterized by default"
+   "Build a table of lengths along the curve, and look up t for the distance",
+   "Add control points on the straight parts, so that t passes more pieces there",
+   "Use Catmull-Rom, where equal steps of t always cover the same distance"
   ],
-  "why": "Polynomial spline parameter `t` rarely corresponds linearly to physical distance—spacing between control handles stretches or compresses speed. Inverting a precomputed arc-length table yields smooth, exact meters-per-second motion.",
+  "why": "t only says how far you are through a piece, and pieces differ in length. With an arc-length table you move by meters, and look up the t that belongs to them. More points move the problem to other places. Catmull-Rom is a convenient curve through your points, and equal steps of t cover different distances there too.",
   "practice": [
    {
-    "question": "A 3D roller-coaster camera orients itself along a spline using LookAt(tangent, worldUp). Every time the track climbs straight vertically, the camera violently flips 180 degrees upside-down. What fixes the flip?",
+    "question": "A roller coaster camera looks along the track and uses the world's up direction to stay upright. Each time the track points straight up, the view flips by 180 degrees. What is the fix?",
     "answers": [
-     "Propagate a rotation-minimizing frame (parallel transport) instead of fixed worldUp",
-     "Clamp spline pitch below 85 degrees so cross(tangent, worldUp) stays numerically nonzero",
-     "Switch spline math to double precision so vertical tangents never zero out the cross product"
+     "Carry the last up direction along the track, and turn it only as needed",
+     "Keep the track below 85 degrees, so that it never points exactly upward",
+     "Use double precision, so that the calculation never ends up at zero"
     ],
-    "why": "Whenever the curve tangent parallels fixed `worldUp`, their cross product collapses to zero and flips sign across the pole. Parallel-transport (Bishop) frames carry the previous binormal smoothly forward with zero twist singularities."
+    "why": "When the track points the same way as the world's up, nothing tells the camera which side is its right. It can then jump to the other side. A rotation-minimizing frame starts from the direction it had a moment ago and changes it a little at a time. A limit of 85 degrees takes the vertical climb away from the designer. More precision does not help, because the two directions really are the same."
    }
   ]
  },
  "dungeon-generation": {
-  "question": "A cellular-automata cave generator carves natural-looking caverns, yet on 9% of seeds the exit stairs spawn inside a sealed rocky pocket the player can never reach. What post-pass guarantees every seed is playable?",
+  "question": "A cave generator makes good-looking caves, but on 9% of the seeds the exit lies in a sealed pocket. What do you add so that every level can be finished?",
   "answers": [
-   "Flood-fill from spawn after carving, then fill isolated pockets, dig connectors, or reject seeds",
-   "Run ten extra cellular smoothing passes until small isolated walls erode into one open cavern",
-   "Seed the generator with a fixed center room mask so cellular rules grow strictly outward from spawn"
+   "A flood fill from the start, and a tunnel or new seed if the exit is cut off",
+   "Ten more smoothing passes, so that the thin walls between caves disappear",
+   "A fixed room in the middle, so that all the caves grow outward from there"
   ],
-  "why": "Local cellular rules have no awareness of global graph connectivity. A fast O(V) BFS/flood-fill verifies reachability deterministically, letting you keep the largest connected region, dig connectors, or re-roll cleanly.",
+  "why": "The rules that carve the cave look only at neighboring cells, so they cannot know whether the exit can be reached. A flood fill visits every cell that the player can walk to, and gives a definite answer. Smoothing opens some pockets and closes others. A room in the middle does not connect a pocket at the edge.",
   "practice": [
    {
-    "question": "A BSP room generator connects rooms via a strict minimum spanning tree (MST); every room is reachable, yet playtesters complain levels feel like tedious dead-end backtracking. What graph tweak fixes pacing?",
+    "question": "A generator joins all the rooms with as few corridors as possible. Every room can be reached, but players complain about dead ends and walking back. What do you change, if they should still have choices?",
     "answers": [
-     "Add back some of the short edges the tree left out (e.g. from a Delaunay triangulation) to create loops",
-     "Trim dead-end branch lengths by half so players spend less time backtracking to main junctions",
-     "Connect rooms along a single Hamiltonian path so players progress forward without side branches"
+     "Add some of the short corridors that were left out, so that loops appear",
+     "Cut every dead end to half its length, so that the walk back is shorter",
+     "Put the rooms in one long chain, so that nobody ever has to turn around"
     ],
-    "why": "Trees guarantee connectivity with zero cycles—forcing players to backtrack out of every side branch. Adding a controlled fraction of redundant edges creates tactical loops, stealth flanking routes, and satisfying shortcuts."
+    "why": "With the fewest possible corridors there is only one way between two rooms, so every side branch ends in a walk back. A few extra corridors give a second way out, shortcuts and a way to get behind enemies. A shorter dead end is still a dead end. In one long chain nobody walks back, and nobody has anything to choose."
    }
   ]
  },
  "room-templates": {
-  "question": "Your Spelunky-style generator walks a path and fills rooms from templates, but about one level in 300 has no way down from one row to the next. Rerolling hides it. Where should you look first?",
+  "question": "Your generator walks a path through a grid of rooms and fills each room from a template. In about one level out of 300 there is no way down to the next row. Where do you look first?",
   "answers": [
-   "A downward-exit or top-entry template blocks the shaft, or random tiles seal the opening",
-   "A 4×4 room grid is too shallow for the path walk to guarantee top-to-bottom connectivity",
-   "The PRNG cycles after roughly 300 runs, repeating degenerate corner rooms along the shaft"
+   "At templates with an exit up or down, for one where tiles can block it",
+   "At the 4 × 4 grid, which may be too small for a path to reach the bottom",
+   "At the random generator, which may start to repeat itself after 300 levels"
   ],
-  "why": "The guarantee comes from templates honoring their type's exits. A rare failure means a rarely chosen template, or a probabilistic tile on an exit, breaks it. Test every template's exits in isolation instead of rerolling."
- },
- "wave-function-collapse": {
-  "question": "Midway through generating a 32x32 tile map, Wave Function Collapse collapses one cell and constraint propagation leaves a neighbor with zero valid tiles. What does that zero-candidate state mean, and how do solvers recover?",
-  "answers": [
-   "Local choices hit a contradiction; backtrack, clear a local patch, or restart with a new seed",
-   "That neighbor reached zero entropy and should collapse next to resolve the surrounding row",
-   "The tile adjacency table lacks a wildcard fallback, so fill the cell with grass and continue"
-  ],
-  "why": "WFC propagates local neighbor rules greedily and cannot guarantee global satisfiability on arbitrary rulesets. Detecting zero-domain contradictions lets you restore a snapshot, clear/re-solve a local window, or retry cleanly.",
+  "why": "The path is certain only if each template keeps the exits that its type promises. A fault this rare points to one template that is seldom chosen, or to a random tile that sometimes lands in the opening. Test every template by itself. The walk always goes on until it has crossed the bottom row, whatever the size of the grid. Random generators repeat only after far more than 300 levels.",
   "practice": [
    {
-    "question": "Your WFC dungeon generator produces spotless seamless tile joins everywhere, yet 45% of levels isolate the boss room behind sealed walls with no walkable route from spawn. Why did WFC miss playability?",
+    "question": "In your Spelunky-style level, the critical path enters a room from above and then drops out through its floor. Which template fits there?",
     "answers": [
-     "WFC enforces only local adjacency, not global reachability; pin a macro spine or check connectivity",
-     "WFC needs a wider 64-bit RNG seed space and larger backtracking limit to avoid closed loops",
-     "Removing dead-end cap tiles from the ruleset guarantees every generated room connects globally"
+     "One that is open on all four of its sides",
+     "One open left, right and down, for the drop",
+     "One open left, right and up, for the arrival"
     ],
-    "why": "Local socket compatibility knows nothing about macro pacing, loops, or start-to-exit reachability. Production pipelines author or generate a coarse connectivity graph first, pin key cells, and let WFC fill local detail."
+    "why": "The player comes in through the ceiling and leaves through the floor, so both have to be open. Either three-sided room cuts the route at one of the two."
+   },
+   {
+    "question": "A new shop template has a single door on its left side. Which rooms of the 4 by 4 grid can safely use it?",
+    "answers": [
+     "Side rooms that the critical path skips",
+     "Path rooms typed for left and right exits",
+     "The exit room at the end of the path"
+    ],
+    "why": "A room on the path promises openings the walk may need, at least left and right for a numbered type. The exit can be reached from another side, so only a side room promises nothing."
+   },
+   {
+    "question": "Some tiles in your templates are solid half the time. You want a unit test that proves no roll can block an exit. How should it treat those tiles?",
+    "answers": [
+     "Check the exits with all of them turned solid",
+     "Check the exits with all of them left empty",
+     "Roll them at random once and check that layout"
+    ],
+    "why": "All solid is the worst case: a way that stays open then stays open in every roll. All empty is the best case, and one roll tries only one of many layouts."
+   }
+  ]
+ },
+ "wave-function-collapse": {
+  "question": "Wave function collapse is halfway through a 32 × 32 map, and one cell has no tile left that fits. What does that mean, and what do you do?",
+  "answers": [
+   "The choices so far contradict each other, so undo some or start again",
+   "The cell has the fewest options, so it is the next one to get a tile",
+   "The cell needs a tile that fits anywhere, so put grass there and go on"
+  ],
+  "why": "WFC fills one cell at a time and cannot see that two choices will clash later, so this happens even with a correct set of rules. Go back a few steps, clear a small area or restart with a new seed. The next cell is the one with the fewest options left, and this one has none to choose from. Grass would break the rule that neighbors must fit.",
+  "practice": [
+   {
+    "question": "In your WFC dungeon every tile fits its neighbors. Still, in 45% of the levels there is no way to reach the boss room. Why?",
+    "answers": [
+     "WFC checks neighbors only, so a route must be fixed first or tested after",
+     "The solver gives up too early, so it needs a higher limit on going back",
+     "The tile set has dead ends, and without them all rooms would be connected"
+    ],
+    "why": "Tiles that fit say nothing about the map as a whole. Place a route from the start to the boss first and let WFC fill the rest, or flood-fill each finished map and reject the bad ones. The solver did finish these maps, so a higher limit changes nothing. Without dead ends, corridors can still run in a ring that never meets the boss room."
    }
   ]
  },
  "hydraulic-erosion": {
-  "question": "After 100,000 drops your eroded terrain grows thin spikes and deep one-pixel pits, though early results looked good. Which change most directly fixes it?",
+  "question": "With a few drops your eroded terrain looks good. After 100,000 drops it has thin spikes and pits one cell wide. What fixes the cause?",
   "answers": [
-   "Clamp erosion per step to the height drop and erode with a radius brush instead of one cell",
-   "Lower the number of drops; erosion always becomes unstable after about 50,000 particles",
-   "Raise inertia to 1 so drops keep their starting direction and never revisit the same cells"
+   "Take no more soil than the step goes down, and take it with a wide brush",
+   "Stop after 50,000 drops, because more than that always becomes unstable",
+   "Set the inertia to 1, so that drops never pass over the same cells twice"
   ],
-  "why": "Taking more soil than the height difference digs a hole deeper than the cell the drop came from, so drops collect there and dig further; single-cell erosion concentrates it into pits and leaves spikes between them. Clamping to −dh and spreading erosion with a brush keeps the surface smooth."
+  "why": "A drop that takes more soil than the height difference leaves a hole deeper than the next cell. Later drops roll into the hole and dig further, while the ground around it stays up as spikes. Fewer drops only hide this, and correct erosion runs with 200,000. With an inertia of 1 the drops go straight ahead and ignore the valleys.",
+  "practice": [
+   {
+    "question": "After erosion your island is 6% lower on average and the coast has sunk under the sea. It should keep its mean height. What do you fix?",
+    "answers": [
+     "Return what a drop still carries when it ends",
+     "Give each drop more steps before it is retired",
+     "Lower the erode rate so less soil gets picked up"
+    ],
+    "why": "Soil still carried when a drop stops or leaves the map vanishes unless you put it back. More steps or a lower rate only shrink the leak."
+   },
+   {
+    "question": "Your eroded slopes look noisy: drops zigzag from side to side on the way down instead of carving valleys. What do you change?",
+    "answers": [
+     "Let each drop keep part of its last direction",
+     "Run four times as many drops to average it out",
+     "Raise evaporation so each drop gives out sooner"
+    ],
+    "why": "A drop that only follows the slope under it turns at every bump, and a little inertia smooths its path. More drops zigzag in the same way, and weaker drops do not steer any better."
+   },
+   {
+    "question": "In your terrain editor, players raise mountains and expect rivers and lakes to form while they work. What do you build it on?",
+    "answers": [
+     "A water simulation on a grid, run on the GPU",
+     "A full pass of 200,000 drops after every edit",
+     "A few hundred new drops around every edit"
+    ],
+    "why": "Grid methods keep water on the map, so it can flow and pool while the player edits. A full droplet pass takes seconds, and single drops carve valleys but leave no lake behind."
+   }
+  ]
  },
  "constraint-level-gen": {
   "question": "Your solver builds puzzle levels that always have a solution, but players finish most of them without ever using the mirror the level was meant to teach. What fixes it?",
@@ -172,13 +346,13 @@
     "why": "The problem grows much faster than the map, so smaller solves with fixed borders attack the cause. Another seed can get lucky but does not shrink the problem. Dropping reachability produces maps that mostly fail the later check on a large grid, so you pay in retries instead."
    },
    {
-    "question": "A designer wants levels that feel \"tense but fair\". How should that reach a constraint generator?",
+    "question": "A designer asks for levels that feel 'tense but fair'. How do you pass that on to a constraint solver?",
     "answers": [
-     "As measurable rules such as cover within a few steps and two exits from each arena",
-     "As a single constraint named tense that the solver is asked to maximize across the map",
-     "As a filter after solving that asks a language model to approve each generated level"
+     "As rules it can check, such as cover within a few steps and two ways out",
+     "As one rule named 'tense', which the solver then makes as large as it can",
+     "As a last step, in which a language model approves or rejects each level"
     ],
-    "why": "A solver only judges what is written as yes or no facts, so the feeling has to be turned into properties you can check and then confirmed by playtests. A named constraint with no definition means nothing to it. An approval filter gives no guarantee and no way to say why a level failed."
+    "why": "A solver only understands facts that are true or false, so a feeling has to be turned into things it can count. Playtests then show whether the levels really feel tense. A rule named 'tense' means nothing until somebody defines it. A model that approves levels gives no guarantee, and does not tell you which rule to change."
    }
   ]
  },

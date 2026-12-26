@@ -852,7 +852,7 @@
     ];
   }
   function compose(S, k, free) {
-    const { m, rw, rh, sx, sy, fx, fy, view } = k, g = view.getContext('2d'), half = 5 * m.aspect, hi = fx > 1;
+    const { m, rw, rh, sx, sy, fx, fy, view } = k, g = view.getContext('2d'), half = 5 * m.aspect;
     g.imageSmoothingEnabled = false;
     const strip = (c, y, h, offset, wide, dy = y) => { const x = Math.floor(wrap(offset, wide)), kx = c.width / wide; for (let left = -x; left < rw; left += wide) g.drawImage(c, 0, y, c.width, h, left, dy, c.width / kx, h); };
     const sway = (near) => (m.sway ? Math.round(Math.sin(S.t * 2.2) * (near - 0.75) * 9 * fx) : 0);

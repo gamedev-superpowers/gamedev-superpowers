@@ -91,4 +91,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Killzone Shadow Fall**: Give every light a shape: spheres, discs, rectangles and textured rectangles, each integrated over its area for highlights. Guerrilla reported an easier workflow and high-quality results, and said it was time to say goodbye to point lights. [Lighting Killzone: Shadow Fall](https://d3d3g8mu99pzk9.cloudfront.net/MichalDrobot/drobotlightingofkillzoneshadowfall.pdf)
+- **Killzone Shadow Fall**: Give every light a shape: spheres, discs, rectangles and textured rectangles, each integrated over its area, for diffuse light and for highlights. Guerrilla reported an easier workflow and high-quality results, and said it was time to say goodbye to point lights. [Lighting Killzone: Shadow Fall](https://d3d3g8mu99pzk9.cloudfront.net/MichalDrobot/drobotlightingofkillzoneshadowfall.pdf)
