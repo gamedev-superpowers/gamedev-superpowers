@@ -152,16 +152,6 @@ def png(array):
     return out.getvalue()
 
 
-def pixel_rays(width, height, fov):
-    """Directions of all pixels in camera space (x right, y up, looking along -z), fov = vertical degrees."""
-    tall = np.tan(np.radians(fov) / 2)
-    x = (np.arange(width) + 0.5) / width * 2 - 1
-    y = 1 - (np.arange(height) + 0.5) / height * 2
-    gx, gy = np.meshgrid(x * tall * width / height, y * tall)
-    rays = np.stack([gx, gy, -np.ones_like(gx)], -1)
-    return rays / np.linalg.norm(rays, axis=-1, keepdims=True)
-
-
 def camera_axes(position, target, up=(0, 1, 0)):
     """Rows: right, up and back of a camera, as three.js builds them."""
     back = np.subtract(position, target).astype(float)

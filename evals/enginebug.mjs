@@ -1,15 +1,32 @@
-// Runs Godot for a probe: adds test code that the project never saw, starts the engine below normal priority with
-// a time limit, and stops only the process it started.
+// Starts a real engine for a probe. The probe copies the project to a folder of its own, adds test code that the project
+// never saw, and reads back what happened. An engine runs below normal priority with a time limit, and only the process
+// that this file started is ever stopped.
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import os from 'node:os';
 
 const LAB = process.env.GDSP_LAB || 'F:/engine-lab';
 export const ENGINES = {
   godot: process.env.GDSP_GODOT || `${LAB}/godot/Godot_v4.8-stable_win64_console.exe`,
+  unity: process.env.GDSP_UNITY || 'C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe',
+  unreal: process.env.GDSP_UNREAL || 'C:/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe',
 };
+const STAGE_ROOT = process.env.GDSP_PROBE_ROOT || (os.platform() === 'win32' ? 'C:/Users/Public/gdsp-probe' : join(os.tmpdir(), 'gdsp-probe'));
+const SKIP = new Set(['.godot', '.git', 'Library', 'Temp', 'Logs', 'obj', 'Intermediate', 'DerivedDataCache', 'Saved', 'Binaries', '.vs', 'UserSettings', 'node_modules']);
+
+/** A private copy of the project. Caches and build output are left behind so the engine rebuilds them. */
+export function stage(project, tag, keep = []) {
+  const dir = join(STAGE_ROOT, `${tag}-${process.pid}-${randomBytes(3).toString('hex')}`);
+  mkdirSync(dir, { recursive: true });
+  const allowed = new Set(keep);
+  cpSync(resolve(project), dir, {
+    recursive: true,
+    filter: source => { const name = source.split(/[\\/]/).pop(); return allowed.has(name) || !SKIP.has(name); },
+  });
+  return dir;
+}
 
 const userData = new Map();
 
