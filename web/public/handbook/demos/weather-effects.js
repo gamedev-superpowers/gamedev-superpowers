@@ -386,11 +386,23 @@
       gl.bindAttribLocation(id, 0, 'position'); gl.bindAttribLocation(id, 1, 'seed'); gl.linkProgram(id);
       return { id, shaders };
     }
-    // Compile shaders while textures download so GPU work and network I/O overlap.
-    const programs = [
-      compile(FULLSCREEN, SKY_PASS), compile(FULLSCREEN, MIRROR_PASS), compile(FULLSCREEN, SCENE),
-      compile(FULLSCREEN, FX_PASS), compile(RAIN_VERTEX, RAIN_FRAGMENT), compile(FULLSCREEN, BLUR), compile(FULLSCREEN, FINISH),
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    const specs = [
+      [FULLSCREEN, SKY_PASS], [FULLSCREEN, MIRROR_PASS], [FULLSCREEN, SCENE],
+      [FULLSCREEN, FX_PASS], [RAIN_VERTEX, RAIN_FRAGMENT], [FULLSCREEN, BLUR], [FULLSCREEN, FINISH],
     ];
+    // Compile shaders while textures download. Without KHR_parallel_shader_compile (e.g. Firefox),
+    // stagger one shader at a time with yields so the GPU process keeps handling hover and clicks.
+    const compileAll = async () => {
+      if (parallel) return specs.map(([v, f]) => compile(v, f));
+      const list = [];
+      for (const [v, f] of specs) {
+        list.push(compile(v, f));
+        await window.Demo.art.quiet(gl);
+        await new Promise((next) => setTimeout(next, 32));
+      }
+      return list;
+    };
     const x = {};
     const load = async (name) => {
       // The images hold numbers, not colours: no colour management on the way in.
@@ -399,14 +411,14 @@
       x[name] = texture(name === 'roof' ? gl.LINEAR : gl.NEAREST, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bitmap));
       bitmap.close();
     };
-    const loading = Promise.all([fetch(at('info.json')).then((r) => r.json()), ...LAYERS.map(load)])
-      .then(async ([info]) => Object.assign(studio, await build(gl, info, x, texture, programs), { ready: true }))
+    const loading = Promise.all([fetch(at('info.json')).then((r) => r.json()), compileAll(), ...LAYERS.map(load)])
+      .then(async ([info, programs]) => Object.assign(studio, await build(gl, info, x, texture, programs, parallel), { ready: true }))
       .catch((error) => { studio.failed = true; console.error('weather-effects', error); });
     window.Demo.art.wait('weather-effects', loading);
     return studio;
   }
 
-  async function build(gl, info, x, texture, programs) {
+  async function build(gl, info, x, texture, programs, parallel) {
     const target = (width, height) => {
       const image = texture(gl.LINEAR, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null)), frame = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, image, 0);
@@ -415,7 +427,6 @@
     // Asking a program anything before the driver has compiled it freezes the page until it has.
     async function compiled(list) {
       await window.Demo.art.quiet(gl);
-      const parallel = gl.getExtension('KHR_parallel_shader_compile');
       if (parallel) await window.Demo.art.until(() => gl.isContextLost() || list.every(({ id }) => gl.getProgramParameter(id, parallel.COMPLETION_STATUS_KHR)));
     }
     async function program({ id, shaders }, fixed = {}) {
