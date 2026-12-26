@@ -189,7 +189,7 @@
       ctx.rise = 0;
       for (let k = Math.ceil(o.from / step - 1e-6); k * step <= o.to + 1e-6; k++) { const t = k * step, big = k % 2 === 0; ctx.fillStyle = Math.abs(t) < 1e-6 ? C.ink : C.line; ctx.fillRect(Math.round(X(t)), y - (big ? 3 : 1), 1, big ? 7 : 3); if (big) U.text(ctx, fmt(t), X(t), y + 13, C.mute, 8, 'center'); }
       ctx.rise = 1;
-      (o.bars || []).forEach((b) => { const x0 = X(Math.max(o.from, b.t0)), x1 = X(Math.min(o.to, b.t1)); if (x1 <= x0) return; ctx.fillStyle = b.color + '30'; ctx.fillRect(x0, y - 6, x1 - x0, 12); ctx.fillStyle = b.color; ctx.fillRect(x0, y - 6, x1 - x0, 2); if (b.label) U.text(ctx, b.label, x0 + 3, y - 10, b.color, 9); });
+      (o.bars || []).forEach((b) => { const x0 = X(Math.max(o.from, b.t0)), x1 = X(Math.min(o.to, b.t1)); if (x1 <= x0) return; ctx.fillStyle = b.color + '30'; ctx.fillRect(x0, y - 6, x1 - x0, 12); if (!U.phone || !b.label) { ctx.fillStyle = b.color; ctx.fillRect(x0, y - 6, x1 - x0, 2); } if (b.label) U.text(ctx, b.label, x0 + 3, y - 10, b.color, 9); });
       (o.marks || []).forEach((m) => { if (m.t < o.from || m.t > o.to) return; const mx = X(m.t); ctx.fillStyle = m.color || C.ink; ctx.fillRect(Math.round(mx) - 1, y - (m.small ? 4 : 9), 2, m.small ? 8 : 18); if (m.label) U.text(ctx, m.label, mx + (m.align === 'right' ? -4 : m.align === 'left' ? 4 : 0), y - 12, m.color || C.ink, 9, m.align || 'center'); });
       ctx.rise = null;
       if (o.now != null && o.now >= o.from && o.now <= o.to) { const nx = X(o.now); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(nx, y + 1); ctx.lineTo(nx - 4, y + 7); ctx.lineTo(nx + 4, y + 7); ctx.fill(); }
