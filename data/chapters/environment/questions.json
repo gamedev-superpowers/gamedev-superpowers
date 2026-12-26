@@ -106,7 +106,36 @@
    "Enable full spherical billboarding on the quad so the tree card always faces the viewer",
    "Render the real tree mesh into a low-res off-screen target and composite it over terrain"
   ],
-  "why": "A single side view has no information about the tree's top. An octahedral impostor stores views over the hemisphere, so looking down selects a top-down capture while the geometry stays one quad. Turning the quad toward the camera from above just shows the side view lying down."
+  "why": "A single side view has no information about the tree's top. An octahedral impostor stores views over the hemisphere, so looking down selects a top-down capture while the geometry stays one quad. Turning the quad toward the camera from above just shows the side view lying down.",
+  "practice": [
+   {
+    "question": "You circle one of your far pines and its shape jumps every few steps. The atlas has 8 by 8 views, the shader reads the nearest cell, and texture memory is full. What do you change?",
+    "answers": [
+     "Blend the nearest cells, weighted by where the view direction falls",
+     "Bake 16 by 16 views into the same atlas, so that each jump is smaller",
+     "Switch to the impostor farther out, so the tree covers fewer pixels"
+    ],
+    "why": "Blending turns the step from one view to the next into a gradual change and needs no extra memory. More views in the same atlas halve each cell's resolution and still jump, and a longer mesh distance only makes the jumps smaller."
+   },
+   {
+    "question": "Your game has a day cycle. At noon the far forest matches the near trees, but at sunset the near ones turn orange and side-lit while the far ones do not change. What do you fix?",
+    "answers": [
+     "Store normals in the atlas and light the impostors with the live sun",
+     "Tint the impostor color by the sun color, following the time of day",
+     "Move the switch distance out, so fewer trees are drawn as impostors"
+    ],
+    "why": "Normals let each impostor pixel react to the sun's direction as it moves. A tint can turn the forest orange but cannot put light on one side of a crown, and moving the switch only pushes the mismatch farther away."
+   },
+   {
+    "question": "In the VR port of your hiking game, trees 8 m away look like flat pictures, although they looked fine on a monitor. The impostors take over at 6 m. What do you try?",
+    "answers": [
+     "Keep real meshes out to about 40 m and use impostors beyond that",
+     "Bake twice as many views, so each eye gets a closer match",
+     "Double the atlas resolution, so that leaves hold up close to the eye"
+    ],
+    "why": "Up close both eyes see the same flat picture, and the brain notices that there is no depth. More views or sharper pixels still give one picture on one quad, so the switch belongs roughly 30 to 50 m out."
+   }
+  ]
  },
  "atmospheric-scattering": {
   "question": "Your simulated sky is blue at noon and orange at sunset, as it should be. But the sun has no bright glow around it. What is probably wrong?",
@@ -195,7 +224,36 @@
    "Snap every clipmap ring independently to its own single-cell stride during camera pans",
    "Increase vertex density across every ring until adjacent clipmap levels share cell width"
   ],
-  "why": "A fine ring's edge has a vertex between every pair of coarse vertices. That vertex's true height differs from the coarse triangle's interpolated height, opening a T-junction crack. The transition blend moves it onto the coarse edge. Snapping to one cell instead of two makes the rings' edges miss the coarse vertices, which is worse."
+  "why": "A fine ring's edge has a vertex between every pair of coarse vertices. That vertex's true height differs from the coarse triangle's interpolated height, opening a T-junction crack. The transition blend moves it onto the coarse edge. Snapping to one cell instead of two makes the rings' edges miss the coarse vertices, which is worse.",
+  "practice": [
+   {
+    "question": "As the camera walks over your clipmap terrain, cracks along the ring edges open with one step and close with the next. Each ring's center is rounded to its own vertex spacing. What do you change?",
+    "answers": [
+     "Round each ring's center to twice its own vertex spacing",
+     "Make the blend band at each ring's edge much wider",
+     "Round all ring centers to the finest ring's vertex spacing"
+    ],
+    "why": "A ring's outline lands on the coarser ring's vertices only when it moves two of its own cells at a time. A wider band still blends toward a grid the edge is not lined up with, and the finest spacing makes most rings miss it even more often."
+   },
+   {
+    "question": "Your flight game has six rings of 255 by 255 vertices, 1 m apart in the finest, so terrain ends about 8 km across. You need about 16 km, sharp up close, with as few extra vertices as you can. What do you do?",
+    "answers": [
+     "Add a seventh ring outside, with twice the spacing of the sixth",
+     "Raise every ring to 511 by 511 vertices and keep the spacing",
+     "Start the finest ring at 2 m, so that all rings grow twice as wide"
+    ],
+    "why": "One more ring doubles the width for the price of one ring of vertices. Doubling the grid costs about four times as many vertices, and a 2 m start gets the width for free but blurs the ground at your feet."
+   },
+   {
+    "question": "Your racer hitches each time the terrain rings shift. The profiler shows that every shift resamples a ring's whole height texture and uploads it. The view distance has to stay. What do you change?",
+    "answers": [
+     "Write only the newly exposed strips and wrap the texture around",
+     "Shift the rings in larger steps, so that uploads happen less often",
+     "Store the heights in fewer bits, so each upload moves less data"
+    ],
+    "why": "Most of the ring was already on screen before the shift, so only a thin strip is new. Rarer shifts still stall as badly when they come, and fewer bits still resample every texel."
+   }
+  ]
  },
  "explosions-fire-and-smoke": {
   "question": "A grenade effect has good textures, but testers call it weak. All its parts appear together and fade out together over one second. What should you change first?",

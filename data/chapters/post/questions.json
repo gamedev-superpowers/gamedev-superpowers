@@ -6,7 +6,36 @@
    "Bloom expects the HUD layer drawn first so its bright threshold excludes emissive UI",
    "The tone mapper's shoulder is too soft and needs a hard clip before bloom extracts glow"
   ],
-  "why": "Bloom works on HDR values, where a lamp at 30 and white paint at 0.8 are far apart. Once the tone mapper compresses both to near 1, the bloom pass cannot tell them apart. Move it before tone mapping."
+  "why": "Bloom works on HDR values, where a lamp at 30 and white paint at 0.8 are far apart. Once the tone mapper compresses both to near 1, the bloom pass cannot tell them apart. Move it before tone mapping.",
+  "practice": [
+   {
+    "question": "Your artist grades a screenshot in a photo editor so that only the deep shadows turn blue, and saves it as a color LUT. Loaded right after the tone mapper in your shader, it turns midtone walls and faces blue too. What do you change?",
+    "answers": [
+     "Apply the lookup after the sRGB encode, on values like the screenshot's",
+     "Apply the lookup before the tone mapper, on the full range of the scene",
+     "Make the lookup table larger, so that shadows and midtones separate"
+    ],
+    "why": "The artist painted on encoded pixels, and your shader still holds linear ones: a middle gray of 0.5 is about 0.21 there, so it lands among the shadows. HDR values are even further from the screenshot, and a bigger table is still indexed with the wrong numbers."
+   },
+   {
+    "question": "Your bloom runs before the tone mapper, yet a lamp set to 30 glows no more than a white wall. A frame capture shows the passes in the right order. What do you inspect?",
+    "answers": [
+     "The format of the scene target, which may be 8 bits per channel",
+     "The number of bloom mips, which may be too small to spread the glow",
+     "The exposure value, which may be applied too late in the chain"
+    ],
+    "why": "An 8-bit target clips the lamp to the same value as the wall as the scene is written. More mips change how far a glow spreads, and exposure cannot restore a difference that was never stored."
+   },
+   {
+    "question": "On a phone, your five full-screen passes (bloom, tone map, grade, vignette, grain) blow the budget. The art director wants the same look. What is the first move?",
+    "answers": [
+     "Fold the last four into one shader that reads and writes the image once",
+     "Render the last four at half resolution and scale each result back up",
+     "Skip the last four on alternate frames and reuse the previous result"
+    ],
+    "why": "Those four are per-pixel steps, so one pass gives the same picture without the extra full-screen reads and writes. Half resolution softens the whole image, and reused frames lag behind the camera."
+   }
+  ]
  },
  "hdr-bloom": {
   "question": "You added bloom. Now a tiny, very bright glint on a sword becomes a big spot of light that flickers while the sword moves. What stops the flicker and keeps the glow?",
@@ -75,7 +104,36 @@
    "The aberration strength grows with distance from the center and the health bar sits too near it",
    "The tone mapper is clipping the UI's white text and the clipping shows up as colored edges"
   ],
-  "why": "Lens effects belong to the 3D image. If the UI is composited before the pass, its sharp edges get red and blue offsets like everything else. Draw the UI after the post stack."
+  "why": "Lens effects belong to the 3D image. If the UI is composited before the pass, its sharp edges get red and blue offsets like everything else. Draw the UI after the post stack.",
+  "practice": [
+   {
+    "question": "The night sky in your game shows stripes. Film grain at a tasteful 3% hides most of them, but not all, and more grain spoils the look. What do you add?",
+    "answers": [
+     "A tiny dither of about one 8-bit step, after the sRGB encode",
+     "A stronger vignette, to push the striped parts of the sky darker",
+     "A grain with larger specks, so that each one covers more of a stripe"
+    ],
+    "why": "Banding is a precision problem, and noise of about 1/255 at the output breaks the steps without being seen. Darkening keeps the steps, and coarse grain starts to look like compression."
+   },
+   {
+    "question": "A tester says your horror game's grain looks like dirt on the monitor: the specks sit still while the camera moves. The strength is already low. What do you fix?",
+    "answers": [
+     "Seed the noise with the frame number, so that it is new each frame",
+     "Lower the speck size below a pixel, so that the pattern blends away",
+     "Weight the noise toward shadows, so that it hides in the dark areas"
+    ],
+    "why": "Grain that never changes reads as a layer stuck to the screen. Smaller or differently weighted specks that stay put are still stuck."
+   },
+   {
+    "question": "After you add a temporal upscaler with sharpening, your light film grain turns into crawling clumps. Which change addresses it?",
+    "answers": [
+     "Move the grain to the final pass, after upscaling and sharpening",
+     "Raise the grain strength, so that the upscaler reads it as detail",
+     "Keep one fixed grain pattern, so that the upscaler can settle on it"
+    ],
+    "why": "Both the upscaler and the sharpener exaggerate grain that is already in their input. Stronger grain gives them more to exaggerate, and a fixed pattern looks like dirt on the screen."
+   }
+  ]
  },
  "toon-shading": {
   "question": "A toon shader uses step(0.5, ndl) to choose between light and shadow. When the camera moves, the edge of the shadow on a face shows small stairs that crawl. What do you use instead?",
@@ -124,7 +182,36 @@
    "Take more samples for every pixel, so that the halo becomes smooth and fades",
    "Calculate the circles after tone mapping, when the city lights are less bright"
   ],
-  "why": "The city is out of focus, so its pixels have wide circles that reach over the shoulders. But the character stands in front and should cover them. A pixel in focus has a tiny circle, so with this limit almost no city light lands on it. This is part of scatter-as-gather. More samples only make the halo smoother, and tone mapping makes it dimmer without moving it."
+  "why": "The city is out of focus, so its pixels have wide circles that reach over the shoulders. But the character stands in front and should cover them. A pixel in focus has a tiny circle, so with this limit almost no city light lands on it. This is part of scatter-as-gather. More samples only make the halo smoother, and tone mapping makes it dimmer without moving it.",
+  "practice": [
+   {
+    "question": "In a night cutscene, out-of-focus street lamps turn into dim gray discs, although the lamps are far brighter than white in the scene. What do you change?",
+    "answers": [
+     "Run the blur on the HDR image, before tone mapping",
+     "Open the aperture wider, so that the discs grow larger",
+     "Take more samples, so that the discs are filled more evenly"
+    ],
+    "why": "Once the tone mapper has squeezed a lamp close to white paper, spreading it over a disc leaves very little per pixel. A wider aperture spreads it even thinner, and more samples only smooth the gray."
+   },
+   {
+    "question": "Autofocus follows a probe at screen center. As the player walks past a picket fence, the whole image pumps between sharp and blurry. How do you calm it without changing the look?",
+    "answers": [
+     "Ease the focus distance toward the probe's value over a fraction of a second",
+     "Raise the f-number, so that both the fence and the far wall stay fairly sharp",
+     "Lower the largest blur radius, so that each change of focus is less visible"
+    ],
+    "why": "The probe jumps between a near post and the far wall, and focus copies it instantly. A smaller aperture or a lower cap would hide the jumps by taking away the blur you wanted."
+   },
+   {
+    "question": "A character in focus talks to a glass hologram panel at the same distance. The panel comes out as blurry as the far wall behind it. Why?",
+    "answers": [
+     "The panel writes no depth, so it gets the wall's circle of confusion",
+     "The wall's wide circles spread over the panel, which needs a clamp",
+     "The panel is blurred at half resolution and needs the full-size image"
+    ],
+    "why": "Blur is computed from the depth buffer, and a transparent surface leaves the wall's depth there. Clamping and resolution act on whatever circle that depth gave, which is already the wrong one."
+   }
+  ]
  },
  "motion-blur": {
   "question": "A car shoots past the camera and its paint is smeared, but the blur stops at its outline, as if the car were a sticker. The shader blurs each pixel along its own motion. What is the standard fix?",
@@ -133,7 +220,36 @@
    "Take twice as many samples per pixel, so that the streaks reach past the car",
    "Write the motion of the car into the depth buffer, so that its outline grows"
   ],
-  "why": "The road beside the car does not move, so its pixels have no motion and stay sharp. With the largest motion of the tiles around it, a road pixel also looks along the path of the car and picks up its color. Depth makes sure that the car covers the road. More samples make the streaks smoother, and they still end at the outline. The depth buffer stores only distance."
+  "why": "The road beside the car does not move, so its pixels have no motion and stay sharp. With the largest motion of the tiles around it, a road pixel also looks along the path of the car and picks up its color. Depth makes sure that the car covers the road. More samples make the streaks smoother, and they still end at the outline. The depth buffer stores only distance.",
+  "practice": [
+   {
+    "question": "Your hero sprints across the screen. Torso, fists and feet all blur by the same amount, like a cardboard cutout sliding past. Where is the fault?",
+    "answers": [
+     "Velocity comes from the object's movement, without last frame's bone poses",
+     "The tiles are too small, so the fast limbs cannot spread into the background",
+     "The gather takes too few samples, so the limbs' longer streaks are lost"
+    ],
+    "why": "Each limb moves differently from the root, and only the previous skinned positions can tell. Tile size and sample count work on the velocities they are given, which here are all alike."
+   },
+   {
+    "question": "Each time your replay camera cuts to a new angle, one frame is a full-screen smear. Gameplay blur is otherwise how you want it. What is the fix?",
+    "answers": [
+     "On a cut, set the previous matrices to the current ones",
+     "Lower the shutter angle, so that every streak is shorter",
+     "Clamp the blur length harder, so that no streak runs long"
+    ],
+    "why": "After a cut, last frame's camera makes every pixel seem to have flown across the screen. Shortening or clamping dulls the blur you like and still leaves a smear on that frame."
+   },
+   {
+    "question": "To test your filter, you slide a bar sideways 40 pixels per frame over a still background, with a 180 degree shutter. How far past each edge of the bar should the blur reach?",
+    "answers": [
+     "About 10 pixels",
+     "About 20 pixels",
+     "About 40 pixels"
+    ],
+    "why": "A 180 degree shutter is open for half the frame, so the streak is 20 pixels long. The samples run both ways from the pixel, which puts half of it, 10 pixels, past each edge."
+   }
+  ]
  },
  "screen-space-reflections": {
   "question": "A polished marble floor reflects the chandeliers of a hall with SSR, and at eye level this looks great. When the player looks down at the floor, the reflections are gone. Why?",
@@ -142,7 +258,36 @@
    "The marble is too rough for SSR when the camera looks at it from above",
    "The chandeliers glow by themselves, and SSR only finds objects that are lit"
   ],
-  "why": "SSR searches for reflections in the picture that the game has already drawn. When the camera points down, the chandeliers above it are outside that picture, so the rays leave the screen and the shader falls back to a probe. This is why games use SSR together with probes or ray tracing. The marble and the chandeliers are the same as at eye level, where SSR worked."
+  "why": "SSR searches for reflections in the picture that the game has already drawn. When the camera points down, the chandeliers above it are outside that picture, so the rays leave the screen and the shader falls back to a probe. This is why games use SSR together with probes or ray tracing. The marble and the chandeliers are the same as at eye level, where SSR worked.",
+  "practice": [
+   {
+    "question": "On your wet rooftop, thin antennas show in the puddles as long smeared streaks, far longer than the antennas. Your thickness is well above the step length. What do you adjust?",
+    "answers": [
+     "Lower the thickness, keeping it just above the longest step",
+     "Raise the step count, so that rays travel farther past them",
+     "Widen the edge fade, so that the streaks dissolve sooner"
+    ],
+    "why": "A generous thickness counts rays that pass well behind a thin object as hits. More distance does not change that test, and the edge fade only touches the borders of the screen."
+   },
+   {
+    "question": "Your march uses 0.2 m steps. To cure streaks, a colleague cut the thickness to 0.05 m, and now the floor reflections of solid walls are full of holes. Why?",
+    "answers": [
+     "A step can jump from in front of the wall to beyond the thickness",
+     "The rays now stop short, so many of them end before they get to the wall",
+     "The rays now catch the floor they start on, before they get to the wall"
+    ],
+    "why": "A hit needs a sample that lands behind the surface by less than the thickness. With steps four times longer than that window, many rays skip it. Their reach is the same as before, and a thinner window makes a false hit on the floor less likely."
+   },
+   {
+    "question": "A dance studio level has one big flat mirror wall, and players must see their dancer's face in it while the camera watches from behind. What do you use?",
+    "answers": [
+     "A planar reflection, which draws the room again from the mirrored view",
+     "Screen-space reflections with many more steps and a full-resolution march",
+     "Screen-space reflections backed by a probe captured in front of the mirror"
+    ],
+    "why": "The camera never draws the dancer's face, so no march through the screen can find it. A probe captured once does not show the moving dancer."
+   }
+  ]
  },
  "raymarching-sdf": {
   "question": "Your SDF shader needs only 2 ms for most of the screen. But along the outlines of objects, and on floors seen at a flat angle, the rays use all of their 128 steps. Why there?",

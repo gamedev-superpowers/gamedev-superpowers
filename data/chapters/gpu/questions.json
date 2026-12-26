@@ -6,7 +6,36 @@
    "The shader now exceeds the warp size of 32, so each pixel is split across two warps and runs twice",
    "More registers force the GPU to lower its clock speed, slowing every instruction of the shader"
   ],
-  "why": "Registers per core are fixed. Doubling registers per thread halves resident warps, so while some warps wait hundreds of cycles on memory, there may be nothing left to run. Lower occupancy, worse latency hiding, slower shader."
+  "why": "Registers per core are fixed. Doubling registers per thread halves resident warps, so while some warps wait hundreds of cycles on memory, there may be nothing left to run. Lower occupancy, worse latency hiding, slower shader.",
+  "practice": [
+   {
+    "question": "Your noise shader runs about 200 math instructions between texture reads, and a read takes about 400 cycles. It uses 128 registers per thread, so 16 warps fit on a core. You want it faster. What do you work on?",
+    "answers": [
+     "The math itself, because a few warps already cover each read",
+     "The register count, because more warps would hide the reads better",
+     "The texture reads, because 400 cycles outweighs 200 instructions"
+    ],
+    "why": "Two or three warps of 200 instructions fill the 400 cycles another warp spends waiting, and 16 fit. The latency is already hidden, so more warps or quicker reads leave the math units just as busy."
+   },
+   {
+    "question": "Your crowd shader takes one of two long branches per character, humans or robots, and the two types are mixed at random in the buffer. It costs nearly as much as running both branches for everyone. What helps?",
+    "answers": [
+     "Sort the buffer by type, so each warp mostly takes one branch",
+     "Compute both results and pick one at the end, without a branch",
+     "Make the workgroup larger, so more characters share each branch"
+    ],
+    "why": "A warp with both kinds of thread runs both paths. Sorting makes most warps uniform, computing both makes the worst case permanent, and a larger group does not change which threads sit in the same warp."
+   },
+   {
+    "question": "Your compute blur works on an image in a buffer stored row by row. The vertical pass was made by swapping x and y everywhere, so consecutive threads now walk down a column. It is several times slower than the horizontal one. What do you change?",
+    "answers": [
+     "Put consecutive threads along x again, and filter along y",
+     "Use larger workgroups, so each warp covers more of a column",
+     "Halve the workgroup, so fewer far-apart reads are in flight"
+    ],
+    "why": "Threads of a warp are served well when their addresses sit next to each other, and in a row-major buffer that means neighbors in x. A warp running down a column reads a full row apart at every lane, whatever the group size."
+   }
+  ]
  },
  "compute-shaders": {
   "question": "A compute shader adds up 1000 numbers in groups of 64 threads, so it starts 16 groups. You add if (gid.x >= 1000) return; above workgroupBarrier(). What can happen?",
@@ -55,7 +84,36 @@
    "Read the count back every fourth frame and draw the maximum particle count in between",
    "Move the simulation back to the CPU so the count is known before the draw is recorded"
   ],
-  "why": "Reading back forces the CPU to wait for the GPU to finish the simulation (or to use stale data from frames ago), serializing the pipeline. An indirect draw takes its instance count from GPU memory, so the CPU never needs to know it."
+  "why": "Reading back forces the CPU to wait for the GPU to finish the simulation (or to use stale data from frames ago), serializing the pipeline. An indirect draw takes its instance count from GPU memory, so the CPU never needs to know it.",
+  "practice": [
+   {
+    "question": "Sparks in your game bounce off empty air behind a thin lamp post, far from the post itself. They collide against the depth buffer. What is missing?",
+    "answers": [
+     "A thickness, so only particles just behind a surface collide",
+     "A higher-resolution depth buffer, so the post's edges are exact",
+     "A second simulation step, so fast sparks cannot skip past it"
+    ],
+    "why": "The depth buffer holds only the front surface, so anything behind the post on screen looks as if it had gone into it. Sharper edges or smaller time steps do not say how deep a surface is."
+   },
+   {
+    "question": "Rain in your courtyard falls through the roof of the arcade whenever the camera looks down and the roof leaves the screen. The rain uses depth buffer collision. What do you change?",
+    "answers": [
+     "Collide against a distance field or simple shapes of the level",
+     "Raise the thickness, so drops still hit a roof they just passed",
+     "Keep last frame's depth buffer and test each drop against both"
+    ],
+    "why": "The depth buffer knows nothing outside the view, so the level needs a form that stays when the camera turns. A thicker surface or an older frame helps only with what was recently on screen."
+   },
+   {
+    "question": "Your 100,000 live, alpha-blended smoke puffs cover much of the screen. The capture reads 0.3 ms to simulate and 11 ms to draw. What do you try first?",
+    "answers": [
+     "Draw the smoke to a lower-resolution target and composite it",
+     "Simulate half of the puffs each frame, alternating the halves",
+     "Cull dead puffs with a scan, so the alive list is compact"
+    ],
+    "why": "Large overlapping quads shade the same pixels many times, and a smaller target cuts that fill cost directly. The simulation is already tiny, and there are no dead puffs in the draw to remove."
+   }
+  ]
  },
  "parallel-prefix-sum": {
   "question": "Each live particle calls atomicAdd to get its place in the output. The result is correct, but the order changes in every frame, so the particles flicker and are no longer sorted by depth. What does a scan do better?",
@@ -64,7 +122,36 @@
    "It removes the particles that two threads wrote at the same time",
    "It gives each thread its own memory, so the atomics run faster"
   ],
-  "why": "An atomic counter hands out places in the order that threads arrive, and that changes. A scan over the alive flags keeps the order of the input. Nothing was written twice, and a scan needs no atomic counter."
+  "why": "An atomic counter hands out places in the order that threads arrive, and that changes. A scan over the alive flags keeps the order of the input. Nothing was written twice, and a scan needs no atomic counter.",
+  "practice": [
+   {
+    "question": "You pack live sparks with an exclusive scan and write its last value into the indirect draw's instance count. One spark vanishes whenever the last slot in the buffer is alive. What do you change?",
+    "answers": [
+     "Add the last alive flag to the last scan value for the count",
+     "Make the scan inclusive and leave the scatter pass as it is",
+     "Read the total back to the CPU and size the draw from there"
+    ],
+    "why": "An exclusive scan sums only what comes before each slot, so the last spark is not in its last value. An inclusive scan would move every output one place, and a readback fetches the same short number late."
+   },
+   {
+    "question": "Your grass compaction scans a million flags in tiles of 512. Blades from the first tile land correctly, but every later tile starts again at slot zero and overwrites them. What is missing?",
+    "answers": [
+     "A scan of the tile totals, added back to each tile's elements",
+     "A barrier before each tile writes its local results to the buffer",
+     "A fixed offset for each tile, equal to its index times 512"
+    ],
+    "why": "Each tile only knows its own sums, so it needs the live count of all tiles before it. A barrier inside a group does not supply that, and fixed offsets leave holes where dead blades were."
+   },
+   {
+    "question": "A few thousand bits of opaque debris are culled on the GPU, and the survivors can be drawn in any order. A teammate plans a three-level scan to pack them. What do you suggest?",
+    "answers": [
+     "One atomic counter that gives each survivor the next free slot",
+     "The planned scan, so the debris keeps its order from frame to frame",
+     "A reduction over the flags that sums how many pieces survived"
+    ],
+    "why": "Nothing here depends on order, so the atomic counter is the simpler tool. The scan pays for an order nobody needs, and a reduction gives a total but no slot for each piece."
+   }
+  ]
  },
  "async-compute": {
   "question": "SSAO reads a depth prepass and takes 2.5 ms. You move it to the async compute queue, where it runs at the same time as the G-buffer pass. The frame gets 0.3 ms slower. What is the most likely cause?",
@@ -73,7 +160,36 @@
    "The compute queue runs its shaders at a lower clock speed",
    "The compute queue has no access to the texture cache"
   ],
-  "why": "Running two jobs at once helps when they wait for different parts of the GPU. SSAO and the G-buffer both wait for memory. Pair SSAO with a pass that is limited by geometry, such as shadow maps. Both queues use the same cores and caches."
+  "why": "Running two jobs at once helps when they wait for different parts of the GPU. SSAO and the G-buffer both wait for memory. Pair SSAO with a pass that is limited by geometry, such as shadow maps. Both queues use the same cores and caches.",
+  "practice": [
+   {
+    "question": "You moved light culling to the compute queue beside the shadow pass, but the frame time did not change. The timeline shows the graphics queue waiting on the fence before it starts the shadows. What do you change?",
+    "answers": [
+     "Move the fence wait to just before the lighting pass",
+     "Raise the compute queue's priority so culling ends sooner",
+     "Split culling into smaller dispatches so it starts sooner"
+    ],
+    "why": "The wait belongs right before the first pass that reads the result. Where it is now, the shadows cannot run beside the culling, however fast or finely cut the culling is."
+   },
+   {
+    "question": "With async on, both the shadow pass and your particle simulation show longer times than before. The whole GPU frame fell from 16.4 ms to 15.6 ms. A teammate wants to revert. What do you do?",
+    "answers": [
+     "Keep it, and compare whole frames on every target GPU",
+     "Revert it, since two slower passes show they fight for units",
+     "Look for a pairing where neither pass gets any slower"
+    ],
+    "why": "Passes that share the chip can each take longer while the frame still gets shorter. The frame time decides, and a win on this card still has to be measured on the others."
+   },
+   {
+    "question": "Your Vulkan game runs a bloom pass on a separate compute queue family. The fences are correct, yet bloom flickers with garbage on one vendor's cards only. What do you check first?",
+    "answers": [
+     "That each image is released by one queue and acquired by the other",
+     "That the compute queue has a higher priority than the graphics queue",
+     "That the compute job is short enough to overlap one graphics pass"
+    ],
+    "why": "Fences order the work but do not hand a resource from one queue family to another, and a missing transfer can break on one vendor only. Priority is no way to order work, and overlap affects speed."
+   }
+  ]
  },
  "gpu-radix-sort": {
   "question": "You sort particle depths with a GPU radix sort. The highest digit is in perfect order, but particles with the same highest digit are mixed up. The histogram and the scan are correct. What is wrong?",
@@ -82,7 +198,36 @@
    "A 4-bit digit is too small for more than 16 different depths",
    "The histogram counts with atomics, so its counts are only close"
   ],
-  "why": "Every pass relies on the order that the passes before it made. If keys with the same digit are written in any order, that work is lost. A 4-bit digit is fine, because several passes cover the whole key, and atomic counts are exact."
+  "why": "Every pass relies on the order that the passes before it made. If keys with the same digit are written in any order, that work is lost. A 4-bit digit is fine, because several passes cover the whole key, and atomic counts are exact.",
+  "practice": [
+   {
+    "question": "You radix sort signed float heights by their raw bits. The positive ones come out right, but all the negative ones land after them, in reverse order. What do you change?",
+    "answers": [
+     "Flip all bits of negative keys, and the sign bit of the others",
+     "Flip the sign bit of every key before the first sorting pass",
+     "Add a final stable pass that sorts on the sign bit alone"
+    ],
+    "why": "Negative floats need both fixes: to go first and to reverse their order. Flipping or sorting only the sign bit moves them to the front but leaves them backwards."
+   },
+   {
+    "question": "Each frame you sort a million 64-byte particle structs by depth on the GPU, and the sort blows your budget. What do you change?",
+    "answers": [
+     "Sort pairs of depth and index, and fetch particles by index",
+     "Use 4-bit digits, so each pass has a much smaller histogram",
+     "Switch to a bitonic sort, so no histogram or scan is needed"
+    ],
+    "why": "Every pass moves whatever you sort, so small pairs save most of the memory traffic. Smaller digits mean more passes over the same structs, and bitonic sort suits small arrays."
+   },
+   {
+    "question": "Your fluid sim sorts particles by a cell ID that never exceeds 65,535, stored in a 32-bit uint. The sort runs eight passes of 4 bits. What is the cheapest way to speed it up?",
+    "answers": [
+     "Stop after the four passes that cover the low 16 bits",
+     "Keep the four passes that cover the high 16 bits",
+     "Sort all 16 used bits in one pass with a 16-bit digit"
+    ],
+    "why": "The upper half of every key is zero, so its passes change nothing. The high half alone would leave the list unsorted, and a 16-bit digit needs 65,536 counters for every block."
+   }
+  ]
  },
  "gpu-driven-rendering": {
   "question": "You moved culling to a compute shader with indirect draws. The CPU frame time dropped from 9 ms to 2 ms, but GPU time barely changed. Is something wrong?",

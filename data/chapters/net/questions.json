@@ -6,7 +6,36 @@
    "Send pickup notifications over a reliable ordered RPC so both clients see every grab",
    "Add a 200 ms local pickup delay so competing clients receive each other's claim first"
   ],
-  "why": "With client authority both machines legitimately decide they got the item. Only a single authority deciding once removes the race; reliable delivery and delays still let two clients make conflicting decisions."
+  "why": "With client authority both machines legitimately decide they got the item. Only a single authority deciding once removes the race; reliable delivery and delays still let two clients make conflicting decisions.",
+  "practice": [
+   {
+    "question": "In your shooter the client reports each hit with its damage, and the server rejects values above the weapon's maximum. Cheaters still kill through walls with every shot. What do you change?",
+    "answers": [
+     "Have clients send where they aimed, and let the server judge the hit",
+     "Lower the damage cap to the exact value of the weapon being held",
+     "Limit hit reports to the fire rate of the weapon being held"
+    ],
+    "why": "A client should send intents, never results. Tighter caps and rate limits still believe the cheater that a hit happened."
+   },
+   {
+    "question": "At 150 ms of ping, pressing the grenade button does nothing visible for a moment. Your game is competitive and the server creates all grenades. What do you change?",
+    "answers": [
+     "Start the throw animation on press, and let the server make the grenade",
+     "Let the client make the grenade on press and report it to the server",
+     "Send inputs at a higher rate, so the server's grenade appears sooner"
+    ],
+    "why": "The arm's wind-up hides the round trip while the server keeps the decision. A client-made grenade can be faked, and sending more often leaves the 150 ms where it is."
+   },
+   {
+    "question": "In your small co-op game for friends, two players pull the same lever at once, and the gate ends up open on one screen and shut on the other. Money is tight, and a teammate proposes dedicated servers. What do you choose?",
+    "answers": [
+     "One player hosts, and the host alone decides every gate",
+     "Each player decides the levers they pull and tells the others",
+     "Dedicated servers, since no player's machine can be trusted"
+    ],
+    "why": "The screens agree once one machine decides, and among friends the host will do. Letting each player decide keeps the race, and dedicated servers pay to guard against cheating that hardly matters here."
+   }
+  ]
  },
  "rpc-replication": {
   "question": "A gate opens with one reliable message to everybody, OnGateOpened. Players who arrive 30 seconds later see a closed gate. What fixes it?",
@@ -84,7 +113,36 @@
    "Halve the tick rate to 30 Hz for every player and object in the match",
    "Move to TCP so the operating system batches the small packets into larger ones"
   ],
-  "why": "Bandwidth scales with rate × relevant entities × bytes; interest management and deltas cut the last two without making the game feel older. Halving the tick doubles the interpolation delay for everyone, and TCP saves only header bytes while adding head-of-line stalls whenever a packet is lost."
+  "why": "Bandwidth scales with rate × relevant entities × bytes; interest management and deltas cut the last two without making the game feel older. Halving the tick doubles the interpolation delay for everyone, and TCP saves only header bytes while adding head-of-line stalls whenever a packet is lost.",
+  "practice": [
+   {
+    "question": "Your four-player arena sends snapshots at 128 Hz: 40 bytes of headers and 10 bytes for each of the four players. It has to use less bandwidth. Which change saves the most?",
+    "answers": [
+     "Send snapshots at 64 Hz instead of 128",
+     "Quantize each player from 10 bytes to 5",
+     "Send only the two players nearest each client"
+    ],
+    "why": "Headers are half of each 80-byte packet and are paid on every send, so halving the rate halves the traffic. Each of the other two saves 20 bytes of 80."
+   },
+   {
+    "question": "In your 30 Hz shooter, strafing enemies are drawn well behind their server position. Clients use a fixed 100 ms interpolation delay on connections with little jitter. What do you try first?",
+    "answers": [
+     "Cut the delay to about two send intervals plus the jitter",
+     "Raise the send rate to 60 Hz and leave the delay at 100 ms",
+     "Give lag compensation a longer window to rewind on the server"
+    ],
+    "why": "The fixed delay holds enemies 100 ms in the past, while two 33 ms intervals need about 67 ms. A faster rate under the same delay changes little, and lag compensation judges hits without moving what you see."
+   },
+   {
+    "question": "You raised your server to 128 ticks and each frame now takes 11 ms. The profile shows most of it goes to animating every character, which only some shots need. What do you change?",
+    "answers": [
+     "Animate every few ticks and blend saved poses when a shot rewinds",
+     "Delta-compress snapshots so each tick has fewer bytes to send",
+     "Send distant players less often and keep animating as now"
+    ],
+    "why": "A tick at 128 Hz has under 8 ms, and animation is what fills it. Smaller or rarer snapshots save network traffic but leave every character animated on every tick."
+   }
+  ]
  },
  "interest-management": {
   "question": "The server of a 100-player match sends the 40 bytes that describe each player to the other 99, 20 times a second. That is 7.9 MB a second, and it grows with the square of the player count. What fixes the growth?",
@@ -133,7 +191,36 @@
    "Repeat the hole punching more often, and wait longer for an answer",
    "Ask these players to open a port by hand in their router's settings"
   ],
-  "why": "Mobile networks often use a NAT that picks a new port for every destination. The port that STUN saw is then the wrong one, however often you try. A relay is a server that both players can reach, so it always works. Few players can change a router, and the one of a mobile network is not theirs."
+  "why": "Mobile networks often use a NAT that picks a new port for every destination. The port that STUN saw is then the wrong one, however often you try. A relay is a server that both players can reach, so it always works. Few players can change a router, and the one of a mobile network is not theirs.",
+  "practice": [
+   {
+    "question": "In your hole punching code the joining player fires probes at the host's public address, while the host only listens. It works on LAN and fails between most homes. What do you change?",
+    "answers": [
+     "Have both sides send to each other's public address at once",
+     "Keep the joiner sending for longer before it gives up",
+     "Ask the STUN server for the host's address before each probe"
+    ],
+    "why": "The host's router drops packets from someone the host never sent to. Its own outgoing packet opens that door, which more patience or a fresher address does not."
+   },
+   {
+    "question": "Friends connect directly in your co-op game, but after sitting a few minutes in a quiet lobby, the host's start message often never arrives. What do you add?",
+    "answers": [
+     "A small packet between the peers every few seconds while idle",
+     "Delivery retries, so the start message is sent until it lands",
+     "A longer disconnect timeout, so the lobby waits patiently"
+    ],
+    "why": "Routers forget a mapping that carries no traffic, and keep-alives hold it open. Once it is gone, retries and patience knock on a closed door."
+   },
+   {
+    "question": "In your peer-to-peer fighting game, some sore losers flood their opponent's home connection after the match. What do you change?",
+    "answers": [
+     "Send matches through a relay, which hides each address",
+     "Encrypt the match traffic, so peers cannot read the packets",
+     "Use a new random port in each match, so old ones go stale"
+    ],
+    "why": "The attack needs only the opponent's IP address, which a direct connection has to reveal. Encryption and new ports leave the address the same, while a relay hides it at the price of a hop."
+   }
+  ]
  },
  "snapshot-delta-compression": {
   "question": "Your server delta-encodes each snapshot against the previous one it sent. On a good connection it works, but after any lost packet clients show corrupted positions until a full resync. What is wrong?",
@@ -142,7 +229,36 @@
    "Allocate extra quantization bits so position rounding stops drifting across deltas",
    "Transmit snapshot deltas over a reliable ordered channel so packets arrive intact"
   ],
-  "why": "Delta encoding only works if both sides hold the baseline. Encoding against the last sent snapshot assumes it arrived; using the newest acknowledged snapshot keeps every packet decodable on its own. Reliability would add stalls, and quantization precision is unrelated to the corruption."
+  "why": "Delta encoding only works if both sides hold the baseline. Encoding against the last sent snapshot assumes it arrived; using the newest acknowledged snapshot keeps every packet decodable on its own. Reliability would add stalls, and quantization precision is unrelated to the corruption.",
+  "practice": [
+   {
+    "question": "You send positions as 16 bits per axis, which gave 1 mm steps in your 64 m arena. The new map is 256 m wide and needs the same precision. How many bits per axis do you use?",
+    "answers": [
+     "18",
+     "16",
+     "24"
+    ],
+    "why": "Four times the width needs four times as many steps, which is two more bits. At 16 bits the steps grow to about 4 mm, and 24 pays for precision you did not ask for."
+   },
+   {
+    "question": "Your server keeps the last 8 snapshots it sent at 30 Hz. Players with a 400 ms round trip get a full snapshot almost every time, even with no packet loss. What do you change?",
+    "answers": [
+     "Keep a longer history, enough to cover the round trip and more",
+     "Delta against the newest sent snapshot when the history runs out",
+     "Quantize positions more coarsely for players with a high ping"
+    ],
+    "why": "Eight snapshots span about 270 ms, so the acknowledged one is already gone when its ack arrives. A delta against an unconfirmed snapshot breaks on loss, and coarser values still go out in full."
+   },
+   {
+    "question": "Your client predicts crate physics from the snapshots and keeps getting tiny corrections, with no loss at all. The server simulates in full floats and rounds only when encoding. What do you change?",
+    "answers": [
+     "Round the server's simulation state to the values it sends",
+     "Send a full snapshot each tick in place of the deltas",
+     "Delta against an older baseline that is surely received"
+    ],
+    "why": "The two machines start each prediction from different numbers, so they drift. Full snapshots and older baselines still carry rounded values that the server itself does not use."
+   }
+  ]
  },
  "deterministic-lockstep": {
   "question": "A lockstep strategy game goes out of sync after 4 minutes, but only when a Windows PC (x86) plays against a Mac (ARM). The inputs and the random seed are the same. What is the most likely cause?",
@@ -171,7 +287,36 @@
    "Delay the input of both players by all 9 frames, so nothing rolls back",
    "Guess that the opponent presses nothing, in place of what they last held"
   ],
-  "why": "Each frame of delay on your own input is a frame that nobody has to guess. Rollbacks get shorter and the jumps smaller, and 2 or 3 frames are hard to feel. Nine frames are 150 ms, and every punch would feel heavy. Players hold buttons for many frames, so guessing that they press nothing is wrong more often."
+  "why": "Each frame of delay on your own input is a frame that nobody has to guess. Rollbacks get shorter and the jumps smaller, and 2 or 3 frames are hard to feel. Nine frames are 150 ms, and every punch would feel heavy. Players hold buttons for many frames, so guessing that they press nothing is wrong more often.",
+  "practice": [
+   {
+    "question": "In your rollback fighting game the block sound sometimes plays twice for one blocked punch, only online. What do you change?",
+    "answers": [
+     "Track which sounds have played, so replayed frames skip them",
+     "Add two frames of input delay, so that no frame is replayed",
+     "Play sounds only for the local player's moves, not the rival's"
+    ],
+    "why": "A rollback runs the same frames again, and their side effects with them. Input delay only makes rollbacks shorter and rarer, and local moves get replayed too."
+   },
+   {
+    "question": "One step of your platform fighter costs 3 ms, and saving its state takes almost nothing. You want to roll back up to 8 frames at 60 frames per second, and long rollbacks hitch. What do you do?",
+    "answers": [
+     "Cut the step to about 1 ms, so nine of them fit in a frame",
+     "Add one frame of input delay and keep the window at eight",
+     "Save the state every fourth frame, so less time goes to copies"
+    ],
+    "why": "Eight replayed steps and the new one take 27 ms, and a frame has under 17. A little delay leaves the worst case in place, and sparser saves mean replaying even more steps."
+   },
+   {
+    "question": "Your online siege game has hundreds of AI soldiers and a large physics world, and the player's own knight must respond at once. A teammate wants rollback netcode. What do you use?",
+    "answers": [
+     "A server in charge, with the client predicting its own knight",
+     "Rollback, with a short window of two frames to limit the cost",
+     "Rollback, saving and replaying only every other physics step"
+    ],
+    "why": "Rollback needs a small state that can be saved and simulated several times in one frame. Shorter windows and fewer saves do not make this world small."
+   }
+  ]
  },
  "server-transfer": {
   "question": "Player 42 crosses a seamless zone border from Server A to Server B. Half a second later, a delayed background save from Server A reaches the database and overwrites Player 42's gold, duplicating traded items. What stops stale writes?",
