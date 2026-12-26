@@ -75,3 +75,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Level Design Book: Flow](https://book.leveldesignbook.com/process/layout/flow) (The Level Design Book). Why awkward movement can be right: the answer depends on what the level is meant to do.
 - [The Level Design Book: Playtesting](https://book.leveldesignbook.com/process/blockout/playtesting) (The Level Design Book). Turning a question about a level into a test you can run.
 - [Joel Burgess: GDC 2014 Transcript: The Iterative Level Design Process Used to Ship Fallout 3 and Skyrim](http://blog.joelburgess.com/2014/07/gdc-2014-transcript-iterative-level.html) (Joel Burgess, 2014). Deciding which feedback to act on across many levels and many passes.
+
+Shipped games:
+
+- **Celeste**: Celeste gives each screen a small story and keeps it fixed through revisions. Whatever is not part of that story gets easier, and routes that cannot work are made to look impossible. [Level Design Workshop: Designing Celeste](https://www.youtube.com/watch?v=4RlpMhBKNr0)
+- **Manifold Garden**: Give each outdoor space a layout recognizable at a glance, so its repeated copies act as a map, shape architecture so it shows how it is used, and put windows where hallways turn. [Manifold Garden: Level Design in Impossible Geometry](https://www.youtube.com/watch?v=ed2zmmcEryw)
+- **Super Mario Bros. Wonder**: Nintendo let the course itself transform, gathered ideas on sticky notes from the whole team, worked out what the good ones shared, and prototyped those in groups that mixed every craft. [2D and Tomorrow: How the Devs of ‘Super Mario Bros. Wonder’ Find Joy in Making Side-Scrolling Games](https://www.youtube.com/watch?v=DLyW2rmVukk)

@@ -52,3 +52,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Half-Life: Alyx**: Valve offers blink, shift and continuous movement. The teleports show the player's feet at the target, check a path a body could take, prefer the floor and go part of the way when the exact spot is not valid. Footsteps that follow distance and drop height make an instant move feel like a walk. [How height, audio cues, and trust sculpted VR locomotion in Half-Life: Alyx](https://www.gamedeveloper.com/design/how-height-audio-cues-and-trust-sculpted-vr-locomotion-in-i-half-life-alyx-i-)
+- **Astro Bot Rescue Mission**: The player's head was the only camera. The viewpoint followed the robot from 1.1 m away at one fixed speed of 1 m/s, and levels were built to make players lean, look up and look down. [Making of ASTRO BOT Rescue Mission: Reinventing Platformers for VR](https://www.youtube.com/watch?v=V4rq3vMxgQ0)

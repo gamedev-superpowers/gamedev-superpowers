@@ -83,3 +83,4 @@ Shipped games:
 
 - **Hearthstone**: Remove each rule and check whether depth goes with it: cut phases, resource cards and tapping, keep summoning sickness, and add one cheap class power to restore choices. [Hearthstone: 10 Bits Of Design Wisdom](https://www.youtube.com/watch?v=pyjDMPTgxxk)
 - **Opus Magnum**: Give a small toolset, an open task and unlimited room, so any working machine passes, then offer cost, cycles and area to players who want to improve. [Open-Ended Puzzle Design at Zachtronics](https://www.youtube.com/watch?v=U4uH1ynH3Rs)
+- **Outer Wilds**: Show the big hooks as physical events, let players fetch text when they want it, offer direction only to those who ask, and keep a log of what each clue proves for certain. [Sparking Curiosity-Driven Exploration Through Narrative in 'Outer Wilds'](https://www.youtube.com/watch?v=QaGu9tGCNbI)

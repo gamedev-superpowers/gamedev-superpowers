@@ -74,3 +74,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Tiny Thor**: The horizontal zone lets small moves pass, and it shifts with facing and speed to show more ahead. Vertically the camera waits for the player to land, unless a high jump or long fall crosses one of two panic lines. [Camera Logic in a 2D Platformer](https://www.gamedeveloper.com/design/camera-logic-in-a-2d-platformer)
+- **Astro Bot Rescue Mission**: The player's head was the only camera. The viewpoint followed the robot from 1.1 m away at one fixed speed of 1 m/s, and levels were built to make players lean, look up and look down. [Making of ASTRO BOT Rescue Mission: Reinventing Platformers for VR](https://www.youtube.com/watch?v=V4rq3vMxgQ0)

@@ -66,3 +66,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [XBOX Accessibility Guideline 103](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-103-additional-cues) (Microsoft). Give important cues a second channel, so that color alone never carries them.
 - [Overheard@GDC: Seeing red in Mirror's Edge](https://www.engadget.com/2010-08-17-overheard-gdc-mirrors-edges-odd-go-here-color.html) (Alexander Sliwinski, 2010). A level designer on the game on why red is an odd color for 'go here', and why it stayed.
 - [The Design of Everyday Things, Revised ed.](https://en.wikipedia.org/wiki/The_Design_of_Everyday_Things) (Don Norman, 2013, Affordances, signifiers and conceptual models). The full account of affordances, signifiers and the model a user builds, worked through everyday objects.
+
+Shipped games:
+
+- **Manifold Garden**: Give each outdoor space a layout recognizable at a glance, so its repeated copies act as a map, shape architecture so it shows how it is used, and put windows where hallways turn. [Manifold Garden: Level Design in Impossible Geometry](https://www.youtube.com/watch?v=ed2zmmcEryw)

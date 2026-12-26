@@ -47,3 +47,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Steal Like an Artist](https://openlibrary.org/works/OL16489931W) (Austin Kleon, 2012). Copying as a way to learn, done with respect.
 - [Creative Illustration](https://openlibrary.org/works/OL11359038W) (Andrew Loomis, 1947). Studies and working methods.
 - [Free Video Library](https://www.ctrlpaint.com/library) (Ctrl+Paint). Free lessons on doing studies.
+
+Shipped games:
+
+- **Untitled Goose Game**: Start each level from a real place that fits its gameplay needs, check the level against it while building, and change or swap the place when play demands it. [Google Maps, Not Greyboxes: Digital Location Scouting for 'Untitled Goose Game'](https://www.youtube.com/watch?v=tA-64QuWgLk)
