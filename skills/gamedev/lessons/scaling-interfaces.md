@@ -85,3 +85,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Canvas Scaler](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/script-CanvasScaler.html) (Unity Technologies). What each scaling mode does when the screen's shape differs from the layout's.
 - [DPI Scaling in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/dpi-scaling-in-unreal-engine) (Epic Games). How UMG picks a scale from the size of the window.
 - [Screen.safeArea](https://docs.unity3d.com/ScriptReference/Screen-safeArea.html) (Unity Technologies, 2026). Notches, cutouts and televisions, and the coordinate trap.
+
+Shipped games:
+
+- **Hearthstone**: Pick one physical object as the frame for the whole interface, here a wooden box on a tavern table, and make menus, cards and boards move like parts of it. [Hearthstone: How to Create an Immersive User Interface](https://www.youtube.com/watch?v=axkPXCNjOh8)

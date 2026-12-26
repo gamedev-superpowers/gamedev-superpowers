@@ -94,3 +94,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **INSIDE**: Playdead added triangular blue noise before writing to 8-bit buffers, in the lighting, final, transparent and post passes. Volumetric light uses about three jittered samples per pixel at half resolution, only inside the light and fog volumes, and temporal anti-aliasing soaks up the noise. [Low Complexity, High Fidelity - INSIDE Rendering](https://www.gdcvault.com/play/1023002/Low-Complexity-High-Fidelity-INSIDE)
+- **COCOON**: Show a small stand-in scene inside the carried object, draw the real second world with another camera only during the jump, and cut that camera down to the pixels the opening can show. [Pondering Orbs: The Rendering and Art Tools of 'COCOON'](https://www.youtube.com/watch?v=_xbGK_5wlfs)
+- **Returnal**: Let each GPU particle run its own code and read its parent, then build tubes, voxel fog and breakable pieces out of the same particles. [Can We Do It with Particles?: VFX Learnings from 'Returnal'](https://www.youtube.com/watch?v=qbkb8ap7vts)

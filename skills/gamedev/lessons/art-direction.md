@@ -47,3 +47,10 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Art of 'Overwatch': Evolving a Legacy](https://gdcvault.com/play/1024268/) (Bill Petras and Arnold Tsang, 2017). How a look is found and defended.
 - [The Art of Firewatch](https://gdcvault.com/play/1023707/The-Art-of) (Jane Ng). From a 2D style to a 3D world.
 - [Art Direction Bootcamp: Building Worlds Through Shape Language](https://www.gdcvault.com/play/1025897) (Patrick Faulwetter, GDC 2019). Shapes as rules for a world.
+
+Shipped games:
+
+- **Darkest Dungeon**: Write a creative direction that does not depend on taste, then test art, camera, voice, features and trailers against it and cut what it does not need. [A Torch in the Dark: Using Creative Direction to Light The Darkest Dungeon](https://www.youtube.com/watch?v=k4ETK1C1KNs)
+- **Hearthstone**: Pick one physical object as the frame for the whole interface, here a wooden box on a tavern table, and make menus, cards and boards move like parts of it. [Hearthstone: How to Create an Immersive User Interface](https://www.youtube.com/watch?v=axkPXCNjOh8)
+- **Mirror's Edge Catalyst**: Agree on a few keywords and concrete references, strip detail until only what has a purpose remains, settle the big shapes while the level is simple, and let color point the way. [Mirror's Edge Catalyst: Evolving and Creating a Style](https://www.youtube.com/watch?v=0N2-6ZTl5bs)
+- **Sea of Thieves**: Write a few art rules early (painted surfaces without fine noise, a world that never stops moving, nothing that looks new) and hold every new material and object against them. [Visual Adventures on Sea of Thieves](https://www.youtube.com/watch?v=BzppoQTG3m0)

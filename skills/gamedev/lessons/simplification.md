@@ -46,3 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Understanding Comics](https://openlibrary.org/works/OL276032W) (Scott McCloud, 1993). The famous chapter on icons and faces.
 - [The Art of The Witness](https://gdcvault.com/play/1020552/The-Art-of-The-Witness) (Luis Antonio, 2014). Why the team removed detail from nature.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007). Choosing which details to drop, and why.
+
+Shipped games:
+
+- **ABZÛ**: Draw fish as instanced static meshes and animate them with vertex math and a few blend shapes, then keep the picture readable with iconic shapes, tuned fog and cards that brighten the way. [Creating the Art of ABZU](https://www.youtube.com/watch?v=l9NX06mvp2E)

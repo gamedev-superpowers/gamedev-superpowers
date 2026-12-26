@@ -47,3 +47,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Color grading](https://en.wikipedia.org/wiki/Color_grading) (Wikipedia). What grading is and how it developed.
 - [The Art of Journey](https://www.gdcvault.com/play/1017799/) (Matt Nava, 2013). A game that tells its story almost entirely in color shifts.
 - [The Art of Firewatch](https://gdcvault.com/play/1023707/The-Art-of) (Jane Ng). Layered color as the look of a whole game.
+
+Shipped games:
+
+- **Firewatch**: Break the reference into color layers, silhouettes and story details, then rebuild each with a system artists can tune: a sky built from chosen colors, fog colored by a texture strip, and trees that puff up with distance. [The Art of Firewatch](https://www.youtube.com/watch?v=SdxQ3HlhTE8)

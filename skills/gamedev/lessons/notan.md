@@ -46,3 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Composition](https://www.gutenberg.org/ebooks/45410) (Arthur Wesley Dow, 1899). The original textbook, free, with dozens of notan exercises.
 - [Notan](https://en.wikipedia.org/wiki/Notan) (Wikipedia). Where the word comes from.
 - [Pyle as a Picture Maker](https://www.illustrationhistory.org/essays/pyle-as-a-picture-maker) (Illustration History, Norman Rockwell Museum). How Howard Pyle worked through many small sketches before a painting.
+
+Shipped games:
+
+- **Darkest Dungeon**: Write a creative direction that does not depend on taste, then test art, camera, voice, features and trailers against it and cut what it does not need. [A Torch in the Dark: Using Creative Direction to Light The Darkest Dungeon](https://www.youtube.com/watch?v=k4ETK1C1KNs)

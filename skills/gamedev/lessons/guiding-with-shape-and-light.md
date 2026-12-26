@@ -88,3 +88,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Level Design Book: Lighting](https://book.leveldesignbook.com/process/lighting) (The Level Design Book). How light tells players which door matters, and why to light early.
 - [An inline image version of Matt Walker's translation of CEDEC 2017 talks by Nintendo](https://gist.github.com/idbrii/e39fe96279aa1670319bfa521d907399) (Matt Walker (translator), 2017). Secondhand notes on Breath of the Wild: triangles that hide and reveal, and structures that pull players by how visible they are.
 - [Beyond Depth Cues: Lighting and visual complexity as factors in navigation](https://discovery.ucl.ac.uk/10194320/1/sss142024_final_paper_39.pdf) (Hugo Loydell, Sean Hanna, 2024). An experiment on how light and surface detail relate to the corridor people choose.
+
+Shipped games:
+
+- **ABZÛ**: Draw fish as instanced static meshes and animate them with vertex math and a few blend shapes, then keep the picture readable with iconic shapes, tuned fog and cards that brighten the way. [Creating the Art of ABZU](https://www.youtube.com/watch?v=l9NX06mvp2E)
+- **Mirror's Edge Catalyst**: Agree on a few keywords and concrete references, strip detail until only what has a purpose remains, settle the big shapes while the level is simple, and let color point the way. [Mirror's Edge Catalyst: Evolving and Creating a Style](https://www.youtube.com/watch?v=0N2-6ZTl5bs)

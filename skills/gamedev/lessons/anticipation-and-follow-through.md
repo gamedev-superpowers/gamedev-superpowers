@@ -46,3 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Illusion of Life: Disney Animation](https://en.wikipedia.org/wiki/The_Illusion_of_Life) (Frank Thomas, Ollie Johnston, 1981). Both principles with film examples.
 - [The Animator's Survival Kit](https://en.wikipedia.org/wiki/The_Animator%27s_Survival_Kit) (Richard Williams, 2001). Many practical wind-ups to study.
 - [The Illusion of Life](https://the12principles.tumblr.com/) (Cento Lodigiani, 2014). Watch both in a few seconds.
+
+Shipped games:
+
+- **Cuphead**: Play the fight with block art first, lock attack timing while the drawings are rough, make each wind-up change shape, color and perspective, and play 24 fps drawings inside a 60 fps game. [Cuphead's Animation Process and Philosophy](https://www.youtube.com/watch?v=RmGb-jU3uVQ)

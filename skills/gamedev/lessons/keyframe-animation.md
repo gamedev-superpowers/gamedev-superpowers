@@ -53,3 +53,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Overgrowth**: Rosen illustrates a one-second roll with five keys and 60 display frames. Interpolating local rotations from the pelvis outward makes the wrist follow the arc of the arm. [Angular and linear keyframe blending](https://www.wolfire.com/blog/2010/04/Angular-and-linear-keyframe-blending/)
+- **Mark of the Ninja**: Draw the poses by hand, then cut them into separate pieces that are reused and tweened, so new animation costs little memory and little cleanup. [2D Animation at Klei Entertainment](https://www.youtube.com/watch?v=8_KBjd0iaCU)

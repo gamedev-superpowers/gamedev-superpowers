@@ -46,3 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Aerial perspective](https://en.wikipedia.org/wiki/Aerial_perspective) (Wikipedia). Physics and history, from Leonardo onward.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010). Atmospheric effects and their exceptions.
 - [The Art of Firewatch](https://gdcvault.com/play/1023707/The-Art-of) (Jane Ng). A game built from stacked layers of colored air.
+
+Shipped games:
+
+- **Firewatch**: Break the reference into color layers, silhouettes and story details, then rebuild each with a system artists can tune: a sky built from chosen colors, fog colored by a texture strip, and trees that puff up with distance. [The Art of Firewatch](https://www.youtube.com/watch?v=SdxQ3HlhTE8)

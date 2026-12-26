@@ -80,3 +80,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Real-time Simulation of Large Bodies of Water with Small Scale Details](https://matthias-research.github.io/pages/publications/hfFluid.pdf) (Nuttapong Chentanez, Matthias Müller, 2010). Height field water with particles for the breaking waves, falls and splashes it cannot hold.
 - [Position Based Fluids](https://mmacklin.com/pbf_sig_preprint.pdf) (Miles Macklin, Matthias Müller, 2013). A particle liquid that stays stable with large steps, inside a position based solver.
 - [Niagara Fluids in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/niagara-fluids-in-unreal-engine) (Epic Games, 2026). Ready-made 2D and 3D solvers, and baking them to flipbooks.
+
+Shipped games:
+
+- **Returnal**: Let each GPU particle run its own code and read its parent, then build tubes, voxel fog and breakable pieces out of the same particles. [Can We Do It with Particles?: VFX Learnings from 'Returnal'](https://www.youtube.com/watch?v=qbkb8ap7vts)

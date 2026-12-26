@@ -74,3 +74,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Removing the HUD: The Impact of Non-Diegetic Game Elements and Expertise on Player Involvement](https://eprints.whiterose.ac.uk/id/eprint/130581/1/Diegesis_and_immersion_final.pdf) (Ioanna Iacovides, Anna Cox, Richard Kennedy, Paul Cairns, Charlene Jennett, 2015). A measured comparison, and a warning that expert and new players do not react the same way.
 - [Crafting Destruction: The Evolution of the Dead Space User Interface](https://gdcvault.com/play/1017723/Crafting-Destruction-The-Evolution-of) (Dino Ignacio, 2013). The lead UI designer on how the series arrived at its in-world interface.
 - [XBOX Accessibility Guideline 103](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-103-additional-cues) (Microsoft). Why a state the player must notice should not arrive through one sense only.
+
+Shipped games:
+
+- **Dead Space**: Put health on the character's back and menus in the world, under fixed rules: the character stays on one side, important items stay low enough to be seen, and each color means one thing. [Crafting Destruction: The Evolution of the Dead Space User Interface](https://www.youtube.com/watch?v=pXGWJRV1Zoc)
