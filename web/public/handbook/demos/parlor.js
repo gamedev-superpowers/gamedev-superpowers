@@ -11,7 +11,7 @@
 
   // ---------------------------------------------------------------- what can be seen, and what people make of it
   const CLUES = ['window', 'prints', 'chair', 'vase', 'cage'];
-  const TABLE = [0.55, -0.15], CAGE = [1.85, 0.65, -0.65], CHAIR = [-0.80, -0.10], VASE = [0.42, 0.757, 0.10], PIECES = [0.12, 0.86], PANE = { x0: -2.95, x1: -1.65, y0: 0.95, y1: 2.55, z: -2.4 };
+  const CAGE = [1.85, 0.65, -0.65], CHAIR = [-0.80, -0.10], VASE = [0.42, 0.757, 0.10], PIECES = [0.12, 0.86], PANE = { x0: -2.95, x1: -1.65, y0: 0.95, y1: 2.55, z: -2.4 };
   const SPOTS = { window: [-2.3, 1.75, -2.35], prints: [-1.85, 0, -0.75], chair: [-0.85, 0.3, 0.35], vase: [0.12, 0, 0.8], cage: [1.7, 1.0, -0.6] }, STRIKING = { window: 1.1, prints: 0.95, chair: 1.1, vase: 1.0, cage: 1.0 }, NOTE = [0.86, 0.85, 0.24];
   const PIVOT = 3.9, SOURCE = 4.2, LAMP_Z = -0.1, SPREAD = 0.65, OUTER = 1.08, INNER = 0.82;
   // How much of the lamp reaches a place when it hangs still at x. The shader has the same cone.

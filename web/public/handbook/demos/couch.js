@@ -12,7 +12,6 @@
   // ---------------------------------------------------------------- the television, the seats and the text on it
   const TV = { x: W / 2, y: 206, wide: 1.383, tall: 0.778 }, FOCAL = 1042, SOFA = 3, CLOSE = 1.5; // meters, and pixels for one meter at one meter
   const SIZES = [14, 20, 26, 36, 52], ASKED = 26, RATIO = 4.5; // body height on a 1080p console and contrast, from the Xbox guidelines
-  const BACKINGS = ['none', 'outline', 'box'];
   const SHADE = { box: 0.86 }; // how dark the box is
   const LINE_Y = 850;
   const screenOf = (away) => { const w = FOCAL * TV.wide / away; return { x: TV.x - w / 2, y: TV.y - w * 9 / 32, w, h: w * 9 / 16, k: w / 1920 }; };
@@ -258,7 +257,7 @@
 
   // ---------------------------------------------------------------- the line of text, drawn as the game would draw it
   function order(ctx, S) {
-    const view = screenOf(S.away), body = SIZES[S.size], text = S.message; if (!text) return;
+    const view = screenOf(S.away), text = S.message; if (!text) return;
     ctx.save(); ctx.beginPath(); ctx.rect(view.x, view.y, view.w, view.h); ctx.clip(); ctx.translate(view.x, view.y); ctx.scale(view.k, view.k); ctx.globalAlpha = S.shown;
     ctx.font = fontFor(ctx, S.body); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; const wide = ctx.measureText(text).width, em = S.body;
     if (S.backing === 2) { ctx.fillStyle = `rgba(14,16,18,${SHADE.box})`; ctx.beginPath(); ctx.roundRect(960 - wide / 2 - em * 0.6, LINE_Y - em * 1.15, wide + em * 1.2, em * 1.85, em * 0.3); ctx.fill(); }

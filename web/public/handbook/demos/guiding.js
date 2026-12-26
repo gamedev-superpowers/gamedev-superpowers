@@ -6,8 +6,8 @@
   const { U, GL, Levels, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { NOISE, VERTEX, BUMP, FULL, OVER, soft, near, pill } = Levels;
-  const W = U.W, H = 400, TAU = Math.PI * 2;
+  const { NOISE, VERTEX, BUMP, OVER, soft, near, pill } = Levels;
+  const W = U.W, H = 400;
 
   // ---------------------------------------------------------------- the hall, in metres. The water is at 0.
   const WALL = -16, GATES = [-5, 0, 5], WAY = 2, NAMES = ['left', 'middle'];

@@ -6,7 +6,7 @@
   const { C, clamp, lerp } = U;
   const { T } = GL;
   const { light, pill, DOT } = Glow;
-  const { ease, toward, mixed, ball, egg, stick, melt, skin, inside, box, button } = Knead;
+  const { ease, toward, mixed, stick, melt, skin, inside, box, button } = Knead;
   const W = U.W, VIEW = 384, PANEL = 212, H = VIEW + PANEL, TAU = Math.PI * 2;
 
   // ---------------------------------------------------------------- the rules
@@ -49,7 +49,7 @@
   const inStream = (x) => clamp(1 - Math.abs(x - 7) / 1.5, 0, 1), landAt = (x, z) => { const s = ease(inStream(x + 0.18 * Math.sin(z * 2)) * 2.2); return 0.06 * Math.sin(x * 1.3 + z) + 0.05 * Math.sin(z * 2.1 - x) + Math.max(0, -z - 1.6) * 0.16 - s * 0.95; };
   function land() {
     const g = new T.PlaneGeometry(44, 13, 260, 60); g.rotateX(-Math.PI / 2); g.translate(11, 0, -2.6); const p = g.attributes.position, color = [];
-    for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), near = Math.abs(z + 0.12 * Math.sin(x)) < 0.75 ? 1 : 0, h = landAt(x, z) * (near ? 1 : 1); p.setY(k, h); let c = mixed(tint.moss, tint.moss2, U.vnoise(x * 1.4, z * 1.4, 4) * 1.5 - 0.3); c = mixed(c, tint.path, (0.72 - Math.abs(z + 0.12 * Math.sin(x * 0.9)) + 0.2 * (U.vnoise(x * 3, z * 3, 6) - 0.5)) * 5); if (inStream(x) > 0.1) c = mixed(c, tint.stone2, inStream(x) * 2); color.push(...c); }
+    for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k), h = landAt(x, z); p.setY(k, h); let c = mixed(tint.moss, tint.moss2, U.vnoise(x * 1.4, z * 1.4, 4) * 1.5 - 0.3); c = mixed(c, tint.path, (0.72 - Math.abs(z + 0.12 * Math.sin(x * 0.9)) + 0.2 * (U.vnoise(x * 3, z * 3, 6) - 0.5)) * 5); if (inStream(x) > 0.1) c = mixed(c, tint.stone2, inStream(x) * 2); color.push(...c); }
     g.setAttribute('color', new T.BufferAttribute(new Float32Array(color), 3)); g.setAttribute('glow', new T.BufferAttribute(new Float32Array(p.count), 1)); g.computeVertexNormals(); return g;
   }
   function* garden() {

@@ -1,4 +1,4 @@
-﻿// Outdoor worlds: wind, grass, rain, currents, placement and paths.
+// Outdoor worlds: wind, grass, rain, currents, placement and paths.
 (() => {
   const { U, define } = window.Demo;
   const { C, mix, clamp, lerp } = U;
@@ -235,73 +235,6 @@
     },
   });
 
-  // A cross section of the top-down depth map. The same columns build the
-  // roof, clip the rain, reject splashes and keep the floor dry.
-  const roof = x => abs(x - 160) >= 88 ? 212 : 86 + floor(abs(x - 160) / 4) * 2;
-  const roofMap = Array.from({ length: 320 }, (_, x) => x >= 196 && x < 212 ? 76 : roof(x));
-  const sheltered = x => roofMap[x] < 212;
-  const stone = mix(C.blue, C.bg, 0.63), slate = mix(C.blue, C.bg, 0.36);
-  function lodge() {
-    const scene = canvas(320, 212), c = scene.getContext('2d');
-    U.world(c, 0, 28, 320, 184, { theme: 'night', line: 184, seed: 4 });
-    U.glow(c, 250, 94, 72, C.blue, 0.38);
-    for (const x of [6, 40, 285, 316]) U.prop(c, 'tree', x, 213, x % 20 ? 48 : 78, { color: mix(C.teal, C.bg, 0.54) });
-    c.fillStyle = bark; c.fillRect(84, 122, 152, 90);
-    for (let y = 136; y < 212; y += 10) {
-      c.fillStyle = timber; c.fillRect(90, y, 140, 8);
-    }
-    for (const x of [86, 226]) {
-      c.fillStyle = C.bg; c.fillRect(x, 128, 10, 84);
-      c.fillStyle = timber; c.fillRect(x + 2, 130, 4, 82);
-    }
-    for (const x of [118, 202]) {
-      c.fillStyle = C.bg; c.fillRect(x - 16, 148, 32, 36);
-      c.fillStyle = C.accent; c.fillRect(x - 12, 152, 24, 26);
-      c.fillStyle = C.yellow; c.fillRect(x - 12, 152, 24, 14);
-      c.fillStyle = bark; c.fillRect(x - 2, 152, 4, 26); c.fillRect(x - 12, 164, 24, 4);
-      c.fillStyle = C.accent; c.fillRect(x - 17, 180, 34, 2);
-      U.glow(c, x, 166, 48, C.accent, 0.72);
-    }
-    U.wall(c, 196, 76, 16, 50, stone);
-    c.fillStyle = slate; c.fillRect(194, 76, 20, 6);
-    for (let x = 72; x < 248; x += 2) {
-      const y = roof(x);
-      c.fillStyle = bark; c.fillRect(x, y, 2, 136 - y);
-      c.fillStyle = stone; c.fillRect(x, y, 2, 12);
-      c.fillStyle = x < 160 ? slate : C.blue; c.fillRect(x, y, 2, 4);
-      if (x % 8 === 0) c.fillRect(x, y + 6, 4, 2);
-    }
-    c.fillStyle = timber; c.fillRect(82, 128, 156, 4);
-    U.glow(c, 160, 115, 26, C.accent, 0.64);
-    U.shape(c, 152, 105, 16, 14, C.accent, bark);
-    U.hero(c, 160, 212, { h: 40, color: C.accent });
-    return scene;
-  }
-
-  const stormLength = 12, rainEnd = 4;
-  function wetness(t, amount, masked) {
-    if (!amount) return 0;
-    if (!masked) return t < rainEnd ? 1 : 0;
-    return sat(Math.min(t / rainEnd, (stormLength - t) / (stormLength - rainEnd)) * amount);
-  }
-  function puddle(c, x, y, radius, t, raining) {
-    if (radius < 2) return;
-    const w = snap(radius);
-    c.fillStyle = stone; c.fillRect(x - w, y - 2, w * 2, 6);
-    c.fillStyle = slate; c.fillRect(x - w + 2, y - 4, w * 2 - 4, 6);
-    c.fillStyle = C.blue; c.fillRect(x - w / 2, y - 2, w, 2);
-    if (!raining) return;
-    const p = (t * 2.4 + x * 0.47) % 1, r = snap(p * w * 0.76);
-    c.fillStyle = C.ink; c.fillRect(x - r, y, 4, 2); c.fillRect(x + r - 4, y, 4, 2);
-    if (p < 0.5) c.fillRect(x, y - snap(9 * sin(p * 6)), 2, 2);
-  }
-
-  // In the paired views the header counts errors, the footer gives the
-  // second measurement shared with the graph or terrain below it.
-  function compare(c, H, views, draw) {
-    U.pair(c, H, views, draw);
-    views.forEach((v, i) => U.text(c, v.result, (i + 1) * 320 - 12, 18, i ? C.good : C.bad, 12, 'right'));
-  }
   // Half-resolution river. Each wet texel has a velocity, phase noise and
   // a depth tint. Paint into the same field sampled by both flow shaders.
   const rocks = [[60, 25, 11], [142, 17, 9], [222, 29, 12], [288, 18, 7]];

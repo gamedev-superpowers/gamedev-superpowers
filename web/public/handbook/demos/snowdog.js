@@ -5,7 +5,7 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light, pill, DOT, NOISE, cover } = Glow;
+  const { pill, DOT, NOISE, cover } = Glow;
   const W = U.W, VIEW = 408, PANEL = 146, H = VIEW + PANEL;
   const SPAN = 12, DEEP = 0.25, PARTS = 21, BALL = 0.085;
   const FIELD = { x: 2.4, near: 0.95, far: -3.4 };

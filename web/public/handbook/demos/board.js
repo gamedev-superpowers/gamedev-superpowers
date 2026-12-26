@@ -8,7 +8,6 @@
   const { T } = GL;
   const { light, pill, DOT } = Glow;
   const W = U.W, VIEW = 372, PANEL = 244, H = VIEW + PANEL, TAU = Math.PI * 2;
-  const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
   // ---------------------------------------------------------------- the game. The board and the numbers use the same runs

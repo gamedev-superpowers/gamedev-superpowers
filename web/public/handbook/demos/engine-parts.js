@@ -70,7 +70,7 @@
   }
 
   // ---------------------------------------------------------------- the scene, built once
-  const QUIET = new T.Matrix4().makeScale(0, 0, 0), camera = new T.PerspectiveCamera(35, W / VIEW, 0.5, 60), eye = new T.OrthographicCamera(-7, 7, 7 * RACK / W, -7 * RACK / W, 0.1, 40);
+  const camera = new T.PerspectiveCamera(35, W / VIEW, 0.5, 60), eye = new T.OrthographicCamera(-7, 7, 7 * RACK / W, -7 * RACK / W, 0.1, 40);
   let stage = null;
   function build(art) {
     const phone = matchMedia('(pointer: coarse)').matches, film = Levels.studio({ shadow: phone ? 1024 : 2048 }), bench = Levels.studio({ shadow: 0 }), scene = new T.Scene(), rack = new T.Scene();
@@ -117,7 +117,7 @@
 
   // ---------------------------------------------------------------- the engine
   const STACK = []; for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) STACK.push([-2.9 + (k + r / 2) * 0.96, 0.455 + r * 0.905, -0.9]); for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) STACK.push([1.15 + (r % 2 ? 0.04 : 0), 0.455 + r * 0.905, -2.3 + k * 0.96]); STACK.push([3.7, 0.455, 0.9], [0.2, 0.455, 2.6]);
-  const at = (b) => [b.p[0], b.p[1], b.p[2]], ahead = (yaw) => [-Math.sin(yaw), 0, -Math.cos(yaw)];
+  const ahead = (yaw) => [-Math.sin(yaw), 0, -Math.cos(yaw)];
   function fresh(S, above = 0) { // the level: where everything starts
     S.boxes.forEach((b, i) => { b.p = STACK[i].map((v, c) => v + (c === 1 ? above + (above ? i * 0.35 : 0) : 0)); b.q = [0, 0, 0, 1]; b.v.fill(0); b.w.fill(0); b.still = 0; b.axes = Crates.axes(b.q); });
     const c = S.car; c.p = [-5.0, 0.62 + above, 1.9]; c.v.fill(0); c.w.fill(0); c.still = 0; S.yaw = -1.25; S.carry = null; S.lift = S.liftTo = 0;

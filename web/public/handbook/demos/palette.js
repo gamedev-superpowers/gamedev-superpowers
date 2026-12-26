@@ -3,7 +3,7 @@
 (() => {
   const { U, define } = window.Demo;
   const { C, clamp } = U;
-  const { round, sin, cos, hypot, abs, max, min, PI, cbrt } = Math;
+  const { round, sin, cos, hypot, abs, PI, cbrt } = Math;
   const W0 = 160, H0 = 108;
   const VIVID = 0.1; // OKLab chroma above which a pixel counts as vivid in this demo
 

@@ -4,7 +4,7 @@
 // out of what is left in memory, and three builds of the game bring three tables of names. Only one fits.
 (() => {
   const { U, GL, Glow, define } = window.Demo;
-  const { C, clamp, lerp } = U;
+  const { clamp, lerp } = U;
   const { T } = GL;
   const W = U.W, H = 716, SIDE = 32, WORDS = SIDE * SIDE, CODE = 32, DATA = 704, LOW = 800;
   const hex4 = (n) => (n & 0xffff).toString(16).padStart(4, '0');

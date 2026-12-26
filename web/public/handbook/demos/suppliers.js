@@ -5,7 +5,7 @@
 (() => {
   const { U, GL, define, Levels, Crates } = window.Demo;
   const { T } = GL;
-  const { C, clamp, lerp } = U;
+  const { C, clamp } = U;
   const { soft, near, NOISE, BUMP, SHADOW, OVER } = Levels;
   const W = U.W, VIEW = 304, H = 552, RAD = Math.PI / 180;
   const DECK = 1.10, HALF = [0.6, 0.48, 1.0], WIDE = 3.42, BOOM = 6.55, FULL = 12, DECK_GRIP = 0.2, FIRST = 0.4;

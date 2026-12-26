@@ -7,11 +7,11 @@
   const { C, clamp, lerp } = U;
   const { T } = GL;
   const { NOISE, VERTEX, BUMP, SHADOW, OVER, soft, near, pill } = Levels;
-  const W = U.W, H = 400, TAU = Math.PI * 2;
+  const W = U.W, H = 400;
 
   // ---------------------------------------------------------------- the garden: rooms, and what is between two of them
   const COLS = 7, ROWS = 4, SHUT = 0, OPEN = 1, AHEAD = 2, BACK = 3; // AHEAD: steps that can only be taken right or down, BACK: left or up
-  const START = 21, GATE = 7, PLAN = ['......#', '...##..', '.#.#...'];
+  const START = 21, GATE = 7;
   const room = (x, y) => y * COLS + x, EDGES = [], BETWEEN = new Map();
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) if (x + dx < COLS && y + dy < ROWS) { const a = room(x, y), b = room(x + dx, y + dy); BETWEEN.set(a * 100 + b, EDGES.length); EDGES.push({ a, b, x: x + dx / 2, y: y + dy / 2, side: dx }); }
   const between = (a, b) => BETWEEN.get(Math.min(a, b) * 100 + Math.max(a, b));

@@ -8,7 +8,7 @@
   const fract = x => x - floor(x);
   const pct = x => Math.round(100 * x) + '%';
   const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const ink = rgb(C.ink), dark = rgb(C.bg), gold = rgb(C.accent), sky = rgb(C.blue);
+  const ink = rgb(C.ink), gold = rgb(C.accent), sky = rgb(C.blue);
   const toggle = (k, label, v = false) => ({ k, label, type: 'bool', v });
   const menu = (k, label, options, v = options[0]) => ({ k, label, type: 'select', options, v });
   const slider = (k, label, v, min = 0, max = 1, step = .05) => ({ k, label, v, min, max, step });

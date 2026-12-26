@@ -3,7 +3,7 @@
 // console and a phone at the same time. Packs from a store add to all three, and each machine has its own budget.
 (() => {
   const { U, GL, Glow, define } = window.Demo;
-  const { C, clamp, lerp } = U;
+  const { C, clamp } = U;
   const { T } = GL;
   const { light, pill, DOT } = Glow;
   const W = U.W, VIEW = 338, H = VIEW + 236, TAU = Math.PI * 2, R = 6;
@@ -95,7 +95,7 @@
     const mat = (kind, defines = {}) => new T.ShaderMaterial({ vertexColors: true, vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...shared, uKind: { value: kind } }, defines }), solid = (paint) => { const s = new Glow.Solid(); paint(s); return s.build(); };
     const many = (kind, geometry, n, holder = planet) => { const m = new T.InstancedMesh(geometry, mat(kind), n); m.frustumCulled = false; holder.add(m); return m; };
     const ball = new T.IcosahedronGeometry(R, 24); ball.setAttribute('color', new T.BufferAttribute(new Float32Array(ball.attributes.position.count * 3).fill(1), 3)); ball.setAttribute('glow', new T.BufferAttribute(new Float32Array(ball.attributes.position.count), 1)); planet.add(new T.Mesh(ball, mat(0)));
-    const at = places(), green = [L('#1f8a4c'), L('#3fb04a'), L('#6fcf4f')];
+    const green = [L('#1f8a4c'), L('#3fb04a'), L('#6fcf4f')];
     const sets = {
       forest: many(1, solid((s) => { s.turned([[0.13, -0.1], [0.09, 0.6]], 7, L('#8a5a34')); s.turned([[0.14, 0.42], [0.46, 0.62], [0.52, 0.86], [0.34, 1.06]], 11, green[0], { wobble: (k) => 1 + 0.08 * Math.sin(k * 2.4) }); s.turned([[0.34, 1.0], [0.4, 1.18], [0.24, 1.44], [0, 1.54]], 11, green[1], { wobble: (k) => 1 + 0.08 * Math.sin(k * 3.1) }); }), 64),
       castle: many(2, solid((s) => { const wall = L('#b9b6cc'), roof = L('#e0533f'); s.turned([[1.7, -0.5], [1.55, 0.1], [1.4, 0.16]], 20, L('#7f7a96')); for (const [x, z] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) { s.turned([[0.36, 0], [0.31, 1.5], [0.4, 1.55], [0.4, 1.72]], 12, wall, { x, z }); s.turned([[0.47, 1.7], [0, 2.4]], 12, roof, { x, z }); s.box(x, 2.5, z, 0.03, 0.4, 0.03, L('#6a5038'), { bevel: 0 }); s.box(x + 0.16, 2.6, z, 0.3, 0.18, 0.02, L('#ffc93c'), { bevel: 0 }); } for (const q of [-1, 1]) { s.box(0, 0.5, q * 0.85, 1.5, 1.05, 0.24, wall, { bevel: 0 }); s.box(q * 0.85, 0.5, 0, 0.24, 1.05, 1.5, wall, { bevel: 0 }); } s.turned([[0.5, 0], [0.45, 2.3], [0.58, 2.38], [0.58, 2.6]], 14, wall); s.turned([[0.66, 2.58], [0, 3.6]], 14, roof); s.box(0, 0.38, 0.99, 0.44, 0.7, 0.06, L('#7a4a28'), { bevel: 0 }); for (const a of [0, 1.57, 3.14, 4.71]) { s.move(0, 0, 0, a); s.box(0, 1.7, 0.45, 0.17, 0.32, 0.08, L('#ffd76a'), { bevel: 0, glow: 0.8 }); } s.move(); }), 2),
@@ -164,7 +164,7 @@
     CARD.forEach(({ x, y, w, h }, k) => {
       const q = need(S, k), m = MACHINES[k], bad = q.full || q.slow, show = S.meter[k]; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fillStyle = C.bg2; ctx.fill(); ctx.strokeStyle = bad ? C.bad : C.line; ctx.lineWidth = bad ? 2 : 1; ctx.stroke(); ctx.lineWidth = 1;
       U.text(ctx, m.name, x + 10, y + 23, C.ink, 18); U.text(ctx, q.full ? 'crashed' : `${q.fps} fps`, x + w - 10, y + 23, bad ? C.bad : C.good, 16, 'right');
-      [['Memory', show.mb, m.mb, q.full, `${Math.round(q.mb)} of ${m.mb} MB`], ['Drawing', show.tris, m.tris, q.slow, `${Math.round(q.tris)}k of ${m.tris}k`]].forEach(([name, v, max, over, text], j) => { const by = y + 48 + j * 28, full = w - 20, at = max / Math.max(max, v) * full; U.text(ctx, name, x + 10, by, C.mute, 14.5); U.text(ctx, text, x + w - 10, by, over ? C.bad : C.ink, 14.5, 'right'); ctx.fillStyle = C.grid; ctx.fillRect(x + 10, by + 5, full, 7); ctx.fillStyle = over ? C.bad : C.info; ctx.fillRect(x + 10, by + 5, Math.min(1, v / max) * full * (over ? 1 : 1), 7); if (over) { ctx.fillStyle = C.ink; ctx.fillRect(x + 9 + at, by + 2, 2.5, 13); } });
+      [['Memory', show.mb, m.mb, q.full, `${Math.round(q.mb)} of ${m.mb} MB`], ['Drawing', show.tris, m.tris, q.slow, `${Math.round(q.tris)}k of ${m.tris}k`]].forEach(([name, v, max, over, text], j) => { const by = y + 48 + j * 28, full = w - 20, at = max / Math.max(max, v) * full; U.text(ctx, name, x + 10, by, C.mute, 14.5); U.text(ctx, text, x + w - 10, by, over ? C.bad : C.ink, 14.5, 'right'); ctx.fillStyle = C.grid; ctx.fillRect(x + 10, by + 5, full, 7); ctx.fillStyle = over ? C.bad : C.info; ctx.fillRect(x + 10, by + 5, Math.min(1, v / max) * full, 7); if (over) { ctx.fillStyle = C.ink; ctx.fillRect(x + 9 + at, by + 2, 2.5, 13); } });
     });
     for (const { k, name, x, y, w, h } of KNOBS) { const level = S.set[k][name], q = need(S, k), wanted = name === 'tex' ? q.full : q.slow; ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fillStyle = level ? '#24323a' : C.bg; ctx.fill(); ctx.strokeStyle = wanted ? C.bad : level ? C.info : C.line; ctx.lineWidth = wanted ? 1.5 + 0.8 * Math.sin(S.t * 6) : 1; ctx.stroke(); ctx.lineWidth = 1; U.text(ctx, name === 'tex' ? 'Textures' : 'Detail', x + w / 2, y + 20, C.mute, 15, 'center'); U.text(ctx, LEVELS[level], x + w / 2, y + 39, level ? C.info : C.ink, 16.5, 'center'); }
   }

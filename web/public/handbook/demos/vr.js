@@ -479,7 +479,7 @@
     update(S, dt, P) {
       S.t += dt;
       const [cx, cy] = this.ctrl(S.t),
-        [wx, wy, ww, wh] = this.WALL,
+        [wx, wy, ww] = this.WALL,
         R = 14;
       S.hands.forEach((hd, i) => {
         if (i === 0) {

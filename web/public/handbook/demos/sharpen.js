@@ -3,7 +3,7 @@
 // with the amplitude, sqrt shaping and sharpness-to-weight mapping from AMD's FidelityFX CAS (no-scaling path).
 (() => {
   const { U, define } = Demo;
-  const { C, clamp, mix } = U;
+  const { C, clamp } = U;
 
   const IW = 72, IH = 40, Z = 4, H = 380;       // texels, zoom, canvas height
   const IX = 16, IY = 40;                        // image origin inside a panel

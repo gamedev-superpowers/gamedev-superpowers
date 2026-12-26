@@ -6,7 +6,7 @@
   const { U, GL, Levels, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { NOISE, VERTEX, BUMP, SHADOW, OVER, soft, near, pill } = Levels;
+  const { NOISE, VERTEX, BUMP, SHADOW, soft, near, pill } = Levels;
   const W = U.W, H = 490, VIEW = 372, TAU = Math.PI * 2;
 
   // ---------------------------------------------------------------- the town in metres: x to the right, z to the front. Half of it, the other half is turned round.

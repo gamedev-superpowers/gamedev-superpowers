@@ -4,7 +4,7 @@
 // good and bad are fn(ctx, w, h, seconds). k is the size of the flaw: 1 is obvious, about 0.2 is subtle. Only that one thing may differ.
 // repairs[id](ctx, w, h, step): step 0 is the raw picture, and each step in data/art/fixes.json fixes one more thing.
 (() => {
-  const { U, Kit } = ArtKit, { clamp, lerp, css, ok } = U, F = U.FONT, D = U.DISPLAY;
+  const { U, Kit } = ArtKit, { clamp, lerp, css, ok } = U, D = U.DISPLAY;
   const drills = [], add = (d) => drills.push({ kind: 'taste', ask: 'Which one looks better?', ...d });
   const pick = (seed, a, s = 1) => a[Math.floor(U.hash(seed, s, 77) * a.length)];
   // Scene builders: options in, picture out. bad() receives the same options plus the flaw.
@@ -56,7 +56,7 @@
   add({ id: 'card-leading', track: 'Type and UI', lesson: 'line-length-and-leading', scene: 'card', flaw: 'Lines of text too tight', why: 'Look at the two-line paragraph. The lines nearly touch, so the eye slips between them.', make: card('leading') });
   add({ id: 'card-contrast', track: 'Type and UI', lesson: 'readable-text', scene: 'card', flaw: 'Text too pale', why: 'Elegant on a designer\'s screen, invisible in sunlight. Body text needs at least 4.5 to 1 against its background.', make: card('contrast') });
   add({ id: 'card-padding', track: 'Type and UI', lesson: 'spacing-systems', scene: 'card', flaw: 'Content glued to the border', why: 'The text and the button almost touch the edge of the card. Inner space should be at least as big as the gaps between the parts.', make: card('padding') });
-  add({ id: 'card-shadow', track: 'Type and UI', lesson: 'depth-and-shadows', scene: 'card', flaw: 'One hard dark shadow', why: 'Real shadows are soft, faint and layered, and they fall down. A black offset shadow looks like a printing error.', make: (s, k) => { const m = card('shadow')(s, 1); return k < 0 ? m : m; } });
+  add({ id: 'card-shadow', track: 'Type and UI', lesson: 'depth-and-shadows', scene: 'card', flaw: 'One hard dark shadow', why: 'Real shadows are soft, faint and layered, and they fall down. A black offset shadow looks like a printing error.', make: (s) => card('shadow')(s, 1) });
   add({ id: 'card-badges', track: 'Type and UI', lesson: 'interface-color', scene: 'card', flaw: 'Too many accent colors', why: 'An accent color says "act here". With four of them the button is only one more sticker.', make: (s, k) => { const m = card('accent'); return m(s, lerp(0.3, 1, k)); } });
   add({ id: 'poster-fonts', track: 'Type and UI', lesson: 'pairing-type', scene: 'poster', flaw: 'Too many typefaces', why: 'Each line speaks in another voice. One family, or two that clearly differ, is enough for nearly everything.', make: (s) => poster('fonts')(s, 1) });
   add({ id: 'poster-align', track: 'Type and UI', lesson: 'grids-and-alignment', scene: 'poster', flaw: 'Lines start anywhere', why: 'One poster has a single invisible edge that all lines share. In the other every line starts somewhere else.', make: (s, k) => poster('align')(s, lerp(0.62, 1, k)) });
