@@ -88,3 +88,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Deathmatch Map Design: The Architecture of Flow](https://www.gamedeveloper.com/design/deathmatch-map-design-the-architecture-of-flow) (James Holloway, 2013). Designers from 343, Certain Affinity and Respawn on routes that read at a run.
 - [Adventures in Level Design: Generating Missions and Spaces for Action Adventure Games](https://www.pcgworkshop.com/archive/dormans2010adventures.pdf) (Joris Dormans, 2010). Separates the order of tasks from the shape of the space, with a Zelda dungeon studied both ways.
 - [Unexplored's Secret: 'Cyclic Dungeon Generation'](https://www.gamedeveloper.com/design/unexplored-s-secret-cyclic-dungeon-generation-) (Tommy Thompson, 2021). A shipped generator that builds levels from loops instead of branches.
+
+Shipped games:
+
+- **Untitled Goose Game**: Start each level from a real place that fits its gameplay needs, check the level against it while building, and change or swap the place when play demands it. [Google Maps, Not Greyboxes: Digital Location Scouting for 'Untitled Goose Game'](https://www.youtube.com/watch?v=tA-64QuWgLk)
+- **Manifold Garden**: Give each outdoor space a layout recognizable at a glance, so its repeated copies act as a map, shape architecture so it shows how it is used, and put windows where hallways turn. [Manifold Garden: Level Design in Impossible Geometry](https://www.youtube.com/watch?v=ed2zmmcEryw)

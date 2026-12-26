@@ -85,3 +85,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
   - Verified fact: Die() increments session deaths, calls Leader.LoseFollowers and exits with GoldenBerryRestart when a golden strawberry is carried.
 - [Fixing the "Impossible (Auto Save) Scenario"](https://gamedeveloper.com/design/fixing-the-quot-impossible-auto-save-scenario-quot-) (Game Developer community blog). How an autosave at a bad moment traps a player, and escapes games have used.
 - [Acid Nerve developers David Fenn and Mark Foster on making Death's Door](https://www.nme.com/features/gaming-features/acid-nerve-developers-david-fenn-and-mark-foster-on-making-deaths-door-3203321) (NME). Why its makers left out losing currency on death.
+
+Shipped games:
+
+- **Celeste**: Celeste gives each screen a small story and keeps it fixed through revisions. Whatever is not part of that story gets easier, and routes that cannot work are made to look impossible. [Level Design Workshop: Designing Celeste](https://www.youtube.com/watch?v=4RlpMhBKNr0)

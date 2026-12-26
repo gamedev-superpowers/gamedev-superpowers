@@ -54,3 +54,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **League of Legends**: Riot built Chronobreak so tournament officials could replay server inputs up to a chosen moment and reconnect players there. To test playback, engineers compared named game fields frame by frame against the live match. [Determinism in League of Legends: Fixing Divergences](https://www.riotgames.com/en/news/determinism-league-legends-fixing-divergences)
+- **Darkest Dungeon II**: Cut the world into small tiles that rotate and mirror, ban turns the camera cannot follow, and give artists a tool that shows how often each tile will appear. [Evolving Worlds from Chaos: The Art-Led Approach of 'Darkest Dungeon 2's' Procedural Generation](https://www.youtube.com/watch?v=9j3I3owY8a8)

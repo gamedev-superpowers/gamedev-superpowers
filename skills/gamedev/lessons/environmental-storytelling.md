@@ -79,3 +79,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Left 4 Dead's Graffiti Is So Memorable Because It Was Made By People—A Whole Lot Of People](https://aftermath.site/left-4-dead-graffiti-valve-interview/) (Nathan Grayson, 2026). Jay Pinkerton on how the wall writing was collected.
 - [How Gone Home's design constraints lead to a powerful story](https://www.gamedeveloper.com/design/how-i-gone-home-i-s-design-constraints-lead-to-a-powerful-story) (Leigh Alexander, 2013). A small team chose a single house and a family that had just moved in, and let the objects carry the story.
 - [Level Design in a Day: The Level Design of Gone Home](https://gdcvault.com/play/1022112/Level-Design-in-a-Day) (Steve Gaynor, Kate Craig, 2015). Two of its makers on the layout of that house.
+
+Shipped games:
+
+- **Outer Wilds**: Show the big hooks as physical events, let players fetch text when they want it, offer direction only to those who ask, and keep a log of what each clue proves for certain. [Sparking Curiosity-Driven Exploration Through Narrative in 'Outer Wilds'](https://www.youtube.com/watch?v=QaGu9tGCNbI)

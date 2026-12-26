@@ -48,3 +48,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Motivational Pull of Video Games: A Self-Determination Theory Approach](https://doi.org/10.1007/s11031-006-9051-8) (Richard M. Ryan, C. Scott Rigby, Andrew Przybylski, 2006). Four studies applying self-determination theory to games: autonomy, competence and relatedness predicted enjoyment and future play. Introduces the PENS measure.
 - [A Motivational Model of Video Game Engagement](https://doi.org/10.1037/a0019440) (Andrew K. Przybylski, C. Scott Rigby, Richard M. Ryan, 2010). A review by the same group: how games satisfy the three needs, and what that means for well-being, immersion and disordered play.
 - [Self-determination theory and the facilitation of intrinsic motivation, social development, and well-being](https://doi.org/10.1037/0003-066X.55.1.68) (Richard M. Ryan, Edward L. Deci, 2000). The core statement of self-determination theory and the evidence that external rewards can undermine intrinsic motivation.
+
+Shipped games:
+
+- **Outer Wilds**: Show the big hooks as physical events, let players fetch text when they want it, offer direction only to those who ask, and keep a log of what each clue proves for certain. [Sparking Curiosity-Driven Exploration Through Narrative in 'Outer Wilds'](https://www.youtube.com/watch?v=QaGu9tGCNbI)
