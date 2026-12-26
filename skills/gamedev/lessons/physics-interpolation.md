@@ -57,3 +57,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
   - Verified fact: Step simulation strictly by fixed dt while accumulator >= dt, then render interpolated state: prev * (1 - alpha) + curr * alpha where alpha = accumulator / dt.
 - [Apply interpolation to a Rigidbody](https://docs.unity3d.com/Manual/rigidbody-interpolation.html) (Unity). Compare the one-step visual delay with the overshoot of extrapolation.
 - [The Great Divide: Unique Visuals and Deterministic Gameplay in Deserts of Kharak](https://www.youtube.com/watch?v=wwLW6CjswxM) (Yossarian King (Blackbird Interactive), 2017, Around minute 30). A strategy game that keeps the simulation apart from what is drawn: the drawing side holds the state of one tick and the next, interpolates between them, and queues events by the tick they happen on.
+
+Shipped games:
+
+- **Halo Infinite**: Physics and networked simulation stay on a fixed 60 Hz step with interpolation between ticks, systems that can take the real frame time do, and a job graph with declared dependencies replaces the hand-made schedule. [One Frame in 'Halo Infinite'](https://www.youtube.com/watch?v=IUiNUky-ibM)

@@ -84,3 +84,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Returnal**: Let each GPU particle run its own code and read its parent, then build tubes, voxel fog and breakable pieces out of the same particles. [Can We Do It with Particles?: VFX Learnings from 'Returnal'](https://www.youtube.com/watch?v=qbkb8ap7vts)
+- **God of War (2018)**: A small 3D grid of wind vectors follows the camera, weapons and effects push into it, and each plant sways toward that wind on a damped spring. A plain ambient wind supplies the large, far-reaching flow. [Interactive Wind and Vegetation in 'God of War'](https://www.youtube.com/watch?v=MKX45_riWQA)

@@ -1,0 +1,170 @@
+{
+ "title": "How Titanfall's collision code got more than twice as fast",
+ "searchTitle": "Titanfall SIMD collision detection",
+ "steam": 1454890,
+ "tldr": {
+  "problem": "Artists kept adding geometry, and the collision code had ==no bits left== to count more than about a million triangles.",
+  "trick": "Respawn shaped the data to the processor: ==four boxes in one 64-byte node==, tested together and sorted without branches.",
+  "price": "The code is delicate: ==a faster-looking box test is broken==, and Hammon says to leave warnings in the comments.",
+  "steal": "Before adding a branch for an edge case, check whether ==the normal math already handles it==, as dividing by zero did here."
+ },
+ "facts": [
+  [
+   "Kind",
+   "continuous collision",
+   "It finds when a moving shape first hits, over a tree of boxes and a mesh of triangles.",
+   "vault"
+  ],
+  [
+   "Team",
+   "Respawn Entertainment",
+   "Earl Hammon, a lead programmer there, gave the talk and thanked Chris Butcher for help.",
+   "talk"
+  ],
+  [
+   "Machines",
+   "x64 consoles and PC",
+   "No SSE4 or AVX, because of low-end PCs, but SSSE3 is required.",
+   "talk"
+  ],
+  [
+   "Speed",
+   "more than 2×",
+   "Measured on console, against code that was already optimized. Hammon does not say which game the new version shipped in.",
+   "talk"
+  ],
+  [
+   "Memory",
+   "a few percent less",
+   "Hammon calls it nothing to write home about.",
+   "talk"
+  ],
+  [
+   "Old limit",
+   "about 1 million triangles",
+   "Triangles were numbered with 20 bits.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A sweep, not a snapshot",
+   "text": [
+    "A fast bullet can be on one side of a wall in one frame and past it in the next. So Titanfall and Titanfall 2 ==swept shapes through their movement== to find the first hit, for movement in a straight line. Rotation was done in fixed steps. [[talk]]",
+    "The collider was usually a cylinder with flat cuts, and some things fell back to a plain box. Leaning it over meant fitting it in a larger capsule and transforming the world. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "0:49"
+   ],
+   "lesson": "tunneling"
+  },
+  {
+   "title": "A node the size of a cache line",
+   "text": [
+    "The new world is a tree of boxes, ==four children to a node==, because the processor can test four numbers at once. [[talk]]",
+    "Four boxes would take 96 bytes. Stored as 16-bit integers, with 24-bit indices and type tags, a node fits in 64, one cache line. Unpacking the integers runs alongside the float math, so it costs nothing. [[talk]]"
+   ],
+   "number": [
+    "64 bytes",
+    "for a node with four child boxes"
+   ],
+   "watch": [
+    "talk",
+    "6:10"
+   ],
+   "read": "data-oriented-design"
+  },
+  {
+   "title": "Grow the tree for players, not rays",
+   "text": [
+    "The tree is split by the surface area heuristic: a box with more surface is assumed more likely to be hit. Players are wide, so ==every box is inflated by half the player's radius== before costing it, which gives a shallower tree. [[talk]]",
+    "One extra way to split helped a lot: the big boxes go on one side and the small ones on the other. It keeps a huge sky or background from tangling with the floor you walk on. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:00"
+   ],
+   "lesson": "bvh-construction"
+  },
+  {
+   "title": "Four tests, and dividing by zero",
+   "text": [
+    "One short routine tests a ray against all four boxes. A ray that runs parallel to a side divides by zero, and ==float infinities give the right answer on their own==. [[talk]]",
+    "One case is left: a ray straight along a box edge gives a result that is not a number. They treat edges as inside, so nothing slips between two walls that touch, and order the min and max instructions with care. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "25:13"
+   ]
+  },
+  {
+   "title": "Skip most of the triangle math",
+   "text": [
+    "A swept capsule against a triangle has 24 pairs of parts to check. Looking along the direction of travel turns it into a flat picture, and in Hammon's example ==20 of 22 tests are thrown out==. [[talk]]",
+    "The survivors wait in queues by type, so they can run four at a time. Edges shared by two triangles are tested once, and edges in a valley not at all, which culls 60% of edge tests. [[talk]]"
+   ],
+   "number": [
+    "60%",
+    "of edge tests culled by a stored mask"
+   ],
+   "watch": [
+    "talk",
+    "46:17"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Splitting on a regular grid, where a big piece may sit on both sides, did not really help. The builder pretty much never picks it, probably because the big and small split does better.",
+   "source": "talk"
+  },
+  {
+   "text": "Hammon tried asking the processor to fetch nodes early. On console it did not help wherever it was put.",
+   "source": "talk"
+  },
+  {
+   "text": "Queuing up triangle tests did not pay for thin rays. Testing those against each triangle right away was faster, so only the wider shapes wait in a queue.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Pick the tree's width and node size from what your processor does at once.",
+  "If players collide as wide shapes, inflate boxes when you cost the splits.",
+  "Join half-empty leaves in pairs to save memory, if nothing needs parent links.",
+  "Comment the fragile lines, and say which edge case breaks if they are reordered."
+ ],
+ "avoid": [
+  "Your engine's physics is fast enough. These bit tricks would buy nothing you can see.",
+  "You write in a language without access to SIMD registers, where these instructions cannot be placed.",
+  "Geometry changes shape all the time. This tree is built ahead of time."
+ ],
+ "quotes": [
+  {
+   "text": "made our collision code twice as fast even though it was doing more work",
+   "by": "Earl Hammon",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Extreme SIMD: Optimized Collision Detection in Titanfall",
+   "by": "Earl Hammon",
+   "year": 2018,
+   "url": "https://www.youtube.com/watch?v=6BIfqfC1i7U",
+   "why": "Tree building, the box test, sorting tricks and capsule math, with the code on screen.",
+   "first": true
+  },
+  {
+   "id": "vault",
+   "kind": "talk",
+   "title": "Extreme SIMD: Optimized Collision Detection in 'Titanfall' (session page)",
+   "by": "Earl Hammon, on GDC Vault",
+   "year": 2018,
+   "url": "https://www.gdcvault.com/play/1025126/Extreme-SIMD-Optimized-Collision-Detection",
+   "why": "The talk in one paragraph, with the list of what it covers."
+  }
+ ]
+}

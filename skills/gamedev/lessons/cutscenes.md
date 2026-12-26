@@ -72,3 +72,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [AsyncOperation.allowSceneActivation](https://docs.unity3d.com/6000.3/Documentation/ScriptReference/AsyncOperation-allowSceneActivation.html) (Unity Technologies). Holding a loaded scene until the cinematic is done, and the queue that stalls meanwhile.
 - [Playing videos](https://docs.godotengine.org/en/stable/tutorials/animation/playing_videos.html) (Godot Engine). The one built-in video format and what decoding it costs.
 - [Xbox Accessibility Guideline 109](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/109) (Microsoft). Letting players revisit the story by replaying cutscenes or reading a summary.
+
+Shipped games:
+
+- **Baldur's Gate 3**: Put a scene template with standard staging, cameras and later lights between the dialogue file and the timeline, so hand work goes only to the nodes that need something of their own. [Larian Cinematics: A Top-Down Look at Our Bottom-Up Approach in 'Baldur's Gate 3'](https://www.youtube.com/watch?v=MdmY9Mt-vz8)

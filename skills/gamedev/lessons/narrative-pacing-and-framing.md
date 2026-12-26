@@ -78,3 +78,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Valve's Design Process for Creating Half-Life 2](https://cdn.fastly.steamstatic.com/apps/valve/2006/GDC2006_HL2DesignProcess.pdf) (David Speyrer, Brian Jacobson, 2006). Pacing tuned by watching outside players in small steps without giving them hints.
 - [How Supergiant weaves narrative rewards into Hades' cycle of perpetual death](https://www.gamedeveloper.com/design/how-supergiant-weaves-narrative-rewards-into-i-hades-i-cycle-of-perpetual-death) (Alissa McAloon, 2020). Greg Kasavin on a story that treats dying as part of it.
 - [Independent Games Summit: Sparking Curiosity-Driven Exploration Through Narrative in 'Outer Wilds'](https://gdcvault.com/play/1027008/Independent-Games-Summit-Sparking-Curiosity) (Kelsey Beachum, 2021). Keeping players moving with questions instead of missions, at a pace they set.
+
+Shipped games:
+
+- **Firewatch**: Cut the story into days, treat whatever the player does as part of it, and have characters react to talk and to physical actions, so that paths the designers cannot block still make sense. [Interactive Story Without Challenge Mechanics: The Design of Firewatch](https://www.youtube.com/watch?v=RVFyRV43Ei8)

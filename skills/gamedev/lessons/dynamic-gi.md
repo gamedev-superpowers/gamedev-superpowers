@@ -67,3 +67,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Fortnite Battle Royale**: Lumen computes global illumination and reflections in real time, within an average budget of 4 ms at 60 fps on next-generation consoles, at an average internal resolution of 55 to 60% of 4K. [Lumen brings real-time global illumination to Fortnite Battle Royale Chapter 4](https://www.unrealengine.com/tech-blog/lumen-brings-real-time-global-illumination-to-fortnite-battle-royale-chapter-4)
+- **Assassin's Creed Shadows**: Shadows ships two systems: a sparse baked one with probes packed only where detail matters, and ray-traced GI for quality modes and the player's editable hideout. [Rendering 'Assassin's Creed Shadows'](https://www.youtube.com/watch?v=yj5pYktC3X8)

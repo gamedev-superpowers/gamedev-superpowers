@@ -51,3 +51,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Game Analytics: Maximizing the Value of Player Data](https://doi.org/10.1007/978-1-4471-4769-5) (Magy Seif El-Nasr, Anders Drachen, Alessandro Canossa (eds.), 2013). The reference book: telemetry pipelines, spatial analysis, visualization and the ethics of collecting player data.
 - [Hot Failure: Tuning Gameplay With Simple Player Metrics](https://www.gamedeveloper.com/design/hot-failure-tuning-gameplay-with-simple-player-metrics) (Chris Pruett, 2010). A practical example: logging failures with positions and turning them into maps that pointed at concrete level fixes.
 - [Bungie.net and Halo 3 stats get a hot upgrade](https://www.engadget.com/2007/11/09/bungie-net-and-halo-3-stats-get-a-hot-upgrade/) (Engadget, 2007). News from the day Halo 3's heatmaps went online: one map per level, showing where you kill and where you get killed.
+
+Shipped games:
+
+- **Divinity: Original Sin 2**: Give the core story to a very small group, count unfinished placeholder lines, and measure every part of the game before release, because early access data only covers what early access contains. [The Making of Divinity: Original Sin 2](https://www.youtube.com/watch?v=uKwi_5nePZg)

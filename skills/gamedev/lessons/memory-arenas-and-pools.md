@@ -51,3 +51,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Memory Allocation Strategies](https://www.gingerbill.org/series/memory-allocation-strategies/) (Ginger Bill, 2019). A series with complete code for linear, stack, pool and free-list allocators, including alignment.
 - [Parallelizing the Naughty Dog Engine Using Fibers](https://www.gdcvault.com/play/1022186/Parallelizing-the-Naughty-Dog-Engine) (Christian Gyrling, 2015). Shipped engine memory design: tagged per-frame heaps that are freed in bulk once the frames using them are done.
 - [Allocator overview](https://docs.unity3d.com/Packages/com.unity.collections@2.5/manual/allocator-overview.html) (Unity Technologies, 2024). Allocator.Temp, TempJob and Persistent in Unity's Collections package: lifetime-based allocators exposed to C#.
+
+Shipped games:
+
+- **Shadow of the Colossus (2018)**: Bluepoint kept the original gameplay code running and built its own engine under it for rendering, memory, files and audio, checking against the old game at every step. [Beyond the Remake of 'Shadow of the Colossus': A Technical Perspective](https://www.youtube.com/watch?v=fcBZEZWGYek)

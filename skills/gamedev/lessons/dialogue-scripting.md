@@ -66,3 +66,10 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Localisation and Assets](https://docs.yarnspinner.dev/yarn-spinner-for-unity/assets-and-localization) (Yarn Spinner). Line tags, string export and voice files per line.
 - [Writing Dialogue](https://github.com/nathanhoad/godot_dialogue_manager/blob/main/docs/writing-dialogue.md) (Nathan Hoad). The syntax of the common Godot addon.
 - [Do You Copy? Dialog System and Tools in 'Firewatch'](https://gdcvault.com/play/1024000/Do-You-Copy-Dialog-System) (William Armstrong, Patrick Ewing, 2017). A studio's own system for dialogue that can be interrupted, and the tools around it.
+
+Shipped games:
+
+- **80 Days**: Limit what the protagonist can do to other characters: give them their own goals, let them refuse help, and let the player still react, hold an opinion and care. [Forget Protagonists: Writing NPCs with Agency for 80 Days and Beyond](https://www.youtube.com/watch?v=FLtATD6CF0E)
+- **Firewatch**: Fire events from gameplay, keep what happened as facts on blackboards, give each response a list of required facts, and take the matching one with the most requirements, with a manual priority for the exceptions. [Do You Copy? Dialog System and Tools in Firewatch](https://www.youtube.com/watch?v=wj-2vbiyHnI)
+- **Heaven's Vault**: Cut actions and lines into small pieces that each state what they need and what makes them redundant, track everything the player knows, group the pieces by scope, and generate clues on demand to steer the next location. [Heaven's Vault: Creating a Dynamic Detective Story](https://www.youtube.com/watch?v=o02uJ-ktCuk)
+- **Night in the Woods**: Give minor characters running stories that move on whether the player listens, let players miss them, and give the writer a plain text script that needs little programming. [Nuke Possum Springs: A Night in the Woods Design Postmortem](https://www.youtube.com/watch?v=Xzhe45Q8780)

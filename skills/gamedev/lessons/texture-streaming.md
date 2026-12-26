@@ -72,3 +72,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Streaming Virtual Texturing](https://dev.epicgames.com/documentation/en-us/unreal-engine/streaming-virtual-texturing-in-unreal-engine) (Epic Games). Inspect feedback latency, tile borders and the page table.
 - [Texture streaming](https://docs.godotengine.org/en/stable/tutorials/rendering/texture_streaming.html) (Godot contributors). The settings, the memory budget and the limits of the engine's own streamer.
 - [Efficient Texture Streaming in Titanfall 2](https://www.youtube.com/watch?v=4BuvKotqpWo) (Chad Barb (Respawn Entertainment), 2017, From 6:00 for the priority metric). Respawn precomputes how many screen pixels each material covers, then loads and drops mips by coverage per texel instead of by distance or visibility alone.
+
+Shipped games:
+
+- **Shadow of the Colossus (2018)**: Bluepoint kept the original gameplay code running and built its own engine under it for rendering, memory, files and audio, checking against the old game at every step. [Beyond the Remake of 'Shadow of the Colossus': A Technical Perspective](https://www.youtube.com/watch?v=fcBZEZWGYek)
+- **Titanfall 2**: An offline tool renders what can be seen from each column of the map and counts screen pixels per texture level. At run time the game looks up the player's column and ranks what to load or drop. [Efficient Texture Streaming in Titanfall 2](https://www.youtube.com/watch?v=4BuvKotqpWo)

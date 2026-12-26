@@ -78,3 +78,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Game Engine Architecture, 3rd ed.](https://www.gameenginebook.com/) (Jason Gregory (Naughty Dog), 2018, Ch. 8 The Game Loop and Real-Time Simulation (measuring and clamping time)). How engines measure frame time, why dt is clamped after breakpoints and hitches, and time scaling.
 - [Idle and Physics Processing](https://docs.godotengine.org/en/stable/tutorials/scripting/idle_and_physics_processing.html) (Godot Engine). Compare per-frame callbacks with the separate physics clock.
 - [It IS Rocket Science! The Physics of Rocket League Detailed](https://www.youtube.com/watch?v=ueEmiDM94IE) (Jared Cone (Psyonix), 2018, Minutes 5 to 8). Why a shipped physics game chose a fixed step and doubled its rate, with the same shot at both rates.
+
+Shipped games:
+
+- **Shadow of the Colossus (2018)**: Bluepoint kept the original gameplay code running and built its own engine under it for rendering, memory, files and audio, checking against the old game at every step. [Beyond the Remake of 'Shadow of the Colossus': A Technical Perspective](https://www.youtube.com/watch?v=fcBZEZWGYek)

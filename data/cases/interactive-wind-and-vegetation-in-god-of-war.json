@@ -1,0 +1,173 @@
+{
+ "title": "How God of War lets the axe stir the wind",
+ "steam": 1593500,
+ "tldr": {
+  "problem": "The player is a god, but ordinary game wind is noise scrolling over plants, which ==cannot answer anything Kratos does==.",
+  "trick": "A ==3D grid of wind around the camera== takes pushes from weapons and effects, and plants sway toward it on springs.",
+  "price": "The box is small and coarse, ==tiny wind sources alias== in it, and wind on the cloth system never shipped.",
+  "steal": "==Let a simple global wind carry the far field==, and spend the simulation only on what happens near the player."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Santa Monica Studio",
+   "Sean Feeley gave the tech art side, and graphics programmer Rupert Renard gave the simulation in a second talk.",
+   "sim"
+  ],
+  [
+   "Wind box",
+   "32 × 16 × 32 m",
+   "A 3D texture with one value per meter, centered on a point in front of the camera.",
+   "talk"
+  ],
+  [
+   "Cost",
+   "about 0.1 ms",
+   "Renard's timing with the simulation on the main graphics pipe. The game runs it as async compute, beside other GPU work.",
+   "sim"
+  ],
+  [
+   "Released",
+   "2018",
+   "Both talks describe the shipped game, a year later.",
+   "sim"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A box of wind that follows you",
+   "text": [
+    "Throw the axe past a bush and the bush should notice. One wind direction for the whole level cannot do that, so the studio stores many wind values in a box around the player. [[talk]]",
+    "Each frame the simulation adds the new pushes, blurs the values and carries them forward. The box is 32 meters on each side and 16 tall, at ==one value per meter==. It is pushed about 25% ahead of the camera, so most of it is on screen and some still covers your back. [[talk]]"
+   ],
+   "number": [
+    "1 m",
+    "between wind values"
+   ],
+   "watch": [
+    "talk",
+    "4:37"
+   ],
+   "read": "real-time-fluids"
+  },
+  {
+   "title": "The weapon brings its own wind",
+   "text": [
+    "Designers and effects artists inject wind with shapes called motors: spheres, cylinders and cones that blow one way, outward or in a swirl. [[talk]]",
+    "The one used most is the ==wake motor==, which blows the way it is traveling, harder the faster it goes. It rides along in effects spawned on weapons, so animation drives it for free. A bug made it fan out more on tight swings. Feeley fixed it, saw that the old version looked better, and ended the fix. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "6:54"
+   ]
+  },
+  {
+   "title": "A plain wind underneath",
+   "text": [
+    "The first plan was to get level-wide weather from a huge motor, bigger than the box. It came out strong looking one way and weak looking back, because nothing outside the box pushed fluid in from the edges. [[talk]]",
+    "The fix was to keep ==the old, simple wind as a baseline== under the simulation. It reaches past the box, carries the large features and adds patches of gust and calm. The grid only has to handle what happens nearby. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:43"
+   ]
+  },
+  {
+   "title": "Lean on a spring, keep your length",
+   "text": [
+    "The vertex shader does the bending. It slides each vertex sideways, further the more it is free to move. Sliding instead of rotating skips slow trigonometry, but it stretches the leaf. So the shader then ==pulls the vertex back toward its root== to restore the length, with 20% stretch left in by default. [[talk]]",
+    "The lean does not follow the wind directly. A compute shader keeps a sway value per object that the wind pushes and a damped spring pulls back, which smooths a jumpy signal. [[talk]]"
+   ],
+   "number": [
+    "20%",
+    "default stretch left in"
+   ],
+   "lesson": "foliage-wind",
+   "watch": [
+    "talk",
+    "19:53"
+   ]
+  },
+  {
+   "title": "Neighbors that stay neighbors",
+   "text": [
+    "Each plant scrolls its own position through a noise texture, against the wind. After a while of mixed wind, plants side by side had drifted far apart in that texture, and the sense of one gust crossing them was gone. [[talk]]",
+    "Feeley borrowed from ==flow maps==: keep two positions, fade between them and reset the hidden one. Objects with similar wind speeds are grouped by powers of two, so each group resets together and the next group resets exactly twice or half as often. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "28:14"
+   ],
+   "read": "flow-maps"
+  },
+  {
+   "title": "Grass that remembers a footstep",
+   "text": [
+    "The camera rarely shows Kratos's feet, so grass parting around them went unseen. Feeley wanted the player to see a trail. [[talk]]",
+    "Simple collision shapes draw the height of their underside into a texture with two channels. One holds that height and the other ==fades upward at a steady rate==. The gap between them says how long ago something passed, and the shader uses that time to play the grass springing back, with a little overshoot. [[talk]]"
+   ],
+   "lesson": "grass-rendering",
+   "watch": [
+    "talk",
+    "54:07"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Level wind made with a motor larger than the box, used for the E3 2016 build. It was uneven depending on which way you looked, and was replaced by the ambient baseline.",
+   "source": "talk"
+  },
+  {
+   "text": "Wind on the cloth system. Each cloth sampled it once at its center, and it did not ship: wind exposed many problems in a cloth system that had not been upgraded. Cloth that answers the axe uses the plant shader instead.",
+   "source": "talk"
+  },
+  {
+   "text": "A grass trail built from ribbon particles, used for E3 2017. It only took spheres, two colliders could fight and make grass between a troll's feet vibrate, and leaping wolves moved plants from the air.",
+   "source": "talk"
+  },
+  {
+   "text": "Pressure in the fluid simulation. Renard says some effects artists disliked how particles moved, so it was turned off for the whole studio and nobody complained.",
+   "source": "sim"
+  }
+ ],
+ "copy": [
+  "Split wind in two: a cheap global value for the weather and a small simulated box for what the player does.",
+  "Attach wind sources to weapon effects, so existing animation drives them.",
+  "After moving a vertex sideways, scale it back toward its root to fake a rotation.",
+  "Give ambient and dynamic wind separate strengths in particles. Feeley wishes they had."
+ ],
+ "avoid": [
+  "The camera is far away or nothing the player does should move the air. Scrolling noise is enough, and Feeley says so.",
+  "Wind sources are much smaller than a grid cell. They alias, and a finer grid costs more memory and time.",
+  "You need wind as physics, for flight or sailing. Feeley calls this one believable rather than realistic."
+ ],
+ "quotes": [
+  {
+   "text": "this was never pbr for wind",
+   "by": "Sean Feeley",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Interactive Wind and Vegetation in 'God of War'",
+   "by": "Sean Feeley",
+   "year": 2019,
+   "url": "https://www.youtube.com/watch?v=MKX45_riWQA",
+   "why": "The whole system from the tech art side, with the things that failed.",
+   "first": true
+  },
+  {
+   "id": "sim",
+   "kind": "talk",
+   "title": "Wind Simulation in God of War",
+   "by": "Rupert Renard",
+   "year": 2019,
+   "url": "https://www.youtube.com/watch?v=dDgyBKkSf7A",
+   "why": "The graphics programmer on the simulation itself: motors, GPU passes and their timings."
+  }
+ ]
+}

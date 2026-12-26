@@ -71,3 +71,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [How to Commission Music for Your Game](https://www.gamedeveloper.com/game-platforms/how-to-commission-music-for-your-game) (Winston Nguyen). What a developer with no music training can put in a brief.
 - [Video game music licensing, copyright, and rights explained](https://legalmoveslawfirm.com/video-game-music-licensing/) (Zachary Strebeck, 2026). A US lawyer on who owns commissioned music, stems, trailers, streams and soundtracks.
 - [Importing audio samples](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_audio_samples.html) (Godot Engine contributors). Loop points, loop offset and tempo settings for imported music.
+
+Shipped games:
+
+- **Bloodborne**: The producers studied reference scores in a style guide, then asked every composer to write for one defined orchestra lineup; orchestrators turned their MIDI mockups into parts for live players. [The Gothic Horror Music of 'Bloodborne'](https://www.youtube.com/watch?v=5yncMReF8QA)
+- **TUNIC**: Regamey designed a musical cipher, where each arpeggio usually stands for a syllable, wrote hidden words into the soundtrack and sound effects, and never has the game acknowledge it. [The 'TUNIC' Audio Talk](https://www.youtube.com/watch?v=sCIK78OHrIY)

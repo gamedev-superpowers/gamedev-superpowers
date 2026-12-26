@@ -1,0 +1,179 @@
+{
+ "title": "How Halo Infinite fits one frame to many machines",
+ "steam": 1240440,
+ "tldr": {
+  "problem": "The old engine ==assumed one console at 60 fps==, down to which core did which piece of work.",
+  "trick": "==Physics keeps a fixed 60 Hz step==, the rest follows the screen, and jobs spread themselves over whatever cores exist.",
+  "price": "Drawing between two physics ticks ==adds at least 16.67 ms== of input latency for what those ticks move.",
+  "steal": "Sort your systems into ==must tick at a fixed rate== and may take any frame time, and move all you can into the second."
+ },
+ "facts": [
+  [
+   "Studio",
+   "343 Industries",
+   "The team that made Halo 4 and Halo 5, reworking the Halo 5 engine.",
+   "talk"
+  ],
+  [
+   "Targets",
+   "Xbox One to PC",
+   "Xbox One at 30 fps, Series X at 60 with a 120 mode, and PC at any rate.",
+   "talk"
+  ],
+  [
+   "Physics step",
+   "16.66 ms",
+   "Sixty ticks a second on every client, whatever the frame rate.",
+   "talk"
+  ],
+  [
+   "Cores",
+   "4 to 20 logical",
+   "Giannetti's examples of PC processors the old hand-made schedule could not fit.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Two kinds of time",
+   "text": [
+    "In Halo 5 one game tick was always 16.66 ms, and a late frame ran two to catch up. That could not give smooth motion at 120 or 144 fps. [[talk]]",
+    "Infinite keeps that ==fixed step for physics== and the networked sandbox, which must behave the same everywhere for the netcode. Things that do not steer the simulation, the eye candy among them, now take the real time since the last frame. At 40 fps, say, a frame runs one tick or two by turns. [[talk]]"
+   ],
+   "number": [
+    "16.66 ms",
+    "the fixed step"
+   ],
+   "lesson": "fixed-timestep",
+   "watch": [
+    "talk",
+    "16:15"
+   ]
+  },
+  {
+   "title": "Draw between the ticks",
+   "text": [
+    "At 120 fps only every other frame has a new physics tick. So every frame blends ==the two newest finished ticks==, for object positions and poses, and sleeping objects are skipped. [[talk]]",
+    "Rotations are blended linearly, because neighboring samples are so close that the team did not need the accuracy of the costlier spherical blend. The team chose not to guess ahead instead, which would cut latency but can guess wrong and then has to recover. [[talk]]"
+   ],
+   "number": [
+    "16.67 ms",
+    "least latency added"
+   ],
+   "lesson": "physics-interpolation",
+   "watch": [
+    "talk",
+    "19:21"
+   ]
+  },
+  {
+   "title": "Fit two ticks into an Xbox One",
+   "text": [
+    "A 30 fps frame needs two physics ticks, and the Xbox One processor is slow by today's measure. [[talk]]",
+    "So the team ==moved heavy systems out of the tick==: design scripts, much of the AI logic, several player updates, audio, lights and effects. Those then run once per frame instead of twice. What had to stay, because the network simulation depends on it, was trimmed until two ticks fit even in the worst scenes. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "23:08"
+   ],
+   "read": "frame-budget"
+  },
+  {
+   "title": "Declare the work, let it place itself",
+   "text": [
+    "The old schedule put each system on a chosen thread at a chosen moment, to fill the Xbox One's idle gaps. Nobody could tell from the code what had to finish before what, and new engineers just added to the main thread. [[talk]]",
+    "Now engineers ==list jobs and what each waits for==, and the system runs them on any free worker. Old threaded code meets the jobs at sync points. The renderer lost its own thread entirely. [[talk]]",
+    "Before release, Giannetti wrote that the threading was rebuilt to be efficient on every platform, where the old one had been at its best only on Xbox One. [[update]]"
+   ],
+   "watch": [
+    "talk",
+    "24:39"
+   ],
+   "read": "multithreading"
+  },
+  {
+   "title": "Different manners for console and PC",
+   "text": [
+    "On a console the hardware belongs to the game, so an idle worker ==spins for about 200 microseconds== in case another job appears. That is cheaper than sleeping and waking. [[talk]]",
+    "A PC is shared. There the game pins no thread to a core, gives the core back quickly, and starts one worker per logical core minus one, up to nine. Past nine, overhead in their scheduler made performance worse. [[talk]]"
+   ],
+   "number": [
+    "200 µs",
+    "of spinning on console"
+   ],
+   "watch": [
+    "talk",
+    "34:36"
+   ]
+  },
+  {
+   "title": "What one Xbox One frame looks like",
+   "text": [
+    "The frame reads the controller, builds its job graph and starts on once-per-frame work such as AI and menus. Then come the two ticks, more once-per-frame work, and a copy of the game state for the renderer. Meanwhile ==the last frame's drawing jobs== and the audio share the same workers. [[talk]]",
+    "When the simulation finishes early, a precise software timer called the metronome holds the next frame back, so input is read at even intervals. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "39:11"
+   ],
+   "read": "anatomy-of-a-frame"
+  }
+ ],
+ "tried": [
+  {
+   "text": "The Halo 5 schedule, hand-fitted to the Xbox One. It shipped, but did not fit other processors and became a maintenance nightmare as systems were added.",
+   "source": "talk"
+  },
+  {
+   "text": "Simultaneous multithreading on Series X, two threads per core at a slightly lower clock. They tested it and shipped without it, at least for the time of the talk.",
+   "source": "talk"
+  },
+  {
+   "text": "Jobs could declare what runs before what, but not what data they share. Race conditions turned up in development and were fixed with more ordering rules.",
+   "source": "talk"
+  },
+  {
+   "text": "Moving systems to real frame time confused engineers early on. Giannetti says they should have taught the studio better.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Keep a fixed step for what must be repeatable, and move cosmetic systems out of it.",
+  "Blend the last two ticks when drawing, and process only objects that move.",
+  "Write job dependencies down in one place per system, so a newcomer can read them.",
+  "Spin briefly on dedicated hardware, and yield quickly on a shared computer."
+ ],
+ "avoid": [
+  "The game ships on one fixed machine at one frame rate. Halo 5's simpler model held up there.",
+  "Every last millisecond of input delay counts. Interpolation trades latency for smooth motion.",
+  "The simulation fills the CPU above 60 fps. Frames with and without a tick then differ a lot in cost."
+ ],
+ "quotes": [
+  {
+   "text": "Halo Infinite now has no render thread at all. It's just jobs.",
+   "by": "Daniele Giannetti",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "One Frame in 'Halo Infinite'",
+   "by": "Daniele Giannetti",
+   "year": 2022,
+   "url": "https://www.youtube.com/watch?v=IUiNUky-ibM",
+   "why": "The engine's frame on each platform, walked through in a profiler, with honest regrets.",
+   "first": true
+  },
+  {
+   "id": "update",
+   "kind": "article",
+   "title": "Inside Infinite, January 2021",
+   "by": "343 Industries",
+   "year": 2021,
+   "url": "https://www.halowaypoint.com/news/inside-infinite-january-2021",
+   "why": "Before release, Giannetti says in a paragraph why the threading was rebuilt."
+  }
+ ]
+}
