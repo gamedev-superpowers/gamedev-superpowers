@@ -73,3 +73,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Clean UI](https://developer.tobii.com/?p=10429) (Tobii). Rules for dimming a HUD and bringing it back, written for eye tracking and useful without it.
 - [Horizon Forbidden West Update Brings Good News for Ultrawide Gamers](https://www.eteknix.com/horizon-forbidden-west-update-brings-good-news-for-ultrawide-gamers/) (eTeknix, 2024). A shipped game that added a HUD position setting for wide monitors after release.
 - [An empirical comparison of first-person shooter information displays: HUDs, diegetic displays, and spatial representations](https://www.yorku.ca/mack/ec2018.html) (Margaree Peacocke, Robert Teather, Jacques Carette, Scott MacKenzie, Victoria McArthur, 2018). Measured results: a plain HUD won for health, a display on or near the weapon for ammo.
+
+Shipped games:
+
+- **FTL: Faster Than Light**: Hold one target feeling, build the simplest version of each idea and cut whatever does not serve it, even space combat's ship movement. ['FTL: Faster Than Light' Postmortem: Designing Without a Pitch](https://www.youtube.com/watch?v=P4Um97AUqp4)

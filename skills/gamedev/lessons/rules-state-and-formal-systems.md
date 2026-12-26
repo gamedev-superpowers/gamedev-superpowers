@@ -66,3 +66,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Designing Baba is You's delightfully innovative rule-writing system](https://www.gamedeveloper.com/design/designing-i-baba-is-you-i-s-delightfully-innovative-rule-writing-system) (John Harris, with Arvi Teikari, 2019). How a shipped game rebuilds its rule table when the words move, resolves contradicting rules, and was caught out by stacked words.
 - [State](https://gameprogrammingpatterns.com/state.html) (Robert Nystrom, 2014). Turns states, inputs and transitions into code, starting from the bugs that loose flags cause.
 - [Rules of Play: Game Design Fundamentals](https://mitpress.mit.edu/9780262240451/rules-of-play/) (Katie Salen, Eric Zimmerman, 2003, The definition of a game (p. 96, as quoted by Juul)). A system of artificial conflict, defined by rules, with a quantifiable outcome.
+
+Shipped games:
+
+- **Baba Is You**: Re-read the whole level in passes whenever words change, give overriding rules a fixed priority, and design levels so players do not need to know the deep ordering. [Reading the Rules of Baba Is You](https://www.youtube.com/watch?v=Jf5O8S5GiOo)

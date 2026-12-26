@@ -48,7 +48,3 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Perception of Egocentric Distances in Virtual Environments: A Review](https://doi.org/10.1145/2543581.2543590) (Rebekka S. Renner, Boris M. Velichkovsky, Jens R. Helmert, 2013). What makes distances look wrong in VR (camera separation, FOV, rendering quality) and how much each matters.
 - [Variation and Extrema of Human Interpupillary Distance](https://doi.org/10.1117/12.529999) (Neil A. Dodgson, 2004). The measured range of adult IPD (roughly 50–75 mm, mean ~63 mm), and why one fixed value fits nobody.
 - [XR Origin and tracking origin mode](https://docs.unity3d.com/Packages/com.unity.xr.core-utils@2.3/manual/xr-origin.html) (Unity, 2024). Floor vs device origin, camera offset, and why the rig should not be scaled.
-
-Shipped games:
-
-- **Half-Life: Alyx**: Valve iterated on teleport and continuous movement, using height changes and audio cues to make comfortable locomotion still feel like Half-Life. [How height, audio cues, and trust sculpted VR locomotion in Half-Life: Alyx](https://www.gamedeveloper.com/design/how-height-audio-cues-and-trust-sculpted-vr-locomotion-in-i-half-life-alyx-i-)

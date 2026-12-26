@@ -49,3 +49,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Chemistry Of Game Design](https://www.gamedeveloper.com/design/the-chemistry-of-game-design) (Daniel Cook, 2007). Skill atoms: an action, a rule, its feedback and what the player learns from it. It explains why an action stops being fun once there is nothing left to learn.
 - [MDA: A Formal Approach to Game Design and Game Research](https://users.cs.northwestern.edu/~hunicke/MDA.pdf) (Robin Hunicke, Marc LeBlanc, Robert Zubek, 2004). Shows how the same mechanics produce different dynamics and feelings once goals and limits are added.
 - [The Art of Game Design: A Book of Lenses, 3rd ed.](https://www.routledge.com/The-Art-of-Game-Design-A-Book-of-Lenses-Third-Edition/Schell/p/book/9781138632059) (Jesse Schell, 2019, The Lens of the Toy). Schell's advice to make the core of a game fun to play with before adding goals.
+
+Shipped games:
+
+- **Townscaper**: Let the player build on an irregular grid whose dual is made only of four-sided cells, fill those with skewed corner pieces, and let a constraint solver pick pieces that fit together. Give rare pieces a high priority and strict edges. [How Townscaper Works: A Story Four Games in the Making](https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making)

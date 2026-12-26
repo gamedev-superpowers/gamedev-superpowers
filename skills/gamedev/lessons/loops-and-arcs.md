@@ -75,3 +75,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [How Supergiant weaves narrative rewards into Hades' cycle of perpetual death](https://www.gamedeveloper.com/design/how-supergiant-weaves-narrative-rewards-into-i-hades-i-cycle-of-perpetual-death) (Alissa McAloon, 2020). Authored scenes placed inside a repeating loop and chosen from what happened in the run.
 - [How Spelunky's designer set out to create complexity with simplicity](https://www.gamedeveloper.com/design/how-i-spelunky-i-s-designer-set-out-to-create-complexity-with-simplicity) (Game Developer). A loop kept alive by simple behaviors that overlap differently in each floorplan.
 - [The making of Outer Wilds: The many reincarnations of Mobius Digital's transcendent space adventure](https://www.gamesradar.com/the-making-of-outer-wilds) (GamesRadar+). How the team organised one-time discoveries so that each clue points at another.
+
+Shipped games:
+
+- **Path of Exile**: Start the economy over on a fixed 13-week calendar, ship content large enough to market, and get variety by stacking random axes and reusing what exists. [Designing Path of Exile to Be Played Forever](https://www.youtube.com/watch?v=tmuy9fyNUjY)

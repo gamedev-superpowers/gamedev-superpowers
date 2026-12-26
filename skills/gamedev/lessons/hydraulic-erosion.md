@@ -54,3 +54,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Halo Wars**: McAnlis put hydraulic erosion in the terrain editor: millions of simulated raindrops move downhill, picking up and dropping dirt. Artists can erode a selected area and get masks back to texture it with. [The Terrain of Halo Wars](https://www.youtube.com/watch?v=In1wzUDopLM)
+- **Dwarf Fortress**: Model the basic causes, such as rainfall, drainage and liquid on feet, and let the things players name arise from them. [Simulation Principles from Dwarf Fortress](http://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter41_Simulation_Principles_from_Dwarf_Fortress.pdf)

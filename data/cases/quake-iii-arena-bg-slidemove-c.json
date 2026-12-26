@@ -1,0 +1,150 @@
+{
+ "title": "How Quake III slides you along walls and up steps",
+ "steam": 2200,
+ "tldr": {
+  "problem": "A player running at an angle into a wall, a corner or a stair should ==keep moving, not stick== to it.",
+  "trick": "Sweep the body, strip out the speed ==that points into whatever it hit==, and try again with the time left.",
+  "price": "Corners, slanted surfaces and stairs each need ==their own special case== in the loop.",
+  "steal": "In a crease between two walls, ==keep only the speed along the crease==, and stop when a third surface blocks it."
+ },
+ "facts": [
+  [
+   "Studio",
+   "id Software",
+   "The source carries the company's copyright for 1999 to 2005 and was released under the GPL.",
+   "slide"
+  ],
+  [
+   "Retries",
+   "up to 4 per move",
+   "Each move sweeps, clips and sweeps again at most that many times.",
+   "slide"
+  ],
+  [
+   "Step height",
+   "18 units",
+   "The player climbs a ledge up to this high without jumping.",
+   "local"
+  ],
+  [
+   "Walkable slope",
+   "normal of 0.7 upward",
+   "Anything steeper, past about 46 degrees, is too steep to walk on.",
+   "local"
+  ],
+  [
+   "Shared",
+   "client and server",
+   "The movement files serve both sides of the game.",
+   "local"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Sweep, do not teleport",
+   "text": [
+    "Each move asks how far the player's box can travel toward the target before ==touching something==. If the answer is all of it, the code is done. If not, it moves to the contact point, works out the time left and goes again. [[slide]]",
+    "Gravity is split in half around the move: the step uses the average of the old and new fall speed. [[slide]]"
+   ],
+   "number": [
+    "4",
+    "tries at most for one move"
+   ],
+   "lesson": "tunneling"
+  },
+  {
+   "title": "Take away only what points into the wall",
+   "text": [
+    "On contact, the part of the speed that ==heads into the surface== is subtracted and the rest survives. That is why running into a wall at an angle carries you along it. [[pmove]]",
+    "The subtraction is overdone by a factor of ==1.001==, so the result leans very slightly away from the surface. A second hit on an almost identical surface adds its direction to the speed, to get past rounding trouble on slanted walls. [[pmove]] [[slide]]"
+   ],
+   "number": [
+    "1.001",
+    "how much the clip overshoots"
+   ],
+   "lesson": "kinematic-controller"
+  },
+  {
+   "title": "Two walls make a crease",
+   "text": [
+    "The code keeps a list of every surface touched in this move. The floor you stand on goes in first, and so does your own starting direction, so sliding ==never turns you backward==. [[slide]]",
+    "If clipping against one wall sends you into another, and clipping against that one sends you back, the speed is projected onto the ==line where the two meet==. If a third surface blocks that line too, the player stops dead. [[slide]]"
+   ],
+   "number": [
+    "3",
+    "surfaces in the way and you stop"
+   ]
+  },
+  {
+   "title": "Stairs are a second try",
+   "text": [
+    "When the plain slide hit something, the code goes back to the start, ==lifts the player by up to 18 units==, runs the same slide from up there and then pushes back down by the height it was lifted. [[slide]] [[local]]",
+    "While you are still moving up, it does this only if there is walkable ground within a step below. The height gained picks one of four events, in sizes of 4 to 16 units. [[slide]]"
+   ],
+   "number": [
+    "18",
+    "units of free step height"
+   ],
+   "read": "slopes-and-stairs"
+  },
+  {
+   "title": "One copy of the rules",
+   "text": [
+    "These files are compiled for both the server and the player's machine. A comment in the header says the temporary values are ==zeroed before every move==, to rule out differences between the two sides. [[local]]",
+    "A client that runs the same function can guess where it is going before the server answers. [[local]]"
+   ],
+   "lesson": "client-prediction"
+  }
+ ],
+ "tried": [
+  {
+   "text": "A check that would throw away the step and keep the plain slide, when the new spot could be traced straight back to the start, is still in the file and switched off.",
+   "source": "slide"
+  },
+  {
+   "text": "A comment asks whether restoring the old speed during a timed state is correct. The published code still holds the question.",
+   "source": "slide"
+  }
+ ],
+ "copy": [
+  "Loop: sweep, clip the velocity, spend only the time that is left.",
+  "Put the floor in the plane list before the first sweep.",
+  "Handle two surfaces by projecting onto their crease, and give up on three.",
+  "Run the identical movement function on the client and the server."
+ ],
+ "avoid": [
+  "Your engine's character controller already slides and steps. A second solver on top fights it.",
+  "The character should be pushed and tumble like any other object. A dynamic rigid body gives that for free.",
+  "Movement is on tiles or a grid, where checking the next cell is all you need."
+ ],
+ "sources": [
+  {
+   "id": "slide",
+   "kind": "code",
+   "title": "Quake III Arena bg_slidemove.c",
+   "by": "id Software",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_slidemove.c",
+   "why": "The whole slide and step solver in two functions.",
+   "first": true
+  },
+  {
+   "id": "pmove",
+   "kind": "code",
+   "title": "Quake III Arena bg_pmove.c",
+   "by": "id Software",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_pmove.c",
+   "why": "The clipping function, and everything that calls the solver."
+  },
+  {
+   "id": "local",
+   "kind": "code",
+   "title": "Quake III Arena bg_local.h",
+   "by": "id Software",
+   "year": 1999,
+   "url": "https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_local.h",
+   "why": "The constants for step height, walkable slope and overclip."
+  }
+ ]
+}

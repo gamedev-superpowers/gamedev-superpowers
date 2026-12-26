@@ -1,0 +1,163 @@
+{
+ "title": "How INSIDE stopped its image from crawling",
+ "steam": 304430,
+ "tldr": {
+  "problem": "Thin geometry, many see-through layers and a camera that never holds still made ==edges crawl==.",
+  "trick": "Playdead shifted each frame by a fraction of a pixel and ==blended it with the past==, throwing out history that no longer fits.",
+  "price": "Fast motion could ==lose the history for a frame==, which they covered with a touch of motion blur.",
+  "steal": "Squeeze old colors into ==the range of the pixel's neighbors==, so wrong history leaves far less of a ghost."
+ },
+ "facts": [
+  [
+   "Game",
+   "A 2D side-scroller",
+   "The camera moves mostly sideways and is always moving a little.",
+   "talk"
+  ],
+  [
+   "Engine",
+   "Unity",
+   "It did not provide a velocity buffer of its own, so the team built one.",
+   "talk"
+  ],
+  [
+   "Cost",
+   "About 1.7 ms",
+   "Measured on Xbox One, and Pedersen had not yet tried to optimize it.",
+   "talk"
+  ],
+  [
+   "Time",
+   "2.5 to 3 months",
+   "Pedersen's estimate of the total, spread over a couple of years between other work.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A picture that never sits still",
+   "text": [
+    "The boy walks past a fence, and its edges should not jump from pixel to pixel. INSIDE is full of fine detail and layered transparency, and ==the camera always drifts==. [[talk]]",
+    "Each frame samples edges slightly differently. Blend the current frame with a history of earlier ones and that detail builds up over time. Pedersen wrote a first version early in 2014, and it quickly became the main anti-aliasing. [[talk]]"
+   ],
+   "read": "anti-aliasing",
+   "watch": [
+    "talk",
+    "0:48"
+   ]
+  },
+  {
+   "title": "Find where the pixel was",
+   "text": [
+    "A velocity buffer says how far each pixel moved since the last frame, so the pass can step back and read the history there. [[talk]]",
+    "It does not read its own velocity. It takes that of ==the closest point in a 3×3 block==, so the edge of a moving thing travels with the thing and not with the wall behind it. [[talk]]"
+   ],
+   "number": [
+    "3 × 3",
+    "pixels searched for the nearest depth"
+   ],
+   "lesson": "temporal-reprojection",
+   "watch": [
+    "talk",
+    "6:12"
+   ]
+  },
+  {
+   "title": "Do not trust the past",
+   "text": [
+    "Something steps in front, or a sun ray drifts across. The history now shows the wrong thing, and blending it in smears a ghost. [[talk]]",
+    "Transparent layers have no velocity, so the fix looks only at color. The history color is pulled toward the center of a box holding ==the colors around the current pixel== until it lands inside. The idea came from slides by Tiago Sousa of Crytek, and the larger block and the clipping from Brian Karis of Epic. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "9:55"
+   ]
+  },
+  {
+   "title": "Blur what cannot be saved",
+   "text": [
+    "On a slow workstation, at low frame rate and resolution, Pedersen saw the boy's outline break up for a frame on turns and landings. Clipping had ==thrown the history away==. [[talk]]",
+    "So fast pixels fade into motion blur, starting at a velocity of 2 and fully at 15. The blur goes into the output only, never back into the history. [[talk]]"
+   ],
+   "number": [
+    "2 to 15",
+    "velocity range over which blur fades in"
+   ],
+   "lesson": "motion-blur",
+   "watch": [
+    "talk",
+    "17:37"
+   ]
+  },
+  {
+   "title": "Weeks with a magnifying glass",
+   "text": [
+    "Where to nudge each frame took trial and error. Pedersen sat with a ==screen magnifier==, running the boy up and down one slope to see a half-pixel line under a lamp shade fade in. [[talk]]",
+    "A four-sample pattern served for a year. With the larger clipping block they settled on the first 16 points of a Halton sequence, an even but irregular spread. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "20:56"
+   ]
+  },
+  {
+   "title": "A side effect worth having",
+   "text": [
+    "The same averaging ==soaks up noise== from effects that take few random samples. The talk names reflections and volumetric light, and INSIDE builds many effects on that. [[talk]]",
+    "Playdead released the source under the MIT license, as a Unity component. [[code]]"
+   ],
+   "read": "denoising",
+   "watch": [
+    "talk",
+    "28:36"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Weighing history by how velocity changed was fragile: the right threshold kept sliding, and it did nothing for transparent layers.",
+   "source": "talk"
+  },
+  {
+   "text": "For about a year they clamped history to a few samples that drew closer as motion sped up. A 3×3 block with clipping cost more and looked better, so it replaced that.",
+   "source": "talk"
+  },
+  {
+   "text": "Pedersen experimented with a sample pattern that follows the camera's direction of motion. It was not going to be in the released game.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Take velocity from the nearest depth around the pixel, so silhouettes keep their history.",
+  "Constrain history with colors from the current neighborhood, which also covers things without velocity.",
+  "Keep cover-up effects out of the feedback loop.",
+  "Judge jitter patterns zoomed in, on the worst scene you have, while moving."
+ ],
+ "avoid": [
+  "Your art is pixel art or must stay razor sharp. Blending frames fights it.",
+  "Your scene is simple and hardware multisampling already handles the edges.",
+  "Fast things fill your screen and you cannot produce velocities for them. Clipping then throws away most of their history."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Temporal Reprojection Anti-Aliasing in INSIDE",
+   "by": "Lasse Jon Fuglsang Pedersen",
+   "year": 2016,
+   "url": "https://www.youtube.com/watch?v=2XXS5UyNjjU",
+   "why": "Every stage with side-by-side clips, and the approaches that were dropped.",
+   "first": true,
+   "venue": "GDC 2016"
+  },
+  {
+   "id": "code",
+   "kind": "code",
+   "title": "Temporal Reprojection Anti-Aliasing for Unity",
+   "by": "Playdead",
+   "year": 2016,
+   "url": "https://github.com/playdeadgames/temporal",
+   "why": "The shader that shipped, ready to read."
+  }
+ ]
+}

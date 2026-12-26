@@ -56,3 +56,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Camera3D](https://docs.godotengine.org/en/stable/classes/class_camera3d.html) (Godot contributors). Try the projection modes and inspect which axis keeps its field of view.
 - [WebGL model view projection](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_model_view_projection) (MDN contributors). Follow one vertex through a working WebGL example.
 - [Projection Matrix Tricks](https://terathon.com/gdc07_lengyel.pdf) (Eric Lengyel (Terathon Software), 2007). Slides that take the projection matrix apart and then change it: a far plane at infinity, a depth offset without polygon offset, and a near plane tilted to clip against any plane.
+
+Shipped games:
+
+- **Portal (2007)**: Portal's team drew the scene again from a virtual camera and used a clip plane to cut away everything behind the exit portal. Lengyel's paper, a general method that does not describe Portal's code, gets the same cut by moving the camera's near plane onto the portal. Portal rendered two levels of recursion and faked the next from the last frame. [Oblique View Frustum Depth Projection and Clipping](https://terathon.com/lengyel/Lengyel-Oblique.pdf)

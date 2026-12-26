@@ -79,3 +79,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Road to the IGF: Subset Games' Into the Breach](https://www.gamedeveloper.com/game-platforms/road-to-the-igf-subset-games-i-into-the-breach-i-) (Joel Couture, with Justin Ma, 2018). Why the team cut chance and showed enemy attacks, and what that did to balance.
 - [Demolishing Wallhacks with VALORANT's Fog of War](https://www.riotgames.com/en/news/demolishing-wallhacks-valorants-fog-war) (Paul Chamberlain, 2020). Enforcing hidden information on a server: relevancy, look-ahead for latency, precomputed visibility and the cost.
 - [Game Developer Column 17: Water Finds a Crack](https://www.designer-notes.com/game-developer-column-17-water-finds-a-crack/) (Soren Johnson, 2011). Civilization III's saved random seed against reloading, and how players took it.
+
+Shipped games:
+
+- **Into the Breach**: Let one rule dictate the rest: enemies attack buildings that cannot move, pushing matters more than killing, weapons are only those the screen can explain, and upgrade systems that the combat cannot carry are cut. [Into the Breach Design Postmortem](https://www.youtube.com/watch?v=s_I07Iq_2XM)

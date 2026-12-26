@@ -1,0 +1,168 @@
+{
+ "title": "How Kerbal Space Program keeps far-off rockets from shaking apart",
+ "searchTitle": "How Kerbal keeps rockets from shaking apart",
+ "steam": 220200,
+ "tldr": {
+  "problem": "With 32-bit numbers, a ship ==already jittered at 20 kilometers== from the launch pad, and space is much bigger.",
+  "trick": "==Move the universe, not the ship==, and do the same trick again for velocity.",
+  "price": "Orbits follow one body at a time, so ==multi-body gravity== is left out.",
+  "steal": "Keep the player near zero and ==store the real position in double precision== somewhere else."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Unity",
+   "Its physics and transform matrices worked in 32-bit floats, which the team could not replace.",
+   "talk"
+  ],
+  [
+   "Threshold",
+   "6 km",
+   "Past that distance from the origin, everything is shifted back.",
+   "talk"
+  ],
+  [
+   "Planet",
+   "600 km radius",
+   "That is Kerbin, the home world.",
+   "talk"
+  ],
+  [
+   "Release cycle",
+   "Every 3 weeks at first",
+   "Each version had to be playable on its own. Later cycles grew much longer.",
+   "vb"
+  ],
+  [
+   "State",
+   "Still in development",
+   "The talk describes the game in 2013, while career mode was still being built.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "The launch pad that shivered",
+   "text": [
+    "Fly straight out from the pad in version 0.3 and the rocket starts to tremble, visibly at 20 kilometers and badly at 100, ==with no input at all==. That test was made before the game had any large-scale planets. [[talk]]",
+    "A 32-bit float has a fixed number of digits. The bigger the whole part of a position, the fewer digits are left after the point, so the steps between possible positions get coarser until parts no longer sit where they should. [[talk]]"
+   ],
+   "number": [
+    "20 km",
+    "out, jitter already showed"
+   ],
+   "watch": [
+    "talk",
+    "3:26"
+   ],
+   "read": "floating-point-errors"
+  },
+  {
+   "title": "Drag the universe back",
+   "text": [
+    "The answer is ==floating origin==. When the ship passes a threshold of six kilometers, the game grabs meshes, scenery and particles and shifts all of them so the ship is at zero again. [[talk]]",
+    "Falanghe calls it a matter of resolution, not of more precision: the space around you is the finely divided part. The true positions live in the team's own double precision copies of Unity's vector and rotation types, and are written to the transforms continuously. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "5:52"
+   ],
+   "read": "floating-origin"
+  },
+  {
+   "title": "Defeating the Space Kraken",
+   "text": [
+    "The most famous bug of the game is the ==Space Kraken==. At high speed, phantom forces pushed ships off course, and in the end parts came loose. The cause was velocity, also stored in 32 bits, and rounded differently in every part of a craft. [[talk]]",
+    "The fix, called Krakensbane, is floating origin for speed. Past a limit, the ship's velocity is zeroed and handed to a reference frame held in doubles, which moves everything else the other way. Slow down, and the ship gets the rest of its speed back. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "8:38"
+   ]
+  },
+  {
+   "title": "Put coasting ships on rails",
+   "text": [
+    "Integrated physics computes each moment from the last one, so errors pile up, and a craft far out would probably fall from its orbit. Time warp makes it worse. [[talk]]",
+    "So planets, and ships at certain moments, use a ==two-body solution==, where position is a function of time. Going on rails turns the parts into kinematic bodies, and going off rails hands the velocity back to physics. Saving the whole solar system takes one number: the universal time. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "14:31"
+   ],
+   "read": "integrators"
+  },
+  {
+   "title": "One gravity at a time",
+   "text": [
+    "The price of that solver is that only one body can pull on you. The game picks the dominant one by ==sphere of influence== and recalculates the orbit when you cross into another. Falanghe sees a gain in it too: the path on the map is exactly the path you fly. [[talk]]",
+    "To draw a trip to the moon, it predicts where you and each planet will be, chains the orbits, and shows a later encounter relative to the body you will meet. Finding a readable way to do that took a lot of work. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "18:03"
+   ],
+   "read": "gravity-fields"
+  },
+  {
+   "title": "The moon you see is a toy",
+   "text": [
+    "Look up from the pad and the moon in the sky is a ==miniature at 1 to 6,000==. A separate scaled space holds the whole solar system, where Kerbin, 600 kilometers in radius, shrinks to 100 meters. [[talk]]",
+    "It is drawn by its own camera behind the real scene, and the same space doubles as the map view. The nearby world needs a near camera and a far one, to stop surfaces flickering over each other. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:51"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Re-entry flames drawn with a god rays effect. It only worked over a black background and streaked over everything else.",
+   "source": "talk"
+  },
+  {
+   "text": "A modified fur shader for the flames set every face on fire, back faces included. A depth map from the direction of travel masks the hidden ones.",
+   "source": "talk"
+  },
+  {
+   "text": "Rocket parts as single blocks of code, one kind for an engine and another for a command pod. They became containers for modules, so that one part can be both.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Pick a distance threshold and shift the whole world when the player passes it, particles included.",
+  "Keep authoritative positions in doubles and treat the engine's floats as a local view.",
+  "Compute anything that only coasts as a function of time.",
+  "Draw distant bodies as scaled copies with their own camera."
+ ],
+ "avoid": [
+  "Your levels stay within a few kilometers. Plain engine coordinates are enough.",
+  "Your game needs gravity from several bodies at once. A two-body solution cannot give it.",
+  "Your engine already offers double precision for the whole simulation. Shifting the world then adds work without need."
+ ],
+ "quotes": [],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Unite 2013 - Building a new universe in Kerbal Space Program",
+   "by": "Felipe Falanghe and Mike Geelan",
+   "year": 2013,
+   "venue": "Unite 2013",
+   "url": "https://www.youtube.com/watch?v=mXTxQko-JH0",
+   "first": true,
+   "why": "The developers show each precision problem and what they did about it."
+  },
+  {
+   "id": "vb",
+   "kind": "interview",
+   "title": "Moonshot: How Kerbal Space Program's creator launched an indie darling from out of nowhere",
+   "by": "GamesBeat",
+   "year": 2013,
+   "venue": "VentureBeat",
+   "url": "https://venturebeat.com/games/moonshot-how-kerbal-space-programs-creator-launched-an-indie-darling-from-out-of-nowhere/",
+   "why": "Falanghe on how the game started and how the studio worked."
+  }
+ ]
+}

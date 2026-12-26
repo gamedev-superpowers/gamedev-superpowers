@@ -54,3 +54,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Joints](https://docs.nvidia.com/gameworks/content/gameworkslibrary/physx/guide/Manual/Joints.html) (NVIDIA PhysX). Compare joint frames, allowed degrees of freedom, drives and limits.
 - [Box2D revolute_joint.c](https://github.com/erincatto/box2d/blob/main/src/revolute_joint.c) (Box2D). Inspect anchor, motor and angular limit impulses separately.
 - [Understanding Constraints](https://box2d.org/files/ErinCatto_UnderstandingConstraints_GDC2014.pdf) (Erin Catto (Blizzard), 2014). Derives constraints from first principles, runs the solver on small examples, and measures convergence against mass ratio: the source of the rule that heavy-on-light needs far more iterations.
+
+Shipped games:
+
+- **The Legend of Zelda: Tears of the Kingdom**: Drive every object with the same physics, give players parts with real joints, and let sound follow the motion. [Tunes of the Kingdom: Evolving Physics and Sounds for 'The Legend of Zelda: Tears of the Kingdom'](https://www.youtube.com/watch?v=N-dPDsLTrTE)

@@ -71,3 +71,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Far Cry 5**: Vegetation is generated from the terrain: each species gets a viability score from data such as altitude and water flow, and a priority radius decides who keeps a spot. Artists draw splines for rivers, roads, fences and power lines, and the tools build along them and clear trees out of the way. A nightly build regenerates the world, giving the same result for the same inputs. [Procedural World Generation of Far Cry 5](https://www.youtube.com/watch?v=JBp8zvLVsgg)
+- **Minecraft**: Read several slow noise fields per position, turn them into terrain shape through editable spline points, and let 3D noise add overhangs and caves on top. [Reinventing Minecraft world generation](https://www.youtube.com/watch?v=ob3VwY4JyzE)

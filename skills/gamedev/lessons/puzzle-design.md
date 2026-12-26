@@ -77,3 +77,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [30 Puzzle Design Lessons From The World's Greatest Puzzle Communities](https://www.gdcvault.com/play/1027306/30-Puzzle-Design-Lessons-From) (Elyot Grant (Lunarch Studios)). What puzzle hunts and other puzzle communities know that video games can borrow.
 - [Open-Ended Puzzle Design at Zachtronics](https://www.gdcvault.com/play/1025715/Open-Ended-Puzzle-Design-at) (Zachtronics, 2019). The other school: puzzles whose solutions the designers have not found themselves.
 - [IndieCade: Inside Jonathan Blow's Puzzle Design Process](https://www.gamedeveloper.com/design/indiecade-inside-jonathan-blow-s-puzzle-design-process) (Game Developer). Following the consequences of one rule to find the puzzles hidden in it.
+
+Shipped games:
+
+- **Baba Is You**: Re-read the whole level in passes whenever words change, give overriding rules a fixed priority, and design levels so players do not need to know the deep ordering. [Reading the Rules of Baba Is You](https://www.youtube.com/watch?v=Jf5O8S5GiOo)
+- **Into the Breach**: Let one rule dictate the rest: enemies attack buildings that cannot move, pushing matters more than killing, weapons are only those the screen can explain, and upgrade systems that the combat cannot carry are cut. [Into the Breach Design Postmortem](https://www.youtube.com/watch?v=s_I07Iq_2XM)
+- **Opus Magnum**: Give a small toolset, an open task and unlimited room, so any working machine passes, then offer cost, cycles and area to players who want to improve. [Open-Ended Puzzle Design at Zachtronics](https://www.youtube.com/watch?v=U4uH1ynH3Rs)

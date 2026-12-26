@@ -70,3 +70,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Patriot Missile Defense: Software Problem Led to System Failure at Dhahran, Saudi Arabia](https://www.gao.gov/assets/imtec-92-26.pdf) (U.S. General Accounting Office, 1992). The official account of a clock error that cost lives, with the drift per hour.
 - [A matter of precision](https://tomforsyth1000.github.io/blog.wiki.html#%5B%5BA%20matter%20of%20precision%5D%5D) (Tom Forsyth, 2006). Argues against doubles too, and for integers in positions and time.
 - [What Every Computer Scientist Should Know About Floating-Point Arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html) (David Goldberg, 1991). The long reference, for when you need to prove a bound.
+
+Shipped games:
+
+- **Kerbal Space Program**: Keep the ship near the origin and near zero velocity, hold the true values in doubles, and compute unpowered orbits from time instead of integrating them. [Unite 2013 - Building a new universe in Kerbal Space Program](https://www.youtube.com/watch?v=mXTxQko-JH0)

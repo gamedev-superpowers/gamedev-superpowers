@@ -76,3 +76,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [NetworkTransform](https://docs.unity3d.com/Packages/com.unity.netcode.gameobjects@2.13/manual/components/helper/networktransform.html) (Unity Technologies, 2025). Unity's built-in transform sync: threshold-gated delta updates, interpolation, and rolling tick slots that spread a full axis sync over one second.
 - [MultiplayerSynchronizer](https://docs.godotengine.org/en/stable/classes/class_multiplayersynchronizer.html) (Godot Engine contributors, Godot 4). The replication_interval and delta_interval properties plus visibility filters: what Godot schedules for you and what it leaves to your own script.
 - [I Shot You First: Networking the Gameplay of HALO: REACH](https://www.youtube.com/watch?v=h47zZrqjgLc) (David Aldridge (Bungie), 2011). A shipped shooter's priority system: what raises an object's score for each client, and the special cases players forced.
+
+Shipped games:
+
+- **Teardown**: Make every object its own small voxel volume, draw it by marching rays inside its box, and keep a one-bit copy of the world for shadows. [GDC Plays Teardown with Dennis Gustafsson](https://www.youtube.com/watch?v=Z8QbY-xmbUQ)

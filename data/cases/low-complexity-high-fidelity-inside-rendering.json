@@ -1,0 +1,161 @@
+{
+ "title": "How INSIDE got soft light without banding",
+ "steam": 304430,
+ "tldr": {
+  "problem": "INSIDE lives on faint gradients in dark rooms, where ==banding and flicker== would show at once.",
+  "trick": "Playdead spent very few samples on fog and ==added noise before colors were rounded to 8 bits==, using blue noise, which has no visible pattern.",
+  "price": "The picture ==carries fine noise everywhere==, and relies on temporal anti-aliasing to soak it up.",
+  "steal": "Dither ==every write to an 8-bit buffer==, not only the last one."
+ },
+ "facts": [
+  [
+   "Frame rate",
+   "60 fps at 1080p",
+   "That is what the game shipped at on all its targets.",
+   "talk"
+  ],
+  [
+   "Engine",
+   "Unity, with source",
+   "The studio had a source license and changed parts of the engine.",
+   "talk"
+  ],
+  [
+   "Camera",
+   "Fixed perspective",
+   "Artists could tune for exactly what the player would see.",
+   "talk"
+  ],
+  [
+   "Renderer",
+   "Light pre-pass",
+   "A lighting buffer in the middle let the team draw its own kinds of light into it.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Mood from fog and a wide glow",
+   "text": [
+    "Early on, many scenes were only geometry and a depth fog, with silhouettes doing the work as in Limbo. The fog is capped so ==bright lamps still shine through==. [[talk]]",
+    "A blur of the whole screen, added back on top, fakes light scattering in the air. A second, narrow bloom handles things that really glow. [[talk]]"
+   ],
+   "read": "hdr-bloom",
+   "watch": [
+    "talk",
+    "4:17"
+   ]
+  },
+  {
+   "title": "A flashlight in three samples",
+   "text": [
+    "Light beams are found by stepping along each pixel's view and testing the light. Done plainly, the example scene needed about 128 steps. [[slides]]",
+    "The team jitters where each ray starts, works at half resolution and then upsamples. ==Most of the time it takes three samples== per pixel, only inside the light's cone. [[talk]]"
+   ],
+   "number": [
+    "3",
+    "samples per half-resolution pixel, most of the time"
+   ],
+   "lesson": "volumetric-fog",
+   "watch": [
+    "talk",
+    "9:17"
+   ]
+  },
+  {
+   "title": "Noise against stripes",
+   "text": [
+    "The game draws into buffers with 8 bits per channel. That is 256 steps, too few for a slow dark gradient. Add noise before rounding and the stripes ==turn into grain== that averages to the right color. [[talk]]",
+    "It goes into lighting, final, transparent and post passes, each of which rounds again. The noise is triangular, so it does not come and go with brightness, and it moves every frame. [[talk]]"
+   ],
+   "lesson": "ordered-dithering",
+   "watch": [
+    "talk",
+    "16:59"
+   ]
+  },
+  {
+   "title": "Shadow and bounce, placed by hand",
+   "text": [
+    "A bounce light is a point light that ==wraps round to the far side== of objects. Artists stretch it into a pill to fill a room. [[talk]]",
+    "Flip it to multiply and it darkens instead. With one per limb, a crowd of 16 figures has over a hundred of these soft blobs grounding it, and boxes get a shape of their own. [[talk]]"
+   ],
+   "read": "ambient-occlusion",
+   "watch": [
+    "talk",
+    "27:22"
+   ]
+  },
+  {
+   "title": "Reflections that use the side view",
+   "text": [
+    "Puddles reflect what is already on screen, so reflections fade near screen edges, where the data runs out. [[talk]]",
+    "Most puddles lie flat in a game seen from the side. So the normals are ==forced straight up== with no sideways tilt, rays cannot leave the sides, and the fade is gone. [[talk]]"
+   ],
+   "lesson": "screen-space-reflections",
+   "watch": [
+    "talk",
+    "37:18"
+   ]
+  },
+  {
+   "title": "Fire colored afterwards",
+   "text": [
+    "Layered sprites of red, orange, white and blue flame could pile their blue edges into an ugly bright blue. [[talk]]",
+    "So each sprite draws only how hot it is, in black and white, into the channel bloom already reads. ==One color gradient== is then applied to the sum. [[talk]]"
+   ],
+   "read": "explosions-fire-and-smoke",
+   "watch": [
+    "talk",
+    "51:11"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "For a while they jittered with interleaved gradient noise, which is cheap. It left patterns that were very hard to filter out.",
+   "source": "slides"
+  },
+  {
+   "text": "Picking random frames for the fire flipbook sometimes repeated one, which looked like lag. Columns now play in order and rows are random.",
+   "source": "talk"
+  },
+  {
+   "text": "Rain as a scrolling screen effect had no real depth, and textured sprites cost overdraw. A mesh of separate drops replaced them.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Add noise before every 8-bit write, including transparent and post passes.",
+  "Use a blue noise texture for ray offsets and dithering, and change it every frame.",
+  "Give artists a multiply light so they can put contact shadows exactly where they want them.",
+  "Look for what your camera can never do, and cut the general case it would have needed."
+ ],
+ "avoid": [
+  "You have no temporal filter. The moving grain that it soaks up stays visible.",
+  "The camera turns freely. The puddle shortcut needs a steady side view, and scenes tuned for one angle fall apart from another.",
+  "You already render the whole chain in high precision. Then dithering only matters at the final output."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Low Complexity, High Fidelity: The Rendering of INSIDE",
+   "by": "Mikkel Gjoel and Mikkel Svendsen",
+   "year": 2016,
+   "url": "https://www.youtube.com/watch?v=RdN06E6Xn9E",
+   "why": "An hour of effects shown being switched on and off.",
+   "first": true,
+   "venue": "GDC Europe 2016"
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Low Complexity, High Fidelity - INSIDE Rendering (slides)",
+   "by": "Mikkel Gjoel and Mikkel Svendsen",
+   "year": 2016,
+   "url": "https://loopit.dk/rendering_inside.pdf",
+   "why": "The notes behind the slides, with the shader details and links."
+  }
+ ]
+}

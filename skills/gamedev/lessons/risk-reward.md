@@ -55,5 +55,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Dome Keeper**: Compare the benefit of digging deeper with the time needed to return before the next wave. The same resources fund upgrades that change the cost of future trips. [Dome Keeper — game overview](https://godotengine.org/showcase/dome-keeper/)
+- **Dome Keeper**: Waves of monsters put a clock on the mining, so which way to dig and how much to carry become real choices. What you bring back buys upgrades for digging or for fighting, and each phase gives the other its reason. [Dome Keeper — game overview](https://godotengine.org/showcase/dome-keeper/)
 - **DOOM (2016)**: Dropping regenerating health and cover, and making health and ammo come from enemies, pushes players toward danger instead of away from it. [Embracing Push Forward Combat in 'DOOM'](https://gdcvault.com/play/1024940/Embracing-Push-Forward-Combat-in)

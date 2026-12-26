@@ -78,3 +78,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [GASDocumentation: Gameplay Effect Execution Calculation](https://github.com/tranek/GASDocumentation#concepts-ge-ec) (Dan Kestranek (tranek), 2019). How damage is computed in Unreal's GAS with an execution calculation that reads attacker and target attributes.
 - [Game Balance](https://www.routledge.com/Game-Balance/Schreiber-Romero/p/book/9781498799577) (Ian Schreiber, Brenda Romero, 2021, Chapter 10, Combat). Combat math in full: how attack, defense and hit points trade against each other.
 - [Honoring the Blade: Lethality and Combat Balance in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=dKS2kaI3aXE) (Theodore Fishman (Sucker Punch), 2021, Minutes 2 to 7 on what failed, 12 to 17 on the charts and the difficulty settings). Damage planned as a range of hits to kill, and tested against real players.
+
+Shipped games:
+
+- **Clash Royale**: Let levels scale only damage and hit points so interactions hold, give every card a moment and a counter, change old cards by small stat steps about monthly, and judge them by use rate, win rate and your own play. [Balancing Cards in Clash Royale](https://www.youtube.com/watch?v=bHLQQh8Ctu4)

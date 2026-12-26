@@ -95,4 +95,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
+- **INSIDE**: Playdead added triangular blue noise before writing to 8-bit buffers, in the lighting, final, transparent and post passes. Volumetric light uses about three jittered samples per pixel at half resolution, only inside the light and fog volumes, and temporal anti-aliasing soaks up the noise. [Low Complexity, High Fidelity - INSIDE Rendering](https://www.gdcvault.com/play/1023002/Low-Complexity-High-Fidelity-INSIDE)
 - **Return of the Obra Dinn**: Map the dither pattern onto a sphere around the camera so that it stays on the scene as the view turns, then threshold at twice the resolution and downsample to control the aliasing. An 8×8 Bayer matrix and 128×128 blue noise serve different surfaces. [Return of the Obra Dinn devlog: dithering](https://forums.tigsource.com/index.php?topic=40832.msg1363742#msg1363742)

@@ -80,4 +80,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **Gears 5**: An edge filter on the previous frame finds flat areas and shades those more coarsely. The team measured up to 14% better GPU performance with no visible loss, and making the map of coarse areas took under 0.1 ms. [Moving Gears to Tier 2 Variable Rate Shading](https://devblogs.microsoft.com/directx/gears-vrs-tier2/)
+- **Gears 5**: An edge filter on the previous frame finds flat areas and shades those more coarsely. At the setting meant to show no difference, GPU time fell 14% at 4K on an AMD 6900 XT with everything on Insane and screen space global illumination on, and 8% at Ultra. Making the map of coarse areas took under 0.1 ms. [Moving Gears to Tier 2 Variable Rate Shading](https://devblogs.microsoft.com/directx/gears-vrs-tier2/)

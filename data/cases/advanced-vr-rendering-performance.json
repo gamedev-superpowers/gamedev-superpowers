@@ -1,0 +1,185 @@
+{
+ "title": "How Aperture Robot Repair scales itself to hold 90 fps",
+ "steam": 450390,
+ "tldr": {
+  "problem": "A VR scene tuned by hand still ==drops frames==, because players move the camera and rearrange the world however they like.",
+  "trick": "Let the game ==change its own resolution and anti-aliasing== from frame to frame, based on how long the GPU just took.",
+  "price": "Weak cards get a soft picture, and Valve's lowest setting was ==hard to read text in==.",
+  "steal": "Fill ==90% of the frame at most== with GPU work, drop quality fast and raise it slowly."
+ },
+ "facts": [
+  [
+   "Engine",
+   "not Unity, unlike the rest",
+   "Most of The Lab was built in Unity. Road to VR reports one exception, the robot scene.",
+   "road"
+  ],
+  [
+   "Budget",
+   "11.11 ms, planned as 10",
+   "Vlachos now plans 10.0 ms of GPU time and leaves the rest to other programs.",
+   "slides"
+  ],
+  [
+   "Low end",
+   "NVIDIA GTX 680",
+   "A four-year-old card at the time. In 2015 the same demo needed a 980.",
+   "vault"
+  ],
+  [
+   "Released",
+   "April 2016, free",
+   "The robot repair scene is part of The Lab.",
+   "store"
+  ],
+  [
+   "Source",
+   "a Unity version is public",
+   "Valve published the renderer of The Lab's Unity scenes, with the same adaptive quality idea in it.",
+   "repo"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Tuning could not keep up",
+   "text": [
+    "In 2015 Valve got Robot Repair to frame rate by tuning the ==worst 20%== of the experience. Then Vlachos gave up on that as a method, since players can reconfigure the content so easily. [[slides]]",
+    "Showing the last frame again, turned to match the head, covers a miss. The talk calls that a ==last resort== and asks developers not to lean on it unless the card is below their minimum. [[slides]]"
+   ],
+   "lesson": "reprojection"
+  },
+  {
+   "title": "A ladder of settings",
+   "text": [
+    "Some things cannot change in the middle of play: switching off shadows or shine would show. Resolution and the anti-aliasing level can. [[slides]]",
+    "So the settings form ==numbered levels==, from 0.65 times the recommended resolution with 4x MSAA up to 1.4 times with 8x. In Valve's tests a 980 Ti sat on the top level 95% of the time, and a 970 stayed at the default or above. [[slides]]"
+   ],
+   "number": [
+    "95%",
+    "of the time at the top level on a 980 Ti"
+   ],
+   "lesson": "vr-stereo-tricks"
+  },
+  {
+   "title": "Three rules",
+   "text": [
+    "A frame that finishes past 90% of the budget drops two levels at once. Three frames in a row under 70% raise one level. After either change the system waits two frames. [[slides]]",
+    "A third rule looks ahead. If the last frame was over 85% and a line drawn through the last two frames points past 90%, it ==drops before the miss==. Timer results arrive a frame late, and one or two frames are already queued. [[slides]]"
+   ],
+   "number": [
+    "90%",
+    "of the frame triggers a drop"
+   ],
+   "lesson": "render-scale"
+  },
+  {
+   "title": "Skip quads at the edge",
+   "text": [
+    "A flat projection spends the most pixels per degree at the edge of view, where the lens shows the least. At the lowest level the game ==skips a checkerboard of 2 × 2 pixel blocks== out there and fills the holes from neighbors. [[slides]]",
+    "It saved 5 to 15% in Robot Repair. With cheap pixel shaders the reconstruction can cost as much as it saves. [[slides]]"
+   ],
+   "number": [
+    "5–15%",
+    "saved in Robot Repair"
+   ],
+   "read": "foveated-rendering"
+  },
+  {
+   "title": "Text set the floor",
+   "text": [
+    "At 0.65 the words inside the game are very hard to read. Vlachos advises raising the lowest scale to about 0.8. [[slides]]",
+    "If a card cannot keep up even there, a second version of the ladder asks the VR system to take a new picture ==every other frame== and turn the old one in between. That gives the game about 18 ms per frame. [[slides]]"
+   ],
+   "number": [
+    "0.8",
+    "lowest scale Vlachos advises, for text"
+   ],
+   "read": "vr-frame-budget"
+  },
+  {
+   "title": "Memory set the ceiling",
+   "text": [
+    "Why stop at 1.4? Aperture keeps two render targets per eye, one for each anti-aliasing level, ==459 MB in all==. [[slides]]",
+    "Both eyes would need 918 MB. Valve draws the eyes one after the other so that they share the target, and caps the scale for cards with 4 GB. [[slides]]"
+   ],
+   "number": [
+    "459 MB",
+    "of render targets per eye"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Before adaptive quality, Valve hit the frame rate for the 2015 showing by tuning the slowest fifth of the experience. Vlachos gave up on tuning content that way.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Time the whole GPU frame through the VR system, so that its own compositing work is counted.",
+  "Drop two levels at the first sign of trouble and climb one at a time.",
+  "Put resolution and anti-aliasing on the ladder, and leave shadows and materials alone.",
+  "Check your smallest text at the lowest level before you ship it."
+ ],
+ "avoid": [
+  "The CPU is what runs late. Lower resolution gives it no time back.",
+  "Your scene is heavy in vertices and cheap per pixel. Changing resolution moves very little of the cost.",
+  "You compare screenshots or benchmarks, which need the same settings every run."
+ ],
+ "quotes": [
+  {
+   "text": "I gave up on tuning rendering and content to hit 90 fps since users can reconfigure content so easily",
+   "by": "Alex Vlachos",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Advanced VR Rendering Performance",
+   "by": "Alex Vlachos",
+   "year": 2016,
+   "venue": "GDC 2016",
+   "url": "https://cdn.cloudflare.steamstatic.com/apps/valve/2016/Alex_Vlachos_Advanced_VR_Rendering_Performance_GDC2016.pdf",
+   "why": "The rules with their thresholds, the full table of levels and the memory costs.",
+   "first": true
+  },
+  {
+   "id": "vault",
+   "kind": "talk",
+   "title": "Advanced VR Rendering Performance, session page",
+   "by": "Alex Vlachos",
+   "year": 2016,
+   "venue": "GDC Vault",
+   "url": "https://www.gdcvault.com/play/1023522/Advanced-VR-",
+   "why": "The summary that names the two graphics cards."
+  },
+  {
+   "id": "repo",
+   "kind": "code",
+   "title": "The Lab Renderer",
+   "by": "Valve",
+   "year": 2016,
+   "url": "https://github.com/ValveSoftware/the_lab_renderer",
+   "why": "Valve's Unity renderer for the other scenes in The Lab, to read or reuse."
+  },
+  {
+   "id": "store",
+   "kind": "article",
+   "title": "The Lab on Steam",
+   "by": "Valve",
+   "year": 2016,
+   "url": "https://store.steampowered.com/app/450390/",
+   "why": "The game the scene shipped in."
+  },
+  {
+   "id": "road",
+   "kind": "article",
+   "title": "Valve Releases 'The Lab' Unity Renderer for Free",
+   "by": "Road to VR",
+   "year": 2016,
+   "url": "https://www.roadtovr.com/valve-releases-the-lab-unity-renderer-for-free/",
+   "why": "What the published renderer covers, and which scene was not made in Unity."
+  }
+ ]
+}

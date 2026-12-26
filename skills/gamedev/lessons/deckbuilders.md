@@ -77,3 +77,10 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Designing Race for the Galaxy: Making a Strategic Card Game](https://www.youtube.com/watch?v=JcyyeAww2wc) (Tom Lehmann, 2018, Opportunity cost from minute 10). Cards that are also the money, so each play costs another option, set against a mana system.
 - [Board Game Design Day: Balancing Mechanics for Your Card Game's Unique Power Curve](https://www.youtube.com/watch?v=ul1MSQ8aW00) (Dylan Mayo (The Pokemon Company), 2018, From minute 11). How the resource system bends what a card at each cost is worth, comparing several shipped card games.
 - [Balatro Interview: LocalThunk](https://rogueliker.com/balatro-interview/) (Rogueliker, 2024). A developer on balancing: a card that is too good crowds out the strategies beside it, and most fixes are one number.
+
+Shipped games:
+
+- **Balatro**: Dress a new system in a theme people already know, put a hobby project down when the drive goes, and limit a demo by its content instead of its rounds. [The Balatro Timeline](https://localthunk.com/blog/balatro-timeline-3aarh)
+- **Clash Royale**: Let levels scale only damage and hit points so interactions hold, give every card a moment and a counter, change old cards by small stat steps about monthly, and judge them by use rate, win rate and your own play. [Balancing Cards in Clash Royale](https://www.youtube.com/watch?v=bHLQQh8Ctu4)
+- **Hearthstone**: Remove each rule and check whether depth goes with it: cut phases, resource cards and tapping, keep summoning sickness, and add one cheap class power to restore choices. [Hearthstone: 10 Bits Of Design Wisdom](https://www.youtube.com/watch?v=pyjDMPTgxxk)
+- **Slay the Spire**: Aim for every card to have a place, not equal strength; send data from every finished run to your own server, question what inflates it, and ship changes often enough to see their effect. [Slay the Spire: Metrics Driven Design and Balance](https://www.youtube.com/watch?v=7rqfbvnO_H0)

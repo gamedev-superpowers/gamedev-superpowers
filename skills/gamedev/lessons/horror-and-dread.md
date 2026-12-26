@@ -83,3 +83,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [How Creative Assembly Brought Fear To Alien: Isolation](https://gamedeveloper.com/design/how-creative-assembly-brought-fear-to-i-alien-isolation-i-) (Game Developer, on Alistair Hope's GDC talk, 2015). Why the player was made weak, the creature was not scripted and the camera went first person.
 - [Resident Evil's creator reveals the formula behind its famously scarce ammunition](https://mixed-news.com/en/resident-evil-shinji-mikami-original-ammo-formula-ink-ribbons/) (MIXED, on Shinji Mikami's G-CON remarks). A concrete way to set how much ammunition a horror game places. It is second hand: it quotes a translation of Korean coverage of the talk.
 - [Replayable Cooperative Game Design: Left 4 Dead](https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf) (Michael Booth, 2009, Adaptive Dramatic Pacing). Build up, peak and relax written as rules, with the length of the quiet.
+
+Shipped games:
+
+- **Darkest Dungeon**: Give stress its own visible meter that breaks into behavior the player cannot fully control, and close the tactics that let players ignore it. [Darkest Dungeon: A Design Postmortem](https://www.youtube.com/watch?v=0IUaGQhlPwo)
