@@ -23,7 +23,7 @@ OUT = ROOT / "web/public/posters"
 COVERS = ROOT / "web/public/paths"
 COVER_WIDTH = 640
 # Demos with nothing to see at the usual moment, and the second when there is.
-MOMENTS = {"first-read": 0.7, "deformable-snow": 1.2, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9}
+MOMENTS = {"dot-product": 0.5, "first-read": 0.7, "deformable-snow": 1.2, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9}
 # The same for the covers of paths, by path.
 COVER_MOMENTS = {"platformer": 12, "shooter": 2.5, "racing-game": 9}
 # The first demo in web/src/scripts/arcade-cartridges.ts, set up and cropped as it is there.
