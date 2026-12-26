@@ -1,6 +1,6 @@
 # Clustered shading
 
-Bin thousands of lights into 3D view-space cells. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/clustered-shading/
+Give each box of space its own short list of lights. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/clustered-shading/
 
 ## Symptoms
 

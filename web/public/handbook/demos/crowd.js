@@ -67,7 +67,6 @@
   // ---------------------------------------------------------------- places
   const SCARE = [-4.35, 1.35], CAMP = [-1.35, -3.7], GLADE = [2.35, 2.75], LAIR = [4.6, -1.9], CROWD = 54;
   const JELLY = Array.from({ length: 7 }, (_, k) => { const a = k * 2.4, r = 0.35 + 0.42 * Math.sqrt(k) ; return [GLADE[0] + Math.cos(a) * r * 1.5, GLADE[1] + Math.sin(a) * r]; });
-  const spin = (i, n) => ((i * 0.6180339 * n) % n) / n;
   function slot(i, move) {
     const q = (i * 29) % CROWD;
     if (move === 'straw') { const ring = q < 11 ? 0 : q < 29 ? 1 : 2, n = [11, 18, 25][ring], a = (q - [0, 11, 29][ring]) / n * TAU + ring * 0.2, r = [1.0, 1.65, 2.3][ring]; return [SCARE[0] + Math.cos(a) * r, SCARE[1] + Math.sin(a) * r * 0.92, SCARE]; }
@@ -135,7 +134,7 @@
   function slime() { const s = new Glow.Solid(); s.turned([[0.30, 0], [0.40, 0.06], [0.42, 0.18], [0.35, 0.36], [0.20, 0.49], [0, 0.54]], 18, [TINT.jelly2, TINT.jelly, TINT.jelly, TINT.jelly, TINT.jelly]); s.middle = [0, 0, -1]; for (const x of [0.12, -0.12]) { disc(s, [x, 0.27, 0.40], [1, 0, 0], [0, 0.95, -0.3], 0.045, 0.07, TINT.ink, 10); disc(s, [x + 0.012, 0.295, 0.405], [1, 0, 0], [0, 0.95, -0.3], 0.017, 0.02, TINT.white, 6, 0.8); } disc(s, [0, 0.17, 0.42], [1, 0, 0], [0, 1, -0.1], 0.05, 0.02, TINT.ink, 8); s.middle = [0, 0, 0]; return s.build(); }
   function pile() { const s = new Glow.Solid(), random = U.rng(5); s.turned([[1.9, 0], [1.5, 0.22], [0.9, 0.52], [0.3, 0.72], [0, 0.76]], 22, TINT.gold2, { smooth: false, wobble: (k, i) => 1 + (U.hash(k, i, 7) - 0.5) * 0.16 }); for (let k = 0; k < 190; k++) { const a = random() * TAU, r = Math.sqrt(random()) * 1.75, y = 0.78 * (1 - r / 1.95) ** 0.85, u = [Math.cos(a * 7), (random() - 0.5) * 0.7, Math.sin(a * 7)], v = [-u[2], (random() - 0.5) * 0.5, u[0]]; s.middle = [Math.cos(a) * r, y - 1, Math.sin(a) * r]; disc(s, [Math.cos(a) * r, y + 0.05, Math.sin(a) * r], u, v, 0.115, 0.115, random() < 0.7 ? TINT.gold : TINT.gold2, 9, 0.18); } s.middle = [0, 0, 0]; return s.build(); }
   function scenery() {
-    const s = new Glow.Solid(), random = U.rng(12);
+    const s = new Glow.Solid();
     // the camp
     for (const [x, z, turn, tint] of [[-3.1, -4.7, 0.5, TINT.tent2], [-0.2, -5.4, -0.3, TINT.roof], [-1.7, -5.7, 0.1, TINT.tent]]) { s.move(x, 0, z, turn); s.middle = [0, 0.4, 0]; const a = [[-0.7, 0, 0.7], [-0.7, 0, -0.7], [-0.6, 1.1, 0]], b = a.map(([p, q, r]) => [-p, q, r]); s.face([a[0], b[0], b[2], a[2]], tint).face([a[1], b[1], b[2], a[2]], tint).face(a, TINT.tent).face(b, TINT.tent); s.middle = [0, 0, 0]; }
     s.move(CAMP[0], 0, CAMP[1]); for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; s.box(Math.cos(a) * 0.36, 0.06, Math.sin(a) * 0.36, 0.2, 0.16, 0.18, TINT.stone2, { bevel: 0.05 }); } for (let k = 0; k < 4; k++) { s.move(CAMP[0], 0, CAMP[1], k * 0.8); s.box(0, 0.12, 0, 0.5, 0.1, 0.1, TINT.wood2, { bevel: 0.02 }); }
@@ -211,9 +210,9 @@
   }
 
   // ---------------------------------------------------------------- the picture
-  const m4 = T && new T.Matrix4(), root = T && new T.Matrix4(), hold = T && new T.Matrix4(), quat = T && new T.Quaternion(), quat2 = T && new T.Quaternion(), va = T && new T.Vector3(), vb = T && new T.Vector3(), AX = T && new T.Vector3(1, 0, 0), AY = T && new T.Vector3(0, 1, 0), AZ = T && new T.Vector3(0, 0, 1), MIX = T && new T.Color(), MIX2 = T && new T.Color();
+  const m4 = T && new T.Matrix4(), root = T && new T.Matrix4(), hold = T && new T.Matrix4(), quat = T && new T.Quaternion(), quat2 = T && new T.Quaternion(), va = T && new T.Vector3(), vb = T && new T.Vector3(), AY = T && new T.Vector3(0, 1, 0), AZ = T && new T.Vector3(0, 0, 1), MIX = T && new T.Color(), MIX2 = T && new T.Color();
   const blend = (to, a, b, k) => to.copy(MIX.setHex(a)).lerp(MIX2.setHex(b), k);
-  const FIRE = [2.6, 0.75, 0.10], HOT = [3.2, 1.9, 0.55], COIN = [2.2, 1.45, 0.25], CHAFF = light('#ffd257', 1.1), GOO = light('#6df09a', 1.1), DUST = [0.55, 0.44, 0.28], STONE = [0.32, 0.32, 0.36], SMOKE = [0.28, 0.27, 0.30];
+  const FIRE = [2.6, 0.75, 0.10], HOT = [3.2, 1.9, 0.55], COIN = [2.2, 1.45, 0.25], CHAFF = light('#ffd257', 1.1), GOO = light('#6df09a', 1.1), STONE = [0.32, 0.32, 0.36], SMOKE = [0.28, 0.27, 0.30];
 
   // The neck and the tail are chains of the same link, laid along a curve.
   function chain(mesh, from, n, points, fat) {

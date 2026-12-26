@@ -1,751 +1,110 @@
 ---
-// The project roadmap: what is planned and what is shipped, read from data/roadmap.json.
-// Compact collapsible tracks keep the page scannable instead of dumping 165 cards open at once.
-import LevelBadge from '../../components/LevelBadge.astro';
+import tracks from '../../../../data/roadmap.json';
 import Base from '../../layouts/Base.astro';
-import { courseChapters } from '../../lib/handbook';
-import { renderInline } from '../../lib/markdown';
-import { kindLabel, roadmap, roadmapItems, statusLabel } from '../../lib/roadmap';
-import { lessonPageUrl, repositoryUrl, url } from '../../lib/site';
-
-const open = roadmapItems.filter(({ status }) => status !== 'done').length;
-const done = roadmapItems.length - open;
-const pct = roadmapItems.length ? Math.round((done / roadmapItems.length) * 100) : 0;
-const chapterIds = new Set(roadmapItems.map(({ chapter }) => chapter).filter(Boolean));
-const chapters = [
-  ...courseChapters.filter(({ id }) => chapterIds.has(id)).map(({ id, title }) => ({ id, title })),
-  ...[...chapterIds]
-    .filter((id) => !courseChapters.some((chapter) => chapter.id === id))
-    .map((id) => ({ id, title: roadmapItems.find((item) => item.chapter === id)!.chapterTitle })),
-];
-const kinds = [...new Set(roadmapItems.map(({ kind }) => kind).filter(Boolean))];
-const updated = roadmap.updated
-  ? new Date(`${roadmap.updated}T00:00:00Z`).toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
-  : '';
-
-const curriculumSpine = [
-  { step: '01', title: 'History & play', note: 'Tabletop roots, arcade grammar, landmark breakthroughs', trackId: 'next-history-play', tone: '1' },
-  { step: '02', title: 'Base game logic', note: 'Rules, state, agency, affordances, uncertainty', trackId: 'next-game-logic', tone: '2' },
-  { step: '03', title: 'Design & systems', note: 'Loops, balance, economies, level structure', trackId: 'next-design', tone: '2' },
-  { step: '04', title: 'Game feel', note: 'Timing, responsiveness, cameras, combat juice', trackId: 'next-design', tone: '2' },
-  { step: '05', title: 'Narrative & diegesis', note: 'Diegetic UI/audio, environmental storytelling, arcs', trackId: 'next-narrative', tone: '3' },
-  { step: '06', title: 'Art & audio', note: 'Composition, visual lingua, 2D/3D craft, adaptive sound', trackId: 'next-art-direction', tone: '3' },
-  { step: '07', title: 'Engineering & tech', note: 'Physics, AI, 3D rendering, shaders, GPU, netcode', trackId: 'next-programming', tone: '5' },
-  { step: '08', title: 'Agent skills & tests', note: 'Whole sprints, hard bugs, results that look shipped', trackId: 'next-agent-skills', tone: '5' },
-];
+import { repositoryUrl } from '../../lib/site';
 ---
 
 <Base
-  title="Roadmap: what is next for the course | GameDev Superpowers"
-  description={`The plan for GameDev Superpowers: ${open} open and ${done} finished items across lessons, demos, questions and tooling.`}
+  title="Roadmap: what comes next | GameDev Superpowers"
+  description="What we want to make next: the website, the lessons and demos, and the plugin for coding agents. Every plan leads to its issue on GitHub."
+  contribute
 >
   <script is:inline>
     // Old study-path links (/roadmap/#/learn/…, #/study/…) moved to /learn/.
     if (/^#\/(learn|study)/.test(location.hash)) location.replace('/learn/' + location.hash);
   </script>
-  <div class="container plan" data-plan>
-    <header class="plan-head">
-      <div class="plan-intro">
-        <p class="kicker">Roadmap{updated && ` · Updated ${updated}`}</p>
-        <h1 class="page-title">What is next for the library</h1>
-        {roadmap.mission && <p class="lead" set:html={renderInline(roadmap.mission)} />}
-        <div class="plan-cta-row">
-          <a class="btn btn-secondary btn-sm" href={url('learn/')}>Explore ready paths or build your own →</a>
-          <a class="link-quiet" href={url('people/')}>Browse practitioners</a>
-        </div>
-      </div>
-
-      <aside class="plan-summary" aria-label="Roadmap progress">
-        <div class="summary-top">
-          <span class="kicker">Overall completion</span>
-          <strong class="summary-pct">{pct}%</strong>
-        </div>
-        <progress class="meter summary-meter" max={roadmapItems.length || 1} value={done}>{done} of {roadmapItems.length} done</progress>
-        <dl class="summary-kpis">
-          <div>
-            <dt>Open</dt>
-            <dd>{open}</dd>
-          </div>
-          <div>
-            <dt>Shipped</dt>
-            <dd class="kpi-done">{done}</dd>
-          </div>
-          <div>
-            <dt>Tracks</dt>
-            <dd>{roadmap.tracks.length}</dd>
-          </div>
-        </dl>
-      </aside>
+  <div class="container roadmap">
+    <header class="page-head">
+      <h1>What comes <em>next.</em></h1>
+      <p class="lead">Our plans for the website, the lessons and the plugin. Each one leads to its issue on GitHub, where you can read the details or say that you want to do it.</p>
     </header>
-
-    <section class="spine" aria-labelledby="spine-title">
-      <div class="spine-head">
-        <p class="kicker">Project tracks</p>
-        <h2 id="spine-title">What we’re working on</h2>
-      </div>
-      <ol class="spine-grid">
-        {
-          curriculumSpine.map((phase) => (
-            <li data-stage={phase.tone}>
-              <a href={`#${phase.trackId}`}>
-                <span class="spine-num">{phase.step}</span>
-                <strong>{phase.title}</strong>
-                <span>{phase.note}</span>
-              </a>
-            </li>
-          ))
-        }
-      </ol>
-    </section>
-
-    <form class="filters" aria-label="Filter the roadmap" data-plan-filters>
-      <fieldset class="segmented">
-        <legend class="visually-hidden">Status</legend>
-        <label><input type="radio" name="status" value="all" checked />All <small>{roadmapItems.length}</small></label>
-        <label><input type="radio" name="status" value="open" />Open <small>{open}</small></label>
-        <label><input type="radio" name="status" value="done" />Shipped <small>{done}</small></label>
-      </fieldset>
-      {
-        chapters.length > 0 && (
-          <label class="select">
-            <span class="visually-hidden">Chapter</span>
-            <select name="chapter" aria-label="Filter by chapter">
-              <option value="">All chapters</option>
-              {chapters.map(({ id, title }) => (
-                <option value={id}>{title}</option>
-              ))}
-            </select>
-          </label>
-        )
-      }
-      {
-        kinds.length > 1 && (
-          <label class="select">
-            <span class="visually-hidden">Kind</span>
-            <select name="kind" aria-label="Filter by kind">
-              <option value="">All kinds</option>
-              {kinds.map((kind) => (
-                <option value={kind}>{kindLabel(kind)}</option>
-              ))}
-            </select>
-          </label>
-        )
-      }
-      <p class="muted small filter-count" role="status" data-plan-count>{roadmapItems.length} items</p>
-      <button type="button" class="toggle-tracks" data-reset-plan hidden>Clear filters</button>
-      <button type="button" class="toggle-tracks" data-toggle-tracks>Expand all</button>
-    </form>
-
-    <div class="tracks-list">
-      {
-        roadmap.tracks.map((track, trackIndex) => {
-          const trackDone = track.items.filter(({ status }) => status === 'done').length;
-          const trackOpen = track.items.length - trackDone;
-          const complete = trackDone === track.items.length && track.items.length > 0;
-          const sorted = [...track.items].sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done'));
-          return (
-            <details class="track" id={track.id} data-plan-track data-complete={complete ? 'true' : undefined} open={trackIndex < 3}>
-              <summary class="track-summary">
-                <div class="track-summary-main">
-                  <span class="track-chevron" aria-hidden="true">▸</span>
-                  <div class="track-summary-copy">
-                    <div class="track-title-row">
-                      <h2>{track.title}</h2>
-                      <span class="track-pill" data-complete={complete ? 'true' : undefined}>
-                        {complete ? 'Shipped' : `${trackOpen} open`}
-                      </span>
-                    </div>
-                    {track.description && <p class="track-desc" set:html={renderInline(track.description)} />}
-                  </div>
-                </div>
-                <div class="track-progress">
-                  <span class="progress-count" data-complete={complete ? '' : undefined}>
-                    {trackDone}/{track.items.length} done
-                  </span>
-                  <progress class="meter" max={track.items.length || 1} value={trackDone}>
-                    {trackDone} of {track.items.length}
-                  </progress>
-                </div>
-              </summary>
-
-              <ul class="items">
-                {sorted.map((item) => (
-                  <li class="item" data-plan-item data-status={item.status === 'done' ? 'done' : 'open'} data-chapter={item.chapter} data-kind={item.kind}>
-                    <div class="item-top">
-                      <span class="status" data-status={item.status}>{statusLabel(item.status)}</span>
-                      <div class="item-chips">
-                        {item.kind && <span class="tag">{kindLabel(item.kind)}</span>}
-                        <LevelBadge level={item.level} />
-                      </div>
-                    </div>
-                    <h3>{item.lessonSlug ? <a href={lessonPageUrl(item.lessonSlug)}>{item.title}</a> : item.title}</h3>
-                    {item.summary && <p class="item-summary" set:html={renderInline(item.summary)} />}
-                    <div class="item-foot">
-                      {item.chapterTitle && <span class="item-ch">{item.chapterTitle}</span>}
-                      {item.issue && (
-                        <a class="item-issue" href={`${repositoryUrl}/issues/${item.issue}`}>
-                          Issue #{item.issue}<span class="visually-hidden">: {item.title}</span>
-                        </a>
-                      )}
-                      {item.sources.length > 0 && (
-                        <span class="item-sources">
-                          {item.sources.map((source) => (
-                            <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} ↗</a>
-                          ))}
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          );
-        })
-      }
-    </div>
-
-    <p class="empty" data-plan-empty hidden>Nothing matches these filters.</p>
-
-    <section class="contribute" aria-labelledby="contribute-title">
-      <div class="contribute-copy">
-        <p class="kicker">Open source</p>
-        <h2 id="contribute-title">Help build an open item</h2>
-        {roadmap.howToContribute && <p set:html={renderInline(roadmap.howToContribute)} />}
-      </div>
-      <div class="contribute-actions">
-        <a class="cta-link" href={`${repositoryUrl}/blob/main/CONTRIBUTING.md`}>Contributing guide →</a>
-        <a href={`${repositoryUrl}/blob/main/data/roadmap.json`}>roadmap.json</a>
-        <a href={`${repositoryUrl}/pulls`}>Open PRs</a>
-        <a href={url('learn/')}>Back to Learn</a>
-      </div>
-    </section>
+    {
+      tracks.map(({ title, items }) => (
+        <section>
+          <h2>{title}</h2>
+          <ul>
+            {items.map((item) => (
+              <li>
+                <h3><a href={`${repositoryUrl}/issues/${item.issue}`}>{item.title}</a></h3>
+                <p>{item.text}</p>
+                <span class="issue">#{item.issue}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
   </div>
 </Base>
 
-<script>
-  import { mountPlanFilters } from '../../scripts/roadmap';
-
-  document.querySelectorAll<HTMLElement>('[data-plan]').forEach(mountPlanFilters);
-</script>
-
 <style>
-  .plan {
+  .roadmap {
     display: grid;
-    gap: var(--space-6);
-    padding-top: var(--space-6);
-    padding-bottom: var(--space-8);
+    gap: var(--space-8);
+    padding-block: var(--space-7) var(--space-8);
   }
 
-  .small {
-    font-size: var(--text-small);
-  }
-
-  .plan-head {
+  section {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
-    align-items: end;
-    gap: var(--space-6);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    gap: var(--space-5) var(--space-6);
   }
 
-  .plan-intro {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  .plan-cta-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-4);
-    padding-top: var(--space-2);
-  }
-
-  .spine {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  .spine-head {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .spine-head h2 {
-    font-size: var(--text-title);
-    font-weight: var(--weight-strong);
-  }
-
-  .spine-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-card-min)), 1fr));
-    gap: var(--space-3);
-  }
-
-  .spine-grid li > a {
-    display: grid;
-    align-content: start;
-    gap: var(--space-1);
-    height: 100%;
-    padding: var(--space-3) var(--space-4);
-    border: var(--size-hairline) solid var(--color-line);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    text-decoration: none;
-    transition: border-color var(--duration-fast), background-color var(--duration-fast);
-  }
-
-  .spine-grid li > a:hover {
-    border-color: var(--stage-line, var(--color-control-line));
-    background: var(--color-surface-raised);
-  }
-
-  .spine-num {
-    color: var(--stage, var(--color-accent));
-    font-family: var(--font-mono);
-    font-size: var(--text-tiny);
-    font-weight: var(--weight-strong);
-  }
-
-  .spine-grid strong {
-    color: var(--color-text);
-    font-size: var(--text-small);
-    font-weight: var(--weight-strong);
-  }
-
-  .spine-grid span:last-child {
-    color: var(--color-text-muted);
-    font-size: var(--text-tiny);
-    line-height: var(--leading-snug);
-  }
-
-  .plan-summary {
-    display: grid;
-    gap: var(--space-3);
-    padding: var(--space-5);
-    border: var(--size-hairline) solid var(--color-line-strong);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-  }
-
-  .summary-top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .summary-pct {
-    color: var(--cream);
-    font-family: var(--font-mono);
+  h2 {
     font-size: var(--text-heading);
-    font-weight: var(--weight-strong);
-    font-variant-numeric: tabular-nums;
+    font-weight: var(--weight-medium);
+    line-height: var(--leading-heading);
+    text-wrap: balance;
   }
 
-  .summary-meter {
-    height: var(--size-track-tall);
-  }
-
-  .summary-kpis {
+  li {
+    position: relative;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-3);
-    padding-top: var(--space-3);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-5);
+    padding-block: var(--space-4);
     border-top: var(--size-hairline) solid var(--color-line);
   }
 
-  .summary-kpis dt {
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-tiny);
-    text-transform: uppercase;
+  li:last-child {
+    border-bottom: var(--size-hairline) solid var(--color-line);
   }
 
-  .summary-kpis dd {
-    font-family: var(--font-mono);
-    font-size: var(--text-feature);
-    font-weight: var(--weight-strong);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .kpi-done {
-    color: var(--cream);
-  }
-
-  /* Sticky filter toolbar */
-  .filters {
-    position: sticky;
-    top: 0;
-    z-index: var(--layer-popover);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    padding: var(--space-3);
-    border-radius: var(--radius-panel);
-    border: var(--size-hairline) solid var(--glass-edge);
-    background: var(--glass);
-    background-color: var(--panel);
-    box-shadow: var(--glass-depth);
-  }
-
-  .segmented { min-width: 0; }
-  .segmented label:focus-within { outline: var(--size-focus) solid var(--signal); }
-  @media (width < 62rem) {
-    .filters { position: static; }
-    .select { min-width: 0; flex: 1 1 40%; }
-    .select select { width: 100%; }
-    .filter-count { margin-left: 0; }
-  }
-  @media (width < 40rem) {
-    .segmented { width: 100%; }
-    .filters .segmented label { flex: 1; justify-content: center; gap: var(--space-1); padding-inline: 0; }
-    .filters .filter-count { width: 100%; }
-  }
-
-  .segmented {
-    display: inline-flex;
-    padding: var(--space-half);
-    border: var(--size-hairline) solid var(--color-line-strong);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-  }
-
-  .segmented label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-height: var(--size-control-small);
-    padding-inline: var(--space-3);
-    border-radius: var(--radius-control-inner);
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    cursor: pointer;
-  }
-
-  .segmented input {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .segmented label:has(:checked) {
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-    font-weight: var(--weight-strong);
-  }
-
-  .segmented small {
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-tiny);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .select select {
-    min-height: var(--size-control);
-    padding-inline: var(--space-3);
-    border: var(--size-hairline) solid var(--color-line-strong);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-text);
-    font-size: var(--text-small);
-  }
-
-  .filter-count {
-    margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: var(--text-tiny);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .toggle-tracks {
-    min-height: var(--size-control-small);
-    padding: 0 var(--space-3);
-    border: var(--size-hairline) solid var(--color-line-strong);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-text-muted);
-    font-family: var(--font-mono);
-    font-size: var(--text-tiny);
-  }
-
-  .toggle-tracks:hover {
-    border-color: var(--color-control-line);
-    color: var(--color-text);
-  }
-
-  /* Collapsible Track Cards */
-  .tracks-list {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  .track {
-    overflow: hidden;
-    border: var(--size-hairline) solid var(--color-line);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-    scroll-margin-top: var(--space-section);
-  }
-
-  .track[open] {
-    border-color: var(--color-line-strong);
-  }
-
-  .track[data-complete='true'] {
-    border-color: var(--color-line-strong);
-  }
-
-  .track-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(var(--size-progress-mini), var(--size-hud-meter));
-    align-items: center;
-    gap: var(--space-3) var(--space-6);
-    padding: var(--space-4) var(--space-5);
-    list-style: none;
-    cursor: pointer;
-    transition: background-color var(--duration-fast);
-  }
-
-  .track-summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .track-summary:hover {
-    background: var(--color-surface-raised);
-  }
-
-  .track-summary-main {
-    display: flex;
-    align-items: start;
-    gap: var(--space-3);
-    min-width: 0;
-  }
-
-  .track-chevron {
-    flex: none;
-    margin-top: var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    transition: transform var(--duration-fast);
-  }
-
-  .track[open] .track-chevron {
-    color: var(--color-accent);
-    transform: rotate(90deg);
-  }
-
-  .track-summary-copy {
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-
-  .track-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .track-title-row h2 {
+  h3 {
     font-size: var(--text-title);
     font-weight: var(--weight-strong);
-    line-height: var(--leading-tight);
   }
 
-  .track-pill {
-    padding: var(--space-half) var(--space-2);
-    border: var(--size-hairline) solid var(--color-accent-line);
-    border-radius: var(--radius-full);
-    background: var(--color-accent-soft);
-    color: var(--color-accent);
-    font-family: var(--font-mono);
-    font-size: var(--text-tiny);
-    font-weight: var(--weight-strong);
-  }
-
-  .track-pill[data-complete='true'] {
-    border-color: var(--color-positive-line);
-    background: var(--color-positive-soft);
-    color: var(--color-positive);
-  }
-
-  .track-desc {
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    line-height: var(--leading-snug);
-  }
-
-  .track-progress {
-    display: grid;
-    gap: var(--space-1);
-  }
-
-  .items {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-card-wide)), 1fr));
-    gap: var(--space-3);
-    padding: var(--space-4) var(--space-5) var(--space-5);
-    border-top: var(--size-hairline) solid var(--color-line);
-    background: var(--color-bg);
-  }
-
-  .item {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    border: var(--size-hairline) solid var(--color-line);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-  }
-
-  .item[data-status='done'] {
-    border-color: var(--color-line-strong);
-  }
-
-  .item-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .item-chips {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-  }
-
-  .status {
-    color: var(--color-accent);
-    font-family: var(--font-pixel);
-    font-size: var(--text-tiny);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
-  }
-
-  .status[data-status='done'] {
-    color: var(--color-positive);
-  }
-
-  .item h3 {
-    font-size: var(--text-body);
-    font-weight: var(--weight-strong);
-    line-height: var(--leading-tight);
-  }
-
-  .item h3 a {
+  h3 a {
     text-decoration: none;
   }
 
-  .item h3 a:hover {
-    text-decoration: underline;
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
 
-  .item-summary {
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    line-height: var(--leading-snug);
-  }
-
-  .item-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    padding-top: var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--text-tiny);
-  }
-
-  .item-ch {
-    font-family: var(--font-mono);
-  }
-
-  .item-sources {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .item-issue,
-  .item-sources a {
+  li:hover h3 a {
     color: var(--color-accent);
-    text-decoration: none;
   }
 
-  .item-issue:hover,
-  .item-sources a:hover {
-    text-decoration: underline;
-  }
-
-  .empty {
-    color: var(--color-text-muted);
-  }
-
-  .contribute {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-6);
-    padding: var(--space-5);
-    border: var(--size-hairline) solid var(--color-line-strong);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-  }
-
-  .contribute-copy {
-    display: grid;
-    gap: var(--space-2);
+  li p {
+    grid-column: 1;
     max-width: var(--size-measure);
+    color: var(--color-text-muted);
   }
 
-  .contribute-copy h2 {
-    font-size: var(--text-h3);
-  }
-
-  .contribute-copy p {
+  .issue {
+    grid-area: 1 / 2;
     color: var(--color-text-muted);
     font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
   }
 
-  .contribute-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-4);
-    font-size: var(--text-small);
-  }
-
-  .cta-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--size-control);
-    padding-inline: var(--space-4);
-    border-radius: var(--radius-control);
-    background: var(--color-action);
-    border-radius: var(--radius-full);
-    box-shadow: var(--lens-shadow);
-    color: var(--color-on-action);
-    font-weight: var(--weight-strong);
-    text-decoration: none;
-    transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast);
-  }
-
-  .cta-link:hover {
-    background: var(--color-action-hover);
-    box-shadow: var(--lens-shadow-hover);
-    transform: var(--hover-lift);
-  }
-
-  @media (max-width: 56rem) {
-    .plan-head,
-    .track-summary {
+  @media (max-width: 48rem) {
+    section {
       grid-template-columns: minmax(0, 1fr);
     }
   }

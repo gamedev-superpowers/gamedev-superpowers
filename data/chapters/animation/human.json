@@ -5,8 +5,8 @@
   "name": "From keyframes to poses",
   "title": "Keyframe animation: how poses and curves blend",
   "level": "intro",
-  "tagline": "Scrub a reach and mix in a second gesture",
-  "text": "A robot waves with just a few drawings of its joints. Each saved pose at a particular time is a ==keyframe==. Between keys, ==interpolation== fills in the motion. Mixing a second pose at the same moment lets the robot wave higher. Too few keys can make the hand cut straight through a prop. Every extra key is one more thing to store, and one more to redo when the timing changes.",
+  "tagline": "A few saved poses, and the game fills in the rest",
+  "text": "The robot in the demo waves for 1.6 seconds. At 60 pictures per second, that is 96 poses of its arm, and nobody made 96. An animator set five, and the game works out the rest.\n\nEach of the five is a ==keyframe==: one moment in time, with the angle of every joint at that moment. They are the dots on the timeline. Between two dots, the game takes the pose before and the pose after, and picks angles that lie between them. This is called ==interpolation==. Turn on \"Hold between keys\" to see the wave without it. The arm stands still, then jumps to the next pose.\n\nThe same blending works between two movements. The pale arms play a low wave and a high wave, and the solid arm is a mix of both. \"High wave\" sets how much of the high one you see.\n\nA handful of keys is quick to make and easy to change. But the blend does not know what stands around the arm. Between two good poses, a hand can pass straight through a table. The animator then adds a key there, and every extra key is one more pose to redo when the movement changes.",
   "sections": [
    [
     "When to use it",
@@ -34,8 +34,8 @@
   "name": "Skeletal animation and skinning",
   "title": "Skeletal animation: how linear blend skinning works",
   "level": "core",
-  "tagline": "How weighted joints turn a pose into a mesh",
-  "text": "Your character fits the rig until the first animation frame doubles the shoulder offset. Each vertex starts in the mesh’s rest space. The ==inverse bind matrix== brings it into a joint’s original local space before the animated joint moves it. ==Linear blend skinning== averages those transformed positions by weight. It is cheap, but opposite twists pull the sleeve toward its center.",
+  "tagline": "How a character's skin follows the bones inside it",
+  "text": "Inside a game character is a skeleton that players never see. An animator turns its joints, and the thousands of points of the skin, called vertices, have to follow. If each vertex followed only one bone, the body would move like a wooden puppet, with a crack at every elbow.\n\n==Linear blend skinning== lets a vertex follow several bones at once. The model stores up to four bones per vertex and how strongly each one pulls, such as 70% upper arm and 30% forearm. In every frame the game works out where each bone alone would take the vertex, and uses the weighted average of those places. To carry a vertex along, a bone has to know where the vertex sat beside it before anything moved. Its ==inverse bind matrix== gives that place. Without it the model flies apart in the first frame.\n\nThe average costs little, about four matrix multiplications per vertex. It fails when two bones disagree a lot. Follow the white seam on the left while the glove turns. At 180° the two bones want a vertex on opposite sides of the arm, and the average is the middle of the arm. The sleeve pinches shut like a candy wrapper.\n\nThe sleeve on the right keeps its shape. It uses dual quaternions, which have their own lesson.",
   "sections": [
    [
     "When to use it",
@@ -144,7 +144,7 @@
   "title": "Root motion vs in-place animation, and motion warping",
   "level": "core",
   "tagline": "Choose who moves the character through the world",
-  "text": "A planted boot slides because code advances 96 cm during a step the animator drew as 80 cm. ==Root motion== takes travel from the clip and lets the movement system resolve it against walls. ==Motion warping== can adjust the last part of a vault to meet a ledge. Large adjustments stretch the stride and bring the slide back.",
+  "text": "A boot comes down, takes the weight of the body, and slides over the floor. In the top half of the demo, code moves the robot at 184 px per second, but its steps were made for 112. The body gets ahead of its own feet, and the dots show each skid.\n\nFor a steady walk, make both numbers agree: set the code speed to 112 and the skids are gone. A lunge or a climb has no steady speed to match. There the animation, also called a clip, decides how far the body goes. This is ==root motion==. The clip stores the distance for every frame, and the game moves the character by it, through the same code that stops it at a wall.\n\nA clip always covers the same distance, while the enemy or the ledge can be anywhere. Choose Lunge and drag the flag. ==Motion warping== scales the travel, so the robot in the bottom half lands on it. This looks right from about 0.5 to 1.5 times the original distance, and stretched beyond that.\n\nThe cost is control. While the clip moves the body, the character starts, turns and stops when the clip does, however quickly the player presses a button.",
   "sections": [
    [
     "When to use it",
@@ -152,7 +152,7 @@
    ],
    [
     "Keeping a planted foot still",
-    "For in-place locomotion, read the export notes or measure the source clips before guessing a speed. For each gait, divide distance per loop by loop duration (frames / fps). Choose walk or run near its natural speed and set playback to actual horizontal distance travelled per second divided by that speed. Switch back at a slightly lower threshold to avoid chatter. Reset the rate outside locomotion. A faster walk cannot cover every sprint.\n\nMatch contact phase across a switch. Mark left and right foot strikes in both clips and start the incoming clip the same fraction of the way between matching strikes. Starting every blend at frame zero can put both feet in the air. If feet still float only on slopes, raycast under each foot, lower the pelvis to keep the lower contact in reach and blend a two-bone IK target onto each hit during stance."
+    "For in-place locomotion, read the export notes or measure the source clips before guessing a speed. For each gait, divide distance per loop by loop duration (frames / fps). Choose walk or run near its natural speed and set playback to actual horizontal distance traveled per second divided by that speed. Switch back at a slightly lower threshold to avoid chatter. Reset the rate outside locomotion. A faster walk cannot cover every sprint.\n\nMatch contact phase across a switch. Mark left and right foot strikes in both clips and start the incoming clip the same fraction of the way between matching strikes. Starting every blend at frame zero can put both feet in the air. If feet still float only on slopes, raycast under each foot, lower the pelvis to keep the lower contact in reach and blend a two-bone IK target onto each hit during stance."
    ],
    [
     "Implementation example",
@@ -266,7 +266,7 @@
   "title": "Animation retargeting: one clip, many skeletons",
   "level": "core",
   "tagline": "one clip, many bodies, feet still on the ground",
-  "text": "A giant takes a child’s stride and skates across the floor. ==Retargeting== maps equivalent bones through their rest poses and adapts travel to the new proportions. Scaling root travel by leg length is a useful first guess. Different limb ratios can still miss a handhold, so important contacts need a second pose correction.",
+  "text": "Give a goblin the walk of a tall knight. Its legs swing like the knight's, and still it skates, because the clip moves the body as far as the knight's long legs would. In the demo the blue robot is the original. The robot beside it has its hips at 55% of that height, and when everything is copied, it slides about 25 px per step.\n\n==Retargeting== carries a movement over to another body. You pair up the bones, thigh with thigh and spine with spine. Then you copy how far each one has turned away from its ==rest pose==, the neutral pose the model was built in. Copying the angle itself goes wrong when one model was built with its arms straight out and the other with its arms lower. Switch \"A-pose target\" off and on, and watch the near arm in the top half.\n\nThen the game scales the travel by the height of the hips, and bends each leg so that the planted foot stays on its spot. That bending is called inverse kinematics.\n\nThe result is a good first version. Anything the character touches needs a second correction. A hand that rested on the knight's belt now hangs in the air, or sits inside the goblin.",
   "sections": [
    [
     "When to use it",
@@ -310,7 +310,7 @@
      "name": "Spacetime constraints",
      "when": "1998",
      "idea": "Solve for a new motion over the whole clip that keeps features such as foot plants as constraints and the shape of the original signal.",
-     "cost": "an offline optimisation per clip",
+     "cost": "an offline optimization per clip",
      "good": "Preserves what matters in the motion for a figure with different segment lengths.",
      "bad": "Offline and slow; for the same structure with different proportions.",
      "src": {
@@ -366,7 +366,7 @@
     {
      "name": "BoneMap and profile (Godot)",
      "when": "Godot 4",
-     "idea": "Map bones to a humanoid profile at import, fix rest poses and normalise position tracks, or retarget at runtime with a modifier.",
+     "idea": "Map bones to a humanoid profile at import, fix rest poses and normalize position tracks, or retarget at runtime with a modifier.",
      "cost": "a BoneMap per skeleton",
      "good": "Free, built into the import pipeline; also works at runtime.",
      "bad": "Humanoid profile; extra bones and unusual rigs need manual work.",
@@ -388,7 +388,7 @@
   "title": "Procedural animation: IK legs and foot placement",
   "level": "core",
   "tagline": "Adapt a stride to uneven ground",
-  "text": "A polished walk sinks into the stairs. A ground probe finds the step and ==inverse kinematics== bends the leg to put the boot there. If one leg cannot reach, lowering the pelvis can give it room. Probes cost time and targeting every detected surface during the swing makes feet stick to passing obstacles.",
+  "text": "An animator makes a walk for a flat floor, and then the level has stairs. In the top half of the demo, the robot plays that walk unchanged. It floats over the low steps and sinks into the high ones, because the clip knows nothing about the ground.\n\nIn the bottom half, code corrects the pose after the clip has set it. A ray straight down at each foot finds the real ground. ==Inverse kinematics== then works backward: it starts from the spot where the foot has to be, and finds the bend of hip and knee that puts it there. When a foot cannot reach, the hips sink until it can. Raise the step height and watch the knees.\n\nMovement that code works out while you play is called ==procedural animation==. The robot's tail is a second example. No clip exists for it, only a rule that makes it trail behind the hips.\n\nEvery foot costs one ray and one solved leg per frame, so games leave it out for characters far away. The correction also has to let go in time. A foot in the air must follow the clip again, or it sticks to every step on its way.",
   "sections": [
    [
     "When to use it",
@@ -515,7 +515,7 @@
   "title": "Spring bones: jiggle for hair, cloth and tails",
   "level": "core",
   "tagline": "hair, tails and capes that lag, swing and settle",
-  "text": "Your hero stops and the ponytail freezes in midair. ==Secondary motion== lets each strand lag behind its moving root. A ==half-life== of 0.1 s halves the remaining gap every tenth of a second for a stationary target. It gives predictable follow without overshoot. A bouncing tail needs velocity, constraints and more work.",
+  "text": "Shake your head and long hair arrives a moment later. A ponytail that turns at the same instant as the head looks carved from wood. Movement that follows the main movement, late and softer, is ==secondary motion==.\n\nA simple way to get it is to close part of the gap in each frame, for example 10%. The hair falls behind, then catches up. The trouble is the word \"frame\". A game at 144 fps does this almost five times as often as one at 30 fps, so the same ponytail is much stiffer there. Compare the two robots in the top half of the demo.\n\nThe bottom half uses time instead. With a ==half-life== of 110 ms, half of the gap is gone after 110 ms, and half of the rest after another 110 ms. The number of frames no longer matters, and both robots match.\n\nHair like this never swings past its goal. If it should bounce, each piece also has to remember its speed, keep its length and stay out of the body. That means more settings to tune and more work in every frame.",
   "sections": [
    [
     "When to use it",
@@ -527,7 +527,7 @@
    ],
    [
     "Common mistakes",
-    "Writing the lag as lerp(x, goal, 0.1) every frame: the response is three times slower in seconds at 30 fps than at 90 fps. Use an exact form with a half-life instead. Letting the chain follow the head's world motion, so a teleport or a camera cut whips the hair across the screen. Reset after teleports and evaluate the chain in a centre space that cancels locomotion, as the VRM spec's centre node does. Skipping collision, so capes and hair cut through the shoulders; four to six capsules on the body are enough. Trusting a PBD stiffness slider: the same cloth feels different at another iteration count or frame rate. Use substeps or XPBD compliance, and see the constraint solvers lesson. Letting cloth stretch. Real cloth stretches maybe 0 to 5 percent, so use rigid edge constraints and tune only the bending. Simulating every strand at full rate at any distance. In early Frostbite tests, simulating a tenth of the strands and interpolating the rest gave about a 5x speed-up, so give far hair a few guide strands or turn it off."
+    "Writing the lag as lerp(x, goal, 0.1) every frame: the response is three times slower in seconds at 30 fps than at 90 fps. Use an exact form with a half-life instead. Letting the chain follow the head's world motion, so a teleport or a camera cut whips the hair across the screen. Reset after teleports and evaluate the chain in a center space that cancels locomotion, as the VRM spec's center node does. Skipping collision, so capes and hair cut through the shoulders; four to six capsules on the body are enough. Trusting a PBD stiffness slider: the same cloth feels different at another iteration count or frame rate. Use substeps or XPBD compliance, and see the constraint solvers lesson. Letting cloth stretch. Real cloth stretches maybe 0 to 5 percent, so use rigid edge constraints and tune only the bending. Simulating every strand at full rate at any distance. In early Frostbite tests, simulating a tenth of the strands and interpolating the rest gave about a 5x speed-up, so give far hair a few guide strands or turn it off."
    ]
   ],
   "related": [
@@ -565,7 +565,7 @@
      "idea": "Pull a value or bone toward its goal with a spring and a damper, in closed form so the step size does not matter.",
      "cost": "a few multiplies per value",
      "good": "Cheapest follow-through; exact at any dt; easy to tune with a half-life.",
-     "bad": "One value at a time; no collision and no chain behaviour.",
+     "bad": "One value at a time; no collision and no chain behavior.",
      "src": {
       "source": "spring-it-on-the-game-developers-spring-roll-call"
      }
@@ -646,8 +646,8 @@
   "name": "Blend shapes and facial animation",
   "title": "Blend shapes: facial animation in games",
   "level": "core",
-  "tagline": "faces from weights: blend shapes, face bones and lip sync",
-  "text": "A smile works. An open jaw works. Combine them and the lips cross. A ==blend shape== stores a change from a neutral mesh. Adding two changes can move the same vertex twice. A ==corrective shape== adds a third change only where both controls are active. Each new combination costs authoring time and memory.",
+  "tagline": "sliders that open the jaw, raise a brow and make a mouth talk",
+  "text": "Open the jaw of a game character and the mouth looks right. Make it smile, and that looks right too. Do both at once and the lips cut through each other, as on the left in the demo. Each shape was sculpted on its own, and both move the corners of the mouth.\n\nSuch a ==blend shape== begins as a copy of the neutral face that an artist changes, for example by opening the mouth. The game stores only the difference: how far each vertex, each point of the surface, has moved. A weight between 0 and 100% says how much of it to add. Shapes can be mixed, so a few dozen make a great many faces. Apple's ARKit uses 52.\n\nAdding is also what goes wrong. When two shapes push the same vertex, it moves twice. A ==corrective shape== is one more sculpted difference, and it appears only while the jaw is open and the mouth smiles. Turn off \"Corrective on right\" and both faces fail in the same way.\n\nThe cost is memory and sculpting. Every shape stores a distance for each vertex it moves, and every pair that clashes needs its own correction.",
   "sections": [
    [
     "When to use it",
@@ -780,7 +780,7 @@
      "idea": "A rig description that evaluates correctives, joint transforms, blend shape weights and animated map weights from a few controls.",
      "cost": "a runtime rig evaluation per face",
      "good": "Hero quality with solved capture from a phone or a head camera.",
-     "bad": "Heavy; tied to Epic's tools and licence.",
+     "bad": "Heavy; tied to Epic's tools and license.",
      "src": {
       "kind": "docs",
       "title": "MetaHuman DNA Calibration: DNA",
@@ -799,7 +799,7 @@
   "title": "Ragdoll physics: limits, blending and motors",
   "level": "core",
   "tagline": "bodies that fall, push back and get up again",
-  "text": "Pause a jump at its highest point. Your runner has stopped rising, but the hips are still traveling forward and the arms may still be turning. A ==ragdoll== starts with the same pose. Give each body its ==linear and angular velocity== too, or the runner drops as if you cut a wire. Every extra body adds another contact or joint for the solver to handle.",
+  "text": "A cannon fires two robots with the same animation. At the top of the arc, physics takes over. The robot in the top half stops in the air and drops straight down. The one below flies on and crashes into the barrels. Both had the same pose at that moment, but only one kept its speed.\n\nA ==ragdoll== is a body made of separate solid parts, held together by joints. While an animation plays, the parts are carried along. When the character is knocked out, the animation lets go, and the physics engine makes the parts fall, hit things and come to rest. One ragdoll can fall down any staircase in the game, and nobody has to animate it.\n\nEach part has to start with the ==linear and angular velocity== it had: how quickly it was moving, and how quickly it was turning. The game gets both by comparing the last two frames of the animation.\n\nEach part and each joint is more work for the physics engine in every step, so a character uses only a few. This robot has 11 parts. And a ragdoll has no will of its own. It never puts out a hand to break its fall.",
   "sections": [
    [
     "Why it matters today",
@@ -889,10 +889,10 @@
      }
     },
     {
-     "name": "Behaviour synthesis (Euphoria)",
+     "name": "Behavior synthesis (Euphoria)",
      "when": "2006",
      "idea": "Simulate the body with muscles and a motor 'nervous system' and synthesise reactions on the fly instead of playing clips.",
-     "cost": "proprietary middleware and a controller per behaviour",
+     "cost": "proprietary middleware and a controller per behavior",
      "good": "Unique stumbles, grabs and falls every time.",
      "bad": "Hard to art-direct and tune, and closed source.",
      "src": {
@@ -939,7 +939,7 @@
   "title": "Active ragdolls: physics that follows animation",
   "level": "core",
   "tagline": "why a bent arm yields to a shove and springs back",
-  "text": "Shove a runner as they reach for a ledge. A limp arm falls away. A recorded reach clips through the obstacle. An ==active ragdoll== lets the arm yield while a motor keeps trying to reach the pose. A spring turns the elbow toward its target and ==damping== slows the return. Too much torque can drag the rest of the body along.",
+  "text": "Punch someone in the chest and the body bends, then straightens again. Game characters often manage only half of that. A normal animation does not bend, so the fist goes right through it. A limp ragdoll bends, but then it falls to the floor.\n\nAn ==active ragdoll== has a motor in every joint. An animation says which angle the joint should have, and the motor turns the joint toward it. It works like a spring: the farther the joint is from its goal, the harder it pulls. A spring alone would swing back and forth, so ==damping== is added, a brake that grows with the speed of the joint.\n\nIn the demo the same glove hits both robots. The faint robot is the pose the motors aim for, and the number above shows how far the body is from it. With less motor strength, the body takes longer to find its pose again.\n\nToo much strength has a price as well: a strong arm can drag along the body that holds it. And strong joints do not give balance. A body can keep a perfect pose while it tips over like a statue, so hip support has its own switch in the demo.",
   "sections": [
    [
     "Why it matters today",
@@ -984,7 +984,7 @@
   "title": "Physical hit reactions with partial ragdolls",
   "level": "core",
   "tagline": "let a shoulder take a hit while the feet keep moving",
-  "text": "A runner brushes a door frame. You want the shoulder to swing back while the next foot lands on time. A ==partial ragdoll== gives physics just the upper body. The moving hips still carry the torso forward. The price is a seam at the waist, where a sudden change in the walk can tug the simulated spine.",
+  "text": "A robot has to walk through a row of hanging sandbags. If the walk is only an animation, the bags swing through a body that feels nothing. If physics moves the whole body, the bags also spoil the walk. In the top half of the demo, the hips end up centimeters away from where the next step needs them.\n\nThe way out is to split the body at the waist. In a ==partial ragdoll==, physics moves only the chest, the arms and the head. The hips and legs stay with the animation, so each foot lands where and when it should. The moving hips pull the spine along, and motors in the upper joints turn the shoulders back to their pose.\n\nThe faint robot shows where the walk should be. In the bottom half the chest gives way at every bag, while the hips stay on time. Tap beside a robot to punch it yourself.\n\nThe price is a seam at the waist. The legs never feel the hit, so a punch that should knock someone over only turns the chest. And when the walk changes suddenly, the hips jerk the spine above them.",
   "sections": [
    [
     "Why it matters today",
@@ -1029,11 +1029,11 @@
   "title": "Ragdoll recovery: balance and get-up animation",
   "level": "core",
   "tagline": "catch a stumble or stand up from the pose where you landed",
-  "text": "Give someone a small push and they can take a step. A bigger push sends them to the floor. While a foot supports the body, ==balance feedback== can change where the other foot lands. Once the body falls, you need a different decision. Wait for support and room to stand, then use a ==pose snapshot== to start the get-up exactly where the fall ended.",
+  "text": "A small shove costs you one step. A big one puts you on the floor, and then you have to get up. A game needs a different answer for each.\n\nWhile one foot still carries the body, the next step can save it. ==Balance feedback== moves the place where the swinging foot will land. The farther the body leans past the standing foot, and the faster it is going, the longer that step becomes.\n\nAfter a fall, the game waits until the body lies still, has ground under it and has room to stand. Then it saves the position of every bone, a ==pose snapshot==, and blends from there into an animation of getting up. The top robot in the demo skips this and stands from one frame to the next. The bottom one starts from the way it landed. Switch on the low ceiling and both have to wait.\n\nA snapshot only joins two poses. A body that landed on its side still has to slide into an animation that starts on the back or on the front. You need one for each, and the player has to wait until it is over.",
   "sections": [
    [
     "Why it matters today",
-    "In SIMBICON, the swing leg adjusts to the body’s position and velocity relative to the supporting foot. Try leaning forward slowly, then taking a quick push from the same pose. The faster motion calls for a different step. The demo starts where a step has already failed. Pause when the bar fills and advance one frame to compare the two recoveries."
+    "In SIMBICON, the swing leg adjusts to the body’s position and velocity relative to the supporting foot. Try leaning forward slowly, then taking a quick push from the same pose. The faster motion calls for a different step. The demo starts where a step can no longer help, with a punch that knocks both robots down."
    ],
    [
     "When to use it",
@@ -1074,7 +1074,7 @@
   "title": "FABRIK vs CCD: inverse kinematics for a chain",
   "level": "deep",
   "tagline": "Pull a chain toward a target one pass at a time",
-  "text": "A mechanical arm needs to grab a moving handle. ==FABRIK== places its tip at the target, walks back preserving link lengths, then anchors the base and walks forward. ==Cyclic coordinate descent== turns one joint at a time to aim the tip. More passes reduce error but cannot extend a chain beyond its total length.",
+  "text": "A mechanical arm with three links has to grab a handle that keeps moving. The place of the handle is known. The angles of the joints are not, and many different sets of angles would reach it.\n\nSo the solver guesses, looks at the gap and tries again. ==FABRIK== treats the joints as points. It puts the tip on the target and walks back along the chain, placing each joint one link length from the one before. Now the base has left its place, so it is put back, and the same walk runs forward. One trip back and forth is a pass.\n\n==Cyclic coordinate descent== turns joints instead. It goes from the last joint to the first and rotates each one until the tip lies in the direction of the target. Here one round over all joints is a pass. Set the pass limit to 1 in the demo and drag the target. The line between tip and target is the gap that is left. Each extra pass makes it shorter, and each one takes time.\n\nNo number of passes makes the arm longer. When the target is outside the circle, both solvers stretch toward it and stop short. They also know nothing about natural movement, and return whatever bend the passes end in.",
   "sections": [
    [
     "When to use it",
@@ -1111,7 +1111,7 @@
   "title": "Dual quaternion skinning: fix the candy wrapper",
   "level": "deep",
   "tagline": "Keep a twisting sleeve from pinching shut",
-  "text": "Twist a wrist 180 degrees. Halfway up a sleeve the two transformed vertices point in opposite directions and their average lands on the bone. A ==dual quaternion== blends rotation and translation into a rigid transform per vertex. ==Sign correction== keeps equivalent rotations from cancelling. This preserves a round twist but can bulge at bent joints.",
+  "text": "Twist a character's hand by 180° and look at the sleeve. With ordinary skinning it pinches shut in the middle. A vertex halfway along follows both bones equally. One bone leaves it where it is. The other turns it to the opposite side of the arm. The average of those two places is the bone itself.\n\nThe mistake is to average places. Halfway between no turn and a half turn should be a quarter turn. A ==dual quaternion== holds the rotation and the movement of one bone in eight numbers. Average those numbers, scale the result, and you still have one rotation and one movement, so the vertex keeps its distance from the bone. The radius above the right sleeve stays the same at every angle.\n\nOne trap remains. The same rotation can be written in two ways, q and −q, and when you average the two, they cancel. ==Sign correction== flips one of them first. \"Negate wrist quaternion\" sets this trap on purpose, and the picture should not change.\n\nThe cost is close to that of ordinary skinning: eight numbers per bone in place of twelve, and a few more instructions per vertex. The weak spot is bending. A strongly bent elbow swells, and bones that stretch or scale need another method.",
   "sections": [
    [
     "When to use it",
@@ -1148,7 +1148,7 @@
   "title": "Animation compression: smaller clips, same pose",
   "level": "deep",
   "tagline": "Measure lost precision at the end of the sword",
-  "text": "A compact attack clip looks fine at the shoulder but its blade jitters. ==Quantization== rounds a track to a fixed number of representable levels. A small angle error travels down the hierarchy. An ==object-space error== test measures displaced points after composing the bones. Finding the cheapest acceptable bit rate takes offline work.",
+  "text": "A sword swing looks right in the animation tool, but in the game the tip of the blade trembles. The shoulder seems fine. The clip was made smaller to save memory, and the blade shows what was lost.\n\nA clip is mostly joint angles, stored many times per second for every bone. ==Quantization== keeps each angle in fewer bits, which leaves fewer values to choose from. With 3 bits there are 8 angles for the whole swing, and each real angle moves to the nearest one. In the demo, the white dots are the original path of the tip, and the larger dots are the path after rounding. Add bits until the two agree, then make the blade longer and look again.\n\nA small mistake at the shoulder grows along the arm and the sword. So a good compressor does not judge the angles. It rebuilds the whole pose and measures how far a point on the hand or the blade has moved. Each joint then gets the fewest bits that keep this ==object-space error== under a limit.\n\nTrying every number of bits for every joint takes time, but it happens once, before the game ships. What stays is a small cost in every frame, because each pose has to be unpacked before it can be used.",
   "sections": [
    [
     "When to use it",
@@ -1185,7 +1185,7 @@
   "title": "Inertialization: blend animations without a crossfade",
   "level": "deep",
   "tagline": "Interrupt a gesture without snapping the wrist",
-  "text": "Your character changes direction halfway through a swing. A hard cut snaps the arm. ==Inertialization== starts the new clip immediately and adds a fading ==pose offset== that begins with the old position and velocity difference. This saves evaluating the old graph, but its future footsteps and events stop too.",
+  "text": "In the middle of a swing the player presses another button, and the next animation has to start now. Switch to it in one frame and the arm jumps. The usual answer is a crossfade: play both animations for a moment and slide from one to the other. For as long as that lasts, the game has to work out two animations.\n\n==Inertialization== needs only one. At the switch it compares the arm on the screen with the arm in the new clip, and notes the difference in angle and in speed. The old clip then stops. The new one plays at once, with that difference added on top. This ==pose offset== fades to zero along a smooth curve.\n\nClick quickly in the demo to interrupt one swing with the next. The left arm jumps each time. The right arm bends its path, and the bar below shows how much of the correction is left.\n\nThe old clip is gone, though, along with every footstep sound and event it still had to play. And the offset is only arithmetic. Between two poses that are far apart, it can take the arm through places no animator would choose.",
   "sections": [
    [
     "When to use it",
@@ -1218,7 +1218,7 @@
   "title": "What is motion matching? Animation by search",
   "level": "deep",
   "tagline": "ask the mocap database which frame looks like now and where you want to go",
-  "text": "Your runner enters a sharp turn on the wrong foot. ==Motion matching== searches recorded frames for both the current pose and the path you want next. Two strides with the same speed can have opposite feet planted. More recorded turns improve coverage, but every extra frame needs storage and may add search work.",
+  "text": "A runner turns sharply and her legs cross, because the turn clip begins on the other foot. In a classic setup, somebody has listed every clip and every allowed jump between clips. Each new start, stop or turn adds more of those jumps to build and tune.\n\n==Motion matching== has no such list. It has one large collection of recorded movement and searches it about ten times per second. It looks for the frame that fits two things at once: the body now, meaning the place and speed of the feet and hips, and the path the player wants for the next second. The game plays on from the closest frame, and a short blend hides the jump.\n\nPoint somewhere in the demo and both robots run to it. The small grid on the right is the whole collection, one column per clip, and yellow marks the winning frame. Turn on \"Straight walks only\" to take the turns out of it. The robot then has to snap around, because the search can only return what somebody recorded.\n\nSo quality is bought with recordings. Each extra frame takes memory and can make the search slower, and every character on the screen runs its own search.",
   "sections": [
    [
     "When to use it",
@@ -1331,8 +1331,8 @@
   "name": "Learned motion matching",
   "title": "Learned motion matching explained",
   "level": "deep",
-  "tagline": "Replace a growing search table with fitted functions",
-  "text": "A motion database grows with every captured stride. In ==learned motion matching== a projector predicts a suitable motion state, a stepper advances it and a ==decompressor== reconstructs the pose. Fixed-size networks can replace the runtime table. Training takes time, and an unusual request may produce an inaccurate pose with no recorded frame to inspect.",
+  "tagline": "Replace a growing motion library with three small neural networks",
+  "text": "Motion matching gets better with every recording you add, and every recording has to sit in memory. Sooner or later a big library no longer fits.\n\n==Learned motion matching== trains three small neural networks on the library, and the game ships the networks in its place. The projector replaces the search. It takes what the player wants and returns a state, a short list of numbers that stands for one moment of movement. The stepper moves that state on by one frame. The ==decompressor== turns it back into a full pose. The last two run in every frame, the projector only now and then.\n\nThe size of the networks is fixed, so memory no longer grows with the recordings. You pay in time. Computing a pose takes longer than reading a stored one, and every change to the clips means hours of new training.\n\nThe networks also only estimate. Rings in the demo mark the nearest recorded feet. Raise \"Reproject every\" and small errors pile up until the projector corrects them. Drag the speed past 3 m/s, which the networks never saw in training, and the feet drift away from the rings. With plain motion matching you could open the bad frame and look at it. Here there is no frame to open.",
   "sections": [
    [
     "When to use it",

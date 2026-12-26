@@ -748,7 +748,7 @@
     modelNote:
       'Both 3D ships, Euler gimbal rings, and trails render live on your GPU with real Euler YXZ composition, SLERP, and NLERP quaternion math computed every frame.',
     tip: 'Drag on canvas to pitch into 90° gimbal lock',
-    hint: 'Top: Euler Y→X→Z angles with 3D gimbal rings (cyan yaw, yellow pitch, red roll). Bottom: quaternion SLERP or NLERP with optional double-cover sign flip. Drag anywhere on the canvas (or turn off Auto-animate) to pitch to ±90° and feel Euler yaw & roll collapse onto one axis while the quaternion keeps rolling freely.',
+    hint: 'Top: Euler Y→X→Z angles with 3D gimbal rings (cyan yaw, yellow pitch, pink roll). Bottom: quaternion SLERP or NLERP with optional double-cover sign flip. Drag anywhere on the canvas (or turn off Auto-animate) to pitch to ±90° and feel Euler yaw & roll collapse onto one axis while the quaternion keeps rolling freely.',
     params: [
       {
         k: 'pre',
@@ -1009,8 +1009,8 @@
               verdict: locked ? `GIMBAL LOCK · yaw/roll gap ${axisGap.toFixed(0)}°` : `yaw/roll axis gap ${axisGap.toFixed(0)}°`,
               verdictGood: !locked,
               caption: locked
-                ? 'At ±90° pitch the cyan yaw ring and red roll ring align onto the same axis—drag or adjust Manual roll to see both spin around world Y.'
-                : 'Drag vertically toward ±90° pitch until the cyan yaw ring and red roll ring collapse into one plane.',
+                ? 'At ±90° pitch the cyan yaw ring and pink roll ring align onto the same axis. Drag or adjust Manual roll to see both spin around world Y.'
+                : 'Drag vertically toward ±90° pitch until the cyan yaw ring and pink roll ring collapse into one plane.',
             },
             {
               label: 'Quaternion · incremental rotation (no gimbal rings)',
@@ -1079,7 +1079,7 @@
         if (i === 1 && !inManual) {
           const bw = 196,
             bh = 68,
-            bx = w - bw - 10,
+            bx = 10,
             by = h - bh - 16;
           ctx.fillStyle = 'rgba(13,20,19,0.86)';
           ctx.fillRect(bx, by, bw, bh);

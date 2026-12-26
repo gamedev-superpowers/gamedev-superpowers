@@ -1,8 +1,8 @@
 {
-  "source": "16a78b5f1337",
+  "source": "9ed3bd298369",
   "name": "Occlusion culling",
   "title": "O que é occlusion culling? Pule o que está escondido",
-  "tagline": "pule o que está atrás da parede",
+  "tagline": "Pule o que está atrás da parede",
   "text": "Em uma rua da cidade, a vista da câmera contém centenas de prédios, mas você só enxerga os poucos mais próximos; os outros ficam escondidos atrás deles. O frustum culling mantém todos, porque todos estão dentro do campo de visão.\n\nO ==occlusion culling== pula objetos escondidos atrás de outros mais próximos. Sistemas com bake (a precomputed visibility da Unreal e o occlusion culling antigo da Unity, que está sendo aposentado) cortam uma fase estática em células, offline, e guardam o que cada célula enxerga. Sistemas em tempo de execução testam os limites do objeto contra uma imagem de profundidade dos grandes ==oclusores==: com occlusion queries no hardware, com um pequeno depth buffer rasterizado por software na CPU ou com uma ==pirâmide de Z hierárquico== (Hi-Z) montada na GPU a partir da profundidade do frame anterior.\n\nO próprio teste gasta tempo e tem atraso, então só compensa onde grandes oclusores escondem muitos objetos: cidades, interiores, morros. Marque paredes grandes e prédios como oclusores (occluders), e objetos pequenos ou vazados (cercas, postes) só como ocluídos (occludees). Depois confira, com a visualização do culling e a contagem de draw calls, se ele tira mais do que custa.",
   "sections": {
     "When to use it": "Em cenas densas com oclusores grandes. Deixe de lado em campos abertos, cenas no espaço e câmeras de cima, onde pouca coisa fica escondida e o teste só soma custo.",
@@ -10,22 +10,22 @@
     "Common mistakes": "Marcar cada objeto pequeno como oclusor, o que incha o bake e o teste.\nEsperar que ajude em uma paisagem aberta.\nEsquecer de refazer o bake depois de mover paredes.\nTratar portas e oclusores móveis como estáticos, e os objetos surgem de repente quando a porta abre."
   },
   "question": {
-    "question": "Em uma fase urbana densa, você marca cada cerca de arame, poste de luz e caixote como oclusor, junto com os prédios. O custo do occlusion culling dispara e o FPS cai. Por quê?",
+    "question": "Em uma fase na cidade você marca tudo como oclusor: os prédios, mas também cada cerca, poste e caixote. O jogo fica mais lento. Por quê?",
     "answers": [
-      "Objetos pequenos ou vazados quase não tapam nada e encarecem os testes; deixe só oclusores grandes e sólidos",
-      "Malhas dinâmicas ou furadas marcadas como oclusores exigem um pré-passe de profundidade por software na CPU",
-      "Registrar caixotes como oclusores desliga o frustum culling nos prédios atrás deles"
+      "Cercas, postes e caixotes não escondem quase nada, e cada um dá mais trabalho ao teste",
+      "Oclusores demais desligam o teste inteiro, então todos os prédios da cidade são desenhados",
+      "Um objeto marcado como oclusor não é mais pulado quando está fora da câmera"
     ],
-    "why": "Paredes grandes e opacas, morros e fachadas tapam muita geometria com pouco custo de teste. Objetos pequenos e cercas furadas somam custo e tapam quase zero pixel, então marque-os só como ocluídos.",
+    "why": "Um prédio pode esconder uma rua inteira. Um caixote esconde poucos pixels, e dá para ver através de uma cerca, então eles custam mais do que economizam. Marque como oclusores só coisas grandes e sólidas, como prédios e morros, e deixe que eles escondam as pequenas. O teste não se desliga, e objetos fora da câmera continuam sendo pulados.",
     "practice": [
       {
-        "question": "Com occlusion culling Hi-Z de uma fase, usando o depth buffer do frame anterior, os objetos de um armário somem por 1 frame no instante em que a porta de correr abre. Por quê?",
+        "question": "Um jogo acha os objetos escondidos com a imagem de profundidade do frame anterior. Uma porta de correr se abre, e por um frame falta o que está atrás dela. Por quê?",
         "answers": [
-          "A pirâmide do frame anterior ainda tem a porta fechada e descarta por engano o que acabou de aparecer",
-          "A animação da porta só atualiza os limites de culling no segundo frame do movimento",
-          "O Hi-Z só refaz a pirâmide de mips a cada quatro frames para poupar banda"
+          "A imagem antiga ainda mostra a porta fechada, então o que está atrás conta como escondido",
+          "O que está atrás da porta conta como fora da câmera até ela abrir por completo",
+          "A imagem de profundidade só é desenhada a cada quatro frames, para poupar tráfego de memória"
         ],
-        "why": "O Hi-Z do frame anterior chega 1 frame atrasado quando algo aparece de repente (giros rápidos de câmera, portas abrindo). O occlusion culling em duas fases resolve: testa de novo o que foi descartado contra a profundidade recém-desenhada do frame atual."
+        "why": "No frame anterior a porta estava fechada, então o teste diz que tudo atrás dela está escondido. Virar a câmera depressa causa o mesmo buraco. A cura é o culling em duas fases: desenhe o que estava visível e depois teste de novo os objetos pulados com a profundidade nova. As coisas estavam na câmera o tempo todo, só cobertas, e a imagem é desenhada em todos os frames."
       }
     ]
   },

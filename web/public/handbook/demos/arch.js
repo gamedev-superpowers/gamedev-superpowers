@@ -1,13 +1,10 @@
 // Demos for the architecture and systems design chapters
 (() => {
   const { define, U } = window.Demo; const { C } = U;
-  const plot = (ctx, x0, y0, w, h, pts, col, { lo, hi, dash, lw = 1.5 } = {}) => { const ys = pts.map((p) => p[1]), a = lo ?? Math.min(...ys), b = hi ?? Math.max(...ys), xs = pts.map((p) => p[0]), xa = Math.min(...xs), xb = Math.max(...xs);
-    const X = (x) => x0 + ((x - xa) / (xb - xa || 1)) * w, Y = (y) => y0 + h - ((y - a) / (b - a || 1)) * h; ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) ctx.setLineDash(dash); ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; return { X, Y }; };
   const box = (ctx, x, y, w, h, label, stroke = C.line, fill = C.bg2, color = C.ink, size = 10) => {
     U.shape(ctx, x, y, w, h, fill, stroke);
     U.text(ctx, label, x + w / 2, y + h / 2 + size * 0.36, color, size, 'center');
   };
-  const axes = (ctx, x0, y0, w, h) => { ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + h); ctx.lineTo(x0 + w, y0 + h); ctx.stroke(); };
 
   // ---------- ECS: objects scattered in memory vs packed arrays (measured) ----------
   // Timing: both loops really run in this tab every frame (V8 object graph vs Float32Array).
@@ -122,7 +119,7 @@
       const copies=focus<0?dup:Math.max(0,occ[focus]-1);
       const users=focus<0?n:combos.filter(c=>c[focus]).length;
       U.lanes(ctx, H, [
-        { label: 'a family tree', good: !copies, verdict: `${copies} abilities written twice`, caption: 'red boxes repeat code that already exists on another branch' },
+        { label: 'a family tree', good: !copies, verdict: `${copies} abilities written twice`, caption: 'pink boxes repeat code that already exists on another branch' },
         { label: 'a list of parts', good: true, verdict: `${users} objects share ${focus < 0 ? occ.filter(Boolean).length : Number(!!users)} parts`, caption: 'a new creature is a new list, not new code' },
       ], (ctx, w, h, i) => {
         if (!i) {
@@ -154,14 +151,10 @@
     const mx = (x1 + x2) / 2, t = 1 - u;
     return [t ** 3 * x1 + 3 * t * t * u * mx + 3 * t * u * u * mx + u ** 3 * x2, t ** 3 * y1 + 3 * t * t * u * y1 + 3 * t * u * u * y2 + u ** 3 * y2];
   }
-  function glowOrb(ctx, x, y, r, col) {
-    ctx.save(); ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 10;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
   define('event-bus', {
     h: 460,
     fidelity: 'model',
-    modelNote: 'An animated model of three dispatch strategies (direct calls, immediate events, queued events); the call order is real, but no engine or timing is involved.', hint: 'The robot dies and six systems must know. Follow the orange squares.',
+    modelNote: 'An animated model of three dispatch strategies (direct calls, immediate events, queued events); the call order is real, but no engine or timing is involved.', hint: 'The robot dies and six systems must know. Follow the red squares.',
     params: [{ k: 'rate', label: 'Events per second', min: 0.2, max: 2, step: 0.1, v: 0.5 }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },
@@ -256,7 +249,7 @@
   const CLS = ['Player', 'Enemy', 'Inventory', 'Shop', 'Quest', 'Settings', 'Pause', 'Respawn', 'Profile', 'Lobby', 'Crafting', 'Mail'];
   const USES = CLS.map((_, k) => [k % 2 === 0 || k === 7, k % 3 !== 2, k % 4 === 1 || k > 8]);
   define('service-locator-and-dependency-injection', {
-    h: 440, hint: 'Every few seconds the game moves to another platform. Red robots are files you must open and change.',
+    h: 440, hint: 'Every few seconds the game moves to another platform. Pink robots are files you must open and change.',
     params: [{ k: 'svc', label: 'Swap which service', type: 'select', options: ['Save', 'Audio', 'Analytics'], v: 'Save' }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },
@@ -264,7 +257,7 @@
       U.clear(ctx, H); const si = ['Save', 'Audio', 'Analytics'].indexOf(P.svc), touched = USES.filter((u) => u[si]).length, flash = (S.t % 4) < 1.8;
       U.lanes(ctx, H, [
         { label: 'everyone calls the service directly', good: false, verdict: `new ${P.svc.toLowerCase()} service: ${touched} files to change`, caption: 'each file knows exactly which service it uses, so all of them must change' },
-        { label: 'one file hands out the services', good: true, verdict: `new ${P.svc.toLowerCase()} service: 1 file to change`, caption: 'the other files only ask for a service, and the orange robot chooses which one they get' },
+        { label: 'one file hands out the services', good: true, verdict: `new ${P.svc.toLowerCase()} service: 1 file to change`, caption: 'the other files only ask for a service, and the red robot chooses which one they get' },
       ], (ctx, w, h, i) => {
         const top = 40, ground = h - 40, spots = [190, 320, 450], icons = ['chest', 'speaker', 'screen'], tone = i ? C.good : C.bad;
         CLS.forEach((_, k) => {
@@ -509,7 +502,7 @@
 
   // ---------- Damage formulas ----------
   define('damage-formulas', {
-    h: 470, hint: 'Armor slowly rises from 0 to 300 and back. Blue is a small hit of 10, orange is a big hit of 100. The height shows how much of each hit gets through.',
+    h: 470, hint: 'Armor slowly rises from 0 to 300 and back. Blue is a small hit of 10, red is a big hit of 100. The height shows how much of each hit gets through.',
     params: [{ k: 'k', label: 'K (armor for 50% reduction)', min: 25, max: 300, step: 5, v: 100 }, { k: 'sub', label: 'Subtraction: armor per point', min: 2, max: 30, step: 1, v: 10 }, { k: 'pct', label: 'Linear: % per armor', min: 0.1, max: 1, step: 0.05, v: 0.4, unit: ' %' }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },

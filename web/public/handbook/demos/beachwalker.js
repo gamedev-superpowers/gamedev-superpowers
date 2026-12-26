@@ -27,7 +27,7 @@
   const ROWS = 6;
   function build(ground) {
     const w = { bodies: [], joints: [], feet: [], t: 0, angle: 0, drive: 0, hold: null }, add = (b) => { w.bodies.push(b); return b; }, pin = (a, b, p) => { w.joints.push({ a, b, la: own(a, p), lb: own(b, p), force: 0, gap: 0 }); };
-    const P = [L.a, -L.l], frame = add(body([[-L.a, -L.l], [L.a, -L.l], [L.a * 0.8, 0.34], [-L.a * 0.8, 0.34]], 14, { who: 'frame' })), crank = add(body([[-L.m, 0], [L.m, 0]], 4, { who: 'crank' })); crank.x = crank.y = 0; crank.shape = [[0, 0]]; w.frame = frame; w.crank = crank; pin(frame, crank, [0, 0]);
+    const frame = add(body([[-L.a, -L.l], [L.a, -L.l], [L.a * 0.8, 0.34], [-L.a * 0.8, 0.34]], 14, { who: 'frame' })), crank = add(body([[-L.m, 0], [L.m, 0]], 4, { who: 'crank' })); crank.x = crank.y = 0; crank.shape = [[0, 0]]; w.frame = frame; w.crank = crank; pin(frame, crank, [0, 0]);
 
     for (let r = 0; r < ROWS; r++) for (const side of [-1, 1]) {
       const angle = r * Math.PI / 3, q = pose(side < 0 ? angle : Math.PI - angle, 1), at = (k) => [q[k][0] * side * -1, q[k][1]], rod = (a, b) => add(body([at(a), at(b)], 1, { who: 'rod', row: r, side }));
@@ -64,7 +64,7 @@
   function load(w, cargo) { const f = w.frame; f.own ||= 1 / f.ii; const total = 14 + cargo; f.im = 1 / total; f.ii = 1 / (f.own + cargo * 0.35); f.cargo = cargo; }
 
   // ---------------------------------------------------------------- shapes
-  const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), SEA = light('#5f7f96'), BELLY = light('#e9eef0'), INK = light('#1c2730'), TUBE = light('#f0dba4'), WHITE = [1, 1, 1];
+  const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), SEA = light('#5f7f96'), BELLY = light('#e9eef0'), INK = light('#1c2730'), WHITE = [1, 1, 1];
   const spot = (z) => (z - 2.5) * 0.46;
   function blob(solid, x, y, z, rx, ry, rz, tint, glow = 0) { const ball = new T.SphereGeometry(1, 16, 10).toNonIndexed().attributes.position, n = V(); for (let i = 0; i < ball.count; i++) { const at = [ball.getX(i), ball.getY(i), ball.getZ(i)]; n.set(at[0] / rx, at[1] / ry, at[2] / rz).normalize(); solid.push([x + at[0] * rx, y + at[1] * ry, z + at[2] * rz], n.toArray(), tint, glow); } return solid; }
   // A skin over rings along the x axis: ring(u) gives [x, y, half height, half width].

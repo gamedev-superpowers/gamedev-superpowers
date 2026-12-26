@@ -1,24 +1,24 @@
-## Why shipping full world state fails—and why naive lockstep feels terrible
+## Send the whole world, or only the inputs
 
-Suppose you are building an RTS with 2,000 units. Sending every unit's position, velocity, health, and facing (48 bytes) at 30 Hz costs `2,000 × 48 B × 30 = 2.88 MB/s` (**23 Mbps**) *per client*. Over residential connections, state replication collapses before the first battle starts.
+Suppose you are building a strategy game with 2,000 units. Position, velocity, health and facing take 48 bytes for each unit. Sent 30 times a second, that is `2,000 × 48 B × 30 = 2.88 MB/s`, or 23 Mbps, for every client. Many home connections cannot keep up with that.
 
-**Deterministic lockstep** flips the architecture: every peer runs the **exact same simulation**, and over the wire you only send tiny **player inputs** (`~16–32 bytes` per tick = **0.5–1 KB/s** per player).
+With ==deterministic lockstep==, every machine runs exactly the same simulation, and only the players' inputs travel. That is about 16 to 32 bytes per tick, or 0.5 to 1 KB/s per player.
 
-Now try plain input-delay lockstep in a 60 fps fighting game over a `100 ms` RTT link (`50 ms` one-way = `3 frames` of flight time):
+The simplest form waits for the other player's input before it runs a tick. Try that in a 60 fps fighting game with a round trip of 100 ms, which is 50 ms or 3 frames each way:
 
-1. Every button press must sit in a local buffer for `3–5 frames` (`50–83 ms`) waiting for the remote player's input for the same tick. The game feels like steering a boat through mud.
-2. Any single late packet freezes **every** player's screen simultaneously.
-3. Worse: if **one bit** of simulation state diverges between Machine A and Machine B on frame 420 (say a `0.0000001` float rounding difference in a collision test), a projectile misses on A and hits on B. Within 5 seconds, the two players are fighting completely different matches—a **desync**.
+1. Every press waits 3 to 5 frames (50 to 83 ms) until the other player's input for the same tick is there. The controls feel heavy.
+2. One late packet stops the picture for every player.
+3. One different bit is enough to split the match. Say a collision test on frame 420 is rounded differently by `0.0000001`. The shot misses on machine A and hits on machine B, and 5 seconds later the two players are in different matches. This is called a ==desync==.
 
-Modern deterministic games solve feel with **rollback netcode (GGPO)** and solve desyncs with strict **bit-exact simulation** plus continuous **state-hash verification**.
+Rollback, which the next section explains, solves the first two. Against the third, the simulation has to give the same bits on every machine. To notice when it does not, the machines keep comparing checksums of their states.
 
 ---
 
-## Input delay vs Rollback netcode (GGPO)
+## Input delay and rollback
 
-**Rollback** (pioneered by Tony Cannon's GGPO) does not wait for remote inputs until its window is full. It **predicts** the remote player's input (typically by repeating their last confirmed input, which is usually right because players hold a direction or a button for many frames) and simulates immediately so local controls feel **0–2 frames responsive**.
+==Rollback==, pioneered by Tony Cannon's GGPO, guesses what the other player pressed and goes on. It only waits after it has guessed a certain number of frames, which is called its window. The usual guess is the last input that arrived. It is mostly right, because players hold a direction or a button for many frames. Your own controls answer within 0 to 2 frames.
 
-When a delayed remote input packet finally arrives `k` frames late and contradicts the prediction:
+Sometimes the real input arrives `k` frames late and the guess was wrong:
 
 ```text
 Tick:       100      101      102      103      104 (now)
@@ -30,40 +30,41 @@ Remote:     [R]  (predicted:  [R]      [R]      [R])
 Rollback inside frame 104 (before rendering):
   1. Restore saved snapshot of Tick 101
   2. Re-simulate ticks 101 -> 102 -> 103 -> 104 using true [X] + local [A, B, B, B]
-  3. Render corrected Tick 104 seamlessly
+  3. Render corrected Tick 104
 ```
 
-This creates a hard CPU performance contract:
+This sets a hard limit on how long a tick may take:
 
-- At `60 Hz` (`16.67 ms` per frame) with a max rollback window of `k = 7` frames (`~117 ms` one-way / `~230 ms` RTT), one render frame may have to run **1 rollback restore + 8 simulation ticks + rendering**.
-- That means a single simulation step **must cost `< 0.5–1.0 ms`** on minimum-spec hardware, and state save/restore must be a flat `memcpy` taking microseconds (e.g., a `64 KB` POD `SimState` copies at 20 GB/s in **3.3 microseconds**).
-- Most shipping games use **hybrid delay + rollback**: add `1–3` frames (`17–50 ms`) of fixed input delay to absorb normal jitter, then let rollback handle `5–7` additional frames of latency with minimal visual snapping.
+- At 60 Hz a frame lasts 16.67 ms. A window of `k = 7` frames covers about 117 ms one way, or 230 ms there and back. One frame may then have to restore a state, run 8 ticks and draw.
+- So one tick has to stay below 0.5 to 1.0 ms on the slowest machine you support. Saving and restoring the state should be one plain copy of memory. A state of 64 KB copies in 3.3 microseconds at 20 GB/s.
+- Most released games mix the two. They delay the player's own input by 1 to 3 frames (17 to 50 ms), which hides small delays, and leave 5 to 7 more frames to rollback.
 
 ---
 
-## Bit-exact determinism pitfalls (fixed-point vs strict float)
+## Where two machines compute different results
 
-Achieving bit-for-bit identical math across Intel x64, AMD x64, Apple Silicon ARM64, and different compilers (MSVC, Clang, GCC) is notoriously treacherous. Here are the exact traps that cause silent cross-platform desyncs:
+Intel, AMD and Apple's ARM processors do not always round in the same way, and neither do the compilers MSVC, Clang and GCC. These are the usual places where it goes wrong:
 
-| Trap | Why it diverges | Fix |
+| Cause | Why the results differ | What to do |
 | --- | --- | --- |
-| **FMA contraction** (`a * b + c`) | CPUs with FMA3/NEON round `a * b + c` once; SSE2 rounds twice (`(a * b) + c`), differing by 1 ULP | Compile simulation with `-ffp-contract=off` (Clang/GCC) or `/fp:strict` (MSVC), or use integer fixed-point |
-| **`libm` transcendentals** (`sin`, `cos`, `atan2`, `pow`, `exp`) | IEEE-754 mandates exact rounding for `+ - * / sqrt`, **not** transcendentals; glibc, MSVCRT, and libSystem differ by 1–4 ULPs | Ship your own deterministic polynomial/CORDIC/LUT math library inside the sim—never call `<cmath>` trig |
-| **x87 80-bit & FTZ/DAZ flags** | Legacy 32-bit x87 keeps intermediates in 80-bit registers; audio/physics middleware sometimes flips SSE `MXCSR` flush-to-zero bits | Enforce SSE2/64-bit IEEE mode, save/restore `MXCSR` (`FE_TONEAREST`, no FTZ) around sim ticks |
-| **Container iteration order** | Iterating `std::unordered_map`, `std::set` of raw pointers, or hash maps with randomized seeds applies forces in different orders (`(a+b)+c != a+(b+c)`) | Use flat dense arrays indexed by deterministic `uint32_t EntityId` allocated monotonically |
-| **Heap pointers & padding in state** | Raw pointers differ per run; uninitialized struct padding bytes poison state hashes | Store indices/handles only; `memset` state structs or serialize fields explicitly |
+| Joined multiply and add (`a * b + c`, called FMA) | Processors with FMA3 or NEON round once. SSE2 rounds twice, `(a * b) + c`. The results can differ by 1 ULP, the smallest step between two floats | Compile the simulation with `-ffp-contract=off` (Clang, GCC) or `/fp:strict` (MSVC), or use whole numbers |
+| `sin`, `cos`, `atan2`, `pow` and `exp` from the C library | The IEEE-754 standard fixes the rounding of `+ - * /` and `sqrt`, and leaves these open. glibc, MSVCRT and libSystem differ by 1 to 4 ULPs | Ship your own functions, built from polynomials, CORDIC or tables, and never call `<cmath>` for them inside the simulation |
+| Processor settings | Old 32-bit x87 code keeps results in 80-bit registers. Audio or physics libraries sometimes switch on flush-to-zero (FTZ, DAZ) in the `MXCSR` register, which turns tiny numbers into 0 | Build for SSE2 or 64-bit. Save `MXCSR` before each tick, set `FE_TONEAREST` and no FTZ, and restore it afterwards |
+| Order of a list | `std::unordered_map`, a `std::set` of pointers or a hash map with a random seed adds up forces in a different order, and `(a+b)+c != a+(b+c)` | Use flat arrays, indexed by a `uint32_t EntityId` that only counts up |
+| Pointers and padding in the state | Pointers differ in every run, and the unused bytes between the fields of a struct hold leftovers that change the checksum | Store indices. Clear the structs with `memset`, or write their fields one by one |
 
-When cross-platform determinism (PC vs Console vs Mobile) is mandatory, **integer fixed-point arithmetic (`Q16.16` or `Q32.32`)** eliminates every floating-point rounding mode, FMA, and subnormal quirk in one stroke—integer `int64_t` addition, subtraction, multiplication, and bit-shifts are **100% identical** on every CPU ever built.
+If a PC, a console and a phone have to agree, fixed-point numbers (`Q16.16` or `Q32.32`) remove the problems with rounding, FMA and tiny numbers in one step. They are whole numbers, and `int64_t` addition, subtraction, multiplication and shifts give the same bits on every processor.
 
 ---
 
-## Deterministic Q16.16 math + Rollback engine with ring-buffer snapshots
+## A rollback core in C++
 
-Below is a complete, self-contained C++17 core showing:
-1. Bit-exact `Q16.16` fixed-point `mul`, `div`, and integer `sqrt` (range `±32,767.9999`, resolution `1/65,536 ≈ 0.000015`).
-2. A fixed ring of the last 32 frames (flat POD `SimState` plus both inputs), with no allocation.
-3. Canonical **FNV-1a state hashing** that never touches struct padding, compared only for frames both peers know for certain. A guessed state differs without any desync.
-4. A rollback and re-simulation loop that stalls when its window is full, because dropping an input that arrives too late is itself a desync.
+The code below is complete C++17. It contains:
+
+1. `Q16.16` numbers with `mul`, `div` and a whole-number `sqrt`. They reach from -32,768 to `32,767.9999`, in steps of `1/65,536 ≈ 0.000015`.
+2. A ring of the last 32 frames, each with a flat `SimState` and both inputs. It allocates no memory while the game runs.
+3. An FNV-1a checksum of the state that reads field by field, so it never touches the padding. It is compared only for frames that both sides know for certain. A guessed state can differ without a desync.
+4. The rollback loop. It stops and waits when its window is full, because an input that arrives too late to be used would itself cause a desync.
 
 ```cpp
 #include <algorithm>
@@ -174,7 +175,7 @@ public:
     static constexpr uint32_t RING_SIZE    = 32; // Power of 2, room for old and early frames
     static constexpr uint32_t RING_MASK    = RING_SIZE - 1;
 
-    SimState state{};       // State at the START of state.frame
+    SimState state{};       // State at the start of state.frame
     uint32_t confirmed = 0; // Every remote input for frames < confirmed has arrived
 
     explicit RollbackSession(uint32_t localPlayer) : local(localPlayer), remote(1 - localPlayer) {}
@@ -229,7 +230,7 @@ private:
 
     void simulateOne() {
         Slot& s = slots[state.frame & RING_MASK];
-        s.before = state;                                       // Save BEFORE stepping
+        s.before = state;                                       // Save before stepping
         if (!known(state.frame)) s.in[remote] = lastRemote;     // Guess: they keep holding it
         stepSimulation(state, s.in);
     }
@@ -241,10 +242,19 @@ private:
     }
 };
 ```
+```plain
+Two players each run the whole game, and only their button presses go over the network. This works only if both computers calculate exactly the same. So all numbers are whole numbers.
 
-### Run it: two peers, bad network
+1. A fraction is stored as a whole number that counts steps of 1/65,536. Every processor gets the same result with those.
+2. The buttons of the other player arrive late. Guess that they still hold what they held last, save the state before each frame, and play on.
+3. If the real buttons arrive and the guess was wrong, go back to the saved state of that frame, and play everything since then again.
+4. If the other side is more than 8 frames behind, wait.
+5. Both sides compare a checksum of a frame that can no longer change. If the two differ, the games have drifted apart.
+```
 
-Paste this below the code above and compile it with C++17. Two sessions play 3,000 steps against each other with 5% packet loss. At 5 frames of latency nothing stalls and every compared hash matches; at 12 frames, more than the window, the game stalls and still never desyncs; and one input that was simulated but never sent is reported as a desync.
+### Run it: two peers on a bad network
+
+Paste this below the code above and compile it with C++17. Two sessions play 3,000 steps against each other and lose 5% of their packets. With 5 frames of latency nothing stalls, and every checksum that is compared matches. With 12 frames, which is more than the window, the game stalls and still never desyncs. An input that was simulated but never sent is reported as a desync.
 
 ```cpp
 #include <cstdio>
@@ -300,30 +310,30 @@ int main() {
 
 ---
 
-## Bandwidth budgets and packet redundancy
+## Packet size and lost packets
 
-Never send lockstep inputs over TCP: one dropped packet stalls the entire TCP stream for `1–2 RTT` (`100–200 ms`) via head-of-line blocking, turning a tiny 1% packet-loss blip into a massive freeze.
+Do not send the inputs over TCP. TCP delivers everything in order, so one lost packet holds back all the later ones for 1 to 2 round trips (100 to 200 ms). At 1% loss, the game keeps freezing.
 
-Instead, send **redundant UDP datagrams** every tick, each carrying all the inputs the peer has not acknowledged yet:
+Send a UDP packet every tick, and put all the inputs into it that the other side has not confirmed yet:
 
-| Payload field | Bytes | Notes |
+| Part of the packet | Bytes | Why |
 | --- | --- | --- |
-| Header (magic, seq, latest frame, acked frame) | `12 B` | Identifies packet and confirms remote receipt |
-| Every local input the peer has not acknowledged, typically up to `8` (`4 B` × 8) | `32 B` | A lost packet costs nothing: the next one carries the same inputs again |
-| Periodic state hash (every 4th or 8th frame) | `8 B` | Detects desyncs immediately without bloating packets |
-| IPv4 + UDP header overhead | `28 B` | Wire overhead |
-| **Total per 60 Hz packet** | **`80 B`** | **`80 B × 60 Hz = 4.8 KB/s` (38.4 kbps)** |
+| Header (a marker for your game, sequence number, newest frame, confirmed frame) | `12 B` | Names the packet and confirms what has arrived |
+| Every own input that is not confirmed yet, typically up to `8` (`4 B` × 8) | `32 B` | A lost packet costs nothing, because the next one carries the same inputs again |
+| Checksum of the state, every 4th or 8th frame | `8 B` | Finds a desync early, for few bytes |
+| IPv4 and UDP headers | `28 B` | Added by the network |
+| Total per packet | `80 B` | At 60 Hz: `80 B × 60 = 4.8 KB/s`, or 38.4 kbps |
 
-Even with 8× redundancy and full checksums, lockstep rollback uses **less than 5 KB/s**—roughly **600× less bandwidth** than replicating 2,000 RTS units.
+Even with every input sent up to 8 times and a checksum in the packet, this stays under 5 KB/s. Sending the state of 2,000 units takes about 600 times as much.
 
-> [!TIP] Time-sync drift matters as much as latency
-> If Peer A runs at `60.02 Hz` and Peer B runs at `59.98 Hz`, Peer A will slowly pull ahead by 4+ frames. Peer A then has to guess more of Peer B's inputs and rolls back constantly, while Peer B already has Peer A's inputs in time and sees none ("one-sided rollback"). Exchange frame-advantage counters in packet headers and gently stretch the faster peer's frame interval by `0.5–1.0 ms` whenever their advantage exceeds `1–2` frames.
+> [!TIP] Two clocks never run at the same speed
+> If machine A runs at 60.02 Hz and machine B at 59.98 Hz, A is 4 frames ahead after 100 seconds. It then has to guess more of B's inputs and rolls back all the time, while B already has A's inputs and never does. This is called one-sided rollback. Send along how many frames you are ahead. While one side leads by more than 1 to 2 frames, make its frames 0.5 to 1.0 ms longer.
 
 ---
 
-## Common failure modes
+## Common mistakes
 
-- **Audio and VFX machine-gunning during rollback:** Re-simulating 5 frames replays the same punch-hit event 5 times. Decouple presentation from simulation: tag audio/particle spawns with `(frame, entityId, eventId)` and only trigger once, or cancel/re-trigger cleanly after the rollback loop finishes.
-- **Polluting the simulation PRNG with cosmetic calls:** Calling the same random generator for camera shake or particle sparks as for critical-hit rolls guarantees an instant desync the moment one player looks in a different direction or runs at a lower graphics setting. Keep a dedicated `SimState::prngState` that only deterministic gameplay code can touch.
-- **Forgetting snapshot coverage on hidden subsystems:** Rolling back character positions while forgetting cooldown timers, animation state-machine frames, or physics sleep flags causes subtle "phantom desyncs" that only trigger on rollback frames. Store the *entire* authoritative simulation inside a single serializable memory block.
-- **Unbounded rollback spiral of death:** If resimulating 8 frames takes `18 ms` (exceeding the `16.67 ms` frame budget), the machine falls further behind every frame, triggering even deeper rollbacks. Cap `MAX_ROLLBACK` (7–8 frames) and stall briefly if the remote peer exceeds it.
+- Sounds and effects repeat. A punch plays its sound again each time its frame is simulated again. Give every sound and particle an ID made of `(frame, entityId, eventId)` and play it only once, or stop it and start it again when the rollback is over.
+- Effects use the random numbers of the simulation. If camera shake or sparks draw from the same generator as critical hits, two players desync as soon as one looks another way or plays with lower graphics settings. Keep `SimState::prngState` for the rules of the game only.
+- The saved state misses something. Positions go back, but a cooldown, an animation state or the sleep flag of a physics object does not. The two machines then drift apart only after a rollback, which makes the cause hard to find. Keep the whole simulation in one block of memory.
+- The rollback takes longer than the frame. If 8 ticks take 18 ms and the frame has 16.67 ms, the machine falls further behind, and the next rollback is even deeper. Limit `MAX_ROLLBACK` to 7 or 8 frames, and wait for the other side when that is not enough.

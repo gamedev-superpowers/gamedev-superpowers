@@ -65,10 +65,10 @@ The player's own swing can be far faster and messier than an animation, and arri
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [The Continuity of Splines](https://www.youtube.com/watch?v=jvPPXbo87ds) (Freya Holmér, 2022, Minute 48). What a Catmull-Rom spline does, shown in motion.
 - [Blade Trails [Effects]](https://www.youtube.com/watch?v=X0GdWg2Q7z8) (Masahiro Sakurai, 2024). Four minutes on the two ways to draw a sword's afterimage and why a literal copy of the swing often fails.
 - [The Visual Effects of inFAMOUS: Second Son](https://www.youtube.com/watch?v=o2yFxPY2b1o) (Matt Vainio (Sucker Punch), 2014, Minutes 7 to 12). How smoke ribbons get a stable facing direction and some life from noise in their width.
 - [Weapon Trail tessellation issue?](https://forums.unrealengine.com/t/weapon-trail-tessellation-issue/7567) (Epic Developer Community Forums, forum thread). A developer finds out why a trail that was round in the editor turned into straight pieces in the game.
+- [The Continuity of Splines](https://www.youtube.com/watch?v=jvPPXbo87ds) (Freya Holmér, 2022, Minute 48). What a Catmull-Rom spline does, shown in motion.
 - [Trail Renderer component](https://docs.unity3d.com/6000.0/Documentation/Manual/class-TrailRenderer.html) (Unity Technologies, 2026). The settings every trail system has: point lifetime, spacing, width curve, facing and texture mode.
 - [ENiagaraRibbonUVDistributionMode](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/Niagara/ENiagaraRibbonUVDistributionMode) (Epic Games, docs). The ways Unreal can lay a texture along a ribbon, stretched or tiled.
 - [Trail3D](https://docs.godotengine.org/en/stable/classes/class_trail3d.html) (Godot Engine, docs). Godot's trail node and its lifetime, spacing and tiling settings.

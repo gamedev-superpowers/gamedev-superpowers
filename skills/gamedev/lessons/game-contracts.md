@@ -57,7 +57,7 @@ Relying on a chat message as the agreement. Splitting profits without saying wha
 
 ## Clauses to take to a lawyer
 
-```
+```text
 Contractor   deliverables, dates, fee, kill fee, assignment, portfolio use,
              third-party material, credit
 Co-founder   shares, vesting, roles, who decides, leaving, death,

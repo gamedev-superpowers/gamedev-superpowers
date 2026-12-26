@@ -11,7 +11,7 @@ Raise gravity by 30% to make the jump "snappier" and the height drops to 77% of 
 
 Take the two equations above and solve for the physics numbers:
 
-```
+```text
 from tₐ = v₀ / g:          v₀ = g · tₐ
 substitute in h = v₀²/2g:  h = g · tₐ² / 2
 so:                        g  = 2h / tₐ²
@@ -31,7 +31,7 @@ These are the numbers the lesson's demo shows in its header.
 
 Level designers often think in gaps, not seconds. If the character runs at a constant horizontal speed vₓ and the apex should come after a horizontal distance xₕ, then tₐ = xₕ / vₓ, and:
 
-```
+```text
 g  = 2h · vₓ² / xₕ²
 v₀ = 2h · vₓ / xₕ
 ```
@@ -44,7 +44,7 @@ A symmetric parabola rises and falls in the same time, and players read the long
 
 The rise is unchanged, so the height and time to apex still hold. The fall from height h takes:
 
-```
+```text
 h = (m·g) · t_fall² / 2   →   t_fall = tₐ / √m
 ```
 
@@ -95,10 +95,17 @@ const J = jumpFrom(84, 0.36); // 3.5 tiles of 24 px, 360 ms to the top
 for (const method of ['euler', 'semi', 'exact'])
   console.log(method.padEnd(6), [30, 60, 144].map((hz) => `${hz} Hz: ${measureApex(J, hz, method).toFixed(2)} px`).join('   '));
 ```
+```plain
+Turns two wishes of a designer into gravity and launch speed: how high the jump goes, and how long it takes to get there. Then it tests three ways to move the player.
+
+1. The jump should be 84 pixels high and take 0.36 seconds to the top. Two short formulas give gravity and launch speed.
+2. Move the player in small steps, in three ways: position first, speed first, or with the exact formula for a falling body.
+3. Measure the top of the jump at 30, 60 and 144 steps per second. The first two ways give a different height each time. The exact one is never more than 0.03 pixels off.
+```
 
 Output:
 
-```
+```text
 euler  30 Hz: 91.89 px   60 Hz: 87.93 px   144 Hz: 85.62 px
 semi   30 Hz: 76.34 px   60 Hz: 80.15 px   144 Hz: 82.38 px
 exact  30 Hz: 83.97 px   60 Hz: 83.97 px   144 Hz: 84.00 px
@@ -106,7 +113,7 @@ exact  30 Hz: 83.97 px   60 Hz: 83.97 px   144 Hz: 84.00 px
 
 The error has a closed form too. With ==semi-implicit Euler== (velocity first, the most common game integrator), after n steps of size dt the height is lower than the true curve by g·dt·t/2. At the apex that is
 
-```
+```text
 error = g · dt · tₐ / 2 = h · dt / tₐ
 ```
 

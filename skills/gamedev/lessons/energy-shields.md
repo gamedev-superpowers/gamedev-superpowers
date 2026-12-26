@@ -65,10 +65,10 @@ A dome around the player's own head covers both eyes with see-through pixels. Ke
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Screen-reading shaders (Godot 4)](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html) (Godot Engine contributors, 2025, Depth texture). How to read scene depth, and what the screen copy leaves out.
 - [Forcefield Shader Breakdown](https://www.cyanilux.com/tutorials/forcefield-shader-breakdown/) (Cyanilux, tutorial). Rim, scene intersections, distortion and an array of hit ripples, built node by node, with the limits stated.
 - [GDC2011 Debrief: Chris Tchou's Halo Reach Effects Tech](https://beyond3d.com/content/articles/116/3) (Beyond3D, on a talk by Chris Tchou (Bungie), 2011, Shields Up!). What a shipped shooter asked of its shields and how depth controls delivered it.
 - [Art Directing VFX for Stylized Games](https://www.youtube.com/watch?v=x30j-PUN1G4) (Bill Kladis, Bryanna Lindsey, Jeremy Mitchell, Shen-Ming Spurgeon, 2017, Minutes 7 to 10, Mitchell on Headlander). Shields that looked wrong as a mesh and right as a post-process.
 - [Cheap tricks for OpenGL transparency](https://www.alecjacobson.com/weblog/2750.html) (Alec Jacobson, blog). Pictures of what goes wrong with two see-through faces and how drawing back faces before front faces helps.
 - [GPU Gems, chapter 6: Fire in the "Vulcan" Demo](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-6-fire-vulcan-demo) (Hubert Nguyen (NVIDIA), 2004). Why additive layers need no sorting, and what you give up in color control.
 - [Depth material expressions](https://dev.epicgames.com/documentation/en-us/unreal-engine/depth-material-expressions-in-unreal-engine) (Epic Games, docs, DepthFade). The node that compares a see-through surface with the solid scene behind it.
+- [Screen-reading shaders (Godot 4)](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html) (Godot Engine contributors, 2025, Depth texture). How to read scene depth, and what the screen copy leaves out.

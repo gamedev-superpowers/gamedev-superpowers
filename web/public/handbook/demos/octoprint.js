@@ -47,7 +47,7 @@
   }
 
   // ---------------------------------------------------------------- the print
-  const PAPER = '#f1e2c0', INK = '#141b33', DEEP = '#173a63', BLUE = '#2f6f9b', PALE = '#a9c9c4', RED = '#d1492f', DARK = '#9f2d24', FLESH = '#f2b48b', WOOD = '#dfb873', WOOD2 = '#c9995a', GOLD = '#e9a93a';
+  const INK = '#141b33', DEEP = '#173a63', BLUE = '#2f6f9b', PALE = '#a9c9c4', RED = '#d1492f', DARK = '#9f2d24', FLESH = '#f2b48b', WOOD = '#dfb873', WOOD2 = '#c9995a', GOLD = '#e9a93a';
   const DYES = ['#f0c541', '#4fb3a4', '#f28c8c', '#8f8be0', '#e9813a', '#7fbf5a', '#d8d2c0', '#5aa0e0'];
   const PX = 47, FLOOR = 372, MID = 320, X = (x) => MID + x * PX, Y = (y) => FLOOR - y * PX;
   const path = (ctx, go, fill, line = INK, width = 2) => { ctx.beginPath(); go(ctx); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (line) { ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(); } };

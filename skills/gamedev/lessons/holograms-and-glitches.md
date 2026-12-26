@@ -66,8 +66,8 @@ A hologram with real depth holds up well in stereo. Put the lines on the object,
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Xbox Accessibility Guideline 118](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118) (Microsoft, docs, Luminance flash and spatial pattern failures). The limits for flashes and for striped patterns that a hologram has to stay under.
 - [Hologram Shader Breakdown](https://www.cyanilux.com/tutorials/hologram-shader-breakdown/) (Cyanilux, blog). Lines, rim, sideways distortion and random row glitches built one step at a time, with the choice between world and object space.
 - [Crafting Destruction: The Evolution of the Dead Space User Interface](https://www.youtube.com/watch?v=pXGWJRV1Zoc) (Dino Ignacio (Visceral Games), 2013, Minutes 13 to 17). Why a shipped game wanted its holograms to look unreliable, and what that look borrowed from.
 - [Tube TVs, VCRs and magnets give 'Alien: Isolation' its signature look](https://www.engadget.com/2014-10-07-alien-isolation-launch-interview.html) (Engadget, 2014). Alistair Hope of Creative Assembly on making glitches with real tape and tube televisions.
 - [KinoGlitch](https://github.com/keijiro/KinoGlitch) (Keijiro Takahashi, 2015). An open-source list of what an analog and a digital glitch are made of, with the shaders.
+- [Xbox Accessibility Guideline 118](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/118) (Microsoft, docs, Luminance flash and spatial pattern failures). The limits for flashes and for striped patterns that a hologram has to stay under.

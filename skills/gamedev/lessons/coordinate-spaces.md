@@ -2,7 +2,7 @@
 
 Also called: model matrix, local to world, view matrix, socket transform.
 
-Follow one point from a moving hand to a screen marker. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/coordinate-spaces/
+The same point, counted from the robot, the level or the camera. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/coordinate-spaces/
 
 ## Symptoms
 

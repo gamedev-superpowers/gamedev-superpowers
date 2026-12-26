@@ -6,7 +6,7 @@
   "title": "Rigid body physics: impulses, mass and inertia",
   "level": "intro",
   "tagline": "Push a crate in the middle, then at the corner",
-  "text": "Kick a crate through its center and it slides. Kick near the corner and it spins too. A ==rigid body== keeps its shape while its center moves and the whole object turns. The same ==impulse== gives a heavy crate less speed. An off-center push also changes spin, depending on where the mass sits. Every body you simulate has to be moved and checked for contacts on each step, so save it for things that should react.",
+  "text": "Kick a crate in the middle of its side and it slides away. Kick it near the top and it leaves just as fast, but now it also spins. A game that only remembers where the crate is and how fast it moves cannot show the difference.\n\nA physics engine treats the crate as a ==rigid body==, an object that never bends or dents. It can do only two things: move from place to place and turn around its center. A kick is an ==impulse==, a short push that changes how an object moves and how it turns.\n\nThe heavier the crate, the less speed the same kick gives it. The farther from the center you hit it, the more it spins. A long plank is harder to spin than a box of the same weight, because its ends lie far from the center. In the demo, drag up or down to choose where the lower crate is hit. Both crates still travel the same distance, because the spin does not slow them down. Then raise the mass and watch both get slower.\n\nEvery rigid body costs work. The engine moves it and looks for contacts, often 60 times per second. Use one for things that the player can push, throw or break, and leave the rest as scenery.",
   "sections": [
    [
     "Implementation example",
@@ -31,7 +31,7 @@
   "title": "Friction and restitution: slide and bounce in games",
   "level": "intro",
   "tagline": "Separate sliding from bouncing",
-  "text": "A rubber ball in your game bounces high but slides like a hockey puck. A collision has two directions to tune. ==Restitution== sets how much closing speed returns along the surface normal. ==Friction== limits sliding along the surface. A larger impact can support a larger friction impulse, so the two controls interact. Each contact also mixes two materials, so a change to the floor changes everything that touches it.",
+  "text": "A cannonball lands and stays down. A rubber ball jumps back up. A crate slides far on ice and stops at once on carpet. In a physics engine, two numbers for each material make most of that difference.\n\n==Restitution== is the bounce: how much of its speed an object gets back when it hits something. At 0 it stays down, and at 1 it leaves the floor as fast as it came. ==Friction== is the grip: it takes speed away from anything that slides along a surface. It can take more when the two surfaces are pressed together harder, so a hard landing slows an object more than a soft one.\n\nIn the demo the faint block has no friction, and the bright one uses your settings. The bright one loses speed each time it lands. Drag the release point down: the block lands more softly and keeps more of its speed.\n\nA contact always has two materials, and the engine mixes their numbers. So a change to the floor changes everything that touches it. Friction also cannot stop a ball that rolls, because a rolling ball does not slide. That needs a separate setting that slows down the turning.",
   "sections": [
    [
     "Implementation example",
@@ -60,7 +60,7 @@
   "title": "Verlet integration vs Euler: game physics integrators",
   "level": "core",
   "tagline": "Watch update order change the energy of a spring",
-  "text": "An undamped spring should keep swinging. Move it with the old velocity and ==explicit Euler== adds energy at every step. For a one-second cycle at 60 Hz the energy grows roughly 695 times in ten seconds. Updating velocity first gives ==semi-implicit Euler==. Its energy oscillates within bounds for this step size, but a stiff enough spring can still explode.",
+  "text": "A cart on a spring, with no motor and no friction, should swing back and forth at the same width forever. Write the most obvious code for it and every swing gets a little wider, until the cart flies off the track.\n\nThe simulation moves in small steps, with two lines of code in each. One lets the spring change the cart's speed, and the other uses that speed to move the cart. Moving first, with the old speed, is called ==explicit Euler==. That speed is already out of date, and the small mistake adds energy in every step. Take a spring that swings once per second, at 60 steps per second. After ten seconds its energy is about 695 times what it was.\n\nNow swap the two lines. Changing the speed first, then moving with the new one, is ==semi-implicit Euler==, and most physics engines use it. The mistakes nearly cancel out over each swing. In the demo it drives the lower cart. Lower the physics rate and the upper cart escapes sooner, while the lower one stays close to its marks.\n\nThe swap costs nothing, but it has a limit. When a spring is so stiff that a full swing takes only about three steps, the better order explodes too. Then you need shorter steps or a softer spring.",
   "sections": [
    [
     "When to use it",
@@ -217,8 +217,8 @@
   "name": "Joints and limits",
   "title": "Physics joints: hinges, anchors and limits",
   "level": "core",
-  "tagline": "Choose what a connection still lets move",
-  "text": "A hanging sign should swing around its hook without sliding away. A ==hinge== keeps two attachment points together and allows rotation. Each ==anchor== lives in its body’s local coordinates, so it follows that body as it moves. Limits can stop the swing, but abrupt stops demand larger corrections. In a long chain every joint gives a little, so the end sags.",
+  "tagline": "Tie two objects together and choose what can still move",
+  "text": "A sign hangs over a shop door. Shoot it, and it should swing on its hook. To a physics engine, though, the sign and the wall are two separate bodies, and without help the sign falls to the ground.\n\nA ==joint== ties two bodies together with a rule about what may still move. A drawer may only slide. The sign needs a ==hinge==: one point on it has to stay at one point on the wall, and the sign can turn around it. These two points are the ==anchors==, and each is stored relative to its own body, so it turns with it. In every step the engine measures the gap between them and pushes the bodies to close it.\n\nIn the demo, pull the weight and let go. It can only move on an arc around the pin. Lower the hinge limit, and the two lines where it has to stop move closer together.\n\nThe push always comes after the gap has opened, so a joint gives a little. Nobody sees it in one hinge, but in a long chain the small gaps add up and the end hangs too low. A fast swing that hits its limit needs a large push at once, and that can look like a jolt.",
   "sections": [
    [
     "Implementation example",
@@ -246,8 +246,8 @@
   "name": "Constraints and solvers",
   "title": "Physics constraint solvers: why stacks jitter",
   "level": "core",
-  "tagline": "why ropes stretch, stacks jitter and small steps beat many iterations",
-  "text": "The last link of a heavy chain stretches even though each link knows its length. Fixing one gap can reopen the next. A ==constraint solver== revisits the links, passing corrections along the chain. More ==substeps== give gravity less time to pull them apart between corrections. They also repeat integration and may require fresh collision work.",
+  "tagline": "Why ropes stretch, stacks shake and small steps help",
+  "text": "Hang a heavy ball on a rope and the rope stretches like rubber, although the code gives every link a fixed length. Stack some boxes and the lowest ones sink into each other.\n\nA rule such as the length of a link is a ==constraint==. One alone is easy to keep: when two ends are too far apart, pull them together. But neighbors share a point, so repairing one link pulls the next one apart again. A ==constraint solver== goes through all the rules in turn and then starts over, and each pass leaves a smaller error. A frame only has time for a few passes. The stretch you see is the error that is left.\n\nThe passes help more after a short move. So cut the frame into ==substeps==: move a little, correct, and repeat. Gravity then has less time to pull the links apart. In the demo both ropes get the same number of passes per frame. The left one gets them all after one long move, and it stretches about three times as far as the right one.\n\nSubsteps cost time too: everything has to be moved more often, and sometimes collisions have to be found again. A heavy weight on light links stays the hardest case. Raise the weight in the demo and both ropes stretch more.",
   "sections": [
    [
     "When to use it",
@@ -359,7 +359,7 @@
   "title": "Physics sleeping and simulation islands",
   "level": "core",
   "tagline": "Wake one connected group without disturbing the room",
-  "text": "A thousand resting props still consume the frame. A ==simulation island== groups moving bodies linked by contacts or joints. Once the whole group stays quiet long enough, ==sleeping== lets the solver skip it. A shove must wake connected neighbors. Tracking links and splitting groups when links disappear also costs time.",
+  "text": "A thousand crates stand in a warehouse, and nobody has touched them for a minute. Nothing moves, yet the physics still takes time in every frame. Gravity pulls each crate down, and the engine pushes it back up.\n\nThe engine could skip whatever stands still. But a crate at the bottom of a pile has to react while the ones above it still move, so they can only rest together. A ==simulation island== is a group of movable bodies that are linked by contacts or joints. When the whole group has been almost still for a while, often half a second, the engine puts it to ==sleep== and skips it. A push on one body wakes all of them.\n\nTap a cart in the demo. The three carts linked to it wake up too, and the other four stay gray. Then connect the two middle carts, and one tap wakes all eight.\n\nThe saving has a price. The engine must notice every new contact, and split an island when a link disappears. And a single crate that keeps trembling keeps its whole pile awake.",
   "sections": [
    [
     "Implementation example",
@@ -387,8 +387,8 @@
   "name": "Stable stacks and warm starting",
   "title": "Stable box stacking: warm starting explained",
   "level": "deep",
-  "tagline": "Carry last tick’s support into the next solve",
-  "text": "A tower sags into the floor even though a single crate rests perfectly. The bottom contact must support every crate above it. With only a few solver passes, that load takes time to travel down. ==Warm starting== reapplies the last tick’s ==contact impulses== before solving again. Bad contact matches inject kicks when a crate rolls over.",
+  "tagline": "Start each step from the answer of the last one",
+  "text": "One crate rests on the floor without a problem. Put six more on top, and the lowest one sinks into the floor, although nothing else has changed.\n\nThe floor now has to hold up seven crates, and the engine finds that out slowly. Its solver, the part that works out the pushes, looks at one contact at a time. At first the floor only feels the crate that stands on it. Each pass over the contacts brings more of the weight down from above. When the passes run out too early, the floor pushes back too weakly.\n\nA pile at rest hardly changes between two steps, so the last answer is still almost right. ==Warm starting== begins each step with the pushes from the step before. For this the solver stores the push of every contact, its ==contact impulse==. In the demo both towers get two passes per step. The left one starts from zero each time, and its crates sink. Even with twelve passes it does not catch up with the right one.\n\nA stored push belongs to one exact spot between two bodies, and the engine has to recognize that spot again in the next step. When a crate tips onto another edge the spot is gone, and using the old push anyway would kick the crate away.",
   "sections": [
    [
     "Implementation example",
@@ -599,8 +599,8 @@
   "name": "Position-based dynamics and XPBD",
   "title": "Position-based dynamics (PBD) and XPBD explained",
   "level": "deep",
-  "tagline": "Give a distance constraint a measurable softness",
-  "text": "A stretchy tether turns rigid when you raise the solver pass count. ==Position-based dynamics== predicts positions, repairs violated constraints and reconstructs velocity from the corrected motion. ==XPBD== adds compliance, the inverse of stiffness, and tracks how much each constraint has already done this step. It reduces sensitivity to tuning but does not eliminate integration error. The price is one more number to store for every constraint.",
+  "tagline": "Make a rope as soft as you like, and keep it that way",
+  "text": "The rope in your game hangs just right at 60 physics steps per second. Raise the rate to 120, and the same rope stretches only a quarter as far. More passes of the solver, the code that corrects the rope, make it stiffer too.\n\n==Position-based dynamics== (PBD) moves objects straight to where they should be and then reads their speed from how far they moved. The method is simple, and it does not explode. When gravity has pulled a weight too low, the solver moves it back up. For a soft rope it goes only part of the way. But it does so on every pass, so more passes make a stiffer rope.\n\n==XPBD== is an extension of PBD in which the softness no longer depends on the number of passes. The ==compliance== of a rope says how far it stretches for each newton that pulls on it. A second number remembers how much the rope has been corrected in this step, so that more passes do not add more. In the demo, raise the passes from 1 to 12. The left weight climbs, and the right one stays where it is.\n\nThat second number has to be stored for every rope and every thread. XPBD is also not exact: when many of them pull on each other, long steps and few passes still leave errors.",
   "sections": [
    [
     "Implementation example",
@@ -674,7 +674,7 @@
   "title": "Cloth simulation: stretch, shear and bending",
   "level": "deep",
   "tagline": "Let a banner fold without stretching the weave",
-  "text": "Turn the banner almost edge-on. The gold hem gets narrower on screen, yet its threads can keep their length. Now pull one corner sideways with the diagonal threads off. A square can become a diamond even when all four sides stay the same length.\n\nA ==shear constraint== braces a square along a diagonal. Two braced squares can still fold along their shared edge, like the covers of a book. ==Bend resistance== makes that fold harder. Each extra connection gives the solver another distance to check on every pass.",
+  "text": "A cape is a net of small points, tied together by threads that keep their length. In the wind it looks like cloth for a while, and then the whole cape leans to one side and shrinks to a thin strip. Every thread in it still has the right length.\n\nLook at one square of the net. Its sides are like four sticks with loose joints, so it can lean over until it is flat. A ==shear constraint== is a thread from corner to corner that keeps the square from leaning. Two squares can still fold together like the covers of a book. ==Bend resistance== comes from a weaker thread that skips a point and ties the first to the third, and it decides how sharp the folds are.\n\nIn the demo, switch off the diagonal threads. The squares lean, and the readout shows it: the diagonal error jumps while the edge error stays small. Switch them on again, turn off bend resistance and look for sharper folds.\n\nEvery thread is corrected on every pass, so each kind costs time. With too few passes the cloth stretches like rubber. The threads also know nothing about walls or legs. Keeping the cloth out of them is a separate test.",
   "sections": [
    [
     "When to use it",
@@ -707,7 +707,7 @@
   "title": "Soft body physics: keep the volume, bend the shape",
   "level": "deep",
   "tagline": "Keep a squashed blob from losing its insides",
-  "text": "Squash a jelly creature and its sides should bulge. Edge springs alone can let it flatten away. A ==volume constraint== pushes back when a cell loses space. In two dimensions the equivalent quantity is ==signed area==. A finer mesh bends more locally but adds constraints and can turn inside out under sudden pulls.",
+  "text": "Step on a jelly monster and it should get wider as it gets flatter. If it is made only of springs between points, it only gets flat, like an empty bag. The springs keep distances, and none of them knows that there is something inside.\n\nSo the body is cut into small cells: triangles in 2D, and pyramids with four corners in 3D. Each cell remembers how much space it takes up at rest. A ==volume constraint== pushes the corners of a squeezed cell outward until it has that space back. In a flat picture like the demo, the same rule keeps the area.\n\nThe press in the demo comes down by itself, and the jelly bulges out at the sides. Now switch off \"Preserve area\". The jelly is pressed flat, and it stays flat when the press goes up again.\n\nA hard pull can drag one corner of a cell through the opposite side and turn the cell inside out. The solver therefore works with ==signed area==, which goes below zero when a triangle is flipped and so shows the way back. Small cells bend in finer detail, but they flip sooner, and each one adds work. For a squash that only has to look good, stretching the model is far cheaper.",
   "sections": [
    [
     "Implementation example",

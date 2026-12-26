@@ -75,10 +75,10 @@ Float numbers at the target's depth with a size set by viewing angle, never pinn
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Overwatch Gameplay Architecture and Netcode](https://www.youtube.com/watch?v=W3aieHjyNvw) (Timothy Ford (Blizzard), 2017, Minutes 39 to 42). Slow motion clips of a shot that drew blood and got no hit-pip, because the server refused it.
 - [Engineering Diablo III's Damage Numbers](https://news.blizzard.com/en-us/article/19996041/engineering-diablo-iiis-damage-numbers) (Blizzard Entertainment, 2016). The makers on unreadable numbers, the exact rules for highlighting big hits and why the highlight is a color.
 - [Slaying Monsters](https://monsterhunternow.com/howtoplay/tips-slay-monster) (Monster Hunter Now, Damage Number Colors). A small color code that teaches players why one hit was worth more than another.
 - [Overwatch's hit sound effect is apparently powered by beer](https://www.pcgamer.com/overwatchs-hit-sound-effect-is-apparently-powered-by-beer/) (PC Gamer, 2016). Quotes the game's source book on what a hit confirmation sound has to do.
+- [Overwatch Gameplay Architecture and Netcode](https://www.youtube.com/watch?v=W3aieHjyNvw) (Timothy Ford (Blizzard), 2017, Minutes 39 to 42). Slow motion clips of a shot that drew blood and got no hit-pip, because the server refused it.
 - [How to change damage numbers in Apex Legends](https://shacknews.com/article/110042/how-to-change-damage-numbers-in-apex-legends) (Shacknews). The four number modes of a shipped shooter: off, stacking, floating and both.
 - [Arc Raiders' studio founder is an enemy health bar hater](https://www.gamesradar.com/games/battle-royale/arc-raiders-studio-founder-is-an-enemy-health-bar-hater-saying-they-turn-games-into-an-excel-sheet-and-immersion-is-better-than-answers-served-on-a-silver-platter) (GamesRadar+, interview with Stefan Strandberg (Embark Studios)). The case for letting the target, its sound and its effects carry the damage.
 - [Hit markers are an FPS crutch](https://www.pcgamer.com/games/fps/hit-markers-are-an-fps-crutch/) (Morgan Park). A critic on where a hit marker earns its place and where the enemy's reaction does the job.

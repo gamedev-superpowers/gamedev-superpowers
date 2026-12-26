@@ -21,8 +21,9 @@ SHARED = (
     "Other agents write to /tmp, so put temporary files in the folder that $TEMP names. Avoid heavy CPU or GPU load."
 )
 # Installed engines are found once and named to every arm.
+LAB = os.environ.get("GDSP_LAB", "F:/engine-lab")
 ENGINES = {
-    "Godot": os.environ.get("GDSP_GODOT", "C:/Users/Public/engine-lab/godot/Godot_v4.8-stable_win64_console.exe"),
+    "Godot": os.environ.get("GDSP_GODOT", f"{LAB}/godot/Godot_v4.8-stable_win64_console.exe"),
     "Unity": os.environ.get("GDSP_UNITY", "C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe"),
     "Unreal": os.environ.get("GDSP_UNREAL", "C:/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"),
 }

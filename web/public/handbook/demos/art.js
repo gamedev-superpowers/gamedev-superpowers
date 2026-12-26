@@ -2,14 +2,13 @@
 // Every number shown is measured from the drawn pixels or the geometry on screen.
 (() => {
   const { define, GL, U } = Demo;
-  const { accent: orange, good: sage, bad: coral, ink, mute: muted, bg: dark, bg2: panelColor } = U.C;
+  const { accent: orange, good: sage, bad: coral, ink, mute: muted, bg2: panelColor } = U.C;
   const range = (k, label, min, max, v, step = 1, unit = '') => ({ k, label, min, max, v, step, unit });
   const toggle = (k, label, v) => ({ k, label, type: 'bool', v });
   function label(c, x, y, str, color = ink, align = 'left', size = 13) {
     c.fillStyle = color; c.font = U.font(size, 600); c.textAlign = align; c.fillText(str, x, y);
   }
   function box(c, x, y, w, h, color) { c.fillStyle = color; c.fillRect(x, y, w, h); }
-  function panel(c, x, y, w, h, color = panelColor) { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, h, 10); c.fill(); }
   function surface(w, h) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; }
   function poly(c, pts, color) { c.fillStyle = color; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p))); c.closePath(); c.fill(); }
 

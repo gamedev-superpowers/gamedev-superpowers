@@ -1,4 +1,4 @@
-import { mountCopyButtons } from './copy-code';
+import { mountCodeBlocks } from './code-blocks';
 import { mountMissions } from './demo-missions';
 import { mountDemo } from './demo-player';
 import {
@@ -57,7 +57,7 @@ export function mountLesson(root: HTMLElement) {
 
   followStudyPath();
   mountDemos();
-  mountCopyButtons(root);
+  mountCodeBlocks(root);
   mountVariants();
   const scene = find<HTMLCanvasElement>('[data-finish-scene]');
   mountFinishRun(scene);

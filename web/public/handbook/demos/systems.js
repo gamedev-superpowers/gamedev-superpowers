@@ -39,8 +39,8 @@
       const verdict = (s) => `${s.reloads} squares loaded twice${s.holes ? `, gaps ${s.holes}% of the time` : ''}`;
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'load and drop at the same distance', good: stats[0].good, verdict: verdict(stats[0]), caption: 'near a border the same land is loaded and dropped again and again (red flash)' },
-        { label: 'keep the old land a little longer', good: stats[1].good, verdict: verdict(stats[1]), caption: 'land is only dropped outside the red square, and the land ahead comes first' },
+        { label: 'load and drop at the same distance', good: stats[0].good, verdict: verdict(stats[0]), caption: 'near a border the same land is loaded and dropped again and again (pink flash)' },
+        { label: 'keep the old land a little longer', good: stats[1].good, verdict: verdict(stats[1]), caption: 'land is only dropped outside the pink square, and the land ahead comes first' },
       ], (ctx, w, h, i) => {
         const L = S.L[i], at = (k) => [ox + (k % 100) * CK, oy + Math.floor(k / 100) * CK];
         ctx.save(); ctx.beginPath(); ctx.rect(ox, oy, width, height); ctx.clip();
@@ -297,7 +297,7 @@
     return { order, path: null };
   }
   define('pathfinding', {
-    h: 340, tip: 'Click the map to add or remove walls', hint: 'Click cells in either lane to add or remove walls. Same map, start (blue) and goal (orange) in both. Shaded cells were explored.',
+    h: 340, tip: 'Click the map to add or remove walls', hint: 'Click cells in either lane to add or remove walls. Both sides have the same map, the same start and the same chest. Shaded cells were explored.',
     params: [{ k: 'w', label: 'Heuristic weight', min: 0, max: 3, step: 0.1, v: 1, reset: true }, { k: 'd8', label: '8-way movement (octile)', type: 'bool', v: false, reset: true }, { k: 'sp', label: 'Animation speed', min: 10, max: 400, step: 10, v: 70, unit: ' nodes/s' }],
     init(P) { if (!this.walls) { this.walls = new Set(); for (let y = 0; y < 6; y++) this.walls.add(y * GW + 12); for (let y = 1; y < 7; y++) this.walls.add(y * GW + 21); }
       return { r: [search(this.walls, P.d8, 1, false), search(this.walls, P.d8, P.w, true)], n: 0, hold: 0 }; },

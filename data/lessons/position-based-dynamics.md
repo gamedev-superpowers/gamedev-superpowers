@@ -51,6 +51,14 @@ for hz in (30, 60, 120):
         print(hz, passes, round(mm, 3), round(force, 3), round(broken, 3))
         assert abs(mm - 20) < 0.01 and abs(force - 10) < 0.01
 ```
+```plain
+Hangs a weight on a stretchy rope, to see whether it stretches the same at every frame rate.
+
+1. In every step, gravity pulls the weight down. Then the rope pulls it back, as far as its softness allows.
+2. The pull is repeated 1, 4 or 8 times per step. The rope keeps count of how much it has pulled in this step.
+3. With this count, the weight always hangs 20 mm lower. That is right: 10 newtons, on a rope that gives 2 mm per newton.
+4. The same run without the count gives a different answer for each number of repeats. At 60 steps per second, the rope gives 20 mm with one repeat, 4 mm with four and 1.5 mm with eight.
+```
 
 | Frequency | Passes | Correct stretch | Reset on every pass |
 | --- | --- | --- | --- |

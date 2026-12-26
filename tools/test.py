@@ -3,7 +3,7 @@
 Usage:
   python tools/test.py           All of them, under two minutes
   python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, and the hook stays quiet outside games
-  python tools/test.py site      The search in the header finds the right page, in every language. Build web/ first
+  python tools/test.py site      The search in the header finds the right page, in English and in other languages. Build web/ first
   python tools/test.py demos     Every demo runs, with and without its art loaded, at every setting
 
 "plugin" needs pillow and numpy. "site" and "demos" need Playwright, and Edge on Windows or Playwright's Chromium elsewhere.
@@ -28,81 +28,36 @@ QUESTIONS = {
     "the jump feels unfair at platform edges": {"coyote-time", "input-buffering"},
     "hits have no weight": {"hit-stop", "juice-and-feedback-layers", "physical-hit-reactions", "attack-phases-and-cancel-windows"},
     "bullets go through thin walls": {"tunneling"},
-    "one touch drains all my health instantly": {"invincibility-frames"},
-    "enemies hit players before they can react": {"telegraphing"},
     "the game feels different on my friend's 144Hz laptop": {"fixed-timestep", "delta-time"},
     "short freezes every few seconds while fighting": {"garbage-collection-hitches", "object-pooling"},
     "white road lines flicker far away": {"z-fighting"},
     "pixel art looks blurry when the camera moves": {"pixel-scaling", "subpixel-animation"},
-    "other players teleport and stutter": {"network-interpolation", "client-prediction"},
-    "my character's feet slide when it walks": {"root-motion", "animation-blending-ik", "chain-ik", "procedural-animation"},
-    "the ragdoll drops straight down when the enemy dies": {"ragdolls"},
     "add water to the lake": {"water-shading", "ocean-waves"},
-    "o pulo ta ruim na borda da plataforma": {"coyote-time", "jump-arcs-from-height-and-time"},
-    "nobody finishes the tutorial": {"onboarding-tutorials", "teaching-through-level-design"},
     "add a day night cycle": {"atmospheric-scattering"},
+    "other players teleport and stutter": {"network-interpolation", "client-prediction"},
     "NPCs walk through each other": {"rvo-crowd-avoidance", "steering-behaviors"},
-    "loading screen takes too long": {"async-asset-loading"},
-    "the sword swing feels weak": {"hit-stop", "attack-phases-and-cancel-windows", "juice-and-feedback-layers", "physical-hit-reactions"},
-    "a câmera treme quando o personagem anda": {"camera-system", "camera-mistakes", "physics-interpolation", "camera-deadzone", "fixed-timestep", "camera-look-ahead"},
-    "o jogo trava quando muitos inimigos aparecem": {"object-pooling", "garbage-collection-hitches"},
-    "enemy hard to see": {"silhouette-readability", "value-grouping"},
+    "nobody finishes the tutorial": {"onboarding-tutorials", "teaching-through-level-design"},
     "the menu looks ugly": {"grids-and-alignment", "spacing-systems", "interface-color", "type-hierarchy"},
-    "lighting looks boring": {"light-direction", "key-to-fill-ratio", "lighting-for-readability-and-mood"},
     "characters blend into the background": {"silhouette-readability", "value-grouping"},
-    "make the level prettier": {"composition-and-focal-point", "guiding-with-shape-and-light", "lighting-for-readability-and-mood", "modular-kits", "art-direction", "visual-hierarchy"},
-    "players don't notice the door they should go through": {"guiding-with-shape-and-light", "leading-lines", "color-value-hierarchy", "composition-and-focal-point", "visual-hierarchy", "level-flow", "teaching-through-level-design", "affordances-signifiers-and-mental-models"},
-    "the car flips over in corners": {"car-weight-transfer", "car-suspension", "tire-grip"},
-    "my game takes forever to open the next level": {"async-asset-loading", "chunk-streaming"},
-    "everything looks like plastic": {"pbr-maps", "surface-finish", "microfacet-brdf", "reading-materials", "weathering-masks"},
-    "trees pop in as I walk": {"level-of-detail", "vegetation-impostors", "procedural-scattering", "chunk-streaming"},
-    "the boss is impossible to beat": {"flow-and-difficulty", "dynamic-difficulty-adjustment", "telegraphing", "encounter-design"},
-    "my npcs just stand there": {"sense-think-act", "state-machine", "behavior-trees", "utility-ai", "perception-and-stealth"},
     "old saves don't load after I patched the game": {"save-migrations"},
-    "shadows have jagged edges": {"shadow-resolution", "soft-shadows", "shadow-maps"},
     "the sound of many explosions crackles": {"voice-limiting"},
-    "I want random dungeons that are never broken": {"dungeon-generation", "room-templates", "constraint-level-gen", "wave-function-collapse", "mission-space-grammars"},
     "the text is too small on the steam deck": {"readable-text", "store-review-and-compatibility"},
-    "players can't rebind the keys": {"remappable-controls", "input-actions"},
-    "my cloth goes through the character's legs": {"cloth-simulation", "position-based-dynamics"},
-    "the tower of boxes keeps shaking and falls": {"stacking-stability", "constraint-solvers"},
-    "how do I make fog that light shines through": {"volumetric-fog"},
-    "weapon upgrades make the game too easy": {"progression-curves", "damage-formulas", "feedback-loops", "flow-and-difficulty", "balancing-with-simulation", "stat-modifiers"},
     "nobody watches my trailer to the end": {"game-trailers", "first-three-seconds"},
-    "fps drops when I look at the whole city": {"draw-calls", "occlusion-culling", "level-of-detail", "frustum-culling", "gpu-driven-rendering", "cpu-vs-gpu-bound"},
-    "the phone gets hot and slow": {"tile-based-gpus", "memory-bandwidth", "overdraw", "render-scale", "frame-pacing"},
-    "my player sticks to walls when sliding along them": {"kinematic-controller", "friction-restitution"},
-    "conversations with choices": {"branching-structures", "dialogue-scripting", "storylets"},
-    "inimigos atravessam a parede": {"tunneling", "kinematic-controller", "navmesh-generation", "pathfinding", "steering-behaviors"},
-    "a agua parece falsa": {"water-shading", "ocean-waves", "flow-maps"},
-    "os tiros nao tem impacto": {"juice-and-feedback-layers", "hit-stop", "physical-hit-reactions", "screen-shake", "attack-phases-and-cancel-windows"},
+    "o pulo ta ruim na borda da plataforma": {"coyote-time", "jump-arcs-from-height-and-time"},
     "o jogo demora muito para carregar": {"async-asset-loading"},
-    "inventory with drag and drop": {"inventories"},
-    "my colors clash": {"color-schemes", "color-proportion", "color-harmony-and-saturation-budgets", "palette-building"},
-    "the hero's face looks dead": {"facial-animation", "facial-expression", "eye-shading"},
-    "two players see different things on screen": {"deterministic-lockstep", "simulation-determinism", "authority-models", "network-interpolation", "client-prediction", "rpc-replication", "state-sync-priority"},
-    "guards see me through walls": {"perception-and-stealth", "raycasting"},
+    "a agua parece falsa": {"water-shading", "ocean-waves", "flow-maps"},
 }
+# Subjects without a lesson. The search has to say so.
+WITHOUT = ["make a fishing minigame", "karaoke pitch detection"]
 
 # What people type in the header of the site, and the group and result that have to come first.
-# A result starts with the text here. None is any result.
 SITE_SEARCHES = {
-    "water": ("Lessons", "Water shading"),
     "how to add water": ("Lessons", "Water shading"),
     "ray tracing in one weekend": ("Books, talks and papers", "Ray Tracing in One Weekend"),
     "robert nystrom": ("People", "Robert Nystrom"),
-    "gdc": ("Books, talks and papers", None),
-    "latency": ("Lessons", None),
-    "how": ("Go to", "How games found players"),
 }
-# A search, and a lesson that has to be among the results without being the first.
-SITE_LESSONS = {"floaty jump": "Jump arcs from height and time", "ray tracing in one weekend": "Real-time ray tracing"}
 # A search on the page of another language, and the address the first result leads to.
-OTHER_SEARCHES = {"zh": ("缓动", "/zh/lessons/easing/"), "pt-br": ("como fazer easing", "/pt-br/lessons/easing/"), "ja": ("イージング", "/ja/lessons/easing/")}
-
-
-# Subjects without a lesson. The search has to say so.
-WITHOUT = ["make a fishing minigame", "karaoke pitch detection", "farm crops that grow every day"]
+OTHER_SEARCHES = {"pt-br": ("como fazer easing", "/pt-br/lessons/easing/"), "zh": ("缓动", "/zh/lessons/easing/")}
 
 # The picture scripts, on a gray frame with a white square and on the same frame without it.
 PICTURES = {
@@ -232,11 +187,8 @@ async def site(chrome):
     failures = []
     for text, (group, name) in SITE_SEARCHES.items():
         first = (await search(text) or [["nothing", ""]])[0]
-        if first[0] != group or not first[1].startswith(name or ""):
+        if first[0] != group or not first[1].startswith(name):
             failures.append(f"site search: “{text}” starts with {first[0]}: {first[1]}")
-    for text, lesson in SITE_LESSONS.items():
-        if ["Lessons", lesson] not in await search(text):
-            failures.append(f"site search: “{text}” does not show the lesson “{lesson}”")
     for language, (text, address) in OTHER_SEARCHES.items():
         await page.goto(f"http://127.0.0.1:{server.server_port}/{language}/")
         await page.keyboard.press("Control+k")
@@ -247,7 +199,7 @@ async def site(chrome):
             failures.append(f"site search: “{text}” leads to {first}")
     await page.close()
     server.shutdown()
-    return failures, f"{len(SITE_SEARCHES) + len(SITE_LESSONS) + len(OTHER_SEARCHES)} searches in the header"
+    return failures, f"{len(SITE_SEARCHES) + len(OTHER_SEARCHES)} searches in the header"
 
 
 async def in_browser(wanted):

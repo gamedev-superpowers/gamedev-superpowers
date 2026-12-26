@@ -142,10 +142,6 @@ def lift(x, y):
     return edge * min(1.0, far) * (0.55 * noise.noise((x * 0.09, y * 0.09, 4)) + 0.16 * noise.noise((x * 0.4, y * 0.4, 8)))
 
 
-def on_road(y):
-    return -17.2 < y < -10.8
-
-
 def paint_ground():
     """The colour of the ground, in linear light."""
     n = SIZE

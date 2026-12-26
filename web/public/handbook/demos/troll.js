@@ -6,7 +6,7 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, MONO, clamp, lerp } = U;
   const { T } = GL;
-  const { light, DOT, NOISE } = Glow;
+  const { light, DOT } = Glow;
   const W = U.W, VIEW = 408, PANEL = 192, H = VIEW + PANEL, TAU = Math.PI * 2;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const pop = (x) => { const u = clamp(x, 0, 1); return 1 - Math.cos(u * Math.PI * 2.2) * (1 - u) ** 2; };
@@ -171,7 +171,7 @@
     a.t += dt; const t = a.t;
     if (a.plan) { S.ask = { text: ACTS[a.kind].ask, u: t / 0.7 }; f.y = Math.abs(Math.sin(clamp(t * 2.2, 0, 2) * Math.PI)) * 0.3; f.face = 1; if (t > 1.5) { S.ask = null; if (!a.done) settle(S); } if (t > 3.0) S.act = null; return; }
     if (a.kind === 'walk') {
-      const gone = t > 1.0 && t < 4.0; if (t < 1.0) f.x = ME; else if (t < 2.3) { f.face = -1; hops(f, ME, ME - 2.9, (t - 1.0) / 1.3, 3); } else if (t < 3.7) { f.x = ME - 2.9; f.face = -1; } else { f.face = 1; hops(f, ME - 2.9, ME, clamp((t - 3.7) / 1.2, 0, 1), 3); }
+      if (t < 1.0) f.x = ME; else if (t < 2.3) { f.face = -1; hops(f, ME, ME - 2.9, (t - 1.0) / 1.3, 3); } else if (t < 3.7) { f.x = ME - 2.9; f.face = -1; } else { f.face = 1; hops(f, ME - 2.9, ME, clamp((t - 3.7) / 1.2, 0, 1), 3); }
       if (a.good) { w.talk = t < 1.2 || (t > 1.5 && t < 3.2) ? 1 : 0; w.mad = t > 1.4 && t < 3.6 ? 1 : 0; S.bubble = t < 1.2 ? { text: LINE, u: t / 1.3 } : t < 3.4 ? { text: 'Hey! I was talking.', u: (t - 1.5) / 0.5 } : null; }
       else { w.talk = t < 3.7 ? 1 : 0; w.look = ME; S.bubble = t < 1.9 ? { text: LINE, u: t / 1.3 } : t < 3.7 ? { text: 'A fresh one. With eyes. As I was…', u: (t - 1.9) / 1.2 } : { text: '…', u: 1 }; }
       if (t > (a.good ? 3.0 : 3.5) && !a.done) settle(S);

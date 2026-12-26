@@ -1,5 +1,6 @@
 // Draws a link preview: the words on the left, the art on the right.
-import { readFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import satori from 'satori';
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
@@ -19,14 +20,16 @@ const COLORS = { page: '#101112', light: '#5c5147', text: '#f6f4ec', muted: '#b6
 /** Pictures on their way to the next step are not worth compressing. */
 const QUICK = { compressionLevel: 0 };
 
+const LOGO = resolve('../design/logo/lockup-dark.svg');
 const asset = (path: string) => resolve('src/assets', path);
-const font = (path: string) => readFileSync(resolve('node_modules/@fontsource', path));
-const fonts = [
-  { name: 'Serif', data: font('source-serif-4/files/source-serif-4-latin-600-normal.woff') },
-  { name: 'Serif Extended', data: font('source-serif-4/files/source-serif-4-latin-ext-600-normal.woff') },
-  { name: 'Sans', data: font('host-grotesk/files/host-grotesk-latin-400-normal.woff') },
-  { name: 'Sans Extended', data: font('host-grotesk/files/host-grotesk-latin-ext-400-normal.woff') },
-];
+const cover = (name: string) => resolve(`public/covers/${name}.webp`);
+const FONTS = {
+  Serif: 'source-serif-4/files/source-serif-4-latin-600-normal.woff',
+  'Serif Extended': 'source-serif-4/files/source-serif-4-latin-ext-600-normal.woff',
+  Sans: 'host-grotesk/files/host-grotesk-latin-400-normal.woff',
+  'Sans Extended': 'host-grotesk/files/host-grotesk-latin-ext-400-normal.woff',
+};
+const fonts = Object.entries(FONTS).map(([name, file]) => ({ name, data: readFileSync(resolve('node_modules/@fontsource', file)) }));
 
 const element = (style: Record<string, unknown>, children: unknown) => ({ type: 'div', props: { style, children } });
 const draw = (tree: unknown, width: number, height: number) => satori(tree as Parameters<typeof satori>[0], { width, height, fonts });
@@ -45,7 +48,7 @@ const backdrop = once(() =>
       <rect width="100%" height="100%" fill="url(#light)"/>
     </svg>`),
   )
-    .composite([{ input: resolve('../design/logo/lockup-dark.svg'), density: 60, left: MARGIN, top: 56 }])
+    .composite([{ input: LOGO, density: 60, left: MARGIN, top: 56 }])
     .png(QUICK)
     .toBuffer(),
 );
@@ -99,7 +102,7 @@ const shell = once(() => sharp(asset('cartridge-shell.webp')).resize(SHELL.width
 async function cartridge({ game, cartridge: look }: CaseStudy) {
   const body = await shell();
   const label = look?.cover
-    ? await sharp(resolve(`public/covers/${look.cover}.webp`)).resize(LABEL.width, LABEL.height).png(QUICK).toBuffer()
+    ? await sharp(cover(look.cover)).resize(LABEL.width, LABEL.height).png(QUICK).toBuffer()
     : Buffer.from(
         await draw(
           element(
@@ -134,22 +137,36 @@ async function cartridgeArt(studies: CaseStudy[]) {
   return sharp({ create: { width: 780, height: 600, channels: 4, background: '#0000' } }).composite(layers);
 }
 
+/** The files the art is made of. */
+function pictures(card: CardArt): string[] {
+  switch (card.kind) {
+    case 'demo':
+      return [asset('monitor.png'), posterFile(card.slug)].filter((file) => file !== undefined);
+    case 'cartridges':
+      return [asset('cartridge-shell.webp'), ...card.studies.flatMap(({ cartridge: look }) => (look?.cover ? cover(look.cover) : []))];
+    case 'console':
+      return [asset(`consoles/${card.slug}.webp`)];
+    case 'object':
+      return [asset(`studio-${card.name}.png`)];
+    case 'pc':
+      return [asset('og-pc.webp')];
+  }
+}
+
 function art(card: CardArt): Promise<Sharp> | Sharp {
   switch (card.kind) {
     case 'demo':
       return demoArt(card.slug);
     case 'cartridges':
       return cartridgeArt(card.studies);
-    case 'console':
-      return sharp(asset(`consoles/${card.slug}.webp`));
-    case 'object':
-      return sharp(asset(`studio-${card.name}.png`)).trim();
-    case 'pc':
-      return sharp(asset('og-pc.webp'));
+    default: {
+      const picture = sharp(pictures(card)[0]);
+      return card.kind === 'object' ? picture.trim() : picture;
+    }
   }
 }
 
-export async function cardImage(card: Card) {
+async function drawCard(card: Card) {
   const [base, text, picture] = await Promise.all([backdrop(), words(card), art(card.art)]);
   const flat = await picture.png(QUICK).toBuffer();
   const { data, info } = await sharp(flat).resize(ART.width, ART.height, { fit: 'inside' }).png(QUICK).toBuffer({ resolveWithObject: true });
@@ -158,6 +175,32 @@ export async function cardImage(card: Card) {
       { input: data, left: Math.round(ART.left + (ART.width - info.width) / 2), top: Math.round(ART.top + (ART.height - info.height) / 2) },
       { input: Buffer.from(text), left: MARGIN, top: 130 },
     ])
-    .jpeg({ quality: 84, mozjpeg: true })
+    .jpeg({ quality: 82, progressive: true })
     .toBuffer();
+}
+
+const KEPT = resolve('.astro/cache/cards');
+const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
+const digests = new Map<string, string>();
+function digestOf(file: string) {
+  const known = digests.get(file) ?? digest(readFileSync(file));
+  digests.set(file, known);
+  return known;
+}
+const drawing = [
+  ...['src/lib/card-image.ts', LOGO, 'node_modules/satori/package.json', 'node_modules/sharp/package.json'].map((file) => digestOf(resolve(file))),
+  ...fonts.map(({ data }) => digest(data)),
+];
+
+/** The card as a JPEG. A build keeps it, and draws it again when the card, one of its pictures or the way it is drawn changes. */
+export async function cardImage(card: Card) {
+  if (!import.meta.env.PROD) return drawCard(card);
+  const kept = resolve(KEPT, `${digest(JSON.stringify([drawing, card, pictures(card.art).map(digestOf)]))}.jpg`);
+  if (existsSync(kept)) return readFileSync(kept);
+  const image = await drawCard(card);
+  const part = `${kept}.${randomUUID()}`;
+  mkdirSync(KEPT, { recursive: true });
+  writeFileSync(part, image);
+  renameSync(part, kept);
+  return image;
 }

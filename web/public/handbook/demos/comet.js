@@ -14,7 +14,7 @@
   // ---------------------------------------------------------------- the plan
   // Planned days add up to exactly 14, and the musts are 8 of them. How long a part really takes is its plan times a
   // factor from 0.9 to 2.4. The middle, 1.65, is the overrun of the theses in Buehler et al. 1994: 55.5 days against 33.9.
-  const KINDS = ['Must', 'Should', 'Could'], TINTS = [C.yellow, C.info, C.violet], LOW = 0.9, HIGH = 2.4;
+  const TINTS = [C.yellow, C.info, C.violet], LOW = 0.9, HIGH = 2.4;
   const PARTS = [
     { name: 'Engine', kind: 0, plan: 2 }, { name: 'Tank', kind: 0, plan: 2 }, { name: 'Cabin', kind: 0, plan: 2 }, { name: 'Test', kind: 0, plan: 2 },
     { name: 'Fins', kind: 1, plan: 2 }, { name: 'Window', kind: 1, plan: 2 }, { name: 'Paint', kind: 2, plan: 1 }, { name: 'Horn', kind: 2, plan: 1 },

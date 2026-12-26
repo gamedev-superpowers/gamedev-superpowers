@@ -20,7 +20,7 @@
   // The place on the lines that is nearest to a point.
   function nearest(x, y, on, floors) {
     let best = null, least = 1e9;
-    EDGES.forEach((e, k) => { if (e.extra && !on || floors && (e.stairs || e.kind !== WALK || e.p === 'i')) return; const dx = e.b[0] - e.a[0], dy = e.b[1] - e.a[1] - (e.kind === FRONT ? 0 : 0), oy = e.kind === FRONT ? -0.9 : 0.4, u = clamp(((x - e.a[0]) * dx + (y - oy - e.a[1]) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(x - lerp(e.a[0], e.b[0], u), (y - oy - lerp(e.a[1], e.b[1], u)) * 1.5) + (e.stairs ? 0.25 : 0); if (d < least) { least = d; best = [k, u]; } });
+    EDGES.forEach((e, k) => { if (e.extra && !on || floors && (e.stairs || e.kind !== WALK || e.p === 'i')) return; const dx = e.b[0] - e.a[0], dy = e.b[1] - e.a[1], oy = e.kind === FRONT ? -0.9 : 0.4, u = clamp(((x - e.a[0]) * dx + (y - oy - e.a[1]) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(x - lerp(e.a[0], e.b[0], u), (y - oy - lerp(e.a[1], e.b[1], u)) * 1.5) + (e.stairs ? 0.25 : 0); if (d < least) { least = d; best = [k, u]; } });
     return best;
   }
   // The shortest way as a list of [edge, how far along it].
@@ -168,7 +168,6 @@
   }
 
   // ---------------------------------------------------------------- shaders
-  const LAMPS = [[-5, 2.23, -0.4], [-0.4, 2.23, -0.4], [3.2, 2.23, -0.4], [-5.7, 5.33, -0.4], [-0.2, 5.33, -0.4], [3.4, 5.33, -0.4], [-2.6, 7.55, -0.4]];
   const TINT = [[1.0, 0.72, 0.42], [1.0, 0.66, 0.40], [1.0, 0.88, 0.66], [1.0, 0.62, 0.62], [1.0, 0.74, 0.44], [0.86, 0.95, 1.0], [1.0, 0.70, 0.38]];
   const ROOM = `
     uniform vec3 uLamp[7]; uniform float uDark; uniform vec4 uCandle, uGranny; uniform vec3 uFoot;
@@ -299,7 +298,7 @@
       const goal = a.over ? 'Home, with cake' : a.have ? 'Now carry it home' : 'Get the cake'; pill(ctx, goal, W / 2, 10, a.over ? C.good : a.have ? C.yellow : C.ink, { align: 'center', size: 15 });
     }
     cards(ctx, S); cursor(ctx, S);
-    const t = S.trial, s = t.sum, k = S.flipped, name = (n) => CARDS[n].add; let caption;
+    const t = S.trial, s = t.sum, k = S.flipped; let caption;
     if (!t.done || k === undefined) caption = 'Four questions about one level. The answers come from 30 raccoons who played it, not from the person who built it.';
     else if (S.on[0] && S.on[1] && s.ways.door > 20) caption = `Two principles pull against each other. The smell leads to the door, so ${s.ways.door} of 30 take it and hardly anyone sees the other ways in.`;
     else if (k === 0) caption = S.on[0] ? `The smell shows where the cake is without a word. They cross ${s.rooms.toFixed(1)} rooms to find it.` : `Nothing points at the cake, so they look around. They cross ${s.rooms.toFixed(1)} rooms to find it.`;

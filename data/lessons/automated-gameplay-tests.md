@@ -170,7 +170,7 @@ if __name__ == "__main__":
 
 It prints:
 
-```
+```text
 shipping values: 4/4 pass
 {'coyote': 0.0}:
   FAIL test_press_just_after_the_ledge_still_jumps: fell at x 6.00

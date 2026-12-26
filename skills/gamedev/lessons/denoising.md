@@ -2,7 +2,7 @@
 
 Also called: denoiser, NRD, NVIDIA Real-Time Denoisers, SVGF, ReBLUR, OptiX denoiser, OIDN, Open Image Denoise, DLSS Ray Reconstruction, ray reconstruction, temporal accumulation, noisy ray tracing.
 
-Reuse last frame's samples without dragging its ghosts. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/denoising/
+Turn one noisy sample per pixel into a calm picture. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/denoising/
 
 ## Symptoms
 

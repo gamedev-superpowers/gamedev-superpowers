@@ -1,9 +1,9 @@
 {
-  "source": "4bac6b5b13ab",
+  "source": "66625a803b27",
   "name": "前向、延迟与分簇着色",
   "title": "前向渲染、延迟渲染和分簇渲染有什么区别",
-  "tagline": "一个像素能被多少盏灯照到，帧率才会崩",
-  "text": "一盏灯笼照亮门口，你的着色器却把全镇的路灯都检查了一遍。==分块着色==按屏幕区域列出灯光。再把每一块按深度切成几段，就是==分簇着色==，门后的小巷就能有自己的灯光列表。建列表和存列表都要花时间，列表满了怎么办，也得事先想好。",
+  "tagline": "几百盏灯，不用让每个像素把每盏都查一遍",
+  "text": "一个夜市挂着 200 盏灯笼，运行得很慢，虽然每盏只照亮几米。最简单的渲染器会让每个像素把 200 盏全部过一遍，而几乎每次的答案都是零。\n\n这种渲染器用的是==前向着色==：绘制一个物体的同时就计算它的光照。==延迟着色==先画出没有光照的场景，为每个像素存下颜色、粗糙度和表面的朝向。然后每盏灯只处理自己照得到的像素。存下来的这些图像要占用大量内存带宽，玻璃和烟雾还得单独绘制，因为每个像素只放得下一个表面。\n\n另一条路是给每个像素一份短名单。分块着色把屏幕切成小方块，记下每一块被哪些灯照到。==分簇着色==还沿着深度方向再切，所以栏杆和它后面的小巷各有各的名单。\n\n演示里的两幅画面看起来一样，只是工作量不同。80 盏灯笼时，上面每个像素检查 80 次，下面大约 10 次。把灯光的范围调大，每盏灯会碰到更多方块，名单省下的就更少。每一帧都要花时间建名单，而且每份名单能放的灯也有限。",
   "sections": {
     "When to use it": "小场景、VR 和移动端用前向渲染，那里 MSAA 和带宽比灯光数量更重要。桌面或主机上需要很多灯光，又要用读取 G-buffer 的屏幕空间效果（SSAO、SSR、贴花）时，用延迟渲染。既想要很多灯光，又想要透明物体或 MSAA 时，用分簇或分块前向；Unity URP 的 Forward+ 和 Godot 的 Forward+ 默认就是这样。",
     "Implementation example": "```\n// 在观察空间里建立索引列表。方向光单独处理。\nfor cluster in clusters:\n    ids = [i for i in visibleLocalLightIDs if overlaps(lights[i], cluster)]\n    cluster.overflow = len(ids) > MAX_PER_CLUSTER\n    cluster.ids = ids[:MAX_PER_CLUSTER]\n\n// 像素着色器\nc = clusters[clusterIndex(floor(screenPos.xy / TILE_SIZE), sliceFromDepth(viewDepth))]\ncolor = ambient + directionalLighting\nfor i in (visibleLocalLightIDs if c.overflow else c.ids):\n    color += brdf(surface, lights[i]) * attenuation(lights[i], worldPos)\n```",

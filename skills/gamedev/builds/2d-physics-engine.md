@@ -16,7 +16,7 @@ Simulate a pendulum or spring with explicit Euler, semi-implicit Euler, Verlet a
 
 **Lessons:** [Numerical integration](../lessons/integrators.md), [Fixed timestep](../lessons/fixed-timestep.md)
 
-- [Integration Basics](https://gafferongames.com/post/integration_basics/) (Glenn Fiedler, 2004). Explicit, semi-implicit Euler and RK4 with the energy behaviour of each.
+- [Integration Basics](https://gafferongames.com/post/integration_basics/) (Glenn Fiedler, 2004). Explicit, semi-implicit Euler and RK4 with the energy behavior of each.
 - [Spring Physics](https://gafferongames.com/post/spring_physics/) (Glenn Fiedler, 2004). Springs and damping as a test case for an integrator.
 
 ## 2. Add rigid bodies with rotation

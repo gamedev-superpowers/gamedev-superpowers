@@ -105,7 +105,7 @@
     draw(c, s, P, W, H) {
       U.clear(c, H);
       U.pair(c, H, [
-        { label: 'choose independently', good: false, verdict: `${s.breaks.length} broken seams`, caption: 'red marks show where the water hits a straight cut' },
+        { label: 'choose independently', good: false, verdict: `${s.breaks.length} broken seams`, caption: 'pink marks show where the water hits a straight cut' },
         { label: 'collapse and propagate', good: true, verdict: `${s.done}/80 set · ${s.errors} broken seams`, caption: 'one choice narrows the options on all four sides' },
       ], (ctx, w, top, base, i) => {
         (i ? s.cells : s.plain).forEach((mask, j) => {
@@ -280,7 +280,7 @@
       U.clear(c, H);
       U.pair(c, H, [
         { label: 'carve the cave', good: ok, verdict: ok ? `already connected · ${dist} steps` : 'treasure unreachable',
-          caption: 'the flood stops at solid rock, leaving isolated pockets in red' },
+          caption: 'the flood stops at solid rock, leaving isolated pockets in pink' },
         { label: 'check and repair', good: true, verdict: `${s.cuts.length} walls dug · ${dist} steps to treasure`,
           caption: 'the yellow path is the shortest walk after the repair' },
       ], (ctx, w, top, bottom, i) => {

@@ -90,7 +90,7 @@ for name, adaptive, visible in [("neither", False, 1.0), ("mesh only", False, 0.
 
 It prints:
 
-```
+```text
 neither           96 late frames, worst 16.8 ms
 mesh only         93 late frames, worst 14.2 ms
 mesh + adaptive    0 late frames, worst 10.2 ms

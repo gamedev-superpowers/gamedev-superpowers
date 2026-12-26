@@ -74,10 +74,10 @@ Use the hand that did the thing, one short effect at a time, with an off switch;
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), The Input.Rumble calls). A small vocabulary of strength and length used across a whole game.
 - [How Housemarque created Returnal’s immersive DualSense controller effects](https://blog.playstation.com/2021/05/13/how-housemarque-created-returnals-immersive-dualsense-controller-effects/) (Housemarque, with sound designer Harvey Scott, 2021). Concrete effects from a shipped shooter, sorted by what they are for, including the trigger.
 - [Marvel’s Spider-Man 2 PS5 tech interview](https://mobilesyrup.com/2023/10/19/insomniac-games-marvels-spiderman-2-ps5-tech-interview) (MobileSyrup, with Johannes Hammers and Doug Sheahan (Insomniac), 2023, The web wings question). How a team goes from a sound to a pattern in two hands.
 - [Developing 'Hi-Fi RUSH' Backwards and Finding Our Positive Gameplay Loop](https://www.youtube.com/watch?v=pG4UxqRMNX0) (John Johanas, 2024, Questions, minutes 56 to 57). What happened when a rhythm game tried to put rumble on every beat.
+- [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), The Input.Rumble calls). A small vocabulary of strength and length used across a whole game.
 - [Include toggle/slider for any haptics](https://gameaccessibilityguidelines.com/include-toggle-slider-for-any-haptics/) (Game Accessibility Guidelines). Why players turn vibration off, in their own words, and what settings to give.
 - [XINPUT_VIBRATION structure](https://learn.microsoft.com/en-us/windows/win32/api/xinput/ns-xinput-xinput_vibration) (Microsoft, 2018). Which motor is which on an Xbox-style pad.
 - [GameInputRumbleParams](https://learn.microsoft.com/en-us/gaming/gdk/docs/reference/input/gameinput/structs/gameinputrumbleparams) (Microsoft, 2025). The four values that include the two trigger motors.

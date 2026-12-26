@@ -64,8 +64,8 @@ A long session in a headset shows time and position precision faults as tremblin
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Don't Store That in a Float](https://randomascii.wordpress.com/2012/02/13/dont-store-that-in-a-float/) (Bruce Dawson, 2012). A game programmer's table of what a float clock loses after an hour, a day and a week.
 - [Floating-Point Arithmetic: Issues and Limitations](https://docs.python.org/3/tutorial/floatingpoint.html) (Python Software Foundation, 2026). The gentlest account of why 0.1 is not stored as 0.1.
+- [Don't Store That in a Float](https://randomascii.wordpress.com/2012/02/13/dont-store-that-in-a-float/) (Bruce Dawson, 2012). A game programmer's table of what a float clock loses after an hour, a day and a week.
 - [Comparing Floating Point Numbers, 2012 Edition](https://randomascii.wordpress.com/2012/02/25/comparing-floating-point-numbers-2012-edition/) (Bruce Dawson, 2012). Why no single tolerance works, and what to use near zero and far from it.
 - [Patriot Missile Defense: Software Problem Led to System Failure at Dhahran, Saudi Arabia](https://www.gao.gov/assets/imtec-92-26.pdf) (U.S. General Accounting Office, 1992). The official account of a clock error that cost lives, with the drift per hour.
 - [A matter of precision](https://tomforsyth1000.github.io/blog.wiki.html#%5B%5BA%20matter%20of%20precision%5D%5D) (Tom Forsyth, 2006). Argues against doubles too, and for integers in positions and time.

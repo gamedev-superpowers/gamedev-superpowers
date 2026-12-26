@@ -110,7 +110,7 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
       const fx = FX();
       if (!fx || !fx.init()) return fx ? fx.none(ctx, W, H) : U.clear(ctx, H);
       U.clear(ctx, H);
-      const w = 160, h = 122, top = 28, base = H - 28;
+      const w = 160, h = 122;
       const sd = [Math.sin(S.az) * Math.cos(S.el), Math.sin(S.el), Math.cos(S.az) * Math.cos(S.el)];
       const prog = fx.program('cloud', CLOUD), show = fx.program('cloudShow', SHOW);
       const common = { sd, steps: P.steps, cover: P.cover, g: P.g, wind: S.t * 0.05 };

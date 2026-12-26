@@ -17,7 +17,7 @@ Run the simulation on a server and send only inputs from clients. Add a proxy th
 **Lessons:** [RPCs & replicated state](../lessons/rpc-replication.md), [Feedback latency](../lessons/feedback-latency.md)
 
 - [Client-Server Game Architecture](https://www.gabrielgambetta.com/client-server-game-architecture.html) (Gabriel Gambetta). Why the server is authoritative and the cost it adds in latency.
-- [What Every Programmer Needs To Know About Game Networking](https://gafferongames.com/post/what_every_programmer_needs_to_know_about_game_networking/) (Glenn Fiedler, 2010). Choosing UDP-like and TCP-like behaviour and what real networks do to packets.
+- [What Every Programmer Needs To Know About Game Networking](https://gafferongames.com/post/what_every_programmer_needs_to_know_about_game_networking/) (Glenn Fiedler, 2010). Choosing UDP-like and TCP-like behavior and what real networks do to packets.
 
 ## 2. Send snapshots at a fixed rate
 

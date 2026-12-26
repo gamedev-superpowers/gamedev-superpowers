@@ -72,7 +72,6 @@
   // ---------------------------------------------------------------- where things are
   const TRAY = { z: 1.75, y: 0.4, step: 1.04 };
   const trayAt = (k) => [(k - 2) * TRAY.step, TRAY.y, TRAY.z];
-  const fullness = (s) => (s.n ? s.n * ITEMS[s.item].size : 0);
   const cheekSize = (amount) => (amount <= 0 ? 0.24 : 0.27 + 0.6 * Math.cbrt(amount / 99));
   function cheekAt(S, side) { const r = S.cheeks[side].r; return [(side ? 1 : -1) * (0.3 + r * 0.92), 1.37 - r * 0.22 + S.duck, 0.26 + r * 0.02]; } // the hamster faces you: its left cheek is drawn on the left, as you see it
   function spotOf(S, k) { return k < 5 ? trayAt(k) : k < PAWS ? cheekAt(S, k - LEFT) : S.pile; }
@@ -274,7 +273,7 @@
       // what is carried: in the paws, or at the cursor
       const atPaws = [0, 0.98 + S.duck, 0.98], follow = S.hold !== 'slot' || S.drag?.moved > 8, pad = S.by === 'pad' && S.screen, goal = follow && S.point ? (pad ? spotOf(S, S.focus).map((v, k) => v + [0, 0.55, 0.3][k]) : S.point(cx, Math.min(cy, VIEW - 40))) : atPaws; S.pile = S.pile.map((v, k) => toward(v, goal[k], follow && !pad ? 26 : 10, dt));
       S.look = [toward(S.look[0], clamp((cx - W / 2) / 300, -1, 1), 4, dt), toward(S.look[1], clamp((190 - cy) / 260, -1, 0.6), 4, dt)];
-      for (const f of S.flies) { const was = f.t; f.t += dt; if (f.t >= 0.42) { S.wait[f.to] = Math.max(0, S.wait[f.to] - f.n); if (f.to === LEFT || f.to === RIGHT) S.chew = 1; } }
+      for (const f of S.flies) { f.t += dt; if (f.t >= 0.42) { S.wait[f.to] = Math.max(0, S.wait[f.to] - f.n); if (f.to === LEFT || f.to === RIGHT) S.chew = 1; } }
       S.flies = S.flies.filter((f) => f.t < 0.42); if (!S.flies.length) S.wait.fill(0);
       for (const f of S.falls) { f.t += dt; f.vy -= 9 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += 0.4 * dt; if (f.y < 0.08) { f.y = 0.08; f.vy *= -0.3; f.vx *= 0.6; } } S.falls = S.falls.filter((f) => f.t < 1.4);
       S.shake = S.shake.map((v) => Math.max(0, v - dt * 3)); S.chew = Math.max(0, S.chew - dt * 1.6);

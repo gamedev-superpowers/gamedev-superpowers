@@ -446,7 +446,7 @@
     h: 362, fidelity: 'playable',
     modelNote: 'Runs live nearest-neighbor feature search every 0.1 s over a synthetic 2D clip database comparing foot phase, trajectory, and heading rather than real mocap clips.',
     play: { controls: 'point or drag to steer', tap: 'steer' },
-    hint: 'Aim for the gold beacon. White dots predict the requested path, colored dots project the playing clip. Yellow marks the winning frame every 0.1 s. Bars show its feature errors. The peak is measured at 60 Hz.',
+    hint: 'Aim for the yellow beacon. White dots predict the requested path, colored dots project the playing clip. Yellow marks the winning frame every 0.1 s. Bars show its feature errors. The peak is measured at 60 Hz.',
     params: [{ ...toggle('sparse', 'Straight walks only', false), reset: true }, toggle('paths', 'Show predictions')],
     init: () => ({ tick: 0, acc: 0, target: point(262, 102),
       bots: [0, 1].map(() => ({ x: 82, y: 183, angle: 0, speed: 0, phase: 0, targetAngle: 0, targetSpeed: 0, peak: 0, trail: [] })) }),

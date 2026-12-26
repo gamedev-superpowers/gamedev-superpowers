@@ -129,7 +129,7 @@
 
   // ---------------------------------------------------------------- what happens
   let ids = 0; const card = (kind) => ({ id: ids++, kind, at: 'pile', p: [0, -3, 0], r: [0, 0, 0], s: 0.6, moves: [], shake: 0 });
-  const kindsOf = (S) => S.loaf.map((c) => c.kind), sorted = (S) => [...S.loaf].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.id - b.id), quiet = (S) => S.loaf.every((c) => !c.moves.length) && !S.wait;
+  const kindsOf = (S) => S.loaf.map((c) => c.kind), sorted = (S) => [...S.loaf].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.id - b.id);
   const say = (S, text, tone = C.ink) => { S.say = text; S.tone = tone; };
   function tidy(S, time = 0.35) { sorted(S).forEach((c, k) => { c.home = loafPose(k, S.loaf.length); if (c.at !== 'hand') { c.moves = c.moves.filter((m) => m.keep); send(c, c.home, time); } }); }
   function fresh(S) { Object.assign(S, { loaf: START.map(card), hand: [], gull: -1, turns: 0, berries: BERRIES, over: null, offers: null, grades: null, gone: [], flying: [], fat: 0, fatV: 0, fed: 0, need: NEEDS[0], chew: 0, party: 0, history: [] }); sorted(S).forEach((c, k) => { c.home = loafPose(k, S.loaf.length); Object.assign(c, { p: [...c.home.p], r: [...c.home.r], s: c.home.s }); }); S.ahead = outlook(kindsOf(S)); S.shown = S.ahead; nextGull(S); S.clock = 0.95; }
@@ -174,7 +174,6 @@
   }
 
   // ---------------------------------------------------------------- the picture
-  const bounce = (u) => (u >= 1 ? 1 : 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2);
   function render(ctx, S) {
     const s = build(); if (!s) { Knead.noGL(ctx, VIEW); return; }
     const t = S.t, { dots, gull, hero } = s; dots.begin(); s.time.value = t;

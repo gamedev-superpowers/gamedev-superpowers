@@ -380,7 +380,6 @@
   }
 
   const inside = (m, r) => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.y + r.h;
-  const middle = (q) => [0, 1].map((c) => (q.p[c] + q.p[c + 2] + q.p[c + 4] + q.p[c + 6]) / 4);
   function stop(S) { if (!S.still) { S.still = true; S.upto = S.list.length; S.pick = -1; S.idle = 0; } }
   function go(S) { if (S.still) { S.still = false; S.pick = -1; S.grab = -1; S.upto = 1e9; S.script = 0; } }
   // the last sprite that covers a point

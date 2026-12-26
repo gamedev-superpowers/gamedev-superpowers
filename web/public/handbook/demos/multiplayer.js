@@ -1,7 +1,7 @@
 // Deterministic timelines. Scrubbing a parameter also updates a paused frame.
 (() => {
   const { define, GL, U } = Demo;
-  const { accent: mint, good: lilac, bad: coral, ink, mute: muted, line: track, grid: off } = U.C;
+  const { accent: mint, good: lilac, bad: coral, ink, mute: muted, line: track } = U.C;
   function label(c, x, y, str, color = ink, align = 'left') {
     c.fillStyle = color; c.font = U.font(14, 600); c.textAlign = align;
     c.fillText(str, x, y);

@@ -71,6 +71,15 @@ hitch = Jump()
 hitch.frame(110_000_000)
 assert (hitch.ticks, hitch.dropped, hitch.credit) == (5, 1, 600_000_000)
 ```
+```plain
+The same jump at 30, 60 and 144 frames per second. It reaches the same height every time, because the game counts in steps of its own.
+
+1. Each frame adds the time that has passed to an account.
+2. While the account holds a sixtieth of a second, spend it on one step of the game. The time is counted in whole nanoseconds, so nothing is lost to rounding.
+3. After a long hitch, take at most five steps and drop the rest. Otherwise the game would have more to catch up on with every frame.
+4. What is left in the account is less than one step. It says how far to draw the player between the last two positions.
+5. The test checks that all three frame rates give 60 steps and the same height.
+```
 
 All three runs print 60 ticks and a peak of 2.417 m. At 144 Hz the first picture arrives before the first tick. At 60 Hz it does too, by less than a nanosecond, because 1/60 of a second does not fit into whole nanoseconds. Move the line that clears `pending` outside the loop so it runs at the end of every frame. The 30 Hz test still passes, while the 60 and 144 Hz tests lose the jump.
 

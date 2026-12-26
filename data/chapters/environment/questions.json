@@ -1,101 +1,101 @@
 {
  "foliage-wind": {
-  "question": "Animating tree sway by adding a large horizontal sine offset directly to upper canopy vertices makes branches visibly stretch longer like taffy during strong storm gusts. What geometric correction keeps branches rigid?",
+  "question": "To bend a tree in the wind, a shader moves the points of its top sideways. In a storm the branches visibly get longer. What keeps their length the same?",
   "answers": [
-   "Rescale displaced vertices back to their pivot distance so branches swing along an arc",
-   "Clamp peak horizontal wind offset to 2 cm so canopy stretching stays below visual notice",
-   "Translate the tree's upper canopy group rigidly sideways instead of shearing its vertices"
+   "Move each point back to its old distance from the root, so that it swings on an arc",
+   "Move no point by more than 2 cm, so that nobody can see the branches getting longer",
+   "Move the whole top of the tree sideways as one piece, without bending it at all"
   ],
-  "why": "Adding `(dx, 0, dz)` to `(0, h, 0)` lengthens the vector to `sqrt(h^2 + dx^2 + dz^2)`. Normalizing back to original pivot length pulls the tip slightly downward along a circular arc, keeping branch length physically constant.",
+  "why": "A point that moves straight sideways ends up farther from the root than before. Back at its old distance it also comes down a little, as the top of a real tree does when it swings. With a limit of 2 cm there is no storm to see. A top that moves as one piece still pulls away from the trunk below it.",
   "practice": [
    {
-    "question": "A forest of 2,000 GPU-instanced pine trees sways smoothly in the wind, yet every tree bends in eerie lockstep synchronization like a chorus line. How do you get rolling gusts across the canopy cheaply?",
+    "question": "A forest has 2,000 pine trees, all drawn from the same mesh. In the wind they all lean to the same side at the same moment. What is a cheap way to let gusts roll over the forest?",
     "answers": [
-     "Offset wind phase by instance world position (e.g. dot(pos.xz, windDir)) or a wind map",
-     "Split GPU instancing into regional clusters that each receive a staggered CPU wind timer",
-     "Seed per-vertex wind phase from vertex index so branches oscillate out of sync locally"
+     "Let a tree start its sway later the farther it stands along the wind",
+     "Split the forest into groups, and let the CPU give each group its own clock",
+     "Let each point of the mesh start its sway at another time, by its number"
     ],
-    "why": "Sampling wind phase from world-space coordinates keeps all 2,000 trees inside a single instanced draw call while letting coherent waves of gusts sweep naturally across the landscape."
+    "why": "The shader knows where each tree stands, so trees farther along the wind get the same movement a little later, and you see the gust travel. All 2,000 trees can still be drawn together. Groups mean more work for the CPU, and you see a border between them. If each point has its own timing, a tree wobbles like jelly, and all trees still do it in the same way."
    }
   ]
  },
  "weather-effects": {
-  "question": "Storm rain particles look great outdoors, yet fall straight through warehouse roofs and spawn splashes inside dry rooms. How do open-world games mask indoor weather without per-drop physics raycasts?",
+  "question": "Rain falls through the roof of a warehouse and splashes on the dry floor inside. You want every roof to work by itself, without a test for each single drop. What do you build?",
   "answers": [
-   "Render a camera-centered top-down depth map and cull rain/wetness below roof height",
-   "Author indoor shelter volumes across every building, porch, overhang, and underpass",
-   "Batch async CPU physics raycasts from sky height for each newly spawned raindrop emitter"
+   "A small depth map of the world seen from above, which shows what is under a roof",
+   "An invisible box for each building, porch and bridge, which turns the rain off",
+   "A ray from the sky for each new group of drops, spread over several CPU cores"
   ],
-  "why": "One small top-down depth map answers \"is there a roof above this point?\" for the drops, the splashes, the wet ground and the droplets on the lens. Remember Me used 256 x 256 cells over 20 x 20 m, which took about 0.3 ms on a PS3. Hand-placed volumes also work, but someone has to place and maintain one for every porch.",
+  "why": "The depth map holds the highest surface at every spot, and everything below that stays dry. Drops, splashes, wet ground and the droplets on the lens can all read it. Remember Me used 256 x 256 cells for 20 x 20 m, at about 0.3 ms on a PS3. Boxes work too, but somebody has to place one for every porch. Rays test the drops again, only in groups.",
   "practice": [
    {
-    "question": "To show rain-soaked concrete streets, a shader darkens diffuse albedo by 40%—yet the road still looks like dry dark charcoal under streetlights instead of slick wet pavement. What PBR property must also drop?",
+    "question": "To make a street look wet, you darken its color by 40%. Under the street lamps it still looks like dry, dark stone. What else has to change?",
     "answers": [
-     "Roughness must plunge toward ~0.05-0.15 (with flattened puddle normals) so water forms a crisp specular sheen",
-     "Metallic must rise from 0.0 to 1.0 across wet concrete so streetlights turn pavement into colored chrome",
-     "Ambient occlusion must be disabled on wet roads so shadows vanish completely during rainstorms"
+     "The surface gets smoother, with a roughness of 0.05 to 0.15, and reflects the lamps",
+     "The surface gets metallic, from 0.0 up to 1.0, and shines in the color of the lamps",
+     "The surface loses its ambient occlusion, so that the rain washes all shadows away"
     ],
-    "why": "Water fills porous micro-cavities (darkening diffuse bounce via internal absorption) and creates a smooth dielectric mirror film on top (collapsing roughness and flattening fine normals into sharp puddle reflections)."
+    "why": "Water does two things to a street. It soaks in and makes the color darker, and it lies on top as a smooth film that reflects the lamps. Low roughness gives you that film, and in puddles the small bumps go flat as well. Water is not a metal, so metallic stays at 0.0. The soft shadows in the corners are still there when it rains."
    }
   ]
  },
  "grass-rendering": {
-  "question": "To maintain 60 FPS across an open valley, your GPU grass instancer drops blade count by 75% beyond 40 meters—and distant hills suddenly look bald, exposing flat bare dirt underneath. How do you preserve distant density?",
+  "question": "To hold 60 fps, your game draws 75% fewer blades of grass beyond 40 meters. Now the far hills look bald, with bare dirt between the blades. How do you fill them at about the same cost?",
   "answers": [
-   "Widen surviving distant blades (and blend base color to terrain) to preserve coverage",
-   "Keep full blade density out to the far clip plane while switching distant blades to 1-tri cards",
-   "Make distant grass blades 3x taller instead of wider so vertical silhouettes cover bare dirt"
+   "Make the far blades wider, and give the ground under them a similar color",
+   "Make the far blades 3 times as tall, so that they cover the dirt behind them",
+   "Draw all blades again, but with only 1 triangle for each one that is far away"
   ],
-  "why": "When you decimate grass count with distance, total projected blade area drops unless remaining blades widen to compensate. Scaling blade width inversely with density keeps rolling fields lush at a fraction of the vertex cost.",
+  "why": "With a quarter of the blades left, each one has to cover four times as much ground. A blade that is 4 times as wide does that, and a similar ground color hides the gaps that remain. Taller blades would show as a step in the meadow at 40 meters. Drawing every blade again brings back most of the cost you saved.",
   "practice": [
    {
-    "question": "Flat 2D grass blades look great head-on, yet turn razor-thin and vanish into shimmering gaps when viewed edge-on along a ridge. What cheap vertex-shader trick keeps blades readable from every angle?",
+    "question": "Blades of grass are flat. From the front they look good, but blades seen from the side become thinner than a pixel, and the field flickers. What is a cheap fix in the vertex shader?",
     "answers": [
-     "Curve blade cross-sections and subtly tilt edge-on blades/normals toward the view vector",
-     "Model each hero meadow blade as a 3D multi-sided stalk with full PBR normal maps instead",
-     "Enable alpha-blended grass quads with per-cluster back-to-front sorting across the valley"
+     "Turn and widen the blades that are seen from the side toward the camera",
+     "Give each blade several sides like a stalk, so that it has no thin side",
+     "Make the blades see-through, and sort the whole field from back to front"
     ],
-    "why": "A flat card seen at 90 degrees projects to zero pixels. Adding subtle view-dependent tilt/widening (and slightly curved/bent normals) keeps silhouettes solid without inflating triangle counts or sorting costs."
+    "why": "At 90 degrees a flat blade has no width at all on the screen. The vertex shader knows the view direction, so it can turn a thin blade a little until it covers a pixel again, with the same number of triangles. A stalk with several sides needs many more vertices for every blade. Sorting a whole field costs far more, and a blade without width stays invisible."
    }
   ]
  },
  "flow-maps": {
-  "question": "A river shader distorts water UVs along a baked flow map using uv - flow * frac(time). Water wraps nicely around rocks for two seconds, then visibly snaps back to zero distortion every cycle. What hides the reset?",
+  "question": "A river shader slides its texture along a flow map with uv - flow * frac(time / 2). The water moves around the rocks, but every 2 seconds it jumps back to the start. What hides the jump?",
   "answers": [
-   "Sample twice with 0.5-cycle phase offset and triangle-blend so each fades out at reset",
-   "Hold UV distortion at its peak after 0.5 cycles and let ripple normals carry the motion",
-   "Scale flow vectors by 0.01 so resets happen once every few minutes instead of every 2 s"
+   "Blend two copies that are half a cycle apart, so each one is invisible as it jumps",
+   "Stop after half a cycle, and let the small ripples show the movement from there on",
+   "Make the slide 100 times slower, so that the jump comes only every few minutes"
   ],
-  "why": "Continuous UV advection eventually stretches textures beyond recognition and must reset. Dual-phase half-cycle crossfading guarantees that whenever sample A hits its discontinuity reset, its blend weight is 0 and smooth sample B owns 100% of the pixel.",
+  "why": "The jump has to stay, because a texture that slides forever is stretched into streaks. When one copy jumps, its weight is 0, and you only see the other one, which is halfway through its slide. If the slide stops after half a cycle, the river stands still half of the time. If it is 100 times slower, the river looks frozen.",
   "practice": [
    {
-    "question": "Even with dual-phase flow blending, an entire wide river noticeably pulses slightly blurry and sharp in unison every half-cycle across the whole screen. What breaks up the global pulsing?",
+    "question": "Your river now blends two copies of its texture. But the whole river gets a little blurry and sharp again, everywhere at the same moment. What breaks this up?",
     "answers": [
-     "Offset cycle phase per pixel with smooth low-frequency noise to desynchronize resets",
-     "Increase flow cycle frequency by 10x so the blur midpoint passes faster than 60 Hz",
-     "Replace triangle-wave blending with a sharp crossfade curve near the phase reset"
+     "Add soft noise to the time, so that each spot is at another point of the cycle",
+     "Run the cycle 10 times faster, so that nobody has the time to see the blurry moment",
+     "Switch from one copy to the other in a single frame, and leave out the blend"
     ],
-    "why": "When every pixel hits the 50/50 blend midpoint on the exact same frame, averaging two uncorrelated patterns drops contrast across the whole river at once. Adding smooth spatial phase noise staggers resets so no global pulse ever appears."
+    "why": "Halfway through the cycle both copies are mixed 50/50, and two mixed patterns have less contrast, so the water looks soft. With noise in the time, this happens at different moments in different places, and you no longer see a pulse. A cycle that is 10 times faster makes the river flicker. A hard switch brings back the jump that the blend was hiding."
    }
   ]
  },
  "water-shading": {
-  "question": "A dock piling standing in front of a clear lake gets warped and smeared across the water behind it by your screen-space refraction shader. What depth check stops foreground objects from bleeding into refraction?",
+  "question": "Your water shader bends what lies below the surface: it reads the picture of the scene a little to the side. Now a post in front of the lake is smeared across the water. What stops this?",
   "answers": [
-   "Compare scene depth at the offset UV to water depth; use un-offset UV if sample is closer",
-   "Fade screen-space refraction intensity to zero near any static mesh bounding box silhouette",
-   "Render the water surface before foreground props so dock pilings overwrite refracted pixels"
+   "If the spot it reads is closer than the water, read the spot straight behind instead",
+   "If any object is near, fade the bending to zero around the box that surrounds it",
+   "If the post is drawn once more after the water, it covers the pixels of the smear"
   ],
-  "why": "Offsetting screen UVs near a foreground silhouette accidentally samples pixels belonging to the closer piling instead of the lakebed behind the water. Testing refracted sample depth against surface depth cleanly rejects foreground leaks.",
+  "why": "The shifted spot can land on something that stands in front of the water, such as the post. Its depth gives it away: it is smaller than the depth of the water. Fading near every object also stops the bending around rocks below the surface, where you want it. The smear lies beside the post, so drawing the post again does not cover it.",
   "practice": [
    {
-    "question": "Your lake water reads like a flat uniform blue plastic sheet with a razor-sharp seam where it slices into the sandy beach. What depth-driven cues make shorelines and shallows believable?",
+    "question": "Your lake looks like a sheet of blue plastic, with a hard line where it meets the beach. Which change makes the shore look real?",
     "answers": [
-     "Use (sceneDepth - waterDepth) to drive Beer-Lambert color absorption, soft shoreline alpha fade, and edge foam",
-     "Replace transparent water blending with a fully opaque blue metallic material set to 0.05 roughness everywhere",
-     "Subdivide the flat water quad into 200,000 tiny triangles so vertex colors blend smoothly into the sand"
+     "Let the depth of the water below each pixel decide tint, fade and foam",
+     "Make the water solid blue and very smooth, with a roughness of 0.05",
+     "Split the surface into 200,000 triangles, so that it can follow the sand"
     ],
-    "why": "Comparing underwater scene depth to surface depth reveals water thickness at every pixel: thin shallows stay clear and frothy with foam, while deeper columns absorb red/green exponentially into rich blue-green."
+    "why": "Subtract the depth of the surface from the depth of the lake bed, and you know how much water the light crossed. Thin water is clear and gets foam, so the hard line disappears. In deep water the red light is absorbed first, and the color turns blue-green. A solid color hides the bed and keeps the line, and more triangles do not tell the shader how deep the lake is."
    }
   ]
  },
@@ -109,22 +109,22 @@
   "why": "A single side view has no information about the tree's top. An octahedral impostor stores views over the hemisphere, so looking down selects a top-down capture while the geometry stays one quad. Turning the quad toward the camera from above just shows the side view lying down."
  },
  "atmospheric-scattering": {
-  "question": "In your single-scattering sky shader, the zenith blue and orange sunset gradient look accurate, yet there is no bright forward-scattering halo around the sun disc. Which parameter is likely wrong?",
+  "question": "Your simulated sky is blue at noon and orange at sunset, as it should be. But the sun has no bright glow around it. What is probably wrong?",
   "answers": [
-   "Mie phase asymmetry g is near 0 instead of ~0.76-0.85, scattering haze isotropically",
-   "Rayleigh scattering coefficients invert red and blue, canceling out the solar corona",
-   "The atmosphere outer radius is too thin at 100 km to accumulate forward sun radiance"
+   "The haze scatters light equally in all directions instead of mostly forward",
+   "The air scatters red more strongly than blue, which cancels out the glow",
+   "The atmosphere is only 100 km high, so it is too thin to collect sunlight"
   ],
-  "why": "Rayleigh scattering produces the blue sky and red sunset, while Mie scattering from haze and aerosols with strong forward asymmetry (g ~ 0.8 in Henyey-Greenstein / Cornette-Shanks) creates the bright glow around the sun.",
+  "why": "The glow is Mie scattering: haze sends most of its light forward, so it looks brightest around the sun. The number g in its phase function sets this. At 0 the light goes everywhere, and values around 0.76 to 0.85 give the glow. If red were scattered more than blue, the sky would not be blue at noon. And 100 km is a normal height for an atmosphere.",
   "practice": [
    {
-    "question": "Why does baking raymarched atmospheric scattering into a compact 2D sky-view LUT (e.g. 192x108) beat raymarching 32 samples per full-screen pixel?",
+    "question": "A sky shader takes 32 steps along every view ray. Engines do this only for a small table of 192 x 108 directions in each frame, and every pixel reads its color from the table. Why does that work?",
     "answers": [
-     "Sky radiance varies smoothly with view angle, so a tiny LUT cuts sky cost over 50x",
-     "Full-screen fragment shaders lack precision for nested Rayleigh and Mie phase integrals",
-     "A 2D sky LUT automatically captures volumetric clouds and terrain shadow shafts for free"
+     "The sky changes slowly from one direction to the next, so few rays are enough",
+     "A pixel shader is not exact enough to add up the two kinds of scattering",
+     "The table also holds the clouds and the shadows of mountains at no extra cost"
     ],
-    "why": "At 4K a full-screen march runs its sun loop for 8.3 million pixels, and most neighbours get almost the same color. A table of 192 x 108 directions has about 20,700 texels, 400 times fewer, and one smooth lookup per pixel hides the difference. Refreshed every frame, it still follows the time of day."
+    "why": "A 4K screen has 8.3 million pixels, and neighbors have almost the same sky color. The table has about 20,700 entries, 400 times fewer, and a smooth lookup hides the difference. It is filled again in each frame, so it follows the time of day. A pixel shader is exact enough, only slow, and clouds are a separate system."
    }
   ]
  },
@@ -138,53 +138,53 @@
   "why": "Froxel fog is jittered per frame and blended with reprojected history to hide its coarse grid. When the lighting itself changes quickly, the history still holds the old light and fades out over several frames. Lower the history weight where in-scattering changes sharply, or reject history by comparing it to the current froxel's value.",
   "practice": [
    {
-    "question": "Visible concentric banding slices cut across volumetric light shafts in a 160x90x64 froxel grid. What eliminates the slicing without quadrupling Z slices?",
+    "question": "Your fog is calculated in a grid of 160 x 90 x 64 cells, and in the light shafts you can see the slices of the grid as bands. What hides them without four times as many slices?",
     "answers": [
-     "Jitter each froxel's sample depth per frame with a Halton sequence or blue noise and blend temporally",
-     "Switch the 3D froxel texture from RGBA16F to RGBA32F to increase depth interpolation precision",
-     "Disable shadow-map sampling inside the fog pass and approximate god rays from fog height alone"
+     "Move each cell's sample point a little every frame, and blend with earlier frames",
+     "Store the grid in 32-bit numbers instead of 16-bit, so that the depth is more exact",
+     "Leave the shadow maps out of the fog, and fade the shafts by their height instead"
     ],
-    "why": "Deterministic slice centers quantize sharp shadow edges into visible shells. Per-frame temporal jitter plus reprojection trades coherent banding for faint noise that smooths out cleanly over a few frames."
+    "why": "Each cell takes its light at one point, so the edge of a shadow always falls on the same slice and shows as a band. With a point that moves, the edge falls on another slice in each frame, and the blend turns the bands into faint noise. 32-bit numbers do not add slices. Without the shadow maps there are no shafts left to see."
    }
   ]
  },
  "ocean-waves": {
-  "question": "An ocean mesh animated by summing vertical sine waves (y = A * sin(kx - wt)) looks like smooth green rolling hills instead of choppy wind-driven swells. What does a Gerstner wave model add?",
+  "question": "An ocean moves its points up and down with a sum of sine waves, y = A * sin(kx - wt). It looks like smooth green hills instead of waves in the wind. What does a Gerstner wave add?",
   "answers": [
-   "Horizontal circular vertex motion toward crests, sharpening peaks and widening troughs",
-   "High-frequency normal-map foam overlays scrolled across vertical sine crests at wind speed",
-   "Quantizing sine elevation through a sawtooth shaping curve so swells crest asymmetrically"
+   "It also moves the points sideways to the crest, so crests are sharp and troughs wide",
+   "It adds foam that slides over the crests with the wind, so round waves look rough",
+   "It turns the sine into a sawtooth, so one side of each wave is steeper than the other"
   ],
-  "why": "Real surface water parcels orbit in circles as waves pass. Gerstner (trochoidal) waves displace vertices both vertically and horizontally toward crests, yielding crisp steep peaks and wide troughs without extra mesh density.",
+  "why": "Water near the surface moves in circles, so a point goes back and forth as well as up and down. The points gather under the crest and spread out in the trough, with the same number of vertices. Foam covers a round shape without changing it. A sawtooth leans to one side, while both sides of a Gerstner wave are equally steep.",
   "practice": [
    {
-    "question": "Your boat buoyancy system queries Gerstner wave height at the hull's (x, z) world coordinate, yet the boat visually floats 1.5 m beside the rendered crest and clips through steep waves. Why do physics and visuals disagree?",
+    "question": "Your boat asks the Gerstner formula for the height of the water at its own position (x, z). On screen it floats 1.5 m beside the crest and cuts through steep waves. Why?",
     "answers": [
-     "Gerstner waves shift vertices sideways; iterate 2-3 times to invert horizontal offset first",
-     "GPU vertex shaders evaluate wave phases in double precision while CPU physics uses float32",
-     "Hardware trig approximations diverge between GPU shaders and CPU math libraries past 100 m"
+     "The formula also moves points sideways, so the water at (x, z) started elsewhere",
+     "The GPU calculates with twice as many digits as the CPU, so the two drift apart",
+     "The sine of the GPU differs from the sine of the CPU beyond 100 m from the center"
     ],
-    "why": "Evaluating `G(x, z)` returns the height of the water parcel that STARTED at `(x, z)` and moved horizontally to `(x + dx, z + dz)`. Subtracting the horizontal offset iteratively (`p_i+1 = target - dx(p_i)`) converges rapidly to the true surface height directly under the boat."
+    "why": "The formula G(x, z) gives the height of the point that started at (x, z), and that point has moved sideways since. Find the point that ends up under the boat: guess one, see where it lands, correct the guess, and repeat 2 or 3 times. Then read its height. Differences in digits or in the sine are far smaller than 1.5 m."
    }
   ]
  },
  "volumetric-clouds": {
-  "question": "Full-resolution raymarched volumetric clouds look breathtaking, yet burn 19 ms per frame—blowing your entire 16.6 ms console budget. How do games like Horizon Zero Dawn cut cloud cost down to ~2 ms?",
+  "question": "Your clouds look right, but a ray for every pixel takes 19 ms, and the whole frame may only take 16.6 ms. How did Horizon Zero Dawn get its clouds down to about 2 ms?",
   "answers": [
-   "Trace one pixel of every 4 x 4 block each frame and fill the other 15 from the reprojected previous frame",
-   "Take only 2 samples along each ray at full resolution and hide the noise with a 9 x 9 blur",
-   "Bake the clouds into a cubemap when the level loads and turn that cubemap slowly with the wind"
+   "Trace 1 pixel of every 4 x 4 block, and take the other 15 from the previous frame",
+   "Take only 2 samples along each ray, and hide the noise with a blur of 9 x 9 pixels",
+   "Store the clouds in a cube map when the level loads, and turn it with the wind"
   ],
-  "why": "Clouds change slowly, so last frame's picture is nearly right after you shift it for the camera's movement. Tracing 1 pixel in 16 means 16 times fewer rays per frame, and every pixel is fresh again after 16 frames. Two samples per ray miss most of the cloud, and a baked cubemap cannot change its shape or its light.",
+  "why": "Clouds change slowly, so the last frame is nearly right once you shift it by the movement of the camera. One pixel in 16 means 16 times fewer rays per frame, and after 16 frames every pixel has been traced again. With 2 samples per ray you miss most of a cloud. A stored cube map cannot change its shape or its light.",
   "practice": [
    {
-    "question": "When looking toward the sun past a dense storm cloud, your raymarched clouds stay flat dark gray at the edges instead of catching a bright luminous silver lining. What scattering term is missing?",
+    "question": "You look toward the sun, past the edge of a storm cloud. That edge should shine, but your clouds stay flat and gray there. What is missing from the lighting?",
     "answers": [
-     "An anisotropic Henyey-Greenstein phase function with strong forward scattering (g ≈ +0.7)",
-     "An isotropic Lambertian diffuse term scaled by cloud altitude above the horizon plane",
-     "Switching Beer-Lambert transmittance to additive alpha blending when looking toward the sun"
+     "A phase function that sends most light forward, such as Henyey-Greenstein with g = 0.7",
+     "A diffuse term that is brighter at the top of the cloud, as on a surface lit from above",
+     "Additive blending near the sun, in place of the Beer-Lambert falloff inside the cloud"
     ],
-    "why": "Water droplets scatter light strongly forward along the sun's rays (Mie scattering). Evaluating a dual-lobe Henyey-Greenstein phase function creates bright forward silver linings without washing out shadowed cloud bellies."
+    "why": "Water droplets scatter most of the light forward, so a thin edge between you and the sun looks bright. This is the silver lining. Renderers often combine two such functions: one for the bright edge and one for the rest of the cloud. A diffuse term belongs to solid surfaces and ignores where you stand. Additive blending brightens everything near the sun and removes the dark parts."
    }
   ]
  },
@@ -245,13 +245,13 @@
     "why": "A texel stores a spot on the ground. When the window moves, the previous map has to be sampled at the same world position, or moved in whole texels. A frame of lag or uneven fading cannot make old prints travel."
    },
    {
-    "question": "The trail texture in your debug view is detailed and correct, yet the snow in the game looks flat when the sun is high. Which change is most likely to show the trails?",
+    "question": "The trail map looks detailed and correct in your debug view. But with the sun high in the sky, the snow in the game looks flat. What is most likely to show the trails?",
     "answers": [
-     "Rebuild the normals from the trail heights and darken the packed snow a little",
-     "Double the tessellation factor so the dent has a smoother silhouette up close",
-     "Capture the trail at twice the rate so that fast steps are no longer skipped"
+     "Calculate the normals from the trail map, and make the packed snow a little darker",
+     "Double the number of vertices, so that each trail gets a smoother outline up close",
+     "Update the trail map twice as often, so that it no longer misses any fast steps"
     ],
-    "why": "The data is already right, so the problem is shading. Under a high sun a shallow dent casts no shadow; its slopes show through the normals and the material contrast. More vertices with flat normals still look flat."
+    "why": "The map is right, so the problem is the lighting. Under a high sun a shallow trail casts no shadow. You can only see it when its slopes are lit differently, which is what normals do, or when packed snow has another color. More vertices with the old, flat normals still look flat."
    }
   ]
  },

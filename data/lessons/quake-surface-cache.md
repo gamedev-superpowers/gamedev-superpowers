@@ -75,6 +75,14 @@ assert draw(0, 0.5, None) != baseline
 assert stats == {"builds": 5, "hits": 2}
 print(stats, sum(len(entry[1]) for entry in cache.values()))
 ```
+```plain
+Quake paints light onto a wall once and keeps the result. It does not work it out again for every frame.
+
+1. The light is known only at a few points of the wall, 16 dots apart. In between, it is blended.
+2. To build a wall, multiply its pattern by the light. A lamp that passes by adds a bright spot.
+3. To draw a wall, check whether there is a finished one with the same light. If so, use it. If not, build a new one.
+4. The test turns a lamp on and off, and dims the light. Each change costs one new wall, and each repeat costs nothing.
+```
 
 You should get five builds, two hits and 1,280 bytes of output texels. That last figure counts a 1,024-byte patch plus a 256-byte patch. It excludes Python objects and the reference runs. The smaller patch takes every other sample for simplicity. A production mip chain should filter the original art.
 

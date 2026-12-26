@@ -16,7 +16,7 @@
 
   // ---------------------------------------------------------------- the wall
   const LIARS = [2, 5, 8, 10], ROWS = 12, STEP = 0.82, TOP = ROWS * STEP + 1.18, ROUND = 3.3;
-  const bulge = (x) => ROUND * Math.cos(clamp(x / ROUND, -1.5, 1.5)) - ROUND, side = (x) => ROUND * Math.sin(clamp(x / ROUND, -1.5, 1.5)), rough = (x, y) => (U.vnoise(x * 1.3 + 9, y * 1.3 + 4, 3) - 0.5) * 0.34;
+  const rough = (x, y) => (U.vnoise(x * 1.3 + 9, y * 1.3 + 4, 3) - 0.5) * 0.34;
   const onWall = (x, y, out = 0) => { const a = x / ROUND; return [Math.sin(a) * (ROUND + out + rough(x, y)), y, Math.cos(a) * (ROUND + out + rough(x, y)) - ROUND]; };
   // Every row: where its three holds are, which one is solid, and which one wears the mark when marks lie. The next row starts from the solid one.
   function route(seed) {

@@ -1,6 +1,6 @@
-## Why mathematically "correct" ledge checks feel broken to humans
+## Why an exact ground check feels wrong
 
-Write the most literal platformer jump check possible:
+The simplest jump check asks two things: was the button just pressed, and is the character on the ground?
 
 ```cpp
 if (justPressedJump && isGrounded) {
@@ -8,23 +8,24 @@ if (justPressedJump && isGrounded) {
 }
 ```
 
-Playtest it for 60 seconds and players will immediately complain: **"The jump button didn't work!"**
+Let somebody play with this for a minute, and you will hear: "The jump button didn't work."
 
-The button *did* work. The bug is biology, not code:
-- Simple visual reaction time is about **213 ms** in healthy adults ([Woods et al., 2015](https://doi.org/10.3389/fnhum.2015.00131)). Nobody can see the edge and then press, so the press is aimed ahead of time.
-- At 60 fps, a single frame is only **16.67 ms**.
-- When a player runs at full speed toward a cliff edge and aims to jump "right at the lip," an aimed press that is only **2 to 5 frames (33–83 ms)** late already comes after their feet have left the collider.
-- Under a strict `isGrounded` check, that press is silently thrown away and the player plunges into the pit.
+The button did work, but the press came too late. The reason is how people react:
 
-**Coyote time** (named after Wile E. Coyote running briefly over thin air) keeps the jump legal for a short grace window—typically **80–120 ms**—after walking off a ledge.
+- Healthy adults need about 213 ms to react to something they see ([Woods et al., 2015](https://doi.org/10.3389/fnhum.2015.00131)). So nobody can wait until the edge is there and then press in time. Players aim the press ahead.
+- At 60 fps, one frame lasts only 16.67 ms.
+- A player who runs toward a cliff wants to jump at the very edge. When the press comes 2 to 5 frames late (33 to 83 ms), the feet have already left the ground.
+- The check above ignores that press, and the character falls into the pit.
+
+With ==coyote time==, the game still accepts the jump for a short time after the character has walked off a ledge, typically 80 to 120 ms. The name comes from Wile E. Coyote, who runs on over thin air for a moment before he falls.
 
 ---
 
-## Pairing Coyote Time with Input Buffering (one clean state machine)
+## Coyote time and input buffering in one controller
 
-Coyote time fixes presses that arrive **slightly late** (after leaving a ledge). **Input buffering** fixes the mirror problem: presses that arrive **slightly early** (just before feet touch the ground).
+Coyote time helps when a press comes a little late, after the character has left the ledge. ==Input buffering== helps when it comes a little early, just before the feet touch the ground.
 
-They belong in the exact same 20-line controller using two countdown timers in **seconds** (never frame counts!):
+Both fit into the same small controller. It has two timers that count down, and they count seconds, never frames:
 
 ```cpp
 struct JumpController {
@@ -39,7 +40,7 @@ struct JumpController {
     bool  cutReady    = false; // this jump may still be cut short
 
     void step(float dt, bool grounded, bool jumpPressed, bool jumpHeld, float& vy) {
-        // 1. Refresh coyote timer ONLY while grounded and not on the takeoff frame.
+        // 1. Refresh coyote timer only while grounded and not on the takeoff frame.
         if (grounded && !wasJumping) {
             coyoteTimer = COYOTE_TIME;
         } else {
@@ -53,11 +54,11 @@ struct JumpController {
             bufferTimer = std::max(0.0f, bufferTimer - dt);
         }
 
-        // 3. Fire jump if BOTH windows are active — then CONSUME BOTH!
+        // 3. Jump if both windows are open, then close both.
         if (bufferTimer > 0.0f && coyoteTimer > 0.0f) {
             vy = JUMP_SPEED;
-            coyoteTimer = 0.0f; // prevents free double-jump during coyote window!
-            bufferTimer = 0.0f; // prevents firing again on the next frame!
+            coyoteTimer = 0.0f; // no second jump during the coyote window
+            bufferTimer = 0.0f; // no second jump from the same press
             wasJumping  = true;
             cutReady    = true;
         }
@@ -67,7 +68,7 @@ struct JumpController {
             wasJumping = false;
         }
 
-        // 5. Variable jump height: letting go while rising trims upward speed, ONCE per jump
+        // 5. Variable jump height: letting go while rising trims upward speed, once per jump
         if (cutReady && !jumpHeld && vy > 0.0f) {
             vy *= CUT_MULT;
             cutReady = false;
@@ -75,25 +76,34 @@ struct JumpController {
     }
 };
 ```
+```plain
+A jump that forgives small timing errors, with two countdowns.
+
+1. The first is full while you stand on the ground. After you walk off a ledge, it runs for 110 ms.
+2. The second starts when you press jump, and runs for 100 ms.
+3. If neither has run out, you jump. Both are set to zero, so that one press gives one jump.
+4. If you let go of the button on the way up, the speed is halved, and the jump gets shorter. This happens only once per jump.
+```
 
 ---
 
-## Tuning numbers from shipped games
+## Typical values
 
-| Parameter | Typical range | Too small | Too large |
+| Setting | Typical range | When it is too short | When it is too long |
 | --- | --- | --- | --- |
-| Coyote window | **80–120 ms** (5–7 frames @ 60 Hz) | Feels unresponsive; players blame controller | Player visibly jumps from mid-air; feels floaty/buggy |
-| Jump buffer | **80–120 ms** (5–7 frames @ 60 Hz) | Rapid consecutive jumps drop randomly | Accidental hops when player tried to cancel |
-| Celeste reference | **~100 ms** (6 frames @ 60 Hz) | — | Paired with corner correction & halved apex gravity |
+| Coyote window | 80 to 120 ms (5 to 7 frames at 60 Hz) | Jumps fail, and players blame the controller | The character visibly jumps from the air |
+| Jump buffer | 80 to 120 ms (5 to 7 frames at 60 Hz) | Some jumps in quick succession fail | The character hops after the player has changed their mind |
 
-> [!WARNING] Don't use coyote time to paper over a flickering ground probe
-> If players drop jumps while standing on slopes or seams, your ground raycast/sphere-cast is oscillating `true/false/true` between steps. Fix the ground probe first (e.g., short downward cast + slope normal threshold)—otherwise coyote time masks a real physics bug until players walk off a steep ramp.
+Celeste uses about 100 ms for its coyote window (6 frames at 60 Hz). It also pushes the character around corners that the head just touches (corner correction), and it halves gravity at the top of a jump.
+
+> [!WARNING] Do not hide a ground check that flickers
+> If jumps get lost while players stand on a slope or on a seam between two tiles, the ground check probably switches between `true` and `false` from step to step. Repair that first, for example with a short cast downward and a limit for how steep the ground may be. Coyote time would only hide the bug until somebody walks off a steep ramp.
 
 ---
 
-## Common failure modes
+## Common mistakes
 
-- **Forgetting to expire `coyoteTimer = 0` on takeoff:** If a player jumps *before* leaving the ground and taps jump again within 100 ms, a stale coyote timer grants an unintended double jump.
-- **Ground check still reporting `true` on frame 1 of a jump:** Because collision probes often run before vertical velocity moves the capsule off the floor, `grounded` can still be `true` on the takeoff tick and immediately refill `coyoteTimer`. Track a `wasJumping` guard or check `vy <= 0`.
-- **Counting frames instead of seconds:** `coyoteFrames = 6` gives 100 ms at 60 Hz, **42 ms at 144 Hz** (feels broken on gaming monitors), and **200 ms at 30 Hz**. Always decrement by `dt`.
-- **Snapping into the falling animation on airborne frame 1:** Switching to a falling pose the instant `grounded` turns false makes a valid coyote jump look like a glitch. Hold the run pose for 2–3 frames (or until `vy` exceeds a small downward threshold).
+- Leaving the timer running after a jump. If `coyoteTimer` is not set to 0 when the character jumps, a second tap within 100 ms gives a second jump in the air.
+- Trusting the ground check in the first frame of a jump. It often runs before the character has moved up, so `grounded` is still `true` and fills `coyoteTimer` again. Use a flag such as `wasJumping`, or check that `vy <= 0`.
+- Counting frames. `coyoteFrames = 6` means 100 ms at 60 Hz, 42 ms at 144 Hz and 200 ms at 30 Hz. Subtract `dt` instead.
+- Switching to the falling pose in the first frame in the air. A jump that the game allows then looks like a mistake. Keep the running pose for 2 to 3 frames, or until the character falls faster than a small limit.

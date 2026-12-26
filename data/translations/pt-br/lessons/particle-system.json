@@ -1,9 +1,9 @@
 {
-  "source": "6e1dee4ee7eb",
+  "source": "df7ca75c5f3d",
   "name": "Sistema de partículas",
   "title": "Como funcionam os sistemas de partículas nos jogos",
   "tagline": "Muitos sprites pequenos a partir de um conjunto de regras",
-  "text": "A fogueira fica sem faíscas no meio de uma rajada. Um ==sistema de partículas== cria pedacinhos de vida curta e atualiza cada um até o tempo dele acabar. Com 100 faíscas por segundo e dois segundos de vida, cerca de 200 existem ao mesmo tempo, sem contar as rajadas. Reservar mais vagas evita que faltem faíscas, mas pixels transparentes sobrepostos ainda podem ser a maior parte do custo na GPU.",
+  "text": "Olhe de perto o fogo da demo. São uns 180 quadradinhos. Cada um nasce na lenha, sobe, encolhe, passa do branco ao laranja e ao cinza e some depois de mais ou menos um segundo. Ninguém animou um por um.\n\nUm ==sistema de partículas== cria muitas peças de vida curta e move todas com as mesmas poucas regras: quantas aparecem por segundo, quanto tempo cada uma vive, com que velocidade começa e o que a puxa. Cada peça escolhe os próprios valores em uma faixa pequena, então não há duas faíscas iguais.\n\nDuas dessas regras decidem de quanto espaço você precisa. Multiplique a ==taxa de emissão== pelo ==tempo de vida==: 150 por segundo vezes 1,2 segundo dá umas 180 vivas ao mesmo tempo. A demo tem lugar para 300. Suba a taxa para 400 e algumas faíscas nem aparecem, porque não há lugar livre. O topo da demo conta quantas vezes isso acontece.\n\nDesenhar as partículas costuma custar mais que movê-las. Elas são transparentes e ficam umas sobre as outras, então a GPU pinta os mesmos pixels várias vezes. Dez nuvens de fumaça que enchem a tela custam dez telas inteiras de pintura.",
   "sections": {
     "When to use it": "Use em tudo que é solto e dura pouco: poeira, faíscas, fumaça, folhas, magia. Rode na GPU quando precisar de dezenas de milhares. Use um sprite animado para uma explosão que precisa ser igual toda vez, e objetos de verdade para destroços em que o jogador pode tocar.",
     "Implementation example": "```\nowed += RATE * dt\nwhile owed >= 1:\n    owed -= 1\n    p = pool.takeFree()\n    if p: p.start(position, randomCone(SPREAD) * random(SPEED), random(LIFE))\n\nfor p in pool.alive:\n    p.velocity += (GRAVITY - p.velocity * DRAG) * dt\n    p.position += p.velocity * dt\n    p.age += dt\n    p.size = sizeOverLife(p.age / p.life)\n    if p.age >= p.life: pool.free(p)\n```",
@@ -72,13 +72,13 @@
     "why": "A taxa de criação vezes o tempo médio de vida dá a ocupação estimada. Rajadas e tempos aleatórios pedem uma folga acima disso.",
     "practice": [
       {
-        "question": "A explosão de fumaça de um chefe cria 400 billboards enormes, sobrepostos, com alpha blending, que cobrem a câmera toda. O tempo de GPU salta de 6 ms para 28 ms, embora sejam só 800 triângulos. Que gargalo é esse?",
+        "question": "Um chefe explode em 400 nuvens de fumaça, e cada uma cobre quase toda a tela. O tempo de GPU pula de 6 ms para 28 ms, embora a fumaça tenha só 800 triângulos. O que demora tanto?",
         "answers": [
-          "Overdraw enorme de pixels transparentes; recorte as margens, esmaeça perto da câmera ou renderize em meia resolução",
-          "Banda de transformação de vértices, porque 400 billboards dinâmicos refazem os vertex buffers a cada frame",
-          "Ordenar por profundidade 400 quads na CPU segurou a render thread antes do envio"
+          "Os mesmos pixels são pintados centenas de vezes, uma para cada nuvem",
+          "As 400 nuvens precisam ser ordenadas de trás para a frente em cada frame",
+          "A GPU precisa desse tempo para posicionar 800 triângulos a mais na tela"
         ],
-        "why": "400 quads transparentes de tela cheia obrigam a GPU a sombrear e misturar cada pixel centenas de vezes, e o fill rate e a banda não aguentam. Recortar as margens transparentes, esmaecer partículas perto da lente ou reduzir a resolução do alvo das partículas corta muito o overdraw."
+        "why": "Cada nuvem transparente pinta por cima dos pixels de trás, então 400 nuvens grandes significam centenas de telas inteiras de trabalho. Isso se chama overdraw. Menos nuvens e nuvens menores ajudam, e também desenhar a fumaça com metade da resolução ou apagar as nuvens perto da câmera. Ordenar 400 nuvens e posicionar 800 triângulos dá pouco trabalho."
       }
     ]
   },

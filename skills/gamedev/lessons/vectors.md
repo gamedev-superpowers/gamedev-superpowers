@@ -65,8 +65,8 @@ Flatten the head or controller forward onto the floor and normalize again before
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_CmdScale). The short function a shipped shooter uses so that holding two keys asks for no more speed than one.
 - [Vectors & Dot Product • Math for Game Devs [Part 1]](https://www.youtube.com/watch?v=MOYiVLEnhrw) (Freya Holmér, 2020, From 100:00 for normalizing and dividing by zero, 105:00 for the direction to a point). Builds each idea live in a game engine, so you watch the arrows move while the numbers change.
+- [Quake III Arena bg_pmove.c](https://github.com/id-Software/Quake-III-Arena/blob/master/code/game/bg_pmove.c) (id Software, 1999, PM_CmdScale). The short function a shipped shooter uses so that holding two keys asks for no more speed than one.
 - [Quake III Arena: q_math.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/q_math.c) (id Software, 2005, VectorNormalize). Normalizing in a few lines, with the check that keeps a zero length from being divided by.
 - [Vector2](https://docs.godotengine.org/en/stable/classes/class_vector2.html) (Godot contributors, 2026, normalized, direction_to, limit_length). A short list of everything an engine does with an arrow, including what it returns for one of length zero.
 - [Vector3.Normalize](https://docs.unity3d.com/ScriptReference/Vector3.Normalize.html) (Unity Technologies, 2026). Says what Unity hands back when the vector is too small to have a direction.

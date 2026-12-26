@@ -78,10 +78,10 @@ No second field of view and no draw-on-top: the hands are objects at true scale,
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [g_weapon.c, Quake III Arena](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_weapon.c) (id Software, 2005, CalcMuzzlePoint). The shot's starting point is set from the eye, in five lines.
 - [The Art of Destiny's First-Person Animation](https://www.youtube.com/watch?v=CXFLu8cityA) (David Helsby (Bungie), 2015, 15:11 the combat corridor, 41:56 the two fields of view). How a studio framed its weapons, kept the middle of the screen clear and locked their lens.
 - [First Person Rendering](https://dev.epicgames.com/documentation/en-us/unreal-engine/first-person-rendering) (Epic Games, 2025). The shrink-toward-the-camera method explained, with what it does to shadows and reflections.
 - [Quake III Arena source: cg_weapons.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_weapons.c) (id Software, 2005, CG_CalculateWeaponPosition and CG_AddViewWeapon). Bob, landing dip, idle drift and a depth trick in a few short functions.
+- [g_weapon.c, Quake III Arena](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/g_weapon.c) (id Software, 2005, CalcMuzzlePoint). The shot's starting point is set from the eye, in five lines.
 - [Source SDK 2013: baseviewmodel_shared.cpp](https://raw.githubusercontent.com/ValveSoftware/source-sdk-2013/master/src/game/shared/baseviewmodel_shared.cpp) (Valve, 2013, CalcViewModelLag). Sway that catches up faster the further the gun has fallen behind, so a fast turn does not make it pop.
 - [Source SDK 2013: view.cpp](https://raw.githubusercontent.com/ValveSoftware/source-sdk-2013/master/src/game/client/view.cpp) (Valve, 2013). The separate viewmodel field of view and its default.
 - [BaseMaterial3D](https://docs.godotengine.org/en/stable/classes/class_basematerial3d.html) (Godot Engine contributors, 2025, use_fov_override and use_z_clip_scale). The two material switches that give a viewmodel its own lens and keep it out of walls.

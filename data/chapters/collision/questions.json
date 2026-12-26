@@ -9,13 +9,13 @@
   "why": "The identity of the swing and victim defines one hit. A single flag spends the swing on the first target.",
   "practice": [
    {
-    "question": "Why do fighting and action games separate a character's movement pushbox from its hurtbox and attack hitbox?",
+    "question": "In a fighting game each character has a pushbox, which stops it at walls and other bodies. Why is that box not used for attacks and damage as well?",
     "answers": [
-     "Attack arcs can overlap limbs cleanly without snagging walls or pushing bodies early",
-     "Physics engines cannot run trigger overlaps on the same collider used for world sweep",
-     "Hurtboxes can disable during startup frames while pushboxes also turn off mid-attack"
+     "A long kick must reach an enemy without pushing bodies or catching on walls",
+     "An engine cannot use the same box for both movement and damage",
+     "Movement and damage both have to be switched off during an attack"
     ],
-    "why": "A compact pushbox handles consistent ground and body separation, while hurtboxes and hitboxes can be tuned generously for fair combat readability without breaking movement."
+    "why": "The pushbox stays small and steady, so the character moves in a predictable way. The other boxes can then follow the arms and legs, or be a little generous, without changing the movement. An engine can use one box for both, and the pushbox stays on during an attack."
    }
   ]
  },
@@ -29,13 +29,13 @@
   "why": "A filtered door cannot occlude anything. Test blockers and interactables in the same distance ordering.",
   "practice": [
    {
-    "question": "A character's ground check fires a single thin ray downward from their center, causing them to enter falling animation while their feet still visibly stand on a ledge. What fixes it?",
+    "question": "Your character stands on the edge of a ledge and starts to play the falling animation. The ground check is one thin ray, straight down from the middle of the body. What fixes it?",
     "answers": [
-     "Cast a sphere or capsule matching the character's foot radius instead of a zero-width ray",
-     "Double the downward ray's max distance so it reaches ledges farther below the character",
-     "Run the single center ray twice per frame to average out ledge misses"
+     "Cast a sphere or capsule as wide as the feet in place of the ray",
+     "Make the ray twice as long, so that it finds the ground below",
+     "Cast the same ray twice per frame and use the average result"
     ],
-    "why": "A zero-width center ray drops past a ledge edge as soon as the character's midpoint steps off. A sphere or capsule cast matches the physical width of the character's stance."
+    "why": "The middle of the body is already past the edge, so the ray finds nothing although a foot still stands on the ground. A shape as wide as the feet touches the ledge. A longer ray finds a floor far below, and a second ray in the same place misses too."
    }
   ]
  },
@@ -49,13 +49,13 @@
   "why": "Extra length cannot catch a lateral graze. Sweeping the radius covers the full moving shape.",
   "practice": [
    {
-    "question": "Why should you enable Continuous Collision Detection (CCD) selectively on fast projectiles rather than turning it on for every crate in a 500-box pile?",
+    "question": "A level has a pile of 500 crates and a few fast bullets. Why turn on continuous collision detection (CCD) only for the bullets?",
     "answers": [
-     "Swept TOI tests cost far more per body and aren't needed when speed * dt < half thickness",
-     "CCD disables resting-contact sleep and friction damping, causing crate stacks to jitter apart",
-     "Swept solvers drop multi-contact manifolds, making stacked rigidbodies interpenetrate at rest"
+     "It costs more per object, and a slow crate moves too little to skip a wall",
+     "It turns off friction and sleeping, so the pile would slowly shake apart",
+     "It keeps only one contact per pair, so the crates would sink into each other"
     ],
-    "why": "Check speed * fixedDt against half the object's thickness first. Slow or resting rigidbodies cannot tunnel, so reserving swept CCD for fast movers keeps frame times low."
+    "why": "Multiply speed by step time and compare it with half the thickness of the object. A resting crate stays far below that, so 500 extra tests would find nothing. CCD does not change friction, sleeping or the number of contacts."
    }
   ]
  },
@@ -69,24 +69,24 @@
   "why": "A 10 m radius can extend five small cells from the center. Candidates skipped by the grid never reach the fine test.",
   "practice": [
    {
-    "question": "Entity count grows from 50 to 500 in a flat arena. Roughly how much does naive all-pairs collision checking grow compared with a well-sized spatial grid?",
+    "question": "Your battle grows from 50 soldiers to 500. The field grows with it, so they stand as far apart as before. How does the number of pairs to check grow?",
     "answers": [
-     "Naive pairs jump ~100x (1,225 to 124,750), while a grid scales near linearly with local density",
-     "Naive pairs grow 10x linearly with count, matching a uniform grid until several thousand bodies",
-     "A uniform grid guarantees O(1) collision time per body regardless of how tightly entities clump"
+     "About 100 times without a grid, and about 10 times with one",
+     "About 10 times in both cases, like the number of soldiers",
+     "About 100 times without a grid, and not at all with one"
     ],
-    "why": "All-pairs checks grow as N*(N-1)/2 (O(N^2)), so 10x more objects means ~100x more tests. A grid keeps checks proportional to local neighbors—though dense clumping in one cell still degrades."
+    "why": "50 soldiers make 1,225 pairs and 500 make 124,750. With a grid each soldier is compared only with the few nearby, so ten times the soldiers cost about ten times the work. If they all crowd into a few cells, the grid stops helping."
    }
   ]
  },
  "sweep-and-prune": {
-  "question": "A hallway produces almost every possible candidate when swept across its width. What should change first?",
+  "question": "A long, narrow hallway is full of crates. You sweep across its width, and nearly every pair is left to test. What do you change first?",
   "answers": [
-   "Sweep along its length and retain the width check",
-   "Discard the width check after generating candidates",
-   "Shrink proxy bounds until their projections separate"
+   "Sweep along the length, then check the pairs that are left across the width",
+   "Keep the direction, and count every pair that is left as touching",
+   "Keep the direction, and make the boxes smaller until fewer of them overlap"
   ],
-  "why": "Longitudinal projections overlap less. Changing the sweep order can reduce work without changing the answer.",
+  "why": "Across the width almost all crates share the same space. Along the length they are spread out, so fewer pairs are left and the result stays the same. Without the second check, crates that are far apart count as touching, and smaller boxes miss real contacts.",
   "practice": [
    {
     "question": "Two crates that rest edge to edge never show up in your pair list, although your contact rule says that touching counts. What do you fix?",
@@ -118,13 +118,13 @@
   ]
  },
  "separating-axis": {
-  "question": "A small crate stays embedded after moving it by the length of the interval intersection. Why?",
+  "question": "A small crate is stuck inside a big one. You push it out by the length over which their shadows overlap, and it is still inside. Why?",
   "answers": [
-   "Containment requires the shorter of two full exit distances",
-   "Every overlapping axis must contribute its penetration sum",
-   "The shortest polygon edge always determines penetration"
+   "It has to go all the way past the nearer end of the big shadow",
+   "It has to be pushed along every line on which the shadows overlap",
+   "It has to be pushed by the length of its shortest side"
   ],
-  "why": "The inner shadow may have to cross empty space inside the outer interval before its trailing edge leaves.",
+  "why": "When one shadow lies inside the other, the overlap is only as long as the small shadow. To get out, the crate must also cross the space up to the nearer end. One line is enough to separate two shapes, and the length of a side says nothing about depth.",
   "practice": [
    {
     "question": "Your doorway frame is one U-shaped polygon. A player standing clear in the opening is reported as colliding by your separating axis test. What do you do?",
@@ -156,13 +156,13 @@
   ]
  },
  "kinematic-controller": {
-  "question": "A character speeds up parallel to walls after a late collision. Which quantity should be projected?",
+  "question": "Your character slides along walls, but it moves faster there than in the open. After a hit, the code slides with the whole move of this step. What should it use?",
   "answers": [
-   "Only the displacement remaining after the hit",
-   "The entire displacement originally requested",
-   "The contact normal scaled by the original speed"
+   "Only the part of the move that is left after the hit",
+   "The whole move, cut to half its length",
+   "The direction of the wall, times the full speed"
   ],
-  "why": "The first part of the step already contributed tangential travel. Projecting the full vector counts it twice.",
+  "why": "The character has used part of the move to reach the wall, so sliding with the whole move counts that part twice. Half the move is right only when the hit comes halfway. Full speed along the wall ignores how much of the move pointed into it.",
   "practice": [
    {
     "question": "A platform in your game carries its rider upward under a low beam, and the rider ends up inside the beam. The carry adds the platform's displacement to the rider's position. What is the fix?",

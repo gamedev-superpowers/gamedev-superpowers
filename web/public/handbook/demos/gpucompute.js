@@ -59,7 +59,7 @@
     h: 400,
     fidelity: 'model',
     modelNote: 'Interactive execution model of SIMT warps, shared memory, and workgroup barriers (runs in JS to let you step and inspect each lane; see the WebGPU lesson for a live GPU compute shader).',
-    hint: 'Reduction: 64 threads sum 64 numbers in shared memory. A scheduler issues one warp instruction per cycle, and global loads take a different number of cycles per warp. Every shared-memory read is checked against the write that should have produced it, so with barriers off you see the race the scheduler actually produced (red), and the wrong sum. Divergence: 32 lanes share one program counter, so when they disagree on an if, the warp runs both sides with the other lanes masked off. Click a lane to flip its branch.',
+    hint: 'Reduction: 64 threads sum 64 numbers in shared memory. A scheduler issues one warp instruction per cycle, and global loads take a different number of cycles per warp. Every shared-memory read is checked against the write that should have produced it, so with barriers off you see the race the scheduler actually produced (pink), and the wrong sum. Divergence: 32 lanes share one program counter, so when they disagree on an if, the warp runs both sides with the other lanes masked off. Click a lane to flip its branch.',
     params: [
       { k: 'mode', label: 'Model', type: 'select', options: ['shared-memory reduction', 'warp divergence'], v: 'shared-memory reduction' },
       { k: 'warp', label: 'Warp width (lanes)', type: 'select', options: ['32', '16', '8', '64'], v: '32' },
@@ -252,7 +252,7 @@
     fidelity: 'model',
     modelNote: 'A 2D JS model of GPU-driven culling: a 64-texel 1D depth buffer, its Hi-Z max-depth pyramid, the two-phase occlusion tests and the packed indirect-draw buffer are all computed each simulated frame; nothing here runs or is timed on your GPU.',
     tip: 'Drag over the map to aim the camera',
-    hint: 'Each simulated frame (30 per second), phase 1 tests every object against last frame’s Hi-Z pyramid. That is cheap but stale: when the camera turns, newly revealed enemies are tested against depths that belonged to other directions, get culled, and pop in a frame late (red rings). Phase 2 builds a fresh pyramid from what phase 1 drew and re-tests the rejects, which catches them. Survivors are packed into one instance-ID buffer, and the CPU issues one indirect draw per phase without reading any counts back.',
+    hint: 'Each simulated frame (30 per second), phase 1 tests every object against last frame’s Hi-Z pyramid. That is cheap but stale: when the camera turns, newly revealed enemies are tested against depths that belonged to other directions, get culled, and pop in a frame late (pink rings). Phase 2 builds a fresh pyramid from what phase 1 drew and re-tests the rejects, which catches them. Survivors are packed into one instance-ID buffer, and the CPU issues one indirect draw per phase without reading any counts back.',
     params: [
       { k: 'count', label: 'Enemies', min: 48, max: 384, step: 24, v: 168, reset: true },
       { k: 'occlusion', label: 'Hi-Z occlusion culling', type: 'bool', v: true },

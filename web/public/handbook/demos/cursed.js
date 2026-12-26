@@ -4,7 +4,7 @@
 // with the rules you chose. With all four rules on, the other three gang up on the best one, so the fifth fails.
 (() => {
   const { U, GL, Glow, define } = window.Demo;
-  const { C, clamp, lerp } = U;
+  const { C, clamp } = U;
   const { T } = GL;
   const { light, pill, DOT } = Glow;
   const W = U.W, VIEW = 366, PANEL = 196, H = VIEW + PANEL, TAU = Math.PI * 2;

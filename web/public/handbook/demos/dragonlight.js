@@ -4,9 +4,9 @@
 // needs: levels
 (() => {
   const { U, GL, Levels, define } = window.Demo;
-  const { C, clamp, lerp } = U;
+  const { C, clamp } = U;
   const { T } = GL;
-  const { NOISE, VERTEX, BUMP, soft, near, pill } = Levels;
+  const { NOISE, VERTEX, BUMP, near, pill } = Levels;
   const W = U.W, VIEW = 400, BAR = 60, H = VIEW + BAR, EYE_W = 112, EYE_H = 70;
   const FACE = [0, 3.3, 1.15], MOON = [-4.6, 11.0, -8.2], WAY = [6.1, 0, -7.4]; // the head, the hole in the roof and the way out, in metres
   const CLEAR = 0.07; // how different, from 0 to 1 on screen, the two sides of the outline must be to count as clear

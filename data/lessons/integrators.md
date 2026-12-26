@@ -1,16 +1,16 @@
-## Why swapping two lines is the difference between a calm game and an explosion
+## Why the order of two lines matters
 
-Every physics step answers one question: given position $x_n$ and velocity $v_n$ at step $n$, where is the body at $n + 1$ after time $h$?
+At the start of a step, the engine knows where a body is (`x`) and how fast it moves (`v`). It has to work out both again for a short time `h` later.
 
-Most beginners write **Explicit (Forward) Euler**: move with the current velocity, then update velocity from the force:
+The obvious way is to move the body with the velocity it has, and then to change the velocity with the force. This is ==explicit Euler==, also called forward Euler:
 
 ```cpp
-// EXPLICIT EULER — unconditionally unstable on undamped springs/orbits!
+// Explicit Euler: unstable at every step size on an undamped spring or an orbit
 x += v * h;
 v += a(x) * h;
 ```
 
-Watch what happens on a simple undamped spring ($a = -\omega^2 x$, total mechanical energy $E = \frac{1}{2}v^2 + \frac{1}{2}\omega^2 x^2$). Substitute Explicit Euler into $E_{n+1}$:
+Here `a(x)` is the acceleration at the position `x`. Try it on a spring without friction, which pulls harder the farther the body is from the middle: `a = -ω² * x`. The number `ω` says how quickly the spring swings. The energy is that of the movement plus that stored in the spring, `E = ½v² + ½ω²x²`. Put the two lines of code into this formula, and you get the energy after one step (`n` is the old step, `n+1` the new one):
 
 ```text
 x_{n+1} = x_n + v_n * h
@@ -20,30 +20,38 @@ E_{n+1} = 0.5 * (v_n - ω² x_n h)² + 0.5 * ω² * (x_n + v_n h)²
         = (1 + ω² h²) * E_n
 ```
 
-Look at that factor: **`(1 + ω²h²)` is strictly greater than 1 for EVERY non-zero step size `h`!** Explicit Euler injects phantom energy into every spring, pendulum, and orbit on *every single step*.
+The factor `1 + ω²h²` is larger than 1 for every step size. So explicit Euler adds energy to every spring, pendulum and orbit, in every step.
 
-Plug in real numbers: a 1 Hz spring ($\omega = 2\pi \approx 6.283$) stepped at 60 Hz ($h = 1/60$):
-- Per-step growth: $1 + (2\pi / 60)^2 \approx 1.010966$ (+1.1% energy *every frame*).
-- After 10 seconds (600 steps): $1.010966^{600} \approx \mathbf{695\times}$ the starting energy!
+Take a spring that swings once per second (`ω = 2π ≈ 6.283`) at 60 steps per second (`h = 1/60`):
 
-Now swap those two lines—update velocity *first*, then move with the **new** velocity (**Semi-Implicit / Symplectic Euler**):
+- Each step multiplies the energy by `1 + (2π / 60)² ≈ 1.010966`, which adds 1.1%.
+- After 10 seconds, or 600 steps, that makes `1.010966⁶⁰⁰ ≈ 695` times the energy at the start.
+
+Now swap the two lines. The velocity changes first, and the body moves with the new one. This is ==semi-implicit Euler==, also called symplectic Euler:
 
 ```cpp
-// SEMI-IMPLICIT (SYMPLECTIC) EULER — what Box2D, PhysX, Bullet, and Jolt use
+// Semi-implicit (symplectic) Euler: what Box2D, PhysX, Bullet and Jolt use
 v += a(x) * h;   // 1. new velocity
-x += v * h;      // 2. move with the NEW velocity
+x += v * h;      // 2. move with the new velocity
 ```
 
-Same flop count. Same memory footprint. Completely different mathematics: semi-implicit Euler is **symplectic** (it preserves phase-space area). Instead of growing exponentially, its energy oscillates slightly around a nearby conserved shadow Hamiltonian—and stays bounded forever as long as $\omega h < 2$.
+It takes the same amount of work and memory. The energy now goes up and down a little within each swing and always comes back. Methods that keep the energy close to its true value in this way are called ==symplectic==. This one does so only while `ω * h` stays below 2, which is about three steps per swing. With a stiffer spring or a longer step, it explodes too.
 
 ---
 
-## Comparing all four integrators side by side
+## Four integrators side by side
+
+The code that moves a body forward by one step is called an integrator. Below are the two from above and two that make smaller errors:
+
+- Velocity Verlet also uses the acceleration to move the body, and then changes the velocity with the average of the old and the new acceleration.
+- RK4, short for fourth-order Runge-Kutta, works out the velocity and the acceleration four times within the step and mixes the results.
+
+The `O(...)` in the comments says how the error shrinks with the step. With `O(h)`, half the step leaves half the error. With `O(h²)` it leaves a quarter, and with `O(h⁴)` a sixteenth.
 
 ```cpp
 struct Body { float x, v, a; };
 
-// 1. Explicit Euler: O(h), adds energy every step -> DO NOT USE for physics
+// 1. Explicit Euler: O(h), adds energy in every step, so do not use it for physics
 void stepExplicitEuler(Body& b, float h, auto accel) {
     float a = accel(b.x);
     b.x += b.v * h;
@@ -64,7 +72,7 @@ void stepVelocityVerlet(Body& b, float h, auto accel) {
     b.a = aNew;
 }
 
-// 4. RK4: O(h⁴), 4 force evals/step, NOT symplectic (drains energy at large h)
+// 4. RK4: O(h⁴), 4 force evals/step, not symplectic (loses energy at large h)
 void stepRK4(Body& b, float h, auto accel) {
     float k1x = b.v,                 k1v = accel(b.x);
     float k2x = b.v + 0.5f * h * k1v, k2v = accel(b.x + 0.5f * h * k1x);
@@ -74,32 +82,40 @@ void stepRK4(Body& b, float h, auto accel) {
     b.v += (h / 6.0f) * (k1v + 2.0f * k2v + 2.0f * k3v + k4v);
 }
 ```
+```plain
+Four ways to move an object forward by one step of time.
 
-| Integrator | Order | Force evals / step | Energy on undamped spring (10 s @ 60 Hz) | Best for |
+1. Move with the old speed, then update the speed. The object gains a little energy in every step, so a spring swings wider and wider.
+2. Update the speed first, then move with the new speed. It is the same work, but the energy stays in bounds.
+3. Move with the speed and half of the acceleration. Then update the speed with the average of the old force and the new one. This is more exact, for the same cost.
+4. Look at the force at four places along the step, and take a weighted average. This is very exact, but it takes four times the work, and large steps still lose some energy.
+```
+
+| Integrator | Error | Force calculations per step | Energy of a spring without friction (10 s at 60 Hz) | Best for |
 | --- | --- | --- | --- | --- |
-| Explicit Euler | $O(h)$ | 1 | **~695×** (explodes) | Never use for physics |
-| Semi-implicit Euler | $O(h)$ | 1 | Bounded (~±5% wobble, 0% long-term drift) | Rigid-body engines, character controllers |
-| Velocity Verlet | $O(h^2)$ | 1 | Bounded (up to 0.3% wobble) | Orbits, cloth, rope, molecular/particle toys |
-| RK4 | $O(h^4)$ | 4 | Slight decay at coarse steps | Smooth, contact-free trajectories (aerodynamics, spaceflight) |
+| Explicit Euler | `O(h)` | 1 | About 695 times the start | Never use it for physics |
+| Semi-implicit Euler | `O(h)` | 1 | Goes up and down by about 5%, no drift | Rigid-body engines, character controllers |
+| Velocity Verlet | `O(h²)` | 1 | Goes up and down by up to 0.3% | Orbits, cloth, rope, particle toys |
+| RK4 | `O(h⁴)` | 4 | Falls slightly when steps are long | Smooth paths without contacts, such as aircraft and spacecraft |
 
 ---
 
-## Why game physics engines don't use RK4
+## Why physics engines do not use RK4
 
-On paper, RK4 looks superior because its error over a whole run shrinks with $h^4$. In a real game engine, RK4 is almost always the wrong choice:
+On paper RK4 is the best of the four, because its error over a whole run shrinks with `h⁴`. In a game engine it is almost always the wrong choice, for three reasons:
 
-1. **Contacts are discontinuous.** RK4 assumes forces are smooth ($C^4$) across the step. Hitting a wall mid-step breaks that assumption and requires rolling back or sub-stepping collisions across 4 intermediate stages.
-2. **4× force evaluations.** Evaluating broadphase/narrowphase contacts, springs, and drag four times per tick is far more expensive than simply running **Semi-Implicit Euler at 2× or 4× the substep rate**—which *also* improves collision detection and constraint stiffness!
-3. **Games care about stability over precision.** Nobody notices a 0.2% trajectory error on a tumbling crate; everybody notices a ragdoll exploding to infinity.
+1. Contacts are sudden. RK4 expects forces that change smoothly during the step. When a body hits a wall in the middle of it, the engine would have to go back, or look for collisions in all four calculations.
+2. It needs the forces four times per step, and that includes the search for contacts. For the same work, semi-implicit Euler can take four shorter steps. Those also make the collision tests and the constraints better.
+3. Games need stability more than precision. Nobody notices a crate that tumbles 0.2% off its path. Everybody notices a ragdoll that explodes.
 
-> [!TIP] Substeps beat higher-order integrators
-> If a stiff spring or suspension is unstable ($\omega h$ approaching 2), do not switch to RK4—cut $h$ in half with substeps (or use an implicit spring solver). Halving $h$ stabilizes both the integrator *and* the collision/constraint solver.
+> [!TIP] Try shorter steps before another integrator
+> A stiff spring or suspension becomes unstable when `ω * h` reaches 2. Do not switch to RK4. Cut `h` in half with substeps, or use an implicit spring solver. Shorter steps help the integrator and the collision and constraint solver alike.
 
 ---
 
-## Common failure modes
+## Common mistakes
 
-- **Masking Explicit Euler with fake damping:** Adding arbitrary drag (`v *= 0.99`) hides most of the energy blowup at 60 Hz: the spring above gains 1.6 times its energy in 10 seconds instead of 695. At 30 Hz the same drag leaves it 18,000 times too strong. Fix the two-line order instead.
-- **Stepping with variable `dt`:** Even Semi-Implicit Euler breaks if a single slow frame pushes $\omega \cdot dt \ge 2$. Always pair it with a fixed timestep.
-- **Checking energy on a single frame:** Symplectic Euler's energy oscillates within each cycle (it is right at the ends and in the middle of the swing, and furthest off halfway between them). Measure drift across full periods, not single steps.
-- **Writing velocities externally on a Position-Verlet body:** Classic Verlet (`x_new = 2*x - x_old + a*h*h`) encodes velocity implicitly in `x - x_old`. Changing `x` without updating `x_old` teleports the velocity too.
+- Hiding explicit Euler behind drag. With `v *= 0.99` in every step, the spring above ends with 1.6 times its energy after 10 seconds at 60 Hz, where it had 695 times before. At 30 Hz the same drag works only half as often, and the spring ends up about 18,700 times too strong. Swap the two lines instead.
+- Using a step that changes length. One slow frame can push `ω * dt` to 2 or more, and then semi-implicit Euler explodes as well. Use it with a fixed time step.
+- Checking the energy at a single moment. With semi-implicit Euler it changes within each swing: it is right at the ends and in the middle, and furthest off halfway between them. Compare it over whole swings.
+- Moving a classic Verlet body from outside. That method (`x_new = 2*x - x_old + a*h*h`) stores no velocity. The velocity is hidden in the difference `x - x_old`, so if you change `x` and leave `x_old` as it was, the body gets a new speed too.

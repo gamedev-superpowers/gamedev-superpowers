@@ -5,7 +5,7 @@
   const { U, GL, Glow, define } = window.Demo;
   const { C, clamp, lerp } = U;
   const { T } = GL;
-  const { light, pill, DOT } = Glow;
+  const { pill, DOT } = Glow;
   const W = U.W, VIEW = 404, PANEL = 148, H = VIEW + PANEL;
   const LUX = 16, SPAN = 240, PAGE = 128, PAGES = 5, SCRATCH = 0, SPARE = 4;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };

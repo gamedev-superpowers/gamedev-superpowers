@@ -16,7 +16,7 @@ so skills/ in the repository always holds the default build.
   method-only  Only SKILL.md and research.md: no lessons, translator, search or build guides.
 
 Skills are written for a coding agent, not for a person learning. Lesson pages use only the
-agent-facing fields of a lesson (see AGENTS.md): prompt, avoid, verify, levers, bar, engines,
+agent-facing fields of a lesson (see data/README.md): prompt, avoid, verify, levers, bar, engines,
 symptoms, vr, terms, refs, the "When to use it" and "Common mistakes" sections and any custom
 section. The human-facing text stays on the website, and every lesson page links to it."""
 import argparse

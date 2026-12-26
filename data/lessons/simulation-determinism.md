@@ -50,6 +50,14 @@ print(len(outcomes(False, True)))
 print(len(outcomes(True, False)))
 print(len(outcomes(True, True)))
 ```
+```plain
+Two players reach a coin at the same moment. Every computer has to give it to the same one, even if the news arrives in a different order.
+
+1. Try every order in which three grabs can arrive, and both orders in which the players can be listed.
+2. With "first come, first served", the winner depends on the order. If the player with the lowest number wins, it does not.
+3. The result is also written down in a fixed order. Otherwise two equal results would look different.
+4. The program counts how many different results come out. It is 2 without the first rule, 2 without the second, and 1 with both.
+```
 
 The output is **2, 2, 1**. In the first test there are two winners for the contested coin across the runs. In the second, the same player wins every time but the rows are sometimes reversed. Only the third produces one result in one byte order.
 

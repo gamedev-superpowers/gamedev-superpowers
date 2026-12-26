@@ -1,6 +1,6 @@
 ## When a worker makes the frame wait
 
-Suppose each fish in a school turns towards its neighbors. You send the update to a worker and immediately ask for the new transforms. The main thread looks idle, but the player still waits for every fish. The useful measurement is the time until you can show a complete tick.
+Suppose each fish in a school turns toward its neighbors. You send the update to a worker and immediately ask for the new transforms. The main thread looks idle, but the player still waits for every fish. The useful measurement is the time until you can show a complete tick.
 
 ### Find the dependency
 

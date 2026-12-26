@@ -1,49 +1,54 @@
-## Why turning down volume behind a wall sounds fake
+## What a wall does to a sound
 
-Put a guard firing a rifle 4 meters away behind a 25 cm concrete wall. If your audio engine detects the wall and simply lowers the volume by `-18 dB`, players hear a **quiet rifle in an open field about 30 meters away**—not a gun firing right behind concrete!
+A guard fires a rifle 4 meters away, behind a concrete wall that is 25 cm thick. If the game only lowers the volume by 18 dB, the shot sounds like a rifle in an open field, about 30 meters away. A shot behind concrete sounds different, because a wall stops high frequencies far more than low ones:
 
-Real acoustics are strongly frequency-dependent:
+- High frequencies (4–16 kHz) have short waves of 2–9 cm. Concrete stops nearly all of them.
+- Low frequencies (60–250 Hz) have long waves of 1.4–5.7 m. They pass through thin walls, and they bend around corners. This bending is called diffraction.
 
-- **High frequencies (`4–16 kHz`, wavelength `2–8 cm`)** are shorter than doorways and wall thickness; concrete stops nearly all of them.
-- **Low frequencies (`60–250 Hz`, wavelength `1.4–5.7 m`)** pass straight through drywall and bend (**diffract**) cleanly around open hallways.
+A convincing version has four parts:
 
-Realistic sound occlusion needs four coupled pieces: a **first-order low-pass IIR filter** mapped logarithmically to cutoff frequency, **portal/diffraction pathfinding** instead of single binary raycasts, **wet/dry reverb bus routing**, and a **voice virtualization budget** so 300 active sound events never blow a `10.67 ms` audio thread deadline.
+1. A filter that removes the high frequencies, in steps that sound even to the ear.
+2. A path around the wall, through doors and windows, in addition to the ray through the wall.
+3. Separate control of the direct sound and of the reverb.
+4. A limit on how many sounds are mixed, so that 300 active sounds still fit into the 10.67 ms that the audio thread has for one block.
 
 ---
 
-## First-order low-pass IIR filter and logarithmic cutoff math
+## The low-pass filter
 
-A continuous analog RC low-pass filter has transfer function `H(s) = 1 / (1 + s / omega_c)` (`-6 dB/octave` roll-off above cutoff `f_c`, `omega_c = 2 * pi * f_c`).
+A low-pass filter lets low frequencies through and weakens high ones. The frequency where it starts to do that is its ==cutoff==. The simplest kind takes away 6 dB more with every octave above the cutoff, and one octave is a doubling of the frequency. In books about filters it is written `H(s) = 1 / (1 + s / omega_c)`, with `omega_c = 2 * pi * f_c` and `f_c` as the cutoff.
 
-Discretizing at sample rate `f_s` (typically `48,000 Hz`) gives two standard single-pole IIR forms:
+In a game the filter works on samples, usually `f_s = 48,000` of them per second. `x[n]` is the sample that goes in and `y[n]` is the one that comes out. There are two common ways to calculate `y[n]`:
 
-1. **Exponential leaky integrator (fastest):**
+1. The shortest way moves the output a part of the way toward each new sample:
    `alpha = 1 - exp(-2 * pi * f_c / f_s)`
    `y[n] = y[n-1] + alpha * (x[n] - y[n-1])`
-2. **Topology-Preserving Transform / bilinear one-pole (Zavalishin, zero-delay feedback):**
+2. The other way is the TPT filter (topology-preserving transform, described by Zavalishin). It keeps its memory in `s`:
    `g = tan(pi * min(f_c, 0.49 * f_s) / f_s)`
    `a = g / (1 + g)`
    `v = (x[n] - s) * a;  y[n] = v + s;  s = y[n] + v;`
 
-The TPT one-pole costs only 1 extra add per sample, matches the exact `-3 dB` cutoff all the way up near Nyquist (`24 kHz`), and stays **unconditionally stable** even when `f_c` is modulated rapidly during fast player movement. At `48 kHz`, running 64 stereo voices through it means about **6 million samples a second**, with a handful of additions and multiplications each: very little for a modern CPU core.
+The TPT filter needs one more addition per sample. In return, its cutoff is exact almost up to 24 kHz, the highest frequency that 48,000 samples per second can hold. It also stays stable when the cutoff changes quickly, for example while the player runs past a wall. The code below uses it.
 
-### Why cutoff frequency must map logarithmically
+The cost is small. A sound that is being played is called a voice, and 64 stereo voices are about 6 million samples per second. With five additions and multiplications for each, that is about 30 million operations per second. One CPU core can do several billion.
 
-Suppose `occ in [0, 1]` represents occlusion (`0 = open air`, `1 = solid concrete`). If you interpolate linearly `f_c = 20000 * (1 - occ) + 400 * occ`, look what happens at `occ = 0.5`: `f_c = 10,200 Hz`—barely 1 octave below `20 kHz`, almost completely inaudible! Then almost half of the octaves are crammed into the last tenth, `occ in [0.90, 1.00]`.
+### Move the cutoff in octaves
 
-Human hearing perceives pitch in **octaves (log2)**. Always interpolate exponentially:
+Let `occ` say how much of the sound is blocked, from 0 (open air) to 1 (thick concrete). The obvious idea is to move the cutoff from 20,000 Hz to 400 Hz in even steps: `f_c = 20000 * (1 - occ) + 400 * occ`. But at `occ = 0.5` this gives 10,200 Hz. That is only about one octave below 20,000 Hz, and you hardly hear the difference. Almost half of all the octaves then pass in the last tenth, between 0.90 and 1.00.
+
+People hear pitch in octaves, so the cutoff should move in octaves too:
 
 ```text
 f_c(occ) = f_max * pow(f_min / f_max, occ)
 ```
 
-| Occlusion `occ` | Linear Hz (`400..20,000`) | Exponential Hz (`400..20,000`) | Perceived effect |
+| Occlusion `occ` | Even steps in Hz | Even steps in octaves | What it sounds like |
 | --- | --- | --- | --- |
-| `0.00` | `20,000 Hz` | `20,000 Hz` | Crystal clear direct sound |
-| `0.25` | `15,100 Hz` (imperceptible) | `7,521 Hz` | Slight high-air softening |
-| `0.50` | `10,200 Hz` (barely muffled) | `2,828 Hz` | Clear wooden door / glass partition |
-| `0.75` | `5,300 Hz` | `1,064 Hz` | Heavy drywall / corner diffraction |
-| `1.00` | `400 Hz` | `400 Hz` | Thick concrete bunker (bass thump only) |
+| `0.00` | `20,000 Hz` | `20,000 Hz` | The direct sound, unchanged |
+| `0.25` | `15,100 Hz` (no audible change) | `7,521 Hz` | The highest frequencies are a little weaker |
+| `0.50` | `10,200 Hz` (hardly muffled) | `2,828 Hz` | Behind a wooden door or a pane of glass |
+| `0.75` | `5,300 Hz` | `1,064 Hz` | Behind a thick inner wall, or around a corner |
+| `1.00` | `400 Hz` | `400 Hz` | Behind thick concrete, with only the bass left |
 
 ```cpp
 #include <algorithm>
@@ -78,20 +83,27 @@ struct OcclusionLPF {
     }
 };
 ```
+```plain
+Makes a sound dull when something stands in the way. A wall holds back high tones more than low ones.
+
+1. From how much is blocked, work out up to which tone the sound gets through: 20,000 Hz with a free path, 400 Hz when it is blocked.
+2. Go through the sound sample by sample, and weaken everything above this tone.
+3. Move to a new setting bit by bit, over a whole block of samples. A sudden change would click.
+```
 
 ---
 
-## Direct raycasts vs portal/diffraction shortest-path length
+## Through the wall and around it
 
-Firing a single physics ray from emitter to listener breaks in two glaring ways:
+A single ray from the sound to the listener gives a wrong answer in two situations:
 
-1. **Pillar popping:** A 15 cm streetlamp crosses the ray for 2 frames; occlusion snaps `0.0 -> 1.0 -> 0.0`, producing a jarring muffled hiccup.
-2. **The L-shaped hallway paradox:** A guard stands 3 meters around an open doorway. The direct ray hits a solid concrete wall (`100%` blocked), yet in real life the doorway lets sound pour cleanly around the corner—and your ears localize the sound **coming from the doorway**, not through the concrete!
+1. A lamp post that is 15 cm thick crosses the ray for 2 frames. The occlusion jumps from 0 to 1 and back to 0, and the sound is muffled for a moment.
+2. A guard stands around a corner, 3 meters from an open doorway. The ray hits a concrete wall, so the game treats the sound as fully blocked. In reality the sound comes through the doorway, and that is also the direction from which you hear it.
 
-Spatial audio middleware such as Wwise Spatial Audio combines **two paths**:
+Audio engines such as Wwise Spatial Audio therefore combine two paths:
 
-- **Transmission path (through walls):** Fire 1–5 jittered rays (or capsule sweeps) on a **background gameplay thread** (never the audio thread!), summing a loss per material that you tune by ear (as a start: `glass = -4 dB`, `drywall = -12 dB`, `concrete = -32 dB`) and smoothing temporally with a `100–200 ms` time constant.
-- **Diffraction path (around portals):** Represent rooms as graph nodes and open doorways/windows as **portals**. Run Dijkstra from the emitter to the listener across open portals to find the shortest acoustic path length `d_path` vs Euclidean straight-line distance `d_direct`:
+- Through the wall: send 1–5 rays to slightly different points around the sound, on a worker thread and never on the audio thread. Every material on the way takes away some volume. You tune these values by ear. A start is 4 dB for glass, 12 dB for a thin inner wall (drywall) and 32 dB for concrete. Let the result change over 100–200 ms, so that it never jumps.
+- Around the wall: every door and window is a ==portal==, a point where sound can pass from one room to the next. Find the shortest path from the sound through open portals to the listener, for example with Dijkstra's algorithm. Then compare its length, `d_path`, with the straight line, `d_direct`:
 
 ```text
     [Guard] ──── 3 m ────► (Doorway Portal P)
@@ -104,8 +116,10 @@ Spatial audio middleware such as Wwise Spatial Audio combines **two paths**:
   d_path   = 3.0 + 4.0 = 7.0 m (bend angle = 90 deg around portal edge)
 
   Diffraction occlusion = clamp((d_path / d_direct - 1.0) * kStretch + bendAngle / pi, 0, 1)
-  Apparent source position = Portal P (placed at distance d_path so attenuation stays accurate!)
+  Apparent source position = Portal P (placed at distance d_path so attenuation stays accurate)
 ```
+
+The longer the way around and the sharper the bend, the more the sound is muffled. `kStretch` is a number that you tune, and the code below uses 0.75. The sound is played from the direction of the last portal, as if it were `d_path` away, which is 7 m in this example.
 
 ```cpp
 #include <algorithm>
@@ -176,16 +190,23 @@ DiffractionResult computePortalDiffraction(const std::vector<PortalNode>& portal
     return { dPath, occ, portals[listenerPortalEnd].pos };
 }
 ```
+```plain
+Finds the way that a sound takes through the doors to your ear.
 
-Take the **minimum** (loudest/clearest) effective attenuation between the direct wall-transmission path and the portal-diffraction path: a loud explosion shakes through thin drywall directly, while footsteps sneak around the open hallway!
+1. The rooms are a map of doors, and each door knows which others it leads to.
+2. Start at the door next to the sound. Always go on from the door with the shortest way so far. A closed door lets nothing through, and a half-open one counts as a longer way.
+3. Compare this way with the straight line through the walls. The longer the detour, the duller the sound.
+4. Let the sound come from the last door before you, because that is where you would hear it.
+5. If there is no way at all, only the sound that goes through the walls is left.
+```
+
+Compare how much sound is lost on each path, and use the path that loses less, because that is the one you hear best. Behind a thin inner wall it can be the way through the wall. Behind concrete it is nearly always the open door.
 
 ---
 
-## Wet/dry reverb routing
+## Direct sound and shared reverb
 
-Never put a full convolution or algorithmic reverb plugin on each individual voice: 64 voices × a 2-second impulse response explodes CPU time and L2 cache.
-
-Instead, every production mixer splits each voice into a **dry path** and shared **wet auxiliary buses**:
+Do not give every voice its own reverb. With 64 voices and a reverb of 2 seconds each, the CPU would calculate the same room 64 times. Instead, the mixer splits every voice into two parts. The dry part is the direct sound. The wet part goes into a reverb that many voices share:
 
 ```text
 Voice i (decoded PCM)
@@ -194,26 +215,28 @@ Voice i (decoded PCM)
   └──► [Obstruction Send Gain] ──► Shared Room Aux Bus (1 of 2–4 FDN Reverbs) ┘
 ```
 
-Crucially, **obstruction** and **occlusion** affect dry and wet differently:
+In this diagram, PCM means plain samples and LPF is the low-pass filter. An HRTF is a filter that gives a sound its direction on headphones. A bus adds up the sounds that go into it, and FDN is a common kind of reverb.
 
-- **Obstruction** (emitter and listener in the *same* room, separated by a concrete pillar): the **dry** direct path gets low-passed and attenuated (`occ = 0.7`), while the **wet** room reverb send stays near `100%` because early reflections still bounce off the ceiling and walls!
-- **Occlusion / Exclusion** (emitter in a *different* room behind a closed door): **both** dry and wet paths get muffled, and the emitter's wet reverb radiates into the listener's room *through* the connecting portal rather than enveloping the listener equally from all 360°.
+A pillar and a closed door change these two parts in different ways:
+
+- Obstruction: the sound and the listener are in the same room, with a concrete pillar between them. The dry part gets quieter and loses high frequencies, for example with `occ = 0.7`. The wet part stays near 100%, because the sound still reaches you by way of the ceiling and the walls.
+- Occlusion: the sound is in another room, behind a closed door. Both parts are muffled. The reverb of the other room comes to you through the door, so it does not surround you as the reverb of your own room does.
 
 ---
 
-## Voice-priority virtualization budgets (32–64 real voices)
+## How many voices to mix
 
-During an intense firefight, gameplay can easily spawn **250–400 concurrent sound instances** (bullet impacts, shell casings, fire crackles, ambient birds, distant explosions, dialogue).
+In a big fight, 250–400 sounds can be active at the same time: bullet hits, shell casings, fire, birds, distant explosions and speech.
 
-An audio thread running at `48 kHz` with a `512-sample` block size has a hard real-time deadline of **`10.67 ms`** (`5.33 ms` at 256 samples). Decoding 300 Ogg/Opus streams and running 300 spatializers can miss that deadline, which players hear as clicks and crackles.
+The audio thread mixes them in blocks. At 48 kHz a block of 512 samples lasts 10.67 ms, and a block of 256 samples lasts 5.33 ms. The next block has to be ready before the current one ends. Decoding 300 compressed sounds and placing each of them in space can take longer than that, and then the player hears clicks and crackles.
 
-The solution is a fixed **physical voice pool (`32–64` real mixing channels)** backed by unlimited **virtual voices**:
+So the game mixes a fixed number of voices, usually 32–64. These are called physical voices. All other sounds become ==virtual voices==: the game keeps track of them, but it does not mix them.
 
-- Every sound instance computes an **audibility score** each mixer tick (`~50–100 Hz`):
-  `scoreDb = baseVolumeDb + priorityBiasDb - distanceAttenuationDb - occlusionLossDb`.
-- The top `N = 64` voices run as **physical voices** (allocated decoder, IIR filter, HRTF panner, mixed to audio buffers).
-- Voices ranked `65+` are **demoted to virtual voices** (~24 bytes of state): zero decoding, zero DSP! Each tick, the virtual voice simply advances `playheadSamples += blockSamples` (or kills one-shot sounds that shouldn't return). If the player walks closer to a virtualized looping generator, it promotes seamlessly back into a physical voice **at the exact in-sync sample position**.
-- Add **`+3 dB` promotion hysteresis** so two equally loud sounds don't steal each other's slot 100 times per second!
+- Every sound gets a score for how well it can be heard, 50–100 times per second:
+  `scoreDb = baseVolumeDb + priorityBiasDb - distanceAttenuationDb - occlusionLossDb`
+- The 64 sounds with the highest scores are physical voices. They are decoded, filtered and mixed.
+- The others are virtual. Each of them needs about 40 bytes, and no decoding or filtering. For every block, the game only moves its position forward: `playheadSample += blockSamples`. When the player comes back to a generator that has become virtual, its sound continues at the point of the loop where it would be by now.
+- A voice that is already physical gets 3 dB extra. Without this, two equally loud sounds could take each other's place 100 times per second.
 
 ```cpp
 #include <algorithm>
@@ -259,7 +282,7 @@ void updateVoiceVirtualization(std::vector<SoundVoice>& voices, size_t maxPhysic
             v.fadeTarget = 0.0f; // Fade out first, then release the decoder and DSP slot
         }
 
-        // Virtual voices cost 1 integer add per block—staying sample-accurate while silent.
+        // A virtual voice costs 1 integer add per block and keeps its exact position while silent.
         if (!v.isPhysical) {
             v.playheadSample += blockSamples;
             if (v.looping && v.totalSamples > 0) {
@@ -269,12 +292,20 @@ void updateVoiceVirtualization(std::vector<SoundVoice>& voices, size_t maxPhysic
     }
 }
 ```
+```plain
+Plays only the most important sounds when there are too many, without the others losing their place.
+
+1. Sort the sounds by how loud and important they are. One that is already playing gets 3 decibels extra, so that two similar sounds do not swap all the time.
+2. Play the first ones in the list, as many as the limit allows. Sounds that are too quiet to hear are left out.
+3. A sound that drops out fades away, and a new one fades in, so that nothing clicks.
+4. A sound that is not played only counts on where it would be now. When it comes back, it goes on from the right place.
+```
 
 ---
 
-## Common failure modes
+## Common mistakes
 
-- **Raycasting directly on the audio thread:** Acquiring a physics-world mutex inside the `10.67 ms` audio callback causes priority inversion and instant crackling. Run occlusion raycasts and portal Dijkstra asynchronously at `10–30 Hz` on a worker thread and publish smoothed float targets via atomics/lock-free buffers.
-- **Skipping per-sample coefficient smoothing:** Jumping an IIR filter's cutoff from `18 kHz` to `500 Hz` on block boundaries creates audible low-frequency pops ("zipper noise"). Always linearly ramp `coeff` across the audio block.
-- **Hard-cutting stolen voices with no fade-out:** Killing a physical voice mid-waveform drops a non-zero sample straight to `0.0`, producing a sharp broadband click. Always ramp stolen voices to zero over `5–10 ms` (`256–512` samples) before recycling the slot.
-- **Virtualizing non-looping short SFX with zero priority cap:** A distant `0.3 s` footstep doesn't need to stay alive virtually—mark short one-shots as "kill on virtualize" while reserving playhead-tracking virtualization for loops, dialogue, and music stems.
+- Rays on the audio thread. The thread has to wait until the physics system is free, misses its 10.67 ms, and the sound crackles. Send the rays and search the portals on a worker thread, 10–30 times per second. Hand the results to the audio thread without a lock, for example in atomic variables.
+- A cutoff that changes only between blocks. A jump from 18 kHz to 500 Hz makes a pop. Many small jumps in a row sound like a zipper, so this is called zipper noise. Change the value a little with every sample, as `processBlock` in the filter code does.
+- A voice that stops in the middle. When another sound takes its place, the signal falls to zero from one sample to the next, and you hear a click. Fade the old voice out first, over 5–10 ms (256–512 samples).
+- Short sounds as virtual voices. A distant footstep of 0.3 s is over before anybody could hear it again. Stop such sounds when they lose their place, and keep virtual voices for loops, speech and music.

@@ -74,7 +74,7 @@ Jump arcs from height and time: lessons/jump-arcs-from-height-and-time.md
 
 The skills are text files and a few small Python 3 scripts that run on your machine: one searches the lessons, the others measure screenshots. Without Python, the agent searches the text files itself, with no ranking. The plugin also has a [session hook](hooks/game-project.sh): when a session starts in a game project, it reminds the agent that the skills exist. It reads file names and a few project files, writes nothing and uses no network. On Windows it needs Git Bash. `npx skills` installs the skills without the hook.
 
-**Does it work?** We do not know yet how much, so we make no claim. The [test](evals/sprint/README.md) gives an agent two weeks of work on one real game, with and without the plugin, while a teammate's commits quietly break things. You can run it yourself.
+**Does it work?** Nobody has measured it yet, so we make no claim. The [test](evals/sprint/README.md) is ready: an agent works on one game for two weeks, with and without the plugin, while a teammate's commits quietly break things. You can run it yourself.
 
 ## Contribute
 

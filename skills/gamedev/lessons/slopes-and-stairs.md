@@ -76,9 +76,9 @@ A step taken in one frame moves the whole view at once. Smooth the eye height ov
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Quake III Arena bg_slidemove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_slidemove.c) (id Software, PM_StepSlideMove). The step-up in a shipped shooter, short enough to read in a minute.
 - [The guide to implementing 2D platformers](http://higherorderfun.com/blog/2012/05/20/the-guide-to-implementing-2d-platformers/) (Rodrigo Monteiro (Higher-Order Fun), 2012, Slopes). Slope tiles step by step, including the tiles that snag you and the gravity needed to stay on the ramp.
 - [Basic 2D Platformer Physics, Part 7: Slopes Groundwork](https://code.tutsplus.com/basic-2d-platformer-physics-part-7-slopes-groundwork--cms-28472t) (Tuts+). Height tables for several tile shapes and how to turn them into collision offsets.
+- [Quake III Arena bg_slidemove.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/game/bg_slidemove.c) (id Software, PM_StepSlideMove). The step-up in a shipped shooter, short enough to read in a minute.
 - [Quake III Arena cg_view.c](https://raw.githubusercontent.com/id-Software/Quake-III-Arena/master/code/cgame/cg_view.c) (id Software, 1999, CG_StepOffset). The few lines that hide each stair step from the camera.
 - [Making A Physics Based Character Controller In Unity (for Very Very Valet)](https://www.youtube.com/watch?v=qdskE8PJy6Q) (Toyful Games, 2021, Minutes 0 to 3). Why a shipped game floats its characters above the ground and how the spring works.
 - [CharacterBody2D](https://docs.godotengine.org/en/stable/classes/class_characterbody2d.html) (Godot Engine, floor_snap_length, floor_constant_speed). Every slope setting of one engine in one place, with what each default does.

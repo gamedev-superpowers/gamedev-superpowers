@@ -74,8 +74,8 @@ Never snap the headset up onto a ledge because the feet nearly reached it, which
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), Jump Thru Assist, ground check and JumpThru Correction). How a shipped game checks for ground on a jump-through and nudges near misses onto it.
 - [The guide to implementing 2D platformers](http://higherorderfun.com/blog/2012/05/20/the-guide-to-implementing-2d-platformers/) (Rodrigo Monteiro (Higher-Order Fun), 2012, One-way platforms). The rule in two lines, why testing fall speed is wrong, and two ways to drop through.
+- [Celeste Player.cs](https://github.com/NoelFB/Celeste/blob/master/Source/Player/Player.cs) (Noel Berry, Maddy Thorson (Extremely OK Games), Jump Thru Assist, ground check and JumpThru Correction). How a shipped game checks for ground on a jump-through and nudges near misses onto it.
 - [One-way walls](https://www.iforce2d.net/b2dtut/one-way-walls) (iforce2d, 2013). What goes wrong when you build this inside a physics engine, case by case, including shallow approaches and moving ledges.
 - [Box2D documentation: Simulation](https://box2d.org/documentation/md_simulation.html) (Erin Catto, 2024, Pre-Solve Callback). Where Box2D lets you cancel a contact before it is solved, which is how a one-sided ledge is done there.
 - [Platform Effector 2D reference](https://docs.unity3d.com/Manual/2d-physics/effectors/platform-effector-2d-reference.html) (Unity). Unity's built-in one-way behavior and the arcs that decide which side is solid.

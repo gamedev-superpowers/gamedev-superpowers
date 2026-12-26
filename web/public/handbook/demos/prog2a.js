@@ -61,7 +61,7 @@
 
   // A deliberately slow loop. Draw reads the completed image, never the pending pose.
   define('anatomy-of-a-frame', lab('Hold either side to change direction',
-    'Orange is sampled input. The green outline is the new pose. The solid runner moves only when the render stage finishes.',
+    'Red is sampled input. The green outline is the new pose. The solid runner moves only when the render stage finishes.',
     [range('hz', 'Display', 30, 120, 60, 30, ' Hz'), range('slow', 'Slowdown', 10, 120, 60, 5, '×')],
     (c, s, p, h) => {
       const phase = min(2, floor(3 * s.phase));
@@ -149,7 +149,7 @@
       s.clock += h; s.prev = s.x; s.x = down(m) ? clamp(m.x, 44, 596) : 320 + 250 * sin(s.clock * 1.6);
     }), () => ({ t: 0, prev: 320, x: 320, clock: 0 })));
 
-  define('input-latency', lab('Drag the gold target and watch both sights follow',
+  define('input-latency', lab('Drag the red target and watch both sights follow',
     'The strip adds sampling wait, CPU time, queued work, GPU work and scanout to screen center. The white ring is the displayed aim.',
     [range('queue', 'Queued frames', 0, 5, 3), range('hz', 'Refresh', 60, 240, 120, 30, ' Hz'), range('gpu', 'GPU', 2, 16, 7, 1, ' ms')],
     (c, s, p, h) => {
@@ -419,7 +419,7 @@
     c.restore();
   }
   define('rigid-bodies',lab('Drag up or down to choose the hit point',
-    'The arrow always delivers 4 N·s to a 2 m wide crate. The lower lane changes only the vertical offset. The dashed line tracks the center. Gold dots trace one corner.',
+    'The arrow always delivers 4 N·s to a 2 m wide crate. The lower lane changes only the vertical offset. The dashed line tracks the center. Yellow dots trace one corner.',
     [range('mass','Mass',1,8,2,1,' kg')],
     (c,s,p,h)=>{
       const offset=s.offset??-.55, inertia=p.mass*(4+1.44)/12;
@@ -471,7 +471,7 @@
     },(s,dt,p,m)=>{if(down(m)){s.t=0;s.height=clamp(m.y,49,219);}}));
 
   define('physics-joints',lab('Pull the hanging weight and release',
-    'A rigid rod pivots about the pin. The two rays are angular stops. The gold cross shows the requested point even beyond reach.',
+    'A rigid rod pivots about the pin. The two rays are angular stops. The red target shows the requested point even beyond reach.',
     [range('limit','Hinge limit',10,90,57,1,'°'),range('drag','Angular damping',0,3,.38,.01)],
     (c,s,p,h)=>{
       panel(c,h,'Revolute joint',round(s.a*180/PI)+'°  ·  '+s.v.toFixed(2)+' rad/s',()=>{
@@ -670,7 +670,7 @@
     return {points,cells,edges,t:0,nx};
   }
   define('soft-bodies',lab('Grab a corner and squeeze the jelly against the floor',
-      'The press squeezes a 2D mesh. Area stands in for volume. Teal cells are near rest, violet cells shrink, gold cells stretch and red cells invert. Disable area preservation to see the difference.',
+      'The press squeezes a 2D mesh. Area stands in for volume. Teal cells are near rest, violet cells shrink, yellow cells stretch and pink cells invert. Disable area preservation to see the difference.',
       [toggle('brace','Preserve area'),range('passes','Constraint passes',1,9,4)],
       (c,s,p,h)=>{
         const ratio=s.cells.reduce((n,e)=>n+area(e.tri),0)/s.cells.reduce((n,e)=>n+e.rest,0);
@@ -740,7 +740,7 @@
     });
   }
   define('keyframe-animation',lab('Scrub the timeline or change the high wave weight',
-    'The dots are authored keys. The pale arms show the source poses. The solid arm mixes their joint angles at the gold playhead.',
+    'The dots are authored keys. The pale arms show the source poses. The solid arm mixes their joint angles at the red playhead.',
     [toggle('play','Play'),toggle('hold','Hold between keys',false),range('weight','High wave',0,100,65,1,'%')],
     (c,s,p,h)=>{
       const poses=waves.map(clip=>sample(clip,s.u,p.hold));
@@ -835,7 +835,7 @@
     return {faces:faces.sort((a,b)=>a.z-b.z),radius};
   }
   define('dual-quaternion-skinning',lab('Drag horizontally to twist the sleeve',
-    'Each ring uses the same two bone weights in both meshes. The gold seam follows the middle ring. Flipping both quaternion signs should leave the image unchanged.',
+    'Each ring uses the same two bone weights in both meshes. The red seam follows the middle ring. Flipping both quaternion signs should leave the image unchanged.',
     [toggle('flip','Negate wrist quaternion',false),range('rise','Wrist offset',-36,36,-20,1,' px')],
     (c,s,p,h)=>{
       const angle=s.twist??min(180,112*(1-cos(s.t*1.45)));
@@ -994,7 +994,7 @@
     for(const x of [158,175])shape(c,x,99,5,11,color);
   }
   define('learned-motion-matching',lab('Drag to change speed, including beyond 3 m/s',
-    'Both sides follow the same phase clock. Training covers 1–3 m/s. Gold rings mark the nearest recorded feet. Longer gaps between projections expose accumulated step errors.',
+    'Both sides follow the same phase clock. Training covers 1–3 m/s. Red rings mark the nearest recorded feet. Longer gaps between projections expose accumulated step errors.',
     [range('period','Reproject every',1,100,30,1,' ticks')],
     (c,s,p,h)=>{
       const feet=gait.decode(s.state), ref=s.nearest.feet;
@@ -1060,7 +1060,7 @@
       s.held=held;
     },()=>({t:0,pad:[false,false],held:[false,false],lanes:list(2,()=>({count:0,time:1}))})));
 
-  define('camera-system',lab('Drag the runner across the gold flag and back',
+  define('camera-system',lab('Drag the runner across the flag and back',
     'The boss shot activates past the flag. The upper view cuts immediately. The lower view starts each handoff at the last displayed view. The bar tracks the blend.',
     [range('duration','Blend time',.1,2,1,.1,' s'),range('priority','Boss priority',5,25,20)],
     (c,s,p,h)=>{
@@ -1155,7 +1155,7 @@
     return 'Budget exhausted';
   }
   define('script-vm',lab('Tap to toggle a self-jump in the upper patrol',
-    'Each block is an instruction. The gold outline is the next program counter. Blue moves, purple waits and green jumps. A red jump loops to itself. Each guard has its own budget.',
+    'Each block is an instruction. The red outline is the next program counter. Blue moves, purple waits and green jumps. A pink jump loops to itself. Each guard has its own budget.',
     [range('budget','Instructions per tick',1,12,4),range('hz','Tick rate',1,12,4,1,' Hz')],
     (c,s,p,h)=>{
       U.lanes(c,h,s.guards.map((a,i)=>({label:'Guard '+(i+1)+'  ·  PC '+a.pc,

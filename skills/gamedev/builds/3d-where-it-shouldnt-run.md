@@ -29,7 +29,7 @@ Read the BX3D page and the NES memory pages and write a script or sheet that pri
 
 Build a small scene (an island, a room or a character on a hill). Put a camera on a circle around a target at N equal angles with fixed lighting and render each view to a 256x240 PNG from a browser page. Keep a depth image of each view for later.
 
-**Check:** You have exactly N PNGs of 256x240. View 0 and a render at 360 degrees are identical (difference 0). The difference between neighbouring views is smaller than between opposite views.
+**Check:** You have exactly N PNGs of 256x240. View 0 and a render at 360 degrees are identical (difference 0). The difference between neighboring views is smaller than between opposite views.
 
 **Lessons:** [Pre-rendered views and impostors](../lessons/prerendered-views.md), [Asset pipelines and baking](../lessons/asset-pipeline.md), [Normals](../lessons/normals.md)
 
@@ -54,7 +54,7 @@ Choose a small set of NES-style palettes with a clustering method such as median
 
 Add a Bayer threshold matrix to each pixel before choosing the nearest palette color. Anchor the pattern to screen position so it does not move between views.
 
-**Check:** A horizontal gray ramp shows at least 8 distinct apparent levels between two palette colors with a 4x4 matrix. In regions where two neighbouring views have the same source pixels, the dithered output is identical (0 differing pixels).
+**Check:** A horizontal gray ramp shows at least 8 distinct apparent levels between two palette colors with a 4x4 matrix. In regions where two neighboring views have the same source pixels, the dithered output is identical (0 differing pixels).
 
 **Lessons:** [Dithering: ordered, error diffusion and blue noise](../lessons/ordered-dithering.md), [Indexed color and palette tricks](../lessons/palette-tricks.md)
 

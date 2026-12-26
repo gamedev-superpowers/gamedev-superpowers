@@ -2,7 +2,7 @@
 
 Also called: keyframes, keyframe animation, pose blending, animation curves, interpolation, tweening, dope sheet, crossfade, pose to pose, animation events, AnimationPlayer, Animation window, Animation Sequence.
 
-Scrub a reach and mix in a second gesture. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/keyframe-animation/
+A few saved poses, and the game fills in the rest. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/keyframe-animation/
 
 ## Symptoms
 

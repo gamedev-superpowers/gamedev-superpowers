@@ -9,7 +9,6 @@
   const W = U.W, VIEW = 366, PANEL = 236, H = VIEW + PANEL, TAU = Math.PI * 2;
   const ease = (x) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
   const toward = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
-  const wrap = (a) => { const v = (a + Math.PI) % TAU; return (v < 0 ? v + TAU : v) - Math.PI; };
 
   // ---------------------------------------------------------------- the game
   // Ships circle on one ring and can only turn round. Shots leave the sun in rings of a few and cross the orbit once.
