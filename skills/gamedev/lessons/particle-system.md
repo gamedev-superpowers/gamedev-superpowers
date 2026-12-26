@@ -91,3 +91,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **DOOM (2016)**: A clustered forward renderer gives each cell its own list of lights, decals and probes. Decals come from one atlas without draw calls, particle light is computed in small fixed-size tiles, and dynamic resolution absorbs GPU load. [The Devil is in the Details: idTech 666](https://advances.realtimerendering.com/s2016/Siggraph2016_idTech6.pdf)
+- **God of War (2018)**: Hide the mesh pixel by pixel with an alpha test, and one frame before a pixel disappears, spawn a particle there with its position and color read from the screen buffers. Draw depth first, so overlapping triangles do not spawn twice. [Disintegrating Meshes with Particles in 'God of War'](https://www.youtube.com/watch?v=ajNSrTprWsg)

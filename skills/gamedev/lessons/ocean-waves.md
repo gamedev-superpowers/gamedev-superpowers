@@ -91,3 +91,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Atlas**: An FFT ocean that depends only on time and the wave spectrum gives every machine the same surface. Four frequency bands use small FFTs, and the large waves distort the small tiles enough to hide their repeats. [Wakes, Explosions and Lighting: Interactive Water Simulation in 'Atlas'](https://www.youtube.com/watch?v=Dqld965-Vv0)
+- **Sea of Thieves**: Write a few art rules early (painted surfaces without fine noise, a world that never stops moving, nothing that looks new) and hold every new material and object against them. [Visual Adventures on Sea of Thieves](https://www.youtube.com/watch?v=BzppoQTG3m0)

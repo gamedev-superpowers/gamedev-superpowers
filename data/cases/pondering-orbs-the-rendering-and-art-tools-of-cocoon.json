@@ -1,0 +1,173 @@
+{
+ "title": "How COCOON fits a world inside an orb",
+ "steam": 1497440,
+ "tldr": {
+  "problem": "Players carry whole worlds in orbs and ==jump between them in seconds==, down to Switch hardware.",
+  "trick": "The orb holds ==a small stand-in diorama==, and a second camera draws the real world only when you jump.",
+  "price": "Loading got ==much more complex==, and the jump needs its own shortcuts to stay cheap.",
+  "steal": "Before drawing a second world, ==crop its camera to the opening== the player can see through."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Unity 2020 LTS",
+   "It shipped on the Universal Render Pipeline, with custom lighting and fog on top.",
+   "talk"
+  ],
+  [
+   "Machines",
+   "Down to Switch",
+   "The same portal tricks had to hold up there.",
+   "talk"
+  ],
+  [
+   "Production",
+   "about 6 years",
+   "That is how long the game took after a prototype proved the world switching.",
+   "mental"
+  ],
+  [
+   "Anti-aliasing",
+   "MSAA only",
+   "No temporal filter hides noise, so effects must not create it.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Prove the jump first",
+   "text": [
+    "Jeppe Carlsen, the director, daydreamed levels as objects you could pick up and carry into each other. A rough early prototype showed that ==you could switch worlds without a break==, and production was approved. [[mental]]",
+    "The catch came later. A linear game can load and unload scenes at its leisure, but here two completely separate worlds had to be ready within seconds, so the loading systems grew far more complex. [[layers]]"
+   ],
+   "number": [
+    "about 6 years",
+    "of production followed"
+   ]
+  },
+  {
+   "title": "The orb is a tiny set",
+   "text": [
+    "The orb in your hands is not a window onto the real world. Inside is a small diorama with a baked shadow and a ray-marched fog, and ==the orb is kept opaque== for performance. [[talk]]",
+    "The glass on top is three cheap layers: a highlight, a little milkiness and a fake reflection that wraps the surroundings over the ball. It helps a glowing orb sit in any lighting. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "8:35"
+   ]
+  },
+  {
+   "title": "A second camera for the jump",
+   "text": [
+    "Charge an orb and it milks over, opens, and you jump through. Mikkel Svendsen, who handled rendering, explains that ==two cameras draw the two worlds==: the inner one first, the outer one over it without clearing in between. [[talk]]",
+    "Both share one final post effect, so nothing is processed twice. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "12:24"
+   ]
+  },
+  {
+   "title": "Never draw behind the rim",
+   "text": [
+    "A whole world seen from far above is a lot of small objects. So the inner camera's culling is cropped to the orb, and ==a scissor rectangle and a depth mask== throw away pixels outside it. The outer camera skips what the orb covers. [[talk]]",
+    "A fisheye bends the view, for looks and for speed. Only the middle is drawn and then stretched out, saving about half the pixels by Svendsen's rough spoken estimate. [[talk]]"
+   ],
+   "number": [
+    "about half",
+    "the pixels skipped under the fisheye"
+   ],
+   "watch": [
+    "talk",
+    "13:10"
+   ],
+   "lesson": "portal-rendering"
+  },
+  {
+   "title": "One player, one shadow map",
+   "text": [
+    "The character has to appear on both sides. Instead of a third camera, the game draws them in the main one and ==moves the model across== to the other world at the moment it is needed there. [[talk]]",
+    "Seen from that far out, live shadows would mean far too many draw calls. A very low resolution shadow map of the entire environment, which never changes, stands in. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "14:45"
+   ],
+   "read": "shadow-maps"
+  },
+  {
+   "title": "One fog, so worlds belong together",
+   "text": [
+    "In the foggiest worlds, fog fills much of the picture. It is stored in a coarse 3D grid of about 128 by 64 by 256 cells, lit by the same baked light as everything else, and summed once from the eye outward. ==Any surface reads it with one sample==. [[talk]]",
+    "Each world stays close to the color of its orb, an idea that was already in the prototype. Art director Erwin Kho credits one consistent low-poly style and lighting model for making them feel like one universe. [[layers]]"
+   ],
+   "watch": [
+    "talk",
+    "16:16"
+   ],
+   "lesson": "volumetric-fog"
+  }
+ ],
+ "tried": [
+  {
+   "text": "The player was once drawn on both sides with a third camera. That camera was replaced by moving the character between the two views.",
+   "source": "talk"
+  },
+  {
+   "text": "The orb glass used real screen-space reflections for a while. A faked wrap of the environment looked much better.",
+   "source": "talk"
+  },
+  {
+   "text": "A dissolve into particles first ran on geometry and tessellation shaders. It was rewritten before release to work in the vertex shader, with the mesh prepared ahead of time.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Put a cheap miniature in the carried or distant object, and switch to the real scene only for the transition.",
+  "Crop the second camera's culling and scissor to the shape it is seen through.",
+  "Store a static, coarse shadow map of the whole level for the moments you see it all at once.",
+  "Give every world one lighting and fog model, and tell them apart by color and shape."
+ ],
+ "avoid": [
+  "Players must look into the other place and watch it change, as when aiming through a portal. A baked miniature will lie to them.",
+  "Your second world moves a lot and casts moving shadows that matter. A frozen shadow map will look wrong.",
+  "You only need to swap scenes behind a door or a fade. Loading the next one there is far simpler than keeping two live."
+ ],
+ "quotes": [
+  {
+   "text": "we need the game to be ready to jump between completely separate worlds in a matter of seconds.",
+   "by": "Jeppe Carlsen",
+   "source": "layers"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Pondering Orbs: The Rendering and Art Tools of 'COCOON'",
+   "by": "Mikkel Svendsen",
+   "year": 2024,
+   "url": "https://www.youtube.com/watch?v=_xbGK_5wlfs",
+   "why": "Effects are switched off and rebuilt layer by layer inside the running game.",
+   "first": true
+  },
+  {
+   "id": "layers",
+   "kind": "interview",
+   "title": "The challenges of laying worlds upon worlds in puzzle game COCOON",
+   "by": "Game Developer, with Jeppe Carlsen, Erwin Kho and Jakob Schmid",
+   "year": 2024,
+   "url": "https://gamedeveloper.com/design/the-challenges-of-laying-worlds-upon-worlds-in-puzzle-game-cocoon",
+   "why": "Loading, testing and level design with worlds nested in each other, and the ideas that were cut."
+  },
+  {
+   "id": "mental",
+   "kind": "interview",
+   "title": "Mental staircases and paradoxical suitcases: Crafting the world-hopping puzzles of Cocoon",
+   "by": "Game Developer, with Jeppe Carlsen",
+   "year": 2023,
+   "url": "https://gamedeveloper.com/design/mental-staircases-and-paradoxical-suitcases-crafting-the-world-hopping-puzzles-of-cocoon",
+   "why": "The early prototype and how the jumping was taught."
+  }
+ ]
+}

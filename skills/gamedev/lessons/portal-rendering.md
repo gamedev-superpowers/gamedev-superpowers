@@ -55,3 +55,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Portal (2007)**: Portal's team drew the scene again from a virtual camera and used a clip plane to cut away everything behind the exit portal. Lengyel's paper, a general method that does not describe Portal's code, gets the same cut by moving the camera's near plane onto the portal. Portal rendered two levels of recursion and faked the next from the last frame. [Oblique View Frustum Depth Projection and Clipping](https://terathon.com/lengyel/Lengyel-Oblique.pdf)
+- **COCOON**: Show a small stand-in scene inside the carried object, draw the real second world with another camera only during the jump, and cut that camera down to the pixels the opening can show. [Pondering Orbs: The Rendering and Art Tools of 'COCOON'](https://www.youtube.com/watch?v=_xbGK_5wlfs)

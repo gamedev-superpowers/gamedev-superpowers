@@ -72,3 +72,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [ListView](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/UIElements.ListView.html) (Unity Technologies, 2026). A virtualized list with the calls that fill a recycled row.
 - [Using signals](https://docs.godotengine.org/en/stable/getting_started/step_by_step/signals.html) (Godot Engine contributors). A life bar that follows health without the two knowing each other.
 - [Separating View from Model](https://funkinessfactor.itch.io/adventures-of-bruce/devlog/158669/separating-view-from-model) (funkinessfactor). Why a puzzle game keeps a second model for what is on screen, so that animation can lag behind the rules.
+
+Shipped games:
+
+- **Hearthstone**: Pick one physical object as the frame for the whole interface, here a wooden box on a tavern table, and make menus, cards and boards move like parts of it. [Hearthstone: How to Create an Immersive User Interface](https://www.youtube.com/watch?v=axkPXCNjOh8)

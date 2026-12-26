@@ -70,3 +70,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Compared to Hollow Knight, Silksong reworked how the bosses pick their attacks](https://www.gamesradar.com/games/platformer/compared-to-hollow-knight-silksong-reworked-how-the-bosses-pick-their-attacks-and-suddenly-i-realize-why-i-got-crushed-so-often) (GamesRadar+, quoting William Pellen (Team Cherry), 2025). Choosing the attack first and then moving into place, and how that changes the pressure.
 - [Remnant 2 devs did no-hit runs to test their bosses](https://www.pcgamer.com/au/remnant-2-devs-did-no-hit-runs-to-test-their-bosses-if-you-could-beat-it-the-first-time-it-was-too-easy/) (PC Gamer, quoting an Exputer interview, 2023). A team's own test for bosses it built to be hard.
 - [Bloodstained's designers had to defeat the bosses they made without taking a hit](https://www.pcgamer.com/uk/bloodstaineds-designers-had-to-defeat-the-bosses-they-made-without-taking-a-hit) (PC Gamer, quoting Koji Igarashi, 2019). A rule that proves each boss can be beaten cleanly.
+
+Shipped games:
+
+- **Cuphead**: Play the fight with block art first, lock attack timing while the drawings are rough, make each wind-up change shape, color and perspective, and play 24 fps drawings inside a 60 fps game. [Cuphead's Animation Process and Philosophy](https://www.youtube.com/watch?v=RmGb-jU3uVQ)

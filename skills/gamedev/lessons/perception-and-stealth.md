@@ -76,3 +76,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [GDC 2005 Proceeding: Handling Complexity in the Halo 2 AI](https://www.gamedeveloper.com/programming/gdc-2005-proceeding-handling-complexity-in-the-i-halo-2-i-ai) (Damian Isla, 2005). Halo 2's behavior DAG, its perception and memory layers and why the AI's knowledge is kept apart from its decisions.
 - [Building an AI Sensory System: Examining the Design of Thief: The Dark Project](https://www.gamedeveloper.com/programming/building-an-ai-sensory-system-examining-the-design-of-i-thief-the-dark-project-i-) (Tom Leonard, 2003). How Thief turns light, movement and exposure into one visibility value and stores what a guard is sure of in steps, with Half-Life's simpler version for comparison.
 - [Modeling AI Perception and Awareness in Splinter Cell: Blacklist](https://www.youtube.com/watch?v=RFWrKHM0vAg) (Martin Walsh (Ubisoft Toronto), 2014, Vision tuning from minute 5, group behaviour from minute 16). The Game AI Pro chapter's system told by the same author, with clips: how playtests changed the shape and timing of the vision model, and how guards react to an interrupted conversation or a player on an unreachable roof.
+
+Shipped games:
+
+- **Mark of the Ninja**: Draw the poses by hand, then cut them into separate pieces that are reused and tweened, so new animation costs little memory and little cleanup. [2D Animation at Klei Entertainment](https://www.youtube.com/watch?v=8_KBjd0iaCU)

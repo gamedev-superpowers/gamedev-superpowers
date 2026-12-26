@@ -47,3 +47,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). How many colors you really need.
 - [Okhsv and Okhsl: two color spaces for color picking](https://bottosson.github.io/posts/colorpicker/) (Björn Ottosson, 2021). Even steps for ramps.
 - [Understanding Success Criterion 1.4.1: Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html) (W3C). Never rely on color alone.
+
+Shipped games:
+
+- **Dead Space**: Put health on the character's back and menus in the world, under fixed rules: the character stays on one side, important items stay low enough to be seen, and each color means one thing. [Crafting Destruction: The Evolution of the Dead Space User Interface](https://www.youtube.com/watch?v=pXGWJRV1Zoc)

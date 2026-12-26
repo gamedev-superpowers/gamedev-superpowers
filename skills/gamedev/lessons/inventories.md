@@ -67,3 +67,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Control](https://docs.godotengine.org/en/stable/classes/class_control.html) (Godot Engine contributors, 2026). The three drag and drop callbacks and the drag preview.
 - [Supported Events](https://docs.unity3d.com/Packages/com.unity.ugui@2.0/manual/SupportedEvents.html) (Unity, 2026). Which interfaces receive the start, movement, end and drop of a drag.
 - [Creating Drag and Drop UI in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/creating-drag-and-drop-ui-in-unreal-engine) (Epic Games, 2026). Detecting a drag in UMG and passing data with a DragDropOperation.
+
+Shipped games:
+
+- **Dead Space**: Put health on the character's back and menus in the world, under fixed rules: the character stays on one side, important items stay low enough to be seen, and each color means one thing. [Crafting Destruction: The Evolution of the Dead Space User Interface](https://www.youtube.com/watch?v=pXGWJRV1Zoc)

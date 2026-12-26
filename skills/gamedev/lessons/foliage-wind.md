@@ -93,3 +93,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Ghost of Tsushima**: The wind is mostly one vector toward the goal, its strength varied by Perlin noise, with no fluid simulation. The vertex shader bends each tree on three levels of branches, using branch end points stored in the vertices and a phase taken from each branch's position so neighbors do not sway in step. [Blowing from the West: Simulating Wind in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=d61_o4CGQd8)
+- **Sea of Thieves**: Write a few art rules early (painted surfaces without fine noise, a world that never stops moving, nothing that looks new) and hold every new material and object against them. [Visual Adventures on Sea of Thieves](https://www.youtube.com/watch?v=BzppoQTG3m0)

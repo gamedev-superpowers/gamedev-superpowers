@@ -52,3 +52,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Visual Effect Graph](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/index.html) (Unity Technologies, 2025). Unity's GPU particle system: compute-based simulation, depth-buffer collision blocks, GPU events and sorting.
 - [Overview of Niagara Effects for Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/overview-of-niagara-effects-for-unreal-engine) (Epic Games, 2025). Niagara's CPU and GPU simulation targets, and what each one can and cannot do.
 - [GPUParticles3D](https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html) (Godot Engine, 2025). Godot's GPU particle node: amount, lifetime, draw order, collision with GPUParticlesCollision shapes and heightfields.
+
+Shipped games:
+
+- **God of War (2018)**: Hide the mesh pixel by pixel with an alpha test, and one frame before a pixel disappears, spawn a particle there with its position and color read from the screen buffers. Draw depth first, so overlapping triangles do not spawn twice. [Disintegrating Meshes with Particles in 'God of War'](https://www.youtube.com/watch?v=ajNSrTprWsg)
+- **Returnal**: Let each GPU particle run its own code and read its parent, then build tubes, voxel fog and breakable pieces out of the same particles. [Can We Do It with Particles?: VFX Learnings from 'Returnal'](https://www.youtube.com/watch?v=qbkb8ap7vts)
