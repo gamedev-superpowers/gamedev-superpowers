@@ -101,3 +101,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Gears of War 4**: The Coalition introduced warp points. They let the team describe where an action has to meet its surroundings and adjust the motion to reach that location. [Motion Warping in 'Gears of War 4': Doing More with Less](https://www.gdcvault.com/play/1024219/Motion-Warping-in-Gears-of)
+- **Just Cause 3**: Play the animation for the look, but pull its root movement out and correct it part by part: turn, direction and speed each from the clip or from the game. [Realizing Responsive High Fidelity Character Movement in Just Cause 3](https://www.youtube.com/watch?v=4Go_hzVhh90)

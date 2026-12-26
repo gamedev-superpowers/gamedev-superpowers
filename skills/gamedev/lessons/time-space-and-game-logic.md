@@ -66,3 +66,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The origin and future of frozen time FPS hit SUPERHOT, and the positive crunching behind it](https://www.gamedeveloper.com/disciplines/the-origin-and-future-of-frozen-time-fps-hit-superhot-and-the-positive-crunching-behind-it) (John Polson, 2013). Time that moves only when the player does, as a way to reward spatial awareness.
 - [Baldur's Gate 3 Devs Went With Turn-Based Combat Because They Find the Real Time Pause System “Messy”](https://gamingbolt.com/baldurs-gate-3-devs-went-with-turn-based-combat-because-they-find-the-real-time-pause-system-messy) (Shubhankar Parijat, 2020). Larian's reasons for turns over pause in a series known for real time with pause.
 - [GDC: Sid Meier's Lessons On Gamer Psychology](https://www.gamedeveloper.com/game-platforms/gdc-sid-meier-s-lessons-on-gamer-psychology) (Kris Graft, 2010). Why the Civilization prototype moved from real time to turns.
+
+Shipped games:
+
+- **Sid Meier's Civilization**: Switching to turns drew the player in and gave them time to think ahead. The rest took shape as one designer rebuilt the game and another played each new version daily. [Classic Game Postmortem: Sid Meier's Civilization](https://www.youtube.com/watch?v=AJ-auWfJTts)

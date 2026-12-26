@@ -49,3 +49,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Hands UI best practices](https://developers.meta.com/horizon/design/hands-ui-best-practices/) (Meta, Horizon OS design). Placement distances for touch and ray-cast UI, and keeping angular size constant.
 - [Typography](https://developers.meta.com/horizon/design/styles_typography/) (Meta, Horizon OS design). Minimum text sizes, font weights and contrast for headset legibility.
 - [Horizon OS panel sizing](https://developers.meta.com/horizon/essentials/horizon-os-panel-sizing/) (Meta, essentials). Default and minimum panel sizes and why oversized panels force head turns.
+
+Shipped games:
+
+- **Job Simulator**: Job Simulator hides the hand while it holds something, so the object stands in for it, and builds objects to do what playtesters expect of them. [The Job Simulator Postmortem](https://www.youtube.com/watch?v=G5a5VIdjiJA)

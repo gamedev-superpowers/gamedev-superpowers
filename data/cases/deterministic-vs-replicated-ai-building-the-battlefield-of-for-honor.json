@@ -1,0 +1,195 @@
+{
+ "title": "How For Honor fills a battlefield without sending soldiers",
+ "steam": 304390,
+ "tldr": {
+  "problem": "The team wanted a battlefield of about 200 characters, and ==sending their inputs would not fit== in the bandwidth.",
+  "trick": "==Each machine decides for the soldiers itself==, inside a simulation that comes out the same everywhere.",
+  "price": "Every machine ==pays CPU for every soldier==, again after each rewind, so the soldiers are kept very simple.",
+  "steal": "Before you compress what you send, ask whether the other side ==could work it out itself==."
+ },
+ "facts": [
+  [
+   "Match",
+   "8 players, about 100 NPCs",
+   "Jennifer Henry of the gameplay team describes the battlefield this way.",
+   "henry"
+  ],
+  [
+   "Network",
+   "Peer-to-peer at launch",
+   "Only inputs travel, with very rare exceptions.",
+   "talk"
+  ],
+  [
+   "History",
+   "Up to 5 seconds",
+   "Every object keeps that much of its past state so it can be rewound.",
+   "talk"
+  ],
+  [
+   "Soldiers",
+   "Updated about 3 Hz",
+   "This is the rate for the simple soldiers, found by play testing.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Send the buttons, nothing else",
+   "text": [
+    "Two knights stand face to face, so every bit of delay shows. Ubisoft connected the players directly to each other, and Guilbeault says ==only their inputs cross the network==, with very rare exceptions. [[talk]]",
+    "A player and a bot drive a character the same way, by producing gamepad input that goes into the character's state machine. Each machine runs the same deterministic simulation: give it the same inputs and it reaches the same result. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "5:26"
+   ]
+  },
+  {
+   "title": "Soldiers who decide at home",
+   "text": [
+    "The team aimed at around 200 characters in a match. Inputs for all of them would not fit in the bandwidth. [[talk]]",
+    "So a soldier's inputs are not sent. They are ==computed inside the simulation==, on every machine, and since the simulation is deterministic they all come out alike. The soldiers cost no traffic at all. The bill moves to the CPU. [[talk]]"
+   ],
+   "lesson": "deterministic-lockstep",
+   "watch": [
+    "talk",
+    "13:01"
+   ],
+   "number": [
+    "200",
+    "characters the team aimed for"
+   ]
+  },
+  {
+   "title": "Rewind a whole battle",
+   "text": [
+    "Take the talk's simplified example. An input arrives late: your opponent changed stance before the blow you already saw land. Each machine goes back to that moment, ==throws away what came after== and simulates forward again. Soldiers, explosions and heroes all keep a history for this. [[talk]]",
+    "Up to three or four resimulated steps a frame is normal. A 300 ms delay can mean nine. Gameplay that a programmer writes this way already works online, though state kept outside the history buffers breaks it. [[talk]] Damage over time and other effects are in the history too, and are undone with the rest. [[mods]]"
+   ],
+   "lesson": "rollback-netcode",
+   "watch": [
+    "talk",
+    "9:15"
+   ],
+   "number": [
+    "9",
+    "steps in one frame at 300 ms of delay"
+   ]
+  },
+  {
+   "title": "A very dull life",
+   "text": [
+    "Soldiers do not need quick reflexes. They are ==time sliced to about 3 updates a second==, so a rewind over several steps updates them only once. [[talk]]",
+    "They feel only the ground and collision edges cached from the level, not the full collision meshes. They do not search a navmesh, partly because the libraries the team had were not deterministic. Level designers draw wide roads, called nav flows, that the soldiers march and fight along. [[talk]]"
+   ],
+   "lesson": "time-slicing",
+   "watch": [
+    "talk",
+    "14:31"
+   ],
+   "number": [
+    "3 Hz",
+    "how often a soldier is updated"
+   ]
+  },
+  {
+   "title": "Small rules instead of formations",
+   "text": [
+    "Rules like flocking replaced marching platoons. Soldiers keep more distance when they fight, and step out of the hero's way as you push through. [[talk]]",
+    "The team wanted two armies that ended up mixed, and got two front lines. One rule fixed it: ==a soldier who finds an enemy already in a duel== leaves them to it and picks another target. Guilbeault calls it the gentleman rule. [[talk]]"
+   ],
+   "lesson": "steering-behaviors",
+   "watch": [
+    "talk",
+    "20:38"
+   ]
+  },
+  {
+   "title": "Heroes get the other system",
+   "text": [
+    "A bot that stands in for a player must chase you off the roads, react faster and fight with a full move set. So For Honor has a second AI. [[talk]]",
+    "It runs on one machine, once per frame, outside the simulation, and ==sends its inputs like a player==. Rewinds do not rerun it. It may act on a stale state for a moment, then corrects when the real one arrives. A soldier cannot be promoted into one of these: the speakers note this is not a level of detail. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "27:29"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "The first battle moved soldiers from the top down, in formations. In play it was not interesting, higher rules showed through, and merging the thinned platoons became costly. They moved to flocking-like rules.",
+   "source": "talk"
+  },
+  {
+   "text": "Designers got the raw flocking values to tune. Each value affected others and one designer was scared to touch them, so the team offered presets such as compact or spread out.",
+   "source": "talk"
+  },
+  {
+   "text": "Behavior trees inside the simulation were great for trying ideas and cost too much CPU. What proved itself was often pulled out and rewritten as services, and the soldiers' trees stayed tiny.",
+   "source": "talk"
+  },
+  {
+   "text": "The game shipped as a mesh where every player talks to every other. In four-on-four the weakest connection hurt the whole session, and after launch the team spent about 8 months moving to dedicated servers.",
+   "source": "live"
+  }
+ ],
+ "copy": [
+  "For characters that only react to the game state, compute their inputs on every machine instead of sending them.",
+  "Make bots press the same inputs as players, so testing the characters also tests what bots can do.",
+  "Update background fighters a few times a second, and give them roads and cached edges instead of pathfinding.",
+  "When designers cannot predict what a rule value does, give them a few tested presets."
+ ],
+ "avoid": [
+  "A shooter or any game where enemies are far off. One of the speakers doubts this CPU cost would be worth it in a first-person shooter.",
+  "Your simulation cannot be made deterministic, or must match across different machines. Guilbeault names that as one reason why matches had no cross-play at launch.",
+  "Many players on unequal home connections, all linked to each other. The slowest link can drag down the match."
+ ],
+ "quotes": [
+  {
+   "text": "They're there to die for you.",
+   "by": "Xavier Guilbeault",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Deterministic vs. Replicated AI: Building the Battlefield of For Honor",
+   "by": "Xavier Guilbeault and Frédéric Doll",
+   "year": 2017,
+   "url": "https://www.youtube.com/watch?v=4Z0aUEBp_Os",
+   "why": "Both AI systems from the people who wrote them, two weeks after release.",
+   "first": true
+  },
+  {
+   "id": "henry",
+   "kind": "article",
+   "title": "Back to the Future! Working with Deterministic Simulation in 'For Honor' (session description)",
+   "by": "Jennifer Henry",
+   "year": 2019,
+   "url": "https://www.gdcvault.com/play/1026322/Back-to-the-Future-Working",
+   "why": "The size of the battlefield and what six years of determinism brought, from the gameplay team."
+  },
+  {
+   "id": "mods",
+   "kind": "talk",
+   "title": "Data-Driven Dynamic Gameplay Effects on For Honor",
+   "by": "Aurelie Le Chevalier",
+   "year": 2017,
+   "url": "https://www.youtube.com/watch?v=JgSvuSaXs3E",
+   "why": "How buffs and damage over time survive a rewind."
+  },
+  {
+   "id": "live",
+   "kind": "talk",
+   "title": "For Honor: From a Great Launch to a Challenging Live Period",
+   "by": "Damien Kieken",
+   "year": 2018,
+   "url": "https://www.youtube.com/watch?v=EOJ1Y3xRpwc",
+   "why": "What the peer-to-peer mesh did after launch and why it was replaced."
+  }
+ ]
+}

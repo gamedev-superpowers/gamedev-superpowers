@@ -1,0 +1,158 @@
+{
+ "title": "How Watch Dogs 2 lets cars crash online without a referee",
+ "steam": 447040,
+ "tldr": {
+  "problem": "Two players' cars crashed and both ==shot far apart at high speed==. In single player they just stop or shove each other.",
+  "trick": "On contact each machine ==lets its own physics play the crash== for a moment, then blends back to what the network says.",
+  "price": "During that moment ==the two machines can disagree==, and the car may slide oddly while they make it up.",
+  "steal": "Do not fight a collision with a ==correction that has not heard of it== yet."
+ },
+ "facts": [
+  [
+   "Network",
+   "4 players, peer-to-peer",
+   "No server has the last word, and authority over police and other entities is spread among the players.",
+   "slides"
+  ],
+  [
+   "Mode",
+   "Three against one",
+   "In Bounty mode three players and many AI police chase a fourth in cars.",
+   "talk"
+  ],
+  [
+   "Lag of 100 ms",
+   "2 to 3 m",
+   "At driving speed, that much delay can move a car by this far.",
+   "slides"
+  ],
+  [
+   "Tuning",
+   "By hand",
+   "Delbosc says there was no formula for the blends, only a lot of play.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Guess that the car keeps turning",
+   "text": [
+    "A packet says where a car was and how fast it went. Until the next one arrives, the other machine has to guess. That guess is called dead reckoning, and Watch Dogs 2 uses a known form of it, projective velocity blending, which eases the car from its current velocity to the predicted one. [[talk]]",
+    "A straight guess makes a car on a curve jerk. The team added only the ==yaw part of the angular velocity==, which it already sent, so the guess bends with the road. It is wrong for a sliding car. Delbosc says that was fine, because this game is not about drifting. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "5:24"
+   ]
+  },
+  {
+   "title": "How far in the past to draw a car",
+   "text": [
+    "Waiting for two packets and moving between them shows what really happened, but late. At one intersection, one machine showed two cars crashing while the other showed them well apart. [[talk]]",
+    "So each car gets a ==time offset==: how far back to draw it. If that moment falls between two packets the game interpolates, and if it is newer than the last one it extrapolates. The offset is the average measured lag plus 100 to 200 ms, smoothed and capped at 300 ms. Delbosc says a slow car can be drawn further back, since a missed hit matters less. [[slides]] [[talk]]"
+   ],
+   "lesson": "network-interpolation",
+   "watch": [
+    "talk",
+    "10:45"
+   ],
+   "number": [
+    "300 ms",
+    "the most a car is drawn in the past"
+   ]
+  },
+  {
+   "title": "The crash that launched cars",
+   "text": [
+    "Then testers began ramming each other. In single player two cars stop, or shove each other a little. Online they flew off down the street. The team recorded every entity and stepped through the crash frame by frame. [[talk]]",
+    "The other car's copy did not know it had crashed. Its guess said keep driving, so for several frames it ==pushed into you==, and the physics turned that into a huge velocity. The same happened on the other machine. With no server, Delbosc calls the missing knowledge unsolvable. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "13:50"
+   ]
+  },
+  {
+   "title": "Let physics have the moment",
+   "text": [
+    "Since the rigid bodies will hit anyway, each machine is allowed to play it. A blend factor sets how much of a car's velocity comes from local physics and how much from the dead reckoned path. [[talk]]",
+    "In the shipped curve, a touch switches to ==pure local physics== for a short time, ignoring the network. Then a little of the network path returns, and once the contact ends it ramps back to full. By then a snapshot that includes the crash should have arrived. Bikes ramp back much faster than cars, because they get in and out of collisions sooner. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "17:38"
+   ]
+  },
+  {
+   "title": "See the crash coming",
+   "text": [
+    "Local physics promises nothing. One machine may push a car left and the other right, and blending back then drags it sideways. Cars that start the crash closer to their true positions are more likely to agree. [[talk]]",
+    "The AI already had a routine that predicted collisions. The team fed it into the time offset, so a car about to hit something is ==extrapolated further==. The bet is that nobody steers out of a crash at the last instant. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "19:55"
+   ]
+  },
+  {
+   "title": "Trees, walkers and what stayed wrong",
+   "text": [
+    "A wrong guess can leave a car on the far side of a tree, and the trees cannot be broken. If a car keeps hitting things on the way to where it belongs, the game mostly leaves it there. [[talk]]",
+    "Pedestrians look better interpolated, which puts them on a different clock from cars. One player can see a walker run over while the other sees a miss, in a mode where running somebody over is a way to win. Delbosc suggests the crash predictor could help here too. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "24:29"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Dead reckoning alone looked very good while driving. When testers crashed players into each other, both cars were thrown far apart, and the team added the physics blend.",
+   "source": "talk"
+  },
+  {
+   "text": "Trajectories matched closely and still felt like a copy. They added smoothing on top of the blending, which Delbosc found awkward, and kept it because it looked good.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Draw your sent snapshots, your guesses and the path the car really took, and have testers record them with every desync report.",
+  "Add turning to the guess from angular velocity you already send, before modeling tires and steering.",
+  "During a contact hand the car to local physics, then ramp the network correction back, with a separate curve for light vehicles.",
+  "Give the interpolation delay a floor, a cap and damping, and lower it when a collision is likely."
+ ],
+ "avoid": [
+  "A server owns every car. It can decide what the crash was, which is what Delbosc wished for.",
+  "A drifting or racing game where slides matter. A guess built on yaw alone will point the car the wrong way.",
+  "The exact result of a hit decides the match on every machine. Two local simulations will not promise the same one."
+ ],
+ "quotes": [
+  {
+   "text": "there's still a lot of art to this science",
+   "by": "Matt Delbosc",
+   "source": "talk"
+  }
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Replicating Chaos: Vehicle Replication in Watch Dogs 2",
+   "by": "Matt Delbosc",
+   "year": 2017,
+   "url": "https://www.youtube.com/watch?v=_8A2gzRrWLk",
+   "why": "The method with debug videos, including the launch bug frame by frame.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Replicating Chaos (slides)",
+   "by": "Matt Delbosc",
+   "year": 2017,
+   "url": "https://media.gdcvault.com/gdc2017/Presentations/Matt_Delbosc_Replicating_Chaos.pdf",
+   "why": "The offset formula with its cap and range, and the list of problems left open."
+  }
+ ]
+}

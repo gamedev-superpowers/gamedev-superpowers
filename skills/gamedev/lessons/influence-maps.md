@@ -73,3 +73,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Modular Tactical Influence Maps](http://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter30_Modular_Tactical_Influence_Maps.pdf) (Dave Mark, 2015). The technique with its formulas: linear and polynomial falloff, precomputed templates, combining maps by adding, multiplying and inverting, and the interest template that picks the nearest good cell.
 - [Environment Query System in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/environment-query-system-in-unreal-engine) (Epic Games, UE 5). What Unreal gives you instead of a persistent map: generators produce candidate points, tests score them, and a Behavior Tree asks the question.
 - [AStarGrid2D](https://docs.godotengine.org/en/stable/classes/class_astargrid2d.html) (Godot Engine contributors, Godot 4). Grid pathfinding with per-cell weight scales, useful for path distance in place of straight-line distance when walls matter.
+
+Shipped games:
+
+- **Dishonored 2**: Keep a grid of cells over the navmesh, spread search influence from each sighting at about the player's speed, let guards wipe the cells they can see, and give the group its own behavior tree that hands out roles. [Taking Back What's Ours: The AI of Dishonored 2](https://www.youtube.com/watch?v=VoXSJBVqdek)

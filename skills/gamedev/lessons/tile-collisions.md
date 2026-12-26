@@ -83,3 +83,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [A simple and generic 2D engine, part 1](https://deepnight.net/tutorial/a-simple-platformer-engine-part-1-basics/) (Deepnight Games). A different layout used for Dead Cells: a cell number plus a fraction inside the cell.
 - [TileMapLayer](https://docs.godotengine.org/en/stable/classes/class_tilemaplayer.html) (Godot, 2026, physics_quadrant_size). How Godot merges tile collision shapes, and what that costs when you ask which cell you hit.
 - [Tilemap Collider 2D reference](https://docs.unity3d.com/Manual/tilemaps/work-with-tilemaps/tilemap-collider-2d-reference.html) (Unity). The settings that decide whether Unity's tile shapes are combined.
+
+Shipped games:
+
+- **Lemmings**: Gary Timmons made easy versions of hard levels by giving more skills, added new levels as simple as digging down, and ordered them into a smooth curve. [Classic Game Postmortem: Lemmings](https://www.youtube.com/watch?v=ybs5FR-uUNI)

@@ -1,0 +1,165 @@
+{
+ "title": "How Assassin's Creed Unity fakes a crowd of 10,000",
+ "steam": 289650,
+ "tldr": {
+  "problem": "The series wanted big crowds to hide in, but full characters were so costly that ==the limit was 100 NPCs==, guards included.",
+  "trick": "Far people are ==cheap animated meshes==, and a ==pool of real characters== takes their places as the player comes close.",
+  "price": "==The swap can show==, and old reactions had to be rebuilt so that they can start halfway through.",
+  "steal": "Give each person ==a lasting ID== and let the body behind it change."
+ },
+ "facts": [
+  [
+   "Crowd",
+   "10,000 in one mission",
+   "The king's execution puts that many on screen, while Cournoyer's typical figure in Paris is about 2,000.",
+   "talk"
+  ],
+  [
+   "Full AI",
+   "40 characters at most",
+   "Only these, the closest ones, think and animate like ordinary NPCs.",
+   "talk"
+  ],
+  [
+   "CPU",
+   "About 20% for 2,000",
+   "The 10,000-person mission takes about half, with the rest of the mission held back to fit.",
+   "talk"
+  ],
+  [
+   "Memory",
+   "230 MB for 2,000",
+   "Cournoyer says most of the cost is fixed, and growing to 10,000 adds only about 20 MB. His slides put that 20 MB at 12,000 people.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Four people near you",
+   "text": [
+    "Altair walking through a packed street was in the first Assassin's Creed trailer. The games could not afford it. Cournoyer says the limit was 100 NPCs at once, counting guards and characters needed for gameplay. [[talk]]",
+    "That left about ==20 ordinary civilians==, spread over the whole loaded area, or roughly four around the player. Big crowds showed up only in missions where the team controlled everything else. Assassin's Creed III could draw thousands of far soldiers, but they were meshes that nobody could touch. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "0:47"
+   ],
+   "number": [
+    "about 4",
+    "civilians around the player before this system"
+   ]
+  },
+  {
+   "title": "Three kinds of person",
+   "text": [
+    "Each crowd member is called a bulk, and distance decides what it is. Beyond 40 m it is only a mesh that moves: about 2,000 polygons, 11 bones and no game entity. Within 12 m it is a full NPC. [[talk]]",
+    "Between them is the puppet, which ==wears the good mesh but keeps the cheap brain==, animation and collision. Cournoyer gives about 25 microseconds for a far one, 150 for a puppet, and 0.5 to 5 milliseconds for a full one. That gap is why only 40 may be full. [[talk]] [[slides]]"
+   ],
+   "watch": [
+    "talk",
+    "3:03"
+   ],
+   "number": [
+    "40 m",
+    "where a puppet becomes a bare mesh"
+   ],
+   "read": "level-of-detail"
+  },
+  {
+   "title": "Borrow a body from the pool",
+   "text": [
+    "Real characters are spawned in advance and waiting. The far crowd uses 29 meshes, so each bulk carries a tag naming its kind. The pool counts the tags around the player and ==tries to keep the same mix==, at one new spawn per frame. [[talk]]",
+    "A poor man may get a rich man's body if that is all there is, and then the swap can pop visibly. The game then matches colors, with a tool the modelers set by hand, and switches on the right hat. Every pooled character spawns with all the hats, so none has to be spawned again. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "16:52"
+   ],
+   "read": "object-pooling"
+  },
+  {
+   "title": "Waking up mid-sentence",
+   "text": [
+    "At 12 m the rest of the character switches on. It came out of the pool with old state, so everything has to be reset. A man who already fled a smoke bomb must not start by waving the smoke away, so ==reactions had to start from the middle==. [[talk]]",
+    "Turn the camera and bodies go back to the pool, so no code may keep a pointer to one. The team's own smart pointer looks up the bulk ID and returns whoever holds it now. For chains too long to survive that, such as a civilian accusing you to a guard, the game spawns a new real NPC on the spot, for at least 5 ms. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "22:04"
+   ],
+   "number": [
+    "5 ms",
+    "at least, for one emergency replacement"
+   ]
+  },
+  {
+   "title": "Only the panic goes online",
+   "text": [
+    "Level designers place groups called shepherds, which hold the bulks and run their simple scripts. A shepherd saves every position, so two machines that spawn it get the same people in the same spots. Walkers follow closed paths, placed by the shared network time. [[talk]]",
+    "When people scatter, that agreement breaks. Ubisoft did not send thousands of positions. It ==sends the reaction== and lets each machine play it, although the reactions are not deterministic. Positions can drift, which Cournoyer says hardly matters for decoration. One that drifted too far and must be touched becomes a real, fully replicated NPC. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "28:13"
+   ],
+   "read": "simulation-determinism"
+  },
+  {
+   "title": "Where the time goes",
+   "text": [
+    "With about 2,000 people, the 40 full ones take ==70% of the crowd's CPU time==. In the 10,000-person mission the shepherds become the largest share. [[talk]]",
+    "Cheap members still add up, so the work is spread across threads. For collision, each frame writes everyone into a fresh map while queries read last frame's map, so nothing ever has to be removed from it. A far one that bumps into somebody just plays a small animation and slides, always kept on the navmesh. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "29:33"
+   ],
+   "number": [
+    "70%",
+    "of crowd CPU time goes to 40 people"
+   ]
+  }
+ ],
+ "tried": [
+  {
+   "text": "Playing the 11-bone animation on a 300-bone body stretched the neck badly, because one torso bone could not curve the spine. They remapped bones so the torso always points at the neck.",
+   "source": "talk"
+  },
+  {
+   "text": "They rewrote the old reactions to survive a change of body and gave up on some, such as the accusation. Those spawn a new real NPC instead, which works and is very costly.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Set a hard number of full characters, and give everyone beyond them a stand-in with its own tiny animation and reaction code.",
+  "Fill the pool of real bodies in the same mix as the crowd that is around the player right now.",
+  "Refer to a crowd member by ID, and never hold on to the body it has this frame.",
+  "For background people, send the event that moved them over the network instead of their positions."
+ ],
+ "avoid": [
+  "A fight with a few dozen characters that all fit your budget at full detail. The swapping buys you nothing.",
+  "Every person can matter to the rules from far away, such as targets who must flee the same way on every machine.",
+  "The camera often looks hard at the middle distance, where a change of mesh, color or walk would be seen."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Massive Crowd on Assassin's Creed Unity: AI Recycling",
+   "by": "François Cournoyer",
+   "year": 2015,
+   "url": "https://www.youtube.com/watch?v=Rz2cNWVLncI",
+   "why": "The whole system from one of its makers, with distances, costs, videos of every swap and what is still wrong with it.",
+   "first": true
+  },
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Massive Crowd on Assassin's Creed Unity: AI Recycling (slides)",
+   "by": "François Cournoyer",
+   "year": 2015,
+   "url": "https://archive.org/stream/GDC2015Cournoyer/GDC2015-Cournoyer_djvu.txt",
+   "why": "The numbers on one page each, in a rough text scan of the slides."
+  }
+ ]
+}

@@ -73,3 +73,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [République: Episode 1 Postmortem](https://www.gamedeveloper.com/production/r-publique-episode-1-postmortem) (Camouflaj). A slice that impressed and was still far from the truth, told by the studio that made it.
 - [Get One Piece Done](https://basecamp.com/shapeup/3.2-chapter-11) (Ryan Singer). A much smaller kind of slice: one thin piece connected from screen to data in the first week.
 - [Myth vs. Method](https://media.gdcvault.com/GD_Mag_Archives/GDM_June_2002.pdf) (Mark Cerny and Michael John, 2002). The neighboring idea of a publishable first playable, which asks for at least two levels.
+
+Shipped games:
+
+- **Deus Ex**: Designers planned a skill path, an action path and a character interaction path past problems by hand. Early playable missions showed which game systems were dull and what to cut. [Postmortem: Ion Storm's Deus Ex](https://www.gamedeveloper.com/design/postmortem-ion-storm-s-i-deus-ex-i-)

@@ -77,3 +77,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Mortal Kombat X and Injustice 2**: The games send only pad input, hold input latency at 3 frames and ride out round trips of up to 333 ms. A 7-frame rollback means simulating 8 frames in 16.66 ms, so cosmetic work such as particles and cloth stopped rerunning on resimulated frames. Gameplay systems should drive what is on screen and never depend on it. [8 Frames in 16ms: Rollback Networking in Mortal Kombat and Injustice 2](https://www.youtube.com/watch?v=7jb0FOcImdg)
+- **For Honor**: Let every peer compute the soldiers' inputs inside the same deterministic, rewindable simulation, so they cost no network traffic, and update them only about 3 times a second. [Deterministic vs. Replicated AI: Building the Battlefield of For Honor](https://www.youtube.com/watch?v=4Z0aUEBp_Os)

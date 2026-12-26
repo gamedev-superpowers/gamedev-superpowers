@@ -62,3 +62,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Simple Stupid Funnel Algorithm](http://digestingduck.blogspot.com/2010/03/simple-stupid-funnel-algorithm.html) (Mikko Mononen, 2010). The short string-pulling algorithm used by Detour, with pictures of the funnel tightening and code.
 - [Fixing Pathfinding Once and For All](http://www.ai-blog.net/archives/000152.html) (Paul Tozour, 2008). Why waypoint graphs give bad paths and a navmesh does not, worked through on towns from World of Warcraft.
 - [A Comparative Study of Navigation Meshes](https://webspace.science.uu.nl/~gerae101/pdf/comparative_study_of_navigation_meshes.pdf) (Wouter van Toll, Roy Triesscheijn, Marcelo Kallmann, Ramon Oliva, Nuria Pelechano, Julien Pettré, Roland Geraerts, 2016). Measures Recast against other navmesh builders on coverage, connectivity, size and build time. Voxel methods, Recast among them, sometimes missed areas or connected what should stay apart: what to check on a generated mesh.
+
+Shipped games:
+
+- **Death Stranding**: Keep rough ground walkable but costly, with a separate one-time cost to enter it, repath only when a check says the path has broken, string-pull it every frame and fall back to a hand-placed road graph for long detours. ['Death Stranding': An AI Postmortem](https://www.youtube.com/watch?v=yqZE5O8VPAU)

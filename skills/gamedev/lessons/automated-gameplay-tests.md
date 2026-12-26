@@ -81,3 +81,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Automation Test Framework in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/automation-test-framework-in-unreal-engine) (Epic Games). Unreal's test types and its rules for tests that do not depend on each other.
 - [Running tests from the command line (Unity Test Framework)](https://docs.unity3d.com/Packages/com.unity.test-framework@1.4/manual/reference-command-line.html) (Unity Technologies, 2026). The arguments for running Unity tests in CI, including filters, random order and retries.
 - [GUT Command Line Interface](https://gut.readthedocs.io/en/latest/Command-Line.html) (GUT contributors, 2026). Running Godot tests from the command line with a test folder and an exit at the end.
+
+Shipped games:
+
+- **Sea of Thieves**: Run most gameplay checks as tiny actor tests in an almost empty world, and keep the slow map tests for the successful path of each feature. [Automated Testing of Gameplay Features in 'Sea of Thieves'](https://www.youtube.com/watch?v=X673tOi8pU8)

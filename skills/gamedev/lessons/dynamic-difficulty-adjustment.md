@@ -48,3 +48,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The case for dynamic difficulty adjustment in games](https://doi.org/10.1145/1178477.1178573) (Robin Hunicke, 2005). What a hidden adjustment must respect so that it does not spoil the game, the Hamlet system, and first results on whether players feel cheated.
 - [The Designer's Notebook: Difficulty Modes and Dynamic Difficulty Adjustment](https://www.gamedeveloper.com/design/the-designer-s-notebook-difficulty-modes-and-dynamic-difficulty-adjustment) (Ernest Adams, 2008). A designer's view of difficulty modes versus DDA, and the exploits and trust problems DDA can cause.
 - [Flow in games (and everything else)](https://doi.org/10.1145/1232743.1232769) (Jenova Chen, 2007). Flow and the case for letting players choose their own challenge, an alternative to automatic adjustment.
+
+Shipped games:
+
+- **NBA Jam**: A hidden modifier based on the score difference raised the odds for the trailing side and lowered them for the leader, in shots, steals, blocks, rebounds and more, to keep games close enough to pay for another period. [Classic Game Postmortem: NBA Jam](https://www.youtube.com/watch?v=Dp3Os2kk6V4)
