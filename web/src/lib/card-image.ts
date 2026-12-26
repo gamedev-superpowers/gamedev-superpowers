@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import satori from 'satori';
 import sharp, { type OverlayOptions, type Sharp } from 'sharp';
 import type { Card, CardArt } from './cards';
+import { pixelPath } from './chapter-icons';
 import { posterFile, type CaseStudy } from './handbook';
 
 export const CARD_WIDTH = 1200;
@@ -53,9 +54,15 @@ const backdrop = once(() =>
     .toBuffer(),
 );
 
+/** The width of a word of the title for a font size of 1. A little too much, because a word that is too wide gets cut. */
+const roomFor = (word: string) =>
+  [...word].reduce((sum, letter) => sum + (/[mw]/i.test(letter) ? 0.92 : /[fijlrtI]/.test(letter) ? 0.42 : /[A-Z]/.test(letter) ? 0.7 : 0.59), 0);
+
 function words({ title, line }: Card) {
-  const longest = Math.max(...title.split(/\s+/).map((word) => word.length));
-  const size = title.length > 48 ? 50 : title.length > 28 || longest > 12 ? 60 : 78;
+  const parts = title.split(/\s+/);
+  const longest = Math.max(...parts.map((word) => word.length));
+  const widest = Math.max(...parts.flatMap((word) => word.split('-')).map(roomFor));
+  const size = Math.min(title.length > 48 ? 50 : title.length > 28 || longest > 12 ? 60 : 78, TEXT_WIDTH / widest);
   return draw(
     element({ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: '100%', height: '100%', gap: 24 }, [
       element({ display: 'block', color: COLORS.text, fontFamily: 'Serif, Serif Extended', fontSize: size, lineHeight: 1.08, letterSpacing: '-0.02em', textWrap: 'balance', lineClamp: 5 }, title),
@@ -83,11 +90,21 @@ const monitor = once(async () => {
   };
 });
 
-async function demoArt(slug: string) {
+/** The sign of a chapter in glowing pixels. */
+function signOnGlass(rows: string[], { width, height }: { width: number; height: number }) {
+  const pixel = Math.round((height * 0.56) / rows.length);
+  const sign = `<path transform="translate(${(width - rows[0].length * pixel) / 2} ${(height - rows.length * pixel) / 2}) scale(${pixel})" d="${pixelPath(rows)}"/>`;
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <radialGradient id="light"><stop stop-color="${COLORS.plastic}"/><stop offset="1" stop-color="${COLORS.stage}"/></radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${pixel / 2}"/></filter>
+    <rect width="100%" height="100%" fill="url(#light)"/>
+    <g fill="${COLORS.text}"><g filter="url(#glow)" opacity=".5">${sign}</g>${sign}</g>
+  </svg>`);
+}
+
+async function screenArt(card: Extract<CardArt, { kind: 'demo' | 'sign' }>) {
   const { data, glass, glare, mask } = await monitor();
-  const still = posterFile(slug);
-  if (!still) return sharp(data);
-  const picture = await sharp(still)
+  const picture = await sharp(card.kind === 'demo' ? posterFile(card.slug) : signOnGlass(card.rows, glass))
     .resize(glass.width, glass.height, { fit: 'contain', background: COLORS.stage })
     .composite([{ input: glare }, { input: mask, blend: 'dest-in' }])
     .png(QUICK)
@@ -142,6 +159,8 @@ function pictures(card: CardArt): string[] {
   switch (card.kind) {
     case 'demo':
       return [asset('monitor.png'), posterFile(card.slug)].filter((file) => file !== undefined);
+    case 'sign':
+      return [asset('monitor.png')];
     case 'cartridges':
       return [asset('cartridge-shell.webp'), ...card.studies.flatMap(({ cartridge: look }) => (look?.cover ? cover(look.cover) : []))];
     case 'console':
@@ -156,7 +175,8 @@ function pictures(card: CardArt): string[] {
 function art(card: CardArt): Promise<Sharp> | Sharp {
   switch (card.kind) {
     case 'demo':
-      return demoArt(card.slug);
+    case 'sign':
+      return screenArt(card);
     case 'cartridges':
       return cartridgeArt(card.studies);
     default: {

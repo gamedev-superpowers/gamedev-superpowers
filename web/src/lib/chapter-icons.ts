@@ -1,3 +1,6 @@
+/** A picture of # and . as the path of an SVG, one unit for each pixel. */
+export const pixelPath = (rows: string[]) => rows.flatMap((row, y) => [...row].flatMap((key, x) => (key === '#' ? `M${x} ${y}h1v1h-1z` : []))).join('');
+
 /** Pixel-art 9x8 icon rows, keyed by chapter id (data/chapters.json). */
 export const chapterIcons: Record<string, string[]> = {
   history: ['.#.......', '..#.....#', '#########', '#.....#.#', '#.....###', '#.....#.#', '#########', '.##...##.'],

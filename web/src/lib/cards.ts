@@ -1,7 +1,24 @@
 // The picture a page shows when somebody shares its link: what it says and what it shows. card-image.ts draws it.
 import { builds, buildPreviewSlug } from './builds';
 import { releaseYear } from './consoles';
-import { caseSlug, caseTitle, cases, chapterTitle, consoles, courseChapters, firstSentences, getCase, launches, launchStudy, lessons, symptomFamilies, type CaseStudy } from './handbook';
+import {
+  caseSlug,
+  caseTitle,
+  cases,
+  chapterIconRows,
+  chapterTitle,
+  consoles,
+  courseChapters,
+  firstSentences,
+  getCase,
+  launches,
+  launchStudy,
+  lessons,
+  posterFile,
+  symptomFamilies,
+  type CaseStudy,
+  type Lesson,
+} from './handbook';
 import { stripMarks } from './markdown';
 import { READY_PATHS } from './paths';
 import { peopleProfiles } from './people';
@@ -13,6 +30,8 @@ export type CardArt =
   | { kind: 'pc' }
   /** The monitor with the still of a demo on its glass. */
   | { kind: 'demo'; slug: string }
+  /** The monitor with a sign of # and . on its glass. */
+  | { kind: 'sign'; rows: string[] }
   | { kind: 'cartridges'; studies: CaseStudy[] }
   | { kind: 'console'; slug: string }
   /** One of the objects of the studio, src/assets/studio-<name>.png. */
@@ -25,6 +44,8 @@ export interface Card {
 }
 
 const demo = (slug: string): CardArt => ({ kind: 'demo', slug });
+/** A lesson without a demo has the sign of its chapter. */
+const lessonArt = ({ slug, category_id }: Lesson): CardArt => (posterFile(slug) ? demo(slug) : { kind: 'sign', rows: chapterIconRows(category_id) });
 const object = (name: Extract<CardArt, { kind: 'object' }>['name']): CardArt => ({ kind: 'object', name });
 
 const shelf: CardArt = {
@@ -79,7 +100,7 @@ const translatedCards = LATIN.flatMap(({ id }): [string, Card][] => {
     [id, { ...home, title: atHome.card, line: atHome.cardLine }],
     [`${id}/daily`, { ...sections.daily, title: atHome.dailyTitle, line: atHome.dailyText }],
     [`${id}/learn`, { ...sections.learn, title: learn.card, line: learn.cardLine }],
-    ...lessonsIn(id).map((lesson): [string, Card] => [`${id}/lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: demo(lesson.slug) }]),
+    ...lessonsIn(id).map((lesson): [string, Card] => [`${id}/lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: lessonArt(lesson) }]),
   ];
 });
 
@@ -88,7 +109,7 @@ const entry = (id: string, card: Card): [string, Card] => [id, card];
 export const cards = new Map<string, Card>([
   ...Object.entries(sections),
   ...translatedCards,
-  ...lessons.map((lesson) => entry(`lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: demo(lesson.slug) })),
+  ...lessons.map((lesson) => entry(`lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: lessonArt(lesson) })),
   ...builds.map((build) => {
     const preview = buildPreviewSlug(build);
     const line = build.tagline.charAt(0).toUpperCase() + build.tagline.slice(1);
