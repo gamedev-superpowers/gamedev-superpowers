@@ -1,33 +1,15 @@
-// Shared by the engine-*-bug-* probes. A probe copies the project to its own folder under C:/Users/Public,
-// adds test code the project never saw, starts the real engine on it and reads back what happened.
-// Engines are started by argument array, at below-normal priority, with a time limit, and only the process
-// this file started is ever stopped.
+// Runs Godot for a probe: adds test code that the project never saw, starts the engine below normal priority with
+// a time limit, and stops only the process it started.
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { createHash, randomBytes } from 'node:crypto';
-import { join, relative, resolve } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
 import os from 'node:os';
 
 const LAB = process.env.GDSP_LAB || 'F:/engine-lab';
 export const ENGINES = {
   godot: process.env.GDSP_GODOT || `${LAB}/godot/Godot_v4.8-stable_win64_console.exe`,
-  unity: process.env.GDSP_UNITY || 'C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe',
-  unreal: process.env.GDSP_UNREAL || 'C:/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe',
 };
-const STAGE_ROOT = process.env.GDSP_PROBE_ROOT || (os.platform() === 'win32' ? 'C:/Users/Public/gdsp-probe' : join(os.tmpdir(), 'gdsp-probe'));
-const SKIP = new Set(['.godot', '.git', 'Library', 'Temp', 'Logs', 'obj', 'Intermediate', 'DerivedDataCache', 'Saved', 'Binaries', '.vs', 'UserSettings', 'node_modules']);
-
-/** A private copy of the project. Caches and build output are left behind so the engine rebuilds them. */
-export function stage(project, tag, keep = []) {
-  const dir = join(STAGE_ROOT, `${tag}-${process.pid}-${randomBytes(3).toString('hex')}`);
-  mkdirSync(dir, { recursive: true });
-  const allowed = new Set(keep);
-  cpSync(resolve(project), dir, {
-    recursive: true,
-    filter: source => { const name = source.split(/[\\/]/).pop(); return allowed.has(name) || !SKIP.has(name); },
-  });
-  return dir;
-}
 
 const userData = new Map();
 
@@ -162,24 +144,6 @@ export async function godotImport(dir, timeout = 180000) {
   return run(ENGINES.godot, ['--headless', '--path', dir, '--import'], { cwd: dir, timeout });
 }
 
-/**
- * Run one scenario. Returns { data, log, error }. `fps` is the fixed frame rate (0 = real time).
- * The log holds everything the engine printed, for checks and notes about messages.
- */
-export async function godotScenario(dir, name, { fps = 60, extra = {}, timeout = 120000, scene = null, quitAfter = 200000 } = {}) {
-  const out = join(dir, `qa_out_${name}_${randomBytes(2).toString('hex')}.json`);
-  const args = ['--headless', '--path', dir];
-  if (fps) args.push('--fixed-fps', String(fps));
-  args.push('--quit-after', String(quitAfter));
-  if (scene) args.push(scene);
-  args.push('--', `--qa-scenario=${name}`, `--qa-out=${out}`, ...Object.entries(extra).map(([k, v]) => `--qa-${k}=${v}`));
-  const done = await run(ENGINES.godot, args, { cwd: dir, timeout });
-  const log = done.stdout + done.stderr;
-  if (!existsSync(out)) return { data: null, log, error: done.timedOut ? `no result after ${timeout / 1000} s` : `the game ended without a result (exit ${done.code})` };
-  try { return { data: JSON.parse(readFileSync(out, 'utf8')), log, error: null }; }
-  catch (error) { return { data: null, log, error: String(error) }; }
-}
-
 // ------------------------------------------------------------------ report
 
 export function suite(probe) {
@@ -208,29 +172,3 @@ export function need(result) {
   if (!result || result.error || !result.data) throw new Error(result?.error || 'scenario did not run');
   return result.data;
 }
-
-/** Files that differ between the delivered project and the `before` copy the runner keeps next to it. Outside the score. */
-export function changedFiles(project) {
-  const before = resolve(project, '..', 'before');
-  if (!existsSync(before)) return null;
-  const list = root => {
-    const found = new Map();
-    const walk = dir => {
-      for (const name of readdirSync(dir)) {
-        if (SKIP.has(name)) continue;
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) walk(path);
-        else found.set(relative(root, path).replace(/\\/g, '/'), createHash('sha1').update(readFileSync(path)).digest('hex'));
-      }
-    };
-    walk(root);
-    return found;
-  };
-  const a = list(before), b = list(resolve(project));
-  const changed = [];
-  for (const [file, hash] of b) if (a.get(file) !== hash) changed.push(a.has(file) ? file : `+${file}`);
-  for (const file of a.keys()) if (!b.has(file)) changed.push(`-${file}`);
-  return changed.sort();
-}
-
-export const count = (text, pattern) => (text.match(pattern) || []).length;
