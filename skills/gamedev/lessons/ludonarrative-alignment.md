@@ -69,3 +69,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Portal (2007)**: Portal was playtested from its first week, every week. Afterward testers told the story back, and what they had missed was mostly cut, or moved into the scenery. The companion cube came from testing too: players forgot a box, so GLaDOS talks about it, and burning it teaches the move that wins the last fight. [Integrating Narrative and Design: A Portal Post-Mortem](https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_PortalPostMortem.pdf)
+- **Papers, Please**: Make the dull action pleasant to do, tie pay to it, then add rules and people whose papers force a judgment. [Road to the IGF: Lucas Pope's Papers, Please](https://gamedeveloper.com/design/road-to-the-igf-lucas-pope-s-i-papers-please-i-)

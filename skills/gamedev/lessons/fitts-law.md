@@ -51,7 +51,3 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Towards a standard for pointing device evaluation, perspectives on 27 years of Fitts' law research in HCI](https://doi.org/10.1016/j.ijhcs.2004.09.001) (R. William Soukoreff, I. Scott MacKenzie, 2004). How to measure throughput properly (effective width, ISO 9241-9) if you want to compare input devices or aim settings.
 - [The effectiveness (or lack thereof) of aim-assist techniques in first-person shooter games](https://doi.org/10.1145/2556288.2557308) (Rodrigo Vicencio-Moreira, Regan L. Mandryk, Carl Gutwin, Scott Bateman, 2014). Three studies of five aim assists in a 3D shooter. Most lost their effect once the scene looked like a game; bullet magnetism and a wider aiming area kept working.
 - [Signal-dependent noise determines motor planning](https://doi.org/10.1038/29528) (Christopher M. Harris, Daniel M. Wolpert, 1998). Motor noise grows with the size of the command, which predicts smooth velocity profiles and Fitts' speed-accuracy trade-off.
-
-Shipped games:
-
-- **Half-Life: Alyx**: The gravity gloves add a lock-on step between selecting and pulling, each stage with its own sound, so the player and the game always agree on which object is coming. [VR Design Unpacked: The Incredible Details of 'Half-Life: Alyx'](https://www.roadtovr.com/these-details-make-half-life-alyx-unlike-any-other-vr-game-inside-xr-design/)

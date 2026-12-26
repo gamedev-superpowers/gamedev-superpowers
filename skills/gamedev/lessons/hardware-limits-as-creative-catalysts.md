@@ -81,3 +81,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Silent Hill](https://en.wikipedia.org/wiki/Silent_Hill_(video_game)) (Wikipedia contributors). Fog and darkness as cover for hardware limits and pop-in.
 - [Tomohiro Nishikado on making Space Invaders and what makes games fun](https://www.timeextension.com/features/tomohiro-nishikado-on-making-space-invaders-and-what-makes-games-fun) (Time Extension). The limit its author still regrets.
 - [NES / Famicom Architecture](https://www.copetti.org/writings/consoles/nes/) (Rodrigo Copetti). How NES backgrounds are built from shared tiles.
+
+Shipped games:
+
+- **Prince of Persia**: When there is no room for new art, ask what one instruction can make out of art you already loaded. [How Prince of Persia Defeated Apple II's Memory Limitations](https://www.youtube.com/watch?v=sw0VfmXKq54)
+- **RollerCoaster Tycoon**: Draw what you can in advance, write the busy code tightly, and let a cheap guest behavior pass for a human flaw. [Interview with RollerCoaster Tycoon's Creator, Chris Sawyer](https://medium.com/atari-club/interview-with-rollercoaster-tycoons-creator-chris-sawyer-684a0efb0f13)
+- **Super Mario Bros.**: Arrange the space so that a player who panics still gets the good thing and learns from the result. [Iwata Asks: Letting Everyone Know It Was A Good Mushroom](https://iwataasks.nintendo.com/interviews/wii/nsmb/0/3)

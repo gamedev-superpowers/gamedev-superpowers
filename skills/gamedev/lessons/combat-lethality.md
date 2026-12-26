@@ -80,3 +80,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Game Design Deep Dive: One-hit kills in Titan Souls](https://gamedeveloper.com/design/game-design-deep-dive-one-hit-kills-in-i-titan-souls-i-) (Mark Foster, 2015). The far end of lethality: one hit for player and boss, and what had to carry the difficulty instead.
 - [Master of the Katana: Melee Combat in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=1ih5BxnJu2I) (Chris Zimmerman (Sucker Punch), 2021, Minutes 7 to 11). Keeping fast attacks powerful while stopping them from winning every fight.
 - [Level 3: Transitive Mechanics and Cost Curves](https://gamebalanceconcepts.wordpress.com/2010/07/21/level-3-transitive-mechanics-and-cost-curves/) (Ian Schreiber, 2010). Keeping cost and power in step, which upgrades that change hit counts have to do.
+
+Shipped games:
+
+- **Darkest Dungeon**: Give stress its own visible meter that breaks into behavior the player cannot fully control, and close the tactics that let players ignore it. [Darkest Dungeon: A Design Postmortem](https://www.youtube.com/watch?v=0IUaGQhlPwo)
+- **Halo 3**: Keep damage and range, which make the weapon what it is, and limit it through its cadence: 0.5 to 0.7 seconds between shots slows both missed follow-ups and spamming up close. [Changing the Time Between Shots for the Sniper Rifle from 0.5 to 0.7 Seconds for Halo 3](https://www.youtube.com/watch?v=8YJ53skc-k4)

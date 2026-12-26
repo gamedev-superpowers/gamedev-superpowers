@@ -76,3 +76,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Diablo**: Render the models into sprite sheets and map them onto a fixed palette: 128 colors for backgrounds and 128 for everything else, arranged in 16-color ramps from dark to light. Lighting becomes a byte lookup, with up to 16 light levels and the upper half of a color's index giving its hue. ['Diablo': A Classic Game Postmortem](https://www.youtube.com/watch?v=VscdPA6sUkc)
+- **RollerCoaster Tycoon**: Draw what you can in advance, write the busy code tightly, and let a cheap guest behavior pass for a human flaw. [Interview with RollerCoaster Tycoon's Creator, Chris Sawyer](https://medium.com/atari-club/interview-with-rollercoaster-tycoons-creator-chris-sawyer-684a0efb0f13)

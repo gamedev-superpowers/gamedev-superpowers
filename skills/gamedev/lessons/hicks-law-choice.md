@@ -52,3 +52,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The magical number 4 in short-term memory: A reconsideration of mental storage capacity](https://doi.org/10.1017/S0140525X01003922) (Nelson Cowan, 2001). Working memory holds about 3-5 chunks, not 7±2.
 - [The magical number seven, plus or minus two: Some limits on our capacity for processing information](https://doi.org/10.1037/h0043158) (George A. Miller, 1956). The classic paper on chunking and channel capacity; read Cowan 2001 for the revised number.
 - [Hick's Law](https://lawsofux.com/hicks-law/) (Jon Yablonski, 2020). One-page summary with UI examples of reducing and chunking choices.
+
+Shipped games:
+
+- **Hearthstone**: Remove each rule and check whether depth goes with it: cut phases, resource cards and tapping, keep summoning sickness, and add one cheap class power to restore choices. [Hearthstone: 10 Bits Of Design Wisdom](https://www.youtube.com/watch?v=pyjDMPTgxxk)

@@ -58,3 +58,4 @@ Shipped games:
 
 - **Horizon Zero Dawn**: Artist-authored placement rules evaluated on the GPU around the player generate dense, deterministic vegetation and props from streamed 2D maps. [GPU-Based Run-Time Procedural Placement in 'Horizon: Zero Dawn'](https://www.gdcvault.com/play/1024120/GPU-Based-Run-Time-Procedural)
 - **DOOM (1993)**: Every gameplay step runs at a fixed 35 tics per second and depends only on player input and a fixed random table. That makes demos tiny (input only) and lets netplay send just inputs in lockstep. The cost: one out-of-sync machine desyncs the whole game. [Game Engine Black Book: DOOM](https://fabiensanglard.net/gebbdoom/)
+- **Minecraft**: Read several slow noise fields per position, turn them into terrain shape through editable spline points, and let 3D noise add overhangs and caves on top. [Reinventing Minecraft world generation](https://www.youtube.com/watch?v=ob3VwY4JyzE)

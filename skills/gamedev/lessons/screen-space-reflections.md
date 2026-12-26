@@ -82,4 +82,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
+- **INSIDE**: Playdead added triangular blue noise before writing to 8-bit buffers, in the lighting, final, transparent and post passes. Volumetric light uses about three jittered samples per pixel at half resolution, only inside the light and fog volumes, and temporal anti-aliasing soaks up the noise. [Low Complexity, High Fidelity - INSIDE Rendering](https://www.gdcvault.com/play/1023002/Low-Complexity-High-Fidelity-INSIDE)
 - **Killzone Shadow Fall**: Each reflection tries the screen first, then a cubemap placed by an artist, then a background cubemap. A miss falls through to the next one, so there is always something to show. The half-resolution ray trace took about 0.73 ms on PS4. [Reflections and Volumetrics of Killzone Shadow Fall](https://advances.realtimerendering.com/s2014/valient/Valient_Siggraph14_Killzone.pptx)

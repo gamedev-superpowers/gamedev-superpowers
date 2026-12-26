@@ -48,7 +48,3 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Haptics SDK for Unity](https://developers.meta.com/horizon/documentation/unity/unity-haptics-sdk/) (Meta, 2024). Designed haptic clips (Haptics Studio) and amplitude/frequency control on Quest controllers.
 - [InputDevice.SendHapticImpulse](https://docs.unity3d.com/ScriptReference/XR.InputDevice.SendHapticImpulse.html) (Unity, 2024). The cross-platform amplitude + duration impulse call, and its limits.
 - [OpenXR specification: haptic output (XrHapticVibration)](https://registry.khronos.org/OpenXR/specs/1.1/html/xrspec.html#XrHapticVibration) (Khronos Group, 2024). The standard vibration action: duration, frequency and amplitude, as exposed by every OpenXR runtime.
-
-Shipped games:
-
-- **Half-Life: Alyx**: The gravity gloves add a lock-on step between selecting and pulling, each stage with its own sound, so the player and the game always agree on which object is coming. [VR Design Unpacked: The Incredible Details of 'Half-Life: Alyx'](https://www.roadtovr.com/these-details-make-half-life-alyx-unlike-any-other-vr-game-inside-xr-design/)

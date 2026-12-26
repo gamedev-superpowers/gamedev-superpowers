@@ -79,3 +79,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Camera-relative rendering](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.0/manual/Camera-Relative-Rendering.html) (Unity Technologies, 2025). The rendering half of the fix, as built into HDRP.
 - [Continuous World Generation in 'No Man's Sky'](https://www.youtube.com/watch?v=sCRzxEEcO2Y) (Innes McKendrick (Hello Games), 2017, 12:00 to 18:00). Precision, space and gravity problems of playable planets, and why simulating on the sphere complicated the whole codebase.
 - [Don't Store That in a Float](https://randomascii.wordpress.com/2012/02/13/dont-store-that-in-a-float/) (Bruce Dawson, 2012). The same loss of precision in game time, with the step size after a minute, an hour and a day.
+
+Shipped games:
+
+- **Kerbal Space Program**: Keep the ship near the origin and near zero velocity, hold the true values in doubles, and compute unpowered orbits from time instead of integrating them. [Unite 2013 - Building a new universe in Kerbal Space Program](https://www.youtube.com/watch?v=mXTxQko-JH0)

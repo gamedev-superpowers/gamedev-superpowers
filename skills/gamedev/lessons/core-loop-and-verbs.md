@@ -49,3 +49,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Loops and Arcs](https://lostgarden.com/2012/04/30/loops-and-arcs/) (Daniel Cook, 2012). Cook on loops (repeatable systems the player learns) versus arcs (one-time content such as story), and how games combine them.
 - [MDA: A Formal Approach to Game Design and Game Research](https://users.cs.northwestern.edu/~hunicke/MDA.pdf) (Robin Hunicke, Marc LeBlanc, Robert Zubek, 2004). Mechanics, dynamics and aesthetics: verbs and rules are mechanics, and the loop is the dynamic that play produces.
 - [A Theory of Fun for Game Design, 2nd ed.](https://www.theoryoffun.com/) (Raph Koster, 2013, Chapters on fun as learning patterns). Why players stay while the loop still has patterns to master, and drift away once it is solved.
+
+Shipped games:
+
+- **Dome Keeper**: Waves of monsters put a clock on the mining, so which way to dig and how much to carry become real choices. What you bring back buys upgrades for digging or for fighting, and each phase gives the other its reason. [Dome Keeper — game overview](https://godotengine.org/showcase/dome-keeper/)
+- **Papers, Please**: Make the dull action pleasant to do, tie pay to it, then add rules and people whose papers force a judgment. [Road to the IGF: Lucas Pope's Papers, Please](https://gamedeveloper.com/design/road-to-the-igf-lucas-pope-s-i-papers-please-i-)
+- **Prince of Persia**: When there is no room for new art, ask what one instruction can make out of art you already loaded. [How Prince of Persia Defeated Apple II's Memory Limitations](https://www.youtube.com/watch?v=sw0VfmXKq54)

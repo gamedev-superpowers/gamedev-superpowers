@@ -84,3 +84,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Pixelblog - 20 - Top Down Tiles](https://www.slynyrd.com/blog/2019/8/27/pixelblog-20-top-down-tiles) (Raymond Schlitter, 2019, Grass Tiles). A pixel artist's way to make a field of one small tile size stop looking repeated.
 - [Using TileSets](https://docs.godotengine.org/en/stable/tutorials/2d/using_tilesets.html) (Godot, 2026, Creating terrain sets). The built-in version: terrain sets, their three matching modes and the bits painted on each tile.
 - [AutoTile](https://docs.unity3d.com/Packages/com.unity.2d.tilemap.extras@4.3/manual/AutoTile.html) (Unity, 2026). The 16 and 47 sprite masks as an engine tool, including what a corner requires.
+
+Shipped games:
+
+- **Townscaper**: Let the player build on an irregular grid whose dual is made only of four-sided cells, fill those with skewed corner pieces, and let a constraint solver pick pieces that fit together. Give rare pieces a high priority and strict edges. [How Townscaper Works: A Story Four Games in the Making](https://www.gamedeveloper.com/game-platforms/how-townscaper-works-a-story-four-games-in-the-making)

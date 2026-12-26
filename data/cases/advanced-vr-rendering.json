@@ -1,0 +1,170 @@
+{
+ "title": "How Valve kept VR sharp at 90 frames per second",
+ "steam": 450390,
+ "tldr": {
+  "problem": "A headset asks for ==two sharp views 90 times a second==, and a moving head makes every jagged edge and glint crawl.",
+  "trick": "Skip ==pixels the lens never shows==, start GPU work ==before the screen refresh==, and keep roughness in the mipmaps.",
+  "price": "Starting 2 ms early means guessing the player's head ==2 ms further ahead==.",
+  "steal": "Mask out ==what the lens hides== first, because in Valve's numbers that alone cut 17% of shaded pixels."
+ },
+ "facts": [
+  [
+   "Headset",
+   "Vive Developer Edition",
+   "The talk is about this early version: 90 Hz, 1080 × 1200 pixels per eye.",
+   "slides"
+  ],
+  [
+   "Budget",
+   "11.11 ms per frame",
+   "That is the whole time between two refreshes at 90 Hz.",
+   "slides"
+  ],
+  [
+   "Render size",
+   "1512 × 1680 per eye",
+   "About 1.4 times the panel in each direction, to make up for the lens distortion.",
+   "slides"
+  ],
+  [
+   "Goal",
+   "lowest possible GPU minimum",
+   "Valve wanted customers, and every step down in required graphics card meant more of them.",
+   "slides"
+  ],
+  [
+   "Demo",
+   "needed a GTX 980",
+   "The Aperture repair demo shown at GDC 2015 needed that card to hold the frame rate.",
+   "vault"
+  ],
+  [
+   "Released",
+   "April 2016, free",
+   "The Lab, with the repair scene in it, came out about a year after this talk.",
+   "store"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "Half a billion pixels a second",
+   "text": [
+    "Two eyes at 1512 × 1680, 90 times a second, come to 457 million shaded pixels per second. Vlachos compared that with driving a 4K monitor at 30 Hz, which needs 265 million. [[slides]]",
+    "No effect counts as small either. A player can walk up to anything inside the tracked space, so even the floor needs more detail than usual. [[slides]]"
+   ],
+   "number": [
+    "457 million",
+    "shaded pixels per second"
+   ],
+   "read": "vr-frame-budget"
+  },
+  {
+   "title": "One scene, two eyes",
+   "text": [
+    "Running the CPU's drawing code once per eye is the brute force way, and the slides mark it as bad. At the time of the talk Valve recorded the commands and ==submitted them twice==. [[slides]]",
+    "The slides rank instancing higher: one call draws each object for both eyes, which halves the calls and reuses the data cache better. [[slides]]"
+   ],
+   "lesson": "single-pass-stereo"
+  },
+  {
+   "title": "Stencil out the corners",
+   "text": [
+    "A lens shows a round area of each panel. Everything outside that circle gets rendered and then never seen. [[slides]]",
+    "So before drawing the scene, mark those corners in the stencil or depth buffer and let the GPU ==reject them early==. SteamVR hands you the mesh for it. Per eye the count falls from about 2.5 million pixels to about 2.1 million. [[slides]]"
+   ],
+   "number": [
+    "17%",
+    "fewer pixels to shade"
+   ],
+   "lesson": "vr-stereo-tricks"
+  },
+  {
+   "title": "A running start",
+   "text": [
+    "Draw calls sent after the screen refresh reach the GPU late, and it sits idle for a moment. Valve measured these gaps at 1.5 to 2.0 ms. It began submitting ==2 ms before the refresh== and got that time back. [[slides]]",
+    "One late frame could upset the schedule. Valve added a query after clearing the screen and waited on it, so the next frame stayed on the right side of the refresh. [[slides]]"
+   ],
+   "number": [
+    "2 ms",
+    "head start before the refresh"
+   ],
+   "read": "motion-to-photon"
+  },
+  {
+   "title": "Edges come first",
+   "text": [
+    "Your head is never quite still, so jagged edges crawl all the time. Valve treats ==4x MSAA as the floor== and uses 8x when the frame allows. MSAA takes several samples along the edges of triangles. [[slides]]",
+    "That choice pushed toward a forward renderer, where MSAA works without tricks. Any post-process smoothing has to be compared side by side with it. [[slides]]"
+   ],
+   "number": [
+    "4x",
+    "MSAA at the least"
+   ],
+   "lesson": "anti-aliasing"
+  },
+  {
+   "title": "Glints live in the mipmaps",
+   "text": [
+    "Shrink a bumpy normal map and the small bumps average into a flat surface, which shines far more sharply than the real one. The highlight then sparkles. [[slides]]",
+    "Valve stored how much the normals vary as ==roughness in each mip==, the smaller copies used at a distance, and added the artist's gloss map on top. For dense meshes, a second term came from how fast vertex normals change across the screen. [[slides]]"
+   ],
+   "read": "normal-map"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Valve experimented with diffuse lighting that depends on direction, to match its anisotropic highlights, and judged it not worth the shader instructions.",
+   "source": "slides"
+  }
+ ],
+ "copy": [
+  "Draw the hidden area mesh before anything else in each eye.",
+  "Use MSAA as the quality bar, and put any other anti-aliasing next to it before you accept it.",
+  "Bake the spread of the normals into roughness when you build mipmaps.",
+  "Measure GPU time with queries, because a VR frame rate is locked to the refresh."
+ ],
+ "avoid": [
+  "Your runtime already paces frames for you, as most current VR runtimes do. A second early start of your own would fight it.",
+  "Your renderer is deferred and built around temporal smoothing. MSAA is costly there and the talk's advice assumes forward rendering.",
+  "The game is on a flat screen. There are no lens corners to mask, and the camera can hold still."
+ ],
+ "quotes": [
+  {
+   "text": "If it’s in your tracked volume, it must be high fidelity",
+   "by": "Alex Vlachos",
+   "source": "slides"
+  }
+ ],
+ "sources": [
+  {
+   "id": "slides",
+   "kind": "slides",
+   "title": "Advanced VR Rendering",
+   "by": "Alex Vlachos",
+   "year": 2015,
+   "venue": "GDC 2015",
+   "url": "https://cdn.cloudflare.steamstatic.com/apps/valve/2015/Alex_Vlachos_Advanced_VR_Rendering_GDC2015.pdf",
+   "why": "The whole talk, with the pixel counts, the timing diagrams and the shader code.",
+   "first": true
+  },
+  {
+   "id": "vault",
+   "kind": "talk",
+   "title": "Advanced VR Rendering Performance",
+   "by": "Alex Vlachos",
+   "year": 2016,
+   "venue": "GDC 2016",
+   "url": "https://www.gdcvault.com/play/1023522/Advanced-VR-",
+   "why": "The next year's summary says which card the Robot Repair demo needed in 2015."
+  },
+  {
+   "id": "store",
+   "kind": "article",
+   "title": "The Lab on Steam",
+   "by": "Valve",
+   "year": 2016,
+   "url": "https://store.steampowered.com/app/450390/",
+   "why": "What shipped a year later, free, with the repair scene in it."
+  }
+ ]
+}

@@ -77,3 +77,10 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [République: Episode 1 Postmortem](https://www.gamedeveloper.com/production/r-publique-episode-1-postmortem) (Camouflaj). A studio that planned five episodes a year, then had to refocus everyone on the first.
 - [Evidence Based Scheduling](https://www.joelonsoftware.com/2007/10/26/evidence-based-scheduling/) (Joel Spolsky). How to correct estimates with your own history, why to plan a buffer, and the wood blocks that do not shrink.
 - [Set Boundaries](https://basecamp.com/shapeup/1.2-chapter-03) (Ryan Singer). Start from the time you want to spend and shape the feature to fit it: fixed time, variable scope.
+
+Shipped games:
+
+- **Stardew Valley**: Let skill catch up by redoing early work, and cut what still is not fun after real effort. [Stardew Valley 10-year Anniversary Video (Retrospective & New Spouse Reveal)](https://www.youtube.com/watch?v=geiTg6Z7w3A)
+- **FTL: Faster Than Light**: Hold one target feeling, build the simplest version of each idea and cut whatever does not serve it, even space combat's ship movement. ['FTL: Faster Than Light' Postmortem: Designing Without a Pitch](https://www.youtube.com/watch?v=P4Um97AUqp4)
+- **Into the Breach**: Let one rule dictate the rest: enemies attack buildings that cannot move, pushing matters more than killing, weapons are only those the screen can explain, and upgrade systems that the combat cannot carry are cut. [Into the Breach Design Postmortem](https://www.youtube.com/watch?v=s_I07Iq_2XM)
+- **RimWorld**: Treat the game as a story generator: threaten what characters care about instead of ending the run, make trouble last so events overlap, show little so players fill in intent, and cut what does not touch a character's emotional life. [RimWorld: Contrarian, Ridiculous, and Impossible Game Design Methods](https://www.youtube.com/watch?v=VdqhHKjepiE)

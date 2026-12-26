@@ -64,7 +64,3 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Optimal Depth Buffer for Low-Cost Graphics Hardware](https://doi.org/10.1145/311534.311579) (Eugene Lapidous, Guofang Jiao, 1999). Origin of the complementary (reversed) depth idea for floating-point buffers.
 - [Maximizing Depth Buffer Range and Precision](https://outerra.blogspot.com/2012/11/maximizing-depth-buffer-range-and.html) (Brano Kemen (Outerra), 2012). Logarithmic depth versus reversed float depth for planet-scale scenes, with shader code.
 - [Foundations of Game Engine Development, Volume 2: Rendering](https://foundationsofgameenginedev.com/) (Eric Lengyel, 2019, §6.3 Projection Matrices). Infinite and reversed projection matrices and their effect on depth precision.
-
-Shipped games:
-
-- **Portal (2007)**: Seeing through a portal means rendering the scene again from a virtual camera behind the other portal. Moving the near plane onto the portal surface with an oblique projection keeps objects behind the portal from showing up, without an extra clip plane. Recursion depth is capped for cost. [Oblique View Frustum Depth Projection and Clipping](https://terathon.com/lengyel/Lengyel-Oblique.pdf)

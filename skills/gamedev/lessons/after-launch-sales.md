@@ -80,3 +80,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [[Post Mortem - 1 year later]: I managed to ship 6000 copies to stay in business](https://www.gamedeveloper.com/business/-post-mortem---1-year-later-i-managed-to-ship-6000-copies-to-stay-in-business) (Constantin Bacioiu, 2018). A tiny launch that grew, by a developer open about how much of it was luck.
 - [Winter Falling: Steam EA Postmortem](https://rarykos.substack.com/p/winter-falling-steam-ea-postmortem) (Arkadiusz Rebacz, 2025). A weak tail in plain words, and what two and a half years on sale paid one person.
 - [Data Deep Dive: ‘Meteorfall: Krumit’s Tale’ on Steam](https://www.gamedeveloper.com/business/data-deep-dive-meteorfall-krumit-s-tale-on-steam) (Eric Farraro, Slothwerks). Two visibility rounds with modest bumps, next to larger ones from a streamer and version 1.0.
+
+Shipped games:
+
+- **Clash Royale**: Let levels scale only damage and hit points so interactions hold, give every card a moment and a counter, change old cards by small stat steps about monthly, and judge them by use rate, win rate and your own play. [Balancing Cards in Clash Royale](https://www.youtube.com/watch?v=bHLQQh8Ctu4)

@@ -1,0 +1,159 @@
+{
+ "title": "How Portal draws the room on the other side of a portal",
+ "steam": 400,
+ "tldr": {
+  "problem": "A portal has to show another part of the level, ==with portals inside it==, without a new texture for every one.",
+  "trick": "Draw the view ==straight into the frame==, fenced by the stencil buffer, and clip away everything behind the exit.",
+  "price": "The deepest view is ==a copy of the one before==, and it can ==visibly pop== when you walk through.",
+  "steal": "Past the depth a player can study, ==reuse last frame's pixels== instead of rendering again."
+ },
+ "facts": [
+  [
+   "Studio",
+   "Valve",
+   "The team that started Portal came over from the student game Narbacular Drop.",
+   "talk"
+  ],
+  [
+   "Team",
+   "8 people",
+   "Three of the eight wrote the game's postmortem.",
+   "post"
+  ],
+  [
+   "Engine",
+   "Source",
+   "Its precomputed visibility had to learn that portals join distant places.",
+   "post"
+  ],
+  [
+   "Before",
+   "render to texture",
+   "Narbacular Drop drew each portal view into a texture, with no recursion.",
+   "talk"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "A texture for every hole",
+   "text": [
+    "Narbacular Drop rendered each view to a texture and put it on the portal. That is the ==simplest way== to do it. With recursion it needs many textures set aside in advance, so memory grows fast. [[talk]]",
+    "Kircher adds that anti-aliasing did not work well with it when Portal was first made, which showed as small seams up close. For Portal the team changed method. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "4:51"
+   ]
+  },
+  {
+   "title": "Cut a hole with the stencil",
+   "text": [
+    "The stencil buffer is a second small value per pixel that says where drawing is allowed. After the solid scene, the portal's oval is drawn and ==adds one== to those pixels. [[talk]]",
+    "The depth inside is then pushed to its farthest value, which opens a hole, and the scene is drawn again from the other portal. Each deeper level counts one higher. No extra texture memory is used. Players whose cards had no stencil buffer still got textures. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "10:09"
+   ]
+  },
+  {
+   "title": "Cut away what is behind the exit",
+   "text": [
+    "The virtual camera stands behind the exit portal, so the wall and whatever lies beyond it sit ==between the camera and the view==. Drawn as they are, the picture makes no sense. [[talk]]",
+    "The team calls this mess banana juice. The fix is a ==clip plane== on the portal's surface: while a virtual view is rendered, everything behind it is cut off. Kircher spent about two days working out what was wrong. [[talk]]"
+   ],
+   "lesson": "portal-rendering",
+   "watch": [
+    "talk",
+    "17:46"
+   ]
+  },
+  {
+   "title": "Infinity is a copy",
+   "text": [
+    "Two facing portals go on forever. In Kircher's walkthrough ==two levels are rendered for real==, a limit the team found best for the graphics cards of the day. The third is last frame's picture of the second, adjusted for how the camera moved and pasted where the next oval would be. [[talk]]",
+    "Each true level would look narrower than the one before, and the copy does not. So as you step through, the view ==pops into place==. Kircher bets no player of the first game noticed the stretching. [[talk]]"
+   ],
+   "number": [
+    "2",
+    "levels rendered for real"
+   ],
+   "watch": [
+    "talk",
+    "20:02"
+   ]
+  },
+  {
+   "title": "Everything else sees one world",
+   "text": [
+    "An object halfway through must show at both ends, so its model is ==copied to the other portal== every frame, and then clipped too. [[talk]]",
+    "Glare around lamps asks the GPU how many pixels were drawn and reads the answer frames later. Each portal view needs ==its own set of answers==, or lamps would dim together, and they swap owners when you walk through. [[talk]]"
+   ],
+   "watch": [
+    "talk",
+    "24:48"
+   ]
+  },
+  {
+   "title": "A plane for free",
+   "text": [
+    "A clip plane can cost shader work. Eric Lengyel's paper moves the camera's ==near plane onto the portal== by changing one row of the projection matrix, so no extra plane is needed. [[paper]]",
+    "The bill comes in depth precision and a distorted far plane. It gets worse as the plane turns from the view and lies farther off. The paper is a general method and says nothing about Portal's code. [[paper]]"
+   ],
+   "read": "camera-projection"
+  }
+ ],
+ "tried": [
+  {
+   "text": "Portal's predecessor drew views into textures and had no recursion at all. Kircher calls that kind of a letdown.",
+   "source": "talk"
+  },
+  {
+   "text": "The copied third level stretches when the second portal is only partly in sight. The team called it good enough and moved on.",
+   "source": "talk"
+  }
+ ],
+ "copy": [
+  "Count stencil values up going into a portal and back down coming out, repairing depth as you leave.",
+  "Clip everything behind the exit plane in every virtual view.",
+  "Give each view its own occlusion query results.",
+  "Cull against the portal's outline, not the whole screen."
+ ],
+ "avoid": [
+  "One screen or mirror seen from a distance. A render texture is far simpler and needs no stencil work.",
+  "The view must be bent, blurred or shown on a curved surface. That needs it in a texture.",
+  "The other side is a fixed backdrop. A cubemap or a painted picture costs a fraction of a second scene."
+ ],
+ "sources": [
+  {
+   "id": "talk",
+   "kind": "talk",
+   "title": "Portal Problems - Lecture 11, CS50's Introduction to Game Development",
+   "by": "Dave Kircher and Tejeev Kohli",
+   "year": 2018,
+   "venue": "CS50",
+   "url": "https://www.youtube.com/watch?v=ivyseNMVt-4",
+   "why": "A programmer of the game steps through the stencil passes with video of each one broken.",
+   "first": true
+  },
+  {
+   "id": "post",
+   "kind": "article",
+   "title": "Exclusive: Inside The Making Of Portal",
+   "by": "Kim Swift, Erik Wolpaw and Jeep Barnett, excerpted by Gamasutra",
+   "year": 2008,
+   "url": "https://www.gamedeveloper.com/game-platforms/exclusive-inside-the-making-of-i-portal-i-",
+   "why": "Why the stencil method, and what else portals changed in the engine."
+  },
+  {
+   "id": "paper",
+   "kind": "paper",
+   "title": "Oblique View Frustum Depth Projection and Clipping",
+   "by": "Eric Lengyel",
+   "year": 2005,
+   "venue": "Journal of Game Development",
+   "url": "https://terathon.com/lengyel/Lengyel-Oblique.pdf",
+   "why": "The derivation of the oblique near plane, with its cost in depth precision."
+  }
+ ]
+}

@@ -68,3 +68,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Plural Localization Formatter](https://docs.unity3d.com/Packages/com.unity.localization@1.5/manual/Smart/Plural-Formatter.html) (Unity Technologies). The plural syntax of Smart Strings and the rules behind it.
 - [Crowdsourcing the Localization of Gone Home](https://www.gdcvault.com/play/1020482/Crowdsourcing-the-Localization-of-Gone) (Johnnemann Nordhagen, 2014). A tiny team that opened its game to fan translators. The public page has only the summary.
 - [Language Plural Rules](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html) (Unicode CLDR). The plural forms of each language, with the numbers that use each one.
+
+Shipped games:
+
+- **Papers, Please**: Make the dull action pleasant to do, tie pay to it, then add rules and people whose papers force a judgment. [Road to the IGF: Lucas Pope's Papers, Please](https://gamedeveloper.com/design/road-to-the-igf-lucas-pope-s-i-papers-please-i-)

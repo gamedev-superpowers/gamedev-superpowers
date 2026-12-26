@@ -1,0 +1,150 @@
+{
+ "title": "How Gears 5 shades flat parts of the picture more coarsely",
+ "steam": 1097840,
+ "tldr": {
+  "problem": "New effects for Xbox Series X|S and PC were ==costly even on fast graphics cards==, and the target stayed 4K at 60 frames per second.",
+  "trick": "Find the edges in the ==last frame==, and tell the GPU to shade everything flat ==in bigger blocks==.",
+  "price": "The map has to be ==made cheaply and rescaled== with the resolution, and some passes need a gentler one.",
+  "steal": "Force 2 × 2 shading everywhere once to see ==roughly the most you could gain==, then decide."
+ },
+ "facts": [
+  [
+   "Engine",
+   "Unreal Engine",
+   "The team used its temporal upscaling and dynamic resolution alongside the new shading rates.",
+   "post"
+  ],
+  [
+   "Target",
+   "4K at 60 fps",
+   "With contact shadows and screen space global illumination added.",
+   "post"
+  ],
+  [
+   "Hardware",
+   "DirectX 12 Ultimate",
+   "Xbox Series X|S, AMD Radeon RX 6000 and NVIDIA RTX 20 and 30 cards.",
+   "post"
+  ],
+  [
+   "Cost",
+   "under 0.1 ms",
+   "Time to build the shading rate map on those consoles and cards.",
+   "post"
+  ],
+  [
+   "Gain, no visible loss",
+   "14%",
+   "At 4K on an AMD 6900 XT, all settings on Insane, with screen space global illumination. At Ultra it was 8%.",
+   "post"
+  ]
+ ],
+ "steps": [
+  {
+   "title": "One rate per mesh was too blunt",
+   "text": [
+    "The turn-based Gears Tactics shipped first with ==Tier 1== of variable rate shading, where a whole draw call gets one shading rate. The team shaded small, blurred and fogged objects more coarsely. [[tactics]]",
+    "It gave speed with some loss of quality, and it did not sit well with dynamic resolution. Tier 2 takes the rate from a ==texture laid over the screen==, one value per tile of 8 × 8 or 16 × 16 pixels. [[post]]"
+   ]
+  },
+  {
+   "title": "The last frame says where",
+   "text": [
+    "A compute shader runs an edge detector on the finished picture, on brightness as the eye sees it. Where it finds few edges, the ==next frame shades coarsely==. [[post]]",
+    "Shadow, fog, thick particles and motion blur all come out flat, so they are caught without special cases. Cinematics gain a lot, since depth of field blurs much of the screen. [[post]]"
+   ],
+   "number": [
+    "8 × 8",
+    "or 16 × 16 pixels per tile"
+   ],
+   "lesson": "variable-rate-shading"
+  },
+  {
+   "title": "Making the map for almost nothing",
+   "text": [
+    "A slow edge filter can cost more than it saves. A coarse block never crosses a tile border, so the shader ==skips the border pixels==: 36 tests in an 8 × 8 tile instead of 64. [[post]]",
+    "The first version was a separate pass, which had to read the whole 4K image back from memory. It was folded into ==tonemapping==, the last step of post-processing. [[post]]"
+   ],
+   "number": [
+    "36 of 64",
+    "pixels tested per tile"
+   ]
+  },
+  {
+   "title": "Running it in the gap",
+   "text": [
+    "Nothing needs the map until the next frame's ==first opaque pass==. The team had already moved post-processing to overlap the next frame's depth pass. [[post]]",
+    "So the map is built on the ==async compute queue==, a second lane on the GPU, beside that work. [[post]]"
+   ],
+   "lesson": "async-compute"
+  },
+  {
+   "title": "Two maps, and one faked",
+   "text": [
+    "Some passes show coarse blocks more than others. Reflections that lean on dithering use a ==second, stricter map==, made in the same shader. [[post]]",
+    "Global illumination runs in compute, where the hardware feature does not exist. The shader copies it by dropping threads and letting the rest cover their pixels, then tells the denoiser which rate each spot had. [[post]]"
+   ],
+   "read": "compute-shaders"
+  },
+  {
+   "title": "Sharing the work with dynamic resolution",
+   "text": [
+    "The map is built from the full size image, while the next frame may render smaller. A tiny extra pass ==rescales the map== in 0.02 ms on Xbox Series X|S. [[post]]",
+    "Resolution scaling then sees a cheaper frame and can stay higher. In real-time cinematics on Series X it ran ==10% higher== on average, and sometimes did not need to drop at all. [[post]]"
+   ],
+   "number": [
+    "10%",
+    "higher resolution in cinematics on Series X"
+   ],
+   "lesson": "render-scale"
+  }
+ ],
+ "tried": [
+  {
+   "text": "On Gears Tactics, coarse shading of translucent things with Tier 1 produced artifacts too severe to keep, because parts of the interface were drawn that way. With Tier 2 the team could bring it back.",
+   "source": "post"
+  },
+  {
+   "text": "Gears Tactics could reach gains above 30% with aggressive rates. The team saw too much quality loss and hand tuned each pass over several biomes instead. The most aggressive setting then measured 18.9% at 4K on an RTX 2080 Super.",
+   "source": "tactics"
+  },
+  {
+   "text": "The edge detector first ran as its own compute pass after post-processing and hit a memory bandwidth limit at 4K.",
+   "source": "post"
+  }
+ ],
+ "copy": [
+  "Feed the edge detector with the finished image, so blur and fog count as flat.",
+  "Offer a strict map that fragile passes can choose.",
+  "Expect 30 to 50% of the forced 2 × 2 gain, counted only on passes that can use the map.",
+  "Offer the player a few levels, from no visible change to an aggressive one."
+ ],
+ "avoid": [
+  "The GPU is not busy with pixel shading. Coarser rates then change little.",
+  "Players run at 1080p or below, where the team saw the gains shrink.",
+  "The passes that hurt are shadow maps, which a map made from the player's view cannot serve."
+ ],
+ "sources": [
+  {
+   "id": "post",
+   "kind": "article",
+   "title": "Moving Gears to Tier 2 Variable Rate Shading",
+   "by": "Chris Wallis",
+   "year": 2021,
+   "venue": "DirectX Developer Blog",
+   "url": "https://devblogs.microsoft.com/directx/gears-vrs-tier2/",
+   "why": "The method, each optimization and the timing tables.",
+   "first": true
+  },
+  {
+   "id": "tactics",
+   "kind": "article",
+   "title": "Iterating on Variable Rate Shading in Gears Tactics",
+   "by": "Jacob Nelson and Cam McRae",
+   "year": 2020,
+   "venue": "DirectX Developer Blog",
+   "url": "https://devblogs.microsoft.com/directx/gears-tactics-vrs/",
+   "why": "The earlier Tier 1 version, with the passes that had to be left out."
+  }
+ ]
+}

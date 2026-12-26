@@ -57,3 +57,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **No Man's Sky**: Hello Games layers several kinds of noise with domain warping and uses the analytical derivative to vary detail with slope, which imitates erosion. Keeping the first octave weak avoids the same mountains repeating. [Building Worlds in No Man's Sky Using Math(s)](https://www.youtube.com/watch?v=C9RyEiEzMiU)
+- **Dwarf Fortress**: Model the basic causes, such as rainfall, drainage and liquid on feet, and let the things players name arise from them. [Simulation Principles from Dwarf Fortress](http://www.gameaipro.com/GameAIPro2/GameAIPro2_Chapter41_Simulation_Principles_from_Dwarf_Fortress.pdf)
+- **Minecraft**: Read several slow noise fields per position, turn them into terrain shape through editable spline points, and let 3D noise add overhangs and caves on top. [Reinventing Minecraft world generation](https://www.youtube.com/watch?v=ob3VwY4JyzE)

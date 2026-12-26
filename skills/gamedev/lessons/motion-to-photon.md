@@ -73,4 +73,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 Shipped games:
 
-- **The Lab / SteamVR**: Instanced stereo halves API calls, a stencil hidden-area mesh skips pixels you cannot see, and starting submission 2 ms before vsync ('running start') fills GPU bubbles at 90 Hz. [Advanced VR Rendering](https://www.gdcvault.com/play/1021771/Advanced-VR)
+- **The Lab / SteamVR**: A stencil mesh over the hidden corners cut the pixels to fill by 17%. Submitting draw calls 2 ms before vsync won back 1.5 to 2.0 ms of idle GPU time. Valve submitted its command buffers once per eye at the time, and rated instancing better because it halves the API calls. [Advanced VR Rendering](https://www.gdcvault.com/play/1021771/Advanced-VR)

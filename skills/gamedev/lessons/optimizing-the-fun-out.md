@@ -76,3 +76,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [How DOOM Encourages Aggression](https://www.gamedeveloper.com/design/how-doom-encourages-aggression) (Game Developer community blog). The glory kill seen from the player's side: a reward that only exists up close.
 - [Faulty reward functions in the wild](https://openai.com/index/faulty-reward-functions/) (OpenAI). A game-playing agent circles for points instead of finishing the race: the same crack, found by a machine.
 - [Specification gaming: the flip side of AI ingenuity](https://deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity/) (Google DeepMind). Many more examples of satisfying the written rule while missing its purpose, useful when you test with bots.
+
+Shipped games:
+
+- **Stardew Valley**: Let skill catch up by redoing early work, and cut what still is not fun after real effort. [Stardew Valley 10-year Anniversary Video (Retrospective & New Spouse Reveal)](https://www.youtube.com/watch?v=geiTg6Z7w3A)
+- **Darkest Dungeon**: Give stress its own visible meter that breaks into behavior the player cannot fully control, and close the tactics that let players ignore it. [Darkest Dungeon: A Design Postmortem](https://www.youtube.com/watch?v=0IUaGQhlPwo)

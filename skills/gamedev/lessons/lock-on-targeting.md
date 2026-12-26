@@ -68,3 +68,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Gameplay Targeting System](https://dev.epicgames.com/documentation/unreal-engine/gameplay-targeting-system-in-unreal-engine) (Epic Games, 2026). Unreal's data-driven selection, filtering and sorting of targets.
 - [Cinemachine Target Group](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineTargetGroup.html) (Unity, 2026). Framing two or more objects as one camera target, with weights and radii.
 - [Lock-On Styles in Action Games](https://critpoints.net/2015/05/24/what-is-your-ideal-form-of-lock-on-in-action-games/) (Celia Wagar (CritPoints), 2015). Hard lock, soft lock and camera lock compared, and how a hard lock flattens movement.
+
+Shipped games:
+
+- **Half-Life: Alyx**: The gravity gloves add a lock-on step between selecting and pulling, each stage with its own sound, so the player and the game always agree on which object is coming. [VR Design Unpacked: The Incredible Details of 'Half-Life: Alyx'](https://www.roadtovr.com/these-details-make-half-life-alyx-unlike-any-other-vr-game-inside-xr-design/)

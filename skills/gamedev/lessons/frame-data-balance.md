@@ -79,3 +79,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Understanding Game Balance with Quantitative Methods](https://digital.lib.washington.edu/bitstreams/9817c1be-4389-4a4d-8f6f-8a5077d78330/download) (Alexander Jaffe, 2013). Restricted play: forbid an action or a starting choice to an agent and measure what it was worth.
 - [Master of the Katana: Melee Combat in 'Ghost of Tsushima'](https://www.youtube.com/watch?v=1ih5BxnJu2I) (Chris Zimmerman (Sucker Punch), 2021, Minutes 4 to 6). Human reaction time against attack speed, which limits what a startup number means.
 - [AnimationPlayer](https://docs.godotengine.org/en/stable/classes/class_animationplayer.html) (Godot Engine). Playing and advancing animation from code, to keep it in step with a move's frame counter.
+
+Shipped games:
+
+- **Halo 3**: Keep damage and range, which make the weapon what it is, and limit it through its cadence: 0.5 to 0.7 seconds between shots slows both missed follow-ups and spamming up close. [Changing the Time Between Shots for the Sniper Rifle from 0.5 to 0.7 Seconds for Halo 3](https://www.youtube.com/watch?v=8YJ53skc-k4)
