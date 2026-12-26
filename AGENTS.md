@@ -9,7 +9,7 @@ GameDev Superpowers teaches how games are made. One set of lessons, in `data/`, 
 | `data/` | All the content. **Read [data/README.md](data/README.md) before you write any** | `python tools/build.py`, then `python tools/build_skills.py` |
 | `data/translations/` | The site in other languages. [How to translate](data/translations/README.md) | `python tools/translations.py`, which lists what is missing or out of date. Run it too when you change English text |
 | `web/src/` | The website, in Astro | In `web/`: `npm run check` and `npm run build` |
-| `web/public/handbook/` | The demos in `demos/`, and the tokens, fonts and libraries they share with the site | `python tools/demo_shot.py <slug> out.png`, and look at the picture |
+| `web/public/handbook/` | The demos in `demos/`, with their pictures, fonts and libraries | `python tools/demo_shot.py <slug> out.png`, and look at the picture |
 | `data/gamedev/`, `data/verify/`, `hooks/` | The plugin's method, measuring recipes and session hook | `python tools/build_skills.py` and `python tools/test.py plugin` |
 | `tools/` | The builds, and the scripts that make or check something. Each file starts with how to use it | What the file says |
 | `evals/sprint/` | The test of the plugin: two weeks of work on one game. [How it works](evals/sprint/README.md) | Ask first. A sprint starts many agents and spends the plan of whoever is signed in |
@@ -32,7 +32,7 @@ Run the checks for what you changed, once, at the end. Before a pull request, ru
 
 ## The site
 
-- Colors, type, spacing and sizes are tokens in `web/public/handbook/styles/tokens.css`. `npm run check` rejects a value written by hand.
+- Colors, type, spacing and sizes are tokens in `web/src/styles/tokens.css`. `npm run check` rejects a value written by hand.
 - No colored bar along one side of a card, a note or a menu item.
 - Several workers draw the pages, and each gets its own copy of what `getStaticPaths` returns. So a page finds its lesson or its game by slug. `===` and `indexOf` against a list fail without an error.
 - The build draws the picture that a shared link shows, from `web/src/lib/cards.ts`. A new section needs an entry there, or it shows the one of the home page. On the dev server it is at `/og/lessons/coyote-time.jpg`.
