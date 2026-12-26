@@ -173,46 +173,6 @@
    }
   ]
  },
- "shadow-maps": {
-  "question": "A crate now casts a shadow a finger’s width from its base. The gap appeared when you fixed stripes on a ramp. What should you try?",
-  "answers": [
-   "Reduce constant bias and tune the slope offset on the ramp",
-   "Increase constant bias and widen the blur on flat ground",
-   "Lower the map resolution and keep the same world offset"
-  ],
-  "why": "Too much bias lets light reach points just behind the blocker. Check contact and self-shadowing at the same time.",
-  "practice": [
-   {
-    "question": "The sun's shadow map moves along with the camera. When the camera glides slowly over a still floor, the edges of the shadows crawl and flicker. What do you change?",
-    "answers": [
-     "Move the map only in steps of one whole square of it",
-     "Blur the edges over 9x9 squares of the map, not 3x3",
-     "Keep the map still until it is half a square off"
-    ],
-    "why": "When the map moves by part of a square, every square covers slightly different ground than before, and the edges change. In whole steps each square lands on ground that another square had before. This is called texel snapping. A wider blur only hides some of the crawl, and a jump of half a square shifts everything again."
-   }
-  ]
- },
- "quaternions": {
-  "question": "A ship rolls once around, a full turn. The file stores only two keys, the first and the last orientation, and in the game the ship does not move. What brings the roll back?",
-  "answers": [
-   "Add keys in between, each less than 180° apart",
-   "Normalize both quaternions before the blend",
-   "Flip the signs of the last quaternion before the blend"
-  ],
-  "why": "After a full turn the ship is back where it started, so both keys hold the same orientation and there is nothing to blend. Keys in between show the way around. Normalizing changes nothing here, and a blend that takes the shortest path flips the signs back.",
-  "practice": [
-   {
-    "question": "In every frame, a ship's orientation is multiplied by a small turn. After an hour the model is slowly being stretched and bent out of shape. What was forgotten?",
-    "answers": [
-     "Setting the quaternion's length back to 1 now and then",
-     "Multiplying the two quaternions in the other order",
-     "Turning the quaternion into a matrix in every frame"
-    ],
-    "why": "Every multiplication rounds a little. After thousands of them the length is no longer 1, and the turn also scales the model. The other order turns the ship around a different axis and rounds just as much. A matrix made from a quaternion with the wrong length is wrong too."
-   }
-  ]
- },
  "anti-aliasing": {
   "question": "Four coverage samples calm the roofline, but a glossy normal map still sparkles inside the roof. Where should you look next?",
   "answers": [
@@ -230,6 +190,35 @@
      "The same picture, because the GPU merges the passes"
     ],
     "why": "Each pass blurs what the last one left, and each takes its time. Choose one method: often 4x MSAA in a forward VR renderer, and TAA or an upscaler with a little sharpening in a deferred one. The three passes mostly repair the same edges, and the GPU does not merge them."
+   }
+  ]
+ },
+ "transparency-and-draw-order": {
+  "question": "A greenhouse has glass walls with plants inside and steam particles. As the player walks past, the steam snaps from behind the glass to in front of it. What do you try first?",
+  "answers": [
+   "Give the steam a lower sort priority than the glass around it, so it is always drawn before the panes",
+   "Turn on depth writes for the glass, so the panes hide any steam particle that is drawn after them",
+   "Raise the particle count and shrink each sprite, so that the jump is spread over many smaller puffs"
+  ],
+  "why": "The steam is always inside the glass, so you know the right order and can state it. Depth writes on the glass would erase the steam behind it, and more sprites sort just as badly and cost more.",
+  "practice": [
+   {
+    "question": "Fences look crisp up close but dissolve into gaps across the yard. The material is alpha tested at 0.5 with ordinary mipmaps. What fixes the cause?",
+    "answers": [
+     "Rebuild the mips so each keeps the same share of texels above the cutoff as the full-size image",
+     "Switch the fence to alpha blending with sorting, so distant wires fade gently instead of vanishing",
+     "Sharpen the texture with a negative mip bias, so the sampler never reaches the smaller mip levels"
+    ],
+    "why": "Averaging alpha leaves fewer texels above the cutoff at each smaller level. Preserving coverage repairs that in the texture. Blending brings sorting errors, and a negative bias trades thinning for sparkle."
+   },
+   {
+    "question": "A battle scene has hundreds of overlapping smoke, fire and magic effects, and sorting emitters leaves visible popping. The team considers weighted blended OIT. What should they test before committing?",
+    "answers": [
+     "Their densest, brightest and most opaque effects, where an approximate blend drifts furthest from sorted",
+     "Only the draw call count, since removing the sort on the CPU is where the method saves its time",
+     "Whether all the opaque geometry can be drawn front to back, which the method depends on to work"
+    ],
+    "why": "Weighted blending replaces order with weights, so it is weakest with large differences in brightness and high opacity. Those are the effects to compare against a sorted render."
    }
   ]
  },
@@ -326,84 +315,6 @@
      "In a final pass that blends the leaf card edges"
     ],
     "why": "Once a clear texel has won the depth test, whatever stood behind it is gone. Dropping or blending it later cannot bring that surface back."
-   }
-  ]
- },
- "bsp-trees": {
-  "question": "Two long walls cross in plan view. Sorting their centers fixes one side of the crossing and breaks the other. What should the offline builder do?",
-  "answers": [
-   "Split a straddler and place each piece in its own subtree",
-   "Sort intact walls by distance to their nearest endpoint",
-   "Store the intact straddler on the side containing its center"
-  ],
-  "why": "Near and far swap at the intersection. A single order for whole walls cannot express that change.",
-  "practice": [
-   {
-    "question": "A BSP builder scores every possible dividing wall with splits*8 + |front - back| and takes the lowest. Why not simply take the wall that divides the map most evenly?",
-    "answers": [
-     "The most even cut can slice many walls into extra pieces",
-     "An uneven tree returns the walls in the wrong order",
-     "A wall cut in two gets new normals and shows a seam"
-    ],
-    "why": "Every split leaves an extra wall in the level for good. A tree that is a few levels deeper only costs a few more side tests. The order is right in every BSP tree, even or not. Both halves of a cut wall still face the same way, so their light does not change."
-   }
-  ]
- },
- "transparency-and-draw-order": {
-  "question": "A greenhouse has glass walls with plants inside and steam particles. As the player walks past, the steam snaps from behind the glass to in front of it. What do you try first?",
-  "answers": [
-   "Give the steam a lower sort priority than the glass around it, so it is always drawn before the panes",
-   "Turn on depth writes for the glass, so the panes hide any steam particle that is drawn after them",
-   "Raise the particle count and shrink each sprite, so that the jump is spread over many smaller puffs"
-  ],
-  "why": "The steam is always inside the glass, so you know the right order and can state it. Depth writes on the glass would erase the steam behind it, and more sprites sort just as badly and cost more.",
-  "practice": [
-   {
-    "question": "Fences look crisp up close but dissolve into gaps across the yard. The material is alpha tested at 0.5 with ordinary mipmaps. What fixes the cause?",
-    "answers": [
-     "Rebuild the mips so each keeps the same share of texels above the cutoff as the full-size image",
-     "Switch the fence to alpha blending with sorting, so distant wires fade gently instead of vanishing",
-     "Sharpen the texture with a negative mip bias, so the sampler never reaches the smaller mip levels"
-    ],
-    "why": "Averaging alpha leaves fewer texels above the cutoff at each smaller level. Preserving coverage repairs that in the texture. Blending brings sorting errors, and a negative bias trades thinning for sparkle."
-   },
-   {
-    "question": "A battle scene has hundreds of overlapping smoke, fire and magic effects, and sorting emitters leaves visible popping. The team considers weighted blended OIT. What should they test before committing?",
-    "answers": [
-     "Their densest, brightest and most opaque effects, where an approximate blend drifts furthest from sorted",
-     "Only the draw call count, since removing the sort on the CPU is where the method saves its time",
-     "Whether all the opaque geometry can be drawn front to back, which the method depends on to work"
-    ],
-    "why": "Weighted blending replaces order with weights, so it is weakest with large differences in brightness and high opacity. Those are the effects to compare against a sorted render."
-   }
-  ]
- },
- "floating-origin": {
-  "question": "A large open world uses origin shifting. After each shift, enemies that were chasing the player turn and walk off toward an empty field. What is the likely cause?",
-  "answers": [
-   "Their stored destination points were not moved along with everything else in the world",
-   "The navigation mesh became too precise once it was close to the origin, so paths changed",
-   "The shift happens between physics ticks, so the enemies miss one tick of their movement"
-  ],
-  "why": "A world position saved before the shift now names a different place. Every cached point has to be shifted, or stored relative to something that moves.",
-  "practice": [
-   {
-    "question": "A space game enables camera-relative rendering and the visible shaking stops, but docked ships still bounce apart far from the origin. Why?",
-    "answers": [
-     "Physics still runs on large single-precision positions, which the rendering change never touches",
-     "The depth buffer loses precision at range, so the two hulls are tested against each other wrongly",
-     "Camera-relative rendering moves the colliders each frame and leaves them behind the meshes"
-    ],
-    "why": "It changes only what the GPU receives. The simulation needs its own fix: a shifted origin, a local frame for the pair, or doubles."
-   },
-   {
-    "question": "A co-op game with one host simulation lets two players drive 40 km apart. The team plans to shift the origin to follow the host. What should worry them?",
-    "answers": [
-     "The other player stays far from zero in the host's simulation and keeps every precision problem",
-     "The shift itself will cost too much time, since two players double the objects to be moved",
-     "Each shift will break determinism, so the two machines can no longer simulate the same world"
-    ],
-    "why": "One origin can only be near one place. Far-apart players need separate simulation spaces or double precision."
    }
   ]
  }

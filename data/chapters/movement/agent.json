@@ -1,0 +1,687 @@
+{
+ "acceleration-and-friction": {
+  "prompt": "Define movement by top speed, time to reach it and time to stop, then compute the rates from those. Clamp the input vector to length 1, so diagonals are not faster. Each frame, step the velocity toward the requested velocity by rate times dt. Start with 0.15 s to full speed and 0.1 s to stop, double the rate when the input opposes the velocity, and use about half of it in the air.",
+  "symptoms": [
+   "movement feels icy",
+   "movement feels robotic or too twitchy",
+   "turning around is sluggish"
+  ],
+  "engines": {
+   "unity": "Vector3.MoveTowards(velocity, input * maxSpeed, accel * dt) with separate accel/decel/turn rates.",
+   "unreal": "CharacterMovementComponent: MaxAcceleration, BrakingDecelerationWalking, GroundFriction, bUseSeparateBrakingFriction, BrakingFriction, AirControl.",
+   "godot": "velocity.x = move_toward(velocity.x, dir * max_speed, accel * delta)."
+  },
+  "vr": "In VR artificial locomotion the advice flips: visible acceleration causes vection sickness. Comfort guidance favors constant-speed movement with near-instant start and stop, plus snap turning. Keep acceleration for objects, not for the player's viewpoint.",
+  "avoid": "Don't add acceleration where the player expects exact, instant positions: grid movement, bullet hells, or menu cursors. Don't use it for VR walking or turning, where visible acceleration causes sickness. If the character feels different at different frame rates, fix the delta time handling first instead of changing the numbers.",
+  "verify": "Record velocity over time for a full press and release. Time to reach top speed should match the design (for example 0.15 s) and time to stop should match too (0.1 s), within one frame, at 30, 60 and 144 fps. Assert that, from full speed with the opposite direction held, the time to reach zero is half the start time (0.075 s) and shorter than the stop time, and that diagonal movement never exceeds the top speed by more than 0.1%. Plot speed against time and keep the plot with the change.",
+  "terms": [
+   "movement smoothing",
+   "ground friction",
+   "MoveTowards",
+   "braking deceleration",
+   "momentum",
+   "ice sliding",
+   "snappy movement",
+   "floaty movement",
+   "air control",
+   "MaxAcceleration",
+   "move_toward",
+   "slippery controls"
+  ],
+  "levers": [
+   "Time to full speed and time to stop: how heavy the character feels and how far it slides past the point you aimed for.",
+   "Rate when the input opposes the velocity: how quickly a change of mind takes effect.",
+   "Rate in the air: how much a jump can be corrected.",
+   "Turn rate of the facing direction: a slow turn feels sluggish even when the speed responds at once.",
+   "Animation: a start clip that owns the movement delays it by the length of its wind-up (see root motion).",
+   "Input: stick dead zone, response curve and buffering all happen before the acceleration and can hide the change.",
+   "Camera follow: a camera that lags or leads changes how fast the same speed looks."
+  ],
+  "bar": {
+   "shipped": "Just Cause 3 plays a full start animation but does not let it set the speed. Designers author an acceleration curve for each start, live-tunable and based on the clip's own curve, so the character moves sooner than the clip does and reaches the game's run speed instead of the clip's. If the player moves the stick during the start, code turns the character toward the new direction at an authored turning rate, and that rate can be lower after an event such as a landing.",
+   "tells": [
+    "The character waits for the start animation to push off before it moves",
+    "Changing direction during a start does nothing until the clip ends",
+    "The feet slide because the speed changed and the animation's playback rate did not",
+    "One acceleration value serves the ground, the air and the landing"
+   ],
+   "source": "Realizing Responsive High Fidelity Character Movement in Just Cause 3"
+  }
+ },
+ "coyote-time": {
+  "prompt": "Keep a timer that resets while the player is grounded and counts up in the air. Accept a jump press while it reads less than 0.12 s. Expire the timer the moment a jump starts, and ignore the ground check while it is still rising from the jump, so one ledge never grants two jumps.",
+  "symptoms": [
+   "players say 'I pressed jump!' at ledges",
+   "jumps at the end of platforms get eaten",
+   "jumping off the edge of a platform is unfair or unreliable"
+  ],
+  "engines": {
+   "unity": "Track `lastGroundedTime` from CharacterController.isGrounded (or your ground probe). Note isGrounded only updates after Move().",
+   "unreal": "ACharacter has no coyote time built in. Override CanJumpInternal_Implementation() to also allow a jump while time since leaving the floor (or in MOVE_Falling without having jumped) is under the window.",
+   "godot": "In _physics_process: if is_on_floor() reset the timer; allow jump while timer > 0."
+  },
+  "vr": "Only applies to artificial-locomotion jumping. Jumping in VR is a comfort risk on its own; if you have it, coyote time reduces surprise falls.",
+  "avoid": "Don't add coyote time automatically to every jumping game: skip it in realistic simulations, exact-edge precision games, or flying and swimming movement. Before adding a grace timer for a bad jump, inspect jump-arc gravity, air control, and ground-collision shapes first.",
+  "verify": "Log the time between leaving the ground and the jump press for every accepted and rejected jump; presses up to the grace window (for example 100 ms) must be accepted and later ones rejected. Write a test that steps the controller at 30, 60 and 144 fps and asserts the window is the same in milliseconds. Check that a coyote jump cannot fire twice and that jumping resets the timer.",
+  "terms": [
+   "coyote jump",
+   "ledge forgiveness",
+   "jump grace period",
+   "late jump",
+   "ledge grace",
+   "platformer jump forgiveness",
+   "grace jump",
+   "jump forgiveness",
+   "edge jump",
+   "Wile E. Coyote",
+   "jump leniency",
+   "coyote"
+  ],
+  "bar": {
+   "shipped": "Celeste widens every timing and position window a little in the player's favour: a jump still works for a short time after leaving a ledge, a jump pressed and held shortly before landing fires on the landing frame, and a wall jump works from 2 pixels away from the wall on a 320x180 screen.",
+   "tells": [
+    "A jump pressed just after walking off a ledge does nothing",
+    "A jump pressed just before landing is dropped",
+    "A wall jump needs the character to touch the wall exactly"
+   ],
+   "source": "Celeste & Forgiveness"
+  }
+ },
+ "jump-arcs-from-height-and-time": {
+  "prompt": "Expose the arc as targets, not as gravity: apex height h (world units or tiles), time to apex t_up and time from apex back to the ground t_down (seconds). Derive at load and whenever a target changes: launch speed v0 = 2*h/t_up, rising gravity g_up = 2*h/t_up^2 and falling gravity g_down = 2*h/t_down^2. Changing how long the jump takes at the same height means changing t_up or t_down and recomputing v0 and both gravities together; a fall multiplier alone changes only the second half of the arc. Then shape the rest: a cap on fall speed, a cut when the button is released during the rise (multiply upward speed by 0.3-0.5 once, or end a hold window), and optionally lower gravity around the apex while the button is held. Air time is t_up + t_down and horizontal reach is run speed times air time, so check the level's gaps after any change. Step physics with a fixed timestep and assert in a test that the measured apex is within 1% of h.",
+  "symptoms": [
+   "the jump feels floaty",
+   "changing gravity breaks every jump in the level",
+   "the jump reaches a different height at 30 and 144 fps",
+   "players cannot do a short hop"
+  ],
+  "engines": {
+   "unity": "Compute gravity from height and time in OnValidate; apply it yourself to a kinematic controller or set Rigidbody2D.gravityScale = g / Physics2D.gravity.magnitude. Apply the fall multiplier in FixedUpdate.",
+   "unreal": "Set JumpZVelocity = 2h/t and GravityScale = (2h/t^2) / 980 on UCharacterMovementComponent; for variable height prefer a custom cut in StopJumping, because JumpMaxHoldTime keeps pushing up while the button is held and lifts the apex above h; and raise GravityScale while Velocity.Z < 0 for faster falls.",
+   "godot": "Export jump_height and time_to_apex; compute gravity and jump_velocity in _ready() and apply them in _physics_process with move_and_slide()."
+  },
+  "vr": "Artificial jumping is a strong comfort risk in VR. If you must have it, keep it short and symmetric, never add a fall multiplier, and offer a teleport alternative.",
+  "avoid": "Do not use this for jumps that must follow a hand-made animation curve; drive those by the animation. Do not add a fall multiplier to a game about precise, readable arcs such as artillery or golf.",
+  "verify": "Write a test that runs the jump at a fixed timestep and asserts the measured apex height, time to apex and time from apex to landing against the targets (height within 1%, times within one step). Repeat at 30, 60 and 144 Hz render rates with fixed physics and confirm none of them change. Measure the shortest hop from a one-step press, and the horizontal reach at run speed against the widest gap in the level. Draw the predicted arc in a debug view and compare it with the trajectory.",
+  "terms": [
+   "jump arc",
+   "jump height",
+   "time to apex",
+   "variable jump height",
+   "short hop",
+   "fall gravity",
+   "fall multiplier",
+   "Building a Better Jump",
+   "jump velocity",
+   "JumpZVelocity",
+   "GravityScale"
+  ],
+  "levers": [
+   "Time to apex: how quickly the rise ends. Launch speed and rising gravity both follow from it.",
+   "Fall time (or falling gravity): how long the descent takes, usually shorter than the rise.",
+   "Apex height: reach. The level's geometry depends on it.",
+   "Apex shaping: lower gravity around the apex while the button is held gives time to steer; too much reads as hanging.",
+   "Release cut or hold window: the shortest hop and how much of the height the button controls.",
+   "Maximum fall speed: how long drops read and how hard a landing is to judge.",
+   "Air control (horizontal acceleration in the air): often reported as a problem with the jump itself.",
+   "Forgiveness windows (coyote time, input buffering): missed jumps, which players also describe as a bad jump."
+  ],
+  "bar": {
+   "shipped": "Celeste shapes the top of the arc and forgives near misses: gravity is halved at the peak of the jump while the button is held, a head bump on a corner nudges the character sideways around it, and jumping off a fast platform adds the platform's momentum, kept for a few frames after the platform stops.",
+   "tells": [
+    "The same gravity at the peak as everywhere else, so the top of the jump gives no time to adjust the landing",
+    "A jump that clips a ceiling corner stops dead",
+    "Jumping from a moving platform ignores the platform's speed"
+   ],
+   "source": "Celeste & Forgiveness"
+  }
+ },
+ "input-buffering": {
+  "prompt": "On a press, store the action and the time. Each frame, if the action is allowed and the press is less than 0.1 s old, perform it and clear the buffer. Keep one slot per action, or only the latest press for combat. Clear everything when the player is hurt, dies or opens a menu.",
+  "symptoms": [
+   "inputs pressed slightly early are ignored",
+   "combos drop",
+   "game feels unresponsive while landing or recovering"
+  ],
+  "engines": {
+   "unity": "Input System: record `Time.time` in the action's performed callback; consume in Update/FixedUpdate if `Time.time - pressedAt < buffer`.",
+   "unreal": "Enhanced Input has no buffer; store the timestamp in the Started handler. Triggered fires every tick while the button is held by default, which would refresh the buffer forever. For attacks, open a 'buffer window' with an AnimNotifyState and queue the next action.",
+   "godot": "In _unhandled_input or Input.is_action_just_pressed, store Time.get_ticks_msec() and consume on landing."
+  },
+  "vr": "Buttons buffer the same way. For gesture inputs (swing, throw, grab), buffer the INTENT: e.g. a grab pressed just before the hand reaches an item should still grab it when it arrives within ~0.1–0.2 s.",
+  "avoid": "Don't buffer actions that cannot be undone, such as spending a rare item or confirming a purchase, and don't use one long window for every action. If the real problem is input lag, measure that first; a buffer hides it but doesn't fix it. Turn-based games and menus don't need it.",
+  "verify": "Test with presses at 0, 50 and 150 ms before landing: those within the window (0.1 s) must fire on landing and later ones must not, at 30, 60 and 144 fps. Assert a buffered press fires exactly once, that holding the button does not repeat the action, and that the buffer is empty after a stun, death or opening a menu. Log the delay between each press and its action.",
+  "terms": [
+   "jump buffering",
+   "input queue",
+   "early press",
+   "buffered input",
+   "input leniency",
+   "pre-input",
+   "fighting game command buffer",
+   "action queuing",
+   "buffer window",
+   "press too early",
+   "input forgiveness",
+   "jump buffer"
+  ],
+  "levers": [
+   "Window length: how early a press still counts",
+   "What consumes it: the exact state change that fires the action, such as landing or the end of a recovery",
+   "Held or tapped: whether the button must still be down when the action fires",
+   "What clears it: damage, death, menus and newer presses",
+   "Order in the frame: read input before the state update, or the action is one frame late",
+   "Neighboring windows: coyote time and corner correction cover the other near misses",
+   "Latency of the chain from button to picture, which no buffer hides"
+  ],
+  "bar": {
+   "shipped": "Celeste lets a jump pressed shortly before landing, and still held, fire on the exact frame of landing. It is one of a set of windows that all lean the player's way, next to coyote time, a lighter gravity at the top of the jump and nudging the character around corners.",
+   "tells": [
+    "Pressing jump a few frames before the feet touch does nothing and the player has to press again",
+    "The buffered action fires a frame or more after the landing instead of on it",
+    "Jump is buffered but every other forgiveness window is strict, so near misses still feel ignored"
+   ],
+   "source": "Celeste & Forgiveness"
+  }
+ },
+ "air-control": {
+  "prompt": "Steer in the air with the same approach-toward-target step as on the ground, with its own rate. Start at 0.65 of ground acceleration (Celeste), then tune. Choose on purpose what a released stick does: at Celeste's rate a running jump stops in 0.14 s, while a game about momentum needs a much lower rate. While horizontal speed is above run speed and the stick points the same way, drain the excess more slowly (Celeste: 400 against 1000 px/s^2) instead of clamping, so dash, platform and launch speed survive. Clamp downward speed to a fall limit; for a fast fall, ramp the limit up while down is held (Celeste: 160 to 240 px/s at 300 px/s^2, scaled to the project's units). Lock steering briefly after a wall jump (Celeste: 0.16 s) or a knockback. Measure the longest reachable gap before and after, and name the levels that depend on it.",
+  "symptoms": [
+   "I can't steer my jump",
+   "the jump feels stiff, like it's on rails",
+   "the character drops straight down when I let go of the stick in the air",
+   "I lose all my speed the moment I jump out of a dash",
+   "long falls are too fast to see where I'm going",
+   "jumps are so easy to correct that gaps don't matter",
+   "air movement feels floaty and slippery"
+  ],
+  "engines": {
+   "unity": "CharacterController.Move applies no gravity, so keep your own velocity, choose the horizontal rate by grounded state, use Mathf.MoveTowards, and clamp the downward component yourself. With Rigidbody2D, set linearVelocity in FixedUpdate the same way.",
+   "unreal": "CharacterMovementComponent: AirControl (0 none, 1 full at MaxWalkSpeed), AirControlBoostMultiplier with AirControlBoostVelocityThreshold (raises control at low lateral speed, 0 disables it), FallingLateralFriction and BrakingDecelerationFalling for how speed bleeds off. The fall limit is TerminalVelocity on the physics volume.",
+   "godot": "CharacterBody2D and 3D have no air control setting: in _physics_process pick the move_toward rate with is_on_floor(), and cap velocity.y with minf (2D, y down) or velocity.y with maxf (3D, y up) before move_and_slide()."
+  },
+  "vr": "Steering a jump in first person moves the view while the body stays still, which is a comfort risk. Keep artificial jumps short with little or no steering, and offer teleport.",
+  "avoid": "Do not add steering to a game built on committed jumps, whose gaps and enemies assume the takeoff decides. Do not steer jumps that must reach an authored target such as a pole or a grapple point: follow a computed arc instead. Leave physics-driven characters alone when keeping momentum is the skill.",
+  "verify": "Record position and horizontal speed at every physics step for three jumps: stick held, released and reversed. A full reversal in the air should take twice run speed divided by the air acceleration (0.28 s with Celeste's values). Assert that a boost drains over many steps while the stick is held that way (240 to 90 px/s takes 0.58 s with Celeste's values), and that fall speed never passes its limit. Measure the longest reachable gap and replay the tightest level gaps. Results must match at 30, 60 and 144 fps.",
+  "terms": [
+   "air control",
+   "air acceleration",
+   "air strafing",
+   "fast fall",
+   "terminal velocity",
+   "max fall speed",
+   "committed jump",
+   "momentum conservation",
+   "mid-air steering",
+   "air friction",
+   "AirControl"
+  ],
+  "levers": [
+   "Air acceleration: how fast a correction or a reversal takes effect.",
+   "Deceleration with the stick released: whether letting go stops you over the gap.",
+   "Drain rate above run speed: how long a boost lasts.",
+   "Fall speed limit: how readable and survivable a long drop is.",
+   "Fast fall: whether the player can choose to come down sooner.",
+   "Gravity and time near the apex: more air time means more correction with the same rate.",
+   "Ground speed at takeoff: often sets the reach more than anything done in the air.",
+   "Steering lock after a wall jump or a hit: whether the push away actually carries the character.",
+   "Camera during falls: a camera that does not look down hides the landing.",
+   "Level gap widths: the same control feels generous or cruel depending on them."
+  ],
+  "bar": {
+   "shipped": "Celeste keeps speed above run speed on a slower drain while the stick is held that way, raises the fall limit only while down is held, ramping toward it, and stretches the sprite as the fast fall builds.",
+   "tells": [
+    "Nobody can say what letting go of the stick in the air is meant to do",
+    "A boost vanishes on the first frame in the air",
+    "Falls keep speeding up for as long as they last",
+    "A fast fall looks exactly like a normal one"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "landing-and-footing": {
+  "prompt": "Detect landing as the step where the character goes from airborne to grounded, and take the impact speed from before the collision zeroes it. Ignore anything below a threshold, so steps and slopes stay silent. Above it, scale squash or camera dip, sound volume, dust and rumble with impact speed, and choose the sound by surface. Keep control on ordinary landings. Only past a higher threshold play a recovery (try 0.2 to 0.35 s and tune; one Unity sample asks for 10 m/s down and 5 m/s forward), buffer jump and dodge through it, and let a roll carry forward speed. If there is fall damage, compute it from impact speed with a safe band above the highest normal jump.",
+  "symptoms": [
+   "the character stops dead after every jump",
+   "landing feels weightless",
+   "falling from high up has no impact",
+   "the landing sound plays over and over going down stairs",
+   "fall damage seems random",
+   "fall damage is different at another frame rate",
+   "my jump is ignored right after I land",
+   "the feet pop or slide on landing"
+  ],
+  "engines": {
+   "unity": "With CharacterController, save your vertical velocity before Move and compare isGrounded with the last step. Step Offset lets it climb small ledges. With Rigidbody, read the contact's relative velocity in OnCollisionEnter.",
+   "unreal": "Override ACharacter OnLanded (or bind LandedDelegate) and read the fall speed from the character or the hit there. MaxStepHeight sets the steps walked up without leaving the floor.",
+   "godot": "Store velocity.y before move_and_slide() and react when is_on_floor() turns true. floor_snap_length keeps the body on the floor down slopes and steps."
+  },
+  "vr": "Do not bob, dip or shake the camera on landing. Use sound and controller vibration, and keep any recovery from turning or slowing the view.",
+  "avoid": "Do not add recovery frames to a fast platformer or an arena shooter where flow is the point. Do not add fall damage to a game that asks players to climb high and experiment, or where the drop cannot be seen from the jump-off point.",
+  "verify": "Drop the character from a list of heights at 30, 60 and 144 fps and log impact speed, tier and damage: they must match. Walk down stairs and ramps at full speed and assert zero landing events. Assert the highest normal jump is below the damage tier. Press jump a few frames before touchdown and during recovery, and check that it comes out.",
+  "terms": [
+   "landing",
+   "hard landing",
+   "landing recovery",
+   "landing lag",
+   "fall damage",
+   "impact velocity",
+   "distance matching",
+   "squash on landing",
+   "ground snapping",
+   "OnLanded"
+  ],
+  "levers": [
+   "Silent threshold: whether stairs and bumps trigger anything.",
+   "Squash, camera dip and pose depth: how much weight the body shows.",
+   "Sound by surface and by speed: what was hit and how hard.",
+   "Dust and decals: where and how large the impact was.",
+   "Recovery length and which actions break it: the price of the drop.",
+   "Forward speed kept: whether a landing ends a run or flows into it.",
+   "Input buffer before touchdown: whether chained jumps come out.",
+   "Fall speed limit: the hardest landing that can happen.",
+   "Damage thresholds: which drops are routes and which are walls.",
+   "Animation timing against the floor: feet arriving early or late."
+  ],
+  "bar": {
+   "shipped": "Celeste scales a squash of the sprite with impact speed, raises dust only past half the fall limit, adds a stumble after a long drop at full run speed, picks the landing sound from the surface and taps the rumble, without locking movement.",
+   "tells": [
+    "A step and a tower drop look and sound the same",
+    "Every landing freezes the character",
+    "Landing effects fire on each stair",
+    "One landing sound on every surface"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "forgiveness-mechanics": {
+  "prompt": "Find where players fail by a small margin, then forgive that case only. Timing: coyote time and buffered presses. Position: when an upward move hits a corner, test sideways offsets up to a few pixels and move there if the path is clear, keeping the speed; when a dash clips a ledge, lift the body onto it the same way. Apex: scale gravity down (0.5 in Celeste) while the jump is held and vertical speed is small. Shapes: shrink hazard hurt areas inside the drawing, grow pickup areas outside it, and check the favorable result of a contact before the harmful one. Require a short hold for costly buttons such as restart. Express every distance relative to the character's size and put each in data with a toggle.",
+  "symptoms": [
+   "I jumped and hit the corner and fell",
+   "my dash stops just short of the ledge",
+   "the character gets stuck on tiny lips and edges",
+   "I fall into one-tile gaps I should run over",
+   "spikes kill me when I did not touch them",
+   "players restart the level by accident",
+   "jumping feels unfair even with coyote time"
+  ],
+  "engines": {
+   "unity": "Before a move, probe with Physics2D.BoxCast or CapsuleCast at the offset positions and move the Rigidbody2D only to a clear one; use separate child colliders for hurt and pickup areas on their own layers.",
+   "unreal": "Sweep the capsule at offset positions before committing (capsule trace by channel); CharacterMovementComponent already has Max Step Height and Perch Radius Threshold for lips and ledges, so tune those first.",
+   "godot": "In CharacterBody2D, use test_move from offset transforms to find a clear position before move_and_slide; floor_snap_length handles small drops; give hazards an Area2D shape smaller than the sprite."
+  },
+  "vr": "Do not move the view sideways to correct a near miss: unrequested motion can cause sickness. Forgive with larger grab and interaction volumes and by snapping the hand or object, not the player.",
+  "avoid": "Don't add assists before measuring where players fail: a floaty or unresponsive complaint can come from latency, acceleration or the camera. Don't use them where precision is the challenge the player chose, or in competitive play without the same rule for everyone. Don't correct positions without checking the whole path for walls and moving solids.",
+  "verify": "Log each time a correction fires, with its offset, and each death with the distance to the nearest ledge or hazard edge. Replay the same recorded inputs with the rules off and on and count deaths. Test every correction next to walls, moving platforms and one-way platforms, at the lowest and highest frame rate you support.",
+  "terms": [
+   "forgiveness",
+   "corner correction",
+   "edge correction",
+   "ledge assist",
+   "apex hang",
+   "apex modifier",
+   "half gravity peak",
+   "hitbox shrinking",
+   "item magnetism",
+   "lenient input",
+   "game feels unfair",
+   "near miss"
+  ],
+  "levers": [
+   "coyote window: late presses after a ledge",
+   "input buffer: early presses before landing",
+   "corner correction distance: head bonks and clipped dashes",
+   "apex gravity scale and speed threshold: time to steer at the top",
+   "hurt area size: how close a hazard can be passed",
+   "pickup area and magnetism: how precise collecting must be",
+   "collision shape pinch: lips and one-tile gaps",
+   "hold time on destructive buttons: accidental restarts"
+  ],
+  "bar": {
+   "shipped": "Beyond coyote time and jump buffering: corner correction on upward and dash movement, half gravity at the apex while jump is held, popping up onto one-way platforms, stored momentum from moving platforms and wider wall-jump windows.",
+   "tells": [
+    "A head bonk on a corner kills all upward speed",
+    "A dash ends against the top pixel of a ledge",
+    "Coyote time is the only assist",
+    "Hazards hurt exactly at the edge of their sprite"
+   ],
+   "source": "Celeste & Forgiveness"
+  }
+ },
+ "wall-jumps": {
+  "prompt": "Probe for a wall on each side with the character's collision shape offset a few pixels or centimeters outward, and keep the wall's side or normal. Start a slide only when airborne, falling and pushing toward the wall; cap fall speed with a limit that begins low and rises to the normal limit over about a second (Celeste: 20 to 160 px/s over 1.2 s), and let pressing down cancel it. On a buffered jump press, if a wall was found now or within a short grace timer, set both velocity components away from that wall, clear the buffer and the timer, and if a direction is held, force movement input away from the wall for a short time (Celeste: 0.16 s), then return control. Add the velocity of a moving wall. Decide in advance whether one wall can be climbed by repeated jumps: the horizontal push and the lockout set that. In 3D, also require the wall normal to be near horizontal and let the player change direction on the wall.",
+  "symptoms": [
+   "my wall jump only works sometimes",
+   "I jump off the wall and go straight back into it",
+   "the character sticks to walls when I fall past them",
+   "players climb a single wall and skip the level",
+   "the wall jump sends me the wrong way",
+   "wall sliding feels like glue",
+   "I pressed jump just after leaving the wall and nothing happened",
+   "wall run goes up when I wanted to go sideways"
+  ],
+  "engines": {
+   "unity": "Probe with Physics2D.BoxCast or CapsuleCast a short distance to each side and read RaycastHit2D.normal; set the velocity on your kinematic mover or Rigidbody2D, and keep the lockout in your input code, not in the physics.",
+   "unreal": "Capsule-trace sideways and read the hit's ImpactNormal; apply the jump with LaunchCharacter with both override flags on, and suppress AddMovementInput toward the wall during the lockout.",
+   "godot": "CharacterBody2D.is_on_wall_only() and get_wall_normal() report contacts from the last move_and_slide() only, so add a ShapeCast2D or test_move() probe for a margin, and set velocity from the wall normal."
+  },
+  "vr": "A forced push away from a wall moves the view without the player asking. Prefer a slower, arm-driven push-off, keep the view level and offer a comfort vignette.",
+  "avoid": "Don't add a wall jump to a level built with tall walls as limits without rechecking every one. Don't copy pixel values from a game with another character size. Don't lock input longer than the arc needs, and don't apply a lockout when no direction is held.",
+  "verify": "Record inputs and replay them at the lowest and highest frame rate. Log, for each jump press in the air near a wall, the gap to the wall and the time since contact, and count the failures. In a test room, try to climb one wall, to jump between two walls at the minimum and maximum spacing, and to wall jump from a moving platform and from a one-way surface.",
+  "terms": [
+   "wall jump",
+   "wall kick",
+   "wall slide",
+   "wall run",
+   "wall coyote time",
+   "input lockout",
+   "wall detection",
+   "walljump",
+   "sticky walls"
+  ],
+  "levers": [
+   "wall probe distance: how close counts as touching",
+   "grace time after leaving: late presses",
+   "jump buffer: early presses before contact",
+   "horizontal push: distance from the wall",
+   "vertical speed: height gained per jump",
+   "lockout time: how soon the player can steer back",
+   "slide fall limit and how fast it rises: time to decide",
+   "stamina or a per-airtime jump count: whether walls can be climbed",
+   "air acceleration: how much the arc can be corrected"
+  ],
+  "bar": {
+   "shipped": "Beyond a touch test and a fixed kick: a probe that reaches past the collision shape, a forced direction only when a direction is held, a slide whose fall limit grows over time, buffered presses, the speed of a moving wall added to the jump, and a grace window that converts a straight-up climb jump into a jump away.",
+   "tells": [
+    "The jump needs exact contact with the wall",
+    "Holding toward the wall cancels the jump's distance",
+    "The slide falls at one fixed speed forever",
+    "Walls slide the player who only brushed them"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "dash-and-dodge-roll": {
+  "prompt": "Make the dash its own state with a fixed duration and a speed or distance curve stepped on the fixed timestep, overriding acceleration and gravity. For a dash, start at 0.15 s and 2.5 to 3 times run speed (Celeste: 240 against 90), then hand back at a reduced speed, not zero. For a dodge roll, protect from the first frame for a time set in data, separate from the animation length: try 0.3 s, then tune (one designer measured 0.43 s in Dark Souls 3). Direction is the stick, or the facing direction when the stick is inside its dead zone. Buffer the press during attacks and recovery. Give the move one cost: cooldown, stamina, charges refilled on landing, or an exposed recovery. Decide what happens at ledges, at walls and inside enemies, and sweep the movement so a fast dash cannot cross a wall.",
+  "symptoms": [
+   "I pressed dodge and nothing happened",
+   "I got hit even though I rolled",
+   "the dash goes the wrong way",
+   "the dash goes through walls",
+   "players just spam roll and nothing can touch them",
+   "the roll carries me off the platform",
+   "the dash feels slow and floaty",
+   "I get stuck inside the enemy after rolling",
+   "dash distance changes with the frame rate"
+  ],
+  "engines": {
+   "unity": "Drive CharacterController.Move or Rigidbody.linearVelocity from an AnimationCurve of distance over time, sampled in FixedUpdate for a Rigidbody. Set gravity to zero for an air dash and restore it after. Put the safe window on the hurtbox layer, not on the collider that stands on the floor.",
+   "unreal": "LaunchCharacter with XYOverride and ZOverride for a burst, or a root motion montage for an authored roll. bCanWalkOffLedges decides whether a ground move may leave an edge. Use a gameplay tag or SetCanBeDamaged for the safe window.",
+   "godot": "In _physics_process, override velocity for the dash duration (a Curve resource can shape it) and call move_and_slide(). Toggle the hurtbox Area with set_deferred on monitorable for the safe window."
+  },
+  "vr": "A forced fast slide of the view causes discomfort. Use a short blink (fade or instant move) and never rotate the camera with a roll.",
+  "avoid": "Do not add an invincible dodge where blocking, spacing or positioning is meant to be the skill, or where it lets players skip the hazards a level is built on. Do not ship a free, uncooled, fully invincible roll. Do not add a dash before checking the level's gaps and walls against its reach.",
+  "verify": "Log dash distance and duration at 30, 60 and 144 fps and assert they match within one physics step. Assert that an attack landing on the first step after the press does no damage and one just after the safe window does. Press dash in every attack phase and in the air and compare the result with a table. Dash into a thin wall, off a ledge and through an enemy, and assert no overlap at the end.",
+  "terms": [
+   "dodge roll",
+   "evade",
+   "air dash",
+   "i-frames",
+   "dash cooldown",
+   "stamina",
+   "roll catch",
+   "delayed attack",
+   "dash cancel",
+   "sidestep",
+   "blink dodge"
+  ],
+  "levers": [
+   "Distance: what the move can escape and which gaps it crosses.",
+   "Duration and speed curve: whether it reads as a snap, a slide or a tumble.",
+   "Safe window start and length: how late a player may react.",
+   "Recovery: how exposed a badly timed dodge leaves the character.",
+   "Cost (cooldown, stamina, charges): how often it can answer a threat.",
+   "Direction source (stick, facing, camera or lock-on): whether it goes where the player meant.",
+   "Buffer and cancel rules: whether a press during another action comes out.",
+   "Speed handed back at the end: whether the dash flows into running or stops dead.",
+   "Ledge, wall and enemy collision rules: where the move can strand the character.",
+   "Enemy timing, tracking and hitbox duration: whether one early roll beats every attack."
+  ],
+  "bar": {
+   "shipped": "Celeste pauses as the dash starts and reads the direction after the pause, keeps a faster horizontal speed if you already had one, nudges a sideways dash up onto a ledge it would clip, snaps a level dash down onto a floor just below, and adds rumble and camera shake.",
+   "tells": [
+    "A dash pressed a moment before the stick goes the old way",
+    "Dashing while already moving fast slows the character down",
+    "A dash that clips a corner stops dead",
+    "Only the position changes: no pause, sound, trail or rumble"
+   ],
+   "source": "Celeste Player.cs"
+  }
+ },
+ "ledge-grabs-and-climbing": {
+  "prompt": "Run ledge detection only while airborne (and on an explicit mantle input). Sweep forward at chest height; on a hit, trace down from just past the face, from above the highest reachable edge, to find the top; require a walkable top normal; then overlap-test the capsule in the hang pose and, separately, in the standing pose. Accept hang-only ledges where only hanging fits. On grab, zero the velocity, move to an anchor computed from edge point and wall normal over a few frames, and hand over to a climb clip warped to that anchor. Keep camera control during the clip and allow movement to resume before the clip ends. Down or away releases and ignores that ledge for a short time. For free climbing, keep stamina or another limit in data and show it. Make grabbable surfaces visibly and consistently different.",
+  "symptoms": [
+   "my character misses ledges it should grab",
+   "grabs ledges it should not",
+   "hands float above or inside the edge",
+   "character teleports to the ledge",
+   "cannot drop down, it grabs again",
+   "stuck in the climb animation",
+   "climbing feels like holding forward",
+   "mantle onto a low box does nothing",
+   "character hangs inside the ceiling"
+  ],
+  "engines": {
+   "unity": "Physics.CapsuleCast for the forward sweep, Physics.Raycast down for the top, Physics.CheckCapsule for room; Animator.MatchTarget moves a hand to the edge during a clip window (base layer, applyRootMotion on).",
+   "unreal": "Capsule and line traces for detection; a Motion Warping window in the mantle montage with a warp target set from the edge; CharacterMovementComponent custom movement mode for hanging.",
+   "godot": "ShapeCast3D for the sweep with force_shapecast_update() in the same physics frame, a downward RayCast3D for the top, and PhysicsDirectSpaceState3D.intersect_shape for room; drive a kinematic CharacterBody3D while hanging."
+  },
+  "vr": "Grab with the player's own hand near the edge and move the rig opposite to the hand, one hand at a time. Do not play a climb camera the player did not move.",
+  "avoid": "Don't make every surface climbable if most lead nowhere. Don't run a forward trace from one point only. Don't require a held grab button and also auto-grab. Don't snap further than a player would accept as their own jump.",
+  "verify": "Build a gauntlet: heights a step below and above reach, edges under low ceilings, thin ledges, sloped tops, inner and outer corners, moving platforms. Approach each at 0, 30 and 60 degrees at full speed and from a fall. Draw the traces and the hang capsule. Count false grabs and missed grabs from recorded play.",
+  "terms": [
+   "ledge grab",
+   "ledge hang",
+   "mantling",
+   "vaulting",
+   "climbing system",
+   "ledge detection",
+   "shimmy",
+   "free climbing",
+   "stamina climbing",
+   "motion warping",
+   "hand IK",
+   "parkour"
+  ],
+  "levers": [
+   "reach: how far above and ahead counts",
+   "approach angle allowed",
+   "grab rule: automatic or held button",
+   "snap distance and time",
+   "room test for hang and stand",
+   "climb clip length and when control returns",
+   "release cooldown: dropping without regrabbing",
+   "stamina or route limits: whether climbing is a choice",
+   "surface marking: what players believe is climbable",
+   "camera during hang and climb"
+  ],
+  "bar": {
+   "shipped": "Beyond one forward ray: traces that confirm room above and below, a hang for ledges with no standing room, shimmy where there is space, an allowed range of approach angles, camera control and early movement during the climb, and hands placed on the real edge.",
+   "tells": [
+    "The character hangs where the body overlaps geometry",
+    "The climb takes the camera away",
+    "Dropping down grabs the same ledge again",
+    "Edges that look alike behave differently"
+   ],
+   "source": "Parkour: How to Improve Freedom of Movement in First-Person Games in 20 Simple Steps"
+  }
+ },
+ "swimming": {
+  "prompt": "Compute immersion from several sample points or a surface height, not one point, and use separate enter and leave thresholds. In water, replace the ground and air rules: acceleration toward a wished velocity with its own drag, a lower top speed, little or no gravity, and a buoyancy or idle drift that is a tunable. Keep speed limits for entry: damp fall speed on the splash. Near the surface, let an idle player rise and allow a jump out; climb out on low edges with a check for wall ahead and room above. Make ledge heights above water one consistent metric. If there is air, keep it in data, refill it at once on surfacing, warn before it ends, show it, and make drowning damage escalate. In 3D, decide whether up and down follow the view or buttons, and offer inversion.",
+  "symptoms": [
+   "swimming feels sluggish",
+   "I cannot get out of the water",
+   "the character jitters at the surface",
+   "I drown without knowing why",
+   "I keep drifting past what I want",
+   "the camera and my direction disagree underwater",
+   "nobody likes the water level",
+   "diving in from a height sends me to the bottom"
+  ],
+  "engines": {
+   "unity": "Unity has no swim mode: detect water with a trigger collider and OnTriggerStay, measure depth against the surface height, and switch your controller's movement rules; CharacterController.Move applies no gravity, so buoyancy is your code.",
+   "unreal": "Put a PhysicsVolume with bWaterVolume over the water; CharacterMovementComponent then swims, with MaxSwimSpeed, Buoyancy (1.0 neutral), BrakingDecelerationSwimming, OutofWaterZ and JumpOutOfWaterPitch, and the volume's FluidFriction.",
+   "godot": "Mark water with an Area3D (or Area2D); its gravity and damping overrides affect physics bodies, while a CharacterBody must read them or switch its own movement code."
+  },
+  "vr": "Rising, sinking and bobbing without input can cause discomfort. Keep buoyancy drift small or off, move by arm strokes or a held direction, keep the horizon level, and let the player skip long underwater parts.",
+  "avoid": "Don't reuse the land controller with lower gravity only. Don't force a timer onto exploration that the player is meant to enjoy. Don't make deep water the only route to something needed early without teaching the controls first.",
+  "verify": "Bob at the surface for a minute and count state changes. Climb out from every ledge height and angle. Dive from the highest point reachable. Time each underwater route against the air supply with a slow first-time player, not a developer, and check where drownings happen.",
+  "terms": [
+   "swimming",
+   "swim controls",
+   "water level",
+   "underwater movement",
+   "buoyancy",
+   "air meter",
+   "oxygen",
+   "drowning",
+   "surfacing",
+   "diving"
+  ],
+  "levers": [
+   "immersion thresholds: when swimming starts and stops",
+   "top speed and acceleration in water",
+   "drag: how far you glide",
+   "buoyancy or idle drift",
+   "entry damping of fall speed",
+   "surface jump and climb-out height",
+   "air time, warning and drowning damage",
+   "camera distance and whether pitch steers",
+   "water readability: surface, depth, exits",
+   "length of the underwater sections"
+  ],
+  "bar": {
+   "shipped": "Beyond gravity turned down: separate immersion levels, water acceleration and friction, rising near the surface, a way out over low edges, and air with escalating damage and a sound on coming up.",
+   "tells": [
+    "The character flickers at the surface",
+    "Jumping out of the water fails at most edges",
+    "Swimming uses the land controller with floaty gravity",
+    "Drowning comes without warning"
+   ],
+   "source": "Quake III Arena bg_pmove.c"
+  }
+ },
+ "touch-controls": {
+  "prompt": "Start from the verbs: list what the player must do and which happen at the same time, then give the fewest touch gestures that cover them. Prefer acting on the object (tap, drag, swipe on it) for slow or positional actions, and floating sticks or half-screen zones for continuous movement. Feed touch into the same action layer as pad and keyboard. Track each finger by its touch id from down to up, treat a cancelled touch as a release, and support as many simultaneous touches as the move set needs. Spawn a floating stick where the thumb lands, reach full deflection within a short travel and drag the center along past the radius. Size hit areas in density-independent units, at least 48 dp on Android (44 pt is Apple's figure), larger for anything pressed without looking, and larger than the art. Keep controls out of display cutouts and system gesture edges, keep threats and vital HUD out from under the thumbs, and expose control size and position in settings. Retune speed, timing windows and aim help for touch and say so to the user, since that changes the design.",
+  "symptoms": [
+   "players miss the on-screen buttons or slide off the virtual joystick",
+   "the game feels unresponsive on a phone but fine on a pad",
+   "cannot move and jump at the same time on touch",
+   "the thumbs cover enemies or important information",
+   "the character keeps running after the finger lifts"
+  ],
+  "engines": {
+   "unity": "Input System On-Screen Stick and On-Screen Button feed a virtual gamepad path, so gameplay reads the same actions. Read raw touches through EnhancedTouch for gestures. Check Screen.safeArea for layout.",
+   "unreal": "Project Settings > Input > Mobile: Default Touch Interface and Always Show Touch Interface; set the interface to None to replace it with your own UMG widgets, or swap one at run time with Activate Touch Interface.",
+   "godot": "TouchScreenButton supports multitouch and can be set to show only on touch screens. Handle InputEventScreenTouch and InputEventScreenDrag by index for sticks and gestures. Plain Control buttons react to touch through emulate_mouse_from_touch, which follows one pointer."
+  },
+  "vr": "Does not apply to tracked controllers. For hand tracking or a gaze pointer the same lesson holds: there is no surface to feel, so make targets large and confirm each input visibly and with sound.",
+  "avoid": "Do not overlay a picture of a gamepad as the first and only answer. Do not require two-finger chords, hidden swipes or downward swipes near the screen edge for a frequent action. Do not use a floating stick where the player needs a fixed place, such as a one-handed menu. Do not keep a pad game's timing windows and enemy speed unchanged and call the port done. Do not hide the controls entirely before the player knows them.",
+  "verify": "Play on the smallest and largest target phones, held normally, for at least 15 minutes. Log touch-down positions against button rectangles and count near misses. Have a new player use it while you watch their eyes: count looks at the controls. Screen-record with touches shown and check what thumbs cover during combat. Test three or more fingers, a finger that slides off a button, an incoming notification and a system swipe mid-action.",
+  "terms": [
+   "virtual joystick",
+   "virtual D-pad",
+   "floating stick",
+   "on-screen buttons",
+   "touch input",
+   "thumb zone",
+   "mobile controls",
+   "multitouch",
+   "swipe gesture",
+   "tap to move",
+   "port to mobile",
+   "fat finger"
+  ],
+  "levers": [
+   "number of verbs: fewer actions need fewer controls, the strongest lever",
+   "direct manipulation against virtual hardware: clarity against a covered screen",
+   "floating or fixed stick: forgiveness against a known place",
+   "stick travel and follow: how fast a reversal is",
+   "hit area size and spacing: misses against screen space",
+   "layout and player customization: reach differs by hand and device",
+   "auto-actions and aim assistance: less input to make, less to master",
+   "game speed and timing windows: how much precision the design asks for",
+   "sound, flash and vibration on press: the confirmation glass does not give"
+  ],
+  "bar": {
+   "shipped": "Sticks appear under whichever spot the thumb lands on and follow it, full input takes a very short travel, and ability buttons are large areas of the screen with faint art so they can be hit without looking.",
+   "tells": [
+    "A stick painted at one fixed spot that the player looks down to find",
+    "Small round buttons copied from a gamepad layout",
+    "The same enemy speed and aim help as the pad version"
+   ],
+   "cost": "In Leap of Fate full deflection takes about 1 cm of thumb travel, each of two ability buttons covers about 15% of the screen, and targeting on mobile slows the game to 10% speed.",
+   "source": "The Challenges of Developing for PC and Mobile. Part 1: Controls"
+  }
+ },
+ "grappling-hooks-and-ropes": {
+  "prompt": "Decide first whether the hook pulls or swings. Pull: drive velocity toward the anchor at a set speed, ease off near it, and allow a little steering. Swing: keep the player on your own controller, integrate with a fixed step (sub-step it), clamp the position to the rope length and remove only the outward velocity. Separate the drawn anchor from the simulated pivot so assists can move the pivot and blend it back. Add, each behind a tunable: ground and obstacle clearance by shortening toward a desired length over several frames; blending entry velocity toward the tangent; steering as a rotation of velocity, strongest at the bottom of the arc; a cap on horizontal speed only; release that keeps velocity under normal gravity, with a jump option. For wrapping, keep a stack of anchors with the side each was wrapped on, subtract the segment length, and unwrap when the side flips.",
+  "symptoms": [
+   "swinging feels floaty",
+   "I always end up hanging under the hook",
+   "the rope jerks when it goes tight",
+   "the player hits the ground at the bottom of the swing",
+   "the rope goes through walls",
+   "the rope flickers on corners",
+   "releasing loses all my speed",
+   "the hook never attaches where I aim",
+   "swinging slows me down",
+   "players prefer walking to swinging"
+  ],
+  "engines": {
+   "unity": "DistanceJoint2D with maxDistanceOnly gives a rope-like limit for simple objects; for a player character, apply the constraint in your own controller in FixedUpdate and find corners with Physics2D.Linecast.",
+   "unreal": "Apply the length limit in the CharacterMovementComponent (a custom movement mode) and use a Cable Component for the look; its collision and stiffness options raise its cost, and it is not your gameplay rope.",
+   "godot": "DampedSpringJoint2D is a spring, not a rigid rope; for the player, constrain position in _physics_process and find corners with PhysicsDirectSpaceState2D.intersect_ray."
+  },
+  "vr": "Swinging moves the view fast and in arcs. Keep the horizon level, offer a vignette and teleport or auto-travel as an option, and let the arm throw the hook.",
+  "avoid": "Don't add assists to a puzzle where exact rope behavior is the rule being solved. Don't attach to empty sky in a game whose fantasy depends on surfaces. Don't cap total speed when the downswing is where speed comes from. Don't teleport the rope to a shorter length.",
+  "verify": "Record inputs and replay them at different frame rates and compare the path. Log attach height, rope length, speed at the bottom and at release, and ground contacts per swing. Test a swing from the lowest ground, under a low roof, around a single post and a thin beam (wrap and unwrap), and with a moving anchor. Watch new players swing down a straight line.",
+  "terms": [
+   "grappling hook",
+   "grapple",
+   "rope swing",
+   "web swinging",
+   "swinging physics",
+   "pendulum",
+   "tether",
+   "rope wrapping",
+   "ninja rope",
+   "rope length",
+   "momentum on release"
+  ],
+  "levers": [
+   "gravity during the swing and on the way up",
+   "rope length and whether it can grow",
+   "pivot offset from the visible anchor",
+   "entry velocity blending",
+   "steering strength through the arc",
+   "speed cap",
+   "ground and obstacle clearance",
+   "anchor choice: aim, marked points or surface feelers",
+   "release rule and jump boost",
+   "air control after release",
+   "camera swing and speed cues",
+   "level spacing: width and anchor height"
+  ],
+  "bar": {
+   "shipped": "Beyond a pendulum: several solver iterations per frame, a taut line, a pivot that can differ from the visible anchor, gradual shortening to clear ground and roofs, steering scaled by position in the arc, and release that keeps the swing's speed.",
+   "tells": [
+    "The player settles under the anchor and cannot swing in a straight line",
+    "The line jumps between slack and tight",
+    "Feet hit the ground at the bottom",
+    "A release feels heavier than the swing"
+   ],
+   "source": "Concrete Jungle Gym: Building Traversal in Marvel's Spider-Man"
+  }
+ }
+}

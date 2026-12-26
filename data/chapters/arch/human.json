@@ -90,59 +90,6 @@
   ]
  },
  {
-  "slug": "stable-handles",
-  "num": "784",
-  "name": "Stable handles",
-  "title": "Generational handles: safe references to dead objects",
-  "level": "core",
-  "tagline": "Your missile is still homing on an enemy that died, or on whatever took its place",
-  "text": "You fire a homing missile at a drone. The drone explodes before it arrives, a health pack spawns, and the missile swerves into the health pack. It remembered \"object number 2\", and number 2 has a new tenant.\n\nPicture the game's objects as a row of lockers. A ticket that says only \"locker 2\" opens whatever is inside today. So stamp each locker with a counter and add one every time it is emptied. Your ticket now says \"locker 2, third owner\". If the counter has moved on, the ticket is stale and you get nothing. The locker number is the ==index==, the counter is the ==generation==, and the pair is a ==handle==.\n\nDoom 3 does this. Its entity references pack a slot number and a spawn count into one integer, and hand back nothing when the counts disagree. Quake III took a milder precaution: its server tries not to reuse a freed slot for a second, so that other players do not see one thing seem to turn into another.\n\nEngines have their own versions. In Unity, a destroyed object compares equal to null. In Unreal, a weak pointer turns empty when its object is destroyed, while a raw C++ pointer is left dangling.\n\nThe price is that you must look the object up each time you use it, and decide what to do when it is gone. Should the missile fly on, pick a new target or fizzle?",
-  "sections": [
-   [
-    "When to use it",
-    "Use handles when something remembers an object that can die first: targets, the last attacker, an owner, a selected unit, a queued event, a network message, a timer callback. They are the natural choice when objects live in arrays or pools and get reused. Where your engine already tracks destroyed references, use that instead of building your own. For objects that live as long as the level, a plain reference is fine."
-   ],
-   [
-    "Implementation example",
-    "```\nhandle = { index, generation }\n\nfunction spawn(object):\n    i = free.pop()\n    slot[i].object = object\n    slot[i].alive = true\n    return { i, slot[i].generation }\n\nfunction destroy(h):\n    if get(h) == null: return       // already gone\n    slot[h.index].alive = false\n    slot[h.index].generation += 1   // old handles go stale\n    free.push(h.index)\n\nfunction get(h):\n    s = slot[h.index]\n    if not s.alive or s.generation != h.generation: return null\n    return s.object\n\n// drone = {2, 0}. destroy it, spawn a pack: {2, 1}\n// get(drone) -> null\n```"
-   ],
-   [
-    "Common mistakes",
-    "Storing the pointer you got from the lookup and using it next frame. Recycling a pooled object without raising its generation, so old handles still match. Giving a counter so few bits that it wraps while someone still holds an old handle. Saving a memory address or a runtime instance number to disk. Checking validity only when the target is first chosen. Clearing targets by hand from every holder and missing one. Forgetting that a pooled object is never destroyed, so a null check passes."
-   ],
-   [
-    "Practice",
-    "Make ten enemies in an array and a turret that remembers an index. Destroy the target and spawn a new enemy in the same slot, and watch the turret follow it. Add the generation and repeat. Then save the game with the turret aiming and load it."
-   ]
-  ],
-  "related": [
-   [
-    "object-pooling",
-    "Object pooling"
-   ],
-   [
-    "entity-component-system",
-    "Entity Component System (ECS)"
-   ],
-   [
-    "component-composition",
-    "Component composition over inheritance"
-   ],
-   [
-    "save-games",
-    "Save games"
-   ],
-   [
-    "async-asset-loading",
-    "Soft references and async loading"
-   ],
-   [
-    "lock-on-targeting",
-    "Lock-on targeting"
-   ]
-  ]
- },
- {
   "slug": "data-driven-design",
   "num": "92",
   "name": "Data-driven design",
@@ -462,6 +409,100 @@
   ]
  },
  {
+  "slug": "stable-handles",
+  "num": "784",
+  "name": "Stable handles",
+  "title": "Generational handles: safe references to dead objects",
+  "level": "core",
+  "tagline": "Your missile is still homing on an enemy that died, or on whatever took its place",
+  "text": "You fire a homing missile at a drone. The drone explodes before it arrives, a health pack spawns, and the missile swerves into the health pack. It remembered \"object number 2\", and number 2 has a new tenant.\n\nPicture the game's objects as a row of lockers. A ticket that says only \"locker 2\" opens whatever is inside today. So stamp each locker with a counter and add one every time it is emptied. Your ticket now says \"locker 2, third owner\". If the counter has moved on, the ticket is stale and you get nothing. The locker number is the ==index==, the counter is the ==generation==, and the pair is a ==handle==.\n\nDoom 3 does this. Its entity references pack a slot number and a spawn count into one integer, and hand back nothing when the counts disagree. Quake III took a milder precaution: its server tries not to reuse a freed slot for a second, so that other players do not see one thing seem to turn into another.\n\nEngines have their own versions. In Unity, a destroyed object compares equal to null. In Unreal, a weak pointer turns empty when its object is destroyed, while a raw C++ pointer is left dangling.\n\nThe price is that you must look the object up each time you use it, and decide what to do when it is gone. Should the missile fly on, pick a new target or fizzle?",
+  "sections": [
+   [
+    "When to use it",
+    "Use handles when something remembers an object that can die first: targets, the last attacker, an owner, a selected unit, a queued event, a network message, a timer callback. They are the natural choice when objects live in arrays or pools and get reused. Where your engine already tracks destroyed references, use that instead of building your own. For objects that live as long as the level, a plain reference is fine."
+   ],
+   [
+    "Implementation example",
+    "```\nhandle = { index, generation }\n\nfunction spawn(object):\n    i = free.pop()\n    slot[i].object = object\n    slot[i].alive = true\n    return { i, slot[i].generation }\n\nfunction destroy(h):\n    if get(h) == null: return       // already gone\n    slot[h.index].alive = false\n    slot[h.index].generation += 1   // old handles go stale\n    free.push(h.index)\n\nfunction get(h):\n    s = slot[h.index]\n    if not s.alive or s.generation != h.generation: return null\n    return s.object\n\n// drone = {2, 0}. destroy it, spawn a pack: {2, 1}\n// get(drone) -> null\n```"
+   ],
+   [
+    "Common mistakes",
+    "Storing the pointer you got from the lookup and using it next frame. Recycling a pooled object without raising its generation, so old handles still match. Giving a counter so few bits that it wraps while someone still holds an old handle. Saving a memory address or a runtime instance number to disk. Checking validity only when the target is first chosen. Clearing targets by hand from every holder and missing one. Forgetting that a pooled object is never destroyed, so a null check passes."
+   ],
+   [
+    "Practice",
+    "Make ten enemies in an array and a turret that remembers an index. Destroy the target and spawn a new enemy in the same slot, and watch the turret follow it. Add the generation and repeat. Then save the game with the turret aiming and load it."
+   ]
+  ],
+  "related": [
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "entity-component-system",
+    "Entity Component System (ECS)"
+   ],
+   [
+    "component-composition",
+    "Component composition over inheritance"
+   ],
+   [
+    "save-games",
+    "Save games"
+   ],
+   [
+    "async-asset-loading",
+    "Soft references and async loading"
+   ],
+   [
+    "lock-on-targeting",
+    "Lock-on targeting"
+   ]
+  ]
+ },
+ {
+  "slug": "object-pooling",
+  "num": "27",
+  "name": "Object pooling",
+  "title": "Object pooling: reuse bullets instead of spawning",
+  "level": "core",
+  "tagline": "Reuse objects to avoid creating new ones",
+  "text": "A recycled projectile curves toward the last enemy it chased. Nobody told it to: the bullet was reused, and its old target came with it. That is the typical bug of an ==object pool==, a set of bullets built while the level loads and handed out again and again.\n\nThe pool exists because building and discarding has a cost. In a language with a ==garbage collector==, every discarded bullet becomes work for later, and that work can arrive as one long frame in the middle of a fight. A pool creates no garbage while you shoot. Firing takes an idle bullet, resets every field and switches it on. When the bullet expires, it goes back.\n\nTo size the pool, multiply the fire rate by the time each bullet lives. In the demo, a bullet crosses the screen in about 0.63 seconds, so 120 shots a second keep about 76 in use. Hold to fire 400 a second and you need around 250, so the pool of 150 runs out. Raise it to 280 and the misses stop. Those extra slots take up memory even while the weapon is idle, and you still have to choose what happens on the day the pool is empty. The pauses in the demo are modeled, so measure your own game before adding a pool.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for things that come and go many times a second: bullets, hit effects, damage numbers, sounds, rows in a long list. Skip it for things created once per level. Measure first in C++ or Rust, where freeing memory does not pause the game and the gain is smaller."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction fire(position, velocity):\n    b = pool.take()\n    if b == none: return\n    b.position = position\n    b.velocity = velocity\n    // everything\n    b.age = 0; b.alreadyHit.clear(); b.trail.reset()\n    b.active = true\n\nfunction expire(b):\n    b.active = false\n    pool.giveBack(b)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Resetting the position but not the rest, so a new bullet appears with an old trail, an old target or half its life gone. Returning the same object twice, which hands it to two owners. Keeping a reference to a missile after it went back, and then following whatever it became. Making the pool huge just in case and paying for memory nobody uses."
+   ]
+  ],
+  "related": [
+   [
+    "garbage-collection-hitches",
+    "Garbage collection hitches"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "voice-limiting",
+    "Voice limiting and priority"
+   ],
+   [
+    "frame-budget",
+    "Frame budget"
+   ]
+  ]
+ },
+ {
   "slug": "data-oriented-design",
   "num": "61",
   "name": "Data-oriented design and ECS",
@@ -585,47 +626,35 @@
   ]
  },
  {
-  "slug": "lockstep-architecture",
-  "num": "510",
-  "name": "A simulation built for the network",
-  "title": "Lockstep architecture: a simulation built for netcode",
+  "slug": "script-vm",
+  "num": "317",
+  "name": "A tiny scripting VM",
+  "title": "How a scripting VM works: build a tiny one",
   "level": "deep",
-  "tagline": "Thousands of units over a modem, if every order waits two turns",
-  "text": "Age of Empires wanted eight players and armies of archers on a 28.8k modem. Sending where every unit is would have capped the game at about 250 moving units, so Ensemble sent only the ==commands== and ran the same simulation on every machine. Deterministic lockstep is that idea. This lesson is about what the rest of the program has to look like for it to hold.\n\nThe game is cut into ==communication turns==, separate from drawn frames, typically 200 ms long. An order given during turn 1000 runs on turn 1002, so there is a whole turn to deliver it while everyone keeps animating. A turn cannot end until every machine's orders have arrived, so the slowest computer and the worst link set the pace. Ensemble's ==speed control== had each client report its frame rate and ping, and the host lengthened turns quickly when the network got worse and shortened them slowly when it recovered.\n\nThat shapes the code. Input never touches a unit; it makes a command, and the command is checked when sent and again when run. Nothing inside the simulation may depend on the machine: not the frame rate, the camera, a setting or spare time. Random terrain sounds drawing from the game's random numbers were enough to make machines disagree. The reward is that a recording of commands is a replay and a repro case for a bug.\n\nThe price arrives when two machines differ. A deer placed slightly wrong foraged differently, and minutes later the food counts did not match. The team sifted traces of 50 MB to find such causes, and for its next engine built sync checking into the code from the start. Feel is the other cost, and it was measured early: a steady half second was playable, while a delay that jumped between 80 and 500 ms was not.",
+  "tagline": "Pause a scripted patrol and resume at the right instruction",
+  "text": "A designer writes a patrol: walk to the gate, wait two seconds, walk back, start again. If the game runs that like ordinary code, everything stops at the wait, because nothing else can happen until the script is done. And a patrol is never done.\n\nSo the game turns the script into a list of small instructions such as MOVE, WAIT and JUMP, and reads that list one instruction at a time. The part of the game that reads and runs these instructions is a ==virtual machine==. All guards share one list, and each keeps its own ==program counter==, the number of its next instruction. At a WAIT, a guard stops reading and gives control back. Many frames later it goes on from the same place.\n\nIn the demo, each block is an instruction, and the outlined one is next. The upper patrol has a mistake that comes and goes: its last jump leads back to itself. Tap to switch it on or off. A loop like that would freeze the game if nobody counted. An ==instruction budget== lets each guard run only 4 instructions per tick, so the upper one gets nowhere and the lower one keeps walking.\n\nThe budget counts instructions and says nothing about time. One instruction that asks for a path across the map can cost more than thousands of simple ones, so limit those calls separately.",
   "sections": [
    [
     "When to use it",
-    "Choose it at the start of a project with many units and few players, where orders can wait a fraction of a second: real-time strategy, factory and city builders, large tactics games. It reaches into every system, so it is expensive to add later. Skip it when players join and leave freely, when a client must not know hidden state, or when controls need an answer within a frame."
+    "Use a script machine when designers or players write behavior that must pause and resume, when a new script should not need a rebuild of the game, or when a broken script must not freeze everything. If programmers write all the behavior, coroutines in the engine's own language do the same with better tools. For a full language, embed Lua before you design one; writing your own pays off for a small set of commands such as move, wait, say and jump."
    ],
    [
     "Implementation example",
-    "```\n// three layers, one way only\ninput/UI  -> Command{ player, turn, kind, target }     // never edits the world\nturn layer-> run when all players' commands for the turn are here\nsimulation-> step(world, commands)   // no clock, camera, settings or UI\nview      <- reads world, interpolates, plays sounds with its own RNG\n\nSEND_AHEAD = 2\non order:      cmd.turn = turn + SEND_AHEAD; send_to_all(cmd)\nend of turn:   send Done{ turn, avg_frame_ms, worst_ping }\n               every N turns also send hash(world)\nhost:          next_len = rises fast to cover worst_ping,\n                          falls slowly to what the slowest can render\nsync_check(\"random\", rng.state, file, line)   // compiled out in release\n```"
+    "```\npatrol = [ MOVE a, WAIT 1.0, MOVE b, WAIT 2.0, JUMP 0 ]     // one program, shared by every guard\n\ntick(guard, dt):\n    guard.wait -= dt\n    if guard.wait > 0: return\n    guard.wait = 0\n    repeat BUDGET times:                    // 100 is plenty for a patrol\n        op, arg = program[guard.pc]\n        if op == END: return\n        guard.pc += 1                       // move on first, or the resumed guard waits again\n        if op == MOVE: guard.goTo(arg)\n        if op == JUMP: guard.pc = arg\n        if op == WAIT: guard.wait = arg; return     // yield until a later tick\n    warn(\"budget used up at\", guard.pc)     // continue from here on the next tick\n```\nEach guard has only its own `pc` and `wait`. A script that jumps to itself burns its 100 steps, gives control back, and the other guards walk on."
    ],
    [
     "Common mistakes",
-    "Letting UI, AI helpers or audio write to the world or draw from its random numbers. Tying turn length to the render rate. Changing turn length in big jumps, which players feel more than a longer steady delay. Keeping a setting that changes rules outside the command stream, so machines run different rules. Removing network metering before the final code is in. Counting on a transport's promise of order and delivery without a test program that checks it. Sending every repeated click: a filter for identical orders cut Ensemble's spikes."
+    "Yielding is scheduling, not isolation. Validate opcodes, branch targets and host capabilities before executing untrusted data."
    ]
   ],
   "related": [
    [
-    "deterministic-lockstep",
-    "Deterministic lockstep and input replays"
+    "save-migrations",
+    "Save formats and migrations"
    ],
    [
-    "command-pattern",
-    "Command pattern"
-   ],
-   [
-    "simulation-determinism",
-    "Why does the same input give a different result?"
-   ],
-   [
-    "replay-systems",
-    "Replay systems"
-   ],
-   [
-    "rollback-netcode",
-    "Rollback netcode"
+    "fixed-point-math",
+    "Fixed-point math"
    ]
   ]
  }

@@ -48,7 +48,7 @@ From [1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond](
 
 ## Targets and checks
 
-Run two clients on different hardware and build types for an hour of AI against AI and compare hashes every turn. Replay the recording and compare the final hash. Throttle one client to half frame rate and add 300 ms to another: turns must lengthen smoothly without stalls. Corrupt one value on purpose and check that the dump names the first differing record. Runnable recipes: [determinism](../../game-verify/determinism.md), [performance](../../game-verify/performance.md).
+Run two clients on different hardware and build types for an hour of AI against AI and compare hashes every turn. Replay the recording and compare the final hash. Throttle one client to half frame rate and add 300 ms to another: turns must lengthen smoothly without stalls. Corrupt one value on purpose and check that the dump names the first differing record. Runnable recipes: [network](../../game-verify/network.md), [determinism](../../game-verify/determinism.md).
 
 ## Reference design
 

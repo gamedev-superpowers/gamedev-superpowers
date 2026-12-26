@@ -20,7 +20,7 @@ Do not use MDA as a checklist to justify a design after the fact; use it to deci
 
 ## Targets and checks
 
-For each goal, show a graph of the target dynamic from at least three playtests before and after the mechanic change, and the players' own words about how it felt. Runnable recipes: [feel](../../game-verify/feel.md).
+For each goal, show a graph of the target dynamic from at least three playtests before and after the mechanic change, and the players' own words about how it felt.
 
 ## Reference design
 

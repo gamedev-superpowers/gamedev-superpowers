@@ -82,50 +82,6 @@
   ]
  },
  {
-  "slug": "coyote-time",
-  "num": "06",
-  "name": "Coyote time",
-  "title": "What is coyote time in games, and how to code it",
-  "level": "intro",
-  "tagline": "A grace period after you leave the ledge",
-  "text": "You run off a ledge, press jump a moment too late, and fall. You saw the edge in time; your thumb was just a few frames behind your eyes. ==Coyote time== forgives that: for about ==a tenth of a second== after the feet leave the ground, the game still accepts a jump, like a cartoon coyote that has not looked down yet.\n\nIn the demo both runners get the same late press. One has already lost the right to jump and drops. The other clears the gap. Most players never notice the rule; they only notice that the game feels fair.\n\nThe cost is small but real. The window must be measured in seconds, not frames, and it must close the instant a jump starts, or players get a free second jump in the air.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it in action platformers where forgiving, responsive jumps match the game's feel (paired with input buffering for early presses). Shorten it or leave it out in realistic simulations, climbing/physics games, or precision platformers where exact edge footing is the point. Before adding coyote time for a bad jump, check gravity curves, jump apex timing, and ground-collision shapes first."
-   ],
-   [
-    "Implementation example",
-    "```\nif onFloor and not rising: sinceFloor = 0   // the takeoff frame does not count\nelse:                      sinceFloor += dt\n\nif pressed(JUMP) and sinceFloor < 0.12:\n    velocity.y = JUMP_SPEED\n    sinceFloor = INFINITY  // this ledge is used up\n```"
-   ],
-   [
-    "Common mistakes",
-    "Leaving the timer open after a jump, which gives a free second jump in the air. Letting the ground check still report contact on the takeoff frame, so the timer resets at once. Counting frames instead of seconds, which halves the grace period at 120 fps. Starting the fall animation on the first airborne frame, so a jump that works still looks like a mistake."
-   ]
-  ],
-  "related": [
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
-   [
-    "acceleration-and-friction",
-    "Acceleration and friction"
-   ],
-   [
-    "feedback-latency",
-    "Feedback latency"
-   ]
-  ],
-  "brain": {
-   "fact": "Simple visual reaction time averages about 213 ms in healthy adults once hardware delay is removed. Nobody can wait to see the edge and then press, so players aim the press ahead of time, and an aimed press lands a little early or a little late. The grace window accepts the late ones.",
-   "source": {
-    "source": "factors-influencing-the-latency-of-simple-reaction-time",
-    "why": "Calibrated reaction-time test on 1,469 adults: mean visual simple RT of 213 ms after correcting for hardware delay, slower with age."
-   }
-  }
- },
- {
   "slug": "screen-shake",
   "num": "07",
   "name": "Screen shake",
@@ -179,518 +135,150 @@
   }
  },
  {
-  "slug": "acceleration-and-friction",
-  "num": "10",
-  "name": "Acceleration and friction",
-  "title": "Movement acceleration and friction for tight controls",
-  "level": "core",
-  "tagline": "Speed that builds up and fades out",
-  "text": "Set a character's speed straight from the stick and every turn happens in a single frame. It is precise, but it has no weight, like moving a cursor. ==Acceleration== moves the current speed toward the speed the player asked for, a little each frame; ==friction== or deceleration brings it back to zero when they let go.\n\nThe time it takes is the feel. About ==0.1 s== to full speed is snappy, half a second is ice. Many platformers stop faster than they start and turn around fastest of all, so the character never seems to slide away from the player's intent. The graphs in the demo show both versions answering the same input.\n\nThe cost is precision. Every frame of ramp is a frame where the character is not where the player wants it, so precision games use very short ramps and save slow ones for ice, vehicles and heavy characters.",
+  "slug": "controller-rumble",
+  "num": "723",
+  "name": "Controller rumble",
+  "title": "Controller vibration in games: rumble patterns that work",
+  "level": "intro",
+  "tagline": "Short patterns in the player's hands, each saying one thing",
+  "text": "You drop from a high ledge and the pad thumps in your palms. A moment later it gives a small, sharp tick: your special shot is ready. You did not have to look anywhere for either one. That is ==rumble== doing its job.\n\nA standard gamepad has two vibration motors. On Xbox-style pads the left one is ==low-frequency==, a heavy thud, and the right one is ==high-frequency==, a light buzz. Some Xbox pads add a small motor in each trigger. From code you mostly get two controls: how strong and how long. A motor also needs time to spin up. The Hi-Fi Rush team found that a buzz on every beat would never stop, so they kept it for the beats with an impact.\n\nThat is enough if each pattern means one thing. Celeste picks from a few named strengths and lengths: a light, short tap on landing, a strong, medium one for a dash. On Returnal, the sound designer saved the most intense pulses for the worst threats and biggest weapons, so they could still surprise you.\n\nPlayStation's DualSense goes further. Its haptics work much like a speaker, so you can design them the way you design sound, and Insomniac starts from the audio. Its ==adaptive triggers== push back: in Returnal you pull halfway to focus your aim, feel a click, then pull through for the alternate shot.\n\nSome players cannot use any of it. Vibration can hurt wrists and overwhelm people with sensory sensitivities. Give a switch and a strength slider, never make rumble the only warning, and stop it when the game pauses.",
   "sections": [
    [
     "When to use it",
-    "Use it for any character or vehicle the player steers. Use nearly instant response where exact positions matter, as in a grid game or a bullet hell. Use long times for ships, sleds and ice. Change the times first and the top speed second, because the times do most of the work."
+    "Use it for things that would touch the character: landings, hits taken, recoil, surfaces under a car, and a few cues the player waits for, such as a charged shot. Skip it for events the player did not cause and cannot act on, and in games played mostly with a mouse. For vibration in VR hands, see the haptics lesson."
    ],
    [
     "Implementation example",
-    "```\ngoal = input.x * TOP_SPEED\nif input.x == 0:              rate = TOP_SPEED / STOP_TIME\nelse if goal * velocity.x < 0: rate = TOP_SPEED / START_TIME * 2\nelse:                         rate = TOP_SPEED / START_TIME\nif not onFloor: rate *= 0.5\nvelocity.x = approach(velocity.x, goal, rate * dt)\n```"
+    "```\n# (low motor, high motor, seconds): a start, tune by hand\nPATTERNS = { land:  (0.4, 0.0, 0.12),\n             hurt:  (0.8, 0.3, 0.25),\n             ready: (0.0, 0.6, 0.10) }\n\nfunction rumble(name): active.add(copy(PATTERNS[name]))\n\nfunction update(real_dt):\n    if paused: active.clear()\n    low = high = 0\n    for p in active:\n        low = max(low, p.low); high = max(high, p.high)\n        p.seconds -= real_dt\n    active.remove_where(seconds <= 0)\n    pad.set_motors(low * setting, high * setting)   # setting 0..1\n```"
    ],
    [
     "Common mistakes",
-    "Multiplying the velocity by 0.9 each frame as friction, which stops the character sooner at a higher frame rate. Adding a push and a separate speed limit that fight each other, so a boost pad gets canceled on the next frame. Using the same low rate to turn around as to start, which makes the character feel stuck. Tuning with a gamepad and never trying a keyboard."
+    "One buzz for every event. Pulses so short or weak that the motor never gets going. Adding effects together until both motors sit at full. A rumble that keeps going in the pause menu or after the character dies. Vibration as the only sign of danger. A single on or off switch buried in a submenu, with no strength setting."
+   ],
+   [
+    "Practice",
+    "Make patterns for a landing, taking damage and a charged shot. Hand the pad to someone, have them close their eyes, trigger one at random and ask which it was. Change strength, motor and length until they get it right every time."
    ]
   ],
   "related": [
    [
-    "coyote-time",
-    "Coyote time"
+    "haptics",
+    "Haptics"
    ],
    [
-    "easing",
-    "Easing"
-   ],
-   [
-    "delta-time",
-    "Delta time"
-   ],
-   [
-    "camera-deadzone",
-    "Camera deadzone"
-   ]
-  ]
- },
- {
-  "slug": "easing",
-  "num": "11",
-  "name": "Easing",
-  "title": "Easing functions in games: ease in, ease out, tweens",
-  "level": "core",
-  "tagline": "Movement that speeds up and slows down",
-  "text": "Slide a menu in at constant speed and it looks mechanical, because real objects take time to start and stop. An ==easing curve== changes how far along a move is at each moment, without changing how long it lasts. ==Ease-out== starts fast and settles, which suits things that respond to the player; ==ease-in== starts slow, which suits things leaving.\n\nEvery row in the demo covers the same distance in the same time. The dots are equal slices of time, so wide gaps mean fast and tight gaps mean slow. Robert Penner's easing equations, published in his 2002 book on Flash, are still the standard set.\n\nThe cost is latency. An ease-in delays the visible response, so a button that eases in feels sluggish. Use ease-out for anything the player triggers, and keep UI moves under about 300 ms.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it when you know where the move starts, where it ends and how long it takes: menus, doors, pickups, camera cuts, score counters. When the target keeps moving, use a spring or a damped follow instead, because a curve needs a fixed end point."
-   ],
-   [
-    "Implementation example",
-    "```\nfunction easeOut(t): return 1 - (1 - t)^3\nfunction easeIn(t):  return t^3\n\nfunction update(dt):\n    elapsed = min(elapsed + dt, duration)\n    panel.x = lerp(fromX, toX, easeOut(elapsed / duration))\n\nfunction moveTo(x):  // also safe in the middle of a move\n    fromX = panel.x; toX = x; elapsed = 0\n```"
-   ],
-   [
-    "Common mistakes",
-    "Blending from the current position and also advancing the progress, which applies the curve twice. Using a curve that overshoots on a health bar or an opacity, where values past the end make no sense. Making frequent menus wait half a second for a pretty curve. Restarting from the old start point when the player reverses halfway, so the panel jumps."
-   ]
-  ],
-  "related": [
-   [
-    "delta-time",
-    "Delta time"
-   ],
-   [
-    "squash-and-stretch",
-    "Squash and stretch"
-   ],
-   [
-    "animation-blending-ik",
-    "Animation blending and IK"
+    "hit-stop",
+    "Hit stop"
    ],
    [
     "screen-shake",
     "Screen shake"
+   ],
+   [
+    "juice-and-feedback-layers",
+    "Juice and feedback layers"
+   ],
+   [
+    "planning-accessibility",
+    "Accessibility from the start"
    ]
-  ],
-  "brain": {
-   "fact": "Human reaching movements follow a smooth bell-shaped velocity profile that minimizes jerk. Ease-in-out curves resemble natural motion, while linear motion with instant starts and stops looks mechanical.",
-   "source": {
-    "kind": "paper",
-    "title": "The coordination of arm movements: an experimentally confirmed mathematical model",
-    "by": "Tamar Flash, Neville Hogan",
-    "year": 1985,
-    "venue": "Journal of Neuroscience 5(7)",
-    "doi": "10.1523/JNEUROSCI.05-07-01688.1985",
-    "why": "The minimum-jerk model: reaching movements have smooth, bell-shaped velocity profiles."
-   }
-  }
+  ]
  },
  {
-  "slug": "input-buffering",
-  "num": "08",
-  "name": "Input buffering",
-  "title": "What is input buffering? Jump and attack buffers",
+  "slug": "feedback-latency",
+  "num": "72",
+  "name": "Feedback latency",
+  "title": "What is input lag, and when do players feel it?",
   "level": "core",
-  "tagline": "Remember a press that came slightly early",
-  "text": "A player falling toward the ground presses jump just before landing. The game checks the button, sees a character in the air and ignores it. From the player's side, the button did not work. An ==input buffer== keeps the press for about ==a tenth of a second== and tries again every frame until it can act.\n\nIn the demo both characters get the same early press, and only the bottom one jumps when it lands. Fighting games use the same idea to make combos possible: the next move is pressed during the current one and comes out on the first frame it is allowed.\n\nThe cost is surprise. A buffer that is too long fires actions the player has already changed their mind about, such as a jump after they decided to stay. Keep it short, clear it when used, and let a newer press replace an older one.",
+  "tagline": "under 100 ms it feels like you did it",
+  "text": "Press a button and nothing happens for a fifth of a second: the game did respond, but it no longer feels like you did it. When a response arrives within about ==100 ms==, people feel they caused it directly. Longer gaps feel like the game reacting, and beyond about a second attention drifts.\n\nIn fast games every stage adds delay: input polling, the game update, rendering, the display queue and the monitor itself. A game can feel sluggish at a high frame rate if this ==input pipeline== is deep. In the demo the top button waits for the server before reacting and the bottom one flashes and plays a sound at once, while the real result still comes later.\n\nThe cost of fixing it is design work, not only optimization: give every input an ==immediate local response==, then reconcile with the real result. Measure end-to-end latency with a high-speed camera or a latency tester instead of guessing.",
   "sections": [
    [
     "When to use it",
-    "Use it for jumps before landing, attacks pressed near the end of the previous swing, and turns in a maze game pressed before the corner. Fighting games use longer windows to let players chain moves. Skip it for actions that cannot be undone, such as spending a rare item."
+    "Every interactive game, most critically in rhythm, fighting, shooting and VR. Also for UI: menus that respond within 100 ms feel instant; loading actions longer than ~1 s need a progress indicator."
    ],
    [
     "Implementation example",
-    "```\nif pressed(JUMP):\n    jumpPressedAt = now\n\nif onFloor and now - jumpPressedAt < 0.10:\n    jump()\n    jumpPressedAt = -INFINITY  // one press, one jump\n```"
+    "```\n// frame N\ninput = pollInputLate()                    // as close to simulation as possible\nif input.pressed(FIRE):\n    playLocalSfx(\"fire\"); startMuzzleFlash()        // same-frame feedback\n    sendToServer(FireCommand(time = now))           // authoritative result later\nsimulate(dt); render()\ngpu.limitFramesInFlight(1)\n```"
    ],
    [
     "Common mistakes",
-    "Checking whether the button is held, not when it was pressed, so holding jump makes the character hop forever. Keeping the window so long that an old press fires after the player changed their mind. Forgetting to clear the buffer during a cutscene or a stun. Reading input only in the physics step, which can miss a quick tap between two steps."
+    "Waiting for the server before showing any response. Triple buffering and long render queues in a fast game. Measuring only frame time, not end-to-end latency. Playing hit sounds only when damage is confirmed. Testing on a low-latency dev monitor when players use TVs with 50+ ms of processing."
    ]
   ],
   "related": [
    [
-    "coyote-time",
-    "Coyote time"
+    "input-buffering",
+    "Input buffering"
    ],
    [
     "hit-stop",
-    "Hit stop"
+    "Hit-stop"
    ],
    [
-    "state-machine",
-    "Finite state machine"
+    "frame-budget",
+    "Frame budget"
    ],
    [
-    "feedback-latency",
-    "Feedback latency"
+    "reprojection",
+    "Reprojection and missed frames"
+   ],
+   [
+    "network-interpolation",
+    "Network interpolation"
    ]
   ],
   "brain": {
-   "fact": "When tapping along with a beat, people's taps land before the beat on average, by tens of milliseconds (the negative mean asynchrony). Timed inputs tend to arrive early, which is what an input buffer forgives.",
+   "fact": "People perceive a voluntary action and its sensory effect as closer together in time than they really are (intentional binding), but only when the action is their own. Fast, reliable feedback strengthens that bond between press and result.",
    "source": {
     "kind": "paper",
-    "title": "Sensorimotor synchronization: A review of the tapping literature",
-    "by": "Bruno H. Repp",
-    "year": 2005,
-    "venue": "Psychonomic Bulletin & Review 12(6)",
-    "doi": "10.3758/BF03206433",
-    "why": "Review of tapping to a beat, including the negative mean asynchrony (taps land before the beat)."
-   }
-  }
- },
- {
-  "slug": "invincibility-frames",
-  "num": "09",
-  "name": "Invincibility frames",
-  "title": "What are i-frames? Invincibility frames in games",
-  "level": "core",
-  "tagline": "A moment of safety after taking damage",
-  "text": "Touch a spike for a sixth of a second and the game checks the collision ten times. If every check takes health, one mistake costs the whole bar. ==Invincibility frames== (i-frames) stop that: the first hit counts, then the character ignores damage for a moment and has time to get away. A ==blinking sprite== tells the player they are safe.\n\nIn the demo the top lane takes damage on every frame of contact and the bottom lane is safe for 0.75 s after a hit. Dodge rolls use the same idea in reverse: the safe window sits at the start of the roll, which is why timing a dodge feels skillful.\n\nThe cost is exploitability. Long i-frames let players walk through hazards, and i-frames on a dodge make it the answer to everything if the window is generous. Tune the window per action, and make it visible.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it for players in action games and for anything that can stand inside a hazard. Give most enemies no timer, or quick weapons will feel weak; remember which targets each swing already hit instead. Shorten the window on harder settings."
-   ],
-   [
-    "Implementation example",
-    "```\nfunction takeDamage(amount, source):\n    if now < safeUntil and not source.ignoresSafety:\n        return\n    health -= amount\n    safeUntil = now + 0.75\n    velocity = away(source.position) * KNOCKBACK\n\nfunction draw():\n    visible = now >= safeUntil or fract(now * 10) < 0.5\n```"
-   ],
-   [
-    "Common mistakes",
-    "Stopping the blink before the protection ends, or after it. The player trusts what they see, so both must use one timer. Leaving the character inside the hazard when the window closes, which makes a slow version of the same bug. Giving an enemy one shared timer, so a weak hit blocks a strong one. Flashing the whole screen at high contrast, which can trigger seizures."
-   ]
-  ],
-  "related": [
-   [
-    "hitbox-hurtbox",
-    "Hitbox and hurtbox"
-   ],
-   [
-    "hit-stop",
-    "Hit stop"
-   ],
-   [
-    "telegraphing",
-    "Telegraphing attacks"
-   ],
-   [
-    "state-machine",
-    "Finite state machine"
-   ]
-  ],
-  "brain": {
-   "fact": "After noticing one important event, people are poor at detecting a second one presented 180-450 ms later (the attentional blink). A hit followed immediately by another is often not perceived as two separate events, so brief invulnerability matches what the player can actually follow.",
-   "source": {
-    "kind": "paper",
-    "title": "Temporary suppression of visual processing in an RSVP task: An attentional blink?",
-    "by": "Jane E. Raymond, Kimron L. Shapiro, Karen M. Arnell",
-    "year": 1992,
-    "venue": "Journal of Experimental Psychology: Human Perception and Performance 18(3)",
-    "doi": "10.1037/0096-1523.18.3.849",
-    "why": "After identifying one target, a second is poorly detected in a ~270 ms window starting ~180 ms later."
+    "title": "Voluntary action and conscious awareness",
+    "by": "Patrick Haggard, Sam Clark, Jeri Kalogeras",
+    "year": 2002,
+    "venue": "Nature Neuroscience 5(4)",
+    "doi": "10.1038/nn827",
+    "why": "Intentional binding: a voluntary action and its effect are perceived as closer together in time than they really are."
    },
-   "caveat": "The attentional blink was measured with rapid letter streams; it supports the timing scale of i-frames rather than proving their exact length."
+   "caveat": "How large a delay still binds depends on the task and the person; the common '100 ms' rule comes from Card, Moran & Newell's perceptual cycle (50-200 ms), not from a single sharp threshold."
   }
  },
  {
-  "slug": "forgiveness-mechanics",
-  "num": "499",
-  "name": "Forgiveness beyond coyote time",
-  "title": "Forgiving platformers: corner correction and apex hang",
+  "slug": "slow-motion",
+  "num": "718",
+  "name": "Slow motion",
+  "title": "Slow motion in games: time scale, audio and bullet time",
   "level": "core",
-  "tagline": "Give a near miss the result the player meant",
-  "text": "You jump, clip the corner of a ledge by two pixels and fall. You pressed the right button at about the right moment, and the game answered with geometry. ==Forgiveness mechanics== are small hidden rules that give a near miss the result the player meant.\n\nCoyote time and input buffering forgive timing. Position can be forgiven too. In Celeste, if your head hits a corner on the way up, the game slides you around it, and a sideways dash that clips a ledge pops you up onto it. The shipped code allows 4 pixels for each, on a 320×180 screen. That is ==corner correction==. Celeste also halves gravity near the top of a jump while the button is held, which buys a moment to aim the landing.\n\nSeth Coster's GDC 2020 talk on Levelhead adds the same idea for shapes: make hazards hurt in a smaller area than they are drawn, make pickups collect from a larger one, and when an enemy contact could go either way, check the good outcome first. A retry button that players squeezed by accident had to be held for 0.3 seconds.\n\nThe cost is that every rule is one more case where the simulation does not do what it shows. Too generous and a gap no longer asks for anything, or the character visibly jerks sideways. Speedrunners will find each one, so decide which are part of the game.",
+  "tagline": "Slowing the world is one line. Deciding what stays fast is the job",
+  "text": "A rocket leaves the launcher, everything drops to a crawl, and suddenly you have a full second to choose where to jump. ==Slow motion== starts as one number that multiplies the game's time step. Then you find out what should not have been multiplied.\n\nSome things must run on ==unscaled time==, the real clock: reading the controls, menus, and the countdown that ends the effect. Sound is a choice. Superhot lets it play on while time crawls, because a frozen world would be silent. Killing Floor slows to 20% speed, but sound pitched down that far was awful. Half speed sounded best, and then automatic weapons drifted out of sync until the team fixed them.\n\nThe way in and out matters too. Dreamscaper's team tried stopping dead on a hit and found it disruptive, so they ease the ==time scale== along a curve. They use the same system to slow time in a dodge. For a big hit, developer Megan Fox waits a split second, so that particles and poses have opened up, and ends the effect early.\n\nIn Max Payne 3 online, bullet time catches only the players in its user's line of sight. Both bodies slow, but the user still fires and reloads at a normal pace, and you escape by getting out of view. Killing Floor 2's team found slowing everyone in multiplayer manageable. Slowing only part of the game strained physics, networking and effects.\n\nWatch the physics. If it still steps in game time, at one fifth speed a 60-step simulation moves only 12 times each real second, and everything stutters unless you blend between steps.",
   "sections": [
    [
     "When to use it",
-    "Precision platformers, action games with tight gaps, and any control where players say they did the right thing and failed. Use less where exactness is the point: simulations, some competitive games and puzzles about precise placement."
+    "To give time for a choice or a hard shot, to let a big moment be seen, or as an accessibility setting: The Last of Us Part II can slow the game while you aim. Leave it out of competitive play unless you can say who is slowed, never slow a VR player's own head and hands, and do not spend it where nothing is happening."
    ],
    [
     "Implementation example",
-    "```\n# head bonk while rising: try to slide past the corner\nif velocity.y < 0 and blocked(pos + up):\n    for offset in [1, -1, 2, -2, 3, -3, 4, -4]:\n        side = pos + right * offset\n        if not blocked(side) and not blocked(side + up):\n            pos = side      # keep the upward speed\n            break\n\n# softer apex while jump is held\ngravity_scale = 0.5 if jump_held and abs(velocity.y) < apex_speed else 1.0\n```"
+    "```\ntarget = 1.0; scale = 1.0; hold = 0\n\nfunction slow(to, seconds):\n    target = min(target, to)               # overlapping requests\n    hold = max(hold, seconds)\n\nfunction frame(real_dt):\n    hold -= real_dt                        # counts real seconds\n    if hold <= 0: target = 1.0\n    rate = target < scale ? 8 : 4          # 0.1 s in, 0.2 s out\n    scale = approach(scale, target, rate * real_dt)\n    input.update(real_dt)\n    menus.update(real_dt)\n    world.update(real_dt * scale)\n    player.update(real_dt * max(scale, 0.6))\n```"
    ],
    [
     "Common mistakes",
-    "Correcting through a wall because only the destination was checked. Sizes in pixels copied from a game with another resolution and character size. Apex hang that also applies to a fall off a ledge when no jump was made. Assists so large the player sees the snap. A rule that fires for enemies as well as the player by accident."
+    "Ending the effect with a timer that is itself slowed, so it lasts five times too long, or forever at zero. Snapping the scale, which looks like a dropped frame. Leaving sound, shaders or particles on their own clock by accident instead of by choice. Two effects each writing the time scale, so the first to finish ends both."
    ]
   ],
   "related": [
-   [
-    "coyote-time",
-    "Coyote time"
-   ],
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
-   [
-    "hitbox-hurtbox",
-    "Hitbox and hurtbox"
-   ],
-   [
-    "jump-arcs-from-height-and-time",
-    "Jump arcs from height and time"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character controller"
-   ]
-  ]
- },
- {
-  "slug": "camera-deadzone",
-  "num": "12",
-  "name": "Camera deadzone",
-  "title": "Camera dead zone in 2D games: stop the shaky camera",
-  "level": "core",
-  "tagline": "Let the player move before the camera does",
-  "text": "A camera locked to the player copies every small step and hop, and the whole world jitters with it. A ==dead zone== is an invisible box around the center of the view. Inside it the player moves and the camera rests. Push against a side of the box and the view follows by the same amount.\n\nIn the demo both players fidget in place, and only the top view shakes with them. Itay Keren's \"Scroll Back\" talk calls this a ==camera window== and traces it back through decades of side-scrollers.\n\nThe cost is room ahead. When the player runs, they lean on the leading edge of the box and see less of what is coming than a camera that leads them would show. Fast games combine a small dead zone with look-ahead.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it in side-scrollers and top-down games where the player makes many small moves. Skip it when the player needs to see as far as possible in the direction they face, as in a fast runner; there, push the view ahead of the player instead."
-   ],
-   [
-    "Implementation example",
-    "```\nd = player.position - camera.position\ncamera.x += d.x - clamp(d.x, -zone.w / 2, zone.w / 2)\ncamera.y += d.y - clamp(d.y, -zone.h / 2, zone.h / 2)\ncamera.x = clamp(camera.x, level.left + view.w / 2, level.right - view.w / 2)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Making the zone so wide that the player runs at the edge of the screen and cannot see what is coming. Moving the camera before the player in the frame, which adds one frame of lag and visible shaking. Limiting the target to the level but not the final camera position, so the view still shows the empty area outside. Leaving the camera off center when the player stands still for a long time."
-   ]
-  ],
-  "related": [
-   [
-    "easing",
-    "Easing"
-   ],
-   [
-    "screen-shake",
-    "Screen shake"
-   ],
-   [
-    "vr-comfort",
-    "Comfort: vignette, snap turn, teleport"
-   ]
-  ],
-  "brain": {
-   "fact": "Large-field visual motion, especially in peripheral vision, quickly produces an illusion of self-motion (vection). A camera that follows every small movement keeps the whole field moving, while a deadzone keeps the background still during small adjustments.",
-   "source": {
-    "kind": "paper",
-    "title": "Differential effects of central versus peripheral vision on egocentric and exocentric motion perception",
-    "by": "Thomas Brandt, Johannes Dichgans, E. Koenig",
-    "year": 1973,
-    "venue": "Experimental Brain Research 16(5)",
-    "doi": "10.1007/BF00234474",
-    "why": "Large-field motion, especially in the periphery, induces illusory self-motion (vection)."
-   }
-  }
- },
- {
-  "slug": "camera-look-ahead",
-  "num": "233",
-  "name": "Camera look-ahead and forward focus",
-  "title": "Camera look-ahead in 2D games, and forward focus",
-  "level": "core",
-  "tagline": "Show the player what is coming, not where they have been",
-  "text": "A camera locked on the hero leaves half the screen showing ground you already crossed, and every hop bobs the whole world up and down. Itay Keren's \"Scroll Back\" talk (GDC 2015) catalogs how side-scrollers fixed this over thirty years. The key idea is ==look-ahead==: move the camera's target in front of the character, in the direction they move or face, so more of the screen shows what is coming.\n\nThe demo runs a long level with four cameras. Locked centers the robot. A ==deadzone== ignores small moves. Look-ahead leads by speed, which gives room but swings the view on a quick turn. ==Forward focus== flips the framing only after you commit to a new direction. The header measures pixels of screen in front of you. The vertical switch is ==platform snap==: the camera moves up or down only when you land, so jumps do not bounce the horizon.\n\nThe cost is that the camera now has state, timers and thresholds, and it can fight the player. A camera that leads too eagerly makes small corrections feel seasick; one that waits too long hides the enemy you are running toward.",
-  "sections": [
-   [
-    "When to use it",
-    "Use look-ahead in side-scrollers and top-down games where the player moves fast in one direction and threats come from the front. Use a plain deadzone in slow, exploration-heavy games. Use platform snap in platformers with frequent jumps. Combine with manual camera control or level-placed camera zones where the level needs a specific frame."
-   ],
-   [
-    "Implementation example",
-    "```\nif player.vx * side >= 0:                 turnStartX = player.x  // same way, or standing still\nelse if abs(player.x - turnStartX) > 70:  side = -side           // 70 px the other way: commit\n\n// cam is the center of the view, y points down\ntargetX = player.x + side * 0.3 * screenWidth\nif player.grounded: targetY = player.y - 0.1 * screenHeight\n\nk = 1 - exp(-dt / 0.25)\ncam.x += (targetX - cam.x) * k\ncam.y += (targetY - cam.y) * k\n```"
-   ],
-   [
-    "Common mistakes",
-    "Leading by raw velocity, so every tiny correction swings the screen. Smoothing with a fixed lerp factor per frame, which changes the camera feel with the frame rate. Following the character's y every frame, so every jump shakes the horizon. Forgetting level bounds, so the lead shows empty space past the end of the level."
-   ]
-  ],
-  "related": [
-   [
-    "camera-deadzone",
-    "Camera deadzone"
-   ],
-   [
-    "easing",
-    "Easing"
-   ],
-   [
-    "what-is-game-feel",
-    "What is game feel?"
-   ],
-   [
-    "screen-shake",
-    "Screen shake"
-   ]
-  ]
- },
- {
-  "slug": "attack-phases-and-cancel-windows",
-  "num": "234",
-  "name": "Attack phases and cancel windows",
-  "title": "Startup, active and recovery frames, and cancels",
-  "level": "core",
-  "tagline": "Wind-up, active frames, recovery, and when you may bail out",
-  "text": "Press attack and the sword does not hit at once. It rises (the ==startup== or wind-up), cuts for a few frames that can actually hurt (the ==active frames==), then the arm comes back while you stand open (==recovery==). Fighting games publish these as frame data, and action games tune them the same way, because they decide how an attack feels and how fair it is.\n\nIn the demo you fight a brute. The strip at the bottom records both fighters' phases. A short startup feels responsive; a long recovery makes a whiff punishable. The brute's long, readable wind-up is the telegraph that lets you react. The switch is the ==cancel window==: if a dodge may interrupt your recovery, you can swing and still escape; turn it off and every swing is a commitment.\n\nThe cost is balance work. Every attack gets three numbers and a list of what it can cancel into, and each change shifts who is safe after what. Cancel too freely and nothing is risky; never cancel and controls feel sluggish.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it for any melee or ability system where actions take time: brawlers, action RPGs, fighting games, shooters with melee or reload animations. Use short startup and generous cancels for heroic, fast games; long recovery and few cancels for deliberate games where commitment is the point."
-   ],
-   [
-    "Implementation example",
-    "```\nSlash = { startup: 0.13, active: 0.06, recovery: 0.42,\n          cancels: [ { from: 0.25, into: [\"dodge\"] },        // seconds into the attack\n                     { from: 0.20, to: 0.40, into: [\"slash2\"] } ] }\n\nfunction update(f, dt):\n    a = f.attack\n    f.t += dt\n    f.hitbox.on = f.t >= a.startup and f.t < a.startup + a.active\n    want = f.buffer.peek()\n    if want and canCancel(a, f.t, want): start(f, want)\n    elif f.t >= a.startup + a.active + a.recovery: f.state = idle\n```"
-   ],
-   [
-    "Common mistakes",
-    "Running phase timers on animation events that can be skipped at low frame rates. Letting the hitbox stay on for the whole swing animation. Making every attack cancel into dodge from frame one, which removes all risk. Dropping inputs pressed during recovery instead of buffering them for the cancel window. Adding effects at contact while the attack still hits on the frame of the press, so there is no wind-up for them to pay off. Adding a phase without deciding what dash, jump or taking damage do during it, which breaks cancels that worked before."
-   ]
-  ],
-  "related": [
-   [
-    "telegraphing",
-    "Telegraphing"
-   ],
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
    [
     "hit-stop",
     "Hit stop"
    ],
    [
-    "hitbox-hurtbox",
-    "Hitbox and hurtbox"
-   ]
-  ]
- },
- {
-  "slug": "jump-arcs-from-height-and-time",
-  "num": "232",
-  "name": "Jump arcs from height and time",
-  "title": "Jump physics: gravity from jump height and time",
-  "level": "core",
-  "tagline": "Tune a jump in tiles and seconds, not gravity guesses",
-  "text": "Ask a level designer about a jump and they will say \"three and a half tiles high, and snappy\". Ask the code and it says \"launch speed 467, gravity 1296\". Tuning those two numbers by hand is miserable, because each one changes both the height and the timing. Kyle Pittman's GDC 2016 talk shows the fix: pick the ==jump height== h and the ==time to apex== t, and solve for the physics. Launch speed is 2h/t and gravity is 2h/t².\n\nIn the demo you set height in tiles and time in seconds; the arc is drawn before you jump, and the real apex is measured after. Two more knobs give most of the character of a modern jump. A stronger ==fall gravity== (1.5 to 3 times) makes the drop faster than the rise, so the jump feels decisive instead of floaty. Releasing the button early cuts the upward speed for a short hop, so one button covers small and big jumps.\n\nThe cost is consistency. These formulas assume constant gravity and a fixed time step; a variable step or a jump that forgets to integrate exactly will miss the height by a few pixels, enough to miss a ledge the designer built for it.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it for any character that jumps under gravity, in 2D or 3D. Derive horizontal reach the same way: with run speed v, the distance to the apex is v·t, which lets designers size gaps in tiles. Skip it for jumps driven by root-motion animation, where the animation sets the arc."
-   ],
-   [
-    "Implementation example",
-    "```\nfunction setJump(height, timeToApex):\n    gravity     = 2 * height / (timeToApex * timeToApex)\n    launchSpeed = 2 * height / timeToApex\n\nfunction step(dt):  // fixed dt\n    g = gravity * (vel.y > 0 ? 1 : fallMultiplier)   // y up\n    if releasedThisStep and vel.y > 0: vel.y *= 0.45  // once, not while it is up\n    pos.y += vel.y * dt - 0.5 * g * dt * dt\n    vel.y -= g * dt\n```"
-   ],
-   [
-    "Common mistakes",
-    "Tuning gravity and jump speed separately, so changing one breaks the height. Integrating with explicit Euler at a variable frame rate, which changes the apex with the frame rate. Applying the short-hop cut every frame the button is up instead of once. Using the same gravity for rising and falling, which looks floaty at heights a player wants to feel snappy. Changing only the fall gravity when the whole arc should be quicker or slower: the rise stays as it was. Changing the arc without checking the gaps in the level, since air time sets how far the character travels."
-   ]
-  ],
-  "related": [
-   [
-    "coyote-time",
-    "Coyote time"
-   ],
-   [
-    "acceleration-and-friction",
-    "Acceleration and friction"
+    "delta-time",
+    "Delta time"
    ],
    [
     "fixed-timestep",
     "Fixed timestep"
    ],
    [
-    "integrators",
-    "Integrators"
-   ]
-  ]
- },
- {
-  "slug": "air-control",
-  "num": "714",
-  "name": "Air control",
-  "title": "Air control: steering, momentum and fast fall in jumps",
-  "level": "core",
-  "tagline": "How much can you change your mind after your feet leave the ground?",
-  "text": "You leap for the far platform, see the spikes under it and pull back on the stick. Do you stop short, or is it already too late? That answer is ==air control==: how much the stick can still change a jump once you are in it.\n\nEarly platformers often gave none. You pressed jump and the path was set until you landed or died, which is one reason those games were so hard. Hollow Knight does the opposite. Team Cherry modeled its movement on Mega Man: running speed is reached and lost instantly, so a change of mind takes effect at once. Celeste sits between the two. In the air, its run acceleration drops to 65%.\n\nThen there is ==momentum==, speed you got from something other than running. Cut it to run speed and the boost from a dash or a moving platform is gone a frame later. While you hold the same way, Celeste lets the extra speed drain at less than half its usual rate. Insomniac leaned further on momentum in Spider-Man and had to pull back. At swing speed, small errors landed players far off target, so the team made turning in the air much faster and let a pull back on the stick brake hard.\n\nFalling has its own limit. Celeste stops speeding you up at 160 pixels a second. Hold down and the limit climbs to 240, a ==fast fall== that you ask for.\n\nThe price of steering is that the takeoff matters less. A bad jump can be fixed on the way, and so can a jump into a bullet. A ==committed jump==, one you cannot change, moves the whole decision to the ground and punishes a wrong one.",
-  "sections": [
-   [
-    "When to use it",
-    "Give strong control when levels ask for corrections in flight: tight landings, moving targets, dodging. Reduce or remove it when judging the takeoff is the game you want. You can also switch it off for one jump only. In Psychonauts 2, a jump toward a pole or ledge in range follows a computed arc with steering briefly disabled, so it arrives."
-   ],
-   [
-    "Implementation example",
-    "```\n# Celeste's values, in pixels and seconds, y points down\nmult = on_floor ? 1 : 0.65\nrate = 1000                                   # normal acceleration\nif abs(vel.x) > 90 and sign(vel.x) == input.x:\n    rate = 400                                # let a boost drain slowly\nvel.x = approach(vel.x, 90 * input.x, rate * mult * dt)\n\nfast = input.y > 0 and vel.y >= 160           # holding down at full fall\nlimit = approach(limit, fast ? 240 : 160, 300 * dt)\nvel.y = approach(vel.y, limit, 900 * dt)      # 900 is gravity\n```"
-   ],
-   [
-    "Common mistakes",
-    "Never deciding what letting go of the stick does. In Celeste it stops you in about a seventh of a second, which would ruin a game about keeping speed. Clamping sideways speed to run speed every frame, which deletes dash and platform boosts. No fall limit, so a long drop ends too fast to react to. Changing air control after the levels are built without replaying the widest gaps. Full steering right after a wall jump, so the player turns straight back into the wall."
-   ],
-   [
-    "Practice",
-    "Build one gap with a small platform on the far side. Play it with air multipliers of 0, 0.3, 0.65 and 1. For each, write down how often you land, and whether you made the decision before the jump or during it."
-   ]
-  ],
-  "related": [
-   [
-    "jump-arcs-from-height-and-time",
-    "Jump arcs from height and time"
-   ],
-   [
-    "acceleration-and-friction",
-    "Acceleration and friction"
-   ],
-   [
-    "wall-jumps",
-    "Wall jumps and wall slides"
-   ],
-   [
-    "forgiveness-mechanics",
-    "Forgiveness beyond coyote time"
-   ],
-   [
-    "coyote-time",
-    "Coyote time"
-   ]
-  ]
- },
- {
-  "slug": "landing-and-footing",
-  "num": "717",
-  "name": "Landings",
-  "title": "Landing in games: recovery, fall damage, sound and dust",
-  "level": "core",
-  "tagline": "A step off a curb and a fall from a tower should not feel alike",
-  "text": "You hop off a curb and your character drops into a deep crouch and stays there. Later you fall off a tower, and they run on as if it were nothing. Both ==landings== are wrong, because neither asked how hard the ground was hit.\n\nThe number to ask for is ==impact speed==, the downward speed just before the floor stops you. Quake III squares it and compares the result with a few thresholds. A tiny bump is silent, then comes a footstep, then a thud, then a grunt that costs 5 health, and at the top 10. Crouching as you hit doubles the score, and standing water cuts it.\n\nMost of the weight can be sold without taking control. Celeste squashes the sprite more the faster you fell, kicks up dust only after a fast enough fall, taps the rumble and picks a sound for the surface underfoot. You can keep moving through all of it.\n\n==Recovery==, a moment when you cannot act, is for big falls only. Unity's 3D sample game, as rebuilt in the Animancer examples, plays its hard landing only when you hit fast while running forward. To make feet meet the ground on time, animator Gwen Frey picks the landing frame by the distance left to the floor.\n\n==Fall damage== is a choice, not a law of physics. Zelda: Echoes of Wisdom cut it so players would experiment freely. Overwatch kept making heroes exempt until the rule felt arbitrary, then removed it for everyone.",
-  "sections": [
-   [
-    "When to use it",
-    "Every character that can fall needs tiers of feedback. Add recovery when a drop should be a decision, as in a slow action game. Add fall damage only when height is meant to be a threat and the player can judge it before jumping. In a game about climbing and trying things, both may cost more than they give. For staying on the ground down slopes and steps, see slopes and stairs."
-   ],
-   [
-    "Implementation example",
-    "```\n# Quake III's scale. With its gravity, severity = 0.16 * fall height\nfunction land(impact):             # speed before the floor stopped you\n    severity = impact * impact * 0.0001\n    if severity < 1: return        # tiny bumps: say nothing\n    squash(min(impact / MAX_FALL, 1))\n    if severity <= 7:\n        footstep(surface)\n    else:\n        thud(surface); dust(); rumble(\"land\")\n    if severity > 40:\n        health -= severity > 60 ? 10 : 5\n    if impact > HARD and forward_speed > FAST: play(\"roll\")\n```"
-   ],
-   [
-    "Common mistakes",
-    "Reading the vertical speed after the collision, when it is already zero. Treating every loss of ground contact as a fall, so stairs make a drumroll of landing sounds. Locking movement after every jump. Eating the jump pressed just before touchdown. A damage height that the player cannot read from above."
-   ]
-  ],
-  "related": [
-   [
-    "air-control",
-    "Air control"
-   ],
-   [
-    "jump-arcs-from-height-and-time",
-    "Jump arcs from height and time"
-   ],
-   [
-    "slopes-and-stairs",
-    "Slopes and stairs"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character movement"
-   ],
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
-   [
-    "coyote-time",
-    "Coyote time"
+    "physics-interpolation",
+    "Rendering between physics ticks"
    ],
    [
     "juice-and-feedback-layers",
@@ -759,761 +347,5 @@
    },
    "caveat": "Burr measured motion smear, not game feel, and found that moving targets look far sharper than 120 ms of summing predicts. Applying the timing to hit stop is an inference, not a direct test."
   }
- },
- {
-  "slug": "knockback-and-launch",
-  "num": "716",
-  "name": "Knockback and launch",
-  "title": "Knockback in games: impulse, launch angle and hit stun",
-  "level": "core",
-  "tagline": "A hit should move somebody, without taking the game away from them",
-  "text": "Your hammer lands and the enemy keeps walking as if nothing happened. Or it flies across the whole room and you have to jog after it. ==Knockback== is the shove a hit gives, and it decides where you both stand a second later.\n\nYou can give an impulse, adding speed and letting friction and gravity finish the job. Or you can move the victim along a curve with a set distance and time, which is easier to build combos around. Either way, pick the ==launch angle== on purpose. In Smash Bros. each attack sets its own direction, and the path also changes with the weight and fall speed of whoever is hit. Some hits use a fixed strength, so that every part of a multi-hit move connects.\n\nThe second half is ==hit stun==, the time before the victim has full control again. Quake III's version is mild and lasts 50 to 200 milliseconds, longer for heavier damage. The ground stops slowing you and you steer as weakly as in the air. Another hit during that time pushes again but does not restart the clock.\n\nWalls and ledges turn a shove into something else. In Dreamscaper an enemy sent flying into a wall takes extra damage and bounces back, and one that hits other enemies knocks them aside. In For Honor, one parried attack could end with you thrown off a ledge at full health. Ubisoft weakened that punishment, partly so players got control back sooner.\n\nThat is the trade. A big launch feels powerful and clears space. For the player on the receiving end, every moment of it is time spent watching.",
-  "sections": [
-   [
-    "When to use it",
-    "Use an impulse for explosions, shooters and physics play, where bodies should react to the world. Use a fixed curve for melee combos, and near pits, where you need to know where a body will stop. Shrink or skip the player's knockback in precise platforming, where a shove turns one mistake into a fall, and on large enemies that are meant to hold their ground."
-   ],
-   [
-    "Implementation example",
-    "```\n# Quake III's shape, speeds in its units per second\nfunction on_hit(target, dir, damage):\n    push = min(damage, 200)\n    target.velocity += dir * (1000 * push / target.mass)   # mass 200\n    if target.stun <= 0:                                   # no restart\n        target.stun = clamp(push * 0.002, 0.05, 0.2)       # seconds\n\nfunction update(target, dt):\n    target.stun -= dt\n    stunned = target.stun > 0\n    friction = stunned ? 0 : GROUND_FRICTION\n    accel    = stunned ? 1 : 10                            # air or ground\n```"
-   ],
-   [
-    "Common mistakes",
-    "Movement code that sets the velocity from the stick on the next frame and erases the push. Multiplying a one-time impulse by the frame time. Pushing straight from the attacker's center, which drives targets into the floor. Letting each new hit restart the stun, so two enemies can hold a player forever. No rule for walls, so a launched body passes through or sticks."
-   ]
-  ],
-  "related": [
-   [
-    "hit-stop",
-    "Hit stop"
-   ],
-   [
-    "invincibility-frames",
-    "Invincibility frames"
-   ],
-   [
-    "attack-phases-and-cancel-windows",
-    "Attack phases and cancel windows"
-   ],
-   [
-    "physical-hit-reactions",
-    "Physical hit reactions"
-   ],
-   [
-    "ragdolls",
-    "Ragdolls and physical animation"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character movement"
-   ]
-  ]
- },
- {
-  "slug": "slow-motion",
-  "num": "718",
-  "name": "Slow motion",
-  "title": "Slow motion in games: time scale, audio and bullet time",
-  "level": "core",
-  "tagline": "Slowing the world is one line. Deciding what stays fast is the job",
-  "text": "A rocket leaves the launcher, everything drops to a crawl, and suddenly you have a full second to choose where to jump. ==Slow motion== starts as one number that multiplies the game's time step. Then you find out what should not have been multiplied.\n\nSome things must run on ==unscaled time==, the real clock: reading the controls, menus, and the countdown that ends the effect. Sound is a choice. Superhot lets it play on while time crawls, because a frozen world would be silent. Killing Floor slows to 20% speed, but sound pitched down that far was awful. Half speed sounded best, and then automatic weapons drifted out of sync until the team fixed them.\n\nThe way in and out matters too. Dreamscaper's team tried stopping dead on a hit and found it disruptive, so they ease the ==time scale== along a curve. They use the same system to slow time in a dodge. For a big hit, developer Megan Fox waits a split second, so that particles and poses have opened up, and ends the effect early.\n\nIn Max Payne 3 online, bullet time catches only the players in its user's line of sight. Both bodies slow, but the user still fires and reloads at a normal pace, and you escape by getting out of view. Killing Floor 2's team found slowing everyone in multiplayer manageable. Slowing only part of the game strained physics, networking and effects.\n\nWatch the physics. If it still steps in game time, at one fifth speed a 60-step simulation moves only 12 times each real second, and everything stutters unless you blend between steps.",
-  "sections": [
-   [
-    "When to use it",
-    "To give time for a choice or a hard shot, to let a big moment be seen, or as an accessibility setting: The Last of Us Part II can slow the game while you aim. Leave it out of competitive play unless you can say who is slowed, never slow a VR player's own head and hands, and do not spend it where nothing is happening."
-   ],
-   [
-    "Implementation example",
-    "```\ntarget = 1.0; scale = 1.0; hold = 0\n\nfunction slow(to, seconds):\n    target = min(target, to)               # overlapping requests\n    hold = max(hold, seconds)\n\nfunction frame(real_dt):\n    hold -= real_dt                        # counts real seconds\n    if hold <= 0: target = 1.0\n    rate = target < scale ? 8 : 4          # 0.1 s in, 0.2 s out\n    scale = approach(scale, target, rate * real_dt)\n    input.update(real_dt)\n    menus.update(real_dt)\n    world.update(real_dt * scale)\n    player.update(real_dt * max(scale, 0.6))\n```"
-   ],
-   [
-    "Common mistakes",
-    "Ending the effect with a timer that is itself slowed, so it lasts five times too long, or forever at zero. Snapping the scale, which looks like a dropped frame. Leaving sound, shaders or particles on their own clock by accident instead of by choice. Two effects each writing the time scale, so the first to finish ends both."
-   ]
-  ],
-  "related": [
-   [
-    "hit-stop",
-    "Hit stop"
-   ],
-   [
-    "delta-time",
-    "Delta time"
-   ],
-   [
-    "fixed-timestep",
-    "Fixed timestep"
-   ],
-   [
-    "physics-interpolation",
-    "Rendering between physics ticks"
-   ],
-   [
-    "juice-and-feedback-layers",
-    "Juice and feedback layers"
-   ]
-  ]
- },
- {
-  "slug": "controller-rumble",
-  "num": "723",
-  "name": "Controller rumble",
-  "title": "Controller vibration in games: rumble patterns that work",
-  "level": "intro",
-  "tagline": "Short patterns in the player's hands, each saying one thing",
-  "text": "You drop from a high ledge and the pad thumps in your palms. A moment later it gives a small, sharp tick: your special shot is ready. You did not have to look anywhere for either one. That is ==rumble== doing its job.\n\nA standard gamepad has two vibration motors. On Xbox-style pads the left one is ==low-frequency==, a heavy thud, and the right one is ==high-frequency==, a light buzz. Some Xbox pads add a small motor in each trigger. From code you mostly get two controls: how strong and how long. A motor also needs time to spin up. The Hi-Fi Rush team found that a buzz on every beat would never stop, so they kept it for the beats with an impact.\n\nThat is enough if each pattern means one thing. Celeste picks from a few named strengths and lengths: a light, short tap on landing, a strong, medium one for a dash. On Returnal, the sound designer saved the most intense pulses for the worst threats and biggest weapons, so they could still surprise you.\n\nPlayStation's DualSense goes further. Its haptics work much like a speaker, so you can design them the way you design sound, and Insomniac starts from the audio. Its ==adaptive triggers== push back: in Returnal you pull halfway to focus your aim, feel a click, then pull through for the alternate shot.\n\nSome players cannot use any of it. Vibration can hurt wrists and overwhelm people with sensory sensitivities. Give a switch and a strength slider, never make rumble the only warning, and stop it when the game pauses.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it for things that would touch the character: landings, hits taken, recoil, surfaces under a car, and a few cues the player waits for, such as a charged shot. Skip it for events the player did not cause and cannot act on, and in games played mostly with a mouse. For vibration in VR hands, see the haptics lesson."
-   ],
-   [
-    "Implementation example",
-    "```\n# (low motor, high motor, seconds): a start, tune by hand\nPATTERNS = { land:  (0.4, 0.0, 0.12),\n             hurt:  (0.8, 0.3, 0.25),\n             ready: (0.0, 0.6, 0.10) }\n\nfunction rumble(name): active.add(copy(PATTERNS[name]))\n\nfunction update(real_dt):\n    if paused: active.clear()\n    low = high = 0\n    for p in active:\n        low = max(low, p.low); high = max(high, p.high)\n        p.seconds -= real_dt\n    active.remove_where(seconds <= 0)\n    pad.set_motors(low * setting, high * setting)   # setting 0..1\n```"
-   ],
-   [
-    "Common mistakes",
-    "One buzz for every event. Pulses so short or weak that the motor never gets going. Adding effects together until both motors sit at full. A rumble that keeps going in the pause menu or after the character dies. Vibration as the only sign of danger. A single on or off switch buried in a submenu, with no strength setting."
-   ],
-   [
-    "Practice",
-    "Make patterns for a landing, taking damage and a charged shot. Hand the pad to someone, have them close their eyes, trigger one at random and ask which it was. Change strength, motor and length until they get it right every time."
-   ]
-  ],
-  "related": [
-   [
-    "haptics",
-    "Haptics"
-   ],
-   [
-    "hit-stop",
-    "Hit stop"
-   ],
-   [
-    "screen-shake",
-    "Screen shake"
-   ],
-   [
-    "juice-and-feedback-layers",
-    "Juice and feedback layers"
-   ],
-   [
-    "planning-accessibility",
-    "Accessibility from the start"
-   ]
-  ]
- },
- {
-  "slug": "frame-data-balance",
-  "num": "502",
-  "name": "Frame data as a balance tool",
-  "title": "Fighting game frame data and frame advantage explained",
-  "level": "deep",
-  "tagline": "Count who can act first, then give different characters different answers",
-  "text": "Two fighters, two completely different move sets. One player says the other character is broken, and \"it feels fast\" is all the evidence either side has. Frame data turns that argument into numbers you can check.\n\nEvery move has startup, active and recovery frames. What decides the next exchange is ==frame advantage==: how many frames sooner you can act than your opponent after the move hits or is blocked. Capcom publishes it for Street Fighter 6. Ryu's standing light punch becomes active on frame 4, leaves him 4 frames ahead on hit and 1 behind on block. Since 4 is enough, it can ==link== into itself on hit. His standing medium kick is 4 behind on block, so a defender in range with a 4-frame attack can ==punish== it.\n\nAsymmetry then becomes a set of trades you can read side by side: a fast poke that wins little, a slow kick that stays ahead even when blocked, a long weapon that loses when you get close. Matthew DeLucas proposes writing this table early, as a shared target for design and animation, and notes that it can expose an infinite combo before anyone plays it.\n\nThe cost is that the table leaves out most of a fight: reach, pushback, movement, how hard a move is to perform and how readable it looks. Equal numbers do not make equal characters.",
-  "sections": [
-   [
-    "When to use it",
-    "Fighting games and any action game where characters or weapons differ and timing decides exchanges. Skip it for games decided by positioning or economy, where frames change little."
-   ],
-   [
-    "Implementation example",
-    "```\n# first_active is the frame the hitbox first appears (1 = first frame)\ntotal = first_active - 1 + active + recovery\n# advantage when the move connects on its first active frame\nadvantage = stun_frames - (total - first_active)\nlinks    = [m for m in moves if m.first_active <= advantage_on_hit]\npunishes = [m for m in theirs if m.first_active <= -advantage_on_block]\n# both lists still need a range check\n```"
-   ],
-   [
-    "Common mistakes",
-    "Mixing two conventions for startup, which shifts every result by one frame. Forgetting that a later active frame changes the advantage. Ignoring pushback, so a punish on paper cannot reach. Hit stun longer than the next attack's startup with no scaling, which loops forever. Animation changed after the data was tuned."
-   ]
-  ],
-  "related": [
-   [
-    "attack-phases-and-cancel-windows",
-    "Attack phases and cancel windows"
-   ],
-   [
-    "hitbox-hurtbox",
-    "Hitbox and hurtbox"
-   ],
-   [
-    "hit-stop",
-    "Hit stop"
-   ],
-   [
-    "balancing-with-simulation",
-    "Balancing with spreadsheets and simulation"
-   ],
-   [
-    "metrics-driven-balance",
-    "Metrics-driven balance"
-   ]
-  ]
- },
- {
-  "slug": "recoil-and-spread",
-  "num": "659",
-  "name": "Recoil and spread",
-  "title": "Recoil and spread: what a shooter's aim can teach",
-  "level": "core",
-  "tagline": "Decide which misses are the player's fault and which are the gun's",
-  "text": "You put the crosshair on a head, fire a burst and watch the bullets fly past. You cannot tell whether you pulled wrong, the gun kicked somewhere you could not predict, or the dice came up badly. So you learn nothing, and you blame the game.\n\nTwo things move shots, and they teach different lessons. ==Recoil== moves the aim itself as you keep firing. If it follows the same ==pattern== every time, you can learn to pull against it. ==Spread== is random scatter around wherever you aim. You cannot correct it, only manage it: fire in short bursts, stand still, get closer. Both recover when you stop, and how fast they do decides the rhythm of firing.\n\nDevelopers keep moving this line. In Counter-Strike: Global Offensive each automatic weapon has a fixed pattern with a little random scatter on top, and the crosshair follows only part of the real kick, so players memorize it. Ubisoft rebuilt the recoil in Rainbow Six Siege around exact patterns, grouped into families so there were fewer to learn, and later moved away from predictable patterns. Riot reduced the pull toward the center for shots fired while moving in VALORANT, so that running and shooting lands less often.\n\nThe cost runs both ways. A fully learnable gun rewards hours of practice and punishes newcomers. A random one lets a weaker player win a fight, and makes a good shot feel stolen.",
-  "sections": [
-   [
-    "When to use it",
-    "Automatic and repeating weapons where players choose between tapping, bursting and holding the trigger. Single shots with a long pause, arcade shooters and most single-player power fantasies need far less: a kick you can see, and accurate shots."
-   ],
-   [
-    "Implementation example",
-    "```\n// per shot: aim kick is deterministic, scatter is random\nn = shots_in_burst\naim += pattern[min(n, last)]              // learnable\nspread = min(spread_max, spread + per_shot)\nbase = spread_first if n == 0 else spread\ncone = base + move_penalty(speed)\ndir = random_in_cone(aim, cone, rng)\n// while not firing\nspread = approach(spread, spread_min, recover_rate * dt)\nif time_since_shot > reset_delay: n = 0\n```"
-   ],
-   [
-    "Common mistakes",
-    "Shaking the screen or the gun model in a way that does not match where the bullets go. Giving the first shot of a precise weapon a cone the player cannot see. Random horizontal kick so large that no practice helps. Recovery so slow that tapping is never worth it, or so fast that it always is. Balancing recoil with a mouse only and shipping on a controller."
-   ]
-  ],
-  "related": [
-   [
-    "screen-shake",
-    "Screen shake"
-   ],
-   [
-    "juice-and-feedback-layers",
-    "Juice and feedback layers"
-   ],
-   [
-    "projectiles-and-ballistics",
-    "Projectiles and ballistics"
-   ],
-   [
-    "combat-lethality",
-    "Time to kill and hits to kill"
-   ],
-   [
-    "raycasting",
-    "Raycasting"
-   ]
-  ]
- },
- {
-  "slug": "mouse-look",
-  "num": "721",
-  "name": "Mouse look",
-  "title": "Mouse look: raw input, sensitivity and FOV in games",
-  "level": "core",
-  "tagline": "The mouse already says how far, so turn by that and nothing else",
-  "text": "You flick the mouse toward a doorway and land right on it. Then a fight starts, the frame rate drops, you make the same flick and sail past. Your hand did its job. The code changed the answer.\n\nA mouse reports ==counts==, small steps of distance since its last report. First-person games turn by those ==raw counts==: each one is worth a fixed angle, times your sensitivity. No frame time appears. A stick says how fast to turn, so you multiply it by the time that passed. A mouse says how far it went. Multiply that by the frame time too, and doubling the frame rate halves your turn.\n\nThe Quake and Source engines historically used 0.022 degrees per count. Overwatch uses 0.0066, so the same sensitivity number turns you less than a third as far. To carry your aim from one game to another, match the ==centimeters per full turn== instead. The view also needs a stop before it tips over backward: Source puts it at 89 degrees up or down.\n\n==Zoom== needs one more step. Through a scope, the same small turn sweeps a long way across the screen. Ubisoft changed Rainbow Six Siege so that a given hand movement covers the same distance on your monitor at any zoom. The price: through a strong scope you need much more desk to turn all the way around.\n\n==Smoothing== is the other trade. Averaging this frame's movement with the last one hides jitter and delivers your flick half a frame late on average. Source ships it switched off. And if your mouse reports faster than the game draws, add up every report. Then test a fast mouse: on Godot's test computer, before version 4.7.2, moving a captured 8,000 Hz mouse dropped a small test project below one frame per second.",
-  "sections": [
-   [
-    "When to use it",
-    "Any view the player turns with a mouse: first person, over the shoulder, a turret, a free camera. Leave a visible cursor alone: menus and strategy maps should follow the system pointer, with the speed and acceleration the player already set up. Sticks report a position instead of a distance and need different handling."
-   ],
-   [
-    "Implementation example",
-    "```\n// every mouse report, maybe several per frame: add, never overwrite\ncounts += event.relative\n\n// once per frame, no frame time anywhere\nscale = sensitivity * 0.022                    // degrees per count\nscale *= tan(fov_now / 2) / tan(fov_hip / 2)   // equals 1 unless zoomed\nyaw   = wrap(yaw - counts.x * scale, 360)\npitch = clamp(pitch - counts.y * scale, -89, 89)\ncamera.rotation = from_yaw_pitch(yaw, pitch)   // rebuild from two numbers\ncounts = (0, 0)\n\n// sensitivity 2.5 is 0.055 degrees per count: a full turn is 6545 counts,\n// which at 800 counts per inch is about 21 cm of desk\n// same 21 cm in a game with 0.0066: sensitivity 2.5 * 0.022 / 0.0066 = 8.33\n// zoom from 90 to 45 degrees: scale * 0.41, not 0.5\n```"
-   ],
-   [
-    "Common mistakes",
-    "Multiplying mouse movement by the frame time. Keeping only the newest report of the frame, so a fast hand loses distance at low frame rates. Reading the pointer's position, which stops at the screen edge and carries the system's acceleration. Reading the mouse in the fixed physics step. A turn speed that changes with the window size. One sensitivity multiplier for every scope. Smoothing turned on by default."
-   ]
-  ],
-  "related": [
-   [
-    "input-latency",
-    "From click to photon"
-   ],
-   [
-    "lens-and-field-of-view",
-    "Lens and field of view"
-   ],
-   [
-    "recoil-and-spread",
-    "Recoil and spread"
-   ],
-   [
-    "frame-pacing",
-    "Frame pacing and present modes"
-   ],
-   [
-    "remappable-controls",
-    "Controls people can change"
-   ]
-  ]
- },
- {
-  "slug": "stick-dead-zones",
-  "num": "722",
-  "name": "Stick dead zones",
-  "title": "Stick dead zones, response curves and turn acceleration",
-  "level": "core",
-  "tagline": "A resting stick is rarely at zero, and how you hide that shapes every turn",
-  "text": "You set the controller on the table and the view creeps to the left on its own. So you ignore small values. Now there is a new complaint: you nudge the stick toward a distant head, nothing happens, and then the view jumps.\n\nA stick at rest often reports a little off center, and it can get worse with wear. The area you ignore around the middle is the ==dead zone==. The obvious code checks each axis on its own. That cuts a cross out of the stick, so a sweeping circle snaps to straight up, down, left and right. Measure how far the stick is from the center instead: a ==radial dead zone==.\n\nThen stretch what is left, so output starts at zero on the edge of the hole and grows from there. Do the same at the rim: an ==outer dead zone== counts a nearly full push as full, because a stick may fall short of the corner. Josh Sutphin, who worked on the PS3 shooter Starhawk, found a new Xbox 360 pad fine around 0.1, while an OUYA pad needed 0.25.\n\nAfter that, a ==response curve== decides how tilt becomes turn speed. One that starts low and bends upward gives your thumb more room for small corrections. ==Turn acceleration== then lets the speed climb over a moment instead of jumping.\n\nEach of these hides something your thumb did. A wide dead zone eats small corrections, and slow acceleration feels like lag. So let players move them. Halo Infinite puts its center and axial dead zones, the outer threshold and look acceleration in the settings, and its help page says the center one starts high to guard against drift.",
-  "sections": [
-   [
-    "When to use it",
-    "Whenever an analog stick drives movement, a camera or a cursor. Grid movement in four directions is the exception: there, ignoring each axis on its own does the job, because snapping is what you want. A twin-stick shooter that only reads direction can skip the stretching. Triggers need the same idea on one axis. Mouse and gyro input should get no dead zone."
-   ],
-   [
-    "Implementation example",
-    "```\nm = length(stick)                        // stick up is +y\nif m <= inner:\n    out = (0, 0)\nelse:\n    t = min((m - inner) / (outer - inner), 1)\n    out = stick / m * t * t              // curve on the length only\n\ntarget = out * (240, 170)                // degrees per second\n// the speed climbs, the direction follows the thumb at once\nspeed = min(length(target), speed + accel * dt)\nturn  = normalize(target) * speed        // (0, 0) at rest\nyaw   = yaw - turn.x * dt\npitch = clamp(pitch + turn.y * dt, -89, 89)\n\n// our own values to start from: inner 0.2, outer 0.95, accel 1200\n// stick pushed to 0.575 sideways: t = 0.5, squared 0.25,\n// so the view turns at 60 degrees per second, reached in 0.05 s\n// full tilt: 240 after 0.2 s, half a turn in 0.85 s\n```"
-   ],
-   [
-    "Common mistakes",
-    "A dead zone per axis on a camera stick. Cutting the center out without stretching the rest. Adding your own dead zone on top of one the engine already applied. A curve on x and y separately, which bends diagonals. A ramp that also delays changes of direction, so the view keeps sliding the old way. One fixed value for every controller and no setting. Forgetting the frame time on the stick, or adding it to the mouse."
-   ]
-  ],
-  "related": [
-   [
-    "mouse-look",
-    "Mouse look"
-   ],
-   [
-    "camera-deadzone",
-    "Camera deadzone"
-   ],
-   [
-    "fitts-law",
-    "Fitts's law and aim assist"
-   ],
-   [
-    "remappable-controls",
-    "Controls people can change"
-   ],
-   [
-    "easing",
-    "Easing"
-   ]
-  ]
- },
- {
-  "slug": "aim-assist",
-  "num": "726",
-  "name": "Aim assist",
-  "title": "Aim assist: friction, magnetism and fair crossplay",
-  "level": "core",
-  "tagline": "Help the thumb enough to hit, and little enough that the kill still feels earned",
-  "text": "You swing the stick onto a running enemy and the crosshair seems to settle there, then drift along as they move. You land the burst and feel sharp. A good assist is one you do not catch in the act.\n\nA thumbstick is a poor pointing tool: its tilt sets how fast you turn, never where you look. So console shooters cheat in your favor, in separate ways. ==Friction== slows your turn while a target is near the crosshair. ==Magnetism== nudges your aim along with a moving target. ==Bullet magnetism== leaves the view alone and bends the shot. Studios use these names loosely, so ask what each one moves.\n\nAll of them guess what you meant, and a guess can be wrong. Friction drags on a target you meant to sweep past. In Relic Hunters Zero, a twin-stick shooter, Mark Venturelli tried a hidden nudge toward enemies. Players aimed the same way twice and got different results, so they replaced it with an open snap that changes the color of the laser sight.\n\nThen there is the person on the other end with a mouse. Among Call of Duty players of similar skill, Treyarch found controllers slightly favored up close and mice at long range. So Black Ops 7 gives full tracking only while the aim stick follows the target. In 2024 Respawn cut the assist in Apex Legends PC lobbies, by a quarter for controllers on PC. Epic gave Fortnite's tracking a human reaction time. Riot brought VALORANT to consoles without crossplay to PC.\n\nToo little help and many people cannot hit anything. Too much and the game is playing for them. Give stick players a strength setting, give mouse players none, and watch who wins at each range.",
-  "sections": [
-   [
-    "When to use it",
-    "Any game where a stick or a touch screen aims at things that move: shooters, action games, vehicle turrets. Leave it off for a mouse. A slow game with big targets needs no assist, only a good response curve. In a ranked game that mixes inputs, decide first whether to match players by input instead."
-   ],
-   [
-    "Implementation example",
-    "```\n// target: visible enemy closest to the crosshair by angle\nr = 1.5 * atan(target.radius / distance)        // degrees\nw = clamp(1 - angle_to(target) / r, 0, 1) * strength\nif input is not stick: w = 0\n\nrate = stick_turn_rate * (1 - friction * w)     // slow down\nif stick_is_moving:                             // never aim for a resting thumb\n    rate += target_angular_velocity * follow * w   // as the player sees it\nview += rate * dt\n\n// our own values to start from: 1.5, friction 0.4, follow 0.3\n// radius 0.5 m at 20 m is 1.43 degrees, so r = 2.15\n// 1.07 degrees off center, strength 1: w = 0.5\n// the stick turns at 1 - 0.4 * 0.5 = 80% of its normal rate\n// target passing at 10 degrees per second: the view adds 1.5\n```"
-   ],
-   [
-    "Common mistakes",
-    "One cone angle at every distance, or a fixed margin around the target. Both help far targets far more than near ones. Turning the view while the stick rests. Holding on to a dead or hidden enemy. Jumping between two targets that cross. Assist that stays on after the player picks up the mouse. Using it to cover a bad dead zone or a slow frame."
-   ]
-  ],
-  "related": [
-   [
-    "fitts-law",
-    "Fitts's law and aim assist"
-   ],
-   [
-    "stick-dead-zones",
-    "Stick dead zones"
-   ],
-   [
-    "mouse-look",
-    "Mouse look"
-   ],
-   [
-    "recoil-and-spread",
-    "Recoil and spread"
-   ],
-   [
-    "lock-on-targeting",
-    "Lock-on targeting"
-   ]
-  ]
- },
- {
-  "slug": "weapon-viewmodels",
-  "num": "727",
-  "name": "First-person weapons",
-  "title": "FPS viewmodels: weapon FOV, wall clipping, sway and bob",
-  "level": "core",
-  "tagline": "The gun on your screen is a stage prop with camera rules of its own",
-  "text": "You walk up to a wall and your rifle slides into it barrel first, as if the plaster were fog. Or you widen the view to see more, and the gun stretches into a long stick held by giant hands.\n\nThe arms and gun you see in first person are called the ==viewmodel==, and they are often drawn with their own ==field of view==. That way the world can widen while the weapon keeps the shape its animator gave it. On Destiny, designers kept changing the world's value while arms and weapons stayed locked at theirs, so the animators did not have to rework finished content. Valve chose 54 degrees for the hands in Team Fortress 2, close to a 35 mm camera, because it looked the most natural.\n\nTo keep the gun out of walls, draw it so the world cannot get in front of it. One way is a separate pass. Another shrinks it toward your eye, which looks the same from there. Unreal does the second, and its shrunken gun casts no shadow on the world, so a full-size body has to cast it.\n\nThen it needs to move: a slow idle drift, a ==bob== with each step, a ==sway== that trails when you turn, a dip when you land. Keep all that away from the middle of the screen, which David Helsby of Bungie calls the combat corridor, because that is where your enemies are.\n\nThe picture and the shot are separate things. Quake III starts a shot just in front of your eye, not at the barrel you see, so the crosshair tells the truth. The price is a tracer that must leave the barrel and still arrive where an invisible line from your face went.",
-  "sections": [
-   [
-    "When to use it",
-    "Any first-person game where the player holds something: guns, swords, torches, a map. In VR the hands are real objects in the world, so none of the tricks apply. A third-person camera needs no second field of view. If your game has hands that press on walls or a body you look down at, those parts have to stay in world space."
-   ],
-   [
-    "Implementation example",
-    "```\n// after the camera has moved this frame\nlag = normalize(lag + (forward - lag) * min(1, rate * dt))\noffset  = to_camera(lag - forward) * sway    // world to camera axes\noffset  = clamp_length(offset, max_sway)     // trails behind a turn\noffset += bob(distance_walked)               // tied to steps, not to time\ngun = camera.transform * (hip_offset + offset)\n\n// the shot starts at the eye\nhit = raycast(camera.position, shot_direction)\n\n// the barrel was drawn with another lens: move it for the world camera\nm = camera_space(muzzle)\nk = tan(world_fov / 2) / tan(gun_fov / 2)\nm.x *= k; m.y *= k\ndraw_tracer(from = world_space(m), to = hit.point)\n// world 72, gun 54, both measured along the same axis:\n// k = 0.727 / 0.510 = 1.43\n// our own values to start from: rate 5, sway 0.05 m, max_sway 0.03 m\n// turning at 90 degrees per second, the gun trails by about 1.5 cm\n```"
-   ],
-   [
-    "Common mistakes",
-    "One field of view for world and gun. Pushing the near plane almost to zero to stop clipping. A second camera that skips the world's lights and shadows, so the gun glows in a dark room. Sway or bob that moves the aim. Sway computed in world axes and added in camera axes, so it points the wrong way once you face another direction. A muzzle flash placed with the wrong lens, floating beside the barrel. A projectile born at the visible muzzle on the far side of a wall. No switch for bob and sway."
-   ]
-  ],
-  "related": [
-   [
-    "lens-and-field-of-view",
-    "Lens and field of view"
-   ],
-   [
-    "recoil-and-spread",
-    "Recoil and spread"
-   ],
-   [
-    "screen-shake",
-    "Screen shake"
-   ],
-   [
-    "raycasting",
-    "Raycasting"
-   ],
-   [
-    "mouse-look",
-    "Mouse look"
-   ]
-  ]
- },
- {
-  "slug": "crosshairs",
-  "num": "729",
-  "name": "Crosshairs",
-  "title": "Crosshair design: spread, color and hit markers in games",
-  "level": "intro",
-  "tagline": "A few pixels say where the shot goes, how wide it may land, and whether it did",
-  "text": "A soldier in white steps out against the snow. Your crosshair is white too, so you spend half a second hunting for the middle of your own screen while they aim at you.\n\nThe ==reticle== has two jobs: be found at once, then point precisely. Short lines around a small dot do both. When shots scatter, let the gap show it, as the ==dynamic crosshair== in Counter-Strike: Global Offensive does when you move or jump. To keep it honest, work out its size on screen from that scatter and the camera's field of view. A spread of 2 degrees to each side, on a screen 1080 pixels tall, is about 27 pixels at a vertical field of view of 70 degrees and 52 after zooming to 40.\n\nNo single color survives every background. Give a light core a dark ==outline==, so one of the two always stands out. Then let players choose. VALORANT saves several crosshair profiles and shares them as codes.\n\nThe player is already looking at the reticle, so a ==hit marker== fits there, with a different one for a kill. Online, be careful what it promises. In 2020 Riot described how VALORANT handles this. Your own computer draws the tracer and a small spark at once, as a guess. The real hit effect waits for the server, so it comes one round trip later, but you can believe it.\n\nSome players want the crosshair off, and some need more of one. The Last of Us Part II offers a persistent ==center dot== that can ease motion sickness. The cost is testing every shape and color on every screen. A reticle that keeps jumping also adds noise exactly where the player is looking.",
-  "sections": [
-   [
-    "When to use it",
-    "Any game where the player points with the middle of the screen: guns, bows, grapples, or one key that uses whatever you look at. For that last one a small dot is enough. Hide the crosshair when the weapon's own sights do the aiming, or when not knowing exactly where a shot will go is part of the tension. In that case keep an optional dot for players who get sick without one."
-   ],
-   [
-    "Implementation example",
-    "```\ndef gap_px(spread, vfov, screen_h):\n    # spread: degrees from the middle of the shot cone to its edge\n    return screen_h / 2 * tan(radians(spread)) / tan(radians(vfov) / 2)\n\ndef contrast(a, b):  # relative luminance, 0 black to 1 white\n    return (max(a, b) + 0.05) / (min(a, b) + 0.05)\n\n# each frame, from the same spread value the shot uses\nmin_gap = 4 * screen.height / 1080   # our own value to start from\ngap = max(min_gap, gap_px(weapon.spread, camera.vfov, screen.height))\ndraw_lines(center, gap, core=WHITE, outline=BLACK)\n\n# gap_px(2, 70, 1080) = 26.9      gap_px(2, 40, 1080) = 51.8\n# on snow (0.9):  white 1.1,  black 19.0\n# at night (0.02): white 15.0, black 1.4\n# the better of the two never drops below 4.58, on any gray\n```"
-   ],
-   [
-    "Common mistakes",
-    "A gap animated for looks that does not match the shot cone. A gap in fixed pixels, which lies as soon as the field of view or resolution changes. A thin single color with no outline. A crosshair resting on an enemy while the barrel is blocked by the corner beside you, with nothing that says so. A color change on target for an arrow that will drop short. A hit marker for a hit that the server then rejects. No setting to change color and size, or to turn it off."
-   ]
-  ],
-  "related": [
-   [
-    "recoil-and-spread",
-    "Recoil and spread"
-   ],
-   [
-    "weapon-viewmodels",
-    "First-person weapons"
-   ],
-   [
-    "aim-assist",
-    "Aim assist"
-   ],
-   [
-    "lens-and-field-of-view",
-    "Lens and field of view"
-   ],
-   [
-    "juice-and-feedback-layers",
-    "Juice and feedback layers"
-   ],
-   [
-    "lag-compensation",
-    "Lag compensation (server rewind)"
-   ],
-   [
-    "damage-numbers-and-hit-markers",
-    "Damage numbers and hit markers"
-   ]
-  ]
- },
- {
-  "slug": "wall-jumps",
-  "num": "663",
-  "name": "Wall jumps and wall slides",
-  "title": "Wall jump and wall slide: detection, lockout, timing",
-  "level": "core",
-  "tagline": "Find the wall, forgive the press, then push away",
-  "text": "You fall beside a wall, hold toward it and press jump. Nothing happens, because your character was one pixel short of touching it. Or the jump fires, you are still holding toward the wall, and you steer straight back into it. A ==wall jump== has three jobs: notice the wall, accept a press that is slightly off, and carry you away.\n\nA ==wall slide== is a slower fall while you press into a wall. In Celeste's shipped code the fall limit starts at 20 pixels a second and rises to the normal 160 over 1.2 seconds, so a wall buys time without becoming a ledge. Holding down cancels the slide.\n\nDetection is generous. Celeste lets you jump from a wall you are not quite touching, 2 pixels away on a 320×180 screen. Leaving is strict: if you were holding a direction, the game holds it away from the wall for 0.16 seconds, then gives control back. The jump goes sideways at 130 pixels a second, faster than the 90 you can run.\n\nHow far the jump throws you decides what walls are for. Maddy Thorson said in a 2017 talk that Celeste pushes you out quite a bit, so one wall cannot be climbed by jumping again and again, as it can in Super Meat Boy. That climb costs grip stamina instead. Pick which game you are making before you tune a number.\n\nIn 3D the hard part is entry. Insomniac's first wall run in Spider-Man chose horizontal or vertical from your momentum, and players could not predict it or switch.",
-  "sections": [
-   [
-    "When to use it",
-    "Vertical platforming, shafts and action games where a wall should be a route or a second chance. Leave it out if the level relies on tall walls as barriers: a wall jump turns every pair of them into a ladder."
-   ],
-   [
-    "Implementation example",
-    "```\nwall = probe(+1) ? +1 : probe(-1) ? -1 : 0    # side that is within a few pixels\nif wall: last_wall, wall_timer = wall, 0.1     # short grace after leaving\nelse:    wall_timer -= dt\n\nif jump_buffered and not on_floor and wall_timer > 0:\n    away = -last_wall\n    velocity = (away * WALL_JUMP_X, -WALL_JUMP_Y)\n    if input_x != 0: lock_x, lock_time = away, 0.16\n    jump_buffered = false; wall_timer = 0\n\nif lock_time > 0: input_x = lock_x; lock_time -= dt\n```"
-   ],
-   [
-    "Common mistakes",
-    "A wall test that only passes on exact contact. No lockout, so a player holding toward the wall turns back into it. A lockout so long that it feels like a cutscene. Sliding on any wall the character brushes while falling past. A grace timer that lets the wall jump fire after the player is far from the wall. Ignoring the speed of a moving wall."
-   ]
-  ],
-  "related": [
-   [
-    "coyote-time",
-    "Coyote time"
-   ],
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
-   [
-    "forgiveness-mechanics",
-    "Forgiveness beyond coyote time"
-   ],
-   [
-    "ledge-grabs-and-climbing",
-    "Ledge grabs and climbing"
-   ],
-   [
-    "jump-arcs-from-height-and-time",
-    "Jump arcs from height and time"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character controller"
-   ]
-  ]
- },
- {
-  "slug": "dash-and-dodge-roll",
-  "num": "715",
-  "name": "Dash and dodge roll",
-  "title": "Dash and dodge roll: distance, i-frames and cooldowns",
-  "level": "core",
-  "tagline": "A burst of movement that gets you out, and what you pay for it",
-  "text": "The boss lifts its sword. You tap one button, your character is suddenly somewhere else, and the blade hits empty floor. Behind that half second sit a distance, a clock and a price.\n\nA ==dash== ignores normal acceleration and moves you at a set speed for a set time. Celeste's lasts 0.15 seconds at 240 pixels a second, well over twice running speed, then drops to 160. It goes where the stick points. The game also freezes for 0.05 seconds as the dash starts and takes the direction from the stick only when play resumes, so a thumb that arrives a moment late still counts.\n\nA ==dodge roll== adds protection, the ==invincibility frames== during which hits pass through you. Dreamscaper's dodge is safe from the very first frame and for a generous stretch, and it can interrupt almost any other action, so players can save themselves from a bad spot. When only part of the move is safe, direction matters. Roll the way a sweeping blade is traveling and it can catch you as the protection ends.\n\nEnemies have to respect the move, and then they answer it. In Elden Ring, Margit sometimes holds a sword raised and keeps following you, waiting for the nervous early roll.\n\nWithout a price, rolling is the answer to everything. Charge a ==cooldown==, stamina, a limited number of uses or a short exposed tail. Limit the reach as well. The first dash in the arena game Antegods could cross half the screen, players kept flying out of each other's view, and the team shortened it.",
-  "sections": [
-   [
-    "When to use it",
-    "Use a dodge when attacks cover ground you cannot walk out of in time, and a dash when movement itself should cross gaps or close distance. Leave the roll out, or weaken it, when blocking, parrying or holding the right spot is meant to be the skill: a generous roll replaces all three."
-   ],
-   [
-    "Implementation example",
-    "```\n# fixed 60 steps a second; Celeste's timing, pixels per second\ncooldown -= dt\nif dash_pressed and cooldown <= 0 and charges > 0 and step < 0:\n    dir = length(stick) > 0.2 ? normalize(stick) : facing\n    step = 0; charges -= 1; cooldown = 0.2\n\nif step >= 9:                      # after 0.15 s and 36 pixels\n    velocity = dir * 160; step = -1; safe = false\nelif step >= 0:                    # dashing: no gravity, no friction\n    velocity = dir * 240\n    safe = step < SAFE_STEPS       # for a dodge; Celeste's has none\n    step += 1\nelif on_floor:\n    charges = 1\n```"
-   ],
-   [
-    "Common mistakes",
-    "Protection that starts a few frames after the press, so a correct reaction still gets hit. Losing a press made during an attack. Making the dash slower than the run it interrupts. Letting a fast dash cross a thin wall. A roll that ends inside an enemy and leaves both stuck. Never deciding whether a dash on the ground stops at a ledge or carries you over it."
-   ]
-  ],
-  "related": [
-   [
-    "invincibility-frames",
-    "Invincibility frames"
-   ],
-   [
-    "attack-phases-and-cancel-windows",
-    "Attack phases and cancel windows"
-   ],
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
-   [
-    "forgiveness-mechanics",
-    "Forgiveness beyond coyote time"
-   ],
-   [
-    "telegraphing",
-    "Telegraphing attacks"
-   ],
-   [
-    "tunneling",
-    "Tunneling"
-   ]
-  ]
- },
- {
-  "slug": "ledge-grabs-and-climbing",
-  "num": "664",
-  "name": "Ledge grabs and climbing",
-  "title": "Ledge grab and climbing: detect, snap, climb, let go",
-  "level": "core",
-  "tagline": "Find the edge, snap the hands, keep the player in charge",
-  "text": "A player jumps at a ledge, clearly reaching it, and slides down the face. Or the hands snap to an edge a meter away from where they aimed. ==Ledge grabbing== is a question the game asks every moment the character is in the air: is there an edge I can reach, and is there room for a body there?\n\nYou can mark ledges by hand or find them. Techland tried marking them for Dying Light and reached 50,000 on one map while still needing more, so the game traces forward for an obstacle, checks the space above and below it, traces down for the exact edge, and pairs the points into a ledge. When there was room for hands but not for standing, they added a hang.\n\nThen the game has to ==snap== the character to the edge. Celeste slides you 2 pixels into a wall as you grab, and pressing up at the top turns into a small hop over the lip. In 3D an animation has to meet the edge too, which engines do by bending the movement in a clip so hands and feet land on target.\n\nClimbing is where the design is. Celeste spends stamina: 110 units, about 2.4 seconds of climbing up or 11 of hanging still. Jusant puts each hand on a trigger and lets the stick choose the next hold, after its team found that controlling the legs too was too complicated.\n\nLetting go is part of the control. Techland first played a cinematic climb that took the hands away and felt bad. Keeping the camera free, and letting the player walk before the clip ended, fixed much of it.",
-  "sections": [
-   [
-    "When to use it",
-    "Traversal where height is a choice to make: platformers, action adventure, climbing games. If climbing is only a corridor between fights, keep it short and automatic, and do not add stamina to it."
-   ],
-   [
-    "Implementation example",
-    "```\n# only while airborne and not rising fast\nwall = sweep(chest, forward * reach)\nif wall:\n    top = ray_down(wall.point + forward * 0.1 + up * max_above, max_above * 2)\n    if top and top.normal.y > 0.7 and clear(hang_capsule(top)):\n        enter_hang(edge = top.point, normal = wall.normal)\n\nin hang:\n  up pressed:   if clear(stand_capsule(top)): climb()\n  down pressed: release(); ignore_this_ledge_for(0.3)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Grabbing with no room for the body. Testing the hand point only, so the character hangs inside a wall. Regrabbing the ledge the player just dropped from. Snapping from too far, which reads as teleporting. Ledges of almost the same height that sometimes climb and sometimes do not. A long climb clip with every input ignored."
-   ]
-  ],
-  "related": [
-   [
-    "wall-jumps",
-    "Wall jumps and wall slides"
-   ],
-   [
-    "forgiveness-mechanics",
-    "Forgiveness beyond coyote time"
-   ],
-   [
-    "root-motion",
-    "Root motion"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character controller"
-   ],
-   [
-    "chain-ik",
-    "Chain IK"
-   ],
-   [
-    "guiding-with-shape-and-light",
-    "Guiding with shape and light"
-   ]
-  ]
- },
- {
-  "slug": "swimming",
-  "num": "665",
-  "name": "Swimming",
-  "title": "Swimming mechanics: buoyancy, air and surfacing",
-  "level": "core",
-  "tagline": "Water changes every rule the player just learned",
-  "text": "Water levels have a bad name, and the makers of one underwater Metroidvania, Depths of Sanity, list why in their own development post: sluggish movement, air bars, strange controls. The player arrives with a run and a jump they trust, and the water takes both away.\n\nStart by deciding how much is in the water. Quake III samples three points, at the feet, waist and eyes. Walking in water slows you, and from the waist up you swim, at no more than half your run speed. Let go of everything and you slowly sink.\n\n==Buoyancy== is the other choice. Celeste rises on its own when you are just under the surface and press no direction, and pops you onto a low ledge you swim against. It is slower than running, 80 pixels a second against 90, and 60 sideways when underwater.\n\nGetting out is where players fail. Quake III checks for a wall ahead with open space above it, then throws you up and over. Naughty Dog put every climb-out ledge in the flooded mall of The Last of Us Part II 0.25 m above the water, because anything between that and 0.75 m was too hard to read.\n\n==Air== turns a slow area into a tense one. Quake gives 12 seconds, then deals damage that grows each second. It is also the part that most easily turns into annoyance, so show the time clearly, place ways up where players will look, and ask what the timer adds before you keep it.",
-  "sections": [
-   [
-    "When to use it",
-    "When water offers something the land does not: full 3D movement, hiding, depth, a different rhythm. A river that is only a barrier can be a barrier, and needs no swim controls."
-   ],
-   [
-    "Implementation example",
-    "```\ndepth = water_surface - feet\nif depth < waist: walk, slower\nelse:\n    wish = input_dir * SWIM_SPEED\n    if no input and near_surface: wish.y = RISE_SPEED\n    velocity = approach(velocity, wish, SWIM_ACCEL * dt)\n    if near_surface and jump: velocity.y = EXIT_JUMP\n    if wall_ahead and clear_above_it: climb_out()\n    air = head_under ? air - dt : AIR_MAX\n    if air <= 0: drown_damage_each_second()\n```"
-   ],
-   [
-    "Common mistakes",
-    "One threshold for entering and leaving, so the character flickers between swim and fall at the surface. A jump button that means up in one place and nothing in another. Momentum the player cannot stop. An air timer with no visible way out. Ledges at heights that sometimes let you climb out and sometimes do not. Enemies and pickups placed as if the player could only come from one side."
-   ]
-  ],
-  "related": [
-   [
-    "acceleration-and-friction",
-    "Acceleration and friction"
-   ],
-   [
-    "water-shading",
-    "Water shading"
-   ],
-   [
-    "ledge-grabs-and-climbing",
-    "Ledge grabs and climbing"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character controller"
-   ],
-   [
-    "camera-deadzone",
-    "Camera deadzone"
-   ],
-   [
-    "teaching-through-level-design",
-    "Teaching through level design"
-   ]
-  ]
- },
- {
-  "slug": "grappling-hooks-and-ropes",
-  "num": "666",
-  "name": "Grappling hooks and ropes",
-  "title": "Grappling hook physics: swinging, length, rope wrap",
-  "level": "deep",
-  "tagline": "Honest pendulum, dishonest pivot",
-  "text": "Hang a weight on a string and let it swing. It is the right physics, and it makes a poor game: you settle under the hook, hit the ground at the bottom of a long rope, and drift sideways when you meant to go straight.\n\nThe core is small. A rope is a ==distance limit==: move the character freely, and if it is now farther from the anchor than the rope is long, pull it back onto the sphere and remove the velocity pointing outward. Gravity does the rest. Not every grapple swings, though: Quake III's simply sets your velocity toward the hook at 800 units a second and slows you over the last 100.\n\nThe feel comes from what is faked. Jamie Fristrom says gravity in Spider-Man 2 is about ten times Earth's. Insomniac's Spider-Man moves the ==simulation pivot== away from the wall so you swing straight while the web still shows on the wall, raises that pivot when you are near a roof, shortens the line to clear buildings and the ground, and nudges you past corners. Players did notice when the team strayed too far from real physics.\n\nLength is a choice too. Insomniac keeps the line taut and, once it has shortened, rarely lets it grow back, because slack that snaps tight feels like a jerk. Entering a swing, it blends your velocity toward the swing direction over several steps instead of snapping it.\n\nA rope that ==wraps== round a corner adds an anchor where the line first hits the corner, shortens the free length by the piece already used, and drops that anchor when you swing back past it. It is cheap to start and fiddly at the edges.",
-  "sections": [
-   [
-    "When to use it",
-    "Games where movement is the reward: swinging, climbing, traversal puzzles. A pull to a point is enough if the hook only has to get the player somewhere. A real swing needs a level built for it, with anchors, width and height to spare."
-   ],
-   [
-    "Implementation example",
-    "```\nv += gravity * dt\np_next = p + v * dt\nd = p_next - pivot\nif len(d) > length:\n    n = normalize(d)\n    p_next = pivot + n * length\n    v -= max(0, dot(v, n)) * n     # keep the sideways part\np = p_next   # sweep against the world\n\n# wrap: the segment pivot->p is blocked at corner c\nif hit = raycast(pivot, p): push(pivot, side); pivot = hit.corner; length -= |prev - pivot|\nif side_of(prev, pivot, p) changed sign: pop(); length += |prev - pivot_removed|\n```"
-   ],
-   [
-    "Why it matters today",
-    "Engines ship rope joints and cable renderers, but neither is a swing a player enjoys. The joint holds a distance, the cable draws a line, and the feel is in the code between them."
-   ],
-   [
-    "Common mistakes",
-    "Letting a physics joint own the player, so air control, release speed and assists cannot be tuned. A rope drawn from a different anchor than the one simulated, without blending back. Wrapping that adds a new anchor every frame on the same corner. Slack that snaps tight at speed. A release that changes gravity to hit a target jump, which players read as a penalty."
-   ]
-  ],
-  "related": [
-   [
-    "physics-joints",
-    "Physics joints"
-   ],
-   [
-    "position-based-dynamics",
-    "Position-based dynamics"
-   ],
-   [
-    "jump-arcs-from-height-and-time",
-    "Jump arcs from height and time"
-   ],
-   [
-    "kinematic-controller",
-    "Kinematic character controller"
-   ],
-   [
-    "camera-look-ahead",
-    "Camera look-ahead"
-   ],
-   [
-    "ledge-grabs-and-climbing",
-    "Ledge grabs and climbing"
-   ]
-  ]
- },
- {
-  "slug": "touch-controls",
-  "num": "667",
-  "name": "Touch controls",
-  "title": "Touch controls: virtual joysticks and better options",
-  "level": "core",
-  "tagline": "A thumb cannot feel where the button is, and it covers what it touches",
-  "text": "You port your platformer to a phone by drawing a D-pad and two buttons on the screen. It works in the editor with a mouse. On the phone, players press next to the button, die, and cannot say why.\n\nA real stick has a spring that always tells your thumb where center is. A button has edges. Glass has neither. Zach Gage's point at GDC 2012 was that a good control lets a practiced player be sure of an input before they see its result. A painted stick breaks that: a player who has drifted off center must look down to find it again, and your thumb also hides whatever is under it.\n\nSo the usual fix is a ==floating stick==, which appears wherever the thumb lands. In Leap of Fate, a dual-stick shooter, full input takes about 1 cm of travel, and past that the center follows the thumb. Buttons grew too, until each ability button took about 15% of the screen and could be hit without looking.\n\nThe other answer is to ==let the player touch the thing itself==: drag the plane's path, tap the square, pull the drawer. It needs no explanation, but your hand now covers the action. Michael Brough's Helix takes one finger anywhere as a hidden stick, so it can rest near a corner.\n\nTouch changes the game, not only the input. Leap of Fate slows to 10% speed while you pick a target on a phone. Brough made enemies slower and rarer on phones than on tablets. A genre that needs eight precise buttons may need fewer verbs, not smaller buttons.",
-  "sections": [
-   [
-    "When to use it",
-    "Start here before you design the moves of any game meant for phones, and when you port one that was built for a pad. A game that already works with one tap or one drag needs none of the virtual hardware. If your moves need a stick and six buttons, consider supporting a real controller too and saying so on the store page."
-   ],
-   [
-    "Implementation example",
-    "```\non touch down in left half, no stick yet:\n    stick.id = touch.id\n    stick.center = touch.position\non that touch moving:\n    offset = touch.position - stick.center\n    if length(offset) > radius:\n        stick.center = touch.position - normalize(offset) * radius\n    move = clamp(offset / radius, 1)\non that touch ending or cancelled:\n    release the stick\n\nbuttons: hit area larger than the picture,\nclear of notches, corners and the system's swipe edges\n```"
-   ],
-   [
-    "Common mistakes",
-    "Testing with a mouse, which has one pointer, no thumb and no hidden screen. Sizing controls in pixels, so they shrink on a denser display. Reading only the first touch, so a player cannot move and jump together. Forgetting the cancel event when a call or a system gesture takes the finger, and leaving the character running. Putting health or enemies under where the thumbs rest. Tuning on a tablet and shipping the same numbers to phones."
-   ]
-  ],
-  "related": [
-   [
-    "input-buffering",
-    "Input buffering"
-   ],
-   [
-    "forgiveness-mechanics",
-    "Forgiveness mechanics"
-   ],
-   [
-    "input-actions",
-    "Input actions"
-   ],
-   [
-    "readable-text",
-    "Readable text"
-   ]
-  ]
  }
 ]

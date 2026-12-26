@@ -251,6 +251,47 @@
   ]
  },
  {
+  "slug": "state-sync-priority",
+  "num": "",
+  "name": "State sync with a priority accumulator",
+  "title": "State synchronization with a priority accumulator",
+  "level": "core",
+  "tagline": "Send what matters most without starving everything else",
+  "text": "Nine hundred physics crates, a 30 Hz server tick and 96 kbit/s for one player. After packet headers there is room for about thirty 12-byte updates per tick, so most crates must wait. Sorting by current priority and sending the top thirty looks fair, but it is not: as long as thirty crates in view or being pushed fill the packet, the rest are never chosen. A client that has not heard about a crate for ten seconds keeps extrapolating its last position and velocity, and its copy drifts meters from the server's.\n\nGlenn Fiedler's ==state synchronization== demo ran into the same wall with 901 cubes, 64 updates per packet and a 256 kbit/s budget. His answer is a ==priority accumulator==: every tick, add each object's current priority to that object's own running bank, rank by the bank instead of today's value, send the largest banks that fit, and reset a bank to zero only when its update actually went into the packet. An object that keeps missing adds up credit until it outranks a busier one; a busy object spends its bank when it wins a slot. Over the long run, every object receives updates in proportion to its priority, which turns ==starvation== into a bounded wait.\n\nThe price is one float per object per connection and a sort each tick, plus deciding what priority means: the player, something being touched, distance to the view, or time since it was last heard from. Fiedler's own weights are 1,000,000 for the player cube, 100 for crates being interacted with and 1 for crates at rest. The demo below uses the same rule with 10 for robots inside your view circle and 1 outside: 36 bytes of headers and 12 bytes per update at 30 Hz, with 72 robots sharing a 96 kbit/s link.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it inside state synchronization when a client has more moving objects than fit in its packet at the tick rate you want, especially when importance changes with view, distance or interaction. Run interest management first so the bank only covers objects this client is subscribed to. Do not use it for deterministic lockstep or rollback, which exchange inputs instead of state; if every relevant object already fits in every packet, plain updates, on-change updates or delta-compressed snapshots are simpler."
+   ],
+   [
+    "Implementation example",
+    "```\nTICK_HZ = 30\nHEADER = 36        # UDP/IPv4 (28 bytes) + sequence and count (8 bytes)\nRECORD = 12        # id (2) + x, y, vx, vy (4 x 2) + flags (2)\n\nbank = [0.0] * len(objects)\n\ndef send_packet(budget_kbps, view, interacting):\n    room = budget_kbps * 1000 // 8 // TICK_HZ - HEADER\n    packet = [hero_record()]           # the player is always included\n    room -= RECORD\n    for i, obj in enumerate(objects):\n        obj.weight = 10.0 if view(obj) or interacting(obj) else 1.0\n        bank[i] += obj.weight          # bank every object, sent or not\n    for i in sorted(range(len(objects)), key=lambda i: (-bank[i], i)):\n        if room < RECORD:\n            break                      # skip-and-continue if records vary in size\n        packet.append(record(i, objects[i]))\n        room -= RECORD\n        bank[i] = 0.0                  # only objects actually sent reset\n    return packet\n```"
+   ],
+   [
+    "Common mistakes",
+    "Sorting by current priority instead of the running bank, so the same busy objects win every tick and the rest starve. Resetting the bank of objects that did not fit in the packet; their saved credit is exactly what earns them a turn later. Dropping an object to idle priority the moment it stops or changes state, before an update carrying that new state is acknowledged, which leaves its client extrapolating the old motion. Banking objects before interest management has filtered the client's relevant set. Treating the weights as send rates; only their ratio matters, so 10 against 1 gives roughly ten times the update share, not ten updates per second. Stopping at the first variable-size update that does not fit instead of skipping it and trying the next."
+   ]
+  ],
+  "related": [
+   [
+    "tick-rate-bandwidth",
+    "Tick rate and bandwidth budgets"
+   ],
+   [
+    "interest-management",
+    "Interest management"
+   ],
+   [
+    "snapshot-delta-compression",
+    "Snapshot compression and delta encoding"
+   ],
+   [
+    "rollback-netcode",
+    "Rollback netcode"
+   ]
+  ]
+ },
+ {
   "slug": "lag-compensation",
   "num": "104",
   "name": "Lag compensation (server rewind)",
@@ -542,6 +583,51 @@
   ]
  },
  {
+  "slug": "lockstep-architecture",
+  "num": "510",
+  "name": "A simulation built for the network",
+  "title": "Lockstep architecture: a simulation built for netcode",
+  "level": "deep",
+  "tagline": "Thousands of units over a modem, if every order waits two turns",
+  "text": "Age of Empires wanted eight players and armies of archers on a 28.8k modem. Sending where every unit is would have capped the game at about 250 moving units, so Ensemble sent only the ==commands== and ran the same simulation on every machine. Deterministic lockstep is that idea. This lesson is about what the rest of the program has to look like for it to hold.\n\nThe game is cut into ==communication turns==, separate from drawn frames, typically 200 ms long. An order given during turn 1000 runs on turn 1002, so there is a whole turn to deliver it while everyone keeps animating. A turn cannot end until every machine's orders have arrived, so the slowest computer and the worst link set the pace. Ensemble's ==speed control== had each client report its frame rate and ping, and the host lengthened turns quickly when the network got worse and shortened them slowly when it recovered.\n\nThat shapes the code. Input never touches a unit; it makes a command, and the command is checked when sent and again when run. Nothing inside the simulation may depend on the machine: not the frame rate, the camera, a setting or spare time. Random terrain sounds drawing from the game's random numbers were enough to make machines disagree. The reward is that a recording of commands is a replay and a repro case for a bug.\n\nThe price arrives when two machines differ. A deer placed slightly wrong foraged differently, and minutes later the food counts did not match. The team sifted traces of 50 MB to find such causes, and for its next engine built sync checking into the code from the start. Feel is the other cost, and it was measured early: a steady half second was playable, while a delay that jumped between 80 and 500 ms was not.",
+  "sections": [
+   [
+    "When to use it",
+    "Choose it at the start of a project with many units and few players, where orders can wait a fraction of a second: real-time strategy, factory and city builders, large tactics games. It reaches into every system, so it is expensive to add later. Skip it when players join and leave freely, when a client must not know hidden state, or when controls need an answer within a frame."
+   ],
+   [
+    "Implementation example",
+    "```\n// three layers, one way only\ninput/UI  -> Command{ player, turn, kind, target }     // never edits the world\nturn layer-> run when all players' commands for the turn are here\nsimulation-> step(world, commands)   // no clock, camera, settings or UI\nview      <- reads world, interpolates, plays sounds with its own RNG\n\nSEND_AHEAD = 2\non order:      cmd.turn = turn + SEND_AHEAD; send_to_all(cmd)\nend of turn:   send Done{ turn, avg_frame_ms, worst_ping }\n               every N turns also send hash(world)\nhost:          next_len = rises fast to cover worst_ping,\n                          falls slowly to what the slowest can render\nsync_check(\"random\", rng.state, file, line)   // compiled out in release\n```"
+   ],
+   [
+    "Common mistakes",
+    "Letting UI, AI helpers or audio write to the world or draw from its random numbers. Tying turn length to the render rate. Changing turn length in big jumps, which players feel more than a longer steady delay. Keeping a setting that changes rules outside the command stream, so machines run different rules. Removing network metering before the final code is in. Counting on a transport's promise of order and delivery without a test program that checks it. Sending every repeated click: a filter for identical orders cut Ensemble's spikes."
+   ]
+  ],
+  "related": [
+   [
+    "deterministic-lockstep",
+    "Deterministic lockstep and input replays"
+   ],
+   [
+    "command-pattern",
+    "Command pattern"
+   ],
+   [
+    "simulation-determinism",
+    "Why does the same input give a different result?"
+   ],
+   [
+    "replay-systems",
+    "Replay systems"
+   ],
+   [
+    "rollback-netcode",
+    "Rollback netcode"
+   ]
+  ]
+ },
+ {
   "slug": "rollback-netcode",
   "num": "278",
   "name": "Rollback netcode",
@@ -772,47 +858,6 @@
    [
     "leaderboards",
     "Leaderboards"
-   ]
-  ]
- },
- {
-  "slug": "state-sync-priority",
-  "num": "",
-  "name": "State sync with a priority accumulator",
-  "title": "State synchronization with a priority accumulator",
-  "level": "core",
-  "tagline": "Send what matters most without starving everything else",
-  "text": "Nine hundred physics crates, a 30 Hz server tick and 96 kbit/s for one player. After packet headers there is room for about thirty 12-byte updates per tick, so most crates must wait. Sorting by current priority and sending the top thirty looks fair, but it is not: as long as thirty crates in view or being pushed fill the packet, the rest are never chosen. A client that has not heard about a crate for ten seconds keeps extrapolating its last position and velocity, and its copy drifts meters from the server's.\n\nGlenn Fiedler's ==state synchronization== demo ran into the same wall with 901 cubes, 64 updates per packet and a 256 kbit/s budget. His answer is a ==priority accumulator==: every tick, add each object's current priority to that object's own running bank, rank by the bank instead of today's value, send the largest banks that fit, and reset a bank to zero only when its update actually went into the packet. An object that keeps missing adds up credit until it outranks a busier one; a busy object spends its bank when it wins a slot. Over the long run, every object receives updates in proportion to its priority, which turns ==starvation== into a bounded wait.\n\nThe price is one float per object per connection and a sort each tick, plus deciding what priority means: the player, something being touched, distance to the view, or time since it was last heard from. Fiedler's own weights are 1,000,000 for the player cube, 100 for crates being interacted with and 1 for crates at rest. The demo below uses the same rule with 10 for robots inside your view circle and 1 outside: 36 bytes of headers and 12 bytes per update at 30 Hz, with 72 robots sharing a 96 kbit/s link.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it inside state synchronization when a client has more moving objects than fit in its packet at the tick rate you want, especially when importance changes with view, distance or interaction. Run interest management first so the bank only covers objects this client is subscribed to. Do not use it for deterministic lockstep or rollback, which exchange inputs instead of state; if every relevant object already fits in every packet, plain updates, on-change updates or delta-compressed snapshots are simpler."
-   ],
-   [
-    "Implementation example",
-    "```\nTICK_HZ = 30\nHEADER = 36        # UDP/IPv4 (28 bytes) + sequence and count (8 bytes)\nRECORD = 12        # id (2) + x, y, vx, vy (4 x 2) + flags (2)\n\nbank = [0.0] * len(objects)\n\ndef send_packet(budget_kbps, view, interacting):\n    room = budget_kbps * 1000 // 8 // TICK_HZ - HEADER\n    packet = [hero_record()]           # the player is always included\n    room -= RECORD\n    for i, obj in enumerate(objects):\n        obj.weight = 10.0 if view(obj) or interacting(obj) else 1.0\n        bank[i] += obj.weight          # bank every object, sent or not\n    for i in sorted(range(len(objects)), key=lambda i: (-bank[i], i)):\n        if room < RECORD:\n            break                      # skip-and-continue if records vary in size\n        packet.append(record(i, objects[i]))\n        room -= RECORD\n        bank[i] = 0.0                  # only objects actually sent reset\n    return packet\n```"
-   ],
-   [
-    "Common mistakes",
-    "Sorting by current priority instead of the running bank, so the same busy objects win every tick and the rest starve. Resetting the bank of objects that did not fit in the packet; their saved credit is exactly what earns them a turn later. Dropping an object to idle priority the moment it stops or changes state, before an update carrying that new state is acknowledged, which leaves its client extrapolating the old motion. Banking objects before interest management has filtered the client's relevant set. Treating the weights as send rates; only their ratio matters, so 10 against 1 gives roughly ten times the update share, not ten updates per second. Stopping at the first variable-size update that does not fit instead of skipping it and trying the next."
-   ]
-  ],
-  "related": [
-   [
-    "tick-rate-bandwidth",
-    "Tick rate and bandwidth budgets"
-   ],
-   [
-    "interest-management",
-    "Interest management"
-   ],
-   [
-    "snapshot-delta-compression",
-    "Snapshot compression and delta encoding"
-   ],
-   [
-    "rollback-netcode",
-    "Rollback netcode"
    ]
   ]
  }

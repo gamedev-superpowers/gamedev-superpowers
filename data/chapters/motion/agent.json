@@ -1,0 +1,180 @@
+{
+ "squash-and-stretch": {
+  "prompt": "Scale the artwork, never the collider. Stretch along the direction of travel up to 1.3 at top speed, flatten it to 0.7 at touchdown and recover over about 0.15 s. In 2D, give the other axis one divided by the stretch. In 3D, give the other two axes one divided by its square root. Put the pivot at the feet.",
+  "symptoms": [
+   "landings feel stiff",
+   "fast objects look static",
+   "characters feel rigid",
+   "ball looks stiff",
+   "landing has no impact"
+  ],
+  "engines": {
+   "unity": "Scale a child visual (pivot at the feet), never the collider root. Keep x·y·z ≈ 1 to preserve volume.",
+   "unreal": "Scale a visual-only component, or use a squash bone/morph target; World Position Offset in the material for cheap squash.",
+   "godot": "Tween the `scale` of a visual child node; Sprite2D offset so the pivot is at the feet."
+  },
+  "vr": "Avoid deforming objects the player holds: it breaks the match between hand and object. On enemies and props it works, but keep it subtle since stereo makes the deformation obvious.",
+  "avoid": "Don't use it on things meant to feel hard (metal, stone), on realistic characters beyond about 5%, or on objects the player holds in VR. In pixel art with integer scaling, non-integer scales blur and shimmer, so use hand-drawn frames or smear frames. Don't scale the collider to get the effect.",
+  "verify": "Assert that volume is preserved at every frame of the animation: x*y within 0.98-1.02 in 2D, x*y*z in 3D. Assert the collider bounds are identical before and after the squash, that the feet stay on the ground (foot y equals ground y +/- 0.5 px at maximum squash), and that the scale returns to 1 within about 0.15 s. Take screenshots at the maximum stretch and squash and compare with the effect off.",
+  "terms": [
+   "stretch animation",
+   "12 principles of animation",
+   "jump squash",
+   "elasticity",
+   "cartoon animation",
+   "volume preservation",
+   "jelly scale",
+   "bouncy animation",
+   "impact deformation",
+   "animation principles",
+   "morph target squash",
+   "squash",
+   "stretch"
+  ],
+  "levers": [
+   "Squash on the first frame of contact: shows weight and softness.",
+   "Landing pose and recovery frames: a body that absorbs the fall with its knees, needed for realistic characters.",
+   "Fall speed: a slow fall gives the landing nothing to react to.",
+   "Contact cues: dust, sound and a small camera dip on the same frame.",
+   "Trails or smear frames: make a fast object read as fast without changing its shape."
+  ]
+ },
+ "easing": {
+  "prompt": "Compute progress as elapsed time over duration, clamped to 0 to 1. Pass it through a curve, then blend from the stored start to the stored end. Use ease-out for things that appear, because they react at once, and ease-in for things that leave. Keep interface moves between 0.15 and 0.3 s.",
+  "symptoms": [
+   "UI motion feels mechanical",
+   "tweens start or stop abruptly",
+   "overshoot looks wrong"
+  ],
+  "engines": {
+   "unity": "AnimationCurve.Evaluate(t) for designer-authored curves; DOTween/LitMotion for tween libraries; Mathf.SmoothStep for a quick ease-in-out.",
+   "unreal": "FMath::InterpEaseInOut / InterpExpoOut; Curve assets in Timelines; UMG animations have curve editors.",
+   "godot": "Tween with set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); ease() for a one-liner."
+  },
+  "vr": "Ease UI panels and objects freely, but never ease or tween the player's camera position. Fade to black instead of moving the view for transitions.",
+  "avoid": "Don't ease a move whose target keeps changing, such as a following camera or a health bar chasing a value; use a damped follow or spring. Don't use curves that overshoot on bounded values like opacity or fill amount. Never ease or tween the player's camera in VR, and don't make frequent menus wait over 0.3 s for a pretty curve.",
+  "verify": "Write a unit test: curve(0) = 0 and curve(1) = 1 within 1e-6, monotonic for non-overshooting curves, and clamped for t outside 0-1. Print the position at 10 equal time slices to see the shape. Measure real duration from start to the last frame at 30 and 144 fps and check it equals the setting within one frame. Reverse the move halfway and assert the new move starts exactly where the panel was last drawn.",
+  "terms": [
+   "tweening",
+   "tween",
+   "easing functions",
+   "ease in ease out",
+   "easeOutCubic",
+   "Penner easing",
+   "DOTween",
+   "LitMotion",
+   "smoothstep",
+   "ease-in-out",
+   "UI animation curves",
+   "inbetweening"
+  ],
+  "levers": [
+   "Duration: the first thing to change. A good curve over too long a time still feels slow.",
+   "Curve: ease-out answers at once, ease-in builds up, and overshoot adds bounce.",
+   "Which property moves: position, scale, rotation and opacity read differently at the same curve.",
+   "Delay between items: a small offset for each one makes a group read as separate things.",
+   "Interruption: starting a new move from the current value, and keeping its velocity, removes the kink.",
+   "Input during the move: a menu that ignores presses until the tween ends feels slow with any curve.",
+   "Clock: a tween on game time freezes when the game pauses.",
+   "Moving target: a target that keeps changing needs a spring or damped follow, not a tween."
+  ]
+ },
+ "timing-and-spacing": {
+  "prompt": "Author key poses first, then set spacing with curves: ease in and out on organic motion, linear only for machines. For player actions keep startup frames short (an attack should reach its active frames within about 100 ms unless the delay is a deliberate cost), and spend the easing on recovery. When animating in code, drive position with an easing function of normalized time, not a constant velocity. Check spacing with a ghosted onion-skin view of every frame.",
+  "symptoms": [
+   "animation looks robotic",
+   "movement feels floaty",
+   "attacks feel sluggish",
+   "UI tween looks cheap",
+   "animation feels robotic",
+   "movement has no weight"
+  ],
+  "engines": {
+   "unity": "Set key tangents to Auto or Clamped Auto in the Animation window Curves view; for code tweens use `Mathf.SmoothStep` or an AnimationCurve evaluated on normalized time.",
+   "unreal": "Edit tangents in the Sequencer or the Animation editor curve view; for code use `FMath::InterpEaseInOut` or a Timeline curve.",
+   "godot": "Pick the transition and ease type on a Tween (`set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)`) or edit Bezier curves in the AnimationPlayer."
+  },
+  "vr": "Never ease the camera or the player's view; spacing tricks belong to objects and hands, while view motion must stay at constant speed for comfort.",
+  "avoid": "Do not ease motion that should read as mechanical or constant (conveyor belts, projectiles). For a camera that follows a moving player use damping, not a tween that starts again every frame. Do not lengthen anticipation on player-triggered actions to make them look heavier; lengthen recovery instead.",
+  "verify": "Export the per-frame positions of the animated object and plot the gaps between frames; an eased move shows small gaps at both ends and large ones in the middle. For player attacks, measure frames from input to the first active frame and keep it under the design target (for example 6 frames at 60 fps).",
+  "terms": [
+   "timing",
+   "spacing",
+   "slow in slow out",
+   "ease in ease out",
+   "twelve principles of animation",
+   "onion skin",
+   "easing"
+  ],
+  "levers": [
+   "Spacing: where the frames sit along the path; even gaps look mechanical.",
+   "Timing: how many frames the action takes; more frames alone do not add weight.",
+   "Gravity and jump arc: a floaty jump is usually physics, not animation (see jump-arcs-from-height-and-time).",
+   "Acceleration of the character: slow starts and stops feel floaty even with good animation.",
+   "Startup, active and recovery frames: long startup makes attacks sluggish.",
+   "Contact: hit stop, sound and squash give weight at the moment of impact."
+  ]
+ },
+ "arcs-and-easing": {
+  "prompt": "Route end-effectors along arcs by inserting an off-line breakdown pose. UI: ease-out 150-300 ms for entry, ease-in 100-200 ms for exit. Never ease-in on direct input response.",
+  "symptoms": [
+   "UI animation feels slow",
+   "animation looks mechanical"
+  ],
+  "engines": {
+   "unity": "Look at the path of the hand with a Trail Renderer or the Animation Rigging gizmos, and add a breakdown key off the straight line.",
+   "unreal": "Turn on motion trails in Sequencer’s Animation Mode, and add a breakdown key off the straight line. Use curve assets for widgets.",
+   "godot": "Draw the path of the hand with an ImmediateMesh while you scrub, and add a key off the straight line. Use Tween with EASE_OUT for menus."
+  },
+  "vr": "Never ease the player’s own head or hands. Ease panels and props, and keep camera moves out of it.",
+  "avoid": "Mechanical and glitch styles may use straight or stepped motion.",
+  "verify": "Plotted path of hands and head is curved; 50% of UI travel happens in the first third of the duration.",
+  "terms": [
+   "arc",
+   "ease-out",
+   "cubic-bezier",
+   "breakdown"
+  ]
+ },
+ "anticipation-and-follow-through": {
+  "prompt": "Precede actions with a counter-move sized to force (player 2-4 frames, enemy telegraph 12-40 frames at 60 fps). Offset child parts by 2-5 frames each down the chain and let them overshoot and settle.",
+  "symptoms": [
+   "attack comes out of nowhere",
+   "animation stops abruptly"
+  ],
+  "engines": {
+   "unity": "Offset child bones with the Animation Rigging Damped Transform, or add secondary keys that peak a few frames after the parent.",
+   "unreal": "Use the AnimDynamics or Spring Bone nodes, or RigidBody in the Animation Blueprint, so that loose parts arrive after the body.",
+   "godot": "Use SpringBoneSimulator3D for loose parts, or add keys that peak a few frames after the parent in the AnimationPlayer."
+  },
+  "vr": "Hands must follow the controller at once, with no wind-up. Put follow-through in what hangs from them.",
+  "avoid": "Player input must react within about 100 ms.",
+  "verify": "Child joints reach peak later than parents; enemies show a readable pose before impact.",
+  "terms": [
+   "anticipation",
+   "follow-through",
+   "overlapping action",
+   "telegraph"
+  ]
+ },
+ "staging": {
+  "prompt": "At each beat allow one primary motion. Reduce ambient motion amplitude by 50%+ within 300 ms before and during it. Present actions in clear silhouette to the camera.",
+  "symptoms": [
+   "players miss important events",
+   "too much going on"
+  ],
+  "engines": {
+   "unity": "Lower the weight of ambient animation layers and particle rates around the event with one Timeline signal, then bring them back.",
+   "unreal": "Lower ambient animation and Niagara spawn rates around the event from one Sequencer track, then bring them back.",
+   "godot": "Lower ambient animation speed and particle amount_ratio around the event from one AnimationPlayer track, then bring them back."
+  },
+  "vr": "The player may look the other way. Wait until the event is in view, or call them with a sound from its direction.",
+  "avoid": "Crowd chaos may be the message in battle scenes.",
+  "verify": "Motion energy map peaks at the intended element during the beat.",
+  "terms": [
+   "staging",
+   "attention",
+   "motion hierarchy"
+  ]
+ }
+}

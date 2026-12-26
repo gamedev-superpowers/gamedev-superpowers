@@ -39,6 +39,35 @@
    }
   ]
  },
+ "deformable-snow": {
+  "question": "Snow trails work, but a large creature lying near the player leaves a print much wider than the part of it that touches the snow. What do you change first?",
+  "answers": [
+   "Capture from below the surface and keep only what sits under it, so overhanging parts are not seen",
+   "Raise the trail map resolution so the outline of the creature is resolved with more texels",
+   "Blur the captured mask more strongly so the oversized edges of the print fade out softly"
+  ],
+  "why": "A top-down view sees the widest outline of an object, whether or not that part touches the ground. A view from under the snow sees the parts that dip into it. More texels draw the wrong shape more sharply, and blur makes it wider still.",
+  "practice": [
+   {
+    "question": "Trails look clean until the player runs, and then every old print creeps along the ground in the direction of travel. The capture camera follows the player. What is the likely fault?",
+    "answers": [
+     "The stored map is not offset by how far the window moved, so old texels now mean new places",
+     "The refill rate is applied per frame, so old prints fade unevenly while the player is running",
+     "The capture camera renders after the snow, so the trail is drawn one frame behind the player"
+    ],
+    "why": "A texel stores a spot on the ground. When the window moves, the previous map has to be sampled at the same world position, or moved in whole texels. A frame of lag or uneven fading cannot make old prints travel."
+   },
+   {
+    "question": "The trail map looks detailed and correct in your debug view. But with the sun high in the sky, the snow in the game looks flat. What is most likely to show the trails?",
+    "answers": [
+     "Calculate the normals from the trail map, and make the packed snow a little darker",
+     "Double the number of vertices, so that each trail gets a smoother outline up close",
+     "Update the trail map twice as often, so that it no longer misses any fast steps"
+    ],
+    "why": "The map is right, so the problem is the lighting. Under a high sun a shallow trail casts no shadow. You can only see it when its slopes are lit differently, which is what normals do, or when packed snow has another color. More vertices with the old, flat normals still look flat."
+   }
+  ]
+ },
  "grass-rendering": {
   "question": "To hold 60 fps, your game draws 75% fewer blades of grass beyond 40 meters. Now the far hills look bald, with bare dirt between the blades. How do you fill them at about the same cost?",
   "answers": [
@@ -177,6 +206,35 @@
    }
   ]
  },
+ "day-night-cycle": {
+  "question": "Your game has a sun that rotates smoothly. Walking is fine, but while standing still every distant shadow edge boils gently. What is the first thing to try?",
+  "answers": [
+   "Hold the direction used for shadows and update it in small steps, not on every single frame",
+   "Raise the shadow map resolution, so that each texel covers a smaller area of the far ground",
+   "Slow the game clock to a crawl, so that the sun moves too little for any edge to change"
+  ],
+  "why": "Every tiny turn lands the edges on different texels. Holding the direction keeps them still between steps. Resolution shrinks the boil but keeps it, and costs more.",
+  "practice": [
+   {
+    "question": "At midnight the streets are dark and convincing, but inside houses the walls glow as if it were morning. What is the likely cause?",
+    "answers": [
+     "Indirect light indoors was baked or captured for one time and never follows the clock",
+     "The interior exposure is set too high, which brightens walls more than it brightens the streets",
+     "The sun still casts through the walls, since its shadow cascades do not reach indoor rooms"
+    ],
+    "why": "Bounced light and reflections have to change with the sun. A probe captured in the morning keeps showing morning until it is updated or blended."
+   },
+   {
+    "question": "Testers say night missions are unplayable, though the lighting uses correct real-world values. The art lead wants to keep the realism. What do you propose?",
+    "answers": [
+     "Treat the moon as a film light: brighter and tinted, with exposure chosen to stay readable",
+     "Keep the values and add a gamma slider, so each player can lift the darkness to their taste",
+     "Turn on full automatic exposure, so the camera adapts to the dark as an eye would in time"
+    ],
+    "why": "Real moonlight is too dim to play by. Films cheat it, and so did Far Cry 5. A slider leaves the default broken, and unlimited auto exposure makes night look like dull day."
+   }
+  ]
+ },
  "ocean-waves": {
   "question": "An ocean moves its points up and down with a sum of sine waves, y = A * sin(kx - wt). It looks like smooth green hills instead of waves in the wind. What does a Gerstner wave add?",
   "answers": [
@@ -217,6 +275,35 @@
    }
   ]
  },
+ "nubis-cubed": {
+  "question": "Your voxel cloud looks smooth and blurry when the player flies close. Memory is already near its limit. What is the best first change?",
+  "answers": [
+   "Carve detail with a tiling noise during the march, guided by the profile stored in the grid",
+   "Double the grid on each axis and use a stronger block format to keep the memory close to the same",
+   "Shorten the ray step everywhere, so that each voxel is read many more times along the view ray"
+  ],
+  "why": "The coarse grid cannot hold wisps, and noise adds them at any distance for a small fixed texture. Doubling each axis is eight times the voxels, more than a format change saves. Shorter steps resample the same blurry data.",
+  "practice": [
+   {
+    "question": "The step-count view shows rays spending most of their time between clouds. Which change attacks that directly?",
+    "answers": [
+     "Step by the distance to the nearest cloud from a stored distance field, with a floor on the step",
+     "Lower the render resolution of the far pass, so that fewer rays cross the empty part of the sky",
+     "Stop each ray once its transmittance is near zero, so that no time is spent behind dense cloud"
+    ],
+    "why": "The waste is in empty space. A distance field says how far a ray can jump. Lower resolution reduces ray count but not steps per ray, and early termination only helps behind dense cloud."
+   },
+   {
+    "question": "After compressing the distance field harder, thin cloud edges show holes and bands. What happened?",
+    "answers": [
+     "Lost precision overstates some distances, so rays step past matter that is really there",
+     "The compressed field is read at a coarser mip than the noise, so the edges no longer line up",
+     "The lower memory use leaves more bandwidth, so the march now takes more samples than before"
+    ],
+    "why": "A step taken from a distance that is too large jumps over thin shapes. Understating distances would only cost more steps, which wastes time but does not open holes."
+   }
+  ]
+ },
  "terrain-clipmaps": {
   "question": "A clipmap terrain shows flickering hairline gaps along each ring boundary whenever the camera moves, even though heights come from the same heightmap. What is the most likely missing piece?",
   "answers": [
@@ -252,122 +339,6 @@
      "Store the heights in fewer bits, so each upload moves less data"
     ],
     "why": "Most of the ring was already on screen before the shift, so only a thin strip is new. Rarer shifts still stall as badly when they come, and fewer bits still resample every texel."
-   }
-  ]
- },
- "explosions-fire-and-smoke": {
-  "question": "A grenade effect has good textures, but testers call it weak. All its parts appear together and fade out together over one second. What should you change first?",
-  "answers": [
-   "Give each layer its own timing: an instant flash, quick fire, slow smoke",
-   "Double the particle count so that the fireball covers more of the screen",
-   "Add stronger camera shake so that the player can feel the blast arrive"
-  ],
-  "why": "Weight comes from contrast in time: something instant, then something that lingers. More particles make a bigger version of the same puff, and shake cannot fix an effect with no hit in it.",
-  "practice": [
-   {
-    "question": "Smoke from your explosion shows a sharp straight line wherever it meets the floor. Which fix addresses the cause?",
-    "answers": [
-     "Fade each sprite by how close it is to the surface behind it",
-     "Raise the emitter so that the smoke spawns well above the floor",
-     "Soften the outer alpha of the smoke texture with a wider falloff"
-    ],
-    "why": "The line is the quad passing through the floor, so fade by depth. Raising the emitter breaks the contact with the ground and fails beside walls, and a softer texture border does nothing where the middle of the quad is cut."
-   },
-   {
-    "question": "One explosion runs well, but a chain of barrels drops the frame rate when the player stands next to them. What is the best first step?",
-    "answers": [
-     "Cut large overlapping smoke quads and measure the overdraw again",
-     "Halve the spark and debris counts in every one of the explosions",
-     "Move the debris collision from the particle system to real physics"
-    ],
-    "why": "Close to the camera the cost is pixels drawn many times over, which big smoke and fire quads cause. Sparks cover few pixels, and rigid-body debris adds work."
-   }
-  ]
- },
- "deformable-snow": {
-  "question": "Snow trails work, but a large creature lying near the player leaves a print much wider than the part of it that touches the snow. What do you change first?",
-  "answers": [
-   "Capture from below the surface and keep only what sits under it, so overhanging parts are not seen",
-   "Raise the trail map resolution so the outline of the creature is resolved with more texels",
-   "Blur the captured mask more strongly so the oversized edges of the print fade out softly"
-  ],
-  "why": "A top-down view sees the widest outline of an object, whether or not that part touches the ground. A view from under the snow sees the parts that dip into it. More texels draw the wrong shape more sharply, and blur makes it wider still.",
-  "practice": [
-   {
-    "question": "Trails look clean until the player runs, and then every old print creeps along the ground in the direction of travel. The capture camera follows the player. What is the likely fault?",
-    "answers": [
-     "The stored map is not offset by how far the window moved, so old texels now mean new places",
-     "The refill rate is applied per frame, so old prints fade unevenly while the player is running",
-     "The capture camera renders after the snow, so the trail is drawn one frame behind the player"
-    ],
-    "why": "A texel stores a spot on the ground. When the window moves, the previous map has to be sampled at the same world position, or moved in whole texels. A frame of lag or uneven fading cannot make old prints travel."
-   },
-   {
-    "question": "The trail map looks detailed and correct in your debug view. But with the sun high in the sky, the snow in the game looks flat. What is most likely to show the trails?",
-    "answers": [
-     "Calculate the normals from the trail map, and make the packed snow a little darker",
-     "Double the number of vertices, so that each trail gets a smoother outline up close",
-     "Update the trail map twice as often, so that it no longer misses any fast steps"
-    ],
-    "why": "The map is right, so the problem is the lighting. Under a high sun a shallow trail casts no shadow. You can only see it when its slopes are lit differently, which is what normals do, or when packed snow has another color. More vertices with the old, flat normals still look flat."
-   }
-  ]
- },
- "nubis-cubed": {
-  "question": "Your voxel cloud looks smooth and blurry when the player flies close. Memory is already near its limit. What is the best first change?",
-  "answers": [
-   "Carve detail with a tiling noise during the march, guided by the profile stored in the grid",
-   "Double the grid on each axis and use a stronger block format to keep the memory close to the same",
-   "Shorten the ray step everywhere, so that each voxel is read many more times along the view ray"
-  ],
-  "why": "The coarse grid cannot hold wisps, and noise adds them at any distance for a small fixed texture. Doubling each axis is eight times the voxels, more than a format change saves. Shorter steps resample the same blurry data.",
-  "practice": [
-   {
-    "question": "The step-count view shows rays spending most of their time between clouds. Which change attacks that directly?",
-    "answers": [
-     "Step by the distance to the nearest cloud from a stored distance field, with a floor on the step",
-     "Lower the render resolution of the far pass, so that fewer rays cross the empty part of the sky",
-     "Stop each ray once its transmittance is near zero, so that no time is spent behind dense cloud"
-    ],
-    "why": "The waste is in empty space. A distance field says how far a ray can jump. Lower resolution reduces ray count but not steps per ray, and early termination only helps behind dense cloud."
-   },
-   {
-    "question": "After compressing the distance field harder, thin cloud edges show holes and bands. What happened?",
-    "answers": [
-     "Lost precision overstates some distances, so rays step past matter that is really there",
-     "The compressed field is read at a coarser mip than the noise, so the edges no longer line up",
-     "The lower memory use leaves more bandwidth, so the march now takes more samples than before"
-    ],
-    "why": "A step taken from a distance that is too large jumps over thin shapes. Understating distances would only cost more steps, which wastes time but does not open holes."
-   }
-  ]
- },
- "day-night-cycle": {
-  "question": "Your game has a sun that rotates smoothly. Walking is fine, but while standing still every distant shadow edge boils gently. What is the first thing to try?",
-  "answers": [
-   "Hold the direction used for shadows and update it in small steps, not on every single frame",
-   "Raise the shadow map resolution, so that each texel covers a smaller area of the far ground",
-   "Slow the game clock to a crawl, so that the sun moves too little for any edge to change"
-  ],
-  "why": "Every tiny turn lands the edges on different texels. Holding the direction keeps them still between steps. Resolution shrinks the boil but keeps it, and costs more.",
-  "practice": [
-   {
-    "question": "At midnight the streets are dark and convincing, but inside houses the walls glow as if it were morning. What is the likely cause?",
-    "answers": [
-     "Indirect light indoors was baked or captured for one time and never follows the clock",
-     "The interior exposure is set too high, which brightens walls more than it brightens the streets",
-     "The sun still casts through the walls, since its shadow cascades do not reach indoor rooms"
-    ],
-    "why": "Bounced light and reflections have to change with the sun. A probe captured in the morning keeps showing morning until it is updated or blended."
-   },
-   {
-    "question": "Testers say night missions are unplayable, though the lighting uses correct real-world values. The art lead wants to keep the realism. What do you propose?",
-    "answers": [
-     "Treat the moon as a film light: brighter and tinted, with exposure chosen to stay readable",
-     "Keep the values and add a gamma slider, so each player can lift the darkness to their taste",
-     "Turn on full automatic exposure, so the camera adapts to the dark as an eye would in time"
-    ],
-    "why": "Real moonlight is too dim to play by. Films cheat it, and so did Far Cry 5. A slider leaves the default broken, and unlimited auto exposure makes night look like dull day."
    }
   ]
  }

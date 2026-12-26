@@ -1,42 +1,87 @@
 [
  {
-  "slug": "hitbox-hurtbox",
-  "num": "21",
-  "name": "Hitbox and hurtbox",
-  "title": "What is a hitbox? Hitbox vs hurtbox",
+  "slug": "collision-layers-and-triggers",
+  "num": "730",
+  "name": "Collision layers and triggers",
+  "title": "Collision layers, masks and triggers explained",
   "level": "intro",
-  "tagline": "Let each swing hit each target once",
-  "text": "One sword swing drains half a health bar because the blade touches your sleeve for five updates. The game asked whether two pictures overlap, and the answer was yes five times. Two separate shapes ask a better question. A ==hitbox== marks where an attack can deal damage, and a ==hurtbox== marks where you can receive it.\n\nThe hitbox exists only during part of the swing. ==Startup== is the wind-up the opponent can react to, the active frames deal damage, and recovery is the moment when a miss can be punished. With 6, 3 and 12 frames at 60 fps, the swing lasts 350 ms and is dangerous for only 50 ms of it. The attack also remembers who it has hit until the next swing starts.\n\nIn the demo, raise Active to 15 frames. The top fighter takes damage on every overlapping frame, so the count climbs. The bottom one still takes a single hit. That list of victims costs a little state, and you must clear it when a new swing begins and not on every frame. In return, one slash can hit two enemies once each.",
+  "tagline": "Decide who can touch whom, and who only wants to be told",
+  "text": "You fire your first fireball and it explodes in your own face. You walk into a coin and get two points. Nothing is wrong with the math that found the overlap. The game has not been told who should care about whom.\n\n==Collision layers== tell it. Each thing belongs to a group, such as player, enemy, player shot, pickup or wall, and a table says which groups notice each other. Player shots meet enemies and walls, not the player. Unity shows this as a grid of checkboxes. Godot splits it in two: the layer an object is on, and the ==mask== of layers it looks for. Box2D's manual suggests listing what should collide, not what should not.\n\nSome things should notice without blocking. A ==trigger==, also called a sensor, reports who is inside its shape and never pushes back. Coins, checkpoints and damage zones are triggers. Floors and walls are solid.\n\nA table cannot say \"not the one who fired you\". The shot has to remember its owner. DOOM lets a fireball pass through the monster that launched it, and Quake III skips your own missiles when it traces your movement.\n\nEvents hold the surprises. A character built from two shapes can touch one coin twice. In Unity, a crate destroyed while it sits on a pressure plate never sends the exit message, so a door that waits for it stays open. Remember who is inside, or mark the coin as taken on the first touch.",
   "sections": [
    [
     "When to use it",
-    "Use separate shapes in fighting games, melee combat and shooters with weak spots. A puzzle game or a simple shoot 'em up can use one shape per object. For the player, a hurtbox smaller than the sprite feels fair, and for attacks a hitbox slightly larger does."
+    "Set up the layer table as soon as a game has more than a player and a floor, because moving things between layers later means testing everything again. A game with three objects can just check what it touched in code."
    ],
    [
     "Implementation example",
-    "```\nfunction tickAttack(attack):\n    attack.frame += 1\n    if attack.frame == 1: attack.alreadyHit.clear()\n    if attack.frame in attack.active:  // e.g. 7 to 9\n        for body in overlap(attack.hitbox, HURTBOXES):\n            if body.team != owner.team and attack.alreadyHit.add(body):\n                body.takeDamage(attack)\n```"
+    "```\n// B = blocks, T = only tells you, . = ignores\n//            wall player enemy p_shot e_shot coin\n// wall         .    B     B      T      T     .\n// player       B    .     B      .      T     T\n// enemy        B    B     B      T      T     .\n// player_shot  T    .     T      .      .     .\n// enemy_shot   T    T     T      .      .     .\n// coin         .    T     .      .      .     .\n// enemy shots can hit enemies, so the table alone lets a shooter hit itself\n\nfunction onShotTouch(shot, other):\n    if other == shot.owner or shot.spent: return\n    shot.spent = true\n    if other.hasHealth: other.damage(shot.power)   // a wall has none\n    destroyAtEndOfStep(shot)\n```"
    ],
    [
     "Common mistakes",
-    "Using the sprite's rectangle, with its empty corners and its long scarf. Clearing the list of victims every frame, so one swing hits three times. Leaving the hitbox on when the attack is interrupted. Building all of this with no way to draw the boxes on screen, when that view is how you will find every other bug."
+    "Leaving everything on one layer and sorting it out with if statements in every script. Expecting a trigger event when neither side has a physics body. Counting enters and exits with a number, which one missing exit leaves wrong for good. Asking who overlaps right after moving something, before the physics step has run. Sending a fast shot at a thin trigger and trusting the event."
    ]
   ],
   "related": [
    [
-    "invincibility-frames",
-    "Invincibility frames"
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
    ],
    [
-    "hit-stop",
-    "Hit stop"
-   ],
-   [
-    "telegraphing",
-    "Telegraphing attacks"
+    "raycasting",
+    "Raycasting"
    ],
    [
     "tunneling",
     "Tunneling"
+   ],
+   [
+    "spatial-partitioning",
+    "Spatial partitioning"
+   ],
+   [
+    "tile-collisions",
+    "Tile collision"
+   ]
+  ]
+ },
+ {
+  "slug": "raycasting",
+  "num": "20",
+  "name": "Raycasting",
+  "title": "What is a raycast? Ray casting in game physics",
+  "level": "intro",
+  "tagline": "Ask what lies along a line",
+  "text": "You aim at a switch and shoot your own helmet. A ==raycast== starts at a point, follows a direction up to a maximum distance, and reports what it touches. It often starts inside or right behind your own collider, so without a filter the first thing it finds can be you.\n\nA ==collision mask== chooses which objects count. Leave yourself out and the ray reaches the switch. Leave out the walls as well and you can shoot through them, so list what should stop the shot and not only what should be hurt by it. The nearest hit comes back with a point, a distance and a surface normal, the arrow that points straight out of the surface. Sparks and bullet holes use it to face the right way.\n\nMove the pointer over the demo. The top lane hits itself at distance 0 every time, and the bottom lane ignores the player layer. Shorten the maximum distance and far targets stop reporting a hit. One limit remains: a line has no width. It slips through a 10 cm gap that a 50 cm fireball should never fit, so anything thick needs a shape cast.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for hitscan weapons, line of sight, picking with the mouse, ground checks and placing objects. Use an overlap test for an area such as an explosion, and a sweep for something with thickness."
+   ],
+   [
+    "Implementation example",
+    "```\nhit = world.ray(\n    from: gun.muzzle,\n    direction: normalize(aimPoint - gun.muzzle),\n    length: 100,\n    layers: WALLS | ENEMIES,\n    ignore: shooter)\n\nif hit: spawnSparks(hit.point, facing: hit.normal)\nelse:   drawTracer(gun.muzzle, aimPoint)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Passing a target position where the function expects a direction. Forgetting the layer filter, so the ray stops on an invisible trigger. Expecting a wall you stand inside to block the shot: Unity and Godot report nothing for a shape the ray starts in. Firing from the camera without checking the muzzle, which lets players shoot from behind cover. Using one thin ray under the character's center as the ground check, so they fall while standing on an edge."
+   ]
+  ],
+  "related": [
+   [
+    "normals",
+    "Normals"
+   ],
+   [
+    "tunneling",
+    "Tunneling"
+   ],
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "occlusion-culling",
+    "Occlusion culling"
    ]
   ]
  },
@@ -221,88 +266,31 @@
   ]
  },
  {
-  "slug": "collision-layers-and-triggers",
-  "num": "730",
-  "name": "Collision layers and triggers",
-  "title": "Collision layers, masks and triggers explained",
-  "level": "intro",
-  "tagline": "Decide who can touch whom, and who only wants to be told",
-  "text": "You fire your first fireball and it explodes in your own face. You walk into a coin and get two points. Nothing is wrong with the math that found the overlap. The game has not been told who should care about whom.\n\n==Collision layers== tell it. Each thing belongs to a group, such as player, enemy, player shot, pickup or wall, and a table says which groups notice each other. Player shots meet enemies and walls, not the player. Unity shows this as a grid of checkboxes. Godot splits it in two: the layer an object is on, and the ==mask== of layers it looks for. Box2D's manual suggests listing what should collide, not what should not.\n\nSome things should notice without blocking. A ==trigger==, also called a sensor, reports who is inside its shape and never pushes back. Coins, checkpoints and damage zones are triggers. Floors and walls are solid.\n\nA table cannot say \"not the one who fired you\". The shot has to remember its owner. DOOM lets a fireball pass through the monster that launched it, and Quake III skips your own missiles when it traces your movement.\n\nEvents hold the surprises. A character built from two shapes can touch one coin twice. In Unity, a crate destroyed while it sits on a pressure plate never sends the exit message, so a door that waits for it stays open. Remember who is inside, or mark the coin as taken on the first touch.",
+  "slug": "kinematic-controller",
+  "num": "297",
+  "name": "Kinematic character movement",
+  "title": "Kinematic character controller: collide and slide",
+  "level": "core",
+  "tagline": "Keep moving along a wall when a step is blocked",
+  "text": "Run into a wall at an angle, and a good game lets you slide along it. In a first version the character often stops and sticks to the wall. The code asked whether the whole move was possible, the answer was no, and so the character stayed where it was.\n\nA ==kinematic controller== is code that moves a character directly, without forces from the physics engine. It sweeps the character's shape: it moves the shape along the wanted path and stops at the first thing it meets. Part of the move is then left over, and only part of that rest points into the wall. ==Collide and slide== drops the part that points into the wall and makes another move with what remains. In a corner the new move can meet another wall, and the same thing happens again.\n\nIn the demo, drag the destination behind the wall. The pink character stays where it first touched. The green one slides on, as far as it can get.\n\nEach slide is another sweep, so set a limit, such as four per step. And you now have to build what the physics engine did for you: gravity, stairs, slopes, moving platforms and pushing crates.",
   "sections": [
    [
-    "When to use it",
-    "Set up the layer table as soon as a game has more than a player and a floor, because moving things between layers later means testing everything again. A game with three objects can just check what it touched in code."
-   ],
-   [
     "Implementation example",
-    "```\n// B = blocks, T = only tells you, . = ignores\n//            wall player enemy p_shot e_shot coin\n// wall         .    B     B      T      T     .\n// player       B    .     B      .      T     T\n// enemy        B    B     B      T      T     .\n// player_shot  T    .     T      .      .     .\n// enemy_shot   T    T     T      .      .     .\n// coin         .    T     .      .      .     .\n// enemy shots can hit enemies, so the table alone lets a shooter hit itself\n\nfunction onShotTouch(shot, other):\n    if other == shot.owner or shot.spent: return\n    shot.spent = true\n    if other.hasHealth: other.damage(shot.power)   // a wall has none\n    destroyAtEndOfStep(shot)\n```"
+    "If you ask for 40 pixels right and 30 down, then hit a vertical wall halfway, you have 20 right and 15 down left. Keep the 15 down. Reusing the original 30 would make the controller accelerate at walls."
    ],
    [
     "Common mistakes",
-    "Leaving everything on one layer and sorting it out with if statements in every script. Expecting a trigger event when neither side has a physics body. Counting enters and exits with a number, which one missing exit leaves wrong for good. Asking who overlaps right after moving something, before the physics step has run. Sending a fast shot at a thin trigger and trusting the event."
+    "A tiny stand-off helps avoid repeated zero-distance hits. It cannot rescue a character spawned inside solid geometry. Moving a rider by a platform's displacement without a sweep, which puts the rider inside a wall the platform passes. Having no rule for a character squeezed between a platform and a wall, so it ends up stuck inside one of them."
    ]
   ],
   "related": [
    [
-    "hitbox-hurtbox",
-    "Hitbox and hurtbox"
+    "separating-axis",
+    "Separating axis test"
    ],
    [
-    "raycasting",
-    "Raycasting"
-   ],
-   [
-    "tunneling",
-    "Tunneling"
-   ],
-   [
-    "spatial-partitioning",
-    "Spatial partitioning"
-   ],
-   [
-    "tile-collisions",
-    "Tile collision"
-   ]
-  ]
- },
- {
-  "slug": "raycasting",
-  "num": "20",
-  "name": "Raycasting",
-  "title": "What is a raycast? Ray casting in game physics",
-  "level": "intro",
-  "tagline": "Ask what lies along a line",
-  "text": "You aim at a switch and shoot your own helmet. A ==raycast== starts at a point, follows a direction up to a maximum distance, and reports what it touches. It often starts inside or right behind your own collider, so without a filter the first thing it finds can be you.\n\nA ==collision mask== chooses which objects count. Leave yourself out and the ray reaches the switch. Leave out the walls as well and you can shoot through them, so list what should stop the shot and not only what should be hurt by it. The nearest hit comes back with a point, a distance and a surface normal, the arrow that points straight out of the surface. Sparks and bullet holes use it to face the right way.\n\nMove the pointer over the demo. The top lane hits itself at distance 0 every time, and the bottom lane ignores the player layer. Shorten the maximum distance and far targets stop reporting a hit. One limit remains: a line has no width. It slips through a 10 cm gap that a 50 cm fireball should never fit, so anything thick needs a shape cast.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it for hitscan weapons, line of sight, picking with the mouse, ground checks and placing objects. Use an overlap test for an area such as an explosion, and a sweep for something with thickness."
-   ],
-   [
-    "Implementation example",
-    "```\nhit = world.ray(\n    from: gun.muzzle,\n    direction: normalize(aimPoint - gun.muzzle),\n    length: 100,\n    layers: WALLS | ENEMIES,\n    ignore: shooter)\n\nif hit: spawnSparks(hit.point, facing: hit.normal)\nelse:   drawTracer(gun.muzzle, aimPoint)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Passing a target position where the function expects a direction. Forgetting the layer filter, so the ray stops on an invisible trigger. Expecting a wall you stand inside to block the shot: Unity and Godot report nothing for a shape the ray starts in. Firing from the camera without checking the muzzle, which lets players shoot from behind cover. Using one thin ray under the character's center as the ground check, so they fall while standing on an edge."
-   ]
-  ],
-  "related": [
-   [
-    "normals",
-    "Normals"
-   ],
-   [
-    "tunneling",
-    "Tunneling"
-   ],
-   [
-    "hitbox-hurtbox",
-    "Hitbox and hurtbox"
-   ],
-   [
-    "occlusion-culling",
-    "Occlusion culling"
+    "conservative-advancement",
+    "Conservative advancement"
    ]
   ]
  },
@@ -484,35 +472,6 @@
    [
     "kinematic-controller",
     "Kinematic character movement"
-   ]
-  ]
- },
- {
-  "slug": "kinematic-controller",
-  "num": "297",
-  "name": "Kinematic character movement",
-  "title": "Kinematic character controller: collide and slide",
-  "level": "core",
-  "tagline": "Keep moving along a wall when a step is blocked",
-  "text": "Run into a wall at an angle, and a good game lets you slide along it. In a first version the character often stops and sticks to the wall. The code asked whether the whole move was possible, the answer was no, and so the character stayed where it was.\n\nA ==kinematic controller== is code that moves a character directly, without forces from the physics engine. It sweeps the character's shape: it moves the shape along the wanted path and stops at the first thing it meets. Part of the move is then left over, and only part of that rest points into the wall. ==Collide and slide== drops the part that points into the wall and makes another move with what remains. In a corner the new move can meet another wall, and the same thing happens again.\n\nIn the demo, drag the destination behind the wall. The pink character stays where it first touched. The green one slides on, as far as it can get.\n\nEach slide is another sweep, so set a limit, such as four per step. And you now have to build what the physics engine did for you: gravity, stairs, slopes, moving platforms and pushing crates.",
-  "sections": [
-   [
-    "Implementation example",
-    "If you ask for 40 pixels right and 30 down, then hit a vertical wall halfway, you have 20 right and 15 down left. Keep the 15 down. Reusing the original 30 would make the controller accelerate at walls."
-   ],
-   [
-    "Common mistakes",
-    "A tiny stand-off helps avoid repeated zero-distance hits. It cannot rescue a character spawned inside solid geometry. Moving a rider by a platform's displacement without a sweep, which puts the rider inside a wall the platform passes. Having no rule for a character squeezed between a platform and a wall, so it ends up stuck inside one of them."
-   ]
-  ],
-  "related": [
-   [
-    "separating-axis",
-    "Separating axis test"
-   ],
-   [
-    "conservative-advancement",
-    "Conservative advancement"
    ]
   ]
  },

@@ -37,7 +37,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Set up fixed scenes: two enemies at different distances, one behind the camera, one behind a pillar, one passing overhead, three in a row. Log the chosen target for each press and each flick and compare with the enemy a tester points to. Record the largest camera turn per frame while locked and while switching. Walk the target behind cover for longer and shorter than the grace time and check the lock drops and holds. Repeat with a mouse as well as a stick. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Set up fixed scenes: two enemies at different distances, one behind the camera, one behind a pillar, one passing overhead, three in a row. Log the chosen target for each press and each flick and compare with the enemy a tester points to. Record the largest camera turn per frame while locked and while switching. Walk the target behind cover for longer and shorter than the grace time and check the lock drops and holds. Repeat with a mouse as well as a stick. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

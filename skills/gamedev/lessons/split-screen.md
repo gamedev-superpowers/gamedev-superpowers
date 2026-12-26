@@ -39,7 +39,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Capture frame time on the weakest target with one view and with the maximum number of views in the busiest scene, both cameras looking opposite ways, and compare CPU and GPU separately against the budget. Join, leave, unplug and replug each controller during play, in menus and during a cutscene: nobody else loses control. Read every HUD string at couch distance on the smallest viewport. Check that each prompt, rumble, damage flash and menu reaches only its owner. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Capture frame time on the weakest target with one view and with the maximum number of views in the busiest scene, both cameras looking opposite ways, and compare CPU and GPU separately against the budget. Join, leave, unplug and replug each controller during play, in menus and during a cutscene: nobody else loses control. Read every HUD string at couch distance on the smallest viewport. Check that each prompt, rumble, damage flash and menu reaches only its owner. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

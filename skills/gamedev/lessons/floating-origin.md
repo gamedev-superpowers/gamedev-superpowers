@@ -48,7 +48,7 @@ From [Large world coordinates](https://docs.godotengine.org/en/stable/tutorials/
 
 ## Targets and checks
 
-Teleport to the farthest reachable point and record a clip of a slowly moving character up close: no vibration in hands, feet or camera. Shoot, stand on a small object and run a stacked-boxes test there. Then force a shift every few seconds during combat and particle effects and look for jumps, lost trails and AI walking to old places. Save far away, reload and compare positions. In multiplayer, put two clients far apart and check each sees the other in the right place. Runnable recipes: [visual](../../game-verify/visual.md).
+Teleport to the farthest reachable point and record a clip of a slowly moving character up close: no vibration in hands, feet or camera. Shoot, stand on a small object and run a stacked-boxes test there. Then force a shift every few seconds during combat and particle effects and look for jumps, lost trails and AI walking to old places. Save far away, reload and compare positions. In multiplayer, put two clients far apart and check each sees the other in the right place. Runnable recipes: [performance](../../game-verify/performance.md).
 
 ## Reference design
 

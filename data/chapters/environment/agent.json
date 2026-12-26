@@ -102,6 +102,53 @@
    "source": "Simulating Tropical Weather in Far Cry 6"
   }
  },
+ "deformable-snow": {
+  "prompt": "Make characters and physics objects leave trails in snow or mud. Keep one trail texture (start with 512 x 512 around the player, about 5 cm a texel) holding pressed depth 0..1, double buffered. Each update: render only the pressers with an orthographic camera placed below the surface looking up, turn depth under the surface into press amount, blur it lightly, combine with the previous map using max, and subtract a refill rate times dt. Anchor the map to world space: move it in whole texels and clear the texels that newly came into range. In the snow material, lower vertices by depth times snow height where the mesh is dense enough (tessellation or a dense patch that follows the player), recompute normals from height differences, and blend to a packed-snow material. Add a raised rim only after the dent reads well. Show the trail texture on screen as a debug view.",
+  "symptoms": [
+   "footprints are decals that repeat and ignore how the character moves",
+   "trails slide or jump when the player moves",
+   "snow trails look flat or cannot be seen",
+   "a character's whole body prints into the snow while only the feet touch it",
+   "trails disappear behind the player"
+  ],
+  "engines": {
+   "unity": "An orthographic Camera with a culling mask for the pressers renders into a RenderTexture; accumulate in a Custom Render Texture with Double Buffered enabled, or in a compute shader with two textures. HDRP has a Lit Tessellation shader; elsewhere displace a dense patch in the vertex stage.",
+   "unreal": "A SceneCaptureComponent2D set to orthographic writes a mask into a Render Target; accumulate between two targets and sample in the landscape material. Nanite Tessellation can displace a Nanite landscape from the material; Runtime Virtual Texturing caches landscape material layers.",
+   "godot": "A SubViewport with an orthogonal Camera3D (PROJECTION_ORTHOGONAL, cull_mask set to the pressers) feeds the accumulation; a SubViewport with render_target_clear_mode set to CLEAR_MODE_NEVER keeps its content, or use a compute shader through RenderingDevice. Displace a dense MeshInstance3D grid in a spatial shader's vertex function."
+  },
+  "vr": "Players look down at their own hands and feet from close by, so parallax or relief tricks that pass on a third-person camera look flat in a headset. Displace real geometry near the player and keep the capture and accumulation out of the per-eye passes: one update serves both eyes.",
+  "avoid": "Do not build it when the camera is far enough that a normal map reads the same, or when only boots touch snow and decals are enough. Do not use a world-sized texture at trail resolution: keep a window around the player, or tiles that are saved. Do not read the trail map back to the CPU each frame to drive gameplay; stamp the same events into a small CPU grid for that.",
+  "verify": "Walk a straight line, stop, and pan the camera: prints stay fixed in the world. Walk out of the window and back and confirm no old trail reappears at another place. Drop a sphere and a box: only the parts below the surface leave marks. With refill on, a trail fades in the time you set, at 30 and at 120 frames per second. Capture the GPU time of the capture plus accumulation passes and the texture memory, and compare with your budget.",
+  "terms": [
+   "trail map",
+   "heightmap deformation",
+   "displacement",
+   "relief mapping",
+   "orthographic capture",
+   "render target accumulation",
+   "snow deformation",
+   "mud deformation"
+  ],
+  "levers": [
+   "Texel size of the trail map: how small a detail a print can hold, and how much ground fits",
+   "Mesh density or tessellation factor: whether the dent is real geometry or only shading",
+   "Normal reconstruction: whether the dent is visible under flat or low light",
+   "Refill rate: how long the past stays readable",
+   "Packed-snow material: color and roughness contrast that shows a trail at a distance",
+   "Raised rim: the light and shadow pair that makes a print read as a print",
+   "Sun angle and shadows: a trail can be correct and still invisible at noon"
+  ],
+  "bar": {
+   "shipped": "Batman: Arkham Origins captured any snow-affecting object from below, blurred the result, added it to the previous height map and subtracted a little for new snowfall, gave height maps only to surfaces that needed them, updated two surfaces per frame, and blended the normals of the deformed and clean snow with reoriented normal mapping.",
+   "tells": [
+    "Prints are a binary mask with a hard edge",
+    "The same footprint stamp everywhere",
+    "The dent has the lighting of flat snow"
+   ],
+   "cost": "Height map updates under 1 ms of GPU time on PS3 and Xbox 360, and about 2 MB of memory on PS3, Xbox 360 and Wii U, for the rooftop surfaces in the talk.",
+   "source": "Deformable Snow Rendering in Batman: Arkham Origins (talk video)"
+  }
+ },
  "grass-rendering": {
   "prompt": "Build blades as instanced ribbons. One blade mesh with 7 vertices, vertex color = (t along blade, side -1/+1). Per blade: position, yaw, height 0.4-0.9 m, width 0.02-0.04 m, bend, hash. Vertex shader evaluates a cubic Bezier from root to tip and offsets by side * width. A compute shader runs per tile: candidate position from a hash of the cell, frustum test, keep if hash01 < densityAtDistance(d) (1.0 up to 10 m falling to 0.1 at 60 m, stable per blade), width *= min(1/density, 4), then append. Trample: a 64 m top-down render texture (512 px, RG16F) centred on the player, snapped to texels, decaying by half every 3 s; the blade bends by trample.xy * t^2. Debug view: blade count, color by LOD, the trample texture.",
   "symptoms": [
@@ -401,6 +448,61 @@
    "source": "Volumetric Fog: Unified Compute Shader Based Solution to Atmospheric Scattering"
   }
  },
+ "day-night-cycle": {
+  "prompt": "First ask what time must change in play, how long a day lasts, whether the player can wait or sleep through it, and what lighting is baked today. Keep one game clock as the only source of truth and derive sun and moon direction, their color and intensity, sky, ambient and reflection lighting, fog and exposure from it through curves an artist can edit. Use one shadow-casting directional light at a time, fade its intensity to zero before it crosses the horizon, and clamp its lowest angle for shadows so they do not stretch across the whole map. Update shadow direction in small steps and measure the cost of each step. For indirect light use a few baked key frames blended by time, or live probes updated a few per frame; interiors need it most. Set a target exposure per time of day with tight auto-exposure limits, and design night for reading enemies and paths. Save the clock, and make everything that depends on it correct after a jump.",
+  "symptoms": [
+   "shadows flicker or crawl while the sun moves",
+   "nights are pitch black or look like grey day",
+   "interiors stay bright at night",
+   "my day night cycle drops the frame rate",
+   "sunset and sunrise look muddy",
+   "reflections show the wrong time of day",
+   "the lighting pops when the time changes"
+  ],
+  "engines": {
+   "unity": "Rotate the Directional Light from the game clock. In HDRP use the Physically Based Sky and light intensities in lux; refresh Reflection Probes with RenderProbe using time slicing, and blend baked lighting scenarios of Adaptive Probe Volumes if baked.",
+   "unreal": "Drive the DirectionalLight with SkyAtmosphere and a SkyLight set to real-time capture; the Sun Position Calculator plugin gives real angles. With Virtual Shadow Maps any light rotation invalidates its cached pages, so measure shadow cost with the sun moving.",
+   "godot": "Rotate the DirectionalLight3D and set a second one for the moon or swap them. ProceduralSkyMaterial or PhysicalSkyMaterial follow the light; set the Sky process mode to Incremental for slow changes or Realtime for fast ones, and drive Environment exposure with curves."
+  },
+  "vr": "Low sun in the eyes and fast exposure swings are uncomfortable in a headset. Adapt slowly and cap the brightness of the sun disk and bloom.",
+  "avoid": "Do not add a cycle to a level-based game whose art is composed for one light. Do not use physically dark nights where the player must fight or navigate. Do not rely on auto exposure alone across the range from noon to moonlight.",
+  "verify": "Add a debug slider for the time and capture the same viewpoints, indoors and out, every two hours. Play a full cycle at ten times speed and watch for pops in light, shadows, reflections and fog. Film one shadow edge for a minute at normal speed to see crawl or steps. Record GPU time on frames where shadows or probes update, not only the average. At the darkest hour check that enemies, paths and pickups are visible on a dim screen. Sleep or fast-travel across hours, save and reload.",
+  "terms": [
+   "day night cycle",
+   "time of day",
+   "dynamic time of day",
+   "sun position",
+   "solar angle",
+   "moonlight",
+   "dusk",
+   "dawn",
+   "shadow crawling",
+   "shadow shimmer",
+   "sky light",
+   "ambient probes",
+   "auto exposure",
+   "dynamic sky"
+  ],
+  "levers": [
+   "Day length: how fast light and shadows move.",
+   "Sun path tilt: how high noon is and how long shadows are.",
+   "Curves for color, intensity and exposure: the look at each hour.",
+   "Shadow update step and cascade setup: crawl against cost.",
+   "Indirect light method: baked key frames, amortized probes or ray tracing.",
+   "Night design: moon brightness, lamps, what is allowed to hide.",
+   "What the clock drives in play: enemies, schedules, shops."
+  ],
+  "bar": {
+   "shipped": "Indirect light and reflections follow the sun, updates are spread over frames or blended between key frames, nights stay readable and no transition pops.",
+   "tells": [
+    "a bright room with a black window",
+    "shadows swimming along the ground",
+    "a sudden jump in ambient light at dusk"
+   ],
+   "cost": "Ghost of Tsushima updates one tetrahedral probe mesh of about 5,000 probes per frame in async compute, and projects the sky into spherical harmonics in about 60 microseconds (2021, PS4).",
+   "source": "Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima"
+  }
+ },
  "ocean-waves": {
   "prompt": "Build two oceans behind one interface, height(x, z, t) and normal(x, z, t). Gerstner: 8 waves, wavelengths from 60 m down to 4 m (ratio about 0.7), amplitude = wavelength / 50, directions within ±35° of the wind, ω = √(g·k), steepness Q spread so that the sum of Q·k·A stays under 1. FFT: three cascades of 256² with patch sizes 400 m, 80 m and 16 m, a Phillips or JONSWAP spectrum with a fixed seed, each cascade limited to its own band of wavelengths so no wave is counted twice, per frame h(k,t) = h0·e^{iωt} + conj(h0(-k))·e^{-iωt}, inverse FFT for height, slope and displacement, displacement D = inverse FFT of -i·k/|k|·h scaled by choppiness λ (start at -1; if troughs are sharp and crests round, flip the sign), foam accumulated where the Jacobian is under 0.2 and decayed over time. Debug views: height texture, 3×3 tiled height, Jacobian, one color per cascade.",
   "symptoms": [
@@ -497,153 +599,6 @@
    "composition with sky and aerial perspective: whether they sit at a distance"
   ]
  },
- "terrain-clipmaps": {
-  "prompt": "Render heightmap terrain with geometry clipmaps: L levels (6-10) of an n x n vertex grid (n = 2^k - 1, e.g. 255), spacing doubling per level. Center each level on the camera, rounded to the nearest multiple of twice its own spacing so its outline lies on the next coarser level's vertices; draw the finest level whole and each coarser level as a ring that skips the area covered by the level inside (build from a few reusable blocks: m x m footprints, fix-up strips and the L-shaped interior trim, drawn instanced). Sample height in the vertex shader from a per-level toroidal heightmap texture updated incrementally as the level moves. Blend heights and normals toward the coarse level over a transition width of n/10 at each ring's outer edge: alpha = clamp((max(|dx|,|dz|) - ((n-1)/2 - w - 1)) / w, 0, 1), with dx and dz in cells of this level. Check that alpha is exactly 1 on the whole outer edge. Frustum cull the blocks. Expose a debug view that tints each level.",
-  "symptoms": [
-   "thin cracks appear between terrain LOD levels",
-   "terrain pops when the camera moves",
-   "terrain triangle count explodes with view distance",
-   "distant mountains are too low-poly or too dense",
-   "terrain LOD rings visible as bands"
-  ],
-  "engines": {
-   "unity": "Unity Terrain uses a quadtree LOD, not clipmaps: Pixel Error sets how coarse distant patches may get, Draw Instanced renders patches with GPU instancing. For true clipmaps write a custom renderer with Graphics.RenderMeshInstanced and a height RenderTexture.",
-   "unreal": "Landscape uses components with LOD per section and morphing between LODs (LOD Distribution, LOD 0 Screen Size). For very large worlds use World Partition streaming; Landscape Nanite builds a Nanite mesh of the landscape for far detail.",
-   "godot": "No built-in terrain in Godot (checked in 4.8); the Terrain3D plugin implements geometry clipmaps with a shader-based height map, and HTerrain uses a chunked quadtree."
-  },
-  "vr": "Clipmap terrain suits VR well because its vertex cost is fixed; render both eyes with single-pass instancing. Keep the transition region wide enough that morphing is invisible in stereo, where popping is more noticeable.",
-  "avoid": "Do not use clipmaps for small levels, for terrain with caves or overhangs, or where terrain is built from authored meshes. They also assume the camera is near the ground; for space-to-ground planets use a quadtree on a cube sphere.",
-  "verify": "Tint each level a different color and fly across the terrain: rings must move in steps of two of their own cells. Turn the transition blend off and on: with it on, no cracks or pops should show at seams (check with a wireframe or by rendering on a bright background). Log vertex count per frame: it must stay constant as you fly. Time the height texture update; it should touch only the newly exposed strips, not the whole texture.",
-  "terms": [
-   "geometry clipmaps",
-   "terrain LOD",
-   "clipmap",
-   "CDLOD",
-   "nested grids",
-   "T-junction",
-   "Terrain3D",
-   "terrain rendering"
-  ],
-  "levers": [
-   "level count and window size: view distance and memory",
-   "vertex spacing: the smallest shape the ground can hold",
-   "blend between levels: seams and popping",
-   "triangle placement by height error: detail on cliffs, waste on flats",
-   "streaming and update order: stalls and late tiles when moving fast",
-   "normals and shading maps: whether distant relief still reads",
-   "holes and overlays: caves, roads and structures the heightfield cannot express"
-  ],
-  "bar": {
-   "shipped": "Height, material control and color live in streamed clipmaps around the camera, normals, height error and terrain shadows are generated from them at run time, tessellation puts triangles where the height error asks for them, and tiles can have holes for cave meshes.",
-   "tells": [
-    "Cracks or steps at level boundaries",
-    "Flat fields as densely triangulated as cliffs, or cliffs that turn faceted",
-    "Shadows on distant terrain shimmer or vanish",
-    "A hitch or a late patch of low detail when the camera moves fast"
-   ],
-   "source": "Landscape creation and rendering in REDengine 3"
-  }
- },
- "explosions-fire-and-smoke": {
-  "prompt": "Build the explosion as separate emitters under one trigger, each with its own delay and lifetime: flash with a short dynamic light, ground shock or dust ring, fireball, sparks, debris, smoke, embers and a scorch decal. Keep the fire short and let the smoke last several times longer. Color fire and smoke through a ramp indexed by age over a gray texture, and erode them (raise the black point or a dissolve threshold with age) as well as fading alpha. Vary size, rotation, speed, start frame and lifetime per particle. Light the smoke so it has a lit and a shadow side. Use irregular chunk meshes or textured streaks for debris, never primitive cubes. Fade sprites by the depth difference to the scene (soft particles) and keep every texture transparent at its border. Sort alpha-blended smoke by view depth, and use additive blending for flash, sparks and embers, where draw order does not change the result. Spawn many sparks and let only a small share collide. Scale the visible radius to the gameplay radius, then budget overdraw with several explosions on screen.",
-  "symptoms": [
-   "explosion looks like an orange ball",
-   "smoke looks flat and gray",
-   "debris is boxes",
-   "hard line where the effect meets the floor",
-   "square edges on sprites",
-   "explosion has no weight",
-   "frame rate drops in explosions",
-   "players cannot see during a fight"
-  ],
-  "engines": {
-   "unity": "Particle System: Texture Sheet Animation for flipbooks, the Lights module (set Maximum Lights), Collision for a few debris pieces, and the Renderer module Sort Mode for draw order. The URP particle shaders offer Soft Particles (needs the Depth Texture) and Flip-Book Blending. VFX Graph has a Six-Way Smoke Lit output in URP and HDRP.",
-   "unreal": "One Niagara system with an emitter per layer: Sprite Renderer with Sub UV for flipbooks and Sort Mode View Depth for translucent smoke, Mesh Renderer for debris, Light Renderer for the flash. Use the DepthFade material expression where translucent sprites meet opaque geometry.",
-   "godot": "One GPUParticles3D per layer with a ParticleProcessMaterial for spread, damping, turbulence, color ramp and collision, with draw_order set to View Depth on translucent smoke. On the draw material use BaseMaterial3D billboard_mode Particle Billboard, the particles_anim frame settings for flipbooks and proximity_fade_enabled for soft edges. Flash with an OmniLight3D animated down."
-  },
-  "vr": "Flat billboards show their flatness in stereo, above all up close, and they turn visibly with the head. Keep near effects built from small pieces and meshes, cut screen-filling flashes, and remember that overdraw is paid for both eyes.",
-  "avoid": "Do not render debris or fine sparks into a low-resolution particle buffer: thin, sharp shapes suffer. Do not use more than three flashes in any second over a large part of the screen, and offer a setting that reduces flashes and camera shake. In player-against-player games, keep blasts smaller, dimmer and more transparent than you would against computer enemies, and draw any area that blocks sight with a clear edge that looks the same on every quality setting.",
-  "verify": "Capture the effect frame by frame: flash, fire, sparks, debris and smoke appear and end at different times. Freeze mid-effect from a low camera beside a wall and look for hard intersections and square edges. Orbit the camera: no sprite should pop in front of another. Trigger the worst realistic number at once, close to the camera, on the target hardware, and record GPU time and overdraw. Check flash size and rate against the Xbox photosensitivity guideline. Ask a tester to name what else was on screen during the blast.",
-  "terms": [
-   "flipbook",
-   "soft particles",
-   "erosion",
-   "color ramp",
-   "six-way lighting",
-   "overdraw",
-   "motion vectors",
-   "photosensitivity"
-  ],
-  "levers": [
-   "Timing: delay, lifetime and growth curve of each layer. Often the whole difference between a puff and a blast.",
-   "Shape: silhouette of the fire and smoke textures, and erosion over life.",
-   "Color and intensity: a ramp from hot to cold, with HDR values and bloom for the hottest part only.",
-   "Light on the world: a short light, lit smoke, a scorch mark.",
-   "Motion: initial speed, drag, gravity, turbulence and variation per particle.",
-   "Debris and sparks: count, irregular shapes, a few bounces.",
-   "Camera and sound: shake, hit-stop and audio carry much of the weight.",
-   "Cost: screen size, overlap, particle count, off-screen low resolution and how many run at once."
-  ],
-  "bar": {
-   "shipped": "Separate layers that build in order (fireballs, then light beams, billowing smoke, sparks and debris); fire that breaks into shapes as it dies instead of only fading; color from a ramp over a gray texture where one bitmap must give many looks; dynamic lights, sounds and models as parts of the effect; lots of sparks of which only a few collide; and lingering smoke removed where overdraw or gameplay suffers.",
-   "tells": [
-    "One expanding sphere or one emitter, all of it starting and ending together.",
-    "Fire that only turns transparent as it dies.",
-    "Smoke as flat gray circles that ignore the lights around them.",
-    "Cubes for debris, or no debris at all.",
-    "A straight line where a sprite cuts the floor, or a visible square edge.",
-    "No light on the surroundings."
-   ],
-   "source": "GameFest: How Halo 3's 'Lots And Lots Of Sparks' Got Made"
-  }
- },
- "deformable-snow": {
-  "prompt": "Make characters and physics objects leave trails in snow or mud. Keep one trail texture (start with 512 x 512 around the player, about 5 cm a texel) holding pressed depth 0..1, double buffered. Each update: render only the pressers with an orthographic camera placed below the surface looking up, turn depth under the surface into press amount, blur it lightly, combine with the previous map using max, and subtract a refill rate times dt. Anchor the map to world space: move it in whole texels and clear the texels that newly came into range. In the snow material, lower vertices by depth times snow height where the mesh is dense enough (tessellation or a dense patch that follows the player), recompute normals from height differences, and blend to a packed-snow material. Add a raised rim only after the dent reads well. Show the trail texture on screen as a debug view.",
-  "symptoms": [
-   "footprints are decals that repeat and ignore how the character moves",
-   "trails slide or jump when the player moves",
-   "snow trails look flat or cannot be seen",
-   "a character's whole body prints into the snow while only the feet touch it",
-   "trails disappear behind the player"
-  ],
-  "engines": {
-   "unity": "An orthographic Camera with a culling mask for the pressers renders into a RenderTexture; accumulate in a Custom Render Texture with Double Buffered enabled, or in a compute shader with two textures. HDRP has a Lit Tessellation shader; elsewhere displace a dense patch in the vertex stage.",
-   "unreal": "A SceneCaptureComponent2D set to orthographic writes a mask into a Render Target; accumulate between two targets and sample in the landscape material. Nanite Tessellation can displace a Nanite landscape from the material; Runtime Virtual Texturing caches landscape material layers.",
-   "godot": "A SubViewport with an orthogonal Camera3D (PROJECTION_ORTHOGONAL, cull_mask set to the pressers) feeds the accumulation; a SubViewport with render_target_clear_mode set to CLEAR_MODE_NEVER keeps its content, or use a compute shader through RenderingDevice. Displace a dense MeshInstance3D grid in a spatial shader's vertex function."
-  },
-  "vr": "Players look down at their own hands and feet from close by, so parallax or relief tricks that pass on a third-person camera look flat in a headset. Displace real geometry near the player and keep the capture and accumulation out of the per-eye passes: one update serves both eyes.",
-  "avoid": "Do not build it when the camera is far enough that a normal map reads the same, or when only boots touch snow and decals are enough. Do not use a world-sized texture at trail resolution: keep a window around the player, or tiles that are saved. Do not read the trail map back to the CPU each frame to drive gameplay; stamp the same events into a small CPU grid for that.",
-  "verify": "Walk a straight line, stop, and pan the camera: prints stay fixed in the world. Walk out of the window and back and confirm no old trail reappears at another place. Drop a sphere and a box: only the parts below the surface leave marks. With refill on, a trail fades in the time you set, at 30 and at 120 frames per second. Capture the GPU time of the capture plus accumulation passes and the texture memory, and compare with your budget.",
-  "terms": [
-   "trail map",
-   "heightmap deformation",
-   "displacement",
-   "relief mapping",
-   "orthographic capture",
-   "render target accumulation",
-   "snow deformation",
-   "mud deformation"
-  ],
-  "levers": [
-   "Texel size of the trail map: how small a detail a print can hold, and how much ground fits",
-   "Mesh density or tessellation factor: whether the dent is real geometry or only shading",
-   "Normal reconstruction: whether the dent is visible under flat or low light",
-   "Refill rate: how long the past stays readable",
-   "Packed-snow material: color and roughness contrast that shows a trail at a distance",
-   "Raised rim: the light and shadow pair that makes a print read as a print",
-   "Sun angle and shadows: a trail can be correct and still invisible at noon"
-  ],
-  "bar": {
-   "shipped": "Batman: Arkham Origins captured any snow-affecting object from below, blurred the result, added it to the previous height map and subtracted a little for new snowfall, gave height maps only to surfaces that needed them, updated two surfaces per frame, and blended the normals of the deformed and clean snow with reoriented normal mapping.",
-   "tells": [
-    "Prints are a binary mask with a hard edge",
-    "The same footprint stamp everywhere",
-    "The dent has the lighting of flat snow"
-   ],
-   "cost": "Height map updates under 1 ms of GPU time on PS3 and Xbox 360, and about 2 MB of memory on PS3, Xbox 360 and Wii U, for the rooftop surfaces in the talk.",
-   "source": "Deformable Snow Rendering in Batman: Arkham Origins (talk video)"
-  }
- },
  "nubis-cubed": {
   "prompt": "Add flyable voxel clouds on top of a working volumetric cloud pass. Bake a coarse grid (start at 256 x 256 x 64) holding dimensional profile, detail type and density scale, plus a signed distance field of the cloud surface. In the march, step by max(sdf distance, a step that grows with the square root of distance), sample the modeling data only inside, and up-rez the profile with a 128^3 tiling noise (value erosion, wisps blending to billows), with a noise mip chosen by distance. Cache summed light density toward the sun in a low-resolution grid updated over several frames. Show debug views for SDF, profile, step count and light grid. Measure before raising resolution.",
   "symptoms": [
@@ -691,59 +646,51 @@
    "source": "Nubis³: Methods (and Madness) to Model and Render Immersive Real-Time Voxel-Based Clouds"
   }
  },
- "day-night-cycle": {
-  "prompt": "First ask what time must change in play, how long a day lasts, whether the player can wait or sleep through it, and what lighting is baked today. Keep one game clock as the only source of truth and derive sun and moon direction, their color and intensity, sky, ambient and reflection lighting, fog and exposure from it through curves an artist can edit. Use one shadow-casting directional light at a time, fade its intensity to zero before it crosses the horizon, and clamp its lowest angle for shadows so they do not stretch across the whole map. Update shadow direction in small steps and measure the cost of each step. For indirect light use a few baked key frames blended by time, or live probes updated a few per frame; interiors need it most. Set a target exposure per time of day with tight auto-exposure limits, and design night for reading enemies and paths. Save the clock, and make everything that depends on it correct after a jump.",
+ "terrain-clipmaps": {
+  "prompt": "Render heightmap terrain with geometry clipmaps: L levels (6-10) of an n x n vertex grid (n = 2^k - 1, e.g. 255), spacing doubling per level. Center each level on the camera, rounded to the nearest multiple of twice its own spacing so its outline lies on the next coarser level's vertices; draw the finest level whole and each coarser level as a ring that skips the area covered by the level inside (build from a few reusable blocks: m x m footprints, fix-up strips and the L-shaped interior trim, drawn instanced). Sample height in the vertex shader from a per-level toroidal heightmap texture updated incrementally as the level moves. Blend heights and normals toward the coarse level over a transition width of n/10 at each ring's outer edge: alpha = clamp((max(|dx|,|dz|) - ((n-1)/2 - w - 1)) / w, 0, 1), with dx and dz in cells of this level. Check that alpha is exactly 1 on the whole outer edge. Frustum cull the blocks. Expose a debug view that tints each level.",
   "symptoms": [
-   "shadows flicker or crawl while the sun moves",
-   "nights are pitch black or look like grey day",
-   "interiors stay bright at night",
-   "my day night cycle drops the frame rate",
-   "sunset and sunrise look muddy",
-   "reflections show the wrong time of day",
-   "the lighting pops when the time changes"
+   "thin cracks appear between terrain LOD levels",
+   "terrain pops when the camera moves",
+   "terrain triangle count explodes with view distance",
+   "distant mountains are too low-poly or too dense",
+   "terrain LOD rings visible as bands"
   ],
   "engines": {
-   "unity": "Rotate the Directional Light from the game clock. In HDRP use the Physically Based Sky and light intensities in lux; refresh Reflection Probes with RenderProbe using time slicing, and blend baked lighting scenarios of Adaptive Probe Volumes if baked.",
-   "unreal": "Drive the DirectionalLight with SkyAtmosphere and a SkyLight set to real-time capture; the Sun Position Calculator plugin gives real angles. With Virtual Shadow Maps any light rotation invalidates its cached pages, so measure shadow cost with the sun moving.",
-   "godot": "Rotate the DirectionalLight3D and set a second one for the moon or swap them. ProceduralSkyMaterial or PhysicalSkyMaterial follow the light; set the Sky process mode to Incremental for slow changes or Realtime for fast ones, and drive Environment exposure with curves."
+   "unity": "Unity Terrain uses a quadtree LOD, not clipmaps: Pixel Error sets how coarse distant patches may get, Draw Instanced renders patches with GPU instancing. For true clipmaps write a custom renderer with Graphics.RenderMeshInstanced and a height RenderTexture.",
+   "unreal": "Landscape uses components with LOD per section and morphing between LODs (LOD Distribution, LOD 0 Screen Size). For very large worlds use World Partition streaming; Landscape Nanite builds a Nanite mesh of the landscape for far detail.",
+   "godot": "No built-in terrain in Godot (checked in 4.8); the Terrain3D plugin implements geometry clipmaps with a shader-based height map, and HTerrain uses a chunked quadtree."
   },
-  "vr": "Low sun in the eyes and fast exposure swings are uncomfortable in a headset. Adapt slowly and cap the brightness of the sun disk and bloom.",
-  "avoid": "Do not add a cycle to a level-based game whose art is composed for one light. Do not use physically dark nights where the player must fight or navigate. Do not rely on auto exposure alone across the range from noon to moonlight.",
-  "verify": "Add a debug slider for the time and capture the same viewpoints, indoors and out, every two hours. Play a full cycle at ten times speed and watch for pops in light, shadows, reflections and fog. Film one shadow edge for a minute at normal speed to see crawl or steps. Record GPU time on frames where shadows or probes update, not only the average. At the darkest hour check that enemies, paths and pickups are visible on a dim screen. Sleep or fast-travel across hours, save and reload.",
+  "vr": "Clipmap terrain suits VR well because its vertex cost is fixed; render both eyes with single-pass instancing. Keep the transition region wide enough that morphing is invisible in stereo, where popping is more noticeable.",
+  "avoid": "Do not use clipmaps for small levels, for terrain with caves or overhangs, or where terrain is built from authored meshes. They also assume the camera is near the ground; for space-to-ground planets use a quadtree on a cube sphere.",
+  "verify": "Tint each level a different color and fly across the terrain: rings must move in steps of two of their own cells. Turn the transition blend off and on: with it on, no cracks or pops should show at seams (check with a wireframe or by rendering on a bright background). Log vertex count per frame: it must stay constant as you fly. Time the height texture update; it should touch only the newly exposed strips, not the whole texture.",
   "terms": [
-   "day night cycle",
-   "time of day",
-   "dynamic time of day",
-   "sun position",
-   "solar angle",
-   "moonlight",
-   "dusk",
-   "dawn",
-   "shadow crawling",
-   "shadow shimmer",
-   "sky light",
-   "ambient probes",
-   "auto exposure",
-   "dynamic sky"
+   "geometry clipmaps",
+   "terrain LOD",
+   "clipmap",
+   "CDLOD",
+   "nested grids",
+   "T-junction",
+   "Terrain3D",
+   "terrain rendering"
   ],
   "levers": [
-   "Day length: how fast light and shadows move.",
-   "Sun path tilt: how high noon is and how long shadows are.",
-   "Curves for color, intensity and exposure: the look at each hour.",
-   "Shadow update step and cascade setup: crawl against cost.",
-   "Indirect light method: baked key frames, amortized probes or ray tracing.",
-   "Night design: moon brightness, lamps, what is allowed to hide.",
-   "What the clock drives in play: enemies, schedules, shops."
+   "level count and window size: view distance and memory",
+   "vertex spacing: the smallest shape the ground can hold",
+   "blend between levels: seams and popping",
+   "triangle placement by height error: detail on cliffs, waste on flats",
+   "streaming and update order: stalls and late tiles when moving fast",
+   "normals and shading maps: whether distant relief still reads",
+   "holes and overlays: caves, roads and structures the heightfield cannot express"
   ],
   "bar": {
-   "shipped": "Indirect light and reflections follow the sun, updates are spread over frames or blended between key frames, nights stay readable and no transition pops.",
+   "shipped": "Height, material control and color live in streamed clipmaps around the camera, normals, height error and terrain shadows are generated from them at run time, tessellation puts triangles where the height error asks for them, and tiles can have holes for cave meshes.",
    "tells": [
-    "a bright room with a black window",
-    "shadows swimming along the ground",
-    "a sudden jump in ambient light at dusk"
+    "Cracks or steps at level boundaries",
+    "Flat fields as densely triangulated as cliffs, or cliffs that turn faceted",
+    "Shadows on distant terrain shimmer or vanish",
+    "A hitch or a late patch of low detail when the camera moves fast"
    ],
-   "cost": "Ghost of Tsushima updates one tetrahedral probe mesh of about 5,000 probes per frame in async compute, and projects the sky into spherical harmonics in about 60 microseconds (2021, PS4).",
-   "source": "Real-Time Samurai Cinema: Lighting, Atmosphere, and Tonemapping in Ghost of Tsushima"
+   "source": "Landscape creation and rendering in REDengine 3"
   }
  }
 }

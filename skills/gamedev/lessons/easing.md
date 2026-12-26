@@ -33,7 +33,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Write a unit test: curve(0) = 0 and curve(1) = 1 within 1e-6, monotonic for non-overshooting curves, and clamped for t outside 0-1. Print the position at 10 equal time slices to see the shape. Measure real duration from start to the last frame at 30 and 144 fps and check it equals the setting within one frame. Reverse the move halfway and assert the new move starts exactly where the panel was last drawn. Runnable recipes: [feel](../../game-verify/feel.md).
+Write a unit test: curve(0) = 0 and curve(1) = 1 within 1e-6, monotonic for non-overshooting curves, and clamped for t outside 0-1. Print the position at 10 equal time slices to see the shape. Measure real duration from start to the last frame at 30 and 144 fps and check it equals the setting within one frame. Reverse the move halfway and assert the new move starts exactly where the panel was last drawn. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

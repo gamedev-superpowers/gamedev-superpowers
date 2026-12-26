@@ -428,6 +428,122 @@
   ]
  },
  {
+  "slug": "splines",
+  "num": "182",
+  "name": "Splines: Bezier, Catmull-Rom and arc length",
+  "title": "Bezier vs Catmull-Rom splines, and arc length",
+  "level": "core",
+  "tagline": "smooth curves through points, walked at constant speed",
+  "text": "A designer lays out a rail track with ten points. Draw straight lines between them and the cart jerks at every corner. Fit a curve through them and two new problems appear: the cart speeds up and slows down for no reason, and the camera riding it suddenly flips upside down.\n\nA ==spline== is a smooth path made of short cubic pieces. A Bezier piece has two endpoints and two handles you can drag; a Hermite piece gives endpoint velocities instead (handle = point + velocity / 3, so they are the same curve). ==Catmull-Rom== needs only the points: each tangent comes from the neighbors and the curve passes through every point, which suits camera paths and rails. Use the centripetal version (knot spacing = distance to the power 0.5); Yuksel and colleagues showed it is the only one that cannot form cusps or loops inside a piece.\n\nThen fix the two traps. The parameter t is not distance, so stepping t at a constant rate rushes through spread-out sections; build a table of ==arc length== per segment and invert it to move at real meters per second. And the textbook Frenet frame flips at every inflection, so carry a rotation-minimizing frame along the curve and add roll on top. The cost is a few kilobytes of tables per spline, rebuilt only when a point moves.",
+  "sections": [
+   [
+    "When to use it",
+    "Use splines for anything that follows a smooth path: roads, rails, rivers, cables and pipes, camera dollies, patrol routes, fences and props placed along a line, and designer-editable paths in general. Do not use them for a physics trajectory (integrate it), for a route a pathfinder gives you (smooth the polyline afterwards if you must), or for a path that must stay inside a corridor: Catmull-Rom can overshoot, so use Bezier with explicit, clamped handles there. Lane edges are not splines of the center line either: an offset of a Bezier is not a Bezier, and an inner offset self-intersects when the curve's radius is smaller than the offset, so sample and polyline the edges."
+   ],
+   [
+    "Implementation example",
+    "```\n// centripetal Catmull-Rom through P0..P3  ->  Bezier handles for the piece P1 -> P2\nt1 = |P1-P0|^0.5;  t2 = t1 + |P2-P1|^0.5;  t3 = t2 + |P3-P2|^0.5      // t0 = 0\nm1 = (t2-t1) * ((P1-P0)/t1 - (P2-P0)/t2 + (P2-P1)/(t2-t1))\nm2 = (t2-t1) * ((P2-P1)/(t2-t1) - (P3-P1)/(t3-t1) + (P3-P2)/(t3-t2))\nh0 = P1 + m1/3;   h1 = P2 - m2/3\n\n// arc-length table and inverse\ntable[0] = 0\nfor i in 1..N: table[i] = table[i-1] + |eval(i/N) - eval((i-1)/N)|\nfunction tAtDistance(s):                      // binary search, then lerp inside the cell\n    i = clamp(upperBound(table, s), 1, N); f = (s - table[i-1]) / (table[i] - table[i-1])\n    return (i - 1 + f) / N\n\n// rotation-minimizing frame, double reflection: x = position, t = tangent, r = normal\nv1 = x1 - x0;  rL = r0 - (2/(v1.v1)) * (v1.r0) * v1;  tL = t0 - (2/(v1.v1)) * (v1.t0) * v1\nv2 = t1 - tL;  r1 = rL - (2/(v2.v2)) * (v2.rL) * v2;  s1 = cross(t1, r1)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Stepping t at a constant rate, so the speed changes with the spacing of the control points; walk by distance through an arc-length table. Using uniform Catmull-Rom on unevenly spaced points, which overshoots and makes loops and cusps; use the centripetal parameterization. Orienting a road, camera or train with the Frenet frame, which flips at inflections and is undefined on straights; use a rotation-minimizing frame and a separate roll. Joining Bezier segments with only C0 continuity, so velocity jumps at the joint; make handles collinear (G1) and, for cameras and rails, also match speed (C1) and curvature (G2) to avoid lateral jerks. Spacing extrusion rings by t instead of by distance, which stretches UVs and triangles; space by distance and add rings where curvature is high. Rebuilding the arc-length table every frame instead of when a point changes."
+   ]
+  ],
+  "related": [
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "quaternions",
+    "Quaternions"
+   ],
+   [
+    "procedural-scattering",
+    "Procedural scattering and biomes"
+   ],
+   [
+    "foliage-wind",
+    "Foliage wind animation"
+   ],
+   [
+    "flow-maps",
+    "Flow maps"
+   ]
+  ],
+  "family": {
+   "intro": "Kinds of curve piece, from the simplest to the smoothest.",
+   "rows": [
+    {
+     "name": "Linear (polyline)",
+     "when": "classic",
+     "idea": "Straight segments between knots.",
+     "cost": "Lowest.",
+     "good": "Exact, trivial arc length, no overshoot.",
+     "bad": "Corners: velocity jumps at every knot (only C0).",
+     "src": {
+      "ref": "The Continuity of Splines"
+     }
+    },
+    {
+     "name": "Cubic Bezier",
+     "when": "1960s",
+     "idea": "Two endpoints and two handles; the curve starts toward one handle and arrives from the other.",
+     "cost": "A few multiplies per sample; arc length needs a table or numeric integration.",
+     "good": "Visible, direct control; joins are G1 when handles are collinear; no overshoot beyond the hull.",
+     "bad": "Does not pass through its handles; C2 across a spline loses local control.",
+     "src": {
+      "ref": "A Primer on Bézier Curves"
+     }
+    },
+    {
+     "name": "Hermite",
+     "when": "classic",
+     "idea": "Endpoints plus tangent (velocity) vectors; the same curves as Bezier with a different description.",
+     "cost": "Same as Bezier.",
+     "good": "Natural for animation curves where you set speed directly.",
+     "bad": "Tangent magnitudes are easy to get wrong.",
+     "src": {
+      "ref": "The Continuity of Splines"
+     }
+    },
+    {
+     "name": "Catmull-Rom (uniform or cardinal)",
+     "when": "1974",
+     "idea": "Passes through every point; tangents come from neighboring points.",
+     "cost": "Same as Bezier after conversion.",
+     "good": "Only points to author; good for camera and rail paths.",
+     "bad": "With unevenly spaced points it overshoots and can make loops and cusps.",
+     "src": {
+      "ref": "On the Parameterization of Catmull-Rom Curves"
+     }
+    },
+    {
+     "name": "Centripetal Catmull-Rom",
+     "when": "2009",
+     "idea": "Catmull-Rom with knot spacing equal to the square root of the distance between points.",
+     "cost": "A square root per segment.",
+     "good": "No cusps or self-intersections inside a segment, little overshoot.",
+     "bad": "Still C1 only, and can still bulge where points are very uneven.",
+     "src": {
+      "ref": "On the Parameterization of Catmull-Rom Curves"
+     }
+    },
+    {
+     "name": "Uniform cubic B-spline",
+     "when": "classic",
+     "idea": "Smooth basis functions that give C2 continuity; the curve does not pass through its control points.",
+     "cost": "Similar to Bezier.",
+     "good": "Smoother than Bezier and Catmull-Rom; strong local control.",
+     "bad": "Control points are not on the curve, which is harder for designers.",
+     "src": {
+      "ref": "The Continuity of Splines"
+     }
+    }
+   ]
+  }
+ },
+ {
   "slug": "transform-hierarchies",
   "num": "789",
   "name": "Transform hierarchies",
@@ -477,6 +593,47 @@
    [
     "component-composition",
     "Component composition over inheritance"
+   ]
+  ]
+ },
+ {
+  "slug": "quaternions",
+  "num": "99",
+  "name": "Quaternions",
+  "title": "Quaternions for rotation: gimbal lock and slerp",
+  "level": "core",
+  "tagline": "Rotation without the strange detours",
+  "text": "Turn a spaceship from −170° to +170°. The two directions are only 20° apart. Blend the numbers, though, and the ship passes through zero and swings 340° the long way around. The top ship in the demo does that.\n\nAngles have a second problem. Yaw turns the ship left and right, pitch turns it up and down, and roll tips it sideways, one after another. When the nose points straight up, yaw and roll turn the ship around the same line. One way to turn is gone, which is called ==gimbal lock==. Drag the picture to a pitch of 90° and watch the yaw and roll rings fall together.\n\nA ==quaternion== stores the whole orientation in four numbers, made from one line to turn around and how far to turn. Between two orientations, ==slerp== turns around a single line at a steady speed, as the bottom ship does. Flipping all four signs gives the same orientation, so blend toward the nearer of the two. Switch off \"Shortest path\" to see the ship take the other way.\n\nThe price is that nobody can read or edit the four numbers by hand. A quaternion also knows only where a turn ends. A full barrel roll ends where it began, so it needs extra poses along the way.",
+  "sections": [
+   [
+    "When to use it",
+    "Use them for anything that turns freely: ships, cameras, bones, thrown objects, network updates. Plain angles are fine when there is only one, such as a top-down character or a door, and for a first-person camera that keeps yaw and pitch as two numbers."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction turnTo(from, to, t):\n    if dot(from, to) < 0: to = -to  // same pose, shorter way\n    return normalize(slerp(from, to, t))\n\nship.rotation = turnTo(ship.rotation, lookAt(target), 1 - exp(-6 * dt))\nship.rotation = normalize(ship.rotation * axisAngle(UP, yawSpeed * dt))\n```"
+   ],
+   [
+    "Common mistakes",
+    "Reading one of the four numbers as if it were an angle. Multiplying in the wrong order, so the ship turns around the world's axis and not its own. Converting to angles, adding a few degrees and converting back every frame. Storing a turn of more than half a circle, when a quaternion only knows the final pose. Keep the speed or the number of turns separately."
+   ]
+  ],
+  "related": [
+   [
+    "billboarding",
+    "Billboarding"
+   ],
+   [
+    "animation-blending-ik",
+    "Animation blending and IK"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "normals",
+    "Normals"
    ]
   ]
  },

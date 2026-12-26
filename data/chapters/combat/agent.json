@@ -1,0 +1,570 @@
+{
+ "hitbox-hurtbox": {
+  "prompt": "Give each attack three phases counted in fixed steps: startup, active and recovery, for example 6, 3 and 12 at 60 per second. Count them in code on the physics tick, not from animation events, so a slow frame cannot skip the window. While active, test the hitbox against hurtboxes on the other team, along the path from its last position to this one if the weapon moves fast. Remember who was hit in this swing and clear that list only when the next swing starts. Turn the hitbox off on every way out of the attack: a cancel, a stagger, a death. Use a separate shape to keep bodies from overlapping. Add a debug view of all the boxes.",
+  "symptoms": [
+   "attacks hit during wind-up or recovery",
+   "one swing hits the same enemy many times",
+   "hits register on sprite overlap that looks wrong",
+   "fast swings pass through an enemy without a hit"
+  ],
+  "engines": {
+   "unity": "Count the phases in FixedUpdate and keep a HashSet of victims per swing. On each active step call Physics.OverlapCapsuleNonAlloc with a hurtbox layer mask, or CapsuleCast from the last position for a fast blade. A trigger collider you switch on also works, but its callback comes a step later. Keep animation events for sound and effects.",
+   "unreal": "Keep the phase timer in the attack or ability. An Anim Notify State can mark the active window on the montage. While active, sweep from the weapon sockets' last position to the current one with SweepMultiByChannel, and keep a set of actors hit in this swing. Clear it in the end callback of the montage too, because a montage can be interrupted.",
+   "godot": "Count the phases in _physics_process. Use an Area2D or Area3D as the hitbox and toggle monitoring. Its overlap list changes once per physics step, so a hit arrives one step later. For a hit on the same step, use a ShapeCast3D with force_shapecast_update. If an AnimationPlayer toggles the box, set its callback_mode_process to physics."
+  },
+  "vr": "Physics-driven melee (as in Blade & Sorcery) replaces active frames with velocity: the weapon is always 'out', and damage depends on impact speed and the part that hit. Gate hits by minimum relative velocity and by a per-target cooldown instead of animation frames.",
+  "avoid": "Don't build startup, active and recovery frame data for a game where damage comes from projectiles or touch only, such as a shoot 'em up or a puzzle game; one collider per object is enough there. Don't give every enemy in a crowd per-limb hurtboxes unless the game has weak spots; one capsule is cheaper and easier to tune. In physics-driven VR melee, gate damage on impact speed instead of animation frames.",
+  "verify": "Add a debug toggle that draws all hitboxes and hurtboxes, and keep it. Then write a test that swings at a dummy 100 times and asserts exactly one hit per target per swing, and that damage is only dealt on frames inside the active window (for example frames startup+1 to startup+active). Interrupt a swing on every frame of its animation and assert the hitbox is off by the next frame. Log the frame of each hit so you can compare the real active window with the design.",
+  "terms": [
+   "hit box",
+   "hurt box",
+   "fighting game collision boxes",
+   "attack collider",
+   "damage collider",
+   "weapon collider",
+   "melee hit detection",
+   "active frames",
+   "frame data",
+   "hitbox layers",
+   "swing hit detection",
+   "multi-hit prevention"
+  ],
+  "levers": [
+   "Victim list: it decides how often one swing can hit the same target",
+   "Active window: too short feels like the hit does not register, too long feels unfair",
+   "Hitbox and hurtbox size: attacks slightly larger than the picture, the player slightly smaller",
+   "Sweep from the last position: the fix when fast swings pass through",
+   "Layers and teams: a hitbox that finds nothing is often on the wrong mask"
+  ],
+  "bar": {
+   "shipped": "Dreamscaper is not symmetric: the player's attacks get very generous hitboxes and enemies get precise ones, so a near miss by the player can still count. One attack can carry several shapes; a projectile tests enemies, the environment and breakables with separate ones, so it is kind to enemies without catching on the scenery.",
+   "tells": [
+    "An attack that visibly grazes the target does nothing",
+    "The player is damaged by a swing that visibly passed beside them",
+    "A projectile made easy to land explodes on walls and props it only passed near",
+    "Player and enemy attacks use the same box sizes"
+   ],
+   "source": "Dreamscaper: Killer Combat on an Indie Budget"
+  }
+ },
+ "telegraphing": {
+  "prompt": "Give every damaging attack an anticipation phase of at least 400 ms (600+ ms for big hits and off-screen attackers; 250 ms only for fast jabs on hard difficulty, and since that is too short to react to, let the player predict the jab from distance or from a repeated pattern) with a held key pose, one pre-attentive cue (a color flash, a sound sting or a ground decal) that starts on the first anticipation frame, and a damage window that begins only after it; drive the timings from data per attack, and scale anticipation by difficulty rather than enemy damage alone.",
+  "symptoms": [
+   "players say they got hit by nothing",
+   "deaths cluster on one enemy type",
+   "players mash dodge constantly instead of reacting",
+   "hard mode feels unfair rather than hard",
+   "players cannot tell which enemy is about to attack"
+  ],
+  "engines": {
+   "unity": "Keep the phase times in the attack data, switch the hitbox from them on the fixed step, and scale the clip to fit them, so retiming keeps both in sync. Use Animation Events or Timeline signals only for the flash and the sound.",
+   "unreal": "Anim Notify States mark the anticipation and active windows on the montage, while the ability keeps the timing that counts; Gameplay Cues for the flash and sound; Gameplay Ability System tags to limit simultaneous attackers.",
+   "godot": "run the phases in _physics_process and use AnimationPlayer tracks for the tell. If a track must switch the hitbox, set callback_mode_process to Physics, because the default follows the render rate; an attack-token autoload limits concurrent attackers."
+  },
+  "vr": "Attacks can come from any direction and the player's body is the hitbox, so add spatial audio tells and peripheral cues for attacks outside the view, and give longer wind-ups because physical dodges are slower than a button.",
+  "avoid": "Don't lengthen wind-ups for attacks that are meant to be unavoidable or are only chip damage, or in games where raw reflex is the skill, such as bullet hells; show projectile positions clearly instead. In a fighting game the frame data is the design, so don't add 400 ms to fast moves. Before changing timings, check that the complaint is not really a hitbox out of sync with the animation or an attacker that is off screen.",
+  "verify": "Write a test that loops over all attack data and fails if the time from the first tell frame to the first damage frame is under the minimum (400 ms by default, 250 ms for fast jabs on hard) or if the hitbox turns on before the anticipation ends. Log that gap in milliseconds per attack in a real run, at 30, 60 and 144 fps. In playtests, count how many players are hit by each attack on their third encounter; flag any attack that still hits more than 70%.",
+  "terms": [
+   "wind-up",
+   "attack telegraph",
+   "anticipation",
+   "enemy tells",
+   "boss tells",
+   "fair attacks",
+   "reaction time",
+   "ground marker",
+   "AOE indicator",
+   "attack warning",
+   "Anim Notify State",
+   "attack tokens"
+  ],
+  "levers": [
+   "Wind-up length: time to notice, decide and act.",
+   "Clarity of the pose: silhouette, contrast against the background and one held key pose.",
+   "Sound cue: works for attackers outside the view.",
+   "Number of attackers and of different cues at once: each option the player has to consider slows the reaction.",
+   "Order of attacks: when wind-ups overlap, keep the moments of impact apart.",
+   "Tracking: an attacker that keeps turning until the hit makes a correct dodge fail.",
+   "The player's answer: length of the dodge window, input delay and what a dodge can cancel.",
+   "Camera distance and framing: whether the wind-up is on the screen at all."
+  ],
+  "bar": {
+   "shipped": "In Ghost of Tsushima the first attack of a sequence has a wind-up long enough to react to, and later attacks in the combo can be fast because the player is already anticipating them. An enemy can start its wind-up while another is still finishing, as long as every attack lands at its own moment. A player who answers each attack correctly is never hit, however many enemies there are. The team worked from about 300 ms for a simple human reaction, against player attacks that take under 250 ms.",
+   "tells": [
+    "Every attack in a combo has the same long wind-up, so the fight drags",
+    "Two attacks land together and no input avoids both",
+    "Poking enemies during their wind-up wins every fight",
+    "An attack from off the screen has no sound of its own"
+   ],
+   "source": "Master of the Katana: Melee Combat in 'Ghost of Tsushima'"
+  }
+ },
+ "showing-enemy-intent": {
+  "prompt": "In turn-based or plan-then-resolve combat, have each enemy commit to its action before the player's turn and draw it on the board: who or where it hits, the amount, and the order of resolution. Resolve exactly what was shown against the board as the player left it; never re-roll. Keep the warnings readable by capping enemies on screen and giving each effect an icon plus a hover preview. Move randomness to before the decision (spawns, hands, maps).",
+  "symptoms": [
+   "players say the game is unfair or random",
+   "players cannot tell why they took damage",
+   "turns are spent guessing",
+   "players stop planning and attack whatever is nearest",
+   "the preview shows one thing and another happens"
+  ],
+  "engines": {
+   "unity": "Store intents as data before the player turn; draw them with LineRenderer or a marker prefab per tile, and resolve from the same data.",
+   "unreal": "Store intents on the enemy before the player turn; show them with Decal Actors or a widget component, and resolve from the same data.",
+   "godot": "Keep an intent Resource per enemy; draw arrows with Line2D and use AStarGrid2D for move previews, resolving from the same data."
+  },
+  "vr": "Put intent on the world next to the enemy at a readable size, not on a head-locked panel; check it can be read from the seated position.",
+  "avoid": "Do not reveal everything where the fun is bluffing or reading a hidden opponent. Do not add intent icons to real-time combat in place of readable wind-ups.",
+  "verify": "Automated test: for thousands of random boards, the resolved target, tile and damage equal what was displayed, after any legal player move. In a playtest, ask before resolving 'what will happen?' and count wrong answers.",
+  "terms": [
+   "intent system",
+   "telegraphed attacks",
+   "input randomness",
+   "output randomness",
+   "perfect information",
+   "deterministic combat",
+   "preview",
+   "forecast"
+  ],
+  "levers": [
+   "how much is shown: target only, or target, damage and order",
+   "how far ahead: one turn or several",
+   "number of enemies: difficulty and reading load",
+   "player movement and push tools: how many answers exist",
+   "what stays random before the turn: replay variety",
+   "what can be targeted: a static objective stops players just walking away"
+  ],
+  "bar": {
+   "shipped": "Every enemy's next attack is known before the player acts, and there is something to defend that cannot step aside, so dodging alone does not answer a threat.",
+   "tells": [
+    "intent icons with no number or target",
+    "the player can dodge every attack by moving away",
+    "tooltips that need paragraphs",
+    "results that differ from the preview"
+   ],
+   "source": "Reimagining failure in strategy game design in Into the Breach"
+  }
+ },
+ "attack-phases-and-cancel-windows": {
+  "prompt": "Model each attack as data: startup, active and recovery durations in seconds (or frames at a fixed rate), hitbox shape per active frame, and a list of cancel windows (time range plus allowed follow-ups such as dodge, next combo hit or block). Give every attack a startup the animation can show, even a short one, and enable the hitbox only during active frames. Size and time the hitbox for the simulation rate: a fast swing with a weapon-sized hitbox misses targets between steps. For every other action the character has (move, jump, dodge, dash, block, being hit), decide whether it can interrupt each phase, record that in the attack data, and keep every cancel that worked before the change. Run attacks as a state machine on the fixed simulation step. Buffer inputs pressed in recovery and execute them at the first frame a cancel window allows. Log each attack's phases for tuning.",
+  "symptoms": [
+   "attacks feel sluggish or unresponsive",
+   "players can spam an attack with no risk",
+   "enemies hit you before you can react",
+   "a dodge pressed during an attack is ignored"
+  ],
+  "engines": {
+   "unity": "Drive phases from code on a fixed step, not from Animator state exit times; use Animation Events only for cosmetic cues. Enable hitbox colliders from the phase state.",
+   "unreal": "Use Anim Notify States for active and cancel windows on montages, but keep authoritative timing in the ability (GAS) so it does not depend on frame rate; montages can be interrupted with Montage_Stop or a section jump.",
+   "godot": "Use an AnimationPlayer with method tracks for cosmetic cues and a state machine in _physics_process for phases; enable the hitbox Area2D or Area3D only in the active state."
+  },
+  "vr": "Physical VR melee has no startup set by the game: the player's arm is the wind-up. Use these phases for enemy attacks (telegraph and recovery windows) and for abilities, not for the player's own swing.",
+  "avoid": "Do not add cancel windows that let every attack chain into every other; that removes commitment. Do not use frame counts at a variable frame rate.",
+  "verify": "Log phase start and end times for each attack and compare them with the tuning data at 30, 60 and 144 fps. Measure the time from the press to the first active frame and from the last active frame to regained control. Test that a dodge pressed during recovery fires exactly when the cancel window opens, and that the hitbox is off outside the active frames (debug-draw it). For every action that could interrupt an attack before the change, press it in each phase and assert the result matches the cancel table.",
+  "terms": [
+   "startup frames",
+   "active frames",
+   "recovery frames",
+   "frame data",
+   "animation cancel",
+   "cancel window",
+   "wind-up",
+   "anticipation",
+   "commitment",
+   "combo window",
+   "Anim Notify State"
+  ],
+  "levers": [
+   "Startup (wind-up): time from the press to the first active frame. It makes the hit readable and gives it weight; at zero the hit lands on the press.",
+   "Active window and hitbox size: how long and how wide the attack can connect.",
+   "Recovery: how long the attacker is committed and open afterwards.",
+   "Cancel rules: which actions can interrupt which phase (dodge, dash, jump, next hit, being hit).",
+   "Input buffer: presses made during recovery that fire when a window opens.",
+   "Contact response: target recoil or stagger, knockback, hit flash, impact sound, camera, and a contact pause on heavy hits.",
+   "Enemy telegraph: the pose and time before an enemy's active frames, which decides whether the player can react."
+  ],
+  "bar": {
+   "shipped": "Dark Souls 3 enemy attacks open with a pose that telegraphs the attack and an attack signal, both before the hitbox turns on. In fast attacks the hitbox is active for only 2 to 4 frames and is several times the size of the weapon model, so a hit is not missed between frames.",
+   "tells": [
+    "The hit lands on the frame the attack starts, with nothing to read beforehand",
+    "The hitbox stays on for the whole animation",
+    "Fast swings pass through targets between frames because the hitbox is the size of the weapon"
+   ],
+   "source": "Anatomy of an Enemy Attack in Dark Souls 3"
+  }
+ },
+ "invincibility-frames": {
+  "prompt": "When damage is accepted, start a timer of 0.5 to 1 s and reject new damage while it runs. Blink or tint the character for exactly that long, and push them away from the source so they are clear when it ends. For a dodge, set the safe window in the animation data. When the window ends, check for overlaps again: an enter event does not fire a second time for something that never left. Pits and scripted deaths ignore the timer.",
+  "symptoms": [
+   "player dies instantly from overlapping hits",
+   "damage ticks every frame while touching an enemy"
+  ],
+  "engines": {
+   "unity": "Store `invulnerableUntil = Time.time + duration` and early-out in your damage handler; blink by toggling Renderer.enabled while that same time has not passed. For contact that lasts, use OnTriggerStay, because OnTriggerEnter fires once.",
+   "unreal": "AActor::SetCanBeDamaged(false) plus a timer, or a Gameplay Tag (State.Invulnerable) blocking GameplayEffects in GAS.",
+   "godot": "A Timer node; ignore damage while it runs, then check get_overlapping_areas() when it ends, because area_entered does not fire again. If you turn off the hurtbox's `monitorable` instead, use set_deferred inside a signal."
+  },
+  "vr": "Fast full-screen or full-body blinking near the face is uncomfortable and a photosensitivity risk in a headset. Prefer a color tint on the hands, a soft vignette and a haptic cue.",
+  "avoid": "Don't give enemies a shared invincibility timer from every hit, since a weak hit then blocks a strong one; track what each swing already hit instead. Don't use it for continuous damage such as lava or poison, where a damage tick rate is the right tool. In games with one-hit deaths or no health there is nothing to protect.",
+  "verify": "Hold the player in a spike for 3 seconds with knockback off and assert the number of accepted hits equals ceil(3 / window), for example 6 at 0.5 s, and not one per frame; repeat at 30 and 144 fps and get the same count. Log the timestamps of accepted damage. Assert that the blink ends within one frame of the protection ending because both use one timer, that pits still kill during the window, and that the knockback leaves the player outside the hazard when it ends.",
+  "terms": [
+   "i-frames",
+   "iframes",
+   "mercy invincibility",
+   "invulnerability",
+   "invuln frames",
+   "damage immunity",
+   "post-hit invincibility",
+   "dodge roll i-frames",
+   "grace period after hit",
+   "blinking sprite",
+   "knockback invincibility",
+   "SetCanBeDamaged"
+  ],
+  "levers": [
+   "Length of the window: how long a mistake is forgiven, and how easily players walk through danger on purpose.",
+   "First safe frame of a dodge: protection that starts late makes a correct reaction fail.",
+   "Knockback: distance from the source when the window ends.",
+   "Telegraph length of the attack: if players cannot see it coming, a longer window only hides that.",
+   "Hitbox shape and active frames of the attack: a hitbox that stays on too long hits after the dodge.",
+   "Number of attackers that may strike at once: overlapping hits drain health right after the window.",
+   "Feedback: blink, tint and sound have to end when the protection ends."
+  ],
+  "bar": {
+   "shipped": "In Dreamscaper the dodge protects from its first frame and for a fairly generous time, and it can break out of almost any other action, so a player who sees the danger late can still save themselves. The team judged this fairer than a tight window.",
+   "tells": [
+    "The dodge animation starts but the first frames can still be hit",
+    "The dodge cannot interrupt an attack, so the protection is never there when it is needed",
+    "The blinking stops before or after the real protection",
+    "Standing in a hazard drains health every frame once the window ends"
+   ],
+   "source": "Dreamscaper: Killer Combat on an Indie Budget"
+  }
+ },
+ "knockback-and-launch": {
+  "prompt": "Give each attack its own knockback data: direction (a launch angle, not just the line between centers), strength, stun time and reaction (flinch, stagger, launch, knockdown). Choose one motion model: an impulse divided by the target's mass, or a curve when combos and ledges need predictable stops. For human-sized targets try 0.5 m for a light hit and 1.5 m for a heavy one, both over 0.2 s and easing out, then tune by eye. While stunned, movement input must not overwrite the push: cut friction and input strength, then restore them. On the player, do not restart a running stun, or cap the total lockout (try 0.5 s). On enemies a fresh stun per hit is what makes combos work, so give it an end too. Sweep the motion, and define what a wall, a ledge, a slope and another body do to a launched target.",
+  "symptoms": [
+   "hits don't move the enemy at all",
+   "knockback gets canceled on the next frame",
+   "enemies fly across the whole room",
+   "I keep getting knocked into pits",
+   "I'm stunlocked and can't do anything",
+   "enemies get pushed through walls",
+   "enemies slide forever after a hit",
+   "every enemy flies the same way whatever hits it"
+  ],
+  "engines": {
+   "unity": "Rigidbody.AddForce with ForceMode.Impulse (scaled by mass) or VelocityChange (ignores mass). With CharacterController, keep a separate knockback velocity, decay it and add it to the Move call.",
+   "unreal": "LaunchCharacter(LaunchVelocity, bXYOverride, bZOverride) throws a Character; for a fixed distance and time use a root motion montage or root motion source.",
+   "godot": "CharacterBody2D/3D: add the push to your own velocity and skip the input step while stunned, before move_and_slide(). RigidBody2D/3D: apply_central_impulse()."
+  },
+  "vr": "Do not throw the player's camera. Show a hit with controller vibration, sound and a directional cue; if the position must change, fade and move.",
+  "avoid": "Do not add large player knockback to precision platforming or beside pits unless falling is the point of the fight. Do not push bosses or heavy enemies that must hold a spot. Do not rely on a free physics impulse where a combo, a cutscene or a network rollback needs the same landing spot every time.",
+  "verify": "For each attack, log distance moved and time until the target acts again, at 30, 60 and 144 fps; they must match within one physics step. Hit a target three times in quick succession and assert the lockout stays under the cap. Launch targets into a wall, off a ledge, up a slope and into another body: no overlap, and the chosen reaction fires each time. Compare the lightest and heaviest targets.",
+  "terms": [
+   "knockback",
+   "pushback",
+   "launch angle",
+   "hit stun",
+   "stagger",
+   "juggle",
+   "wall bounce",
+   "wall splat",
+   "stun lock",
+   "impulse",
+   "LaunchCharacter"
+  ],
+  "levers": [
+   "Push strength or distance: how much space a hit makes.",
+   "Curve shape: a sharp start that eases out reads as a blow, a constant speed reads as a conveyor belt.",
+   "Launch angle: whether the target slides, pops up for a follow-up or leaves.",
+   "Target weight and fall speed: the same attack reads differently on each body.",
+   "Friction and input strength while stunned: whether the victim can fight the push.",
+   "Stun length and reaction state: when either side may act again.",
+   "Repeat-hit rule: whether several attackers can hold one victim.",
+   "Walls, ledges and other bodies: bonus damage, rebounds or deaths.",
+   "Contact pause before the launch: a freeze makes the same push look stronger.",
+   "Invincibility after the hit: whether the next attack can catch a victim who has not recovered."
+  ],
+  "bar": {
+   "shipped": "Dreamscaper separates stagger, flyback, pop-up and knockdown reactions. A flying enemy knocks aside and damages those in its path and takes extra damage and rebounds off walls, juggle hits add to the damage on landing, and a knockdown splashes onto enemies nearby.",
+   "tells": [
+    "Every hit produces the same small slide",
+    "A launched enemy stops dead against a wall",
+    "Flying bodies pass through other enemies",
+    "Heavy and light targets move the same distance"
+   ],
+   "source": "Dreamscaper: Killer Combat on an Indie Budget"
+  }
+ },
+ "combat-lethality": {
+  "prompt": "Write the target first: hits to kill each enemy type at each stage, and hits the player can take from each, as ranges. Derive health and damage from the targets using the damage players really have at that stage, including upgrades and optional content, not the starting weapon. Where the target is low, protect it with enemy behavior (block, dodge, spacing) and give the player a readable way through. Scale difficulty by enemy damage, aggression, attack mix and timing windows before health. Give duels and bosses their own targets and show progress when a fight takes many hits. Keep the numbers in one table and log hits per kill in play.",
+  "symptoms": [
+   "enemies feel like sword sponges",
+   "bullet sponge enemies",
+   "my attacks feel weak and weightless",
+   "the game gets too easy after a few upgrades",
+   "hard mode just takes longer",
+   "boss fights are over in seconds",
+   "players die before they understand what hit them"
+  ],
+  "engines": {
+   "unity": "Keep hits-to-kill targets in a ScriptableObject or table and compute health at spawn; log hits per kill with Analytics custom events.",
+   "unreal": "Curve Tables or Data Tables keyed by stage for health and damage; with the Gameplay Ability System apply them as attributes and scalable floats in Gameplay Effects.",
+   "godot": "Custom Resources per enemy with target hits per stage; an autoload computes health from the expected damage and records hits per kill."
+  },
+  "vr": "Melee hit counts interact with how hard and how often players swing. Count hits by distinct swings with a minimum speed, or a wrist flick will end fights at once.",
+  "avoid": "Don't change lethality when the complaint is about feedback: weak hit reactions, sound or hit stop can make a correct number feel wrong. Don't force a narrow band onto games whose pleasure is number growth. Don't copy another game's hit counts: they depend on attack speed, enemy count and defense.",
+  "verify": "Script or bot the common fights and count hits and seconds to kill at each stage with low, typical and high gear. Flag any enemy outside its range. In playtests with players who rush and players who do everything, compare actual hits per kill and deaths with the targets, and ask whether upgrades felt like they mattered.",
+  "terms": [
+   "lethality",
+   "hits to kill",
+   "time to kill",
+   "TTK",
+   "sword sponge",
+   "bullet sponge",
+   "HP inflation",
+   "enemy health scaling",
+   "one hit kill",
+   "combat balance"
+  ],
+  "levers": [
+   "enemy health: hits to kill",
+   "player damage and upgrade steps: whether gear is felt",
+   "enemy damage: how many mistakes the player can make",
+   "enemy blocking, dodging and armor: how a low health pool survives",
+   "stagger and guard break: how the player gets through defense",
+   "attack speed and recovery: hits per second, so the same count takes longer or shorter",
+   "number of enemies and attackers at once: total length and pressure",
+   "hit feedback: how strong each hit feels at the same number",
+   "checkpoint distance: how costly high lethality is"
+  ],
+  "bar": {
+   "shipped": "Hit counts held in a narrow band charted per stage and difficulty; harder modes raise enemy damage and aggression without raising enemy health or stagger; enemies defend their low health and the player can break the defense; duels tuned separately with a health bar; models for players who do little, some or all optional content.",
+   "tells": [
+    "Difficulty levels that only multiply health",
+    "Upgrades that do not change any hit count",
+    "Health bars needed to tell whether a hit did anything",
+    "Bosses and fodder tuned by the same rule"
+   ],
+   "source": "Honoring the Blade: Lethality and Combat Balance in 'Ghost of Tsushima'"
+  }
+ },
+ "melee-enemy-behaviour": {
+  "prompt": "Add one combat coordinator per target. Enemies request permission before attacking; grant it from a capacity counted in tokens or weights, with a cooldown per attack kind and values per difficulty. Release it on finish, interruption, death and despawn. Assign positions around the player: attackers close, waiting enemies on an outer ring, spread around rather than stacked. Give waiting enemies behavior that shows intent (circle, threaten, reposition, weaker attack). Prefer on-screen and nearest enemies when granting, and let the one right in front of the player take over a token. Give every attack a readable wind-up, keep impact times apart, stop tracking before the hit, and define start conditions (range, facing, clear line) in data.",
+  "symptoms": [
+   "all the enemies attack me at once",
+   "enemies wait in line and attack one at a time",
+   "I get hit from behind by enemies I cannot see",
+   "melee enemies just run straight at the player",
+   "enemies clump on top of each other",
+   "fights with many enemies are unreadable",
+   "stunlocked by a group"
+  ],
+  "engines": {
+   "unity": "A coordinator MonoBehaviour owns the tokens; NavMeshAgent moves enemies to their ring positions; Animation Events or state callbacks release the token, plus OnDisable as a safety.",
+   "unreal": "A World Subsystem owns the tokens; Behavior Tree tasks request and release them, with Environment Query System queries to pick positions around the player; Anim Notify States mark tracking and hit windows.",
+   "godot": "An autoload or a node on the player owns the tokens; NavigationAgent3D for ring positions; release on the AnimationPlayer's finished signal and in _exit_tree."
+  },
+  "vr": "Attacks from behind are far harder to notice and turning takes effort. Keep attackers in the front arc more strictly, add spatial sound on every wind-up and allow fewer at once.",
+  "avoid": "Don't add a coordinator for a single enemy or for games where swarms that all hit are the point. Don't use it to cover attacks that cannot be read: fix the tell first. Don't let tokens make enemies passive; if the player can stand still safely, raise capacity or give waiting enemies weak attacks.",
+  "verify": "Draw each enemy's state, token and ring slot on screen. Log concurrent attackers, the time between impacts on the player, hits taken from off screen and token leaks (tokens held by dead or idle enemies). Run a long fight with random deaths and interrupts and check that used capacity returns to zero.",
+  "terms": [
+   "attack token",
+   "kung fu circle",
+   "attack slots",
+   "enemy coordination",
+   "combat director",
+   "melee AI",
+   "enemy spacing",
+   "crowd combat",
+   "brawler enemies",
+   "attack capacity",
+   "grid slots"
+  ],
+  "levers": [
+   "tokens or capacity: how many attack at once",
+   "attack weight: how much a heavy enemy crowds out the others",
+   "cooldown per attack kind: how often the same threat repeats",
+   "gap between impacts: whether each can be answered",
+   "wind-up length and clarity: whether it can be read",
+   "tracking cutoff: whether a dodge works",
+   "ring radius and slot spread: who reads as a threat and from where",
+   "off-screen penalty: hits from behind",
+   "waiting behavior: whether the group looks alive",
+   "enemy mix: how many different answers one fight asks for"
+  ],
+  "bar": {
+   "shipped": "A shared limit on attackers with tokens per attack kind, cooldowns and counts that change with difficulty; enemies without a token keep acting with lesser attacks or repositioning; a token can be taken over so the enemy in front of the player does not stand idle.",
+   "tells": [
+    "Every enemy runs the same path to the same point",
+    "Simultaneous hits from two sides",
+    "Enemies idling in a circle while one attacks",
+    "Difficulty that changes only health and damage"
+   ],
+   "source": "Embracing Push Forward Combat in DOOM"
+  }
+ },
+ "parry-and-stamina": {
+  "prompt": "Write down what each defensive action costs and gives: block, parry, dodge. Make block safe but without an opening, or leaky, and make parry pay with an opening at the risk of a full hit when mistimed. Judge the parry window from a press that ignores mashing. Mark attacks that cannot be parried or blocked, show them differently, and give each an answer. If stamina exists, keep one table of costs, regeneration rate, delay before regeneration and what happens at zero, and leave traversal outside fights free unless the design needs it. Keep windows and costs in data. Log, per fight: share of hits blocked, parried, dodged and taken, time with stamina empty, and time neither side attacks.",
+  "symptoms": [
+   "players just hold block",
+   "fights are a waiting game",
+   "parry spam beats everything",
+   "parry feels impossible",
+   "running out of stamina is frustrating",
+   "combat feels too passive",
+   "button mashing wins",
+   "stamina is only annoying"
+  ],
+  "engines": {
+   "unity": "Timestamps in the input callback (Input System started) and an animation event or timeline that marks the attack's hit frame; stamina as plain data with a ScriptableObject for costs.",
+   "unreal": "Gameplay Ability System: stamina as an attribute, costs and regeneration as Gameplay Effects, parry and hit windows as AnimNotifyStates that add gameplay tags.",
+   "godot": "AnimationPlayer method tracks to open and close windows, input timestamps from _unhandled_input, stamina in a Resource with regeneration in _physics_process."
+  },
+  "vr": "A physical swing or raised shield replaces the button. Judge a parry by weapon speed and direction near contact, and do not drain stamina for a real arm movement without feedback the player can feel or hear.",
+  "avoid": "Don't add stamina to fix button mashing before checking enemy interrupts, recovery frames and damage: any of them may be the cause. Don't add a parry to a game whose enemies have no readable timing. Don't add stamina just because similar games have it.",
+  "verify": "Script a defender that only blocks, one that only mashes the defend button, one that parries with a small random timing error and one that only attacks, and run each against common enemies: none of the lazy ones should win reliably or faster than mixed play. Test the parry window at the lowest frame rate and with the input buffer on. In playtests, watch how long players wait without acting and ask why they waited.",
+  "terms": [
+   "parry",
+   "perfect guard",
+   "deflect",
+   "block",
+   "guard break",
+   "stamina",
+   "posture",
+   "poise",
+   "chip damage",
+   "counterattack",
+   "turtling",
+   "parry window",
+   "stamina regeneration",
+   "risk and reward defense"
+  ],
+  "levers": [
+   "parry window length: how many players can use it",
+   "reward for a parry: how much attacking it is worth giving up",
+   "cost of a failed parry: whether it is a gamble",
+   "chip damage and guard break: whether holding block ends",
+   "unblockable and unparryable attacks: whether one answer covers all",
+   "stamina cost per action: how long a turn lasts",
+   "regeneration rate and delay: how long the pause is",
+   "penalty at zero stamina: how much running out is feared",
+   "enemy attack rhythm and windups: whether timing can be read",
+   "input buffer and mash handling: whether presses or timing win"
+  ],
+  "bar": {
+   "shipped": "Holding block is safe but gives no counter; a press timed just before the hit leaves the attacker open; presses from mashing do not count toward the timing; the most effective way to play was checked against the enjoyable one in playtests.",
+   "tells": [
+    "Tapping the defend button rapidly parries everything",
+    "One defense answers every attack",
+    "Players stand and wait because attacking is the riskier choice"
+   ],
+   "source": "Master of the Katana: Melee Combat in 'Ghost of Tsushima'"
+  }
+ },
+ "boss-fights": {
+  "prompt": "Start from a sentence: the skill this fight tests and where the player learned it. Build each phase as data: entry threshold, move list, arena changes. Each move has windup, active and recovery, a distinct tell that is visible from anywhere in the arena (with a sound if it can come from off screen), and a punishable recovery. Choose the move, then position for it, avoid the same move twice in a row, and limit random variation so it can be learned. Show progress during the fight or on death. Put the restart close, skip the seen intro, and restore full resources. Add debug commands to start at any phase, repeat one move and toggle invulnerability, and log each attempt: phase reached, the move that did the last hit, seconds survived.",
+  "symptoms": [
+   "boss feels unfair",
+   "players die and do not know why",
+   "boss fight is a slog",
+   "boss is too easy",
+   "players quit at the boss",
+   "the second phase is just more health",
+   "the walk back is annoying",
+   "boss gets stuck or spams one attack"
+  ],
+  "engines": {
+   "unity": "Phases and moves in ScriptableObjects; drive the boss with an Animator or a state machine with Animation Events for hit frames; a debug menu that loads the fight at a phase.",
+   "unreal": "Behavior Tree or State Tree per phase, moves as Animation Montages with AnimNotifyStates for hit windows, phase data in Data Assets; console commands to jump to a phase.",
+   "godot": "Resources for phases and moves, AnimationPlayer method tracks for hit windows, a state machine node; a debug key that restarts at a chosen phase."
+  },
+  "vr": "A large boss above head height strains the neck and attacks from behind are unseen. Keep tells in front or give them positional sound, and do not move the player in scripted knockbacks.",
+  "avoid": "Don't add a boss where a scripted set piece or a good normal encounter gives the same moment for less work. Don't add phases to lengthen a fight. Don't lower boss health when the complaint is that attacks cannot be read: fix the tells first. Don't force one retry rule on games whose pleasure is preparation or endurance.",
+  "verify": "Watch people who have never seen the fight and record deaths per phase, the move behind each death and whether they can say what hit them. Time from death to control of the character. Trigger every move from the arena's corners and check the tell is on screen or audible. Play it with a bot or a debug command that repeats each move to find attacks with no safe spot. Have someone other than its author beat it, then check how far first-time players get before quitting.",
+  "terms": [
+   "boss fight",
+   "boss battle",
+   "phases",
+   "phase transition",
+   "attack patterns",
+   "boss arena",
+   "telegraph",
+   "retry",
+   "runback",
+   "checkpoint before boss",
+   "enrage",
+   "damage window",
+   "punish window",
+   "boss AI"
+  ],
+  "levers": [
+   "tell length and clarity: whether a death teaches",
+   "recovery windows: when the player may attack",
+   "phase count and what each adds: length and variety",
+   "boss health per phase: time to clear a phase",
+   "arena size, cover and hazards: which answers work",
+   "move selection and randomness: whether it can be learned",
+   "distance and time back to the fight: cost of a death",
+   "progress shown: whether another try seems worth it",
+   "player resources at restart: whether a retry starts fair",
+   "difficulty or skip option: who gets past"
+  ]
+ },
+ "frame-data-balance": {
+  "prompt": "Keep every move as data at a fixed simulation rate: first active frame, active frames, recovery, hit stun, block stun, damage, pushback, range and cancel list. Generate from it a table of advantage on hit and block, every link, every punish per matchup with a range check, and every chain that returns to itself. State the startup convention once. Give each character a few strengths and stated weaknesses as target numbers, then change one value at a time and re-run the table. Drive the game and the table from the same files, and show boxes and frame counts in a training mode.",
+  "symptoms": [
+   "one character is obviously stronger",
+   "players found an infinite combo",
+   "a move is spammed and cannot be punished",
+   "nobody uses most of the moves",
+   "blocking is never rewarded",
+   "the new character feels unfair and we cannot say why"
+  ],
+  "engines": {
+   "unity": "Move data in ScriptableObjects, counted in FixedUpdate at a fixed step; drive hitboxes from that counter and treat Animation Events as presentation only.",
+   "unreal": "Data Tables or Data Assets per move, counted in a fixed-rate combat tick; Anim Notify States can show windows in the editor but the data should own them.",
+   "godot": "Move Resources counted in _physics_process; sample the AnimationPlayer from the frame counter with manual process mode so animation cannot drift from the data."
+  },
+  "vr": "Frame-exact exchanges rarely fit: the player's body sets the startup. Balance by speed thresholds, reach and recovery on the game's side.",
+  "avoid": "Don't chase identical numbers or a flat tier list: it removes the reason to pick a character. Don't balance from the table alone; it cannot see spacing, projectiles, mix-ups or execution. Don't change frame data for a complaint that is really an unreadable animation or network delay.",
+  "verify": "Unit test the table against the game: script two characters, land and block each move, and compare the measured advantage with the computed one. Assert that no combo loop lasts past its limit. Review use rate and win rate per move and per matchup at several skill levels, and remove one strong move from a bot to see how much it depended on it.",
+  "terms": [
+   "frame data",
+   "frame advantage",
+   "startup active recovery",
+   "on block",
+   "on hit",
+   "plus frames",
+   "minus frames",
+   "punishable",
+   "link combo",
+   "hit stun",
+   "block stun",
+   "fighting game balance",
+   "asymmetric balance"
+  ],
+  "levers": [
+   "first active frame: who wins when both press",
+   "recovery: whether a miss or a block is punished",
+   "hit stun and block stun: advantage and which links exist",
+   "pushback: whether the follow-up or punish reaches",
+   "range and hitbox shape: which matchups the move works in",
+   "damage and scaling: what winning the exchange is worth",
+   "cancel list: what turns a safe hit into a combo",
+   "input difficulty: how often players get the move's value",
+   "animation and sound: whether the opponent can read it"
+  ],
+  "bar": {
+   "shipped": "A published table for every move with startup, active range, recovery, advantage on hit and on block, cancel options, damage, scaling and meter effects.",
+   "tells": [
+    "Timings that live only inside animation clips",
+    "No record of advantage on block",
+    "Balance changes argued from feel alone",
+    "Every character's light attack with the same numbers"
+   ],
+   "source": "Street Fighter 6: Ryu frame data"
+  }
+ }
+}

@@ -31,7 +31,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Interrupt a blend at 50 % and assert the camera moves less than its normal per-frame step on that frame. Register the same shots in reverse order and assert the same winner. Count writers: only one place may set the camera transform, so log a warning when it changes outside the manager. Blend between two shots with a wall between them and assert the player stays visible. Destroy the owner of the active shot and assert the camera returns to follow. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Interrupt a blend at 50 % and assert the camera moves less than its normal per-frame step on that frame. Register the same shots in reverse order and assert the same winner. Count writers: only one place may set the camera transform, so log a warning when it changes outside the manager. Blend between two shots with a wall between them and assert the player stays visible. Destroy the owner of the active shot and assert the camera returns to follow. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

@@ -1,0 +1,278 @@
+{
+ "camera-deadzone": {
+  "prompt": "Give the camera a rectangle 25% as wide as the view. Each frame, measure how far the player is past each edge and move the camera by that amount. Then add look-ahead, smoothing and level limits in that order. Use a taller zone for a platformer, so ordinary jumps do not move the view.",
+  "symptoms": [
+   "camera jitters with every small movement",
+   "the background shakes when the player nudges left and right"
+  ],
+  "engines": {
+   "unity": "Cinemachine 3: Position Composer, with Dead Zone and Hard Limits (the area between them is the soft zone). Cinemachine 2: Framing Transposer, with Dead Zone and Soft Zone width and height.",
+   "unreal": "No 2D deadzone built in; implement in the PlayerCameraManager or camera actor. SpringArm has CameraLagSpeed for smoothing.",
+   "godot": "Camera2D drag margins: drag_horizontal_enabled, drag_left_margin, drag_right_margin, etc."
+  },
+  "vr": "The head drives the camera in VR, so a deadzone does not apply to it. It is still useful for third-person VR cameras and for recentring world-locked UI only after the head has turned past a threshold.",
+  "avoid": "Don't use a dead zone in fast runners or any game that needs to look ahead; push the view ahead of the player instead. Don't use it for third-person orbit cameras in 3D (use a spring arm or lag) or for VR cameras. If the picture jitters because the camera updates before the player moves in the frame, fix the update order first.",
+  "verify": "Turn smoothing and look-ahead off for the first two tests. Move the player randomly by 3 px inside the zone for 120 frames and assert the camera position never changes. Walk the player past each edge and assert the player's screen position stays within 1 px of that edge. Run a scripted walk to every corner of the level and assert, on every frame, that the camera rectangle is inside the level bounds. Repeat at 30 and 144 fps and compare the camera paths.",
+  "terms": [
+   "dead zone",
+   "soft zone",
+   "Cinemachine",
+   "Framing Transposer",
+   "Position Composer",
+   "camera follow",
+   "camera lag",
+   "drag margins",
+   "camera smoothing",
+   "2D camera follow",
+   "look-ahead",
+   "platformer camera"
+  ],
+  "levers": [
+   "Window size per axis, measured against the jump height and the run speed",
+   "What happens at the edge: push, speed-up zone or a smoothed catch-up",
+   "Drift fix: snap on landing, or re-center slowly inside the window",
+   "Smoothing, and whether it is independent of frame rate",
+   "Level limits and camera regions, which override the window",
+   "Look-ahead, which decides where in the window the character sits",
+   "Pixel snapping, which makes slow camera motion step"
+  ],
+  "bar": {
+   "shipped": "Shipped side-scrollers shape the window around the moves and then fix its drift. Rayman's window is just taller than the jump, so a jump does not move the view and it eases over when the landing is higher. Super Mario World snaps vertically to the platform landed on. Shinobi uses a very tall window and slowly re-centers inside it. Super Mario Bros. starts speeding the camera up at a point about 25% off center, so it is already at the player's speed when they reach the edge.",
+   "tells": [
+    "The view bobs with every ordinary jump on flat ground",
+    "After climbing, the character stays pinned at the top or side of the window and sees almost nothing that way",
+    "The camera goes from still to full speed in one frame when the player touches the edge",
+    "The window has the same size whatever the jump height and speed of the game"
+   ],
+   "source": "Scroll Back: The Theory and Practice of Cameras in Side-Scrollers"
+  }
+ },
+ "camera-look-ahead": {
+  "prompt": "Compute the camera target as player position plus a forward offset of 25-35% of the screen width in the facing direction. Switch the offset side only after the player moves a threshold (for example 70 px or 0.3 s) in the new direction. Smooth the camera toward the target with an exponential filter of 0.15-0.3 s (frame-rate independent: k = 1 - exp(-dt/tau)). Move vertically only when the player lands on a new height, or when they leave a vertical window. Draw the target, window and thresholds in a debug overlay.",
+  "symptoms": [
+   "players run into enemies they could not see coming",
+   "the camera bounces on every jump",
+   "quick turns make the view swing and feel seasick",
+   "half the screen shows where the player has already been"
+  ],
+  "engines": {
+   "unity": "Cinemachine Position Composer (Framing Transposer in version 2) has Lookahead Time, Lookahead Smoothing, Lookahead Ignore Y, Dead Zone and Hard Limits. Lookahead predicts from the target's motion, so it swings on quick turns; for a lead that waits for a committed turn, move the Screen Position yourself. Use a Cinemachine Confiner 2D for level bounds.",
+   "unreal": "Spring arm lag (bEnableCameraLag, CameraLagSpeed) smooths but does not lead; add the forward offset yourself in the camera manager or a custom camera component.",
+   "godot": "Camera2D has drag margins (deadzone), position smoothing and limits; add the forward offset by moving the camera node, or the node it follows. Do not use Camera2D.offset for it: the offset view can go past the limits."
+  },
+  "vr": "Never move the VR camera on its own: look-ahead and smoothing apply only to third-person spectator views or a miniature world in front of the player.",
+  "avoid": "Do not use velocity-based look-ahead in games with frequent direction changes, such as fighting or tight platforming; use a deadzone. Do not apply vertical look-ahead when falls are short and frequent.",
+  "verify": "Log the screen distance ahead of the player in the facing direction and check it stays above 60% of the screen while running at full speed. A camera locked on the player gives 50%, so a lower limit would pass without any look-ahead. Record the camera y during a series of jumps on flat ground and check it does not move. Run at 30, 60 and 144 fps and compare camera paths.",
+  "terms": [
+   "look-ahead",
+   "camera lead",
+   "forward focus",
+   "platform snap",
+   "camera window",
+   "Scroll Back",
+   "Lookahead Time",
+   "Position Composer",
+   "Framing Transposer",
+   "camera lag"
+  ],
+  "levers": [
+   "Offset distance, set by how far ahead a threat must be seen at run speed",
+   "What picks the side: facing, velocity, aim or a held direction",
+   "Threshold before the side switches",
+   "Speed of the switch, alone or tied to the player's speed",
+   "Vertical rule, separate from the horizontal one",
+   "Level limits and regions, which cut the offset short",
+   "Smoothing, which adds lag on top of the offset"
+  ],
+  "bar": {
+   "shipped": "Shipped games keep the forward offset from flipping on every turn. Super Mario World holds its current anchor while the player heads back, until Mario crosses a set threshold. Cave Story slides the focus from one side to the other and faster the faster the player walks. Bonanza Bros. moves the focus at about twice the walk speed and only while the character moves. Jazz Jackrabbit 2 moves it with the held direction and returns when the button is released.",
+   "tells": [
+    "The camera swings across the screen each time the player taps the other way",
+    "The view jumps to the other side in a frame or two after a turn",
+    "The focus keeps sliding while the character stands still",
+    "Running at full speed, the character sits at center or ahead of it, with less view in front than behind"
+   ],
+   "source": "Scroll Back: The Theory and Practice of Cameras in Side-Scrollers"
+  }
+ },
+ "camera-system": {
+  "prompt": "Give one manager the only right to write the camera. Shots register with a priority (follow 10, aim 15, scripted 20, cutscene 30); each frame, after movement, pick the highest, and on a tie the one switched on last. Blend from the pose on screen, not from the old shot's target, so an interrupted blend never jumps. Starting blend times: 0.2 to 0.4 s into and out of aiming, 0.5 to 1 s between gameplay shots, 1.5 to 2 s for a reveal, 0 (a cut) when the two views are in different rooms or face opposite ways. Blend position and field of view linearly on a smooth curve and rotation along the shortest arc. After blending, pull the camera in front of walls. Remove a shot when its owner is destroyed.",
+  "symptoms": [
+   "the camera jumps when a cinematic is interrupted",
+   "the view flickers between two cameras",
+   "the camera snaps when switching between aiming and following",
+   "the camera flies through a wall during a transition"
+  ],
+  "engines": {
+   "unity": "Cinemachine 3: CinemachineCamera components with a Priority, and one Cinemachine Brain on the Unity camera that picks and blends them. The default blend is 2 s, long for gameplay: set Custom Blends per pair. Leave Update Method on Smart Update, and stop any other script from moving the main camera. In Cinemachine 2 the component is called CinemachineVirtualCamera.",
+   "unreal": "PlayerController::SetViewTargetWithBlend, resolved by PlayerCameraManager. Interrupting a blend restarts it from the old target and jumps, unless you pass bLockOutgoing = true, which holds the picture that was on screen. Put a Camera Component on each shot actor.",
+   "godot": "One Camera2D or Camera3D is current per viewport (make_current) and there is no blend between two of them. Keep one real camera and move it between the poses of marker nodes with your own blend, or use the Phantom Camera add-on. On a Camera2D, set process_callback to match how the target moves."
+  },
+  "vr": "Avoid forced view rotation or cinematic travel in a headset.",
+  "avoid": "Cut between distant rooms where interpolation would travel through scenery.",
+  "verify": "Interrupt a blend at 50 % and assert the camera moves less than its normal per-frame step on that frame. Register the same shots in reverse order and assert the same winner. Count writers: only one place may set the camera transform, so log a warning when it changes outside the manager. Blend between two shots with a wall between them and assert the player stays visible. Destroy the owner of the active shot and assert the camera returns to follow.",
+  "terms": [
+   "camera priority",
+   "view target",
+   "virtual camera"
+  ],
+  "levers": [
+   "Who writes the camera: flicker between two views is almost always two scripts writing in the same frame.",
+   "Where the blend starts from: the picture on screen or the old target.",
+   "Update order: a camera that moves before its target trembles, and no blend setting fixes that.",
+   "Blend time or a cut: a long blend across a level shows walls and loses the player.",
+   "Follow damping: a separate matter from choosing the shot. Look there if the camera jerks with one shot active."
+  ]
+ },
+ "camera-mistakes": {
+  "prompt": "Store the camera as yaw, pitch, distance and offsets around the character, not a free position. Reproduce the failure and name it before changing code: occlusion, fighting the player, losing the way, hidden drop or landing, or sickness. Player input wins on the axes it controls; automatic follow and hints wait a short delay after it. Avoid occlusion early with side casts, fall back to moving closer with a sphere cast, and let tagged thin objects occlude. Follow velocity when the stick is idle, pitch down ahead of drops, pull back to include a nearby target and rotate for a distant one. Keep cuts rare and never remap movement mid-danger. Rank conflicting rules per axis. Add invert, sensitivity, field of view, shake and bob options.",
+  "symptoms": [
+   "the camera clips through walls",
+   "the camera jumps when I walk past a pole",
+   "the camera fights me when I turn it",
+   "I cannot see where I am going to land",
+   "the camera gets stuck in corners",
+   "the game makes me motion sick",
+   "I get lost after a camera cut"
+  ],
+  "engines": {
+   "unity": "Cinemachine with the Deoccluder extension (Pull Camera Forward or Preserve Camera Distance, with Minimum Occlusion Time, Damping and Transparent Layers); obstacles need colliders.",
+   "unreal": "USpringArmComponent with collision test enabled, its probe size set to cover the near plane, and camera lag tuned; add side traces for early turning.",
+   "godot": "SpringArm3D with a shape (or a Camera3D as direct child, which uses the near-plane shape) under a pivot node; add ShapeCast3D or ray casts as whiskers."
+  },
+  "vr": "Never move or rotate the player's view on its own: no auto-follow, shake, bob or field of view changes. Keep head tracking in control and use comfort options for any artificial movement.",
+  "avoid": "Don't add whiskers and hints to a problem a level change or fixed angle solves. Don't build a general constraint solver. Don't override player control to show something unless the view already contains what they need to act.",
+  "verify": "Record a path through the worst places (corners, pillars, ledges, slopes, narrow rooms) and replay it after each change: count frames with the character hidden, distance jumps and camera intersections. Watch testers and count manual corrections. Ask about nausea directly and include people who are prone to it.",
+  "terms": [
+   "third person camera",
+   "camera collision",
+   "occlusion",
+   "whiskers",
+   "spring arm",
+   "line of sight",
+   "motion sickness",
+   "simulation sickness",
+   "camera control",
+   "dynamic camera",
+   "field of view"
+  ],
+  "levers": [
+   "camera type: fixed, first person or following",
+   "default distance and height: how often the view is blocked",
+   "avoidance: early turning against moving closer",
+   "occlusion time and damping: jumpiness against hidden character",
+   "input priority and re-center delay: who steers",
+   "follow source: stick direction or actual velocity",
+   "pitch near drops and slopes: judging distance",
+   "field of view: speed feel and sickness",
+   "shake, bob and fast transitions: comfort",
+   "level geometry: the problems the camera never gets"
+  ],
+  "bar": {
+   "shipped": "Obstacles avoided before they block the view, player input never overridden on the axis in use, tagged thin objects allowed to pass in front, level hints for what matters that the player can override, inverted axes and options to reduce motion.",
+   "tells": [
+    "A single ray that teleports the camera forward",
+    "Auto-rotation that fights the stick",
+    "No invert option",
+    "The camera level while running off a cliff"
+   ],
+   "source": "50 Game Camera Mistakes"
+  }
+ },
+ "lock-on-targeting": {
+  "prompt": "Separate three things and give each its own settings: selection, switching and camera. Selection: from enemies in range that are alive, visible and on screen, score stick direction, camera direction and distance, and take the best. Show a marker on the target. Keep the current target unless it dies, goes past a break range larger than the acquire range, or stays hidden for a short grace time. Switching: project candidates to the screen and take the nearest one in the direction of the right stick flick, then ignore the stick until it returns to center. Camera: blend toward framing player and target together, keep the player able to adjust height, and limit turn speed so a target passing behind does not whip the view. Decide what happens on target death (next best or release) and offer lock-on as a hold or a toggle.",
+  "symptoms": [
+   "lock-on picks the wrong enemy",
+   "camera jumps when I switch targets",
+   "lock on keeps dropping",
+   "switching targets with the stick feels random",
+   "camera spins when the enemy gets close",
+   "cannot see other enemies while locked on",
+   "attacks miss the enemy right in front of me"
+  ],
+  "engines": {
+   "unity": "Query candidates with Physics.OverlapSphereNonAlloc, reject those outside Camera.WorldToViewportPoint bounds or blocked by a Physics.Linecast. Frame player and target with a Cinemachine Target Group and its Group Framing extension, with a weight and radius per member.",
+   "unreal": "Gameplay Targeting System: a Targeting Preset runs selection, filtering and sorting tasks, immediately or async. Turn the controller's control rotation toward the target with RInterpTo, and check the spring arm's collision in tight rooms.",
+   "godot": "Candidates from an Area3D with get_overlapping_bodies; screen test with Camera3D.is_position_in_frustum and unproject_position; occlusion with a ray query on PhysicsDirectSpaceState3D; SpringArm3D for the arm."
+  },
+  "vr": "Do not rotate the view toward a locked target in VR: turning the player's head for them causes sickness. Lock the aim or the character's facing, mark the target, and let the player turn.",
+  "avoid": "Don't add lock-on to fix attacks that miss a nearby enemy: rotating attacks toward a likely target (soft targeting) may be all that is needed. Don't add it to crowd combat without deciding how off-screen attackers are warned or held back. Don't copy range or weight numbers from another game, because they depend on attack reach, camera distance and enemy speed.",
+  "verify": "Set up fixed scenes: two enemies at different distances, one behind the camera, one behind a pillar, one passing overhead, three in a row. Log the chosen target for each press and each flick and compare with the enemy a tester points to. Record the largest camera turn per frame while locked and while switching. Walk the target behind cover for longer and shorter than the grace time and check the lock drops and holds. Repeat with a mouse as well as a stick.",
+  "terms": [
+   "lock-on",
+   "target lock",
+   "Z-targeting",
+   "target selection",
+   "target switching",
+   "soft lock",
+   "soft targeting",
+   "hard lock",
+   "combat camera",
+   "target framing",
+   "aim assist",
+   "strafe mode"
+  ],
+  "levers": [
+   "acquire range and break range: who can be picked and when the lock is lost",
+   "selection weights for stick, camera direction and distance: who is picked",
+   "on-screen and line-of-sight filters: whether unseen enemies can be picked",
+   "switch rule, screen direction or list order: whether a flick is predictable",
+   "grace time behind cover: flicker against a stale lock",
+   "camera turn speed and framing offset: comfort and what stays visible",
+   "soft targeting on attacks: hits landing with no lock at all",
+   "enemy attack rules while locked: how dangerous the narrow view is"
+  ]
+ },
+ "split-screen": {
+  "prompt": "First decide and write down: shared camera, fixed split or dynamic split, and the maximum number of local players. Replace every global reference to the player (camera, AI targets, triggers, pickups, audio, save, UI) with a list of local players. Joining: a press on an unclaimed device creates a player bound to that device; leaving or unplugging frees it without ending the game. Give each player a camera with its own viewport rectangle, HUD root, prompts and menu focus, and decide which menus pause everyone. When a viewport's aspect changes, set the field of view so the needed horizontal or vertical extent stays. Scale shadows, particles, draw distance and render resolution by view count through one quality preset. Keep a debug command that adds a second view driven by the same controller, so split-screen is tested daily.",
+  "symptoms": [
+   "second player cannot join",
+   "frame rate halves in split screen",
+   "both controllers move the same character",
+   "prompts show on the wrong half of the screen",
+   "enemies only react to player one",
+   "the interface is unreadable in split screen",
+   "two people on one couch want to play at the same time",
+   "add a second player on the same computer or television",
+   "both players need their own camera",
+   "let a friend pick up another controller and join"
+  ],
+  "engines": {
+   "unity": "The Input System's PlayerInputManager joins players by button press or join action and, with Split-Screen on, resizes each PlayerInput's camera; its screen rectangle can keep an area back for shared UI. Restrict each player's UI with MultiplayerEventSystem and InputSystemUIInputModule.",
+   "unreal": "UGameInstance::CreateLocalPlayer adds a local player. Project settings under Local Multiplayer (bUseSplitscreen and the two, three and four player layouts) set how the screen divides. Test with stat splitscreen where available and Unreal Insights.",
+   "godot": "Use one SubViewport per player, each with its own camera, inside SubViewportContainers. SubViewports share the main World3D by default. Enable the audio listener on the SubViewport that should hear 3D sound, and route input per device yourself."
+  },
+  "vr": "Split-screen does not apply to a headset. A second local player uses the flat monitor with their own camera, which adds one more view to the headset's two: budget it as a third view and let it render at a lower rate.",
+  "avoid": "Do not add split-screen to a game whose story, horror or puzzles depend on one viewpoint, or whose frame budget has no room for a second view and cannot be cut. Do not split a top-down game where one camera can frame everybody.",
+  "verify": "Capture frame time on the weakest target with one view and with the maximum number of views in the busiest scene, both cameras looking opposite ways, and compare CPU and GPU separately against the budget. Join, leave, unplug and replug each controller during play, in menus and during a cutscene: nobody else loses control. Read every HUD string at couch distance on the smallest viewport. Check that each prompt, rumble, damage flash and menu reaches only its owner.",
+  "terms": [
+   "split screen",
+   "splitscreen",
+   "couch co-op",
+   "local multiplayer",
+   "local co-op",
+   "drop-in drop-out",
+   "second player",
+   "dynamic split screen",
+   "Voronoi split screen",
+   "shared screen camera",
+   "PlayerInputManager",
+   "SubViewport",
+   "same screen multiplayer",
+   "same TV",
+   "two controllers",
+   "2 player",
+   "side by side",
+   "play with a friend at home"
+  ],
+  "levers": [
+   "Whether to split at all: shared camera, fixed split or one that joins and divides",
+   "Number of local players supported",
+   "Per-view quality: render resolution, shadows, draw distance, particles, decoration",
+   "Frame-rate target in split-screen, which may differ from single-player",
+   "Split direction and field of view, which decide what each person can see",
+   "How much HUD each view keeps and which menus take the whole screen",
+   "Level layout: how far apart players may get"
+  ]
+ }
+}

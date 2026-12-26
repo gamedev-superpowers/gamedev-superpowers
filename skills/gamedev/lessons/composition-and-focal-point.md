@@ -35,7 +35,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Blur or shrink a screenshot from each chosen position and ask someone who has not seen the level what they notice first; it should be the stated target. Repeat from a step to each side. In a playtest, log time from entering the space to moving towards the target, and every wrong turn.
+Blur or shrink a screenshot from each chosen position and ask someone who has not seen the level what they notice first; it should be the stated target. Repeat from a step to each side. In a playtest, log time from entering the space to moving towards the target, and every wrong turn. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

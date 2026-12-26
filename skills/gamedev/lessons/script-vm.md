@@ -32,7 +32,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Run two actors on one program from different points and assert each keeps its own index and timer. Run a script that jumps to itself: the tick must return within the budget, a warning must name the script, and the other actors must have moved. Assert that WAIT 1.0 takes one second at 30 and at 144 updates a second, within one tick. Load scripts with an unknown opcode, a jump outside the program and a wrong argument, and assert each is refused before it runs. Save in the middle of a wait, load, and assert the actor finishes the same wait. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Run two actors on one program from different points and assert each keeps its own index and timer. Run a script that jumps to itself: the tick must return within the budget, a warning must name the script, and the other actors must have moved. Assert that WAIT 1.0 takes one second at 30 and at 144 updates a second, within one tick. Load scripts with an unknown opcode, a jump outside the program and a wrong argument, and assert each is refused before it runs. Save in the middle of a wait, load, and assert the actor finishes the same wait. Runnable recipes: [determinism](../../game-verify/determinism.md), [performance](../../game-verify/performance.md).
 
 ## Reference design
 

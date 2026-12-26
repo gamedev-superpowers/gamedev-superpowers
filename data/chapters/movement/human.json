@@ -1,0 +1,618 @@
+[
+ {
+  "slug": "acceleration-and-friction",
+  "num": "10",
+  "name": "Acceleration and friction",
+  "title": "Movement acceleration and friction for tight controls",
+  "level": "intro",
+  "tagline": "Speed that builds up and fades out",
+  "text": "Set a character's speed straight from the stick and every turn happens in a single frame. It is precise, but it has no weight, like moving a cursor. ==Acceleration== moves the current speed toward the speed the player asked for, a little each frame; ==friction== or deceleration brings it back to zero when they let go.\n\nThe time it takes is the feel. About ==0.1 s== to full speed is snappy, half a second is ice. Many platformers stop faster than they start and turn around fastest of all, so the character never seems to slide away from the player's intent. The graphs in the demo show both versions answering the same input.\n\nThe cost is precision. Every frame of ramp is a frame where the character is not where the player wants it, so precision games use very short ramps and save slow ones for ice, vehicles and heavy characters.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for any character or vehicle the player steers. Use nearly instant response where exact positions matter, as in a grid game or a bullet hell. Use long times for ships, sleds and ice. Change the times first and the top speed second, because the times do most of the work."
+   ],
+   [
+    "Implementation example",
+    "```\ngoal = input.x * TOP_SPEED\nif input.x == 0:              rate = TOP_SPEED / STOP_TIME\nelse if goal * velocity.x < 0: rate = TOP_SPEED / START_TIME * 2\nelse:                         rate = TOP_SPEED / START_TIME\nif not onFloor: rate *= 0.5\nvelocity.x = approach(velocity.x, goal, rate * dt)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Multiplying the velocity by 0.9 each frame as friction, which stops the character sooner at a higher frame rate. Adding a push and a separate speed limit that fight each other, so a boost pad gets canceled on the next frame. Using the same low rate to turn around as to start, which makes the character feel stuck. Tuning with a gamepad and never trying a keyboard."
+   ]
+  ],
+  "related": [
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "easing",
+    "Easing"
+   ],
+   [
+    "delta-time",
+    "Delta time"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ]
+  ]
+ },
+ {
+  "slug": "coyote-time",
+  "num": "06",
+  "name": "Coyote time",
+  "title": "What is coyote time in games, and how to code it",
+  "level": "intro",
+  "tagline": "A grace period after you leave the ledge",
+  "text": "You run off a ledge, press jump a moment too late, and fall. You saw the edge in time; your thumb was just a few frames behind your eyes. ==Coyote time== forgives that: for about ==a tenth of a second== after the feet leave the ground, the game still accepts a jump, like a cartoon coyote that has not looked down yet.\n\nIn the demo both runners get the same late press. One has already lost the right to jump and drops. The other clears the gap. Most players never notice the rule; they only notice that the game feels fair.\n\nThe cost is small but real. The window must be measured in seconds, not frames, and it must close the instant a jump starts, or players get a free second jump in the air.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it in action platformers where forgiving, responsive jumps match the game's feel (paired with input buffering for early presses). Shorten it or leave it out in realistic simulations, climbing/physics games, or precision platformers where exact edge footing is the point. Before adding coyote time for a bad jump, check gravity curves, jump apex timing, and ground-collision shapes first."
+   ],
+   [
+    "Implementation example",
+    "```\nif onFloor and not rising: sinceFloor = 0   // the takeoff frame does not count\nelse:                      sinceFloor += dt\n\nif pressed(JUMP) and sinceFloor < 0.12:\n    velocity.y = JUMP_SPEED\n    sinceFloor = INFINITY  // this ledge is used up\n```"
+   ],
+   [
+    "Common mistakes",
+    "Leaving the timer open after a jump, which gives a free second jump in the air. Letting the ground check still report contact on the takeoff frame, so the timer resets at once. Counting frames instead of seconds, which halves the grace period at 120 fps. Starting the fall animation on the first airborne frame, so a jump that works still looks like a mistake."
+   ]
+  ],
+  "related": [
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "acceleration-and-friction",
+    "Acceleration and friction"
+   ],
+   [
+    "feedback-latency",
+    "Feedback latency"
+   ]
+  ],
+  "brain": {
+   "fact": "Simple visual reaction time averages about 213 ms in healthy adults once hardware delay is removed. Nobody can wait to see the edge and then press, so players aim the press ahead of time, and an aimed press lands a little early or a little late. The grace window accepts the late ones.",
+   "source": {
+    "source": "factors-influencing-the-latency-of-simple-reaction-time",
+    "why": "Calibrated reaction-time test on 1,469 adults: mean visual simple RT of 213 ms after correcting for hardware delay, slower with age."
+   }
+  }
+ },
+ {
+  "slug": "jump-arcs-from-height-and-time",
+  "num": "232",
+  "name": "Jump arcs from height and time",
+  "title": "Jump physics: gravity from jump height and time",
+  "level": "core",
+  "tagline": "Tune a jump in tiles and seconds, not gravity guesses",
+  "text": "Ask a level designer about a jump and they will say \"three and a half tiles high, and snappy\". Ask the code and it says \"launch speed 467, gravity 1296\". Tuning those two numbers by hand is miserable, because each one changes both the height and the timing. Kyle Pittman's GDC 2016 talk shows the fix: pick the ==jump height== h and the ==time to apex== t, and solve for the physics. Launch speed is 2h/t and gravity is 2h/t².\n\nIn the demo you set height in tiles and time in seconds; the arc is drawn before you jump, and the real apex is measured after. Two more knobs give most of the character of a modern jump. A stronger ==fall gravity== (1.5 to 3 times) makes the drop faster than the rise, so the jump feels decisive instead of floaty. Releasing the button early cuts the upward speed for a short hop, so one button covers small and big jumps.\n\nThe cost is consistency. These formulas assume constant gravity and a fixed time step; a variable step or a jump that forgets to integrate exactly will miss the height by a few pixels, enough to miss a ledge the designer built for it.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for any character that jumps under gravity, in 2D or 3D. Derive horizontal reach the same way: with run speed v, the distance to the apex is v·t, which lets designers size gaps in tiles. Skip it for jumps driven by root-motion animation, where the animation sets the arc."
+   ],
+   [
+    "Implementation example",
+    "```\nfunction setJump(height, timeToApex):\n    gravity     = 2 * height / (timeToApex * timeToApex)\n    launchSpeed = 2 * height / timeToApex\n\nfunction step(dt):  // fixed dt\n    g = gravity * (vel.y > 0 ? 1 : fallMultiplier)   // y up\n    if releasedThisStep and vel.y > 0: vel.y *= 0.45  // once, not while it is up\n    pos.y += vel.y * dt - 0.5 * g * dt * dt\n    vel.y -= g * dt\n```"
+   ],
+   [
+    "Common mistakes",
+    "Tuning gravity and jump speed separately, so changing one breaks the height. Integrating with explicit Euler at a variable frame rate, which changes the apex with the frame rate. Applying the short-hop cut every frame the button is up instead of once. Using the same gravity for rising and falling, which looks floaty at heights a player wants to feel snappy. Changing only the fall gravity when the whole arc should be quicker or slower: the rise stays as it was. Changing the arc without checking the gaps in the level, since air time sets how far the character travels."
+   ]
+  ],
+  "related": [
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "acceleration-and-friction",
+    "Acceleration and friction"
+   ],
+   [
+    "fixed-timestep",
+    "Fixed timestep"
+   ],
+   [
+    "integrators",
+    "Integrators"
+   ]
+  ]
+ },
+ {
+  "slug": "input-buffering",
+  "num": "08",
+  "name": "Input buffering",
+  "title": "What is input buffering? Jump and attack buffers",
+  "level": "core",
+  "tagline": "Remember a press that came slightly early",
+  "text": "A player falling toward the ground presses jump just before landing. The game checks the button, sees a character in the air and ignores it. From the player's side, the button did not work. An ==input buffer== keeps the press for about ==a tenth of a second== and tries again every frame until it can act.\n\nIn the demo both characters get the same early press, and only the bottom one jumps when it lands. Fighting games use the same idea to make combos possible: the next move is pressed during the current one and comes out on the first frame it is allowed.\n\nThe cost is surprise. A buffer that is too long fires actions the player has already changed their mind about, such as a jump after they decided to stay. Keep it short, clear it when used, and let a newer press replace an older one.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for jumps before landing, attacks pressed near the end of the previous swing, and turns in a maze game pressed before the corner. Fighting games use longer windows to let players chain moves. Skip it for actions that cannot be undone, such as spending a rare item."
+   ],
+   [
+    "Implementation example",
+    "```\nif pressed(JUMP):\n    jumpPressedAt = now\n\nif onFloor and now - jumpPressedAt < 0.10:\n    jump()\n    jumpPressedAt = -INFINITY  // one press, one jump\n```"
+   ],
+   [
+    "Common mistakes",
+    "Checking whether the button is held, not when it was pressed, so holding jump makes the character hop forever. Keeping the window so long that an old press fires after the player changed their mind. Forgetting to clear the buffer during a cutscene or a stun. Reading input only in the physics step, which can miss a quick tap between two steps."
+   ]
+  ],
+  "related": [
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "hit-stop",
+    "Hit stop"
+   ],
+   [
+    "state-machine",
+    "Finite state machine"
+   ],
+   [
+    "feedback-latency",
+    "Feedback latency"
+   ]
+  ],
+  "brain": {
+   "fact": "When tapping along with a beat, people's taps land before the beat on average, by tens of milliseconds (the negative mean asynchrony). Timed inputs tend to arrive early, which is what an input buffer forgives.",
+   "source": {
+    "kind": "paper",
+    "title": "Sensorimotor synchronization: A review of the tapping literature",
+    "by": "Bruno H. Repp",
+    "year": 2005,
+    "venue": "Psychonomic Bulletin & Review 12(6)",
+    "doi": "10.3758/BF03206433",
+    "why": "Review of tapping to a beat, including the negative mean asynchrony (taps land before the beat)."
+   }
+  }
+ },
+ {
+  "slug": "air-control",
+  "num": "714",
+  "name": "Air control",
+  "title": "Air control: steering, momentum and fast fall in jumps",
+  "level": "core",
+  "tagline": "How much can you change your mind after your feet leave the ground?",
+  "text": "You leap for the far platform, see the spikes under it and pull back on the stick. Do you stop short, or is it already too late? That answer is ==air control==: how much the stick can still change a jump once you are in it.\n\nEarly platformers often gave none. You pressed jump and the path was set until you landed or died, which is one reason those games were so hard. Hollow Knight does the opposite. Team Cherry modeled its movement on Mega Man: running speed is reached and lost instantly, so a change of mind takes effect at once. Celeste sits between the two. In the air, its run acceleration drops to 65%.\n\nThen there is ==momentum==, speed you got from something other than running. Cut it to run speed and the boost from a dash or a moving platform is gone a frame later. While you hold the same way, Celeste lets the extra speed drain at less than half its usual rate. Insomniac leaned further on momentum in Spider-Man and had to pull back. At swing speed, small errors landed players far off target, so the team made turning in the air much faster and let a pull back on the stick brake hard.\n\nFalling has its own limit. Celeste stops speeding you up at 160 pixels a second. Hold down and the limit climbs to 240, a ==fast fall== that you ask for.\n\nThe price of steering is that the takeoff matters less. A bad jump can be fixed on the way, and so can a jump into a bullet. A ==committed jump==, one you cannot change, moves the whole decision to the ground and punishes a wrong one.",
+  "sections": [
+   [
+    "When to use it",
+    "Give strong control when levels ask for corrections in flight: tight landings, moving targets, dodging. Reduce or remove it when judging the takeoff is the game you want. You can also switch it off for one jump only. In Psychonauts 2, a jump toward a pole or ledge in range follows a computed arc with steering briefly disabled, so it arrives."
+   ],
+   [
+    "Implementation example",
+    "```\n# Celeste's values, in pixels and seconds, y points down\nmult = on_floor ? 1 : 0.65\nrate = 1000                                   # normal acceleration\nif abs(vel.x) > 90 and sign(vel.x) == input.x:\n    rate = 400                                # let a boost drain slowly\nvel.x = approach(vel.x, 90 * input.x, rate * mult * dt)\n\nfast = input.y > 0 and vel.y >= 160           # holding down at full fall\nlimit = approach(limit, fast ? 240 : 160, 300 * dt)\nvel.y = approach(vel.y, limit, 900 * dt)      # 900 is gravity\n```"
+   ],
+   [
+    "Common mistakes",
+    "Never deciding what letting go of the stick does. In Celeste it stops you in about a seventh of a second, which would ruin a game about keeping speed. Clamping sideways speed to run speed every frame, which deletes dash and platform boosts. No fall limit, so a long drop ends too fast to react to. Changing air control after the levels are built without replaying the widest gaps. Full steering right after a wall jump, so the player turns straight back into the wall."
+   ],
+   [
+    "Practice",
+    "Build one gap with a small platform on the far side. Play it with air multipliers of 0, 0.3, 0.65 and 1. For each, write down how often you land, and whether you made the decision before the jump or during it."
+   ]
+  ],
+  "related": [
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "acceleration-and-friction",
+    "Acceleration and friction"
+   ],
+   [
+    "wall-jumps",
+    "Wall jumps and wall slides"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "coyote-time",
+    "Coyote time"
+   ]
+  ]
+ },
+ {
+  "slug": "landing-and-footing",
+  "num": "717",
+  "name": "Landings",
+  "title": "Landing in games: recovery, fall damage, sound and dust",
+  "level": "core",
+  "tagline": "A step off a curb and a fall from a tower should not feel alike",
+  "text": "You hop off a curb and your character drops into a deep crouch and stays there. Later you fall off a tower, and they run on as if it were nothing. Both ==landings== are wrong, because neither asked how hard the ground was hit.\n\nThe number to ask for is ==impact speed==, the downward speed just before the floor stops you. Quake III squares it and compares the result with a few thresholds. A tiny bump is silent, then comes a footstep, then a thud, then a grunt that costs 5 health, and at the top 10. Crouching as you hit doubles the score, and standing water cuts it.\n\nMost of the weight can be sold without taking control. Celeste squashes the sprite more the faster you fell, kicks up dust only after a fast enough fall, taps the rumble and picks a sound for the surface underfoot. You can keep moving through all of it.\n\n==Recovery==, a moment when you cannot act, is for big falls only. Unity's 3D sample game, as rebuilt in the Animancer examples, plays its hard landing only when you hit fast while running forward. To make feet meet the ground on time, animator Gwen Frey picks the landing frame by the distance left to the floor.\n\n==Fall damage== is a choice, not a law of physics. Zelda: Echoes of Wisdom cut it so players would experiment freely. Overwatch kept making heroes exempt until the rule felt arbitrary, then removed it for everyone.",
+  "sections": [
+   [
+    "When to use it",
+    "Every character that can fall needs tiers of feedback. Add recovery when a drop should be a decision, as in a slow action game. Add fall damage only when height is meant to be a threat and the player can judge it before jumping. In a game about climbing and trying things, both may cost more than they give. For staying on the ground down slopes and steps, see slopes and stairs."
+   ],
+   [
+    "Implementation example",
+    "```\n# Quake III's scale. With its gravity, severity = 0.16 * fall height\nfunction land(impact):             # speed before the floor stopped you\n    severity = impact * impact * 0.0001\n    if severity < 1: return        # tiny bumps: say nothing\n    squash(min(impact / MAX_FALL, 1))\n    if severity <= 7:\n        footstep(surface)\n    else:\n        thud(surface); dust(); rumble(\"land\")\n    if severity > 40:\n        health -= severity > 60 ? 10 : 5\n    if impact > HARD and forward_speed > FAST: play(\"roll\")\n```"
+   ],
+   [
+    "Common mistakes",
+    "Reading the vertical speed after the collision, when it is already zero. Treating every loss of ground contact as a fall, so stairs make a drumroll of landing sounds. Locking movement after every jump. Eating the jump pressed just before touchdown. A damage height that the player cannot read from above."
+   ]
+  ],
+  "related": [
+   [
+    "air-control",
+    "Air control"
+   ],
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "slopes-and-stairs",
+    "Slopes and stairs"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character movement"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "juice-and-feedback-layers",
+    "Juice and feedback layers"
+   ]
+  ]
+ },
+ {
+  "slug": "forgiveness-mechanics",
+  "num": "499",
+  "name": "Forgiveness beyond coyote time",
+  "title": "Forgiving platformers: corner correction and apex hang",
+  "level": "core",
+  "tagline": "Give a near miss the result the player meant",
+  "text": "You jump, clip the corner of a ledge by two pixels and fall. You pressed the right button at about the right moment, and the game answered with geometry. ==Forgiveness mechanics== are small hidden rules that give a near miss the result the player meant.\n\nCoyote time and input buffering forgive timing. Position can be forgiven too. In Celeste, if your head hits a corner on the way up, the game slides you around it, and a sideways dash that clips a ledge pops you up onto it. The shipped code allows 4 pixels for each, on a 320×180 screen. That is ==corner correction==. Celeste also halves gravity near the top of a jump while the button is held, which buys a moment to aim the landing.\n\nSeth Coster's GDC 2020 talk on Levelhead adds the same idea for shapes: make hazards hurt in a smaller area than they are drawn, make pickups collect from a larger one, and when an enemy contact could go either way, check the good outcome first. A retry button that players squeezed by accident had to be held for 0.3 seconds.\n\nThe cost is that every rule is one more case where the simulation does not do what it shows. Too generous and a gap no longer asks for anything, or the character visibly jerks sideways. Speedrunners will find each one, so decide which are part of the game.",
+  "sections": [
+   [
+    "When to use it",
+    "Precision platformers, action games with tight gaps, and any control where players say they did the right thing and failed. Use less where exactness is the point: simulations, some competitive games and puzzles about precise placement."
+   ],
+   [
+    "Implementation example",
+    "```\n# head bonk while rising: try to slide past the corner\nif velocity.y < 0 and blocked(pos + up):\n    for offset in [1, -1, 2, -2, 3, -3, 4, -4]:\n        side = pos + right * offset\n        if not blocked(side) and not blocked(side + up):\n            pos = side      # keep the upward speed\n            break\n\n# softer apex while jump is held\ngravity_scale = 0.5 if jump_held and abs(velocity.y) < apex_speed else 1.0\n```"
+   ],
+   [
+    "Common mistakes",
+    "Correcting through a wall because only the destination was checked. Sizes in pixels copied from a game with another resolution and character size. Apex hang that also applies to a fall off a ledge when no jump was made. Assists so large the player sees the snap. A rule that fires for enemies as well as the player by accident."
+   ]
+  ],
+  "related": [
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "hitbox-hurtbox",
+    "Hitbox and hurtbox"
+   ],
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ]
+  ]
+ },
+ {
+  "slug": "wall-jumps",
+  "num": "663",
+  "name": "Wall jumps and wall slides",
+  "title": "Wall jump and wall slide: detection, lockout, timing",
+  "level": "core",
+  "tagline": "Find the wall, forgive the press, then push away",
+  "text": "You fall beside a wall, hold toward it and press jump. Nothing happens, because your character was one pixel short of touching it. Or the jump fires, you are still holding toward the wall, and you steer straight back into it. A ==wall jump== has three jobs: notice the wall, accept a press that is slightly off, and carry you away.\n\nA ==wall slide== is a slower fall while you press into a wall. In Celeste's shipped code the fall limit starts at 20 pixels a second and rises to the normal 160 over 1.2 seconds, so a wall buys time without becoming a ledge. Holding down cancels the slide.\n\nDetection is generous. Celeste lets you jump from a wall you are not quite touching, 2 pixels away on a 320×180 screen. Leaving is strict: if you were holding a direction, the game holds it away from the wall for 0.16 seconds, then gives control back. The jump goes sideways at 130 pixels a second, faster than the 90 you can run.\n\nHow far the jump throws you decides what walls are for. Maddy Thorson said in a 2017 talk that Celeste pushes you out quite a bit, so one wall cannot be climbed by jumping again and again, as it can in Super Meat Boy. That climb costs grip stamina instead. Pick which game you are making before you tune a number.\n\nIn 3D the hard part is entry. Insomniac's first wall run in Spider-Man chose horizontal or vertical from your momentum, and players could not predict it or switch.",
+  "sections": [
+   [
+    "When to use it",
+    "Vertical platforming, shafts and action games where a wall should be a route or a second chance. Leave it out if the level relies on tall walls as barriers: a wall jump turns every pair of them into a ladder."
+   ],
+   [
+    "Implementation example",
+    "```\nwall = probe(+1) ? +1 : probe(-1) ? -1 : 0    # side that is within a few pixels\nif wall: last_wall, wall_timer = wall, 0.1     # short grace after leaving\nelse:    wall_timer -= dt\n\nif jump_buffered and not on_floor and wall_timer > 0:\n    away = -last_wall\n    velocity = (away * WALL_JUMP_X, -WALL_JUMP_Y)\n    if input_x != 0: lock_x, lock_time = away, 0.16\n    jump_buffered = false; wall_timer = 0\n\nif lock_time > 0: input_x = lock_x; lock_time -= dt\n```"
+   ],
+   [
+    "Common mistakes",
+    "A wall test that only passes on exact contact. No lockout, so a player holding toward the wall turns back into it. A lockout so long that it feels like a cutscene. Sliding on any wall the character brushes while falling past. A grace timer that lets the wall jump fire after the player is far from the wall. Ignoring the speed of a moving wall."
+   ]
+  ],
+  "related": [
+   [
+    "coyote-time",
+    "Coyote time"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "ledge-grabs-and-climbing",
+    "Ledge grabs and climbing"
+   ],
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ]
+  ]
+ },
+ {
+  "slug": "dash-and-dodge-roll",
+  "num": "715",
+  "name": "Dash and dodge roll",
+  "title": "Dash and dodge roll: distance, i-frames and cooldowns",
+  "level": "core",
+  "tagline": "A burst of movement that gets you out, and what you pay for it",
+  "text": "The boss lifts its sword. You tap one button, your character is suddenly somewhere else, and the blade hits empty floor. Behind that half second sit a distance, a clock and a price.\n\nA ==dash== ignores normal acceleration and moves you at a set speed for a set time. Celeste's lasts 0.15 seconds at 240 pixels a second, well over twice running speed, then drops to 160. It goes where the stick points. The game also freezes for 0.05 seconds as the dash starts and takes the direction from the stick only when play resumes, so a thumb that arrives a moment late still counts.\n\nA ==dodge roll== adds protection, the ==invincibility frames== during which hits pass through you. Dreamscaper's dodge is safe from the very first frame and for a generous stretch, and it can interrupt almost any other action, so players can save themselves from a bad spot. When only part of the move is safe, direction matters. Roll the way a sweeping blade is traveling and it can catch you as the protection ends.\n\nEnemies have to respect the move, and then they answer it. In Elden Ring, Margit sometimes holds a sword raised and keeps following you, waiting for the nervous early roll.\n\nWithout a price, rolling is the answer to everything. Charge a ==cooldown==, stamina, a limited number of uses or a short exposed tail. Limit the reach as well. The first dash in the arena game Antegods could cross half the screen, players kept flying out of each other's view, and the team shortened it.",
+  "sections": [
+   [
+    "When to use it",
+    "Use a dodge when attacks cover ground you cannot walk out of in time, and a dash when movement itself should cross gaps or close distance. Leave the roll out, or weaken it, when blocking, parrying or holding the right spot is meant to be the skill: a generous roll replaces all three."
+   ],
+   [
+    "Implementation example",
+    "```\n# fixed 60 steps a second; Celeste's timing, pixels per second\ncooldown -= dt\nif dash_pressed and cooldown <= 0 and charges > 0 and step < 0:\n    dir = length(stick) > 0.2 ? normalize(stick) : facing\n    step = 0; charges -= 1; cooldown = 0.2\n\nif step >= 9:                      # after 0.15 s and 36 pixels\n    velocity = dir * 160; step = -1; safe = false\nelif step >= 0:                    # dashing: no gravity, no friction\n    velocity = dir * 240\n    safe = step < SAFE_STEPS       # for a dodge; Celeste's has none\n    step += 1\nelif on_floor:\n    charges = 1\n```"
+   ],
+   [
+    "Common mistakes",
+    "Protection that starts a few frames after the press, so a correct reaction still gets hit. Losing a press made during an attack. Making the dash slower than the run it interrupts. Letting a fast dash cross a thin wall. A roll that ends inside an enemy and leaves both stuck. Never deciding whether a dash on the ground stops at a ledge or carries you over it."
+   ]
+  ],
+  "related": [
+   [
+    "invincibility-frames",
+    "Invincibility frames"
+   ],
+   [
+    "attack-phases-and-cancel-windows",
+    "Attack phases and cancel windows"
+   ],
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "telegraphing",
+    "Telegraphing attacks"
+   ],
+   [
+    "tunneling",
+    "Tunneling"
+   ]
+  ]
+ },
+ {
+  "slug": "ledge-grabs-and-climbing",
+  "num": "664",
+  "name": "Ledge grabs and climbing",
+  "title": "Ledge grab and climbing: detect, snap, climb, let go",
+  "level": "core",
+  "tagline": "Find the edge, snap the hands, keep the player in charge",
+  "text": "A player jumps at a ledge, clearly reaching it, and slides down the face. Or the hands snap to an edge a meter away from where they aimed. ==Ledge grabbing== is a question the game asks every moment the character is in the air: is there an edge I can reach, and is there room for a body there?\n\nYou can mark ledges by hand or find them. Techland tried marking them for Dying Light and reached 50,000 on one map while still needing more, so the game traces forward for an obstacle, checks the space above and below it, traces down for the exact edge, and pairs the points into a ledge. When there was room for hands but not for standing, they added a hang.\n\nThen the game has to ==snap== the character to the edge. Celeste slides you 2 pixels into a wall as you grab, and pressing up at the top turns into a small hop over the lip. In 3D an animation has to meet the edge too, which engines do by bending the movement in a clip so hands and feet land on target.\n\nClimbing is where the design is. Celeste spends stamina: 110 units, about 2.4 seconds of climbing up or 11 of hanging still. Jusant puts each hand on a trigger and lets the stick choose the next hold, after its team found that controlling the legs too was too complicated.\n\nLetting go is part of the control. Techland first played a cinematic climb that took the hands away and felt bad. Keeping the camera free, and letting the player walk before the clip ended, fixed much of it.",
+  "sections": [
+   [
+    "When to use it",
+    "Traversal where height is a choice to make: platformers, action adventure, climbing games. If climbing is only a corridor between fights, keep it short and automatic, and do not add stamina to it."
+   ],
+   [
+    "Implementation example",
+    "```\n# only while airborne and not rising fast\nwall = sweep(chest, forward * reach)\nif wall:\n    top = ray_down(wall.point + forward * 0.1 + up * max_above, max_above * 2)\n    if top and top.normal.y > 0.7 and clear(hang_capsule(top)):\n        enter_hang(edge = top.point, normal = wall.normal)\n\nin hang:\n  up pressed:   if clear(stand_capsule(top)): climb()\n  down pressed: release(); ignore_this_ledge_for(0.3)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Grabbing with no room for the body. Testing the hand point only, so the character hangs inside a wall. Regrabbing the ledge the player just dropped from. Snapping from too far, which reads as teleporting. Ledges of almost the same height that sometimes climb and sometimes do not. A long climb clip with every input ignored."
+   ]
+  ],
+  "related": [
+   [
+    "wall-jumps",
+    "Wall jumps and wall slides"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness beyond coyote time"
+   ],
+   [
+    "root-motion",
+    "Root motion"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ],
+   [
+    "chain-ik",
+    "Chain IK"
+   ],
+   [
+    "guiding-with-shape-and-light",
+    "Guiding with shape and light"
+   ]
+  ]
+ },
+ {
+  "slug": "swimming",
+  "num": "665",
+  "name": "Swimming",
+  "title": "Swimming mechanics: buoyancy, air and surfacing",
+  "level": "core",
+  "tagline": "Water changes every rule the player just learned",
+  "text": "Water levels have a bad name, and the makers of one underwater Metroidvania, Depths of Sanity, list why in their own development post: sluggish movement, air bars, strange controls. The player arrives with a run and a jump they trust, and the water takes both away.\n\nStart by deciding how much is in the water. Quake III samples three points, at the feet, waist and eyes. Walking in water slows you, and from the waist up you swim, at no more than half your run speed. Let go of everything and you slowly sink.\n\n==Buoyancy== is the other choice. Celeste rises on its own when you are just under the surface and press no direction, and pops you onto a low ledge you swim against. It is slower than running, 80 pixels a second against 90, and 60 sideways when underwater.\n\nGetting out is where players fail. Quake III checks for a wall ahead with open space above it, then throws you up and over. Naughty Dog put every climb-out ledge in the flooded mall of The Last of Us Part II 0.25 m above the water, because anything between that and 0.75 m was too hard to read.\n\n==Air== turns a slow area into a tense one. Quake gives 12 seconds, then deals damage that grows each second. It is also the part that most easily turns into annoyance, so show the time clearly, place ways up where players will look, and ask what the timer adds before you keep it.",
+  "sections": [
+   [
+    "When to use it",
+    "When water offers something the land does not: full 3D movement, hiding, depth, a different rhythm. A river that is only a barrier can be a barrier, and needs no swim controls."
+   ],
+   [
+    "Implementation example",
+    "```\ndepth = water_surface - feet\nif depth < waist: walk, slower\nelse:\n    wish = input_dir * SWIM_SPEED\n    if no input and near_surface: wish.y = RISE_SPEED\n    velocity = approach(velocity, wish, SWIM_ACCEL * dt)\n    if near_surface and jump: velocity.y = EXIT_JUMP\n    if wall_ahead and clear_above_it: climb_out()\n    air = head_under ? air - dt : AIR_MAX\n    if air <= 0: drown_damage_each_second()\n```"
+   ],
+   [
+    "Common mistakes",
+    "One threshold for entering and leaving, so the character flickers between swim and fall at the surface. A jump button that means up in one place and nothing in another. Momentum the player cannot stop. An air timer with no visible way out. Ledges at heights that sometimes let you climb out and sometimes do not. Enemies and pickups placed as if the player could only come from one side."
+   ]
+  ],
+  "related": [
+   [
+    "acceleration-and-friction",
+    "Acceleration and friction"
+   ],
+   [
+    "water-shading",
+    "Water shading"
+   ],
+   [
+    "ledge-grabs-and-climbing",
+    "Ledge grabs and climbing"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ],
+   [
+    "camera-deadzone",
+    "Camera deadzone"
+   ],
+   [
+    "teaching-through-level-design",
+    "Teaching through level design"
+   ]
+  ]
+ },
+ {
+  "slug": "touch-controls",
+  "num": "667",
+  "name": "Touch controls",
+  "title": "Touch controls: virtual joysticks and better options",
+  "level": "core",
+  "tagline": "A thumb cannot feel where the button is, and it covers what it touches",
+  "text": "You port your platformer to a phone by drawing a D-pad and two buttons on the screen. It works in the editor with a mouse. On the phone, players press next to the button, die, and cannot say why.\n\nA real stick has a spring that always tells your thumb where center is. A button has edges. Glass has neither. Zach Gage's point at GDC 2012 was that a good control lets a practiced player be sure of an input before they see its result. A painted stick breaks that: a player who has drifted off center must look down to find it again, and your thumb also hides whatever is under it.\n\nSo the usual fix is a ==floating stick==, which appears wherever the thumb lands. In Leap of Fate, a dual-stick shooter, full input takes about 1 cm of travel, and past that the center follows the thumb. Buttons grew too, until each ability button took about 15% of the screen and could be hit without looking.\n\nThe other answer is to ==let the player touch the thing itself==: drag the plane's path, tap the square, pull the drawer. It needs no explanation, but your hand now covers the action. Michael Brough's Helix takes one finger anywhere as a hidden stick, so it can rest near a corner.\n\nTouch changes the game, not only the input. Leap of Fate slows to 10% speed while you pick a target on a phone. Brough made enemies slower and rarer on phones than on tablets. A genre that needs eight precise buttons may need fewer verbs, not smaller buttons.",
+  "sections": [
+   [
+    "When to use it",
+    "Start here before you design the moves of any game meant for phones, and when you port one that was built for a pad. A game that already works with one tap or one drag needs none of the virtual hardware. If your moves need a stick and six buttons, consider supporting a real controller too and saying so on the store page."
+   ],
+   [
+    "Implementation example",
+    "```\non touch down in left half, no stick yet:\n    stick.id = touch.id\n    stick.center = touch.position\non that touch moving:\n    offset = touch.position - stick.center\n    if length(offset) > radius:\n        stick.center = touch.position - normalize(offset) * radius\n    move = clamp(offset / radius, 1)\non that touch ending or cancelled:\n    release the stick\n\nbuttons: hit area larger than the picture,\nclear of notches, corners and the system's swipe edges\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing with a mouse, which has one pointer, no thumb and no hidden screen. Sizing controls in pixels, so they shrink on a denser display. Reading only the first touch, so a player cannot move and jump together. Forgetting the cancel event when a call or a system gesture takes the finger, and leaving the character running. Putting health or enemies under where the thumbs rest. Tuning on a tablet and shipping the same numbers to phones."
+   ]
+  ],
+  "related": [
+   [
+    "input-buffering",
+    "Input buffering"
+   ],
+   [
+    "forgiveness-mechanics",
+    "Forgiveness mechanics"
+   ],
+   [
+    "input-actions",
+    "Input actions"
+   ],
+   [
+    "readable-text",
+    "Readable text"
+   ]
+  ]
+ },
+ {
+  "slug": "grappling-hooks-and-ropes",
+  "num": "666",
+  "name": "Grappling hooks and ropes",
+  "title": "Grappling hook physics: swinging, length, rope wrap",
+  "level": "deep",
+  "tagline": "Honest pendulum, dishonest pivot",
+  "text": "Hang a weight on a string and let it swing. It is the right physics, and it makes a poor game: you settle under the hook, hit the ground at the bottom of a long rope, and drift sideways when you meant to go straight.\n\nThe core is small. A rope is a ==distance limit==: move the character freely, and if it is now farther from the anchor than the rope is long, pull it back onto the sphere and remove the velocity pointing outward. Gravity does the rest. Not every grapple swings, though: Quake III's simply sets your velocity toward the hook at 800 units a second and slows you over the last 100.\n\nThe feel comes from what is faked. Jamie Fristrom says gravity in Spider-Man 2 is about ten times Earth's. Insomniac's Spider-Man moves the ==simulation pivot== away from the wall so you swing straight while the web still shows on the wall, raises that pivot when you are near a roof, shortens the line to clear buildings and the ground, and nudges you past corners. Players did notice when the team strayed too far from real physics.\n\nLength is a choice too. Insomniac keeps the line taut and, once it has shortened, rarely lets it grow back, because slack that snaps tight feels like a jerk. Entering a swing, it blends your velocity toward the swing direction over several steps instead of snapping it.\n\nA rope that ==wraps== round a corner adds an anchor where the line first hits the corner, shortens the free length by the piece already used, and drops that anchor when you swing back past it. It is cheap to start and fiddly at the edges.",
+  "sections": [
+   [
+    "When to use it",
+    "Games where movement is the reward: swinging, climbing, traversal puzzles. A pull to a point is enough if the hook only has to get the player somewhere. A real swing needs a level built for it, with anchors, width and height to spare."
+   ],
+   [
+    "Implementation example",
+    "```\nv += gravity * dt\np_next = p + v * dt\nd = p_next - pivot\nif len(d) > length:\n    n = normalize(d)\n    p_next = pivot + n * length\n    v -= max(0, dot(v, n)) * n     # keep the sideways part\np = p_next   # sweep against the world\n\n# wrap: the segment pivot->p is blocked at corner c\nif hit = raycast(pivot, p): push(pivot, side); pivot = hit.corner; length -= |prev - pivot|\nif side_of(prev, pivot, p) changed sign: pop(); length += |prev - pivot_removed|\n```"
+   ],
+   [
+    "Why it matters today",
+    "Engines ship rope joints and cable renderers, but neither is a swing a player enjoys. The joint holds a distance, the cable draws a line, and the feel is in the code between them."
+   ],
+   [
+    "Common mistakes",
+    "Letting a physics joint own the player, so air control, release speed and assists cannot be tuned. A rope drawn from a different anchor than the one simulated, without blending back. Wrapping that adds a new anchor every frame on the same corner. Slack that snaps tight at speed. A release that changes gravity to hit a target jump, which players read as a penalty."
+   ]
+  ],
+  "related": [
+   [
+    "physics-joints",
+    "Physics joints"
+   ],
+   [
+    "position-based-dynamics",
+    "Position-based dynamics"
+   ],
+   [
+    "jump-arcs-from-height-and-time",
+    "Jump arcs from height and time"
+   ],
+   [
+    "kinematic-controller",
+    "Kinematic character controller"
+   ],
+   [
+    "camera-look-ahead",
+    "Camera look-ahead"
+   ],
+   [
+    "ledge-grabs-and-climbing",
+    "Ledge grabs and climbing"
+   ]
+  ]
+ }
+]

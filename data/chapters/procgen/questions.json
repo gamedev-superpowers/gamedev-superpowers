@@ -57,6 +57,26 @@
    }
   ]
  },
+ "seeded-noise": {
+  "question": "Chunk borders agree until a worker finishes out of order. How should terrain heights be sampled?",
+  "answers": [
+   "Use the world seed and absolute sample coordinates on both sides",
+   "Give each worker the same seed and advance it once per chunk",
+   "Restart identical local coordinates at the origin of each chunk"
+  ],
+  "why": "A shared border has one world position. The result must be independent of worker, order and local chunk origin.",
+  "practice": [
+   {
+    "question": "Heightmap terrain generated from a single Perlin noise call looks like smooth, featureless plastic mounds with no crags or fine ridges. How does fractal Brownian motion (fBm) add natural detail?",
+    "answers": [
+     "Sum multiple octaves, scaling frequency by lacunarity (~2.0) and amplitude by persistence (~0.5)",
+     "Apply a power curve (pow(noise, 3)) to a single Perlin layer to sharpen peaks into rocky ridges",
+     "Blend two identical-frequency Perlin grids offset by half a cell to add fine surface detail"
+    ],
+    "why": "Real terrain carries energy across many spatial scales. Layering 4-8 octaves with rising frequency and falling amplitude combines broad mountain ranges with rocky micro-relief while staying coherent."
+   }
+  ]
+ },
  "gradient-noise-fbm": {
   "question": "An island generator puts water where the noise is below −0.5 and mountains where it is above 0.5. It adds up 6 octaves of 2D Perlin noise. The map has almost no water and no mountains. What is the best fix?",
   "answers": [
@@ -191,26 +211,6 @@
    }
   ]
  },
- "splines": {
-  "question": "A minecart follows a curved track. On every frame you add speed × dt to the curve's parameter t. The cart rushes through long pieces and crawls through short ones. How do you get a constant speed?",
-  "answers": [
-   "Build a table of lengths along the curve, and look up t for the distance",
-   "Add control points on the straight parts, so that t passes more pieces there",
-   "Use Catmull-Rom, where equal steps of t always cover the same distance"
-  ],
-  "why": "t only says how far you are through a piece, and pieces differ in length. With an arc-length table you move by meters, and look up the t that belongs to them. More points move the problem to other places. Catmull-Rom is a convenient curve through your points, and equal steps of t cover different distances there too.",
-  "practice": [
-   {
-    "question": "A roller coaster camera looks along the track and uses the world's up direction to stay upright. Each time the track points straight up, the view flips by 180 degrees. What is the fix?",
-    "answers": [
-     "Carry the last up direction along the track, and turn it only as needed",
-     "Keep the track below 85 degrees, so that it never points exactly upward",
-     "Use double precision, so that the calculation never ends up at zero"
-    ],
-    "why": "When the track points the same way as the world's up, nothing tells the camera which side is its right. It can then jump to the other side. A rotation-minimizing frame starts from the direction it had a moment ago and changes it a little at a time. A limit of 85 degrees takes the vertical climb away from the designer. More precision does not help, because the two directions really are the same."
-   }
-  ]
- },
  "dungeon-generation": {
   "question": "A cave generator makes good-looking caves, but on 9% of the seeds the exit lies in a sealed pocket. What do you add so that every level can be finished?",
   "answers": [
@@ -289,6 +289,35 @@
    }
   ]
  },
+ "text-grammars": {
+  "question": "A job board fills \"#verb# #count# #monster.s# near #place#\" from large lists. It can print millions of jobs, and players say they are all the same. Why?",
+  "answers": [
+   "Every job has one shape and one activity, so new nouns change nothing that is played",
+   "The lists are still too short, so the same monsters and places come round again too soon",
+   "The seed is reused between visits, so the board repeats the jobs that it showed before"
+  ],
+  "why": "Different strings are not different experiences. A single template that always means travel and kill reads and plays identically whatever the nouns. Longer lists add more bowls of the same oatmeal, and a reused seed would repeat exact jobs rather than a feeling of sameness.",
+  "practice": [
+   {
+    "question": "Your grammar builds sentences as article + adjective + noun + verb phrase. The game is about to be translated. What should change?",
+    "answers": [
+     "Translate whole sentence templates with named slots, with plural and gender forms",
+     "Translate each word list separately and keep the same order of parts in every language",
+     "Keep generated text in English and translate only the menus and the main story"
+    ],
+    "why": "Word order, agreement and plural rules differ between languages, so a sentence assembled in English order cannot be fixed by translating its pieces. Leaving it in English makes part of the game unreadable to the players you translated for."
+   },
+   {
+    "question": "A companion's line says \"Nice sword\" while the player carries a bow. What is the right fix?",
+    "answers": [
+     "Give the line a condition on the equipped weapon and filter before picking one",
+     "Add more weapon lines to the list so that the sword one comes up less often",
+     "Reroll the line a few seconds later if the player has changed their weapon"
+    ],
+    "why": "The line is only true in some states, so the state has to gate it. Making it rarer leaves it wrong whenever it appears, and a later reroll does nothing about the moment it was spoken."
+   }
+  ]
+ },
  "hydraulic-erosion": {
   "question": "With a few drops your eroded terrain looks good. After 100,000 drops it has thin spikes and pits one cell wide. What fixes the cause?",
   "answers": [
@@ -327,32 +356,32 @@
    }
   ]
  },
- "constraint-level-gen": {
-  "question": "Your solver builds puzzle levels that always have a solution, but players finish most of them without ever using the mirror the level was meant to teach. What fixes it?",
+ "voxel-meshing": {
+  "question": "Breaking one block at the corner of a chunk leaves a see-through hole in the chunk next door. Meshing is correct for blocks in the middle of a chunk. What is wrong?",
   "answers": [
-   "Require that the level has no solution when the mirror is taken away, and reject the rest",
-   "Require the mirror to sit on the shortest path between the entrance and the exit of the level",
-   "Require two or more mirrors in every level so that players run into one of them sooner"
+   "Only the edited chunk is remeshed, though neighbors built their faces from its boundary layer",
+   "The greedy mesher merged two materials into one quad, and the merged quad was culled as a whole",
+   "The chunk is too small for the index format, so the faces near its far corner are cut off"
   ],
-  "why": "A generator that only asks for a solution is free to leave another route. Demanding that no solution exists without the mirror is the direct statement of what you want. A mirror on the shortest path can still be walked around or ignored, and extra mirrors add clutter without forcing any of them.",
+  "why": "A neighbor hides its boundary faces because this chunk was solid there. When that block goes, the neighbor must be rebuilt to add the face.",
   "practice": [
    {
-    "question": "A clingo generator takes 0.4 s on a 10 × 10 map. On 40 × 40 it has not finished after ten minutes. What do you try first?",
+    "question": "A mining game switches to greedy meshing. Triangles drop by half, but players now feel a stutter when digging fast. What should you weigh first?",
     "answers": [
-     "Solve a coarse plan first, then each room on its own, with the connections fixed",
-     "Run the same program with a different seed on several threads and keep the first answer",
-     "Remove the reachability constraint and reject unfinishable maps after they are built"
+     "Merging only in runs, which builds much faster for somewhat more triangles than greedy",
+     "Dual contouring, since one vertex per cell means fewer vertices for every edit to upload",
+     "Doubling the chunk size, so that fewer chunks are marked dirty each time somebody digs"
     ],
-    "why": "The problem grows much faster than the map, so smaller solves with fixed borders attack the cause. Another seed can get lucky but does not shrink the problem. Dropping reachability produces maps that mostly fail the later check on a large grid, so you pay in retries instead."
+    "why": "With frequent edits the build time is what the player feels. A simpler merger can be the better trade. Bigger chunks make each rebuild larger."
    },
    {
-    "question": "A designer asks for levels that feel 'tense but fair'. How do you pass that on to a constraint solver?",
+    "question": "A sculpting game's crystals come out as rounded blobs from marching cubes, even at high resolution along their edges. What change addresses the cause?",
     "answers": [
-     "As rules it can check, such as cover within a few steps and two ways out",
-     "As one rule named 'tense', which the solver then makes as large as it can",
-     "As a last step, in which a language model approves or rejects each level"
+     "Place a vertex inside each cell from the surface normals, as dual contouring does",
+     "Average the normals of neighboring triangles, so that each edge of the crystal shades smoothly",
+     "Use Transvoxel transition cells, which add detail where two resolutions of the grid meet"
     ],
-    "why": "A solver only understands facts that are true or false, so a feeling has to be turned into things it can count. Playtests then show whether the levels really feel tense. A rule named 'tense' means nothing until somebody defines it. A model that approves levels gives no guarantee, and does not tell you which rule to change."
+    "why": "Marching cubes puts vertices only on grid edges, so it cannot place a corner inside a cell. A dual method can. Averaging normals softens edges further."
    }
   ]
  },
@@ -385,61 +414,32 @@
    }
   ]
  },
- "text-grammars": {
-  "question": "A job board fills \"#verb# #count# #monster.s# near #place#\" from large lists. It can print millions of jobs, and players say they are all the same. Why?",
+ "constraint-level-gen": {
+  "question": "Your solver builds puzzle levels that always have a solution, but players finish most of them without ever using the mirror the level was meant to teach. What fixes it?",
   "answers": [
-   "Every job has one shape and one activity, so new nouns change nothing that is played",
-   "The lists are still too short, so the same monsters and places come round again too soon",
-   "The seed is reused between visits, so the board repeats the jobs that it showed before"
+   "Require that the level has no solution when the mirror is taken away, and reject the rest",
+   "Require the mirror to sit on the shortest path between the entrance and the exit of the level",
+   "Require two or more mirrors in every level so that players run into one of them sooner"
   ],
-  "why": "Different strings are not different experiences. A single template that always means travel and kill reads and plays identically whatever the nouns. Longer lists add more bowls of the same oatmeal, and a reused seed would repeat exact jobs rather than a feeling of sameness.",
+  "why": "A generator that only asks for a solution is free to leave another route. Demanding that no solution exists without the mirror is the direct statement of what you want. A mirror on the shortest path can still be walked around or ignored, and extra mirrors add clutter without forcing any of them.",
   "practice": [
    {
-    "question": "Your grammar builds sentences as article + adjective + noun + verb phrase. The game is about to be translated. What should change?",
+    "question": "A clingo generator takes 0.4 s on a 10 × 10 map. On 40 × 40 it has not finished after ten minutes. What do you try first?",
     "answers": [
-     "Translate whole sentence templates with named slots, with plural and gender forms",
-     "Translate each word list separately and keep the same order of parts in every language",
-     "Keep generated text in English and translate only the menus and the main story"
+     "Solve a coarse plan first, then each room on its own, with the connections fixed",
+     "Run the same program with a different seed on several threads and keep the first answer",
+     "Remove the reachability constraint and reject unfinishable maps after they are built"
     ],
-    "why": "Word order, agreement and plural rules differ between languages, so a sentence assembled in English order cannot be fixed by translating its pieces. Leaving it in English makes part of the game unreadable to the players you translated for."
+    "why": "The problem grows much faster than the map, so smaller solves with fixed borders attack the cause. Another seed can get lucky but does not shrink the problem. Dropping reachability produces maps that mostly fail the later check on a large grid, so you pay in retries instead."
    },
    {
-    "question": "A companion's line says \"Nice sword\" while the player carries a bow. What is the right fix?",
+    "question": "A designer asks for levels that feel 'tense but fair'. How do you pass that on to a constraint solver?",
     "answers": [
-     "Give the line a condition on the equipped weapon and filter before picking one",
-     "Add more weapon lines to the list so that the sword one comes up less often",
-     "Reroll the line a few seconds later if the player has changed their weapon"
+     "As rules it can check, such as cover within a few steps and two ways out",
+     "As one rule named 'tense', which the solver then makes as large as it can",
+     "As a last step, in which a language model approves or rejects each level"
     ],
-    "why": "The line is only true in some states, so the state has to gate it. Making it rarer leaves it wrong whenever it appears, and a later reroll does nothing about the moment it was spoken."
-   }
-  ]
- },
- "voxel-meshing": {
-  "question": "Breaking one block at the corner of a chunk leaves a see-through hole in the chunk next door. Meshing is correct for blocks in the middle of a chunk. What is wrong?",
-  "answers": [
-   "Only the edited chunk is remeshed, though neighbors built their faces from its boundary layer",
-   "The greedy mesher merged two materials into one quad, and the merged quad was culled as a whole",
-   "The chunk is too small for the index format, so the faces near its far corner are cut off"
-  ],
-  "why": "A neighbor hides its boundary faces because this chunk was solid there. When that block goes, the neighbor must be rebuilt to add the face.",
-  "practice": [
-   {
-    "question": "A mining game switches to greedy meshing. Triangles drop by half, but players now feel a stutter when digging fast. What should you weigh first?",
-    "answers": [
-     "Merging only in runs, which builds much faster for somewhat more triangles than greedy",
-     "Dual contouring, since one vertex per cell means fewer vertices for every edit to upload",
-     "Doubling the chunk size, so that fewer chunks are marked dirty each time somebody digs"
-    ],
-    "why": "With frequent edits the build time is what the player feels. A simpler merger can be the better trade. Bigger chunks make each rebuild larger."
-   },
-   {
-    "question": "A sculpting game's crystals come out as rounded blobs from marching cubes, even at high resolution along their edges. What change addresses the cause?",
-    "answers": [
-     "Place a vertex inside each cell from the surface normals, as dual contouring does",
-     "Average the normals of neighboring triangles, so that each edge of the crystal shades smoothly",
-     "Use Transvoxel transition cells, which add detail where two resolutions of the grid meet"
-    ],
-    "why": "Marching cubes puts vertices only on grid edges, so it cannot place a corner inside a cell. A dual method can. Averaging normals softens edges further."
+    "why": "A solver only understands facts that are true or false, so a feeling has to be turned into things it can count. Playtests then show whether the levels really feel tense. A rule named 'tense' means nothing until somebody defines it. A model that approves levels gives no guarantee, and does not tell you which rule to change."
    }
   ]
  }

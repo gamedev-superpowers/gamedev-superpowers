@@ -25,7 +25,7 @@ Do not mute a game whose identity is saturated color (candy puzzle, arcade neon,
 
 ## Targets and checks
 
-Capture ten gameplay screenshots plus a mask of signal objects. Convert to OKLab and log the share of non-signal pixels with chroma of 0.10 or more: start with a target below 10%, and record before and after. Log the circular hue distance between the signal and the chroma-weighted mean hue of each background layer: at least 60°. Repeat after post-processing, since bloom and grading move both numbers. Then view the captures in grayscale and with color-vision-deficiency simulation; every vital signal must still be identifiable.
+Capture ten gameplay screenshots plus a mask of signal objects. Convert to OKLab and log the share of non-signal pixels with chroma of 0.10 or more: start with a target below 10%, and record before and after. Log the circular hue distance between the signal and the chroma-weighted mean hue of each background layer: at least 60°. Repeat after post-processing, since bloom and grading move both numbers. Then view the captures in grayscale and with color-vision-deficiency simulation; every vital signal must still be identifiable. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

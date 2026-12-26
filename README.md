@@ -10,7 +10,7 @@
 
 **How games actually work: lessons you can play, and a plugin that teaches the same craft to your coding agent.**
 
-It covers hundreds of game development techniques, from coyote time and hit-stop to rollback netcode and path tracing. Each one has a demo that runs in your browser and links to the talks, papers and docs behind it. Everything is free and open source.
+It covers hundreds of game development techniques, from coyote time and hit-stop to rollback netcode and path tracing. Most have a demo that runs in your browser, and every one links to the talks, papers and docs behind it. Everything is free and open source.
 
 | You want to learn how games work | You want your coding agent to be better at games |
 | :--- | :--- |
@@ -20,7 +20,7 @@ It covers hundreds of game development techniques, from coyote time and hit-stop
 ## Find your way in
 
 - **Something in your game is wrong.** [Symptoms](https://gamedevsuperpowers.com/symptoms/) starts from what you see, such as a stutter, a flicker or a hit with no weight, and leads to the lessons that fix it.
-- **You want to learn the craft.** [Learn](https://gamedevsuperpowers.com/learn/) offers short paths, or you can build your own. [All lessons](https://gamedevsuperpowers.com/lessons/) has every chapter in order, on one page.
+- **You want to make a game.** [Learn](https://gamedevsuperpowers.com/learn/) asks which kind, such as a platformer, a card game or a horror game, and gives you the lessons it needs in the right order. You can also build your own path, or open [all lessons](https://gamedevsuperpowers.com/lessons/) on one page.
 - **You understand things by making them.** Pick one of the [projects to build from scratch](https://gamedevsuperpowers.com/build/), such as a raycaster, a physics engine or rollback multiplayer. Every step ends in a check.
 - **You want to know who shipped it.** Read the [case studies](https://gamedevsuperpowers.com/case-studies/), each with the problem, the trade-off and the source.
 - **You have five minutes.** [GameDev Daily](https://gamedevsuperpowers.com/daily/) hides a famous game behind five secrets of how it was made. Name it in six guesses.

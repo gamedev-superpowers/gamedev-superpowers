@@ -34,7 +34,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Export the per-frame positions of the animated object and plot the gaps between frames; an eased move shows small gaps at both ends and large ones in the middle. For player attacks, measure frames from input to the first active frame and keep it under the design target (for example 6 frames at 60 fps).
+Export the per-frame positions of the animated object and plot the gaps between frames; an eased move shows small gaps at both ends and large ones in the middle. For player attacks, measure frames from input to the first active frame and keep it under the design target (for example 6 frames at 60 fps). Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

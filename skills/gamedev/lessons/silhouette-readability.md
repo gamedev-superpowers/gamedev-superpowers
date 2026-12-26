@@ -32,7 +32,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Fill the sprite or model with one flat colour and render it at gameplay size, then at 64 px and 32 px tall, from every camera angle the game uses (side, three-quarter, overhead). Measure the narrowest gap between hand and torso at the smallest size: it should be at least 2 px, and you should repeat the measurement from overhead. Put all enemy types in one image and compute the overlap (intersection over union) between each pair of masks; align the masks at the feet and scale them to the same height first, look closely at every pair above 0.7, and let the naming test below decide. Ask someone to name each shape from the 32 px image.
+Fill the sprite or model with one flat colour and render it at gameplay size, then at 64 px and 32 px tall, from every camera angle the game uses (side, three-quarter, overhead). Measure the narrowest gap between hand and torso at the smallest size: it should be at least 2 px, and you should repeat the measurement from overhead. Put all enemy types in one image and compute the overlap (intersection over union) between each pair of masks; align the masks at the feet and scale them to the same height first, look closely at every pair above 0.7, and let the naming test below decide. Ask someone to name each shape from the 32 px image. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

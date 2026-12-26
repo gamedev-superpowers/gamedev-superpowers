@@ -22,7 +22,7 @@ Do not force shape families onto a style that is about realism or uniformity (a 
 
 ## Targets and checks
 
-Render every character as a black silhouette at gameplay size and show the sheet to five people who do not know the game; ask them to sort the shapes into friend, neutral and threat. At least 4 of 5 should match the intended role for every character. Measure the share of the dominant shape family per outline and flag any below 60%.
+Render every character as a black silhouette at gameplay size and show the sheet to five people who do not know the game; ask them to sort the shapes into friend, neutral and threat. At least 4 of 5 should match the intended role for every character. Measure the share of the dominant shape family per outline and flag any below 60%. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

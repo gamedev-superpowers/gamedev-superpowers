@@ -92,6 +92,56 @@
    "source": "Shading of 'Spellsouls': Achieving AAA Quality on Mobile"
   }
  },
+ "animation-blending-ik": {
+  "prompt": "Drive locomotion with a 1D or 2D blend space on speed (and direction), with clips that share foot timing (synchronized by normalized time); on top, run two-bone foot IK: raycast from above each foot to the ground, set the IK target to hit point + foot height and align to the hit normal, lower the pelvis by the larger foot offset, and fade IK weight out when the foot is in the air or the character is moving fast.",
+  "symptoms": [
+   "feet float or sink on stairs and slopes",
+   "character pops between walk and run",
+   "feet slide while walking",
+   "hands do not touch the weapon grip"
+  ],
+  "engines": {
+   "unity": "Animator blend trees; Animator IK pass (OnAnimatorIK, SetIKPosition) or the Animation Rigging package (Two Bone IK constraint).",
+   "unreal": "Blend Spaces and the AnimGraph; Control Rig or Leg IK / Two Bone IK nodes; IK Rig for retargeting.",
+   "godot": "AnimationTree with BlendSpace1D/2D; IKModifier3D nodes since 4.6 (TwoBoneIK3D for legs and arms, plus ChainIK3D, FABRIK3D and others); SkeletonIK3D is deprecated."
+  },
+  "vr": "Full-body avatars are driven by IK from the head and hands (and estimated legs); use the same foot IK for remote avatars, and never let IK move the local player's camera.",
+  "avoid": "Do not add foot IK for flat ground, a side-view or top-down camera where feet are small or hidden, or characters far from the camera. Each foot costs a raycast and a solve every frame, so limit it by distance or significance for crowds rather than running it for 100 NPCs. Do not blend clips whose footfalls do not line up by lengthening the blend; fix the clips or sync them by normalized time. The signal that you need IK is feet floating or sinking on stairs and slopes.",
+  "verify": "Walk a test course with stairs, a 30 degree slope and flat ground. Log the gap between each planted foot and the ground and assert it is under about 2 cm, the planted foot's world speed is under about 5 cm/s, and the pelvis height changes smoothly (no frame-to-frame jump above a small threshold). Sweep speed from walk to run and assert footfall phases of the blended clips differ by under about 0.05 of a cycle. Assert IK weight is zero while airborne. Measure IK cost per character at 50 characters.",
+  "terms": [
+   "blend tree",
+   "blend space",
+   "inverse kinematics",
+   "foot IK",
+   "foot placement",
+   "two bone IK",
+   "FABRIK",
+   "Animation Rigging",
+   "Control Rig",
+   "AnimationTree",
+   "foot sliding"
+  ],
+  "levers": [
+   "Speed of the clip against speed of the character: most foot sliding starts here, not in the IK.",
+   "Foot timing between clips: a blend of a left step and a right step crosses the legs.",
+   "Length of the transition: short feels quick, long hides the change and adds delay.",
+   "How a transition is made: a crossfade evaluates two animations, and inertialization evaluates one.",
+   "Smoothing of the ground height: raw raycasts make the hips shake on stairs.",
+   "Pelvis height: without it the lower leg stretches or the other foot floats.",
+   "When IK is on: off in the air, and faded in as the foot plants.",
+   "Shape of the collision: a smooth ramp over the stairs changes what the rays hit."
+  ],
+  "bar": {
+   "shipped": "Gears of War replaced most crossfades with inertialization. When the state changes, only the new animation runs. The difference in pose and speed from the old one is stored for each joint and faded out along a curve, so the old animation is no longer evaluated and the motion keeps its momentum. The curve is limited so that a joint never goes past the target pose, and the transition is shortened if it would.",
+   "tells": [
+    "Movement slows down and speeds up again in the middle of a transition",
+    "A fast transition swings a weapon through the body",
+    "Both animations are evaluated for the whole blend on every character",
+    "The hips jump by a full step on stairs"
+   ],
+   "source": "Inertialization: High-Performance Animation Transitions in 'Gears of War'"
+  }
+ },
  "root-motion": {
   "prompt": "Put two characters side by side playing the same walk. One is in-place with code-driven speed, the other uses root motion. Extract the root delta each frame as inverse(rootPrev) * rootNow, in the root's local space, handle the loop wrap (end - prev, then first - start), and zero the root bone so the mesh stays on the capsule. Feed delta / dt to the character mover as a desired velocity so collision and slopes still apply. Add motion warping: a clip window [t0, t1] with a named target, and, before the character moves, turn and scale the root delta so that what is left of the clip ends on the target (scale = distance left / clip travel left, both measured before this step, clamped to 0.5 to 1.5), with the yaw spread over the window. Debug view: capsule path, root bone path, planted-foot speed, and the warp scale over time.",
   "symptoms": [

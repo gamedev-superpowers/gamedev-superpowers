@@ -6,15 +6,18 @@ import { builds } from '../lib/builds';
 import { KIND_LABEL, releaseYear } from '../lib/consoles';
 import { cases, caseSlug, caseTitle, chapterTitle, consoles, courseOrder, launches } from '../lib/handbook';
 import { stripMarks } from '../lib/markdown';
+import { pathShelvesIn } from '../lib/paths';
 import { peopleProfiles } from '../lib/people';
 import { buildPageUrl, casePageUrl, consolePageUrl, launchPageUrl, lessonPageUrl, personPageUrl, url } from '../lib/site';
 import { pathIn, words } from '../lib/translations';
 
 export interface SearchEntry {
-  kind: 'page' | 'art' | 'lesson' | 'build' | 'case' | 'person' | 'console' | 'source';
+  kind: 'page' | 'art' | 'lesson' | 'path' | 'build' | 'case' | 'person' | 'console' | 'source';
   name: string;
   note: string;
   url: string;
+  /** What else it is called. */
+  names?: string;
   /** More words to find it by, in lowercase. */
   words: string;
   /** On a page in another language: this one is only in English. */
@@ -29,10 +32,23 @@ export const sitePages = (language: string) =>
     return { kind: 'page', name, note, url: own ?? url(address), words: also, english: own === undefined || undefined };
   });
 
+/** The ready paths. Their pages are in English, and another language has their names. */
+export const readyPaths = (language: string) =>
+  pathShelvesIn(language).flatMap(({ paths }) => paths).map((path): SearchEntry => ({
+    kind: 'path',
+    name: language === 'en' ? path.title : path.name,
+    note: path.pitch,
+    url: path.url,
+    names: path.terms.join(' '),
+    words: `${path.title} ${path.description}`.toLowerCase(),
+    english: language !== 'en' || undefined,
+  }));
+
 const art = (name: string, note: string, path: string, words: string): SearchEntry => ({ kind: 'art', name, note, url: url(path), words });
 
 export const entries: SearchEntry[] = [
   ...sitePages('en'),
+  ...readyPaths('en'),
   ...courseOrder.map((lesson): SearchEntry => ({
     kind: 'lesson',
     name: lesson.name,

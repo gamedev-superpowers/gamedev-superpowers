@@ -57,6 +57,7 @@ SITE_SEARCHES = {
     "how to add water": ("Lessons", "Water shading"),
     "ray tracing in one weekend": ("Books, talks and papers", "Ray Tracing in One Weekend"),
     "robert nystrom": ("People", "Robert Nystrom"),
+    "how to make an fps": ("Paths", "Make a shooter"),
 }
 # A search on the page of another language, and the address the first result leads to.
 OTHER_SEARCHES = {"pt-br": ("como fazer easing", "/pt-br/lessons/easing/"), "zh": ("缓动", "/zh/lessons/easing/")}

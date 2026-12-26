@@ -180,6 +180,51 @@
    "scene management"
   ]
  },
+ "coroutines-and-timelines": {
+  "prompt": "Write multi-step timed behavior as one coroutine or async function per sequence instead of flags and timers in update. Give each a single owner and a handle, stop the old one before starting it again, and stop it when the owner dies, the level unloads or the player dies. After every wait, check that every object used next still exists. Put cleanup that restores input, camera and time scale on every exit path. Wait on game time so pause stops it. For save and load, record a named step at safe points and restart the sequence from that step; do not serialize the suspended function unless the engine supports it.",
+  "symptoms": [
+   "tutorial keeps playing after I die",
+   "error about a destroyed object a few seconds after a level change",
+   "door opens twice when I press the button fast",
+   "cutscene skip leaves controls locked",
+   "coroutine keeps running after I disable the script",
+   "loading a save replays the whole intro",
+   "script waits forever and the quest is stuck",
+   "boss gets stuck between attack phases",
+   "timers keep running while the game is paused"
+  ],
+  "engines": {
+   "unity": "StartCoroutine and yield, with StopCoroutine; a coroutine stops when its GameObject is deactivated or the script is destroyed, not when the script is only disabled. Awaitable with destroyCancellationToken for async code. Timeline and PlayableDirector for authored sequences.",
+   "unreal": "Gameplay timers for delayed calls, held by a timer handle that can be cleared. Sequencer and Level Sequence Actors for authored cinematics.",
+   "godot": "await on a signal or on another coroutine; a caller that needs its result or its end must await it too. For delays, await get_tree().create_timer(seconds, false).timeout: without the false, the timer keeps running while the game is paused. Check is_instance_valid after each await."
+  },
+  "vr": "A sequence may move the world or show prompts, but should not take the camera from the player's head. Wait for where the player is looking or standing, with a timeout, because they may be facing away.",
+  "avoid": "Do not use coroutines for continuous per-frame logic, or as a hidden state machine that other systems must inspect or save in detail.",
+  "verify": "Trigger the sequence twice in a row. Destroy each object it touches during each wait. Skip, pause, die and change level at every step and assert that input, camera and time scale come back. Save and load in the middle of each step and check where it resumes.",
+  "terms": [
+   "coroutine",
+   "async await",
+   "yield",
+   "latent action",
+   "sequencer",
+   "timeline",
+   "cutscene script",
+   "cancellation token",
+   "scripted event",
+   "wait for seconds"
+  ],
+  "levers": [
+   "Owner of the coroutine: decides when it is stopped automatically.",
+   "Cancellation path: whether a skip or death leaves the world clean.",
+   "Clock waited on: game time pauses, real time does not.",
+   "Wait condition: a time, an event or a predicate, with or without a timeout.",
+   "Re-entry rule: ignore, restart or queue a second trigger.",
+   "Validity checks after waits: whether dead objects are touched.",
+   "Save points: what survives a load.",
+   "Who authors it: code for branching, a timeline for timing.",
+   "State machine instead: easier to interrupt, inspect and store."
+  ]
+ },
  "update-order-and-tick-groups": {
   "prompt": "Define explicit update phases: Input, PreSimulation, FixedSimulation (physics, 0..n steps), Simulation, Animation/IK, PostAnimation (attachments, weapons on hands), Camera, UI, Render. Every system declares its phase and any dependency on other systems; the scheduler sorts by phase then dependency. Things that follow other things (cameras, held items, UI anchors) run after what they follow. Prefer a few manager-driven loops over thousands of per-object update callbacks. Add a debug overlay that prints the resolved order.",
   "symptoms": [
@@ -243,6 +288,99 @@
    "global manager",
    "AudioManager.Instance"
   ]
+ },
+ "stable-handles": {
+  "prompt": "Wherever something keeps a reference to an object that may be destroyed or pooled before it, store an id that can be checked, not a bare pointer or index: an index plus a generation that rises on every release, or the engine's own tracked or weak reference. Resolve it at each use, handle the empty result with an explicit rule (retarget, continue to the last position, or cancel), and do not keep the resolved pointer across frames. Pools must raise the generation on return. For save files and networking, write a persistent id assigned by you and rebuild runtime handles after every object has loaded.",
+  "symptoms": [
+   "missile starts following a different enemy",
+   "null reference after the target dies",
+   "pooled bullet still belongs to the old owner",
+   "crash when an event fires for a destroyed object",
+   "turret keeps shooting at empty space",
+   "references are broken after loading a save",
+   "IsValid passes but it is the wrong object",
+   "health bar attaches to a new enemy",
+   "client applies damage to the wrong entity"
+  ],
+  "engines": {
+   "unity": "A destroyed UnityEngine.Object compares equal to null, through a custom == operator; a pooled, disabled object does not. Unity.Entities.Entity is an index and a version. GlobalObjectId is for authoring tools only, not for player builds.",
+   "unreal": "TWeakObjectPtr observes a UObject without keeping it alive and becomes null when it is destroyed. Epic's documentation says UPROPERTY references to a destroyed actor are nulled too, but test them with IsValid instead of only against null. Raw pointers stored elsewhere are never cleared.",
+   "godot": "A variable does not become null when its object is freed, so test it with is_instance_valid, not against null. weakref().get_ref() returns null once the object is gone. Resource UIDs keep resource references through renames."
+  },
+  "vr": "A hand holding or aiming at an object must let go cleanly when it is destroyed or recycled, or the grab stays attached to something elsewhere in the world. Check the handle every frame the hand is closed.",
+  "avoid": "Do not build a handle system over references the engine already tracks, unless pooling or saving needs it. Do not use handles to hide unclear ownership: something still has to destroy the object.",
+  "verify": "Destroy a target while a missile, a timer and a queued event refer to it. Spawn a replacement into the same slot and assert every old reference reads as empty. Return an object to its pool and take it out again with a holder waiting. Save with cross references, load in a fresh session and check they point at the right objects. Force the generation counter near its maximum.",
+  "terms": [
+   "generational index",
+   "handle",
+   "weak reference",
+   "dangling pointer",
+   "entity id",
+   "use after free",
+   "slot map",
+   "persistent id",
+   "GUID",
+   "stale reference"
+  ],
+  "levers": [
+   "Generation bumped on release: what makes an old handle fail.",
+   "Bits for the generation: how long before an old handle matches again.",
+   "Slot reuse order: first in, first out delays reuse of any one slot.",
+   "Reuse delay: keeps a slot empty while stale messages may arrive.",
+   "Lookup on every use: keeping the pointer brings the bug back.",
+   "Rule for a missing target: retarget, finish or cancel.",
+   "Persistent id: what survives saving and loading.",
+   "Pooling: objects that never die need their own validity check."
+  ]
+ },
+ "object-pooling": {
+  "prompt": "Create the expected maximum at load time. To spawn, take an inactive object, reset every field and activate it. To despawn, deactivate it and return it. Decide what happens when the pool is empty: skip the spawn, take over the oldest object, or grow and log a warning. Record the highest count used so you can size the pool.",
+  "symptoms": [
+   "GC spikes when many things spawn",
+   "Instantiate/Destroy shows in the profiler",
+   "frame hitches during combat"
+  ],
+  "engines": {
+   "unity": "UnityEngine.Pool.ObjectPool<T>; reset state in actionOnGet; prefer SetActive over Destroy. Turn on Incremental GC as a second line of defense.",
+   "unreal": "No generic actor pool; write one (hide, disable collision and tick, park at a fixed spot) and pre-spawn during loading. Project Orion has a reference implementation. Pooling also cuts garbage for the UObject GC. Niagara has its own component pooling (Pooling Method on spawn).",
+   "godot": "Manual pools: remove_child / add_child or set process_mode = DISABLED and hide, instead of queue_free()."
+  },
+  "vr": "A GC spike is a dropped frame in the headset. Pool projectiles, impact effects, decals and audio sources, and pre-warm pools during loading screens.",
+  "avoid": "Pooling fixes repeated short garbage-collection or instantiate spikes during play: things created and destroyed many times a second, such as bullets, hit effects and damage numbers. It does not fix a one-time freeze on first use or at load time. That is asset loading (large textures, scenes, meshes read when first needed), where async loading and preloading fix it, or shader compilation, where a warm-up fixes it. A pool of objects whose assets are not loaded stalls just the same. Tell them apart: if the stall happens only the first time and the profiler shows load, deserialize or texture upload, do not pool; if it repeats and the profiler shows GC.Alloc growth, Instantiate or Destroy cost or GC spikes, pool. Also skip it for things made once per level, for C++ or Rust code with no collector pause, and for spawn rates of a few per second.",
+  "verify": "Run a stress test at your highest expected spawn rate (for example 500 spawns per second) for 60 s. After warm-up, assert Instantiate calls are 0, GC allocation per frame is near 0 B and no frame is above 2x the median. Compare GC collection count and allocated bytes per minute before and after. Log the pool's high-water mark and assert it never exceeds the pool size and 'pool empty' events are 0 in normal play. Correctness test: return an object twice and assert it is ignored, and compare every field of a reused object against a fresh one.",
+  "terms": [
+   "pooling",
+   "object pool",
+   "ObjectPool",
+   "bullet pool",
+   "spawn pool",
+   "recycling objects",
+   "avoid Instantiate",
+   "avoid Destroy",
+   "queue_free",
+   "pre-spawn",
+   "instantiate hitches",
+   "actor pooling"
+  ],
+  "levers": [
+   "How many things spawn: merging pellets, numbers or sounds can remove the need for a pool.",
+   "What each spawn allocates: components, lists, closures and strings also produce garbage when the object is reused.",
+   "Pool size, and what happens when it is empty: skip, take the oldest or grow.",
+   "Reset on return: old velocity, trails, timers and subscriptions cause bugs that look random.",
+   "Cost of activation: enabling a deep hierarchy can cost as much as creating it.",
+   "First use: shaders, textures and sounds still load once, and a pool does not fix that hitch.",
+   "Data layout: thousands of simple bullets may run better as one array than as pooled objects."
+  ],
+  "bar": {
+   "shipped": "Homeworld: Deserts of Kharak creates its pools up front at a fixed maximum. Each pool keeps one list of free objects and one of objects in use, hands them out through a reserve call and a return call, and cleans an object before it goes back. The studio used the same idea for plain C# objects as well as prefabs. Its entity system allocates for its maximum at the start, about 5,000 entities, and then needs no further allocation to run.",
+   "tells": [
+    "The pool starts empty and grows during the first fight",
+    "A reused bullet shows the trail or velocity of its last life",
+    "Prefabs are pooled but every shot still allocates a list or a string",
+    "Nothing records the highest number in use"
+   ],
+   "source": "The Great Divide: Unique Visuals and Deterministic Gameplay in Deserts of Kharak"
+  }
  },
  "data-oriented-design": {
   "prompt": "When a system updates thousands of similar things per frame, store the fields it needs in contiguous arrays (or ECS components grouped by archetype), iterate linearly, keep hot and cold data apart, avoid per-element allocation and virtual dispatch, and use the engine's job system and burst/SIMD compilation for the loop. Profile cache misses and time per entity before and after; keep ordinary object code for one-off gameplay logic.",
@@ -337,143 +475,34 @@
    "region allocation"
   ]
  },
- "lockstep-architecture": {
-  "prompt": "Design for lockstep by layers: input and UI produce commands (player, execution turn, kind, targets) and never write the world; a turn layer runs turn T only when every player's commands for T are present and schedules new ones for T+2; the simulation is a step function of state and commands with no access to clock, camera, local settings, frame rate or UI; presentation only reads state and has its own random generator. Route settings that change rules and debug console commands through the command stream. Make turn length a value the host adjusts from reported frame time and worst ping, rising fast and falling slowly in small steps. Build sync tools first: hashes per subsystem every N turns, a ring of tagged sync records with file and line that both peers dump on a mismatch, and command recording for replay. Meter bytes and commands per turn in a readout testers can see.",
+ "script-vm": {
+  "prompt": "First check whether Lua, the engine's coroutines or its visual scripting already covers the need. If not: compile scripts to an array of {opcode, argument} that all actors share, and keep per actor only an instruction index, a wait timer and a few variables. Each tick, subtract dt from the timer; when it is over, run at most 100 instructions, moving the index forward before each one takes effect. WAIT and long actions (walk there, play a line) return control until they finish. When the budget runs out, log the script and line, and continue from there next tick. Cap the total too, for example 1 ms for all scripts, and start the next frame with the actor that was skipped. Before running a script check every opcode, jump target and argument type once, and give scripts only the functions you list, never the file system or the network. Keep a table from instruction to source line for errors, and save index, timer and variables with the game.",
   "symptoms": [
-   "desync that shows up minutes after its cause",
-   "one slow player makes everyone stutter",
-   "orders respond quickly one moment and late the next",
-   "the replay diverges from the match",
-   "network spikes when players click repeatedly",
-   "adding multiplayer to a single-player RTS touches everything"
+   "one script with an endless loop freezes the game",
+   "one guard waiting stops all the others",
+   "a resumed script starts its wait again",
+   "designers need a programmer for every scripted scene",
+   "I want players to write scripts for my game safely"
   ],
   "engines": {
-   "unity": "Keep the simulation in a separate assembly with no UnityEngine.Time, Random or physics references, stepped by your turn layer; MonoBehaviours only display it. Netcode for Entities is snapshot-based, not lockstep.",
-   "unreal": "Put the simulation in its own module on plain data and drive actors from it; do not let actor ticks, Chaos or replication change simulation state. Use replication or a socket only to carry commands.",
-   "godot": "Step the simulation from your turn layer with plain objects, not from _process; send commands with reliable @rpc calls and use your own RandomNumberGenerator with a shared seed."
+   "unity": "For behavior written by programmers use coroutines or async methods. For scripts loaded as data, tick your interpreter from one manager's Update, or embed a Lua interpreter written in C#; check that it works with IL2CPP on your targets.",
+   "unreal": "Blueprint is already a bytecode machine with latent actions and a loop limit (Maximum Loop Iteration Count in Project Settings). For scripts from outside the project, tick your own interpreter from a World Subsystem or link Lua as a third-party module.",
+   "godot": "GDScript with await covers scripts that ship with the game. Do not load GDScript written by players: it can do anything the game can. For those, keep the program in JSON or a Resource you build yourself, and the state per node."
   },
-  "vr": "Commands can wait; the head and hands cannot. Show selection and pointing locally at once and let only the resulting order go through the turn.",
-  "avoid": "Do not use it where a player steers a character directly and expects an answer in one frame. Do not trust it to hide information: every machine holds the whole world, so a map hack only has to read memory.",
-  "verify": "Run two clients on different hardware and build types for an hour of AI against AI and compare hashes every turn. Replay the recording and compare the final hash. Throttle one client to half frame rate and add 300 ms to another: turns must lengthen smoothly without stalls. Corrupt one value on purpose and check that the dump names the first differing record.",
+  "vr": "Keep script work off the headset pose submission path.",
+  "avoid": "Prefer a small state machine when behavior has only two fixed states.",
+  "verify": "Run two actors on one program from different points and assert each keeps its own index and timer. Run a script that jumps to itself: the tick must return within the budget, a warning must name the script, and the other actors must have moved. Assert that WAIT 1.0 takes one second at 30 and at 144 updates a second, within one tick. Load scripts with an unknown opcode, a jump outside the program and a wrong argument, and assert each is refused before it runs. Save in the middle of a wait, load, and assert the actor finishes the same wait.",
   "terms": [
-   "lockstep",
-   "synchronous simulation",
-   "communication turn",
-   "command scheduling",
-   "speed control",
-   "out of sync",
-   "desync",
-   "sync check",
-   "command latency",
-   "network metering"
+   "bytecode",
+   "program counter",
+   "instruction budget"
   ],
   "levers": [
-   "Turns of delay ahead: safety margin against felt lag",
-   "Turn length: how smooth it stays on a bad link",
-   "Consistency of latency against its average",
-   "Command filtering: bandwidth under frantic clicking",
-   "Sync record detail: debugging time against CPU",
-   "Peer to peer or relay: delay against reachability"
-  ],
-  "bar": {
-   "shipped": "Turn length adapts from each client's frame rate and ping, rises quickly and settles slowly; duplicate orders are filtered; every build carries readable network metering; a mismatch stops the game and leaves traces that point at a system; recorded games replay exactly.",
-   "tells": [
-    "Fixed turn length chosen on a LAN",
-    "Delay that swings between fast and slow",
-    "A desync report with no way to find the first difference",
-    "Game code calling the simulation's random generator from sound or effects"
-   ],
-   "cost": "Age of Empires targeted a 16 MB Pentium 90 on a 28.8k modem at 15 frames per second, with turns typically 200 ms.",
-   "source": "1500 Archers on a 28.8: Network Programming in Age of Empires and Beyond"
-  }
- },
- "coroutines-and-timelines": {
-  "prompt": "Write multi-step timed behavior as one coroutine or async function per sequence instead of flags and timers in update. Give each a single owner and a handle, stop the old one before starting it again, and stop it when the owner dies, the level unloads or the player dies. After every wait, check that every object used next still exists. Put cleanup that restores input, camera and time scale on every exit path. Wait on game time so pause stops it. For save and load, record a named step at safe points and restart the sequence from that step; do not serialize the suspended function unless the engine supports it.",
-  "symptoms": [
-   "tutorial keeps playing after I die",
-   "error about a destroyed object a few seconds after a level change",
-   "door opens twice when I press the button fast",
-   "cutscene skip leaves controls locked",
-   "coroutine keeps running after I disable the script",
-   "loading a save replays the whole intro",
-   "script waits forever and the quest is stuck",
-   "boss gets stuck between attack phases",
-   "timers keep running while the game is paused"
-  ],
-  "engines": {
-   "unity": "StartCoroutine and yield, with StopCoroutine; a coroutine stops when its GameObject is deactivated or the script is destroyed, not when the script is only disabled. Awaitable with destroyCancellationToken for async code. Timeline and PlayableDirector for authored sequences.",
-   "unreal": "Gameplay timers for delayed calls, held by a timer handle that can be cleared. Sequencer and Level Sequence Actors for authored cinematics.",
-   "godot": "await on a signal or on another coroutine; a caller that needs its result or its end must await it too. For delays, await get_tree().create_timer(seconds, false).timeout: without the false, the timer keeps running while the game is paused. Check is_instance_valid after each await."
-  },
-  "vr": "A sequence may move the world or show prompts, but should not take the camera from the player's head. Wait for where the player is looking or standing, with a timeout, because they may be facing away.",
-  "avoid": "Do not use coroutines for continuous per-frame logic, or as a hidden state machine that other systems must inspect or save in detail.",
-  "verify": "Trigger the sequence twice in a row. Destroy each object it touches during each wait. Skip, pause, die and change level at every step and assert that input, camera and time scale come back. Save and load in the middle of each step and check where it resumes.",
-  "terms": [
-   "coroutine",
-   "async await",
-   "yield",
-   "latent action",
-   "sequencer",
-   "timeline",
-   "cutscene script",
-   "cancellation token",
-   "scripted event",
-   "wait for seconds"
-  ],
-  "levers": [
-   "Owner of the coroutine: decides when it is stopped automatically.",
-   "Cancellation path: whether a skip or death leaves the world clean.",
-   "Clock waited on: game time pauses, real time does not.",
-   "Wait condition: a time, an event or a predicate, with or without a timeout.",
-   "Re-entry rule: ignore, restart or queue a second trigger.",
-   "Validity checks after waits: whether dead objects are touched.",
-   "Save points: what survives a load.",
-   "Who authors it: code for branching, a timeline for timing.",
-   "State machine instead: easier to interrupt, inspect and store."
-  ]
- },
- "stable-handles": {
-  "prompt": "Wherever something keeps a reference to an object that may be destroyed or pooled before it, store an id that can be checked, not a bare pointer or index: an index plus a generation that rises on every release, or the engine's own tracked or weak reference. Resolve it at each use, handle the empty result with an explicit rule (retarget, continue to the last position, or cancel), and do not keep the resolved pointer across frames. Pools must raise the generation on return. For save files and networking, write a persistent id assigned by you and rebuild runtime handles after every object has loaded.",
-  "symptoms": [
-   "missile starts following a different enemy",
-   "null reference after the target dies",
-   "pooled bullet still belongs to the old owner",
-   "crash when an event fires for a destroyed object",
-   "turret keeps shooting at empty space",
-   "references are broken after loading a save",
-   "IsValid passes but it is the wrong object",
-   "health bar attaches to a new enemy",
-   "client applies damage to the wrong entity"
-  ],
-  "engines": {
-   "unity": "A destroyed UnityEngine.Object compares equal to null, through a custom == operator; a pooled, disabled object does not. Unity.Entities.Entity is an index and a version. GlobalObjectId is for authoring tools only, not for player builds.",
-   "unreal": "TWeakObjectPtr observes a UObject without keeping it alive and becomes null when it is destroyed. Epic's documentation says UPROPERTY references to a destroyed actor are nulled too, but test them with IsValid instead of only against null. Raw pointers stored elsewhere are never cleared.",
-   "godot": "A variable does not become null when its object is freed, so test it with is_instance_valid, not against null. weakref().get_ref() returns null once the object is gone. Resource UIDs keep resource references through renames."
-  },
-  "vr": "A hand holding or aiming at an object must let go cleanly when it is destroyed or recycled, or the grab stays attached to something elsewhere in the world. Check the handle every frame the hand is closed.",
-  "avoid": "Do not build a handle system over references the engine already tracks, unless pooling or saving needs it. Do not use handles to hide unclear ownership: something still has to destroy the object.",
-  "verify": "Destroy a target while a missile, a timer and a queued event refer to it. Spawn a replacement into the same slot and assert every old reference reads as empty. Return an object to its pool and take it out again with a holder waiting. Save with cross references, load in a fresh session and check they point at the right objects. Force the generation counter near its maximum.",
-  "terms": [
-   "generational index",
-   "handle",
-   "weak reference",
-   "dangling pointer",
-   "entity id",
-   "use after free",
-   "slot map",
-   "persistent id",
-   "GUID",
-   "stale reference"
-  ],
-  "levers": [
-   "Generation bumped on release: what makes an old handle fail.",
-   "Bits for the generation: how long before an old handle matches again.",
-   "Slot reuse order: first in, first out delays reuse of any one slot.",
-   "Reuse delay: keeps a slot empty while stale messages may arrive.",
-   "Lookup on every use: keeping the pointer brings the bug back.",
-   "Rule for a missing target: retarget, finish or cancel.",
-   "Persistent id: what survives saving and loading.",
-   "Pooling: objects that never die need their own validity check."
+   "The instruction budget: whether a runaway script can hold the frame.",
+   "What yields: a wait or a walk that does not return control blocks everyone else.",
+   "Cost of the functions a script calls: one path search costs more than thousands of instructions, so budget them separately.",
+   "How often scripts run: most need a few ticks a second, not every frame.",
+   "The language itself: a full scripting language with coroutines may remove the need for this."
   ]
  }
 }

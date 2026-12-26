@@ -45,7 +45,7 @@ From [Game Developer Column 17: Water Finds a Crack](https://www.designer-notes.
 
 ## Targets and checks
 
-Simulate at least 1,000 games per strategy with fixed seeds: the dull strategy must no longer give the highest reward per minute at the lowest risk, and the count of distinct actions in winning games must not drop.
+Simulate at least 1,000 games per strategy with fixed seeds: the dull strategy must no longer give the highest reward per minute at the lowest risk, and the count of distinct actions in winning games must not drop. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

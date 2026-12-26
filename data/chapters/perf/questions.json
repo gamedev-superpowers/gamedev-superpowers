@@ -57,26 +57,6 @@
    }
   ]
  },
- "frustum-culling": {
-  "question": "A boss is modeled curled up on the ground and rears up to ten meters when it attacks. When the camera tilts up and the ground leaves the bottom of the screen, the boss vanishes, even though its raised body fills the view. What caused this bug?",
-  "answers": [
-   "Its bounding box still fits the curled-up pose, so the box left the view while the raised body stayed in it",
-   "The far plane sits too close to the boss, so tilting the camera up pushes its body past the plane",
-   "Backface culling removes the whole boss as soon as its lower half is below the edge of the screen"
-  ],
-  "why": "Frustum culling tests the bounding box of the mesh, not the animated body. The box was made for the curled-up pose, so when the body rises out of it, the whole boss disappears as soon as the box leaves the view. Make the box cover every animation, or update it from the bones.",
-  "practice": [
-   {
-    "question": "You walk past a clock tower whose long shadow lies across the courtyard. The moment the tower leaves the left edge of the screen, its shadow disappears too. What is the mistake?",
-    "answers": [
-     "Objects outside the screen are also skipped when the game draws the shadows",
-     "The shadow image is too small to hold a tower that stands beyond the screen",
-     "The bounding box of the tower is too small, so the game drops it too early"
-    ],
-    "why": "The tower is off screen, but its shadow still falls into the view. When the game draws shadows, it has to test each object against the light's view, because the camera's view says nothing about them. A larger shadow image only makes shadows sharper. The tower really has left the screen, so its box is right."
-   }
-  ]
- },
  "overdraw": {
   "question": "A shooter runs at 60 fps. When the player walks into the smoke of a campfire, which is made of 30 see-through puffs, it drops to 18 fps. Why is standing inside so much worse?",
   "answers": [
@@ -94,26 +74,6 @@
      "A near wall has the most triangles and comes first, while smoke has too few to matter"
     ],
     "why": "Once a near wall is drawn, the depth test skips every pixel hidden behind it, and that work is saved. A see-through layer is mixed with the color that is already there, so the farthest one has to come first. Walls look right in any order, because the depth test sorts them out. Near to far only makes them cheaper."
-   }
-  ]
- },
- "level-of-detail": {
-  "question": "A game swaps its trees for simpler ones at 20, 50 and 100 m. Through a 6x sniper scope, a tree 80 m away fills half the screen and is still drawn with only 40 triangles. What fixes this and keeps small trees cheap?",
-  "answers": [
-   "Choose the version by how much of the screen the tree covers",
-   "Show every tree in full detail for as long as the scope is on",
-   "Triple the distances to 60, 150 and 300 m for the whole game"
-  ],
-  "why": "The scope makes the tree larger on screen, while its distance stays 80 m. Size on screen counts both distance and zoom. Full detail for all trees also pays for those that stay tiny in the scope. With longer distances trees cost more even without the scope, and at 80 m this one still does not get its full detail.",
-  "practice": [
-   {
-    "question": "The player stands still, and the camera sways a little. A statue in the distance flickers between its detailed and its simple version. What stops this without drawing both versions at once?",
-    "answers": [
-     "Switch to the simple one at 5% of the screen height, and back only at 6%",
-     "Check the size of the statue only once per second, not in every frame",
-     "Fade from one version to the other whenever the size is near the limit"
-    ],
-    "why": "The statue sits right at the limit, and every sway crosses it. With a gap between the two limits, a small sway no longer reaches the other one. A check once per second still switches back and forth, only more slowly. A fade draws both versions for as long as the player stands there."
    }
   ]
  },
@@ -137,83 +97,23 @@
    }
   ]
  },
- "render-scale": {
-  "question": "In big fights your game lowers its render scale from 1.0 to 0.707, which halves the number of pixels. Now the text of the HUD is blurry, and the picture changes between sharp and soft every few frames. Which two mistakes cause this?",
+ "gpu-frame-captures": {
+  "question": "As a test you draw the scene at half the width and half the height, so with 25% of the pixels. The GPU time drops by only 10%. What does that tell you?",
   "answers": [
-   "The HUD is scaled with the scene, and the scale drops and rises at the same limit",
-   "The scale leaves only a quarter of the pixels, and the upscaler needs half",
-   "The scale is not a power of two, and the text does not sit on whole pixels"
+   "Pixels are not the limit, so check vertices, shadow maps, compute work and waits",
+   "Smoke and other see-through layers are the limit, so draw fewer particles first",
+   "The wait for the screen is counted as GPU time, so the test says nothing at all"
   ],
-  "why": "Enlarge the scene first, and then draw the HUD at full resolution. Lower the scale when the GPU is too slow, and raise it only when the GPU is well below its limit, after a short pause. Then the scale no longer swings. 0.707 x 0.707 is 0.5, so half of the pixels are left, and any scale works, not only a power of two.",
+  "why": "If pixels were the whole cost, a quarter of them would save about 75% of the time. A drop of 10% means that most of the work does not depend on the resolution, such as vertices or shadow maps of a fixed size. Smoke is pixel work, so it would have become cheaper too. GPU timers leave out the wait for the screen.",
   "practice": [
    {
-    "question": "A game lowers its render scale by itself to hold its frame rate. Why should it watch the time of the GPU, and not the fps?",
+    "question": "A blur over the whole screen reads 49 texels of 8 bytes for every pixel and takes 6.8 ms. The math units of the GPU are busy for only 18 percent of that time. What is the most likely limit?",
     "answers": [
-     "Fewer pixels only help the GPU, so with a slow CPU the picture blurs for nothing",
-     "The GPU's time is known first, so the scale can change before a frame is late",
-     "The CPU's time already contains the pixels, so the fps would count them twice"
+     "Memory: the GPU waits for all those texels longer than it calculates with them",
+     "Math: adding up 49 samples for every pixel is more than the GPU can calculate",
+     "Draw calls: the GPU works through too many small orders during this one pass"
     ],
-    "why": "Say the CPU needs 20 ms per frame and the GPU 9 ms. At 50% scale the GPU gets faster, but the game still needs 20 ms per frame and only looks worse. The fps does not tell you which of the two is slow. GPU times arrive after the frame, so they are no early warning, and the CPU does not shade any pixels."
-   }
-  ]
- },
- "occlusion-culling": {
-  "question": "In a city level you mark everything as an occluder: the buildings, but also every fence, street lamp and small crate. The game gets slower. Why?",
-  "answers": [
-   "Fences, lamps and crates hide almost nothing, and each one adds work to the test",
-   "Too many occluders turn the whole test off, so every building in the city is drawn",
-   "An object marked as an occluder is no longer skipped when it is out of view"
-  ],
-  "why": "One building can hide a whole street. A crate hides a few pixels, and you can see through a fence, so they cost more than they save. Mark only large, solid things such as buildings and hills as occluders, and let the small ones be hidden by them. The test does not turn off, and objects out of view are skipped as before.",
-  "practice": [
-   {
-    "question": "A game finds hidden objects with the depth image of the previous frame. A sliding door opens, and for one frame the things behind it are missing. Why?",
-    "answers": [
-     "The old image still shows the closed door, so what is behind it counts as hidden",
-     "The things behind the door count as out of view until the door is fully open",
-     "The depth image is drawn only in every fourth frame, to save traffic to the memory"
-    ],
-    "why": "In the previous frame the door was closed, so the test says that everything behind it is hidden. A fast turn of the camera causes the same gap. The cure is two-phase culling: draw what was visible, then test the skipped objects again against the new depth. The things were in view all the time, only covered, and the image is drawn in every frame."
-   }
-  ]
- },
- "potentially-visible-sets": {
-  "question": "After the PVS bake of a bunker, the game draws the whole map from inside a closed room, which has a gap of 2 cm between two walls. And when a tester flies out of the map with a cheat, everything disappears. Why?",
-  "answers": [
-   "Through the gap the room sees the rest, and outside the map no cell has a list",
-   "The bake needs walls at right angles, and the gap shows that two of them are tilted",
-   "The gap makes the list of rooms too long to store, so the game reads a broken one"
-  ],
-  "why": "The bake follows every possible line of sight, even through a gap of 2 cm, and puts all the rooms behind it on the list. A camera outside the map is in no cell, so there is no list to read, and the game should then draw everything. Walls can stand at any angle, and a long list is no problem to store.",
-  "practice": [
-   {
-    "question": "Why is a baked PVS row described as 'conservative', and why does it struggle with destructible walls?",
-    "answers": [
-     "It may keep hidden cells (never dropping visible ones), and static bits can't adapt to new openings",
-     "It drops borderline cells to guarantee low draw counts, and re-bakes on CPU whenever walls break",
-     "It stores per-pixel depth per cell, so blasting an opening invalidates only neighboring pixels"
-    ],
-    "why": "A visibility leak breaks visuals immediately, so PVS errs on the side of keeping borderline cells. Dynamic doorways or breakable walls can be baked open, with optional runtime tests for closed doors."
-   }
-  ]
- },
- "portal-rendering": {
-  "question": "You look through a magic portal into another room. A crate that stands behind the exit portal appears in the picture and blocks the view of the room. What fixes this?",
-  "answers": [
-   "Tilt the near plane of the virtual camera so that it lies on the exit portal",
-   "Move the near plane of the virtual camera 5 meters forward, past the crate",
-   "Clear the depth buffer before the other room is drawn inside the portal's outline"
-  ],
-  "why": "The virtual camera stands behind the exit portal, with the crate between it and the room. A near plane that lies on the portal, an oblique projection, cuts off everything up to the opening and nothing after it. An ordinary near plane faces the camera, so at an angle it also cuts into the room. The crate is drawn after the depth is cleared, so it comes back.",
-  "practice": [
-   {
-    "question": "Placing two see-through portals directly facing each other causes frame time to explode and lock up the GPU unless guarded. What two caps keep portal rendering bounded?",
-    "answers": [
-     "Cap portal recursion depth (e.g. 2 bounces + fallback) and skip tiny screen-size portals",
-     "Disable shadow maps inside portal views and force LOD 3 meshes on every nested camera",
-     "Alternate rendering facing portals on even and odd frames using temporal reprojection"
-    ],
-    "why": "Every visible portal triggers another full scene pass and each pass can reveal several more portals. Capping recursion depth and pruning tiny or off-screen portals keeps worst-case cost predictable."
+    "why": "49 texels of 8 bytes are 392 bytes per pixel, and each one needs only a multiplication and an addition. Confirm it with the memory counters, then read fewer bytes: blur in two passes, at half resolution, or in a smaller format such as R11G11B10F. If math were the limit, the math units would be busy, and a blur over the whole screen is one draw call."
    }
   ]
  },
@@ -277,26 +177,6 @@
    }
   ]
  },
- "gpu-frame-captures": {
-  "question": "As a test you draw the scene at half the width and half the height, so with 25% of the pixels. The GPU time drops by only 10%. What does that tell you?",
-  "answers": [
-   "Pixels are not the limit, so check vertices, shadow maps, compute work and waits",
-   "Smoke and other see-through layers are the limit, so draw fewer particles first",
-   "The wait for the screen is counted as GPU time, so the test says nothing at all"
-  ],
-  "why": "If pixels were the whole cost, a quarter of them would save about 75% of the time. A drop of 10% means that most of the work does not depend on the resolution, such as vertices or shadow maps of a fixed size. Smoke is pixel work, so it would have become cheaper too. GPU timers leave out the wait for the screen.",
-  "practice": [
-   {
-    "question": "A blur over the whole screen reads 49 texels of 8 bytes for every pixel and takes 6.8 ms. The math units of the GPU are busy for only 18 percent of that time. What is the most likely limit?",
-    "answers": [
-     "Memory: the GPU waits for all those texels longer than it calculates with them",
-     "Math: adding up 49 samples for every pixel is more than the GPU can calculate",
-     "Draw calls: the GPU works through too many small orders during this one pass"
-    ],
-    "why": "49 texels of 8 bytes are 392 bytes per pixel, and each one needs only a multiplication and an addition. Confirm it with the memory counters, then read fewer bytes: blur in two passes, at half resolution, or in a smaller format such as R11G11B10F. If math were the limit, the math units would be busy, and a blur over the whole screen is one draw call."
-   }
-  ]
- },
  "memory-bandwidth": {
   "question": "A six-pass post stack runs in 1.1 ms at 1080p on desktop, but 7 ms at 1440p on a handheld PC. Simplifying the shader math in each pass saves almost nothing. What should you try first?",
   "answers": [
@@ -332,236 +212,6 @@
      "Whether the pixel shaders now run at full instead of half precision"
     ],
     "why": "Storage usage can silently disable compression on some GPUs, and then every write to the target moves more bytes. The flag does not move the image out of video memory or change shader precision."
-   }
-  ]
- },
- "temporal-reprojection": {
-  "question": "A character waves its arm while the camera stands still. The shader uses the same pose for this frame and the last one, so the motion vectors of the arm are zero. What do you see with TAA on?",
-  "answers": [
-   "The arm leaves a ghost trail, because TAA reads the old picture at the wrong place",
-   "Nothing goes wrong, because a still camera keeps the whole old picture correct",
-   "The outline of the arm flickers a little, but the inside of the arm looks right"
-  ],
-  "why": "TAA uses the motion vector to find where this part of the arm was in the last frame. Zero says that it did not move, so TAA mixes in what was there before: the background or an older arm. A still camera does not help, because the arm moves by itself, and the inside of the arm gets wrong colors too.",
-  "practice": [
-   {
-    "question": "With TAA on, the whole scene trembles by about half a pixel. The motion vectors were calculated with the camera that TAA nudges a little in every frame. Why is that wrong?",
-    "answers": [
-     "The nudge ends up in the vectors, so TAA follows a movement that never happened",
-     "The nudge makes the numbers less exact once the camera has turned by 90 degrees",
-     "The nudge is rounded to half a pixel, because vectors cannot store smaller steps"
-    ],
-    "why": "A motion vector should hold how far a surface really moved. The nudge moves nothing in the scene: it only shifts where each pixel looks, and it changes in every frame. Calculate the old and the new position with the camera as it is without the nudge. The numbers are exact enough at any angle, and vectors can store parts of a pixel."
-   }
-  ]
- },
- "upscaling": {
-  "question": "A temporal upscaler renders your game at 50% of the screen's width and height, and the GPU picks its texture size, the mip level, for that small picture. A brick wall stays softer than at full resolution, even when nothing moves. What do you set?",
-  "answers": [
-   "A mip bias of about -1, so that the GPU picks the next larger texture",
-   "No anisotropic filtering, so that the jitter can collect sharper bricks",
-   "A jitter of 4 pixels instead of 1, so that each frame sees more bricks"
-  ],
-  "why": "At 50% the wall covers half as many pixels in each direction, so the GPU picks a texture one level too small for the full screen. The bias is log2 of the scale, and log2(0.5) is -1. Some upscalers ask for a little more. Without anisotropic filtering, walls get blurrier at an angle, and a jitter of 4 pixels blurs everything.",
-  "practice": [
-   {
-    "question": "With a temporal upscaler on, sparks and the sliding texture of a waterfall leave smears on the screen. Their motion vectors do not show how they move. What do you give the upscaler?",
-    "answers": [
-     "A reactive mask that marks them, so that it relies more on the new frame there",
-     "A stronger mip bias for the sparks, so that their picture is sharper each frame",
-     "No depth for the rocks behind the waterfall, so that their vectors are not used"
-    ],
-    "why": "The upscaler follows motion vectors to find old pixels it can reuse. A spark is see-through and writes no vector, and a sliding texture moves while its surface stands still, so the old pixels are wrong there. The mask tells the upscaler to use less of them. Sharper sparks smear as well, and the rocks already have correct vectors."
-   }
-  ]
- },
- "hi-z-occlusion-culling": {
-  "question": "A wall hides a whole building, and right next to that spot there is a doorway in the wall. The Hi-Z test reads four texels at mip 6 and keeps the building. Is this a bug?",
-  "answers": [
-   "No: one texel also covers the doorway, so it stores the far depth behind it",
-   "Yes: each texel should store the nearest depth, so that a doorway cannot count",
-   "Yes: for a large object the test should read every pixel at mip 0 instead"
-  ],
-  "why": "A texel at mip 6 covers 64 x 64 pixels and stores the farthest depth among them. With the doorway in that square, the test cannot prove that the building is hidden, so it is drawn. One wasted draw is the price. If texels stored the nearest depth, visible objects would be removed. Reading every pixel would make large objects slow to test.",
-  "practice": [
-   {
-    "question": "You move your engine to reversed Z, where near is 1 and far is 0. Now your Hi-Z pass hides crates that are in plain view, although you flipped the final comparison. What else has to change?",
-    "answers": [
-     "Build each level with the minimum of the four texels below it",
-     "Pick one level coarser, so that each test covers a wider area",
-     "Pad the base of the pyramid with 1 where it is past the screen"
-    ],
-    "why": "Each texel must hold the farthest depth, which under reversed Z is the smallest number. A maximum now keeps the nearest one, so anything behind a single close pixel is culled, and padding with 1 would pad with the nearest depth."
-   },
-   {
-    "question": "You test objects only against last frame's depth pyramid. When the player spins around, doors and props appear one frame late. What do you add?",
-    "answers": [
-     "A second test of the rejected objects against this frame's depth",
-     "Larger bounding boxes, so more objects pass the first test",
-     "A CPU readback of the results, to correct the list before drawing"
-    ],
-    "why": "After the first survivors are drawn, a fresh pyramid shows which rejected objects are now visible, and they are drawn in the same frame. Bigger boxes cannot cover a fast spin, and a readback stalls or arrives even later."
-   },
-   {
-    "question": "An object's screen rectangle is 48 by 20 pixels. Your shader picks pyramid level 5 from the short side and reads the four corner texels, and some visible objects vanish. What is the fix?",
-    "answers": [
-     "Pick the level from the 48 pixel side, which gives level 6",
-     "Pick the level from the rectangle's area, as one square side",
-     "Stay on level 5 and move the object's depth a bit nearer"
-    ],
-    "why": "A 32 pixel texel is narrower than the rectangle, so it can span three columns and the corner reads skip the middle one. The area gives about 31 pixels and the same level, and a depth nudge does not read the missing texels."
-   }
-  ]
- },
- "frame-generation": {
-  "question": "A studio turns on frame generation to take its 30 fps console build to \"60 fps\". The game simulates and reads input once per rendered frame. Testers say aiming feels worse than before. Why?",
-  "answers": [
-   "Input still updates at 30 fps, and the real frame now waits for the generated one, so latency grows",
-   "Generated frames are rendered at half resolution, so the reticle jitters between real and invented frames",
-   "Frame generation runs on the CPU, which takes time from the game thread that reads the controller"
-  ],
-  "why": "The in-between frame needs the next rendered frame, so each real frame is shown about half a base frame later. The game still samples input and simulates 30 times per second. Smoother motion, slower response, worst at low base rates.",
-  "practice": [
-   {
-    "question": "With frame generation on, the ammo counter and objective text in your shooter leave ghost copies when you turn. What do you change?",
-    "answers": [
-     "Feed the generator the image without UI, and add the HUD afterward",
-     "Write motion vectors for the HUD that follow the camera as it turns",
-     "Turn on the latency mode, so frames are not queued ahead of the GPU"
-    ],
-    "why": "HUD pixels stay still while the world behind them moves, so warping the finished image drags them along. Camera motion would move text that does not move, and the latency mode changes timing, not what gets interpolated."
-   },
-   {
-    "question": "In your cutscenes with frame generation, each cut shows one muddy image that mixes the old shot and the new one. What fixes it?",
-    "answers": [
-     "Flag the cut to the generator, so it resets and skips that pair",
-     "Zero the motion vectors on the cut, so that no pixel is moved",
-     "Raise the base frame rate, so the mixed image is shown for less time"
-    ],
-    "why": "The generator is inventing a picture halfway between two unrelated shots, and only a reset tells it not to. Zero vectors still leave it two different images to mix, and a shorter flash is still there."
-   },
-   {
-    "question": "Your action game renders about 40 fps on the target PC, and you want it to look smooth on a 120 Hz screen without feeling sluggish. What do you do first?",
-    "answers": [
-     "Raise the rendered rate to about 60, say by upscaling, then generate",
-     "Turn on generation now with the latency mode, which cancels the delay",
-     "Cap rendering at a steady 30, so generated frames are evenly spaced"
-    ],
-    "why": "Responsiveness follows the rendered rate, and the held frame costs more when that rate is low. A latency mode trims the queue but does not add game updates, and a 30 cap makes input and artifacts worse."
-   }
-  ]
- },
- "variable-rate-shading": {
-  "question": "VRS is on, and 55 percent of the tiles run their pixel shader at most once per 2 x 2 pixels. Still, the GPU time only falls from 11.0 to 10.6 ms. Which explanation fits best?",
-  "answers": [
-   "The pixel shaders are cheap, so most of the time goes to work VRS does not touch",
-   "The rates come from the last frame, so the saving only shows after a few seconds",
-   "VRS also makes the depth buffer coarser, and that slows down the depth pass"
-  ],
-  "why": "VRS saves runs of the pixel shader and nothing else. Depth, coverage, blending and memory traffic stay at full rate, so if shading is a small part of the frame, the saving is small as well. Rates from the last frame are only one frame old. Depth is still calculated for every pixel, so it costs the same as before.",
-  "practice": [
-   {
-    "question": "As a trial you force 2 x 2 shading on every opaque draw, and GPU time drops from 14.0 to 13.6 ms. Building a per-tile rate image costs 0.3 ms in your engine. What do you do?",
-    "answers": [
-     "Drop the idea and look for the cost somewhere else in the frame",
-     "Build the rate image and lower its threshold to protect the edges",
-     "Build the rate image and use 4 x 4 wherever the hardware allows"
-    ],
-    "why": "Coarsening everything saves only 0.4 ms, and a finished version keeps about 30 to 50 percent of that, which is less than the image costs. A lower threshold saves even less, and there is little shading for 4 x 4 to remove."
-   },
-   {
-    "question": "Your rate image comes from last frame's contrast. It looks clean while the camera is still, but during quick pans the edges of signs turn blocky. What do you change?",
-    "answers": [
-     "Move last frame's image with the motion vectors before reading it",
-     "Lower the contrast threshold, so that more tiles stay at full rate",
-     "Coarsen less during motion by blurring the rate image over time"
-    ],
-    "why": "In a pan a sharp edge lands on a tile that was flat a frame earlier. Reprojecting puts the old contrast where the edge now is, while a lower threshold or a smoothed rate image still reads the wrong place."
-   },
-   {
-    "question": "Your deferred renderer draws a cheap G-buffer and then does nearly all lighting in compute shaders, which take most of the frame at 4K. You enable hardware VRS and gain almost nothing. Why?",
-    "answers": [
-     "The hardware rate applies to pixel shaders, and compute ignores it",
-     "The G-buffer pass has to run at full rate to keep triangle edges",
-     "The lighting is bound by the rate image's tile size of 16 pixels"
-    ],
-    "why": "VRS coarsens pixel shader runs in draws, so only the cheap G-buffer materials benefit. Saving in compute lighting needs a rate scheme written into those shaders."
-   }
-  ]
- },
- "mesh-shaders": {
-  "question": "After switching to meshlets of 256 triangles, cone culling almost never rejects anything, while 64-triangle meshlets rejected a good share of them. Why?",
-  "answers": [
-   "Bigger meshlets cover more curved surface, so their normal cones get too wide to ever face fully away",
-   "Bigger meshlets exceed the task shader's thread count, so the culling test is skipped for them",
-   "Bigger meshlets share fewer vertices, so their bounding spheres no longer pass the frustum test"
-  ],
-  "why": "A meshlet is only rejected when every triangle in it faces away. On a curved mesh a large patch contains normals pointing in many directions, its cone opens past 90 degrees, and the test can never pass. Smaller meshlets have tighter cones.",
-  "practice": [
-   {
-    "question": "Your cone test culls a meshlet when dot(d, coneAxis) >= coneCutoff * length(d), where d runs from the camera to the meshlet's center. Up close to a statue, small holes appear. What is the fix?",
-    "answers": [
-     "Add the meshlet's bounding radius to the right side of the test",
-     "Build smaller meshlets, so that each one has a narrower cone",
-     "Rebuild the meshlets with more cone weight, for tighter cones"
-    ],
-    "why": "The test looks from the center only, while triangles elsewhere in the meshlet can still face a nearby camera, and the radius covers that spread. Smaller or tighter meshlets shrink the holes without making the test correct."
-   },
-   {
-    "question": "After adding meshlet culling, the flat leaf cards on your trees vanish when seen from behind, although their material is two-sided. What do you change?",
-    "answers": [
-     "Skip the cone test for meshlets with two-sided materials",
-     "Cluster leaves by adjacency, so each meshlet's cone is narrower",
-     "Add the bounding radius twice, so the cone test culls later"
-    ],
-    "why": "Cone culling assumes a triangle seen from behind is invisible, which is false for two-sided leaves. A narrower cone rejects the card from behind even more surely, and extra margin only moves where it vanishes."
-   },
-   {
-    "question": "Your stylized game has a few hundred props of about 500 triangles each and heavy toon-shading pixel work. A teammate proposes a mesh shader path to speed up the GPU. What do you say?",
-    "answers": [
-     "Leave it, since the time is in pixels and these meshes have few vertices",
-     "Do it with 64-triangle meshlets, so that culling can work on small props",
-     "Do it without a task shader, which removes the overhead for small meshes"
-    ],
-    "why": "Mesh shaders save vertex work by culling before it happens, and do nothing for pixel cost. On small low-poly props the new stage and the build step are overhead, with or without a task shader."
-   }
-  ]
- },
- "virtualized-geometry": {
-  "question": "A homemade cluster LOD system simplifies each 128-triangle cluster on its own. Up close it looks perfect, but where clusters of different levels meet, thin cracks flicker. What did Nanite do differently?",
-  "answers": [
-   "Simplify groups of neighboring clusters with the outer border of the group locked, so shared edges match",
-   "Force the same level on all touching clusters, so that clusters of different levels never meet",
-   "Draw the clusters on a border at both levels, so that one always covers the gap in the other"
-  ],
-  "why": "If each cluster moves its own border vertices during simplification, two neighbors at different levels no longer share an edge. Nanite simplifies groups of clusters and locks the group boundary, then regroups differently at the next level so no edge stays locked forever.",
-  "practice": [
-   {
-    "question": "Your cluster hierarchy locks group borders, but each cluster computes its own distance from its own bounds. As the camera backs away, parts of a rock show holes while others draw twice. What do you change?",
-    "answers": [
-     "Give all clusters from one group the same error and bounding sphere",
-     "Raise the error threshold from one pixel to two, for slower switches",
-     "Lock every cluster edge during simplification, not just group borders"
-    ],
-    "why": "The cut works only if clusters that replace each other decide from identical numbers, so that they switch together. A looser threshold only moves the mismatch to another distance, and locking every edge stops simplification without fixing the selection."
-   },
-   {
-    "question": "You turn Nanite on for a meadow of grass built from flat cards with cutout materials, and GPU time goes up. What do you try?",
-    "answers": [
-     "Go back to LOD meshes and impostors for the grass, and compare",
-     "Subdivide the flat cards, so that the hierarchy gets more levels",
-     "Raise the pixel error allowed, so that fewer clusters are selected"
-    ],
-    "why": "Cutout grass hides little, so many layers of the same pixels get drawn and occlusion culling cannot help. More triangles add work, and a coarser cut does not remove the layers or their holes."
-   },
-   {
-    "question": "Your low-poly game runs its GPU frame in 9 ms of a 16.7 ms budget, with simple props and no visible LOD popping. A teammate wants Nanite on everything to future-proof it. What is the best call?",
-    "answers": [
-     "Keep the current path, since Nanite's base cost buys nothing here",
-     "Turn it on, since its cost follows the screen and not the scene",
-     "Turn it on for the small props only, where the base cost is lowest"
-    ],
-    "why": "Virtualized geometry pays a few milliseconds even in a simple scene, about 4.5 ms in Epic's 2021 demo, to solve a triangle problem this game does not have. The base cost is per frame, so limiting it to small props does not shrink it much."
    }
   ]
  },
@@ -652,32 +302,139 @@
    }
   ]
  },
- "visibility-buffer-materials": {
-  "question": "After you move all materials to a compute pass, only one looks different. It bends its texture coordinates with a noise texture, and now it is too sharp and sparkles. What is wrong?",
+ "render-scale": {
+  "question": "In big fights your game lowers its render scale from 1.0 to 0.707, which halves the number of pixels. Now the text of the HUD is blurry, and the picture changes between sharp and soft every few frames. Which two mistakes cause this?",
   "answers": [
-   "The bending was left out of the derivatives, so the mip level is too detailed",
-   "The pixel list was written without atomics, so some pixels are shaded twice",
-   "The visibility buffer has too few bits for the triangle IDs of this mesh"
+   "The HUD is scaled with the scene, and the scale drops and rises at the same limit",
+   "The scale leaves only a quarter of the pixels, and the upscaler needs half",
+   "The scale is not a power of two, and the text does not sit on whole pixels"
   ],
-  "why": "The shader picks the mip level from how fast the coordinate changes from pixel to pixel. The noise makes it change faster, so the derivatives need the same step as the coordinate. A pixel that is shaded twice gets the same color twice. Wrong triangle IDs would tear the shape of the mesh, and not only change its texture.",
+  "why": "Enlarge the scene first, and then draw the HUD at full resolution. Lower the scale when the GPU is too slow, and raise it only when the GPU is well below its limit, after a short pause. Then the scale no longer swings. 0.707 x 0.707 is 0.5, so half of the pixels are left, and any scale works, not only a power of two.",
   "practice": [
    {
-    "question": "A game has large flat architecture, short materials and a deferred renderer. A programmer proposes a visibility buffer to speed up the material pass. What do you expect?",
+    "question": "A game lowers its render scale by itself to hold its frame rate. Why should it watch the time of the GPU, and not the fps?",
     "answers": [
-     "Little gain or a loss, since quads are already well used and the new passes add fixed cost",
-     "A large gain, since each material then runs exactly once per pixel instead of four times",
-     "A large gain, since the G-buffer disappears and lighting reads the vertices directly"
+     "Fewer pixels only help the GPU, so with a slow CPU the picture blurs for nothing",
+     "The GPU's time is known first, so the scale can change before a frame is late",
+     "The CPU's time already contains the pixels, so the fps would count them twice"
     ],
-    "why": "Helper pixels are few with large triangles. In Hable's large triangle test the visibility path was slower than deferred."
+    "why": "Say the CPU needs 20 ms per frame and the GPU 9 ms. At 50% scale the GPU gets faster, but the game still needs 20 ms per frame and only looks worse. The fps does not tell you which of the two is slow. GPU times arrive after the frame, so they are no early warning, and the CPU does not shade any pixels."
+   }
+  ]
+ },
+ "temporal-reprojection": {
+  "question": "A character waves its arm while the camera stands still. The shader uses the same pose for this frame and the last one, so the motion vectors of the arm are zero. What do you see with TAA on?",
+  "answers": [
+   "The arm leaves a ghost trail, because TAA reads the old picture at the wrong place",
+   "Nothing goes wrong, because a still camera keeps the whole old picture correct",
+   "The outline of the arm flickers a little, but the inside of the arm looks right"
+  ],
+  "why": "TAA uses the motion vector to find where this part of the arm was in the last frame. Zero says that it did not move, so TAA mixes in what was there before: the background or an older arm. A still camera does not help, because the arm moves by itself, and the inside of the arm gets wrong colors too.",
+  "practice": [
+   {
+    "question": "With TAA on, the whole scene trembles by about half a pixel. The motion vectors were calculated with the camera that TAA nudges a little in every frame. Why is that wrong?",
+    "answers": [
+     "The nudge ends up in the vectors, so TAA follows a movement that never happened",
+     "The nudge makes the numbers less exact once the camera has turned by 90 degrees",
+     "The nudge is rounded to half a pixel, because vectors cannot store smaller steps"
+    ],
+    "why": "A motion vector should hold how far a surface really moved. The nudge moves nothing in the scene: it only shifts where each pixel looks, and it changes in every frame. Calculate the old and the new position with the camera as it is without the nudge. The numbers are exact enough at any angle, and vectors can store parts of a pixel."
+   }
+  ]
+ },
+ "upscaling": {
+  "question": "A temporal upscaler renders your game at 50% of the screen's width and height, and the GPU picks its texture size, the mip level, for that small picture. A brick wall stays softer than at full resolution, even when nothing moves. What do you set?",
+  "answers": [
+   "A mip bias of about -1, so that the GPU picks the next larger texture",
+   "No anisotropic filtering, so that the jitter can collect sharper bricks",
+   "A jitter of 4 pixels instead of 1, so that each frame sees more bricks"
+  ],
+  "why": "At 50% the wall covers half as many pixels in each direction, so the GPU picks a texture one level too small for the full screen. The bias is log2 of the scale, and log2(0.5) is -1. Some upscalers ask for a little more. Without anisotropic filtering, walls get blurrier at an angle, and a jitter of 4 pixels blurs everything.",
+  "practice": [
+   {
+    "question": "With a temporal upscaler on, sparks and the sliding texture of a waterfall leave smears on the screen. Their motion vectors do not show how they move. What do you give the upscaler?",
+    "answers": [
+     "A reactive mask that marks them, so that it relies more on the new frame there",
+     "A stronger mip bias for the sparks, so that their picture is sharper each frame",
+     "No depth for the rocks behind the waterfall, so that their vectors are not used"
+    ],
+    "why": "The upscaler follows motion vectors to find old pixels it can reuse. A spark is see-through and writes no vector, and a sliding texture moves while its surface stands still, so the old pixels are wrong there. The mask tells the upscaler to use less of them. Sharper sparks smear as well, and the rocks already have correct vectors."
+   }
+  ]
+ },
+ "frame-generation": {
+  "question": "A studio turns on frame generation to take its 30 fps console build to \"60 fps\". The game simulates and reads input once per rendered frame. Testers say aiming feels worse than before. Why?",
+  "answers": [
+   "Input still updates at 30 fps, and the real frame now waits for the generated one, so latency grows",
+   "Generated frames are rendered at half resolution, so the reticle jitters between real and invented frames",
+   "Frame generation runs on the CPU, which takes time from the game thread that reads the controller"
+  ],
+  "why": "The in-between frame needs the next rendered frame, so each real frame is shown about half a base frame later. The game still samples input and simulates 30 times per second. Smoother motion, slower response, worst at low base rates.",
+  "practice": [
+   {
+    "question": "With frame generation on, the ammo counter and objective text in your shooter leave ghost copies when you turn. What do you change?",
+    "answers": [
+     "Feed the generator the image without UI, and add the HUD afterward",
+     "Write motion vectors for the HUD that follow the camera as it turns",
+     "Turn on the latency mode, so frames are not queued ahead of the GPU"
+    ],
+    "why": "HUD pixels stay still while the world behind them moves, so warping the finished image drags them along. Camera motion would move text that does not move, and the latency mode changes timing, not what gets interpolated."
    },
    {
-    "question": "A scene has 300 materials. The material pass runs each one over the whole screen, although most of them cover only a few pixels. What do you fix first?",
+    "question": "In your cutscenes with frame generation, each cut shows one muddy image that mixes the old shot and the new one. What fixes it?",
     "answers": [
-     "Dispatch each material over its own pixels only, and skip those without any",
-     "Merge them into one shader that branches on the material ID of every pixel",
-     "Sort all triangles by their material before the visibility buffer is drawn"
+     "Flag the cut to the generator, so it resets and skips that pair",
+     "Zero the motion vectors on the cut, so that no pixel is moved",
+     "Raise the base frame rate, so the mixed image is shown for less time"
     ],
-    "why": "Count and sort the pixels by material first. An indirect dispatch then takes its size from that count, so a material without pixels costs almost nothing. In one merged shader, neighboring pixels take different branches, and every pixel reserves as many registers as the most expensive material needs. The order of the triangles does not change how many pixels a material covers."
+    "why": "The generator is inventing a picture halfway between two unrelated shots, and only a reset tells it not to. Zero vectors still leave it two different images to mix, and a shorter flash is still there."
+   },
+   {
+    "question": "Your action game renders about 40 fps on the target PC, and you want it to look smooth on a 120 Hz screen without feeling sluggish. What do you do first?",
+    "answers": [
+     "Raise the rendered rate to about 60, say by upscaling, then generate",
+     "Turn on generation now with the latency mode, which cancels the delay",
+     "Cap rendering at a steady 30, so generated frames are evenly spaced"
+    ],
+    "why": "Responsiveness follows the rendered rate, and the held frame costs more when that rate is low. A latency mode trims the queue but does not add game updates, and a 30 cap makes input and artifacts worse."
+   }
+  ]
+ },
+ "variable-rate-shading": {
+  "question": "VRS is on, and 55 percent of the tiles run their pixel shader at most once per 2 x 2 pixels. Still, the GPU time only falls from 11.0 to 10.6 ms. Which explanation fits best?",
+  "answers": [
+   "The pixel shaders are cheap, so most of the time goes to work VRS does not touch",
+   "The rates come from the last frame, so the saving only shows after a few seconds",
+   "VRS also makes the depth buffer coarser, and that slows down the depth pass"
+  ],
+  "why": "VRS saves runs of the pixel shader and nothing else. Depth, coverage, blending and memory traffic stay at full rate, so if shading is a small part of the frame, the saving is small as well. Rates from the last frame are only one frame old. Depth is still calculated for every pixel, so it costs the same as before.",
+  "practice": [
+   {
+    "question": "As a trial you force 2 x 2 shading on every opaque draw, and GPU time drops from 14.0 to 13.6 ms. Building a per-tile rate image costs 0.3 ms in your engine. What do you do?",
+    "answers": [
+     "Drop the idea and look for the cost somewhere else in the frame",
+     "Build the rate image and lower its threshold to protect the edges",
+     "Build the rate image and use 4 x 4 wherever the hardware allows"
+    ],
+    "why": "Coarsening everything saves only 0.4 ms, and a finished version keeps about 30 to 50 percent of that, which is less than the image costs. A lower threshold saves even less, and there is little shading for 4 x 4 to remove."
+   },
+   {
+    "question": "Your rate image comes from last frame's contrast. It looks clean while the camera is still, but during quick pans the edges of signs turn blocky. What do you change?",
+    "answers": [
+     "Move last frame's image with the motion vectors before reading it",
+     "Lower the contrast threshold, so that more tiles stay at full rate",
+     "Coarsen less during motion by blurring the rate image over time"
+    ],
+    "why": "In a pan a sharp edge lands on a tile that was flat a frame earlier. Reprojecting puts the old contrast where the edge now is, while a lower threshold or a smoothed rate image still reads the wrong place."
+   },
+   {
+    "question": "Your deferred renderer draws a cheap G-buffer and then does nearly all lighting in compute shaders, which take most of the frame at 4K. You enable hardware VRS and gain almost nothing. Why?",
+    "answers": [
+     "The hardware rate applies to pixel shaders, and compute ignores it",
+     "The G-buffer pass has to run at full rate to keep triangle edges",
+     "The lighting is bound by the rate image's tile size of 16 pixels"
+    ],
+    "why": "VRS coarsens pixel shader runs in draws, so only the cheap G-buffer materials benefit. Saving in compute lighting needs a rate scheme written into those shaders."
    }
   ]
  }

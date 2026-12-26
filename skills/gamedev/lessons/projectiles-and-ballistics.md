@@ -38,7 +38,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Fire at a thin wall at the highest projectile speed and at a low frame rate and count pass-throughs: it should be zero. Fire at a target moving at constant speed and assert the intercept hits with error off. Repeat shots at point-blank, maximum range, uphill and behind near cover. In a network test with added latency and loss, log the server's and client's impact points for the same shot and draw both. Run the highest fire rate and check the pool high-water mark and frame time. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Fire at a thin wall at the highest projectile speed and at a low frame rate and count pass-throughs: it should be zero. Fire at a target moving at constant speed and assert the intercept hits with error off. Repeat shots at point-blank, maximum range, uphill and behind near cover. In a network test with added latency and loss, log the server's and client's impact points for the same shot and draw both. Run the highest fire rate and check the pool high-water mark and frame time. Runnable recipes: [feel](../../game-verify/feel.md).
 
 ## Reference design
 

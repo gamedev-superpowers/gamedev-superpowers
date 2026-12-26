@@ -37,7 +37,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Screenshot ten gameplay positions with characters in place. Compute edge density on a 16 by 9 grid with one fixed threshold; tiles around characters, pickups and doorways should be quieter than the median of the frame. Shrink each shot to thumbnail width: player, threats and exit must still be findable. Time testers finding a target before and after.
+Screenshot ten gameplay positions with characters in place. Compute edge density on a 16 by 9 grid with one fixed threshold; tiles around characters, pickups and doorways should be quieter than the median of the frame. Shrink each shot to thumbnail width: player, threats and exit must still be findable. Time testers finding a target before and after. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

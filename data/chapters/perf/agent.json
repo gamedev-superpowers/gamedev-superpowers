@@ -95,36 +95,6 @@
    "source": "Rendering the Hellscape of Doom Eternal"
   }
  },
- "frustum-culling": {
-  "prompt": "Leave the engine's culling on. Make sure each object's bounds cover everything it can show, including animation, particles and vertices moved by a shader. Split very large meshes so parts of them can be skipped. Test shadow casters against the light's view, because something behind you can still throw a shadow in front of you.",
-  "symptoms": [
-   "skinned or procedural objects pop out at screen edges",
-   "lots of off-screen objects still rendered",
-   "culling cost itself is high"
-  ],
-  "engines": {
-   "unity": "Automatic. Fix bounds: Renderer.localBounds, SkinnedMeshRenderer.updateWhenOffscreen, Mesh.RecalculateBounds after procedural edits. Occlusion culling is a separate feature (GPU occlusion culling in URP and HDRP).",
-   "unreal": "Automatic. HZB is a separate occlusion option. Fix with Bounds Scale or custom bounds on the component; 'show Bounds' to inspect.",
-   "godot": "Automatic. GeometryInstance3D.custom_aabb or extra_cull_margin for shader-displaced meshes."
-  },
-  "vr": "Cull against the union of both eye frusta (engines do this in single-pass stereo). Vertex-animated foliage and shader-displaced meshes need enlarged bounds or they pop at the edge of one eye only.",
-  "avoid": "Do not write your own frustum culling in Unity, Unreal or Godot for normal meshes: it is on by default, and a second pass only adds cost. Write one only for something the engine cannot see into: instanced crowds, GPU particles or a custom renderer. Never turn culling off to fix an object that vanishes at the screen edge; the bounds are too small (animation, vertex shader or particles move it outside). This is not occlusion culling: objects hidden behind a wall are still inside the frustum.",
-  "verify": "Unit test the box or sphere against the six planes: fully inside, fully outside, straddling one plane, a huge object whose centre is outside but whose edge crosses the view. Straddling must count as visible. For 10,000 random objects compare your result with a brute-force reference and assert zero false negatives (nothing culled that is actually visible). Turn the camera away and assert the drawn count falls to near zero. For animated or shader-displaced meshes, place them one pixel inside the screen edge and assert they are drawn, with the bounds gizmo on.",
-  "terms": [
-   "view frustum culling",
-   "camera frustum",
-   "culling",
-   "bounding box test",
-   "bounding sphere",
-   "AABB",
-   "objects disappearing at edge",
-   "custom_aabb",
-   "updateWhenOffscreen",
-   "extra_cull_margin",
-   "culling bounds",
-   "off-screen culling"
-  ]
- },
  "overdraw": {
   "prompt": "Measure it with the engine's overdraw view. Draw solid objects from front to back. For transparent effects, reduce total screen coverage across layers, cut the sprite's shape close to the visible part, and stop drawing fully faded particles near the camera. Draw heavy smoke at half resolution against downsampled opaque depth and composite with depth-aware upsampling.",
   "symptoms": [
@@ -171,56 +141,6 @@
    ],
    "cost": "In Just Cause 2, 4 vertices per sprite for clouds and 8 for particle effects; trimming the cloud atlas more than doubled its performance.",
    "source": "Graphics Gems for Games: Findings from Avalanche Studios"
-  }
- },
- "level-of-detail": {
-  "prompt": "Make two to four versions, each with a half to a quarter of the triangles before it. Choose by the share of the screen the object covers, not by distance alone, so zoom and field of view are included. Switch back at a slightly larger size than you switch down, about 10%, to stop flicker. Fade between versions where the swap is visible.",
-  "symptoms": [
-   "too many triangles in the distance",
-   "visible popping between LODs",
-   "LODs flicker at a threshold distance"
-  ],
-  "engines": {
-   "unity": "LODGroup (switches by screen relative height), Fade Mode Cross Fade + LOD Cross Fade in URP; Mesh LOD (Unity 6.2+) for auto-generated LODs.",
-   "unreal": "Static Mesh LOD Screen Size and auto LOD generation; Nanite for most static geometry; HLOD for distant clusters. For skeletal meshes: Update Rate Optimization (bEnableUpdateRateOptimizations), VisibilityBasedAnimTickOption, and the Animation Budget Allocator.",
-   "godot": "Automatic mesh LOD on import (lod_bias), visibility ranges (HLOD) with fade."
-  },
-  "vr": "Use the larger projected size from the two eyes to choose one shared LOD. Check fades and silhouettes in both eyes and measure the cost during overlap.",
-  "avoid": "Do not add LODs to a fixed camera, a small room, or objects that never appear small. Skip them for meshes under a few hundred triangles, and in Unreal for static meshes with Nanite on, which does it itself. LODs only cut vertex and triangle work (and bone or material cost if you lower those): if the capture shows you are CPU-bound on draw calls or pixel-bound (see overdraw and render scale), LODs will not change frame time. Check the triangle count and GPU vertex time first.",
-  "verify": "At one fixed camera spot (for example 100 rocks spread near to far), log the triangle count and GPU ms with LODs off and on; the triangle count should fall by the ratio you designed (for instance 1,280 to 80 to 20 per rock far away) and the GPU time should follow. Take a screenshot at each switch distance and compare against the higher LOD; the difference should be small. Oscillate the camera distance about 3% around each threshold for 5 s and count LOD changes: with hysteresis of about 10% you should see one or two, not dozens. Check that shadows use the same LOD.",
-  "terms": [
-   "LOD",
-   "HLOD",
-   "LODGroup",
-   "Mesh LOD",
-   "LOD crossfade",
-   "discrete LOD",
-   "continuous LOD",
-   "distance LOD",
-   "mesh simplification",
-   "decimation",
-   "LOD popping",
-   "visibility ranges"
-  ],
-  "levers": [
-   "Switch size on the screen: how early the cheap version appears.",
-   "Triangles left in each version, and the shape they keep: outline first.",
-   "The swap: a fade or dither hides the pop, and drawing both versions for a moment costs more.",
-   "Materials: a distant version with the same number of materials keeps its draw calls.",
-   "Impostors: replace the last version when an object is only a few pixels wide.",
-   "Bones, animation rate and shadows: often cost more than the triangles of a distant character.",
-   "Number of objects: merging distant ones or culling them can save more than another version.",
-   "Who makes them: versions that somebody has to remember to build go missing."
-  ],
-  "bar": {
-   "shipped": "Halo: Reach made low-detail models automatically, because in earlier Halo games artists could attach their own and mostly forgot to. Each asset got a default when it was updated, down to about 10% in one example: a character of around 10,000 vertices became about 1,000, with materials and skinning carried over so that it still animated. The team switched objects at about 30 times their bounding radius. Artists could turn it off for any part that came out badly or replace it by hand.",
-   "tells": [
-    "Some large assets have no low version and nobody noticed",
-    "The low version keeps every material, so the draw count does not fall",
-    "The outline changes at the switch",
-    "The switch uses a fixed distance for objects of every size"
-   ],
-   "source": "Automated Level of Detail Generation for HALO: REACH"
   }
  },
  "profiling-instrumentation": {
@@ -273,185 +193,40 @@
    "source": "Automated Testing and Profiling for Call of Duty"
   }
  },
- "render-scale": {
-  "prompt": "Render the 3D scene into a viewport of renderScale × the output size and upscale it before drawing the UI at native resolution; drive renderScale from GPU frame time (not CPU or fps) with a target ~10 % under the budget, separate up/down thresholds and a few frames of smoothing, clamp it to a minimum the art still survives (e.g. 0.6), and, only if the engine or upscaler does not already handle it, start with a texture mip bias of log2(renderScale) so textures do not blur.",
+ "gpu-frame-captures": {
+  "prompt": "Produce a GPU cost report before changing code. 1) In a development or profiling build (not the editor), vsync off, log CPU ms and GPU ms over 300 frames. 2) Repeat at render scale 1.0, 0.75 and 0.5 and compute pixelBound = (gpu1.0 - gpu0.5) / (0.75 * gpu1.0). 3) Put debug markers around every pass, then capture one frame at the worst spot with the engine's frame debugger, RenderDoc, PIX, Nsight, RGP or Xcode. 4) Tabulate the top 5 events by GPU ms: percent of frame, render-target size and format, draw count. 5) Name the likely limiter, propose one change, apply it and re-measure in the running game.",
   "symptoms": [
-   "GPU-bound at native resolution",
-   "frame rate drops in heavy scenes only",
-   "image sharpness pumps up and down",
-   "textures look blurrier at lower resolution",
-   "UI text blurry after lowering resolution"
+   "the frame is slow but i do not know which pass costs the most",
+   "gpu bound at native resolution but the cpu profiler shows nothing",
+   "i optimized a shader and the frame time did not change",
+   "a render target or shadow map is bigger than i expected",
+   "stat unit shows the gpu near the frame time and i need to know why"
   ],
   "engines": {
-   "unity": "URP asset Render Scale for fixed scaling. Use HDRP Dynamic Resolution settings in HDRP; Camera Allow Dynamic Resolution + ScalableBufferManager.ResizeBuffers(); Quest: OVRManager Enable Dynamic Resolution with min/max scale.",
-   "unreal": "r.ScreenPercentage; r.DynamicRes.OperationMode 2 with r.DynamicRes.MinScreenPercentage / MaxScreenPercentage and r.DynamicRes.FrameTimeBudget. On PC, UGameUserSettings::RunHardwareBenchmark then ApplyHardwareBenchmarkResults picks starting scalability levels.",
-   "godot": "Project Settings → Rendering → Scaling 3D → Scale; set Viewport.scaling_3d_scale at runtime from your own GPU-time controller."
+   "unity": "Window > Analysis > Frame Debugger steps through draw events and shows each event's render target (render target and channel selectors), keywords, textures and, for the SRP Batcher, a 'Batch cause' field explaining why a draw was not batched; the docs describe state and render targets, not GPU timings. For time: the Profiler GPU Usage module (Play mode or a build, not the Editor; D3D11, D3D12 and OpenGL, not Metal or Vulkan, and not with Graphics Jobs) and FrameTimingManager (turn on Player Settings > Other Settings > Rendering > Frame Timing Stats for release builds; results arrive four frames late). For a full capture right-click the Game or Scene tab > Load RenderDoc and use its capture button (or launch with -load-renderdoc); for Metal build the Xcode project and use Xcode's frame capture. URP's Rendering Debugger (Window > Analysis > Rendering Debugger) has an Overdraw checkbox, and in a device build its Display Stats has a Bottlenecks table (CPU, GPU, Present Limited, Balanced).",
+   "unreal": "`stat unit` shows Frame, Game, Draw, GPU and RHIT: check work and waits in Insights because GPU and Draw can both be synchronized to Frame. `stat gpu` shows GPU time per pass. `ProfileGPU` captures one frame and opens the GPU Visualizer (r.ProfileGPU.ShowUI, default 1; the results always go to the log); in Test builds it needs bAllowProfileGPUInTest (older engines: ALLOW_PROFILEGPU_IN_TEST). Unreal Insights > Timing Insights shows CPU and GPU tracks over many frames. The RenderDoc plugin ships with the engine and is enabled by default: use the RenderDoc Capture button in the viewport, -AttachRenderDoc on the command line, or Project Settings > Plugins > RenderDoc > Auto attach on startup. r.DumpGPU.* (used in Epic's TSR docs) dumps a frame's passes for inspection. View mode Shader Complexity is Alt+8. Set r.ShowMaterialDrawEvents 0 when you want accurate timings; for RGP run -d3d12 with D3D12.EmitRgpFrameMarkers=1 (GPUOpen guide).",
+   "godot": "Debugger > Visual Profiler > Start shows a CPU framegraph and a GPU framegraph by render category, in ms or percent of the target frame time; it works with Forward+, Mobile and Compatibility except Compatibility on macOS. For your own log call RenderingServer.viewport_set_measure_render_time(viewport_rid, true), then read viewport_get_measured_render_time_gpu(viewport_rid) (0.0 until enabled). Viewport.debug_draw has DEBUG_DRAW_OVERDRAW and DEBUG_DRAW_WIREFRAME. Godot's GPU optimization page tests fill rate by turning V-Sync off and comparing fps in a large and a tiny window. Start the Godot executable from RenderDoc with --path and --rendering-driver vulkan and --rendering-method forward_plus, or pair opengl3 with gl_compatibility. RenderDoc lists Vulkan, D3D11, D3D12 and OpenGL, so a Metal driver needs Xcode instead."
   },
-  "vr": "VR adjusts the eye-buffer scale (Meta's Dynamic Resolution, PSVR2 resolution scaling, SteamVR's per-app resolution) because a missed frame costs far more than a softer one; drive it from GPU time against the 11.1 ms (90 Hz) or 8.3 ms (120 Hz) budget and keep head-locked UI on compositor layers at native resolution.",
-  "avoid": "Do not add dynamic resolution to a CPU-bound game: set the scale to 0.5 and if frame time hardly drops, pixels are not the bottleneck. If GPU time is steady and a fixed scale or a settings slider already meets the budget on your lowest device, skip the controller. Pixel-art and 2D games should use integer scaling, not a fractional scale. Never drive it from fps or CPU time, and never scale the UI with the scene.",
-  "verify": "First check that GPU time responds: at scale 0.7 only 49% of the pixels are shaded, so a pixel-bound frame should drop clearly; separate fixed GPU work from pixel cost. Run a 60 s stress scene with spikes and log render scale and GPU ms per frame. Check that the scale holds steady between thresholds, falls above the high threshold and recovers below the low one. Report missed deadlines at minimum scale. Check that the scale never goes below your minimum (for example 0.6), and a steady workload does not cause repeated oscillations. Take a screenshot and check that the UI is still sharp at native resolution.",
+  "vr": "Capture on the target headset's own GPU and look at both eyes: with single-pass stereo each draw covers both eyes, so measure actual submission and pixel costs for both eyes. Check that the eye-buffer size matches your render scale, since a render target larger than planned is a common surprise. The budget is 11.1 ms at 90 Hz and reprojection hides missed frames, so a capture can look fine while the player sees judder.",
+  "avoid": "Do not capture when the CPU is the limiter: if frame time does not change with resolution and the CPU thread is the longest bar, use the CPU profiler and look at draw calls instead. If the engine's built-in GPU stats (stat gpu, the Visual Profiler, the GPU Usage module) already name the one pass over budget, fix that first and skip the full capture. A single-frame capture cannot explain a hitch that happens once a minute; record a timeline trace over many frames for those.",
+  "verify": "Print GPU time at all three scales. Compare the measured middle sample with the prediction from fixed cost plus area-dependent cost. Check the most expensive passes twice and inspect queue overlap. Compare the top five and total live GPU time before and after on the same route. Explain any difference between pass savings and frame savings.",
   "terms": [
-   "dynamic resolution",
-   "DRS",
-   "resolution scale",
-   "screen percentage",
-   "r.ScreenPercentage",
-   "resolution scaling",
-   "Scaling 3D",
-   "adaptive resolution",
-   "dynamic resolution scaling",
-   "ScalableBufferManager",
-   "lower resolution rendering"
-  ],
-  "levers": [
-   "internal resolution range: GPU time against sharpness",
-   "controller response: how fast it drops and recovers",
-   "upscaling filter and history: what the lower resolution looks like",
-   "jitter pattern: detail recovered over frames",
-   "which passes scale: interface and text stay native",
-   "CPU-bound frames: where scaling gains nothing"
-  ],
-  "bar": {
-   "shipped": "Internal resolution follows the load from any size in its range, not only half or full, a temporal upsampler always outputs the same size and adapts its subpixel jitter to motion, so the picture degrades gradually from supersampled to native.",
-   "tells": [
-    "Sharpness jumps between two fixed levels",
-    "The output size itself changes",
-    "Thin lines shimmer at low scale",
-    "The interface blurs with the scene"
-   ],
-   "source": "Dynamic Temporal Antialiasing and Upsampling in Call of Duty"
-  }
- },
- "occlusion-culling": {
-  "prompt": "Enable occlusion culling where large opaque occluders hide many objects (cities, interiors, terrain ridges): mark big static walls, buildings and terrain as occluders, small props only as occludees, bake visibility for static levels or use GPU hierarchical-Z culling for dynamic ones, and confirm with the engine's culling visualization and draw-call counts that it removes more than it costs.",
-  "symptoms": [
-   "draw calls stay high in interiors and cities even though little is visible",
-   "frame time does not drop when looking at a wall",
-   "objects pop in when a door opens"
-  ],
-  "engines": {
-   "unity": "Unity 6, URP or HDRP: enable the GPU Resident Drawer, then GPU Occlusion Culling (URP: GPU Occlusion in the active Universal Renderer). The baked system (Window > Rendering > Occlusion Culling) is deprecated since Unity 6.7 and hidden in new projects; use it only where a project already depends on it.",
-   "unreal": "On by default (hardware queries / HZB; Nanite uses two-pass HZB). Cut query count with a Cull Distance Volume or per-primitive Min/Max Draw Distance on small props (non-Nanite only), plus level streaming and HLOD. `r.VisualizeOccludedPrimitives 1`, `FreezeRendering` to inspect.",
-   "godot": "OccluderInstance3D + Bake Occluders, enabled in Project Settings (Embree-based software raster)."
-  },
-  "vr": "Cull only if hidden in both eyes. A shared frustum covers both views but cannot prove occlusion. Check narrow gaps near the headset.",
-  "avoid": "Skip it in open fields, space scenes, top-down cameras and small levels: little is hidden, so the test only adds cost. Signals: with the system toggled, the draw count barely changes in your busiest views. Do not mark every small prop as an occluder, only big opaque walls, buildings and terrain. A baked system does not fit procedurally generated or fully dynamic levels (use runtime hierarchical-Z culling there), and it does nothing for a GPU pixel bottleneck or CPU script cost.",
-  "verify": "Pick three to five fixed camera spots inside the densest area and record draw calls and CPU or GPU frame time with occlusion on and off. It is worth keeping only if net frame time is lower, not just the draw count. Use the engine view (Unreal `r.VisualizeOccludedPrimitives 1` and FreezeRendering, Godot's occlusion buffer debug draw, Unity's occlusion visualization). Take a screenshot with it on and off from the same spot: freeze animation and jitter, then check for missing visible surfaces. Walk through and open a door to check nothing pops in.",
-  "terms": [
-   "Umbra",
-   "HZB",
-   "Hi-Z",
-   "hierarchical Z buffer",
-   "occlusion queries",
-   "hardware occlusion queries",
-   "software occlusion",
-   "GPU occlusion culling",
-   "OccluderInstance3D",
-   "Cull Distance Volume",
-   "occluders",
-   "hidden object culling"
-  ],
-  "levers": [
-   "Occluders: a few large, simple shapes hide more for each triangle than detailed ones.",
-   "Layout of the level: corners, doors and hills decide how much can be hidden at all.",
-   "Frustum and size culling before the test: fewer objects to check.",
-   "Bounds of the hidden objects: loose boxes stay visible.",
-   "Size of merged meshes: a merged street is visible as soon as one corner is.",
-   "Delay: a result from the last frame shows holes when the camera turns fast.",
-   "What else is tested: shadow casters, lights, particles and animation can use the same answer.",
-   "Draw cost: if draws are already cheap, the test may cost more than it saves."
-  ],
-  "bar": {
-   "shipped": "Splinter Cell: Conviction draws a chosen set of simple occluders, mostly made by artists, into a 512 by 256 depth image and tests the bounds of every object against it on the GPU. The same system also culls lights, particles, decals and shadow casters. Battlefield: Bad Company does the same job on the CPU, so it can also skip the animation of characters that are hidden.",
-   "cost": "Conviction: 0.52 ms on Xbox 360 for one camera and about 22,000 objects. Bad Company: 2.3 ms of work for each of five SPUs on PS3 with about 6,000 occluder triangles and 3,000 tests.",
-   "tells": [
-    "Objects appear late when the camera turns quickly",
-    "Every small prop is marked as an occluder",
-    "Hidden characters still animate and cast shadows",
-    "An occluder is larger than the wall it stands for, so things disappear in plain sight"
-   ],
-   "source": "Practical, Dynamic Visibility for Games"
-  }
- },
- "potentially-visible-sets": {
-  "prompt": "Build a conservative PVS for convex cells. Include the source cell and assume doors open. Clip possible sightlines from the entire source cell through portal chains. Reject only proven impossibilities. A missed ray sample proves nothing. Track cycles per path and keep alternative paths. Store compressed bit rows. At runtime keep an object if any cell its bounds touch is visible. Fall back to frustum tests outside coverage or with stale data. Rebuild after geometry edits and tint candidate cells for debugging.",
-  "symptoms": [
-   "the frame cost barely drops when walking into a small closed room",
-   "objects pop in at doorways or around corners",
-   "everything vanishes when the camera leaves the playable area",
-   "bake times grow to hours on large levels",
-   "a newly added wall does not hide anything until the next bake"
-  ],
-  "engines": {
-   "unity": "Unity's PVS is baked occlusion culling (Window > Rendering > Occlusion Culling): mark static occluders and occludees, limit the cells with Occlusion Areas, bake and check the visualization. It is deprecated since Unity 6.7 and hidden in new projects, so plan new work on GPU occlusion culling: enable the GPU Resident Drawer (Forward+ or Deferred+), then GPU Occlusion in the Universal Renderer; HDRP has a similar option.",
-   "unreal": "Enable Precomputed Visibility in World Settings. Place Precomputed Visibility Volumes over playable space and build lighting; mainly worth it on low-end targets. Desktop and console rely on runtime occlusion queries by default.",
-   "godot": "No baked PVS in Godot 4; it uses OccluderInstance3D occluders rasterised on the CPU with Embree at runtime. Godot 3.x had a Rooms and Portals system that filled a similar role."
-  },
-  "vr": "A baked PVS is one of the cheapest culling tools on standalone headsets like Quest, where runtime GPU queries cost frame time you do not have. Bake with the head height range and room-scale walking area in mind, and take the union of the rows for both eye positions, so both eyes cull the same objects. On PC VR and PSVR2 it still saves CPU draw-call time.",
-  "avoid": "Don't bake a PVS for open worlds, procedural or destructible levels, or levels with moving walls, and don't bother when the engine's runtime occlusion already keeps frame time in budget. Desktop and console targets with GPU occlusion culling rarely need it; it matters for mobile, standalone VR and old hardware. First measure how much hidden geometry you actually draw. Never use a PVS as exact line of sight for gameplay.",
-  "verify": "Log draw calls and triangle counts at 20 fixed camera positions with the PVS on and off: they should drop clearly at indoor positions and stay about the same in open spots. At each position compare a render with culling on against one with culling off; any object present only in the unculled image is a leak. Put the camera outside every cell (noclip, cutscene) and check it falls back to drawing everything. Record bake time and data size and compare them with your budget.",
-  "terms": [
-   "PVS",
-   "precomputed visibility",
-   "Precomputed Visibility Volumes",
-   "visibility cells",
-   "Quake vis",
-   "portal flooding",
-   "Teller and Sequin",
-   "baked visibility",
-   "visibility sets",
-   "Occlusion Areas",
-   "offline visibility"
-  ],
-  "levers": [
-   "cell size and placement: set tightness against memory",
-   "sealing and portals in the level: what the builder can prove hidden",
-   "compression: storage per level",
-   "bake time: how often it is rebuilt during work",
-   "runtime tests after the set: overdraw that remains",
-   "dynamic objects and doors: what a static set cannot know"
-  ],
-  "bar": {
-   "shipped": "Visibility from each leaf is computed offline and stored as compressed bit vectors, levels are sealed and split with leaf count in mind to keep the sets small, and at run time only the leaves in the set of the camera's leaf are considered before frustum culling.",
-   "tells": [
-    "Frame time swings widely between open and closed views",
-    "Data grows with the square of the room count",
-    "Rooms vanish or appear at cell borders",
-    "Geometry outside the sealed level is still processed"
-   ],
-   "source": "Inside Quake: Visible-Surface Determination"
-  }
- },
- "portal-rendering": {
-  "prompt": "Implement see-through portals: for each visible portal (frustum test plus screen size above a threshold), use rigid portal frames with local +Z outward and +Y up. Compute virtualCam = otherPortal.world * rotateY(180 degrees) * inverse(thisPortal.world) * currentCam.world, build an oblique projection whose near plane is the destination portal plane, and render into either a stencil-masked region of the main target or a render texture sampled in screen space on the portal mesh. Recurse to depth 2 at most, drawing a flat fallback color at the limit. Also cull the scene through cells and portals: clip the view rectangle by each portal's screen bounds and only recurse into neighbors whose rectangle is non-empty and which are absent from the current path. Start a new path in the exit cell for each virtual view.",
-  "symptoms": [
-   "objects behind a mirror or portal show up inside it",
-   "frame time doubles whenever a portal is on screen",
-   "a flash or black frame when walking through a portal",
-   "distant geometry seen through a portal flickers",
-   "facing portals freeze the game or show garbage at the deepest level"
-  ],
-  "engines": {
-   "unity": "No built-in portal culling; use GPU occlusion culling or your own cell graph for that. For see-through portals render a second Camera into a RenderTexture (or stencil via a URP Render Objects feature) and use Camera.CalculateObliqueMatrix for the near plane.",
-   "unreal": "Turn on Project Settings > Rendering > Support global clip plane for Planar Reflections. For windows and portals use a SceneCapture2D with a render target, and set bEnableClipPlane, ClipPlaneBase and ClipPlaneNormal on its component so nothing between the virtual camera and the exit portal is drawn; for mirrors use a Planar Reflection actor. Both render the scene again, so limit capture size and update rate.",
-   "godot": "Godot 4: a SubViewport with its own Camera3D, shown on the portal mesh via a ViewportTexture; Camera3D has no tilted near plane or custom projection, so discard everything between the virtual camera and the exit portal in the fragment shader of the materials around it. Godot 3.x has the Rooms and Portals culling system."
-  },
-  "vr": "In VR a portal needs two virtual cameras, one per eye, each with its own oblique projection; a single mono render looks flat and wrong in depth. That doubles the cost, so cap recursion at 1 on standalone headsets like Quest and lower the portal render resolution. Walking through a portal also teleports the player's view, which can be uncomfortable; keep orientation changes small or fade. The same applies on PC VR and PSVR2.",
-  "avoid": "Don't render a second camera for every window or mirror. Each see-through portal re-renders the scene, so keep to one or two on screen, and use cheaper fakes for decoration: a cubemap, a planar or screen-space reflection, or a painted interior. For culling, skip runtime portal culling if baked occlusion culling or the engine's own occlusion works. Cap recursion at depth 2. On mobile VR, two eyes multiplied by recursion rarely fits the budget.",
-  "verify": "Count scene renders per frame (Unity Frame Debugger, RenderDoc, Unreal `stat scenerendering`, Godot's render monitors) and compare against one main view plus one render per actual virtual view in the recursion tree, and falls when portals are off screen or tiny. Walk through a portal slowly and capture every frame: no one-frame flash, no object visible from behind the destination plane, and velocity rotated to match. Put two portals facing each other and confirm recursion stops at the cap and draws the fallback colour. Look for z-fighting in far geometry while the oblique projection is active.",
-  "terms": [
-   "portals",
-   "portal culling",
-   "cell and portal",
-   "see-through portals",
-   "Portal game",
-   "Rooms and Portals",
-   "SceneCapture2D",
-   "render-to-texture portal",
-   "oblique near plane",
-   "doorway rendering",
-   "stencil portal",
-   "Luebke and Georges"
+   "RenderDoc",
+   "PIX",
+   "PIX on Windows",
+   "Nsight Graphics",
+   "GPU Trace",
+   "Radeon GPU Profiler",
+   "RGP",
+   "Xcode GPU Frame Capture",
+   "Metal debugger",
+   "Frame Debugger",
+   "ProfileGPU",
+   "GPU Visualizer",
+   "GPU timestamp queries",
+   "quad overdraw",
+   "GPU-bound",
+   "peak performance percentage"
   ]
  },
  "garbage-collection-hitches": {
@@ -589,42 +364,6 @@
    "frame synchronization"
   ]
  },
- "gpu-frame-captures": {
-  "prompt": "Produce a GPU cost report before changing code. 1) In a development or profiling build (not the editor), vsync off, log CPU ms and GPU ms over 300 frames. 2) Repeat at render scale 1.0, 0.75 and 0.5 and compute pixelBound = (gpu1.0 - gpu0.5) / (0.75 * gpu1.0). 3) Put debug markers around every pass, then capture one frame at the worst spot with the engine's frame debugger, RenderDoc, PIX, Nsight, RGP or Xcode. 4) Tabulate the top 5 events by GPU ms: percent of frame, render-target size and format, draw count. 5) Name the likely limiter, propose one change, apply it and re-measure in the running game.",
-  "symptoms": [
-   "the frame is slow but i do not know which pass costs the most",
-   "gpu bound at native resolution but the cpu profiler shows nothing",
-   "i optimized a shader and the frame time did not change",
-   "a render target or shadow map is bigger than i expected",
-   "stat unit shows the gpu near the frame time and i need to know why"
-  ],
-  "engines": {
-   "unity": "Window > Analysis > Frame Debugger steps through draw events and shows each event's render target (render target and channel selectors), keywords, textures and, for the SRP Batcher, a 'Batch cause' field explaining why a draw was not batched; the docs describe state and render targets, not GPU timings. For time: the Profiler GPU Usage module (Play mode or a build, not the Editor; D3D11, D3D12 and OpenGL, not Metal or Vulkan, and not with Graphics Jobs) and FrameTimingManager (turn on Player Settings > Other Settings > Rendering > Frame Timing Stats for release builds; results arrive four frames late). For a full capture right-click the Game or Scene tab > Load RenderDoc and use its capture button (or launch with -load-renderdoc); for Metal build the Xcode project and use Xcode's frame capture. URP's Rendering Debugger (Window > Analysis > Rendering Debugger) has an Overdraw checkbox, and in a device build its Display Stats has a Bottlenecks table (CPU, GPU, Present Limited, Balanced).",
-   "unreal": "`stat unit` shows Frame, Game, Draw, GPU and RHIT: check work and waits in Insights because GPU and Draw can both be synchronized to Frame. `stat gpu` shows GPU time per pass. `ProfileGPU` captures one frame and opens the GPU Visualizer (r.ProfileGPU.ShowUI, default 1; the results always go to the log); in Test builds it needs bAllowProfileGPUInTest (older engines: ALLOW_PROFILEGPU_IN_TEST). Unreal Insights > Timing Insights shows CPU and GPU tracks over many frames. The RenderDoc plugin ships with the engine and is enabled by default: use the RenderDoc Capture button in the viewport, -AttachRenderDoc on the command line, or Project Settings > Plugins > RenderDoc > Auto attach on startup. r.DumpGPU.* (used in Epic's TSR docs) dumps a frame's passes for inspection. View mode Shader Complexity is Alt+8. Set r.ShowMaterialDrawEvents 0 when you want accurate timings; for RGP run -d3d12 with D3D12.EmitRgpFrameMarkers=1 (GPUOpen guide).",
-   "godot": "Debugger > Visual Profiler > Start shows a CPU framegraph and a GPU framegraph by render category, in ms or percent of the target frame time; it works with Forward+, Mobile and Compatibility except Compatibility on macOS. For your own log call RenderingServer.viewport_set_measure_render_time(viewport_rid, true), then read viewport_get_measured_render_time_gpu(viewport_rid) (0.0 until enabled). Viewport.debug_draw has DEBUG_DRAW_OVERDRAW and DEBUG_DRAW_WIREFRAME. Godot's GPU optimization page tests fill rate by turning V-Sync off and comparing fps in a large and a tiny window. Start the Godot executable from RenderDoc with --path and --rendering-driver vulkan and --rendering-method forward_plus, or pair opengl3 with gl_compatibility. RenderDoc lists Vulkan, D3D11, D3D12 and OpenGL, so a Metal driver needs Xcode instead."
-  },
-  "vr": "Capture on the target headset's own GPU and look at both eyes: with single-pass stereo each draw covers both eyes, so measure actual submission and pixel costs for both eyes. Check that the eye-buffer size matches your render scale, since a render target larger than planned is a common surprise. The budget is 11.1 ms at 90 Hz and reprojection hides missed frames, so a capture can look fine while the player sees judder.",
-  "avoid": "Do not capture when the CPU is the limiter: if frame time does not change with resolution and the CPU thread is the longest bar, use the CPU profiler and look at draw calls instead. If the engine's built-in GPU stats (stat gpu, the Visual Profiler, the GPU Usage module) already name the one pass over budget, fix that first and skip the full capture. A single-frame capture cannot explain a hitch that happens once a minute; record a timeline trace over many frames for those.",
-  "verify": "Print GPU time at all three scales. Compare the measured middle sample with the prediction from fixed cost plus area-dependent cost. Check the most expensive passes twice and inspect queue overlap. Compare the top five and total live GPU time before and after on the same route. Explain any difference between pass savings and frame savings.",
-  "terms": [
-   "RenderDoc",
-   "PIX",
-   "PIX on Windows",
-   "Nsight Graphics",
-   "GPU Trace",
-   "Radeon GPU Profiler",
-   "RGP",
-   "Xcode GPU Frame Capture",
-   "Metal debugger",
-   "Frame Debugger",
-   "ProfileGPU",
-   "GPU Visualizer",
-   "GPU timestamp queries",
-   "quad overdraw",
-   "GPU-bound",
-   "peak performance percentage"
-  ]
- },
  "memory-bandwidth": {
   "prompt": "Build a bandwidth budget before tuning shaders. 1) List every full-screen pass with its input and output targets, their formats (bytes per pixel) and resolution. 2) Compute bytes per frame = sum over passes of pixels x (bytes read + bytes written), with G-buffer writes multiplied by measured overdraw. 3) Estimate transfer time from bytes per frame and target bandwidth. Compare against measured external traffic before calling a pass bandwidth-bound. 4) Cut bytes: use R11G11B10F or RGBA8 where precision allows, pack normals into two channels (octahedral), merge adjacent full-screen passes (tone map, grade, vignette, grain in one), run blur and bloom chains at half resolution. 5) On tile-based GPUs, put G-buffer passes in one render pass with subpasses or framebuffer fetch, use LOAD_OP_CLEAR or DONT_CARE and STORE_OP_DONT_CARE for transient attachments (lazily allocated memory). 6) On supported hardware, prefer fast clear values such as 0 or 1 when a clear is needed, write all channels, avoid UAV/storage usage and typeless formats on render targets where practical, then check compression on the target. 7) Confirm with the profiler's DRAM read/write counters before and after each change.",
   "symptoms": [
@@ -657,301 +396,6 @@
    "visibility buffer",
    "DRAM traffic"
   ]
- },
- "temporal-reprojection": {
-  "prompt": "Implement the shared temporal layer. 1) Jitter: each frame add a Halton (2,3) offset (index 1 through 8 or 16, minus 0.5, in pixels) to the projection matrix, and keep the unjittered matrices for motion vectors. 2) Velocity: write an RG16F screen-space vector (current UV minus previous UV, jitter removed, converted to the SDK sign and scale at integration) for every visible mesh using last frame's model matrix and last frame's skinned or animated vertex positions; derive camera-only motion for everything else from depth. 3) Resolve: take the velocity from the closest-depth pixel of the 3x3, read history at uv - velocity, clip it to the 3x3 YCoCg box (mean +/- 1 sigma), blend 5-10% new. Reject history on cuts, invalid previous projections, off-screen reads and disocclusions. Compare expected previous depth with stored depth in the same space. Reduce history on reactive pixels. Convert back to RGB before storing. Add debug views for velocity length and for clip amount.",
-  "symptoms": [
-   "ghost trails behind moving characters, particles or foliage",
-   "the whole image smears when i turn the camera",
-   "thin lines and wires flicker or crawl with temporal AA on",
-   "objects moved by a vertex shader leave a blurry streak",
-   "a few frames of the old scene show after a camera cut or teleport"
-  ],
-  "engines": {
-   "unity": "URP: Camera > Rendering > Anti-aliasing > Temporal Anti-aliasing (TAA), with Quality and Contrast Adaptive Sharpening, and Base Blend Factor, Jitter Scale, Mip Bias and Variance Clamp Scale under Advanced Properties. TAA cannot be combined with MSAA, Camera Stacking or Dynamic Resolution; STP forces TAA. URP runs a motion vector pass only when a feature such as TAA or motion blur asks for one; per-object vectors need a MotionVectors pass in the shader and Mesh Renderer > Additional Settings > Motion Vectors set to Per Object Motion (Camera Motion Only skips the pass; Force No Motion writes zeros). URP does not support motion vectors for transparent materials, so fast alpha-blended effects ghost. HDRP: Frame Settings > Motion Vectors with Opaque Object Motion and Transparent Object Motion (transparent is off by default). Read the result as _MotionVectorTexture, or find the motion vector pass in the Frame Debugger and view its render target.",
-   "unreal": "r.AntiAliasingMethod 4 is TSR (default), 2 is the older TAA, which still exposes r.TemporalAASamples (default 8; allowed 4, 8, 16, 32, 64), r.TemporalAACurrentFrameWeight (default 0.04, so 96% history) and r.TemporalAAFilterSize (default 1.0). Velocity settings live under Project Settings > Rendering > Optimizations: the Velocity Pass option (r.VelocityOutputPass 0 depth pass, 1 base pass, 2 after base pass) and 'Output velocities due to vertex deformation' (on by default), which gives skinned meshes and World Position Offset animation their previous-frame positions. By default translucent materials never write velocity; the TSR page describes the material option, and the Previous Frame Switch node covers custom previous-frame math. Debug: Show > Visualize > Motion Blur (arrows), Reprojection and Temporal Upscaler, `vis SceneVelocity`, and r.TSR.Visualize 0-7 (0 accumulated sample count, 1 parallax disocclusion, 2-5 history reject, clamp and resurrection masks).",
-   "godot": "Forward+ only: Project Settings > Rendering > Anti Aliasing > Quality > Use TAA (default off), or Viewport.use_taa. Godot's docs say motion vectors cover camera and object motion, and that particles and skinned meshes may show artifacts. TAA applies a -0.5 texture mipmap bias. FSR 2.2 (Scaling 3D > Mode, since 4.2, Forward+ only) provides its own temporal AA and makes the Use TAA setting ignored. To see the vectors, set Viewport > Debug Draw to Motion Vectors (Viewport.DEBUG_DRAW_MOTION_VECTORS, Forward+ only), which draws vector lines over the image. Mobile and Compatibility renderers have no TAA."
-  },
-  "vr": "TAA needs a jitter and a history per eye, and head rotation causes constant disocclusion, so ghosting is visible at close range (Playdead's code simply turns jitter off when stereo is enabled). Most forward VR titles use 4x MSAA. If you use a temporal upscaler, test both eyes, confirm the motion vectors include head rotation, and reset history on recenter.",
-  "avoid": "Do not write your own temporal resolver if the engine already ships TAA, TSR, STP or FSR 2: enable it and spend the time making motion vectors correct. Skip temporal techniques in pixel-art, 2D and integer-scaled games, in VR titles that already run clean on forward MSAA, and in scenes where most surfaces cannot produce a correct vector. If you only need smoother edges on a static or slow game, SMAA or MSAA is smaller, has no ghosting and needs no motion vectors.",
-  "verify": "Add a debug view that prints motion vector length in pixels. With a static camera and a static scene the maximum should stay under about 0.05 px once jitter is removed, and a constant pan across a flat wall should show one smooth value; animated characters, particles and scrolling surfaces should each differ from their background. Ghost test: move a bright 32 px square at 10 px per frame across black, capture the frame, and measure the trail behind it, which should be no more than about 2-3 px; check that the measured vector maps a point back 10 px, then zero the vector and confirm this correspondence test fails. Flicker test: hold the camera still on a fence for 120 frames and check that the mean absolute difference between consecutive resolved frames stays within a few levels of 255. Log the share of pixels where history was clipped: in a still scene it should settle near the share of edge pixels, and compare against a known-good capture of this scene.",
-  "terms": [
-   "TAA",
-   "temporal anti-aliasing",
-   "TSR",
-   "temporal super resolution",
-   "FSR 2",
-   "DLSS",
-   "STP",
-   "motion vectors",
-   "velocity buffer",
-   "history buffer",
-   "sub-pixel jitter",
-   "Halton sequence",
-   "neighborhood clamping",
-   "variance clipping",
-   "YCoCg",
-   "disocclusion",
-   "ghosting"
-  ],
-  "levers": [
-   "motion vector coverage: what ghosts",
-   "disocclusion handling: trails behind moving edges",
-   "history constraint: ghosting against flicker",
-   "blend weight: stability against lag",
-   "history filter: blur after many frames",
-   "jitter sequence: which detail is recovered"
-  ],
-  "bar": {
-   "shipped": "History is fetched with camera and per-object velocity, taking the velocity of the closest depth in a 3x3 neighborhood so moving edges carry their background correctly, and is clipped toward the colors around the current pixel before blending, with motion blur covering where it has to be thrown away.",
-   "tells": [
-    "Ghost trails behind characters",
-    "A halo of aliasing around moving silhouettes",
-    "Transparent or unwritten motion smears",
-    "History survives a camera cut"
-   ],
-   "source": "Temporal Reprojection Anti-Aliasing in INSIDE"
-  }
- },
- "upscaling": {
-  "prompt": "For temporal reconstruction, feed the upscaler the low-resolution color, depth, per-pixel motion vectors for everything that moves (skinned meshes, particles, scrolling UVs), the sub-pixel jitter (Halton sequence) and a reactive mask for transparent effects; use the SDK's mip bias and motion vector convention, accounting for automatic engine bias; upscale before post-processing that should run at output resolution and before the UI; reset history on camera cuts; and offer quality presets (Quality ≈ 67 %, Balanced ≈ 58 %, Performance 50 %) on PC.",
-  "symptoms": [
-   "image blurry after lowering resolution",
-   "ghosting or smearing behind moving objects or particles",
-   "thin lines and fences break up when upscaled",
-   "textures look blurrier with upscaling on",
-   "trails after a camera cut"
-  ],
-  "engines": {
-   "unity": "URP asset > Quality. Unity 6.7: Upscaler Priority, a list that runs the first upscaler the device supports (Bilinear, FSR 1, STP, and with vendor packages FSR 3 and 4, DLSS, MetalFX, PSSR). Older Unity 6 versions: Upscaling Filter (Bilinear, FSR 1, STP). HDRP: Dynamic Resolution in the HDRP asset, plus the camera's settings. Motion vectors must be on for animated objects.",
-   "unreal": "TSR is the default (r.AntiAliasingMethod 4) with r.ScreenPercentage; DLSS, FSR and XeSS via vendor plugins. For TSR inspect Output Depth and Velocity on translucent materials. Use reactive masks where supported by the selected plugin.",
-   "godot": "Scaling 3D Mode: Bilinear, FSR 1.0 (spatial) or FSR 2.2 (temporal); mip bias applied automatically."
-  },
-  "vr": "Temporal upscalers are rarely used in VR: constant head motion makes ghosting obvious and the history fights reprojection. VR titles usually combine a modest render scale with MSAA, foveated rendering and, at most, a spatial upscale or the compositor's own sharpening.",
-  "avoid": "Do not add an upscaler if you already render at native resolution within budget, if the game is pixel art or 2D, or if the CPU is the bottleneck. Do not choose a temporal upscaler when most of your content lacks motion vectors (vertex-animated meshes, many alpha-blended effects, scrolling textures) until you have fixed that: use spatial upscaling or accept the ghosting. In VR prefer spatial or the platform's option. Avoid stacking upscalers. Follow the integration's AA requirements. STP uses TAA preprocessing and spatial filters may need an anti-aliased input.",
-  "verify": "Compare GPU ms at native resolution and at about 0.67 scale with the upscaler on: measure the net saving including reconstruction. Take native and upscaled screenshots of the same frame and compare crops of thin wires, text and foliage. Test ghosting by strafing past an animated character, particles and a scrolling texture while capturing frames, looking for trails behind them. After a camera cut, assert the first frame shows no blend of the old view. Print the mip bias and compare it with the active SDK recommendation including automatic bias.",
-  "terms": [
-   "DLSS",
-   "FSR",
-   "XeSS",
-   "TSR",
-   "TAAU",
-   "FSR 2",
-   "FSR 3",
-   "NIS",
-   "STP",
-   "temporal upscaling",
-   "super resolution",
-   "Temporal Super Resolution"
-  ]
- },
- "hi-z-occlusion-culling": {
-  "prompt": "Implement Hi-Z occlusion culling in a compute pass. Build a max-depth mip pyramid from the depth buffer (min-depth if using reversed Z), padding the base to powers of two with far depth. For each object: project its bounding sphere or AABB to a screen rectangle and its nearest depth in the same projected depth convention as the pyramid; choose mip = ceil(log2(max(1, width, height) in pixels)) clamped to the pyramid, use unfiltered integer loads for the up to 2 x 2 texels covering the rectangle, and cull if the object's nearest depth is farther than all four. Run first against last frame's pyramid reprojected with the current camera (phase 1), draw the survivors, rebuild the pyramid from this frame's depth, re-test objects rejected in phase 1 (phase 2) and draw any that pass. Treat objects that cross the near plane as visible. Write survivors into an indirect draw buffer; do not read results back to the CPU. Report objects tested, culled and drawn per phase.",
-  "symptoms": [
-   "objects behind walls still cost draw calls",
-   "objects pop in a frame late after a fast camera turn",
-   "occlusion culling removes objects that should be visible",
-   "occlusion queries stall the CPU",
-   "frame time does not drop indoors"
-  ],
-  "engines": {
-   "unity": "Unity 6's GPU occlusion culling works this way for everything the GPU Resident Drawer draws: in URP enable the GPU Resident Drawer, then GPU Occlusion in the active Universal Renderer. The older baked occlusion culling is another technique, deprecated since Unity 6.7. For custom instancing, build the pyramid in a compute shader and cull into a Graphics.RenderMeshIndirect args buffer.",
-   "unreal": "Hardware occlusion queries are the default for regular meshes (`r.HZBOcclusion 1` switches to HZB tests). Nanite always culls clusters against the HZB in two passes. Visualize culled objects with `r.VisualizeOccludedPrimitives 1`.",
-   "godot": "Godot 4 uses a CPU occlusion culler: bake OccluderInstance3D nodes and enable Rendering > Occlusion Culling. It rasterizes occluders into a small depth buffer with Embree and tests bounding boxes against it, the same idea on the CPU."
-  },
-  "vr": "Test each eye against its own pyramid. For a shared draw list retain anything visible to either eye.",
-  "avoid": "Skip it for open, flat scenes with little occlusion and for small object counts where frustum culling suffices. For static levels that never change, baked visibility (PVS, portals) is cheaper at runtime.",
-  "verify": "Render a debug view coloring culled objects; walk behind a large wall and check most objects behind it are culled. Spin the camera 180 degrees in one frame and confirm no object appears a frame late (phase 2 catches it). Count tests, culls and draws per frame and log the compute pass time; it should be a small fraction of the draw time it saves. Check objects crossing the near plane are always visible.",
-  "terms": [
-   "Hi-Z",
-   "HZB",
-   "hierarchical Z-buffer",
-   "depth pyramid",
-   "two-phase occlusion culling",
-   "GPU occlusion culling",
-   "Z-pyramid"
-  ],
-  "levers": [
-   "which depth builds the pyramid: how stale the occluders are",
-   "second test pass: whether newly visible objects pop",
-   "reduction rule and depth convention: false culling against weak culling",
-   "bounds tightness: how often an object passes that could be rejected",
-   "object against cluster tests: granularity",
-   "views covered, main and shadow: where the saving shows"
-  ],
-  "bar": {
-   "shipped": "Culling runs in two phases: objects and clusters are tested against the depth pyramid of the last frame and the survivors drawn, the pyramid is rebuilt, and only what was rejected is tested again and drawn if it is now visible, with no separate low-poly occluder pass.",
-   "tells": [
-    "Objects blink or arrive a frame late after a camera turn",
-    "A hand-made occluder mesh has to be maintained",
-    "Things visible through a gap vanish",
-    "Nothing extra is culled indoors"
-   ],
-   "source": "GPU-Driven Rendering Pipelines"
-  }
- },
- "frame-generation": {
-  "prompt": "Integrate frame generation through the vendor SDK (FSR 3 frame generation via the FidelityFX SDK, DLSS Frame Generation via Streamline, XeSS Frame Generation) after upscaling. Provide per frame: color before UI, depth, motion vectors in the SDK's required convention and resolution, the camera matrices and a flag on camera cuts to reset. Render UI to a separate texture or use the SDK's UI callback so HUD elements are not interpolated. Follow the SDK latency requirements and use supported latency controls. Pace presentation so generated and rendered frames alternate at even intervals. Expose it as a player option, off by default when the base frame rate is under about 60 fps, and show base and output frame rates separately in the performance overlay. Measure input-to-photon latency with and without it.",
-  "symptoms": [
-   "the frame counter is high but the game feels laggy",
-   "HUD text smears or ghosts with frame generation on",
-   "one blurry frame after every camera cut",
-   "uneven frame pacing with frame generation",
-   "artifacts around fast-moving objects at low frame rates"
-  ],
-  "engines": {
-   "unity": "The upscaler settings of URP and HDRP (DLSS, FSR, STP) only upscale. Frame generation needs a vendor plugin or a native integration that owns presentation. Keep UI on a separate camera or overlay so it can be excluded.",
-   "unreal": "Install the NVIDIA DLSS (Streamline) or AMD FSR plugins; enable Frame Generation and Reflex or Anti-Lag in the plugin settings. UI drawn by Slate/UMG is composited after generation when the plugin's UI hint is set up.",
-   "godot": "Godot's FSR 2 option is for upscaling. Check native integration support for frame presentation before offering frame generation."
-  },
-  "vr": "Desktop frame generation is not used in VR; VR runtimes have their own reprojection (asynchronous timewarp and spacewarp), which synthesizes frames from head pose and motion vectors with tight latency rules.",
-  "avoid": "Do not use it in competitive multiplayer, rhythm or fighting games where latency matters most, from base rates under about 60 fps, or as a way to meet a frame-rate target on paper. Do not interpolate across camera cuts or menus.",
-  "verify": "Compare input-to-photon latency using a high-speed camera or compatible hardware with generation off and on at matched settings. Test latency modes only in supported combinations. Label software marker intervals separately. Record frame pacing: presented frames should arrive at even intervals. Check HUD elements in a screen recording at 1/4 speed for smearing. Cut the camera and confirm no blended frame appears.",
-  "terms": [
-   "frame generation",
-   "DLSS 3",
-   "DLSS Frame Generation",
-   "FSR 3",
-   "frame interpolation",
-   "Reflex",
-   "Anti-Lag",
-   "optical flow"
-  ]
- },
- "variable-rate-shading": {
-  "prompt": "First find the ceiling: set a 2x2 rate for every opaque draw and measure. A finished version keeps roughly 30 to 50 percent of that saving; if it is too small, stop. Then add Tier 2 VRS with a screen-space shading rate image. Query support and the tile size (8, 16 or 32). Each frame, run a compute pass over last frame's tone-mapped, gamma-encoded luminance (0 to 1), reprojected with the motion vectors, and rescaled if dynamic resolution changed the frame size. Per tile, find the largest luminance range inside any 4x4 block and inside any 2x2 block: use 4x4 if the first is below the threshold and the device supports it, else 2x2 if the second is, else 1x1. Start the threshold at 0.015 and tune it with an overlay. Force 1x1 on UI, text, the reticle and high-frequency materials; optionally raise the threshold with screen motion or strong depth-of-field blur. Bind the image for the opaque and translucent geometry passes, and set 1x1 again before the passes that write the final image. Compute passes ignore the image. Expose the threshold and a debug overlay tinting tiles by rate; log the fraction of pixel-shader invocations saved and the GPU time of the affected passes.",
-  "symptoms": [
-   "pixel shading cost dominates the GPU frame",
-   "4K output is too expensive",
-   "lowering resolution blurs edges too much",
-   "large calm areas of the screen cost as much as detailed ones",
-   "VR frame misses the budget at full resolution"
-  ],
-  "engines": {
-   "unity": "URP, Unity 6.1 or later: check ShadingRateInfo.supportsPerImageTile, read ShadingRateInfo.imageTileSize, and set the rate image in your own render graph pass. Works with DirectX 12 on Windows, Vulkan on Android, and on consoles. The Frame Debugger shows shading rates since 6.3. For VR use the XR foveated rendering setting, which drives VRS or the platform's foveation.",
-   "unreal": "`r.VRS.Enable 1` turns on hardware rate images (needs `r.VRS.Support`, on by default); `r.VRS.ContrastAdaptiveShading 1` builds the rate image from the previous frame's luminance, and `r.VRS.Preview` shows it. Nanite materials are shaded in compute and use `r.VRS.EnableSoftware` with `r.Nanite.SoftwareVRS`. For VR: Project Settings > Rendering > VR, or `xr.VRS.FoveationLevel` (0 to 4) and `xr.VRS.GazeTrackedFoveation`.",
-   "godot": "Project Settings > Rendering > VRS (advanced settings) for the root viewport, or the same properties on a Viewport. Mode Texture uses a rate image you supply; mode XR generates one for foveation. Forward+ and Mobile only; on hardware without support nothing changes, so check with the --verbose output."
-  },
-  "vr": "VRS is a main tool for foveated rendering: full rate in the center or where the eye tracker says the user looks, coarse rates in the periphery that the lens already blurs. Keep the transition gradual and test for visible blocks in the periphery during head motion.",
-  "avoid": "Skip VRS when pixel shading is cheap, at 1080p and below, when lighting and materials run in compute shaders, on hardware without Tier 2 for content-adaptive use, and on 2D, pixel-art or text-heavy games. Lower the render scale with a temporal upscaler instead. Never coarsen UI or the passes that write the final image.",
-  "verify": "Show the rate overlay and check calm areas are coarse while edges, text and detailed materials stay at 1x1. Compare screenshots with VRS on and off at 100 percent zoom; differences should be invisible at normal viewing. Measure GPU time of the geometry and lighting passes on and off in the same view; report saved percentage alongside the share of tiles at each rate.",
-  "terms": [
-   "VRS",
-   "variable rate shading",
-   "coarse pixel shading",
-   "shading rate image",
-   "foveated rendering",
-   "contrast adaptive shading",
-   "Tier 2 VRS"
-  ],
-  "levers": [
-   "rate source, per draw or screen tile: where coarse shading lands",
-   "edge threshold: saving against visible blocks",
-   "which passes opt in: artifacts in sensitive ones",
-   "render resolution: the saving shrinks at low resolution",
-   "cost of building the rate image: it can exceed the saving",
-   "interaction with dynamic resolution: which one gives way first"
-  ],
-  "bar": {
-   "shipped": "A rate image built by edge detection on the last frame's final color, reprojected to the current one, coarsens flat and blurred areas, sensitive passes can take a more conservative copy or stay at full rate, and dynamic resolution only steps in if the frame is still over budget.",
-   "tells": [
-    "Blocky text, edges or translucency",
-    "The frame is slower with it on because the rate image costs more than it saves",
-    "Blurred areas under depth of field still shade at full rate"
-   ],
-   "cost": "Gears 5 on an AMD 6900 XT at 4K Ultra: 13.3 ms down to 12.3 ms at the quality setting.",
-   "source": "Moving Gears to Tier 2 Variable Rate Shading"
-  }
- },
- "mesh-shaders": {
-  "prompt": "Build meshlets offline with meshoptimizer: meshopt_buildMeshlets with 64 vertices, 96 triangles and cone_weight 0.25, then meshopt_computeMeshletBounds for sphere and normal cone. Treat the size as a setting: NVIDIA recommends up to 64/126, AMD up to 128/256. Store per meshlet: vertex index list, packed 8-bit local triangle indices, bounding sphere, cone axis and cutoff. Task/amplification shader: one thread per meshlet, skipping ids past the meshlet count. With d = center - cameraPos, cull if the sphere is outside the frustum, if it fails the Hi-Z test, or if dot(d, coneAxis) >= coneCutoff * length(d) + radius (all triangles face away). Skip the cone test for two-sided materials, and move camera and cone into the same space for scaled or animated meshes. Compact survivors with a wave/subgroup prefix count if one wave covers the group, else with a groupshared atomic counter, and dispatch one mesh group per survivor. Mesh shader: 64-128 threads; call SetMeshOutputCounts, then transform vertices and write primitive indices. Fall back to an index-buffer path where mesh shaders are unsupported. Report meshlets tested, culled by each test, and vertices shaded per frame.",
-  "symptoms": [
-   "vertex shading is the bottleneck on dense meshes",
-   "back faces of dense meshes still cost vertex work",
-   "GPU-driven culling is per object and too coarse",
-   "the input assembler limits throughput",
-   "need to generate geometry on the GPU"
-  ],
-  "engines": {
-   "unity": "Unity 6 has no mesh shader stage: its shader directives stop at vertex, tessellation, geometry and fragment. Use the GPU Resident Drawer, or compute culling into Graphics.RenderMeshIndirect, or a native rendering plugin for DX12/Vulkan mesh shaders.",
-   "unreal": "Nanite uses mesh shaders for its hardware-rasterized clusters where the GPU supports them (`r.Nanite.MeshShaderRasterization`). There is no mesh shader path for materials on regular meshes, so turn Nanite on instead of writing one.",
-   "godot": "Godot has no mesh shader stage (checked in 4.8). Godot's RenderingDevice compute can cull meshlets and write indirect draw arguments as an alternative."
-  },
-  "vr": "Mesh shaders help VR scenes that are vertex-bound; cull meshlets against the union of both eye frustums, or use multiview with per-view culling in the task shader.",
-  "avoid": "Skip mesh shaders for low-poly or stylized games, mobile targets without support, and teams without a GPU-driven renderer to plug them into. They do not reduce pixel shading cost, which is the usual bottleneck.",
-  "verify": "Count meshlets tested and culled per test per frame; on a closed mesh about half of the triangles face away, so that is the ceiling for cone culling; the culled share must rise when meshlets get smaller. Zero means a wrong sign or cutoff. Then fly close along the surface and compare with cone culling off: any hole means the test is too aggressive. Compare vertex shader invocations (pipeline statistics query) between the classic and mesh path. Profile the task shader pass; it should cost far less than the vertex work it saves. Check the fallback path renders identically.",
-  "terms": [
-   "mesh shader",
-   "task shader",
-   "amplification shader",
-   "meshlet",
-   "cone culling",
-   "VK_EXT_mesh_shader",
-   "DispatchMesh"
-  ],
-  "levers": [
-   "meshlet size: culling precision against per-meshlet cost",
-   "per-meshlet frustum, cone and occlusion tests: how much is rejected",
-   "task stage amplification: whether it saves more than it costs",
-   "payload and vertex output size: bandwidth between stages",
-   "level of detail selection: tiny triangles",
-   "fallback path: hardware without mesh shaders"
-  ],
-  "bar": {
-   "shipped": "A GPU-driven pipeline culls whole meshes and then their meshlets, tests occlusion with everything in the scene able to occlude, down to single-pixel precision, and draws only what survives.",
-   "tells": [
-    "A whole mesh is submitted when a corner of it shows",
-    "Only hand-picked occluders hide anything",
-    "Meshlet bounds are never tested"
-   ],
-   "source": "How Northlight makes Alan Wake 2 shine"
-  }
- },
- "virtualized-geometry": {
-  "prompt": "For opaque, high-poly meshes, build a cluster hierarchy offline. Use meshoptimizer's demo/clusterlod.h, or do the steps yourself: split triangles into clusters of up to 128 (meshopt_buildMeshletsFlex); group 8-32 adjacent clusters (meshopt_partitionClusters); merge each group and simplify it to half its triangles with the group's border vertices locked (meshopt_simplifyWithAttributes with a vertex lock, or meshopt_SimplifyLockBorder); split the result into new clusters; regroup and repeat until nothing simplifies further. Store for each group one bounding sphere and one error. The error must be at least the largest error of its children, and the sphere must contain their spheres. Every cluster keeps the values of the group it came from and of the group it was simplified into, and all clusters of a group must share exactly the same values, or cracks appear. At runtime in compute: traverse the hierarchy, cull by frustum and two-phase Hi-Z, and select a cluster when its projected error is at most 1 pixel and its parent's is above 1 pixel. Start by drawing everything with the hardware rasterizer; add a compute rasterizer for clusters with edges under 32 pixels once profiling shows that small triangles are the limit. Write a 64-bit visibility buffer (depth, cluster id, triangle id), then shade in a deferred material pass. Stream cluster pages on demand and always keep the root loaded.",
-  "symptoms": [
-   "LOD switches pop visibly",
-   "huge meshes need hand-made LODs",
-   "cracks between parts of a mesh at different detail",
-   "triangle count limits the art",
-   "tiny triangles make the GPU slow"
-  ],
-  "engines": {
-   "unity": "No built-in virtualized geometry in Unity 6 (checked in 6.7). The GPU Resident Drawer, LOD Groups and the automatic Mesh LOD (6.2 and later) cover instancing and classic LOD; a Nanite-style system would need a custom SRP pass with meshoptimizer-built clusters and compute culling.",
-   "unreal": "Enable Nanite on static meshes, skeletal meshes and geometry collections in their editors, or in bulk in the Content Browser (right-click > Nanite > Enable). It needs DirectX 12 with Shader Model 6. Opaque and masked materials work, and masked ones cost more. Not supported in 5.9: translucent materials, mesh decals, morph targets, forward rendering, MSAA, stereo rendering and lighting channels. Check with the Nanite visualization modes (Triangles, Clusters, Overdraw). `r.Nanite.MaxPixelsPerEdge` (default 1) trades detail for speed. Nanite Foliage (assemblies, voxels, skinning) is still experimental.",
-   "godot": "No virtualized geometry in Godot (checked in 4.8). Godot generates automatic mesh LODs on import (meshoptimizer-based) and supports visibility ranges for HLOD, which cover part of the same need."
-  },
-  "vr": "Do not plan a VR game around Nanite: Epic lists stereo rendering and the forward renderer among the features it does not support. Use authored or automatic LODs, HLOD and instancing. In a custom system, select clusters by the eye with the larger projected error, and measure the fixed cost of the visibility buffer and material pass at headset resolution before committing.",
-  "avoid": "Avoid it for translucent surfaces, meshes with morph targets, VR, and low-poly stylized games where triangle count is not the bottleneck: use automatic LODs with instancing there. For grass and leaves compare it with LOD meshes and impostors first. A custom compute rasterizer needs 64-bit atomics, so keep a hardware path for GPUs without them.",
-  "verify": "View clusters colored by LOD level and fly toward a large mesh: detail should increase smoothly with no visible pop. Check for cracks by rendering on a bright background. Log triangles drawn per frame; it should track screen resolution, not scene triangle count. Zoom in and out on one mesh and count selected clusters that overlap: every patch of the surface must be covered exactly once. Compare GPU time and disk size against a three-LOD version of the same scene.",
-  "terms": [
-   "Nanite",
-   "virtual geometry",
-   "cluster LOD",
-   "cluster DAG",
-   "visibility buffer",
-   "software rasterization",
-   "micropolygon"
-  ],
-  "levers": [
-   "screen-space error threshold: triangles drawn against visible faceting",
-   "cluster size and hierarchy: how finely detail follows distance",
-   "streaming pool and disk format: pop-in against memory",
-   "software against hardware rasterization: cost of tiny triangles",
-   "material count: cost of the shading passes",
-   "what it cannot hold, such as deforming or translucent meshes: the second path"
-  ],
-  "bar": {
-   "shipped": "Meshes are cut into clusters with a level hierarchy chosen per cluster without cracks, culled and rasterized entirely on the GPU into a buffer of depth and IDs, with a software rasterizer for tiny triangles and streaming of the data on demand, so the triangle count stays about constant however complex the scene is.",
-   "tells": [
-    "Triangle count or frame time grows with scene detail",
-    "Cracks between neighboring patches",
-    "Detail pops when turning quickly",
-    "Thin or deforming things fall apart or are missing"
-   ],
-   "cost": "In the Unreal Engine 5 demos on console, at about 1400p upsampled to 4K: about 2.5 ms to cull and rasterize and about 2 ms for materials.",
-   "source": "Nanite: A Deep Dive"
-  }
  },
  "tile-based-gpus": {
   "prompt": "Audit every render pass on the target device before changing anything. From a capture (Arm Performance Studio, the vendor's render stage trace, RenderDoc or Xcode), list for each pass its attachments, sizes, sample count, load action and store action. Then: 1) set load to clear or don't care unless the pass reads the old contents; 2) set store to don't care for depth, stencil and multisampled attachments that no later pass samples; 3) resolve MSAA through the pass's resolve attachment, not a later resolve or blit; 4) make attachments that never leave the tile transient and lazily allocated (memoryless on Metal); 5) merge passes where the second reads only the same pixel of the first, using subpasses or framebuffer fetch; 6) on OpenGL ES call glInvalidateFramebuffer before the framebuffer is unbound. Change one thing at a time and measure external read and write bytes and GPU time.",
@@ -1104,47 +548,213 @@
    "source": "NCSoft Lineage W improves sustained performance and prevents thermal throttling by using ADPF"
   }
  },
- "visibility-buffer-materials": {
-  "prompt": "First measure: capture the GPU frame on the target hardware and record the material or base pass time and quad overdraw. Only if small triangles dominate, build the resolve: a 32-bit visibility target holding instance and triangle IDs; a compute pass that counts pixels per material, prefix sums, and writes a pixel list; one indirect compute dispatch per material shader that fetches indices and vertices from buffers, computes perspective-correct barycentrics with screen derivatives, interpolates attributes, and writes the existing G-buffer so lighting is unchanged. In the material graph compiler, emit derivatives for each node on a path to a texture coordinate and sample with explicit gradients. Keep alpha-tested and vertex-animated geometry correct in the visibility pass, or leave them on the old path.",
+ "render-scale": {
+  "prompt": "Render the 3D scene into a viewport of renderScale × the output size and upscale it before drawing the UI at native resolution; drive renderScale from GPU frame time (not CPU or fps) with a target ~10 % under the budget, separate up/down thresholds and a few frames of smoothing, clamp it to a minimum the art still survives (e.g. 0.6), and, only if the engine or upscaler does not already handle it, start with a texture mip bias of log2(renderScale) so textures do not blur.",
   "symptoms": [
-   "material pass cost rises steeply as meshes get denser at the same resolution",
-   "textures are blurry or sparkle along triangle edges after moving shading to compute",
-   "one material with a UV distortion samples the wrong mip",
-   "visibility path is slower than deferred on simple scenes",
-   "deformed or skinned meshes shade with wrong attributes"
+   "GPU-bound at native resolution",
+   "frame rate drops in heavy scenes only",
+   "image sharpness pumps up and down",
+   "textures look blurrier at lower resolution",
+   "UI text blurry after lowering resolution"
   ],
   "engines": {
-   "unity": "No built-in path is assumed. Plan it as custom Scriptable Render Pipeline work with its own shader compilation.",
-   "unreal": "Nanite already resolves materials from a visibility buffer, with GPU-driven material passes. Tune material count and complexity there instead of writing a resolve.",
-   "godot": "No built-in path is assumed. Plan it as engine rendering code and a material compiler change."
+   "unity": "URP asset Render Scale for fixed scaling. Use HDRP Dynamic Resolution settings in HDRP; Camera Allow Dynamic Resolution + ScalableBufferManager.ResizeBuffers(); Quest: OVRManager Enable Dynamic Resolution with min/max scale.",
+   "unreal": "r.ScreenPercentage; r.DynamicRes.OperationMode 2 with r.DynamicRes.MinScreenPercentage / MaxScreenPercentage and r.DynamicRes.FrameTimeBudget. On PC, UGameUserSettings::RunHardwareBenchmark then ApplyHardwareBenchmarkResults picks starting scalability levels.",
+   "godot": "Project Settings → Rendering → Scaling 3D → Scale; set Viewport.scaling_3d_scale at runtime from your own GPU-time controller."
   },
-  "vr": "The fixed classification cost and vertex fetches are paid at high resolution and frame rate, and standalone headsets use tile-based GPUs where forward with MSAA is the usual path. Do not adopt it for VR without a measured win on the headset.",
-  "avoid": "Don't build it for scenes with large triangles and cheap materials. Don't replace derivatives with a fixed or distance-based mip. Don't write a custom resolve inside Unreal for Nanite meshes. Don't dispatch over the full screen once per material.",
-  "verify": "Compare mip level and final color against the rasterized G-buffer on the same camera, including grazing angles, tiled UVs, UV distortion and triangle edges. Time each pass (visibility, classification, material, lighting) on big-triangle, ten-pixel and one-pixel scenes, and compare with the old path on the minimum GPU. Assert that the per-material counts sum to the number of covered pixels.",
+  "vr": "VR adjusts the eye-buffer scale (Meta's Dynamic Resolution, PSVR2 resolution scaling, SteamVR's per-app resolution) because a missed frame costs far more than a softer one; drive it from GPU time against the 11.1 ms (90 Hz) or 8.3 ms (120 Hz) budget and keep head-locked UI on compositor layers at native resolution.",
+  "avoid": "Do not add dynamic resolution to a CPU-bound game: set the scale to 0.5 and if frame time hardly drops, pixels are not the bottleneck. If GPU time is steady and a fixed scale or a settings slider already meets the budget on your lowest device, skip the controller. Pixel-art and 2D games should use integer scaling, not a fractional scale. Never drive it from fps or CPU time, and never scale the UI with the scene.",
+  "verify": "First check that GPU time responds: at scale 0.7 only 49% of the pixels are shaded, so a pixel-bound frame should drop clearly; separate fixed GPU work from pixel cost. Run a 60 s stress scene with spikes and log render scale and GPU ms per frame. Check that the scale holds steady between thresholds, falls above the high threshold and recovers below the low one. Report missed deadlines at minimum scale. Check that the scale never goes below your minimum (for example 0.6), and a steady workload does not cause repeated oscillations. Take a screenshot and check that the UI is still sharp at native resolution.",
   "terms": [
-   "visibility buffer",
-   "material classification",
-   "indirect dispatch",
-   "prefix sum",
-   "analytic derivatives",
-   "barycentric coordinates",
-   "quad utilization",
-   "material depth"
+   "dynamic resolution",
+   "DRS",
+   "resolution scale",
+   "screen percentage",
+   "r.ScreenPercentage",
+   "resolution scaling",
+   "Scaling 3D",
+   "adaptive resolution",
+   "dynamic resolution scaling",
+   "ScalableBufferManager",
+   "lower resolution rendering"
   ],
   "levers": [
-   "Triangle size in pixels, set by LOD and resolution: the main source of the gain or loss.",
-   "Material cost: long graphs hide the fetch and interpolation overhead and short ones expose it.",
-   "Classification method: per-pixel lists, tiles or a material depth test.",
-   "Vertex data packing and coherence: small triangles make each pixel fetch different vertices.",
-   "The cheaper alternative: better LODs that remove small triangles from a deferred or forward renderer."
+   "internal resolution range: GPU time against sharpness",
+   "controller response: how fast it drops and recovers",
+   "upscaling filter and history: what the lower resolution looks like",
+   "jitter pattern: detail recovered over frames",
+   "which passes scale: interface and text stay native",
+   "CPU-bound frames: where scaling gains nothing"
   ],
   "bar": {
-   "shipped": "Nanite of 2021 rasterized visibility once, built a material depth buffer in compute, and culled per-material screen tiles from a 32-bit mask before shading, so that a material covering little of the screen cost little.",
+   "shipped": "Internal resolution follows the load from any size in its range, not only half or full, a temporal upsampler always outputs the same size and adapts its subpixel jitter to motion, so the picture degrades gradually from supersampled to native.",
    "tells": [
-    "A full-screen pass for every material",
-    "Mip selection that differs from the rasterized path at triangle edges"
+    "Sharpness jumps between two fixed levels",
+    "The output size itself changes",
+    "Thin lines shimmer at low scale",
+    "The interface blurs with the scene"
    ],
-   "source": "Nanite: A Deep Dive"
+   "source": "Dynamic Temporal Antialiasing and Upsampling in Call of Duty"
+  }
+ },
+ "temporal-reprojection": {
+  "prompt": "Implement the shared temporal layer. 1) Jitter: each frame add a Halton (2,3) offset (index 1 through 8 or 16, minus 0.5, in pixels) to the projection matrix, and keep the unjittered matrices for motion vectors. 2) Velocity: write an RG16F screen-space vector (current UV minus previous UV, jitter removed, converted to the SDK sign and scale at integration) for every visible mesh using last frame's model matrix and last frame's skinned or animated vertex positions; derive camera-only motion for everything else from depth. 3) Resolve: take the velocity from the closest-depth pixel of the 3x3, read history at uv - velocity, clip it to the 3x3 YCoCg box (mean +/- 1 sigma), blend 5-10% new. Reject history on cuts, invalid previous projections, off-screen reads and disocclusions. Compare expected previous depth with stored depth in the same space. Reduce history on reactive pixels. Convert back to RGB before storing. Add debug views for velocity length and for clip amount.",
+  "symptoms": [
+   "ghost trails behind moving characters, particles or foliage",
+   "the whole image smears when i turn the camera",
+   "thin lines and wires flicker or crawl with temporal AA on",
+   "objects moved by a vertex shader leave a blurry streak",
+   "a few frames of the old scene show after a camera cut or teleport"
+  ],
+  "engines": {
+   "unity": "URP: Camera > Rendering > Anti-aliasing > Temporal Anti-aliasing (TAA), with Quality and Contrast Adaptive Sharpening, and Base Blend Factor, Jitter Scale, Mip Bias and Variance Clamp Scale under Advanced Properties. TAA cannot be combined with MSAA, Camera Stacking or Dynamic Resolution; STP forces TAA. URP runs a motion vector pass only when a feature such as TAA or motion blur asks for one; per-object vectors need a MotionVectors pass in the shader and Mesh Renderer > Additional Settings > Motion Vectors set to Per Object Motion (Camera Motion Only skips the pass; Force No Motion writes zeros). URP does not support motion vectors for transparent materials, so fast alpha-blended effects ghost. HDRP: Frame Settings > Motion Vectors with Opaque Object Motion and Transparent Object Motion (transparent is off by default). Read the result as _MotionVectorTexture, or find the motion vector pass in the Frame Debugger and view its render target.",
+   "unreal": "r.AntiAliasingMethod 4 is TSR (default), 2 is the older TAA, which still exposes r.TemporalAASamples (default 8; allowed 4, 8, 16, 32, 64), r.TemporalAACurrentFrameWeight (default 0.04, so 96% history) and r.TemporalAAFilterSize (default 1.0). Velocity settings live under Project Settings > Rendering > Optimizations: the Velocity Pass option (r.VelocityOutputPass 0 depth pass, 1 base pass, 2 after base pass) and 'Output velocities due to vertex deformation' (on by default), which gives skinned meshes and World Position Offset animation their previous-frame positions. By default translucent materials never write velocity; the TSR page describes the material option, and the Previous Frame Switch node covers custom previous-frame math. Debug: Show > Visualize > Motion Blur (arrows), Reprojection and Temporal Upscaler, `vis SceneVelocity`, and r.TSR.Visualize 0-7 (0 accumulated sample count, 1 parallax disocclusion, 2-5 history reject, clamp and resurrection masks).",
+   "godot": "Forward+ only: Project Settings > Rendering > Anti Aliasing > Quality > Use TAA (default off), or Viewport.use_taa. Godot's docs say motion vectors cover camera and object motion, and that particles and skinned meshes may show artifacts. TAA applies a -0.5 texture mipmap bias. FSR 2.2 (Scaling 3D > Mode, since 4.2, Forward+ only) provides its own temporal AA and makes the Use TAA setting ignored. To see the vectors, set Viewport > Debug Draw to Motion Vectors (Viewport.DEBUG_DRAW_MOTION_VECTORS, Forward+ only), which draws vector lines over the image. Mobile and Compatibility renderers have no TAA."
+  },
+  "vr": "TAA needs a jitter and a history per eye, and head rotation causes constant disocclusion, so ghosting is visible at close range (Playdead's code simply turns jitter off when stereo is enabled). Most forward VR titles use 4x MSAA. If you use a temporal upscaler, test both eyes, confirm the motion vectors include head rotation, and reset history on recenter.",
+  "avoid": "Do not write your own temporal resolver if the engine already ships TAA, TSR, STP or FSR 2: enable it and spend the time making motion vectors correct. Skip temporal techniques in pixel-art, 2D and integer-scaled games, in VR titles that already run clean on forward MSAA, and in scenes where most surfaces cannot produce a correct vector. If you only need smoother edges on a static or slow game, SMAA or MSAA is smaller, has no ghosting and needs no motion vectors.",
+  "verify": "Add a debug view that prints motion vector length in pixels. With a static camera and a static scene the maximum should stay under about 0.05 px once jitter is removed, and a constant pan across a flat wall should show one smooth value; animated characters, particles and scrolling surfaces should each differ from their background. Ghost test: move a bright 32 px square at 10 px per frame across black, capture the frame, and measure the trail behind it, which should be no more than about 2-3 px; check that the measured vector maps a point back 10 px, then zero the vector and confirm this correspondence test fails. Flicker test: hold the camera still on a fence for 120 frames and check that the mean absolute difference between consecutive resolved frames stays within a few levels of 255. Log the share of pixels where history was clipped: in a still scene it should settle near the share of edge pixels, and compare against a known-good capture of this scene.",
+  "terms": [
+   "TAA",
+   "temporal anti-aliasing",
+   "TSR",
+   "temporal super resolution",
+   "FSR 2",
+   "DLSS",
+   "STP",
+   "motion vectors",
+   "velocity buffer",
+   "history buffer",
+   "sub-pixel jitter",
+   "Halton sequence",
+   "neighborhood clamping",
+   "variance clipping",
+   "YCoCg",
+   "disocclusion",
+   "ghosting"
+  ],
+  "levers": [
+   "motion vector coverage: what ghosts",
+   "disocclusion handling: trails behind moving edges",
+   "history constraint: ghosting against flicker",
+   "blend weight: stability against lag",
+   "history filter: blur after many frames",
+   "jitter sequence: which detail is recovered"
+  ],
+  "bar": {
+   "shipped": "History is fetched with camera and per-object velocity, taking the velocity of the closest depth in a 3x3 neighborhood so moving edges carry their background correctly, and is clipped toward the colors around the current pixel before blending, with motion blur covering where it has to be thrown away.",
+   "tells": [
+    "Ghost trails behind characters",
+    "A halo of aliasing around moving silhouettes",
+    "Transparent or unwritten motion smears",
+    "History survives a camera cut"
+   ],
+   "source": "Temporal Reprojection Anti-Aliasing in INSIDE"
+  }
+ },
+ "upscaling": {
+  "prompt": "For temporal reconstruction, feed the upscaler the low-resolution color, depth, per-pixel motion vectors for everything that moves (skinned meshes, particles, scrolling UVs), the sub-pixel jitter (Halton sequence) and a reactive mask for transparent effects; use the SDK's mip bias and motion vector convention, accounting for automatic engine bias; upscale before post-processing that should run at output resolution and before the UI; reset history on camera cuts; and offer quality presets (Quality ≈ 67 %, Balanced ≈ 58 %, Performance 50 %) on PC.",
+  "symptoms": [
+   "image blurry after lowering resolution",
+   "ghosting or smearing behind moving objects or particles",
+   "thin lines and fences break up when upscaled",
+   "textures look blurrier with upscaling on",
+   "trails after a camera cut"
+  ],
+  "engines": {
+   "unity": "URP asset > Quality. Unity 6.7: Upscaler Priority, a list that runs the first upscaler the device supports (Bilinear, FSR 1, STP, and with vendor packages FSR 3 and 4, DLSS, MetalFX, PSSR). Older Unity 6 versions: Upscaling Filter (Bilinear, FSR 1, STP). HDRP: Dynamic Resolution in the HDRP asset, plus the camera's settings. Motion vectors must be on for animated objects.",
+   "unreal": "TSR is the default (r.AntiAliasingMethod 4) with r.ScreenPercentage; DLSS, FSR and XeSS via vendor plugins. For TSR inspect Output Depth and Velocity on translucent materials. Use reactive masks where supported by the selected plugin.",
+   "godot": "Scaling 3D Mode: Bilinear, FSR 1.0 (spatial) or FSR 2.2 (temporal); mip bias applied automatically."
+  },
+  "vr": "Temporal upscalers are rarely used in VR: constant head motion makes ghosting obvious and the history fights reprojection. VR titles usually combine a modest render scale with MSAA, foveated rendering and, at most, a spatial upscale or the compositor's own sharpening.",
+  "avoid": "Do not add an upscaler if you already render at native resolution within budget, if the game is pixel art or 2D, or if the CPU is the bottleneck. Do not choose a temporal upscaler when most of your content lacks motion vectors (vertex-animated meshes, many alpha-blended effects, scrolling textures) until you have fixed that: use spatial upscaling or accept the ghosting. In VR prefer spatial or the platform's option. Avoid stacking upscalers. Follow the integration's AA requirements. STP uses TAA preprocessing and spatial filters may need an anti-aliased input.",
+  "verify": "Compare GPU ms at native resolution and at about 0.67 scale with the upscaler on: measure the net saving including reconstruction. Take native and upscaled screenshots of the same frame and compare crops of thin wires, text and foliage. Test ghosting by strafing past an animated character, particles and a scrolling texture while capturing frames, looking for trails behind them. After a camera cut, assert the first frame shows no blend of the old view. Print the mip bias and compare it with the active SDK recommendation including automatic bias.",
+  "terms": [
+   "DLSS",
+   "FSR",
+   "XeSS",
+   "TSR",
+   "TAAU",
+   "FSR 2",
+   "FSR 3",
+   "NIS",
+   "STP",
+   "temporal upscaling",
+   "super resolution",
+   "Temporal Super Resolution"
+  ]
+ },
+ "frame-generation": {
+  "prompt": "Integrate frame generation through the vendor SDK (FSR 3 frame generation via the FidelityFX SDK, DLSS Frame Generation via Streamline, XeSS Frame Generation) after upscaling. Provide per frame: color before UI, depth, motion vectors in the SDK's required convention and resolution, the camera matrices and a flag on camera cuts to reset. Render UI to a separate texture or use the SDK's UI callback so HUD elements are not interpolated. Follow the SDK latency requirements and use supported latency controls. Pace presentation so generated and rendered frames alternate at even intervals. Expose it as a player option, off by default when the base frame rate is under about 60 fps, and show base and output frame rates separately in the performance overlay. Measure input-to-photon latency with and without it.",
+  "symptoms": [
+   "the frame counter is high but the game feels laggy",
+   "HUD text smears or ghosts with frame generation on",
+   "one blurry frame after every camera cut",
+   "uneven frame pacing with frame generation",
+   "artifacts around fast-moving objects at low frame rates"
+  ],
+  "engines": {
+   "unity": "The upscaler settings of URP and HDRP (DLSS, FSR, STP) only upscale. Frame generation needs a vendor plugin or a native integration that owns presentation. Keep UI on a separate camera or overlay so it can be excluded.",
+   "unreal": "Install the NVIDIA DLSS (Streamline) or AMD FSR plugins; enable Frame Generation and Reflex or Anti-Lag in the plugin settings. UI drawn by Slate/UMG is composited after generation when the plugin's UI hint is set up.",
+   "godot": "Godot's FSR 2 option is for upscaling. Check native integration support for frame presentation before offering frame generation."
+  },
+  "vr": "Desktop frame generation is not used in VR; VR runtimes have their own reprojection (asynchronous timewarp and spacewarp), which synthesizes frames from head pose and motion vectors with tight latency rules.",
+  "avoid": "Do not use it in competitive multiplayer, rhythm or fighting games where latency matters most, from base rates under about 60 fps, or as a way to meet a frame-rate target on paper. Do not interpolate across camera cuts or menus.",
+  "verify": "Compare input-to-photon latency using a high-speed camera or compatible hardware with generation off and on at matched settings. Test latency modes only in supported combinations. Label software marker intervals separately. Record frame pacing: presented frames should arrive at even intervals. Check HUD elements in a screen recording at 1/4 speed for smearing. Cut the camera and confirm no blended frame appears.",
+  "terms": [
+   "frame generation",
+   "DLSS 3",
+   "DLSS Frame Generation",
+   "FSR 3",
+   "frame interpolation",
+   "Reflex",
+   "Anti-Lag",
+   "optical flow"
+  ]
+ },
+ "variable-rate-shading": {
+  "prompt": "First find the ceiling: set a 2x2 rate for every opaque draw and measure. A finished version keeps roughly 30 to 50 percent of that saving; if it is too small, stop. Then add Tier 2 VRS with a screen-space shading rate image. Query support and the tile size (8, 16 or 32). Each frame, run a compute pass over last frame's tone-mapped, gamma-encoded luminance (0 to 1), reprojected with the motion vectors, and rescaled if dynamic resolution changed the frame size. Per tile, find the largest luminance range inside any 4x4 block and inside any 2x2 block: use 4x4 if the first is below the threshold and the device supports it, else 2x2 if the second is, else 1x1. Start the threshold at 0.015 and tune it with an overlay. Force 1x1 on UI, text, the reticle and high-frequency materials; optionally raise the threshold with screen motion or strong depth-of-field blur. Bind the image for the opaque and translucent geometry passes, and set 1x1 again before the passes that write the final image. Compute passes ignore the image. Expose the threshold and a debug overlay tinting tiles by rate; log the fraction of pixel-shader invocations saved and the GPU time of the affected passes.",
+  "symptoms": [
+   "pixel shading cost dominates the GPU frame",
+   "4K output is too expensive",
+   "lowering resolution blurs edges too much",
+   "large calm areas of the screen cost as much as detailed ones",
+   "VR frame misses the budget at full resolution"
+  ],
+  "engines": {
+   "unity": "URP, Unity 6.1 or later: check ShadingRateInfo.supportsPerImageTile, read ShadingRateInfo.imageTileSize, and set the rate image in your own render graph pass. Works with DirectX 12 on Windows, Vulkan on Android, and on consoles. The Frame Debugger shows shading rates since 6.3. For VR use the XR foveated rendering setting, which drives VRS or the platform's foveation.",
+   "unreal": "`r.VRS.Enable 1` turns on hardware rate images (needs `r.VRS.Support`, on by default); `r.VRS.ContrastAdaptiveShading 1` builds the rate image from the previous frame's luminance, and `r.VRS.Preview` shows it. Nanite materials are shaded in compute and use `r.VRS.EnableSoftware` with `r.Nanite.SoftwareVRS`. For VR: Project Settings > Rendering > VR, or `xr.VRS.FoveationLevel` (0 to 4) and `xr.VRS.GazeTrackedFoveation`.",
+   "godot": "Project Settings > Rendering > VRS (advanced settings) for the root viewport, or the same properties on a Viewport. Mode Texture uses a rate image you supply; mode XR generates one for foveation. Forward+ and Mobile only; on hardware without support nothing changes, so check with the --verbose output."
+  },
+  "vr": "VRS is a main tool for foveated rendering: full rate in the center or where the eye tracker says the user looks, coarse rates in the periphery that the lens already blurs. Keep the transition gradual and test for visible blocks in the periphery during head motion.",
+  "avoid": "Skip VRS when pixel shading is cheap, at 1080p and below, when lighting and materials run in compute shaders, on hardware without Tier 2 for content-adaptive use, and on 2D, pixel-art or text-heavy games. Lower the render scale with a temporal upscaler instead. Never coarsen UI or the passes that write the final image.",
+  "verify": "Show the rate overlay and check calm areas are coarse while edges, text and detailed materials stay at 1x1. Compare screenshots with VRS on and off at 100 percent zoom; differences should be invisible at normal viewing. Measure GPU time of the geometry and lighting passes on and off in the same view; report saved percentage alongside the share of tiles at each rate.",
+  "terms": [
+   "VRS",
+   "variable rate shading",
+   "coarse pixel shading",
+   "shading rate image",
+   "foveated rendering",
+   "contrast adaptive shading",
+   "Tier 2 VRS"
+  ],
+  "levers": [
+   "rate source, per draw or screen tile: where coarse shading lands",
+   "edge threshold: saving against visible blocks",
+   "which passes opt in: artifacts in sensitive ones",
+   "render resolution: the saving shrinks at low resolution",
+   "cost of building the rate image: it can exceed the saving",
+   "interaction with dynamic resolution: which one gives way first"
+  ],
+  "bar": {
+   "shipped": "A rate image built by edge detection on the last frame's final color, reprojected to the current one, coarsens flat and blurred areas, sensitive passes can take a more conservative copy or stay at full rate, and dynamic resolution only steps in if the frame is still over budget.",
+   "tells": [
+    "Blocky text, edges or translucency",
+    "The frame is slower with it on because the rate image costs more than it saves",
+    "Blurred areas under depth of field still shade at full rate"
+   ],
+   "cost": "Gears 5 on an AMD 6900 XT at 4K Ultra: 13.3 ms down to 12.3 ms at the quality setting.",
+   "source": "Moving Gears to Tier 2 Variable Rate Shading"
   }
  }
 }

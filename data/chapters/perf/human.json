@@ -90,47 +90,6 @@
   ]
  },
  {
-  "slug": "frustum-culling",
-  "num": "38",
-  "name": "Frustum culling",
-  "title": "Frustum culling: skip what the camera cannot see",
-  "level": "intro",
-  "tagline": "Do not draw what the camera cannot see",
-  "text": "Turn around in a big level and the frame rate should not care what is behind you. But if the game sends every object to the GPU every frame, the town behind your back still costs work to submit and transform, even though it shades no visible pixels.\n\nA camera sees a pyramid of space with its tip cut off, the ==view frustum==. Anything entirely outside it cannot appear on screen, so it should never be sent. The test is cheap because it never looks at the mesh: it checks a simple ==bounding sphere or box== around each object against the frustum's six planes. Engines do it for you, usually with a tree or grid so whole groups are skipped at once.\n\nCulling is only as good as the bounds. A skinned boss whose bounding box was taken from its rest pose vanishes when its raised arm is the only part on screen, and grass bent by a shader pops out at the edges. Shadow casters need their own test against the light's view, because a tree behind you can still throw its shadow in front of you. In the demo the top village still draws every pink object outside the yellow view.",
-  "sections": [
-   [
-    "When to use it",
-    "It is on by default in the main engines, so your work is to give it good data. Write your own for custom renderers, instanced crowds or GPU particles. It does not help with objects hidden behind a wall; that is occlusion culling."
-   ],
-   [
-    "Implementation example",
-    "```\nplanes = camera.sixPlanes()  // inward unit normals, distances scaled with them, same space as center\n\nfunction inView(center, radius):\n    for p in planes:\n        if dot(p.normal, center) + p.distance < -radius: return false\n    return true\n\ndrawList = objects.filter(o -> inView(o.bounds.center, o.bounds.radius))\n```"
-   ],
-   [
-    "Common mistakes",
-    "Fixing a character that disappears at the edge of the screen by turning culling off, when its bounds are too small. Testing only the center point, which removes large objects that are half visible. Stopping AI or timers for objects that are not drawn. Merging props across the whole level into one mesh whose bounds are always in view."
-   ]
-  ],
-  "related": [
-   [
-    "occlusion-culling",
-    "Occlusion culling"
-   ],
-   [
-    "level-of-detail",
-    "Level of detail"
-   ],
-   [
-    "spatial-partitioning",
-    "Spatial partitioning"
-   ],
-   [
-    "draw-calls",
-    "Draw calls"
-   ]
-  ]
- },
- {
   "slug": "overdraw",
   "num": "37",
   "name": "Overdraw",
@@ -172,133 +131,6 @@
   ]
  },
  {
-  "slug": "level-of-detail",
-  "num": "39",
-  "name": "Level of detail",
-  "title": "Level of detail (LOD): fewer triangles far away",
-  "level": "intro",
-  "tagline": "Simpler models for things far away",
-  "text": "A rock with 1,280 triangles looks great at your feet. A hundred meters away it covers ten pixels, and the GPU still processes the detailed mesh and shades lots of tiny, wasteful triangles.\n\n==Level of detail (LOD)== keeps two to four simpler versions of a model and swaps them as it shrinks on screen. In the demo the rocks go from 1,280 to 80 to 20 triangles, and with the wireframe off the change is hard to spot. Pick the version by ==screen size==, the share of the screen the object covers, not by distance alone, so zooming a sniper scope brings the detail back.\n\nThe cost is the swap you can see, called popping, and the extra memory and art time for each version. Switch back up at a slightly larger size than you switch down, about 10 percent, so an object at the boundary does not flicker between versions, and crossfade where the pop is visible. Tools such as meshoptimizer generate the simpler meshes automatically.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it for trees, rocks, buildings, characters and anything that appears both near and far. Reduce more than triangles: use fewer bones, cheaper materials and slower animation updates. A small room or a fixed camera rarely needs it. Unreal's Nanite does this automatically for supported meshes."
-   ],
-   [
-    "Implementation example",
-    "```\nDOWN = [0.25, 0.08, 0.02]  // levels 0 to 2 draw, 3 is hidden\n// Start at level 0. Keep testing hidden objects.\n// Approximate fraction of screen height for a distant sphere in perspective.\nsize = radius / (viewDepth * tan(verticalFov / 2))\nwhile level < len(DOWN) and size < DOWN[level]: level += 1\nwhile level > 0 and size > DOWN[level - 1] * 1.1: level -= 1\n```"
-   ],
-   [
-    "Common mistakes",
-    "Switching on one exact value, so the model flickers when the camera breathes. Simplifying until the outline changes, which the eye notices before anything else. Keeping the full set of bones on a character ten pixels tall. Making the first step too late, so the expensive version is used almost everywhere. Using a different version for the shadow than for the object, which leaves dark patches on its surface."
-   ]
-  ],
-  "related": [
-   [
-    "mipmaps",
-    "Mipmaps"
-   ],
-   [
-    "frustum-culling",
-    "Frustum culling"
-   ],
-   [
-    "draw-calls",
-    "Draw calls"
-   ],
-   [
-    "billboarding",
-    "Billboarding"
-   ]
-  ],
-  "family": {
-   "intro": "LOD variants differ in what they swap for the full model and how smooth the swap is. The cheap ones swap meshes by distance, and the heavy ones change how the whole scene is stored.",
-   "rows": [
-    {
-     "name": "Discrete LOD meshes",
-     "when": "1976 →",
-     "idea": "Keep two to four simpler versions of each model and switch by projected screen size, with a margin so it does not flicker at the boundary.",
-     "cost": "low; extra meshes in memory and one size test per object",
-     "good": "simple, predictable, works everywhere, and also cuts bones, materials and animation cost",
-     "bad": "visible pops at the switch; every LOD is another asset to make and keep",
-     "src": {
-      "source": "clark-hierarchical-geometric-models"
-     }
-    },
-    {
-     "name": "Cross-fade / dithered transitions",
-     "when": "2010s →",
-     "idea": "Draw both LODs during the switch and blend them with a fade value the engine passes to the shader, typically as a dither pattern so nothing needs sorting. Unity's LOD Group has a Cross Fade mode for this.",
-     "cost": "low to medium; two LODs drawn during the overlap, extra shader variants",
-     "good": "hides the pop of discrete LODs without changing the assets",
-     "bad": "a dither shows without TAA or an upscaler; double cost while fading; shadow casters must fade the same way",
-     "src": {
-      "kind": "docs",
-      "title": "Make LOD transitions smooth in LOD Group",
-      "by": "Unity Technologies",
-      "year": 2026,
-      "venue": "Unity Manual (Unity 6)",
-      "url": "https://docs.unity3d.com/Manual/lod/lod-transitions-lod-group.html"
-     }
-    },
-    {
-     "name": "Impostors",
-     "when": "1995 →",
-     "idea": "Replace a distant object (a tree, a building) with a textured quad, or a set of captured views chosen by view direction. A cluster can be baked into one image.",
-     "cost": "very low per object; two triangles and a texture lookup, plus memory for the views",
-     "good": "forests and crowds at far distances for almost nothing; batches well",
-     "bad": "flat: parallax errors up close; lighting is baked into the views unless normals and depth are captured; pops between views",
-     "src": {
-      "kind": "paper",
-      "title": "Visual navigation of large environments using textured clusters",
-      "by": "Paulo W. C. Maciel, Peter Shirley",
-      "year": 1995,
-      "venue": "I3D 1995",
-      "doi": "10.1145/199404.199420"
-     }
-    },
-    {
-     "name": "HLOD (merged proxy meshes)",
-     "when": "2001 →",
-     "idea": "Merge a cluster of nearby objects into one simplified mesh and one material that replaces all of them at a distance. Unreal's World Partition HLOD layers do this and also stand in for streaming cells that are not loaded.",
-     "cost": "low at runtime; a bake step and storage for the proxies",
-     "good": "cuts draw calls as well as triangles, by grouping many objects in one draw",
-     "bad": "must be rebuilt when the content changes; merged materials lose detail; a visible switch from the cluster to the objects",
-     "src": {
-      "kind": "paper",
-      "title": "HLODs for faster display of large static and dynamic environments",
-      "by": "Carl Erikson, Dinesh Manocha, William V. Baxter III",
-      "year": 2001,
-      "venue": "I3D 2001",
-      "doi": "10.1145/364338.364376"
-     }
-    },
-    {
-     "name": "Progressive meshes (continuous LOD)",
-     "when": "1996 →",
-     "idea": "Store a coarse base mesh plus an ordered list of vertex splits. Apply as many as the budget allows, so the mesh can have a triangle count near the target, even per view.",
-     "cost": "medium; applying splits and updating buffers each frame",
-     "good": "fine steps in detail and smooth transitions when vertices morph between levels",
-     "bad": "per-frame mesh changes fight static GPU buffers and instancing; awkward with skinning, UV seams and hard edges; rarely used in games",
-     "src": {
-      "ref": "Progressive Meshes"
-     }
-    },
-    {
-     "name": "Virtualized geometry (Nanite)",
-     "when": "2021, Unreal Engine 5",
-     "idea": "Cut meshes into small clusters in a hierarchy. Each frame, pick clusters whose error is about a pixel, cull on the GPU, and draw tiny triangles with a software rasterizer.",
-     "cost": "high fixed cost that stays roughly flat as scene detail grows",
-     "good": "no LOD authoring and no pops, film-detail meshes, and detail scales with the screen",
-     "bad": "supports a limited set of mesh and material types, so keep another LOD path for the rest; large data; a baseline cost on low-end GPUs",
-     "src": {
-      "source": "nanite-a-deep-dive"
-     }
-    }
-   ]
-  }
- },
- {
   "slug": "profiling-instrumentation",
   "num": "73",
   "name": "Profiling and instrumentation",
@@ -332,305 +164,6 @@
    [
     "garbage-collection-hitches",
     "Garbage collection hitches"
-   ]
-  ]
- },
- {
-  "slug": "render-scale",
-  "num": "56",
-  "name": "Render scale and dynamic resolution",
-  "title": "What is render scale? Dynamic resolution explained",
-  "level": "core",
-  "tagline": "shade fewer pixels when the frame is late",
-  "text": "A big explosion fills the screen and the frame takes 22 ms instead of 16. You could ship a game that always runs at a lower resolution to survive the worst moment, or you could lower it only during that moment.\n\nGPU cost grows with the number of pixels shaded, and pixels grow with the square of the resolution: rendering at 70 percent width and height shades 49 percent of the pixels. The ==render scale== is the factor on each side, 70 percent here. ==Dynamic resolution== changes it every frame from the measured GPU time, dropping when a heavy scene would miss the deadline and rising again when there is room, so the frame rate holds and sharpness gives way instead.\n\nThe controller is the hard part. Without ==hysteresis== and smoothing the resolution pumps up and down every second, which players notice more than a steady lower resolution. Drive it from GPU time, not frame rate, aim about 10 percent under budget, and grow slowly. Draw the UI afterwards at native resolution so text stays sharp, and pair it with a good upscaler so the drop is hard to see.",
-  "sections": [
-   [
-    "When to use it",
-    "Whenever the GPU is the bottleneck and the content varies: open worlds, effects-heavy fights, and every VR title, where a missed frame costs more than a softer one. Not useful when the CPU is the bottleneck: fewer pixels do not help there."
-   ],
-   [
-    "Implementation example",
-    "```\nwanted = scale  // hold in the dead band or without a valid timing\ngpuMs = gpuTimer.latestValidOr(target * 0.85)\nif gpuMs > target * 0.95:  wanted = scale * sqrt(target * 0.9 / gpuMs)     // pixels ~ scale²\nelif gpuMs < target * 0.75: wanted = min(1, scale + 0.02)                 // creep back up slowly\nscale = clamp(lerp(scale, wanted, 0.2), minScale, 1)                       // smoothing\nrender(scene, viewport = outputSize * scale, mipBias = autoBias ? defaultBias : log2(scale))\nupscale(to: outputSize); drawUI(nativeResolution)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Scaling linearly with the time ratio, forgetting that cost goes with the square of the scale. One threshold for up and down, so the resolution oscillates. Reacting to CPU time or fps. Scaling the UI with the scene. No minimum, so a stress spike turns the image to mush. Leaving dynamic resolution on while profiling, which hides the cost you are measuring."
-   ]
-  ],
-  "related": [
-   [
-    "upscaling",
-    "Upscaling: spatial and temporal"
-   ],
-   [
-    "frame-budget",
-    "Frame budget"
-   ],
-   [
-    "foveated-rendering",
-    "Foveated rendering"
-   ]
-  ]
- },
- {
-  "slug": "occlusion-culling",
-  "num": "55",
-  "name": "Occlusion culling",
-  "title": "What is occlusion culling? Skip hidden objects",
-  "level": "core",
-  "tagline": "skip what is behind the wall",
-  "text": "In a city street the camera's view contains hundreds of buildings, but you can only see the few nearest ones; the rest are hidden behind them. Frustum culling keeps all of them, because they are all inside the view.\n\n==Occlusion culling== skips objects hidden behind closer ones. Baked systems (Unreal's precomputed visibility, and the older occlusion culling in Unity, which is being retired) cut a static level into cells offline and store what each cell can see. Runtime systems test object bounds against a depth image of the big ==occluders==: hardware occlusion queries, a small software-rasterized depth buffer on the CPU, or a ==hierarchical Z pyramid== built on the GPU from the previous frame's depth.\n\nThe test itself costs time and has a delay, so it pays off only where large occluders hide many objects: cities, interiors, hills. Mark big walls and buildings as occluders and small or see-through props (fences, lamps) only as occludees, then check with the culling visualization and draw-call counts that it removes more than it costs.",
-  "sections": [
-   [
-    "When to use it",
-    "In dense scenes with large occluders. Skip it in open fields, space scenes and top-down cameras, where little is hidden and the test only adds cost."
-   ],
-   [
-    "Implementation example",
-    "```\n// runtime hierarchical-Z occlusion\ndepthPyramid = buildHiZ(depthOfOccluders)          // current opaque depth, larger = farther\nfor obj in frustumVisible:\n    if crossesNearPlane(obj.bounds): draw(obj); continue\n    rect, nearestZ = projectBounds(obj.bounds)\n    level = mipForSize(rect)\n    if nearestZ > maxDepth(depthPyramid, level, rect): skip(obj)   // fully behind occluders\n    else: draw(obj)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Marking every small prop as an occluder, which bloats the bake and the test. Expecting it to help in an open landscape. Forgetting to rebake after moving walls. Doors and moving occluders treated as static, so objects pop in when the door opens."
-   ]
-  ],
-  "related": [
-   [
-    "frustum-culling",
-    "Frustum culling"
-   ],
-   [
-    "draw-calls",
-    "Draw calls"
-   ],
-   [
-    "level-of-detail",
-    "Level of detail"
-   ]
-  ]
- },
- {
-  "slug": "potentially-visible-sets",
-  "num": "100",
-  "name": "Potentially visible sets (PVS)",
-  "title": "Potentially visible sets (PVS) explained",
-  "level": "core",
-  "tagline": "work out offline which rooms can ever see which, then skip the rest with a lookup",
-  "text": "Quake had to run on a 1996 Pentium, and its levels were mazes of rooms. From any room you can only ever see a few of the others, and that fact never changes, so why work it out again every frame?\n\nA ==potentially visible set (PVS)== lists, for each region of a level, every other region that might be visible from anywhere inside it. It is computed offline: split the level into cells (BSP leaves in Quake), find the openings between them, the ==portals==, and test whether a line of sight can pass through a chain of portals (Teller and Séquin, 1991). At runtime the engine finds the camera's cell and draws only the cells on its list, one bit test each. Quake stored each list as a run-length compressed bit vector; Source compiles them with VVIS; Unreal's precomputed visibility volumes and Unity's older baked occlusion culling are the same idea.\n\nThe set is ==conservative== (it may include cells that are actually hidden) and static: it knows nothing about doors, moving walls or anything placed after the bake, and one small leak in the level can flood visibility everywhere. Runtime occlusion handles dynamic scenes, so many engines use both.",
-  "sections": [
-   [
-    "When to use it",
-    "Indoor or occluder-heavy static levels where the CPU or GPU cannot afford runtime occlusion queries: mobile, standalone VR, older consoles, corridor shooters. Skip it for open worlds, procedural or destructible levels, and scenes where most occluders move."
-   ],
-   [
-    "Implementation example",
-    "```\n// Offline. Assume every movable door can open.\nfor src in cells:\n    visible[src] = {src}\n    flood(src, src, allSightlinesFrom(src), {src})\n\nflood(src, cell, lines, path):\n    for portal in cell.portals:\n        if portal.to in path: continue\n        nextLines = conservativeClip(lines, portal)\n        if provenEmpty(nextLines): continue\n        visible[src].add(portal.to)\n        flood(src, portal.to, nextLines, path union {portal.to})\n\n// Runtime. Include every cell touched by the current bounds.\nc = cellAt(camera.pos)\nfor obj in objects:\n    cells = overlappingCells(obj.bounds)\n    if c is missing or cells.empty or intersects(visible[c], cells):\n        if inFrustum(obj): draw(obj)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Letting the bake 'see' through tiny gaps and holes in level geometry, so whole areas stay visible. Cells that are too small, which blows up bake time and memory, or too big, which makes the set useless. Forgetting the camera can be in no cell (noclip, cutscenes, spectator) and drawing nothing. Treating the PVS as exact and using it for gameplay line of sight. Not rebaking after moving walls, so geometry pops in late."
-   ]
-  ],
-  "related": [
-   [
-    "bsp-trees",
-    "BSP trees"
-   ],
-   [
-    "portal-rendering",
-    "Portal rendering"
-   ],
-   [
-    "occlusion-culling",
-    "Occlusion culling"
-   ],
-   [
-    "frustum-culling",
-    "Frustum culling"
-   ],
-   [
-    "spatial-partitioning",
-    "Spatial partitioning"
-   ],
-   [
-    "draw-calls",
-    "Draw calls"
-   ],
-   [
-    "level-of-detail",
-    "Level of detail"
-   ]
-  ]
- },
- {
-  "slug": "portal-rendering",
-  "num": "101",
-  "name": "Portal rendering",
-  "title": "Portal rendering: doors, mirrors and Portal",
-  "level": "core",
-  "tagline": "look through a doorway or a mirror by rendering only what fits through it",
-  "text": "Look through a doorway into the next room and you see a slice of it: only what fits through the door frame. A renderer can use that shape directly, both to skip what you cannot see and to show you somewhere else entirely.\n\nFor culling, a level is split into cells joined by ==portals== (doors, windows). Starting in the camera's cell, the renderer projects each portal to the screen, shrinks the view to that rectangle, and recurses into the next cell only if anything is left (Luebke and Georges, 1995). Unlike a PVS it runs live, so opening a door just works. For see-through effects, a portal is a window into another place or a mirror: render the scene again from a ==virtual camera== moved through the portal and show it only inside the portal's outline, with a stencil mask or a render texture. Anything between the virtual camera and the portal must be cut away, and the clean way is an ==oblique projection== that puts the near plane on the portal plane (Lengyel, 2005).\n\nEach visible see-through portal is another scene render, and a portal seen through a portal is another one again, so you can cap the recursion depth and draw a flat fallback at the limit.",
-  "sections": [
-   [
-    "When to use it",
-    "Indoor levels with clear rooms and doorways (culling), and gameplay or visual effects that need a true view into another space: mirrors, security cameras, portals, magic windows. For shiny floors or water, screen-space or planar reflections are usually cheaper."
-   ],
-   [
-    "Implementation example",
-    "```\n// Paired upright portals, both local +Z axes point out of their door.\n// For each camera start in its entry cell with a fresh path.\nvisit(cell, cam, rect, depth, path):\n    drawCell(cell, cam, rect)\n    for p in cell.openPortals:\n        r = rect.intersect(clippedScreenBounds(p, cam))\n        if r.empty: continue\n        if p.isSeeThrough:\n            if depth >= MAX_DEPTH: drawFallback(p, r); continue\n            v = cam.clone()\n            v.world = p.dest.world * rotateY(180 degrees) * inverse(p.world) * cam.world\n            v.proj = obliqueNear(cam.baseProj, planeInView(p.dest, v))\n            with freshTargetAs(image):\n                visit(p.dest.exitCell, v, r, depth + 1, {p.dest.exitCell})\n            drawPortalSurface(p, image, r)\n        elif p.to not in path:\n            visit(p.to, cam, r, depth, path union {p.to})\n```"
-   ],
-   [
-    "Common mistakes",
-    "Clipping with a user clip plane only on some shaders, so objects behind the destination portal leak into the view. Forgetting the oblique near plane hurts depth precision, giving z-fighting far away. Unlimited recursion when two portals face each other. Rendering portals that are tiny on screen at full cost. Teleporting the player through a portal without also transforming velocity, and showing a one-frame flash when the camera crosses the portal plane because the near plane clips the portal mesh."
-   ]
-  ],
-  "related": [
-   [
-    "potentially-visible-sets",
-    "Potentially visible sets (PVS)"
-   ],
-   [
-    "bsp-trees",
-    "BSP trees"
-   ],
-   [
-    "occlusion-culling",
-    "Occlusion culling"
-   ],
-   [
-    "reflections",
-    "Reflections"
-   ],
-   [
-    "frustum-culling",
-    "Frustum culling"
-   ],
-   [
-    "z-fighting",
-    "Z-fighting"
-   ],
-   [
-    "draw-calls",
-    "Draw calls"
-   ]
-  ]
- },
- {
-  "slug": "garbage-collection-hitches",
-  "num": "76",
-  "name": "Garbage collection hitches",
-  "title": "Garbage collection stutter: find and stop GC spikes",
-  "level": "core",
-  "tagline": "stop making trash every frame",
-  "text": "Your game runs at a locked 60 fps, then every few seconds it stutters for a frame, and the stutters come more often in big fights. Nothing in the profiler looks slow, except one spike labeled GC.\n\nIn C#, Java, Lua or Unreal's UObject system, memory for objects nobody references any more is reclaimed by a ==garbage collector== that runs now and then. Every new list, string or closure created in Update adds to the pile, and when the collector runs it may have to scan many live objects and can take several milliseconds: a ==hitch==. Big fights make more garbage, so the hitches come faster.\n\nThere are two levers. Make less garbage: reuse lists and buffers, ==pool== spawned objects, and avoid string building, boxing, LINQ and closures in per-frame code; the profiler's GC Alloc column should read zero for most frames. And control when collection runs: turn on incremental collection, which spreads the work over several frames, and collect explicitly at natural pauses such as loading screens and menus.",
-  "sections": [
-   [
-    "When to use it",
-    "Any engine with a garbage-collected scripting layer: Unity (C#), Unreal (UObjects), Godot (C#), plus Lua/JS scripting. Most visible in long sessions, on consoles and on low-memory mobile devices."
-   ],
-   [
-    "Implementation example",
-    "```\n// before: allocates every frame -> can contribute to periodic collection\nvoid Update() { var hits = Physics.RaycastAll(ray); label.text = \"HP \" + hp; }\n// after: reuse a buffer, grow and retry if full. Use a TextMeshPro label.\nRaycastHit[] hitBuf = new RaycastHit[32];\nvoid Update() {\n    int n = Physics.RaycastNonAlloc(ray, hitBuf);\n    while (n == hitBuf.Length) {\n        hitBuf = new RaycastHit[hitBuf.Length * 2];\n        n = Physics.RaycastNonAlloc(ray, hitBuf);\n    }\n    if (hp != shownHp) { shownHp = hp; label.SetText(\"HP {0}\", hp); }   // only when it changes\n}\n// settings: incremental GC on; GC.Collect() only on loading screens\n```"
-   ],
-   [
-    "Common mistakes",
-    "Measuring GC only in short tests, while the hitch appears after minutes. Pooling objects but still allocating in their reset code. Calling a full collect during gameplay to 'clean up'. Building strings every frame for UI that did not change. In Unreal, huge numbers of UObjects that the collector has to walk every time."
-   ]
-  ],
-  "related": [
-   [
-    "object-pooling",
-    "Object pooling"
-   ],
-   [
-    "profiling-instrumentation",
-    "Profiling and instrumentation"
-   ],
-   [
-    "frame-budget",
-    "Frame budget"
-   ]
-  ]
- },
- {
-  "slug": "shader-compilation-hitches",
-  "num": "74",
-  "name": "Shader compilation hitches",
-  "title": "Shader compilation stutter: PSOs and precaching",
-  "level": "core",
-  "tagline": "compile it during loading, not during the explosion",
-  "text": "The first time a boss casts its fire spell, the game freezes for a tenth of a second. The second time it is smooth. After a driver update, the freeze is back. On PC this is one of the most common complaints about modern games.\n\nModern graphics APIs need a compiled ==pipeline state object (PSO)==, the shaders plus blend, depth and vertex-layout state, before anything can be drawn. If that combination was never compiled on this machine, the driver compiles it on the spot, which takes from a few to hundreds of milliseconds, the first time that effect, material or enemy appears. The fix is to know which pipelines the game uses and compile them early: during loading, from a ==PSO cache== recorded in playtests and shipped with the game, or in the background with a simpler fallback drawn meanwhile.\n\nConsoles ship precompiled pipelines for one known GPU, so this is mostly a PC problem, and it grows with the number of material ==permutations==. Unreal's PSO precaching, Unity's shader warm-up and Godot 4's ubershaders are the engine tools; the Dolphin emulator's ubershaders showed the fallback idea in 2017.",
-  "sections": [
-   [
-    "When to use it",
-    "Any PC or console game on DirectX 12, Vulkan or Metal, and Android: the first time a material, effect or vertex layout is drawn, it can stall for tens to hundreds of milliseconds. Consoles avoid most of it with offline compilation, PC does not."
-   ],
-   [
-    "Implementation example",
-    "```\nonLoad():\n    warmCompatibleFallbacks()\n    for desc in recordedStatesForCurrentSettings: requestOnce(desc)\n    waitForCriticalPipelines()\n\nonDraw(desc):\n    entry = requestOnce(desc)  // look up or enqueue once\n    if entry.ready: drawWith(entry.pipeline)\n    else: drawWith(readyFallbackFor(desc))\n```"
-   ],
-   [
-    "Common mistakes",
-    "Testing only on dev machines whose driver cache is already warm, so hitches never show. Too many material permutations, so the cache never covers them all. Compiling the cache on the main thread during gameplay. Forgetting effects that only appear late in the game. Clearing the shader cache on every patch without recompiling during loading."
-   ]
-  ],
-  "related": [
-   [
-    "frame-budget",
-    "Frame budget"
-   ],
-   [
-    "fragment-shader",
-    "Fragment shader"
-   ],
-   [
-    "profiling-instrumentation",
-    "Profiling and instrumentation"
-   ]
-  ]
- },
- {
-  "slug": "multithreading",
-  "num": "183",
-  "name": "Multithreading and job systems",
-  "title": "Multithreading in games: job systems explained",
-  "level": "core",
-  "tagline": "share the work without making the frame wait",
-  "text": "Your game uses one CPU core at 100 percent while seven others sit idle, and the simulation is late every frame. Moving the slow loop to another thread seems obvious, yet the frame does not get faster: the main thread now just waits for the worker.\n\nA frame finishes when the last piece of work it needs is ready. So first count the work: if twice as many objects take four times as long, look for a loop over pairs, and a grid can remove most of it on one core. Then split what remains into ==jobs==, independent ranges of items that a ==thread pool== takes from a queue as cores become free. Give every job the same frozen input and its own slice of the output; if two threads touch the same value and one writes without synchronization, that is a ==data race==, and the result can change between runs.\n\nSchedule jobs early, do unrelated work, and join them just before the first reader needs the results. The longest chain of dependent jobs sets a floor on frame time that no number of cores can beat, and each job has overhead, so batches of about 64 items are a good start. Unity's Job System, Unreal's Task Graph and Naughty Dog's fiber-based system (Gyrling, GDC 2015) are this idea at scale.",
-  "sections": [
-   [
-    "When to use it",
-    "Use jobs when CPU work still misses the frame budget after removing wasted work and there are independent batches such as pose sampling, path requests or terrain generation. A browser worker also helps when an expensive task can finish later and the page needs to stay responsive. For a small loop, a GPU bottleneck or a chain where each result depends on the last, keep it serial."
-   ],
-   [
-    "Implementation example",
-    "```\n// One simulation tick. The pool and both arrays already exist.\nfunction tick(dt):\n    group = pool.newGroup()\n    for start in range(0, count, 64):\n        end = min(count, start + 64)\n        group.submit(updateRange, start, end, current, next, dt)\n    prepareUI()  // independent of next\n    group.join()\n    swap(current, next)\n    applyTransforms(current)\n\nfunction updateRange(start, end, src, dst, dt):\n    for i in range(start, end):\n        dst[i] = integrate(src, i, dt)\n```"
-   ],
-   [
-    "Web workers",
-    "Keep a worker alive across frames. Send a compact snapshot with postMessage. Messages normally clone the data. Transferring an ArrayBuffer hands ownership to the receiver and detaches it on the sender, so keep a separate completed snapshot for drawing and transfer the spare back for reuse. Tag replies with the tick and discard stale results. For optional work, coalesce requests while one is in flight. For simulation, preserve tick order and never draw half a tick or block the browser waiting for a message."
-   ],
-   [
-    "Common mistakes",
-    "Starting a thread per object spends the frame on setup. One job per tiny operation can cost more to queue than to run. Reading a neighbor while another job moves it makes the result depend on scheduling. A lock around the whole loop puts the work back in series. Waiting immediately after dispatch leaves no work to overlap. An unbounded queue can keep rendering smooth while input falls seconds behind."
-   ]
-  ],
-  "related": [
-   [
-    "profiling-instrumentation",
-    "Profiling and instrumentation"
-   ],
-   [
-    "spatial-partitioning",
-    "Spatial partitioning"
-   ],
-   [
-    "time-slicing",
-    "Time slicing"
-   ],
-   [
-    "data-oriented-design",
-    "Data-oriented design and ECS"
    ]
   ]
  },
@@ -759,6 +292,125 @@
   }
  },
  {
+  "slug": "garbage-collection-hitches",
+  "num": "76",
+  "name": "Garbage collection hitches",
+  "title": "Garbage collection stutter: find and stop GC spikes",
+  "level": "core",
+  "tagline": "stop making trash every frame",
+  "text": "Your game runs at a locked 60 fps, then every few seconds it stutters for a frame, and the stutters come more often in big fights. Nothing in the profiler looks slow, except one spike labeled GC.\n\nIn C#, Java, Lua or Unreal's UObject system, memory for objects nobody references any more is reclaimed by a ==garbage collector== that runs now and then. Every new list, string or closure created in Update adds to the pile, and when the collector runs it may have to scan many live objects and can take several milliseconds: a ==hitch==. Big fights make more garbage, so the hitches come faster.\n\nThere are two levers. Make less garbage: reuse lists and buffers, ==pool== spawned objects, and avoid string building, boxing, LINQ and closures in per-frame code; the profiler's GC Alloc column should read zero for most frames. And control when collection runs: turn on incremental collection, which spreads the work over several frames, and collect explicitly at natural pauses such as loading screens and menus.",
+  "sections": [
+   [
+    "When to use it",
+    "Any engine with a garbage-collected scripting layer: Unity (C#), Unreal (UObjects), Godot (C#), plus Lua/JS scripting. Most visible in long sessions, on consoles and on low-memory mobile devices."
+   ],
+   [
+    "Implementation example",
+    "```\n// before: allocates every frame -> can contribute to periodic collection\nvoid Update() { var hits = Physics.RaycastAll(ray); label.text = \"HP \" + hp; }\n// after: reuse a buffer, grow and retry if full. Use a TextMeshPro label.\nRaycastHit[] hitBuf = new RaycastHit[32];\nvoid Update() {\n    int n = Physics.RaycastNonAlloc(ray, hitBuf);\n    while (n == hitBuf.Length) {\n        hitBuf = new RaycastHit[hitBuf.Length * 2];\n        n = Physics.RaycastNonAlloc(ray, hitBuf);\n    }\n    if (hp != shownHp) { shownHp = hp; label.SetText(\"HP {0}\", hp); }   // only when it changes\n}\n// settings: incremental GC on; GC.Collect() only on loading screens\n```"
+   ],
+   [
+    "Common mistakes",
+    "Measuring GC only in short tests, while the hitch appears after minutes. Pooling objects but still allocating in their reset code. Calling a full collect during gameplay to 'clean up'. Building strings every frame for UI that did not change. In Unreal, huge numbers of UObjects that the collector has to walk every time."
+   ]
+  ],
+  "related": [
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "profiling-instrumentation",
+    "Profiling and instrumentation"
+   ],
+   [
+    "frame-budget",
+    "Frame budget"
+   ]
+  ]
+ },
+ {
+  "slug": "shader-compilation-hitches",
+  "num": "74",
+  "name": "Shader compilation hitches",
+  "title": "Shader compilation stutter: PSOs and precaching",
+  "level": "core",
+  "tagline": "compile it during loading, not during the explosion",
+  "text": "The first time a boss casts its fire spell, the game freezes for a tenth of a second. The second time it is smooth. After a driver update, the freeze is back. On PC this is one of the most common complaints about modern games.\n\nModern graphics APIs need a compiled ==pipeline state object (PSO)==, the shaders plus blend, depth and vertex-layout state, before anything can be drawn. If that combination was never compiled on this machine, the driver compiles it on the spot, which takes from a few to hundreds of milliseconds, the first time that effect, material or enemy appears. The fix is to know which pipelines the game uses and compile them early: during loading, from a ==PSO cache== recorded in playtests and shipped with the game, or in the background with a simpler fallback drawn meanwhile.\n\nConsoles ship precompiled pipelines for one known GPU, so this is mostly a PC problem, and it grows with the number of material ==permutations==. Unreal's PSO precaching, Unity's shader warm-up and Godot 4's ubershaders are the engine tools; the Dolphin emulator's ubershaders showed the fallback idea in 2017.",
+  "sections": [
+   [
+    "When to use it",
+    "Any PC or console game on DirectX 12, Vulkan or Metal, and Android: the first time a material, effect or vertex layout is drawn, it can stall for tens to hundreds of milliseconds. Consoles avoid most of it with offline compilation, PC does not."
+   ],
+   [
+    "Implementation example",
+    "```\nonLoad():\n    warmCompatibleFallbacks()\n    for desc in recordedStatesForCurrentSettings: requestOnce(desc)\n    waitForCriticalPipelines()\n\nonDraw(desc):\n    entry = requestOnce(desc)  // look up or enqueue once\n    if entry.ready: drawWith(entry.pipeline)\n    else: drawWith(readyFallbackFor(desc))\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing only on dev machines whose driver cache is already warm, so hitches never show. Too many material permutations, so the cache never covers them all. Compiling the cache on the main thread during gameplay. Forgetting effects that only appear late in the game. Clearing the shader cache on every patch without recompiling during loading."
+   ]
+  ],
+  "related": [
+   [
+    "frame-budget",
+    "Frame budget"
+   ],
+   [
+    "fragment-shader",
+    "Fragment shader"
+   ],
+   [
+    "profiling-instrumentation",
+    "Profiling and instrumentation"
+   ]
+  ]
+ },
+ {
+  "slug": "multithreading",
+  "num": "183",
+  "name": "Multithreading and job systems",
+  "title": "Multithreading in games: job systems explained",
+  "level": "core",
+  "tagline": "share the work without making the frame wait",
+  "text": "Your game uses one CPU core at 100 percent while seven others sit idle, and the simulation is late every frame. Moving the slow loop to another thread seems obvious, yet the frame does not get faster: the main thread now just waits for the worker.\n\nA frame finishes when the last piece of work it needs is ready. So first count the work: if twice as many objects take four times as long, look for a loop over pairs, and a grid can remove most of it on one core. Then split what remains into ==jobs==, independent ranges of items that a ==thread pool== takes from a queue as cores become free. Give every job the same frozen input and its own slice of the output; if two threads touch the same value and one writes without synchronization, that is a ==data race==, and the result can change between runs.\n\nSchedule jobs early, do unrelated work, and join them just before the first reader needs the results. The longest chain of dependent jobs sets a floor on frame time that no number of cores can beat, and each job has overhead, so batches of about 64 items are a good start. Unity's Job System, Unreal's Task Graph and Naughty Dog's fiber-based system (Gyrling, GDC 2015) are this idea at scale.",
+  "sections": [
+   [
+    "When to use it",
+    "Use jobs when CPU work still misses the frame budget after removing wasted work and there are independent batches such as pose sampling, path requests or terrain generation. A browser worker also helps when an expensive task can finish later and the page needs to stay responsive. For a small loop, a GPU bottleneck or a chain where each result depends on the last, keep it serial."
+   ],
+   [
+    "Implementation example",
+    "```\n// One simulation tick. The pool and both arrays already exist.\nfunction tick(dt):\n    group = pool.newGroup()\n    for start in range(0, count, 64):\n        end = min(count, start + 64)\n        group.submit(updateRange, start, end, current, next, dt)\n    prepareUI()  // independent of next\n    group.join()\n    swap(current, next)\n    applyTransforms(current)\n\nfunction updateRange(start, end, src, dst, dt):\n    for i in range(start, end):\n        dst[i] = integrate(src, i, dt)\n```"
+   ],
+   [
+    "Web workers",
+    "Keep a worker alive across frames. Send a compact snapshot with postMessage. Messages normally clone the data. Transferring an ArrayBuffer hands ownership to the receiver and detaches it on the sender, so keep a separate completed snapshot for drawing and transfer the spare back for reuse. Tag replies with the tick and discard stale results. For optional work, coalesce requests while one is in flight. For simulation, preserve tick order and never draw half a tick or block the browser waiting for a message."
+   ],
+   [
+    "Common mistakes",
+    "Starting a thread per object spends the frame on setup. One job per tiny operation can cost more to queue than to run. Reading a neighbor while another job moves it makes the result depend on scheduling. A lock around the whole loop puts the work back in series. Waiting immediately after dispatch leaves no work to overlap. An unbounded queue can keep rendering smooth while input falls seconds behind."
+   ]
+  ],
+  "related": [
+   [
+    "profiling-instrumentation",
+    "Profiling and instrumentation"
+   ],
+   [
+    "spatial-partitioning",
+    "Spatial partitioning"
+   ],
+   [
+    "time-slicing",
+    "Time slicing"
+   ],
+   [
+    "data-oriented-design",
+    "Data-oriented design and ECS"
+   ]
+  ]
+ },
+ {
   "slug": "memory-bandwidth",
   "num": "398",
   "name": "Memory bandwidth budgets",
@@ -800,6 +452,174 @@
    [
     "virtualized-geometry",
     "Virtualized geometry"
+   ]
+  ]
+ },
+ {
+  "slug": "tile-based-gpus",
+  "num": "495",
+  "name": "Tile-based GPUs: what to load and store",
+  "title": "Tile-based GPUs: load and store on mobile",
+  "level": "core",
+  "tagline": "On a phone, say what each pass needs to read and keep, or pay for whole screens nobody looks at.",
+  "text": "Your scene runs well on a desktop and, on a phone or a standalone headset, loses milliseconds before drawing anything interesting. Often the GPU is copying a whole screen into itself at the start of a pass, and writing a depth buffer back that nothing will ever read.\n\nA mobile GPU usually works in ==tiles==. It first finds which triangles touch each small square of the screen, then finishes one square at a time in a little memory next to the shader cores. Arm's Mali uses 16 × 16 pixel tiles. Blending and depth tests happen in that memory, so they are cheap. Only the trip to and from main memory costs power and time.\n\nYou control that trip for every attachment, the color, depth and stencil images a pass draws into. The ==load action== says what to fetch before the pass: the old contents, a clear color, or nothing. The ==store action== says what to write after it: keep it, or throw it away. Depth usually ends as throw it away. A forgotten setting looks correct on screen and only shows up in a profiler.\n\nThe same rule shapes ==MSAA==. The extra samples can be averaged in tile memory and only the finished pixels written out. Resolve them in a separate step instead and every sample goes to memory and back. Splitting one pass into two has the same effect, which is why extra full-screen passes hurt much more here than on a desktop card.",
+  "sections": [
+   [
+    "Implementation example",
+    "Meta shows a profile of a 1216 × 1344 eye buffer that loads and stores what it does not need. Loading color and depth takes about 1.5 ms of a 10.6 ms surface, and storing depth and stencil another 0.9 ms. Clear or invalidate at the start, discard depth at the end, and those lines shrink."
+   ],
+   [
+    "When to use it",
+    "Check load and store actions on any game that runs on phones, standalone headsets or other tile-based hardware, and again whenever you add a camera, a render texture or a post-processing pass."
+   ],
+   [
+    "Why it matters today",
+    "Clearing is often skipped on desktop to save work. On a tiler a clear or an invalidate is what tells the driver not to fetch the old image, so the habit has to be reversed."
+   ],
+   [
+    "Common mistakes",
+    "Leaving depth set to store because it is the default. Resolving MSAA as its own pass. Copying the screen mid-frame for one effect, which forces a store and a load. Keeping a transient image as a real allocation in memory."
+   ]
+  ],
+  "related": [
+   [
+    "memory-bandwidth",
+    "Memory bandwidth"
+   ],
+   [
+    "anti-aliasing",
+    "Anti-aliasing"
+   ],
+   [
+    "post-stack",
+    "Post-processing stack"
+   ],
+   [
+    "gpu-frame-captures",
+    "GPU frame captures"
+   ],
+   [
+    "vr-frame-budget",
+    "VR frame budget"
+   ]
+  ]
+ },
+ {
+  "slug": "handheld-pcs",
+  "num": "670",
+  "name": "Handheld PCs",
+  "title": "Make your game run well on Steam Deck and handheld PCs",
+  "level": "core",
+  "tagline": "Your desktop game, held in two hands, on a battery",
+  "text": "Your game runs on a ==Steam Deck== without a single change. Then somebody plays it: the inventory text is unreadable, the prompts ask for the E key, naming a save opens nothing to type with, and the battery is gone before the boss.\n\nA handheld runs PC games with a different body. The Steam Deck LCD has a 7-inch screen at 1280×800, sticks, buttons, two trackpads and a touchscreen, no keyboard, and a battery Valve rates at 2 to 8 hours of play.\n\nValve reviews games on it and shows a badge. For ==Deck Verified==, the physical controls must reach everything with no settings changed, prompts must match them, text entry must work with a controller, the default settings must give a playable frame rate, which on the Deck means 30 fps at 800p, and no character may be shorter than 9 pixels, about 1 mm on that screen. Valve recommends 12. The review changes the badge, not whether you can sell there.\n\nText is where finished games get stuck. The makers of Star Vortex reached Verified after reworking their interface to scale to 140%, which meant showing item comparisons one at a time.\n\nMany other handheld PCs run Windows, and Microsoft has its own optional compatibility check for them, covering controller input, icons, text entry, resolution and legibility. Design for the small screen, the controller and the battery, and both get easier.",
+  "sections": [
+   [
+    "When to use it",
+    "From the start of any PC game with a controller-friendly genre, and before a release if your interface was designed for a monitor at arm's length. A game that needs a mouse and dense windows can still be Playable with a good default layout; decide whether the badge is worth redesigning for."
+   ],
+   [
+    "Implementation example",
+    "```\nrun at 1280x800 in a window, controller only:\n  reach every screen, finish a level, type a name\n  screenshot the densest menu and measure the smallest glyph (>= 9 px, aim for 12)\n  plug the mouse back: do the prompts follow the last input?\non the handheld:\n  default settings hold 30 fps or better in the worst scene\n  cap the frame rate and offer the cap in options\n  sleep mid-level, wake, and carry on; repeat with the network off\n```"
+   ],
+   [
+    "Common mistakes",
+    "Treating a launch on the device as support. Shrinking the whole interface with the resolution instead of scaling text on its own. Showing keyboard prompts when a controller was the last thing touched. Syncing resolution and graphics settings through cloud saves, so the handheld inherits the desktop's. Locking options because the game detected a Deck, which stops players tuning and fails when it is docked to a TV. Assuming the network is still there after sleep."
+   ]
+  ],
+  "related": [
+   [
+    "readable-text",
+    "Readable text"
+   ],
+   [
+    "store-review-and-compatibility",
+    "Console certification and Steam Deck review"
+   ],
+   [
+    "input-actions",
+    "Input actions"
+   ],
+   [
+    "mobile-heat-and-battery",
+    "Phone heat and battery"
+   ]
+  ]
+ },
+ {
+  "slug": "mobile-heat-and-battery",
+  "num": "671",
+  "name": "Phone heat and battery",
+  "title": "Why phone games slow down after a few minutes",
+  "level": "core",
+  "tagline": "A phone has no fan, so what you can do for one minute is not what you can do for twenty",
+  "text": "Your game holds 60 fps on a new phone. You test a level, it is smooth, you ship. A player twenty minutes into a session holds a warm phone running at half that.\n\nA phone sheds heat through its case. When it heats up faster than it cools, the system lowers the speed of the processor and graphics chip. That is ==thermal throttling==, and it means the frame rate you measured in the first minute was borrowed. NCSoft tested Lineage W on a Pixel 6 at 60 fps and saw it fall to 32 by the fourth minute.\n\nWorse than a slow frame rate is one that swings. The makers of Ares found some phones throttled, lost frames, cooled a little, sped up and throttled again, which players felt as stutter.\n\nSo aim for what the phone can ==sustain==. Android reports how close you are to throttling, and iOS reports a thermal state, so the game can give up quality before the system takes speed. Netmarble found in Game of Thrones: Kingsroad that lowering resolution cut load and heat the most, with little visible harm, and let the target frame rate fall as far as 30 when needed. NCSoft held a steady 60 only after the automatic system drove the game's own graphics settings rather than the engine's defaults.\n\nThe cheapest heat is work you never do: cap the frame rate, draw menus and pauses less often, and let the player choose 30.",
+  "sections": [
+   [
+    "When to use it",
+    "Any 3D phone game, any game with long sessions, and any game where players complain about heat or battery. A quiet puzzle game may only need a low frame cap. Adaptive quality is worth building once you have measured that the game throttles; without that, a lower fixed target is simpler."
+   ],
+   [
+    "Implementation example",
+    "```\neach second:\n    heat = platform thermal reading\n    if heat is high for a while:\n        step down one notch   // resolution, then effects, then 60 -> 30\n    else if heat is low for much longer:\n        step up one notch\n\non menu, pause, idle: lower the rendered frame rate\non every step: log time, notch, heat, frame rate\n```"
+   ],
+   [
+    "Common mistakes",
+    "Testing for two minutes, plugged in, on the newest phone. Leaving menus and loading screens rendering as fast as the game. Uncapping the frame rate to look good on a 120 Hz screen. Dropping a whole quality preset at once, so the picture jumps. Scaling up again the moment it cools, which makes the oscillation yourself. Trusting an engine's generic scaling, which can cut view distance until buildings vanish."
+   ]
+  ],
+  "related": [
+   [
+    "render-scale",
+    "Render scale and dynamic resolution"
+   ],
+   [
+    "tile-based-gpus",
+    "Tile-based GPUs"
+   ],
+   [
+    "profiling-instrumentation",
+    "Profiling and instrumentation"
+   ],
+   [
+    "frame-pacing",
+    "Frame pacing"
+   ]
+  ]
+ },
+ {
+  "slug": "render-scale",
+  "num": "56",
+  "name": "Render scale and dynamic resolution",
+  "title": "What is render scale? Dynamic resolution explained",
+  "level": "core",
+  "tagline": "shade fewer pixels when the frame is late",
+  "text": "A big explosion fills the screen and the frame takes 22 ms instead of 16. You could ship a game that always runs at a lower resolution to survive the worst moment, or you could lower it only during that moment.\n\nGPU cost grows with the number of pixels shaded, and pixels grow with the square of the resolution: rendering at 70 percent width and height shades 49 percent of the pixels. The ==render scale== is the factor on each side, 70 percent here. ==Dynamic resolution== changes it every frame from the measured GPU time, dropping when a heavy scene would miss the deadline and rising again when there is room, so the frame rate holds and sharpness gives way instead.\n\nThe controller is the hard part. Without ==hysteresis== and smoothing the resolution pumps up and down every second, which players notice more than a steady lower resolution. Drive it from GPU time, not frame rate, aim about 10 percent under budget, and grow slowly. Draw the UI afterwards at native resolution so text stays sharp, and pair it with a good upscaler so the drop is hard to see.",
+  "sections": [
+   [
+    "When to use it",
+    "Whenever the GPU is the bottleneck and the content varies: open worlds, effects-heavy fights, and every VR title, where a missed frame costs more than a softer one. Not useful when the CPU is the bottleneck: fewer pixels do not help there."
+   ],
+   [
+    "Implementation example",
+    "```\nwanted = scale  // hold in the dead band or without a valid timing\ngpuMs = gpuTimer.latestValidOr(target * 0.85)\nif gpuMs > target * 0.95:  wanted = scale * sqrt(target * 0.9 / gpuMs)     // pixels ~ scale²\nelif gpuMs < target * 0.75: wanted = min(1, scale + 0.02)                 // creep back up slowly\nscale = clamp(lerp(scale, wanted, 0.2), minScale, 1)                       // smoothing\nrender(scene, viewport = outputSize * scale, mipBias = autoBias ? defaultBias : log2(scale))\nupscale(to: outputSize); drawUI(nativeResolution)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Scaling linearly with the time ratio, forgetting that cost goes with the square of the scale. One threshold for up and down, so the resolution oscillates. Reacting to CPU time or fps. Scaling the UI with the scene. No minimum, so a stress spike turns the image to mush. Leaving dynamic resolution on while profiling, which hides the cost you are measuring."
+   ]
+  ],
+  "related": [
+   [
+    "upscaling",
+    "Upscaling: spatial and temporal"
+   ],
+   [
+    "frame-budget",
+    "Frame budget"
+   ],
+   [
+    "foveated-rendering",
+    "Foveated rendering"
    ]
   ]
  },
@@ -983,51 +803,6 @@
   }
  },
  {
-  "slug": "hi-z-occlusion-culling",
-  "num": "388",
-  "name": "Hi-Z occlusion culling",
-  "title": "Hi-Z occlusion culling on the GPU",
-  "level": "deep",
-  "tagline": "a pyramid of farthest depths answers \"is this hidden?\" in four reads",
-  "text": "Stand in a city street and most of the buildings in the level are behind the ones in front of you, yet frustum culling still sends every one of them to the GPU. You want to skip objects that are hidden, and you want to know it before drawing them, for thousands of objects, every frame.\n\nThe answer, from Greene, Kass and Miller (SIGGRAPH 1993), is a ==Hi-Z pyramid==. Take the depth buffer and build a mip chain where every texel holds the farthest depth of the four below it. A texel at level 5 then says: everything in this 32 by 32 pixel square is at least this close. To test an object, project its bounding box to the screen, pick the level where the box covers at most 2 by 2 texels, and read those ==four texels==. If the object's nearest point is farther than all four, nothing of it can show, and it is culled. Every test costs four reads, whether the object covers 10 pixels or 10,000.\n\nThe test is ==conservative==: a coarse texel that covers a gap in a wall stores the depth of the sky behind it, so an object hidden behind that wall may survive. That only costs a wasted draw, never a missing object. GPU-driven engines run it in a compute shader against last frame's depth and then re-test the rejects against this frame's (two-phase culling), so objects never pop in.",
-  "sections": [
-   [
-    "When to use it",
-    "Use Hi-Z culling in scenes with heavy occlusion: cities, interiors, forests, terrain with hills, and in GPU-driven renderers with thousands of instances. Its value is low in open, flat scenes where little hides anything, and in small scenes where the culling pass costs more than the draws it removes."
-   ],
-   [
-    "Implementation example",
-    "```\n// Conventional projected depth, far = 1. Pad the base to powers of two with far depth.\nif crossesNearPlane(obj.bounds): appendDraw(obj); return\nrect, zNear = clippedPixelBoundsAndNearestProjectedDepth(obj.bounds)\nlod = clamp(ceil(log2(max(1, rect.width, rect.height))), 0, lastMip)\nlo = clampToMip(floor(rect.min / exp2(lod)), lod)\nhi = clampToMip(floor(rect.max / exp2(lod)), lod)\nd = maxOfFourTexelFetches(hiz, lod, lo, (lo.x,hi.y), (hi.x,lo.y), hi)\nif zNear <= d: appendDraw(obj)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Building the pyramid with min instead of max (or the reverse with reversed Z), which culls visible objects. Picking a mip level so fine that the box covers more than 2 by 2 texels and reading only four of them. Non-power-of-two depth sizes where the last row or column is dropped from the pyramid. Using only last frame's depth, so objects revealed by a fast camera turn pop in a frame late. Reading the visibility results back to the CPU, which stalls or lags two frames."
-   ],
-   [
-    "Why it matters today",
-    "Hi-Z culling is the occlusion test inside almost every GPU-driven renderer, including Nanite's cluster culling and the Assassin's Creed Unity pipeline. It needs nothing but the depth buffer you already have, so it also works where precomputed visibility cannot, like dynamic and procedural worlds."
-   ]
-  ],
-  "related": [
-   [
-    "occlusion-culling",
-    "Occlusion culling"
-   ],
-   [
-    "gpu-driven-rendering",
-    "GPU-driven rendering"
-   ],
-   [
-    "frustum-culling",
-    "Frustum culling"
-   ],
-   [
-    "virtualized-geometry",
-    "Virtualized geometry"
-   ]
-  ]
- },
- {
   "slug": "frame-generation",
   "num": "392",
   "name": "Frame generation",
@@ -1114,272 +889,6 @@
    [
     "foveated-rendering",
     "Foveated rendering"
-   ]
-  ]
- },
- {
-  "slug": "mesh-shaders",
-  "num": "390",
-  "name": "Meshlets and mesh shaders",
-  "title": "Mesh shaders and meshlets explained",
-  "level": "deep",
-  "tagline": "cut meshes into small chunks the GPU can cull and expand like compute work",
-  "text": "In the classic pipeline the GPU must run the vertex shader on every vertex of a draw before it can find out that half of the triangles face away from the camera. For a dense mesh that is a lot of wasted vertex work, and the input assembler that feeds it was designed in another era.\n\n==Mesh shaders==, introduced with NVIDIA Turing (2018) and now in DirectX 12, Vulkan and Metal, replace the vertex stage with something that works like compute. The mesh is cut offline into ==meshlets==: small chunks of neighboring triangles, often 64 vertices and around 100 triangles each. A ==task shader== (amplification shader in DirectX) runs first, one thread per meshlet, and tests each one: is it outside the view, hidden by the depth pyramid, or are all of its triangles facing away? For the last test each meshlet stores a cone that contains the facing directions of all its triangles; when the whole cone points away from the camera, every triangle is a back face. Only the survivors launch mesh shader groups, which load the vertices, transform them and output triangles straight to the rasterizer.\n\nThe gain is culling before any vertex work, at a granularity of a few dozen triangles, and freedom to generate geometry on the fly. The cost is a new build step, a pipeline that older hardware and some engines do not support, and small meshes where the extra stage is pure overhead.",
-  "sections": [
-   [
-    "When to use it",
-    "Use mesh shaders for dense static geometry, GPU-driven renderers and procedural geometry (terrain, hair, particles expanded on the GPU). Keep the classic pipeline for low-poly content, skinned characters where your engine's path is already fast, and any platform that lacks mesh shader support."
-   ],
-   [
-    "Implementation example",
-    "```\n// task (amplification) shader, HLSL: one thread per meshlet\nstruct Payload { uint ids[32]; };\ngroupshared Payload p;\n[numthreads(32, 1, 1)]\nvoid AS(uint tid : SV_DispatchThreadID) {\n    bool visible = false;\n    if (tid < meshletCount) {                       // the last group is rarely full\n        Meshlet m = meshlets[tid];\n        float3 d = m.center - cameraPos;\n        bool backfacing = dot(d, m.coneAxis) >= m.coneCutoff * length(d) + m.radius;\n        visible = inFrustum(m.center, m.radius) && !backfacing;\n    }\n    uint slot = WavePrefixCountBits(visible);       // needs waves of 32 or more lanes\n    if (visible) p.ids[slot] = tid;\n    DispatchMesh(WaveActiveCountBits(visible), 1, 1, p);   // launch only the survivors\n}\n```"
-   ],
-   [
-    "Common mistakes",
-    "Meshlets that are too big, so the normal cones are wide and almost never cull, or too small, so per-meshlet overhead dominates. Building meshlets in index order instead of by adjacency, which duplicates vertices across meshlets. Testing the normal cone from the meshlet's center without adding its radius, which punches holes in nearby surfaces. Writing outputs before calling SetMeshOutputCounts. Shipping without a fallback on hardware or drivers that lack mesh shaders. Expecting a speedup on low-poly scenes that were never vertex-bound."
-   ],
-   [
-    "Why it matters today",
-    "Mesh shaders are part of DirectX 12 Ultimate, so every graphics card with that label has them, and so does the Xbox Series X. Engines built for dense geometry use them: Unreal's Nanite draws its larger triangles through them where available, and the meshlet idea is behind most new GPU-driven renderers."
-   ]
-  ],
-  "related": [
-   [
-    "virtualized-geometry",
-    "Virtualized geometry (Nanite)"
-   ],
-   [
-    "gpu-driven-rendering",
-    "GPU-driven rendering"
-   ],
-   [
-    "hi-z-occlusion-culling",
-    "Hi-Z occlusion culling"
-   ],
-   [
-    "compute-shaders",
-    "Compute shaders"
-   ]
-  ]
- },
- {
-  "slug": "virtualized-geometry",
-  "num": "389",
-  "name": "Virtualized geometry (Nanite)",
-  "title": "How Nanite works: virtualized geometry",
-  "level": "deep",
-  "tagline": "a hierarchy of triangle clusters, cut every frame so each pixel gets about one triangle",
-  "text": "Film-quality assets have millions of triangles. Classic level of detail swaps a whole mesh for a cheaper one at set distances, so a 500-metre cliff is either all high detail or all low, and the switch pops. You want the near end of the cliff in full detail and the far end coarse, inside one object, with no seams and no pop.\n\nUnreal Engine 5's ==Nanite== (Karis, Stubbe and Wihlidal, SIGGRAPH 2021) cuts every mesh into ==clusters== of 128 triangles. Offline, it groups neighboring clusters, simplifies each group to half the triangles while keeping the group's outer edges fixed, and splits the result into new clusters. Repeating this builds a hierarchy (a DAG) from full detail down to a handful of triangles, and each cluster records how far its simplified surface strays from the original: its ==error==.\n\nEvery frame, the GPU walks the hierarchy and picks, for each part of the mesh, the coarsest cluster whose error projected onto the screen is under about one pixel. Because the error is smaller than a pixel, the switch is invisible, and because shared edges were locked, neighbors at different levels still meet without cracks. Clusters of small triangles skip the hardware rasterizer and are drawn by a compute shader, which Epic measured at three times the speed on average.\n\nThe cost: an offline build, disk space, and a base price per frame (about 4.5 ms in Epic's 2021 demo) even when the scene is simple. It also has weak spots. Grass and leaves hide little behind them, so many layers get drawn, and in Unreal see-through materials and face shapes (morph targets) still do not work.",
-  "sections": [
-   [
-    "When to use it",
-    "Use virtualized geometry for dense environment art: photogrammetry, sculpted rock and architecture, kitbashed cities, where artists want film-quality meshes without authoring LODs. Measure before you use it for grass and leaves, where the holes defeat its culling. Keep classic LODs or impostors for simple scenes, for hardware that cannot run it, and for anything your engine's version does not support, such as see-through materials."
-   ],
-   [
-    "Implementation example",
-    "```\n// LOD selection for one cluster (runs in a compute shader)\nbool shouldDraw(Cluster c, Camera cam) {\n  float own    = projectedError(c.lodBounds,    c.lodError,    cam);  // pixels\n  float parent = projectedError(c.parentBounds, c.parentError, cam);\n  return own <= 1.0 && parent > 1.0;   // exactly one level covers each surface patch\n}\nfloat projectedError(Sphere s, float err, Camera cam) {\n  float d = max(length(s.center - cam.pos) - s.radius, cam.near);\n  return err * cam.pixelsPerUnitAtOneMeter / d;\n}\n```"
-   ],
-   [
-    "Common mistakes",
-    "Simplifying each cluster alone without locking shared edges, which opens cracks between clusters at different levels. Errors that are not monotonic up the hierarchy, so a child and its parent can both be selected (overdraw) or neither (holes). Building trees from flat leaf cards with cutout materials: little is hidden behind them, so the same pixels are drawn many times. Forgetting disk space: Epic's 2021 demo needed about 11 MB for every million source triangles, so film-quality meshes add up."
-   ],
-   [
-    "Why it matters today",
-    "Nanite made triangle count largely stop mattering for solid scenery in Unreal Engine 5 games, and the idea is spreading: Bevy has an experimental version, and meshoptimizer comes with clusterlod.h, so any engine can build the hierarchy. It pairs with mesh shaders and visibility buffers, two other ways to draw dense scenes from the GPU."
-   ]
-  ],
-  "related": [
-   [
-    "level-of-detail",
-    "Level of detail"
-   ],
-   [
-    "mesh-shaders",
-    "Meshlets and mesh shaders"
-   ],
-   [
-    "hi-z-occlusion-culling",
-    "Hi-Z occlusion culling"
-   ],
-   [
-    "gpu-driven-rendering",
-    "GPU-driven rendering"
-   ]
-  ]
- },
- {
-  "slug": "tile-based-gpus",
-  "num": "495",
-  "name": "Tile-based GPUs: what to load and store",
-  "title": "Tile-based GPUs: load and store on mobile",
-  "level": "core",
-  "tagline": "On a phone, say what each pass needs to read and keep, or pay for whole screens nobody looks at.",
-  "text": "Your scene runs well on a desktop and, on a phone or a standalone headset, loses milliseconds before drawing anything interesting. Often the GPU is copying a whole screen into itself at the start of a pass, and writing a depth buffer back that nothing will ever read.\n\nA mobile GPU usually works in ==tiles==. It first finds which triangles touch each small square of the screen, then finishes one square at a time in a little memory next to the shader cores. Arm's Mali uses 16 × 16 pixel tiles. Blending and depth tests happen in that memory, so they are cheap. Only the trip to and from main memory costs power and time.\n\nYou control that trip for every attachment, the color, depth and stencil images a pass draws into. The ==load action== says what to fetch before the pass: the old contents, a clear color, or nothing. The ==store action== says what to write after it: keep it, or throw it away. Depth usually ends as throw it away. A forgotten setting looks correct on screen and only shows up in a profiler.\n\nThe same rule shapes ==MSAA==. The extra samples can be averaged in tile memory and only the finished pixels written out. Resolve them in a separate step instead and every sample goes to memory and back. Splitting one pass into two has the same effect, which is why extra full-screen passes hurt much more here than on a desktop card.",
-  "sections": [
-   [
-    "Implementation example",
-    "Meta shows a profile of a 1216 × 1344 eye buffer that loads and stores what it does not need. Loading color and depth takes about 1.5 ms of a 10.6 ms surface, and storing depth and stencil another 0.9 ms. Clear or invalidate at the start, discard depth at the end, and those lines shrink."
-   ],
-   [
-    "When to use it",
-    "Check load and store actions on any game that runs on phones, standalone headsets or other tile-based hardware, and again whenever you add a camera, a render texture or a post-processing pass."
-   ],
-   [
-    "Why it matters today",
-    "Clearing is often skipped on desktop to save work. On a tiler a clear or an invalidate is what tells the driver not to fetch the old image, so the habit has to be reversed."
-   ],
-   [
-    "Common mistakes",
-    "Leaving depth set to store because it is the default. Resolving MSAA as its own pass. Copying the screen mid-frame for one effect, which forces a store and a load. Keeping a transient image as a real allocation in memory."
-   ]
-  ],
-  "related": [
-   [
-    "memory-bandwidth",
-    "Memory bandwidth"
-   ],
-   [
-    "anti-aliasing",
-    "Anti-aliasing"
-   ],
-   [
-    "post-stack",
-    "Post-processing stack"
-   ],
-   [
-    "gpu-frame-captures",
-    "GPU frame captures"
-   ],
-   [
-    "vr-frame-budget",
-    "VR frame budget"
-   ]
-  ]
- },
- {
-  "slug": "handheld-pcs",
-  "num": "670",
-  "name": "Handheld PCs",
-  "title": "Make your game run well on Steam Deck and handheld PCs",
-  "level": "core",
-  "tagline": "Your desktop game, held in two hands, on a battery",
-  "text": "Your game runs on a ==Steam Deck== without a single change. Then somebody plays it: the inventory text is unreadable, the prompts ask for the E key, naming a save opens nothing to type with, and the battery is gone before the boss.\n\nA handheld runs PC games with a different body. The Steam Deck LCD has a 7-inch screen at 1280×800, sticks, buttons, two trackpads and a touchscreen, no keyboard, and a battery Valve rates at 2 to 8 hours of play.\n\nValve reviews games on it and shows a badge. For ==Deck Verified==, the physical controls must reach everything with no settings changed, prompts must match them, text entry must work with a controller, the default settings must give a playable frame rate, which on the Deck means 30 fps at 800p, and no character may be shorter than 9 pixels, about 1 mm on that screen. Valve recommends 12. The review changes the badge, not whether you can sell there.\n\nText is where finished games get stuck. The makers of Star Vortex reached Verified after reworking their interface to scale to 140%, which meant showing item comparisons one at a time.\n\nMany other handheld PCs run Windows, and Microsoft has its own optional compatibility check for them, covering controller input, icons, text entry, resolution and legibility. Design for the small screen, the controller and the battery, and both get easier.",
-  "sections": [
-   [
-    "When to use it",
-    "From the start of any PC game with a controller-friendly genre, and before a release if your interface was designed for a monitor at arm's length. A game that needs a mouse and dense windows can still be Playable with a good default layout; decide whether the badge is worth redesigning for."
-   ],
-   [
-    "Implementation example",
-    "```\nrun at 1280x800 in a window, controller only:\n  reach every screen, finish a level, type a name\n  screenshot the densest menu and measure the smallest glyph (>= 9 px, aim for 12)\n  plug the mouse back: do the prompts follow the last input?\non the handheld:\n  default settings hold 30 fps or better in the worst scene\n  cap the frame rate and offer the cap in options\n  sleep mid-level, wake, and carry on; repeat with the network off\n```"
-   ],
-   [
-    "Common mistakes",
-    "Treating a launch on the device as support. Shrinking the whole interface with the resolution instead of scaling text on its own. Showing keyboard prompts when a controller was the last thing touched. Syncing resolution and graphics settings through cloud saves, so the handheld inherits the desktop's. Locking options because the game detected a Deck, which stops players tuning and fails when it is docked to a TV. Assuming the network is still there after sleep."
-   ]
-  ],
-  "related": [
-   [
-    "readable-text",
-    "Readable text"
-   ],
-   [
-    "store-review-and-compatibility",
-    "Console certification and Steam Deck review"
-   ],
-   [
-    "input-actions",
-    "Input actions"
-   ],
-   [
-    "mobile-heat-and-battery",
-    "Phone heat and battery"
-   ]
-  ]
- },
- {
-  "slug": "mobile-heat-and-battery",
-  "num": "671",
-  "name": "Phone heat and battery",
-  "title": "Why phone games slow down after a few minutes",
-  "level": "core",
-  "tagline": "A phone has no fan, so what you can do for one minute is not what you can do for twenty",
-  "text": "Your game holds 60 fps on a new phone. You test a level, it is smooth, you ship. A player twenty minutes into a session holds a warm phone running at half that.\n\nA phone sheds heat through its case. When it heats up faster than it cools, the system lowers the speed of the processor and graphics chip. That is ==thermal throttling==, and it means the frame rate you measured in the first minute was borrowed. NCSoft tested Lineage W on a Pixel 6 at 60 fps and saw it fall to 32 by the fourth minute.\n\nWorse than a slow frame rate is one that swings. The makers of Ares found some phones throttled, lost frames, cooled a little, sped up and throttled again, which players felt as stutter.\n\nSo aim for what the phone can ==sustain==. Android reports how close you are to throttling, and iOS reports a thermal state, so the game can give up quality before the system takes speed. Netmarble found in Game of Thrones: Kingsroad that lowering resolution cut load and heat the most, with little visible harm, and let the target frame rate fall as far as 30 when needed. NCSoft held a steady 60 only after the automatic system drove the game's own graphics settings rather than the engine's defaults.\n\nThe cheapest heat is work you never do: cap the frame rate, draw menus and pauses less often, and let the player choose 30.",
-  "sections": [
-   [
-    "When to use it",
-    "Any 3D phone game, any game with long sessions, and any game where players complain about heat or battery. A quiet puzzle game may only need a low frame cap. Adaptive quality is worth building once you have measured that the game throttles; without that, a lower fixed target is simpler."
-   ],
-   [
-    "Implementation example",
-    "```\neach second:\n    heat = platform thermal reading\n    if heat is high for a while:\n        step down one notch   // resolution, then effects, then 60 -> 30\n    else if heat is low for much longer:\n        step up one notch\n\non menu, pause, idle: lower the rendered frame rate\non every step: log time, notch, heat, frame rate\n```"
-   ],
-   [
-    "Common mistakes",
-    "Testing for two minutes, plugged in, on the newest phone. Leaving menus and loading screens rendering as fast as the game. Uncapping the frame rate to look good on a 120 Hz screen. Dropping a whole quality preset at once, so the picture jumps. Scaling up again the moment it cools, which makes the oscillation yourself. Trusting an engine's generic scaling, which can cut view distance until buildings vanish."
-   ]
-  ],
-  "related": [
-   [
-    "render-scale",
-    "Render scale and dynamic resolution"
-   ],
-   [
-    "tile-based-gpus",
-    "Tile-based GPUs"
-   ],
-   [
-    "profiling-instrumentation",
-    "Profiling and instrumentation"
-   ],
-   [
-    "frame-pacing",
-    "Frame pacing"
-   ]
-  ]
- },
- {
-  "slug": "visibility-buffer-materials",
-  "num": "532",
-  "name": "Visibility buffer material resolve",
-  "title": "Visibility buffer materials: classify and resolve",
-  "level": "deep",
-  "tagline": "run artists' material graphs from triangle IDs, one material at a time",
-  "text": "A visibility buffer tells you which triangle each pixel shows. It does not tell you how to run the two hundred materials your artists built, each a graph that compiled to its own shader. A compute pass cannot switch shaders per pixel.\n\nSo the pixels are sorted. In John Hable's version, one pass counts the pixels of each material, a ==prefix sum== gives each material a range in one list, a second pass writes the pixel positions into it, and then every material gets one ==indirect dispatch== over its own pixels and writes a normal G-buffer. Unreal's Nanite of 2021 reached the same goal another way, turning material ID into a depth value and drawing screen tiles per material with an equals test.\n\nThe second problem is texture blur and shimmer. A pixel shader gets mip levels free by comparing neighbors in a ==2x2 quad==. Here the neighbor may be another triangle or another material, so the shader computes ==analytic derivatives== from the triangle and carries them through every node that leads to a texture read.\n\nThe prize is that quad cost. Small triangles make hardware run the material several times per pixel. In Hable's test on an RTX 3070 at 1080p, with triangles around a pixel, the passes that differ took 4.34 ms against 6.43 ms for deferred. With huge triangles the visibility path was the slower one.",
-  "sections": [
-   [
-    "When to use it",
-    "Use it when dense geometry makes the material pass run on many helper pixels, and materials are expensive enough to matter. Measure quad overdraw first: with triangles of many pixels and simple materials, the classification passes and vertex fetches are pure cost. Every vertex that reaches the screen, deformed ones included, must sit in buffers a compute shader can read, and the engine needs to generate derivative code for material graphs. The fixed cost weighs most on weak GPUs. Hardware MSAA users and tile-based mobile GPUs have other options that may serve them better."
-   ],
-   [
-    "Implementation example",
-    "```\n// 1. classify\nfor each pixel: count[materialOf(visibility[pixel])] += 1\nstart = prefixSum(count)\nfor each pixel: list[start[m] + atomicAdd(written[m], 1)] = pixel\n\n// 2. resolve, one indirect dispatch per material, in its own compiled shader\npixel = list[start[m] + threadIndex]\ntri   = fetchTriangle(visibility[pixel])      // indices and vertices from buffers\nbary, dbary_dx, dbary_dy = barycentrics(tri, pixel)\nuv, duv_dx, duv_dy = interpolate(tri.uv, bary, dbary_dx, dbary_dy)\n\n// every operation between uv and a sample applies the chain rule\nuv2 = uv * tiling;   d2x = duv_dx * tiling;   d2y = duv_dy * tiling\nalbedo = tex.SampleGrad(sampler, uv2, d2x, d2y)\nwriteGBuffer(pixel, ...)\n```"
-   ],
-   [
-    "Common mistakes",
-    "Differencing neighboring pixels to find the mip, which blurs or sparkles along every triangle edge. Tiling or offsetting a texture coordinate in the graph without applying the same operation to its derivatives. A texture that supplies the coordinate of another texture: it needs derivatives too, and costs extra samples. Wrong barycentric gradients, which look almost right: Hable's first published function had them and was corrected by others. Judging the technique on a scene of big quads, or on a fast GPU only."
-   ]
-  ],
-  "related": [
-   [
-    "visibility-buffer",
-    "The visibility buffer"
-   ],
-   [
-    "virtualized-geometry",
-    "Virtualized geometry (Nanite)"
-   ],
-   [
-    "gpu-driven-rendering",
-    "GPU-driven rendering"
-   ],
-   [
-    "mipmaps",
-    "Mipmaps"
-   ],
-   [
-    "variable-rate-shading",
-    "Variable rate shading"
    ]
   ]
  }

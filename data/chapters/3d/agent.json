@@ -207,87 +207,6 @@
    "Time precision: a clock that grows for hours makes the motion stutter."
   ]
  },
- "shadow-maps": {
-  "prompt": "Use the engine's cascaded shadow maps for the sun. Start with one 2048 map per cascade, 4 cascades on desktop and 1 or 2 on mobile and VR, a shadow distance of 50 to 100 m and a filter radius of 1 to 2 texels. Keep each cascade the same size while the camera turns and snap it to whole texels. Offset the lookup along the geometric normal by texelSize * (0.5 + (filterRadius + 0.5) * sin(angle between normal and light)), with filterRadius in texels, and add a constant bias of two depth steps. Tune on a ramp with a crate touching it: stop at the smallest offset that clears the stripes. Give shadows only to the lights that need them.",
-  "symptoms": [
-   "stripes or moiré on lit surfaces (shadow acne)",
-   "shadows float away from objects (peter-panning)",
-   "blocky, jagged shadow edges",
-   "shadow edges shimmer when the camera turns"
-  ],
-  "engines": {
-   "unity": "URP asset: Max Distance, Cascade Count, Main Light Shadow Resolution (2048 by default), Soft Shadows, and Depth Bias and Normal Bias (1 and 1 by default). Set Bias to Custom on a light to override them.",
-   "unreal": "Virtual Shadow Maps (default with Nanite) or cascaded shadow maps; Shadow Bias / Shadow Slope Bias per light. For VSM cost, find invalidations with the Shadow Casters view mode and cut moving casters and WPO (World Position Offset Disable Distance).",
-   "godot": "DirectionalLight3D: shadow_bias (0.1), shadow_normal_bias (2.0), directional_shadow_max_distance (100 m) and directional_shadow_mode (4 splits), with the defaults in brackets. Lower the distance before raising the shadow atlas size."
-  },
-  "vr": "Shadow passes render once for both eyes (they depend on the light, not the eye), but on Quest each cascade is expensive: use one or two cascades, short shadow distance and baked shadows for static geometry.",
-  "avoid": "Do not make every light cast shadows: a point light can render six faces every update. Count shadow views and compare draw calls from the same camera before and after limiting dynamic casters. Skip real-time shadows for small fill lights, on low-end mobile (use a blob shadow or a decal), in unlit or 2D styles, and for static geometry that a lightmap can hold. Do not fix acne with one large constant bias; it causes peter-panning. Use the engine's cascades rather than writing your own. Check the capture for the shadow pass cost and the number of casters before tuning anything.",
-  "verify": "Build a test scene: low sun (5 to 10 degrees) on flat ground, a thin box lying on the floor and a character standing on it. Screenshot it and check there are no stripes (acne) and that shadows touch their casters (no visible gap at contact). Turn the camera slowly through 360 degrees and compare frames: shadow edges must not crawl or shimmer when the camera only rotates. Use the cascade colour or split debug view to check the splits. Log the shadow-pass GPU ms and the shadow-casting light count per frame, and assert them against your budget.",
-  "terms": [
-   "shadow acne",
-   "peter panning",
-   "cascaded shadow maps",
-   "CSM",
-   "PCF",
-   "PCSS",
-   "VSM",
-   "virtual shadow maps",
-   "shadow bias",
-   "soft shadows",
-   "ray-traced shadows",
-   "shadow cascades"
-  ],
-  "levers": [
-   "Shadow distance: halving it roughly doubles the texels per meter for free.",
-   "Resolution and cascade splits: the size of one texel near the camera.",
-   "Constant bias: removes stripes everywhere and lifts shadows off their casters.",
-   "Normal offset: removes stripes on slopes; it must grow with the filter radius.",
-   "Filter radius: softens blocky edges and needs more bias.",
-   "Texel snapping and a constant cascade size: stop edges from crawling.",
-   "Contact shadows: fill the small gap at the base of an object.",
-   "Casters: every light, cascade and cube face draws its casters again.",
-   "Culling: a caster outside the shadow volume loses its shadow."
-  ]
- },
- "quaternions": {
-  "prompt": "Store orientation as a unit quaternion. Combine turns by multiplying, in the order your engine documents. Blend with slerp, and flip the sign of one side when the dot product is negative, or the object turns the long way round. To turn smoothly toward a target, slerp by 1 - exp(-6 * dt) per frame and tune the 6. Normalize after every update that multiplies onto the last result. Show angles to people and convert on the way in and out.",
-  "symptoms": [
-   "rotation flips or spins the long way when interpolating",
-   "gimbal lock at ±90° pitch",
-   "accumulated rotations drift and skew"
-  ],
-  "engines": {
-   "unity": "Quaternion.Slerp/Lerp already take the short path. Quaternion.Angle, Quaternion.LookRotation. Avoid feeding back transform.eulerAngles each frame.",
-   "unreal": "FQuat (math) vs FRotator (Euler, editor-facing). FQuat::Slerp, FQuat::FindBetweenNormals. Combine with `A * B` (applies B first).",
-   "godot": "Quaternion.slerp() takes the short way, slerpni() does not. Normalize both inputs. Basis.get_rotation_quaternion(). Node3D.quaternion property."
-  },
-  "vr": "Every tracked pose (HMD, controllers) is a quaternion. Smooth or predict poses in quaternion space and never round-trip through Euler angles: the head goes past ±90° pitch more often than you would expect.",
-  "avoid": "Don't convert a project to quaternions just because they are the textbook answer. A top-down or side-scrolling character, a door or a turret that turns around one axis is simpler and easier to tune as a single angle. A first-person camera should keep yaw and pitch as two clamped numbers and build the rotation from them each frame. Unity, Unreal and Godot already store orientation as quaternions, so only code that reads and rewrites Euler angles every frame needs to change. Don't write your own quaternion class.",
-  "verify": "After 10,000 small incremental updates, assert the quaternion length is 1 within 1e-5. Slerp between poses 170° and 190° apart, and between q and -q (the same orientation), sampling 10 steps: the total angle travelled must be 180° or less, and the angle between consecutive samples must stay within 1% of equal. Run a gimbal test with pitch at exactly 90° while yaw sweeps; the orientation must change smoothly with no flip or jump in the forward vector. Check multiplication order with a known case, such as yaw 90° then pitch 90°, and compare the resulting forward vector to the expected one.",
-  "terms": [
-   "slerp",
-   "gimbal lock",
-   "Euler angles",
-   "rotation interpolation",
-   "FQuat",
-   "FRotator",
-   "LookRotation",
-   "eulerAngles",
-   "rotation representation",
-   "axis-angle",
-   "nlerp",
-   "shortest rotation path"
-  ],
-  "levers": [
-   "Sign of the pair: a negative dot product sends the blend the long way round.",
-   "Euler round trip: reading angles, adding and writing them back flips near straight up.",
-   "Multiplication order: the same turn around the world axis or around the object's own.",
-   "Normalization: a length that drifts from 1 scales and skews the result.",
-   "Parent scale: a non-uniform scale above a rotated child skews it with a perfect quaternion.",
-   "Keys: a turn of more than 180 degrees needs keys in between.",
-   "Smoothing per frame: a fixed blend factor turns faster at a higher frame rate."
-  ]
- },
  "anti-aliasing": {
   "prompt": "Pick one method from the renderer. Forward or VR: 4x MSAA, with alpha to coverage on foliage. Deferred: temporal AA or a temporal upscaler, with a Halton(2, 3) jitter of 8 or 16 samples, motion vectors on everything that moves, history clipped to the current 3x3 neighborhood and about 10% of the current frame blended in. No motion vectors or a tiny budget: SMAA or FXAA after tone mapping and before the UI. Reset history on a camera cut. Then test wire fences, a glossy roof and an object that uncovers the background, in motion.",
   "symptoms": [
@@ -339,6 +258,67 @@
     "A soft picture with jitter visible in a still frame"
    ],
    "source": "Temporal Reprojection Anti-Aliasing in INSIDE"
+  }
+ },
+ "transparency-and-draw-order": {
+  "prompt": "First list every see-through material in the scene and put each in one of three groups: opaque (alpha always 1, or a pane that can be a solid with a reflection), cutout (alpha is 0 or 1 apart from edges: leaves, fences, grates, hair cards) and blended (glass, smoke, water, fades). Render opaque, then cutout, both with depth test and depth write on; then blended, back to front by view depth, with depth test on and depth write off, using premultiplied alpha. Split meshes so glass is its own material and object. Where two blended things still flip, give them explicit sort priorities (smoke inside a room behind its window, say) before reaching for anything heavier. For cutouts, turn on coverage-preserving mipmaps and, with MSAA, alpha to coverage. For distance fades, dither or hash the alpha so the surface stays in the opaque pass. Use order-independent transparency only after naming the overlap that sorting cannot solve, and measure its GPU time and memory on the target hardware.",
+  "symptoms": [
+   "transparent objects draw in the wrong order",
+   "objects flicker in front of and behind each other when i turn the camera",
+   "smoke shows through or pops in front of a window",
+   "i can see the back faces of my glass model through the front",
+   "leaves and fences disappear or thin out in the distance",
+   "dark or white fringe around the edges of cutout textures",
+   "jagged shimmering edges on foliage"
+  ],
+  "engines": {
+   "unity": "Render queues run Geometry (2000), AlphaTest (2450), Transparent (3000); queues above 2500 are sorted by distance. Set order with Renderer.sortingOrder, sorting layers or the material's Render Queue; change the sort mode with Camera.transparencySortMode. Use Alpha Clipping for cutouts, `AlphaToMask On` in ShaderLab for alpha to coverage, and Preserve Coverage in the texture's mipmap import settings.",
+   "unreal": "Masked blend mode for cutouts; Translucent for glass. Set Translucency Sort Priority on the component. For order independence, AVBOIT is r.OIT.Method=1 (add r.AVBOIT.NonNanite=1 for particles and ordinary meshes); it needs Shader Model 6, is not on mobile and turns off with MSAA. The sorted-pixels method is a separate experimental project setting that needs raster ordered views.",
+   "godot": "StandardMaterial3D Transparency: Alpha Scissor or Alpha Hash for cutouts, Depth Pre-Pass where a mostly solid surface needs soft parts. Sorting is by node position; adjust with the material's Render Priority or the node's Sorting Offset. Set Alpha Antialiasing with MSAA 3D at 2x or more, and turn on Preserve Alpha Test Coverage in the texture import. There is no built-in order-independent transparency."
+  },
+  "vr": "Alpha-tested edges shimmer more in a headset and differ between the eyes. Prefer MSAA with alpha to coverage for foliage and grilles, and keep blended layers few, since both eyes pay for each.",
+  "avoid": "Do not add order-independent transparency to fix a handful of panes; a sort priority or a split mesh is exact and free. Do not use weighted blended OIT for foliage or near-opaque surfaces: it has no real order, so a surface at alpha 1 does not fully cover what is behind it. Do not use alpha blending for hard-edged cutouts, or cutout for soft smoke.",
+  "verify": "Build a test view with two overlapping panes of different colors, a particle puff behind and in front of one, two intersecting blended quads and a cutout tree. Orbit the camera in 5 degree steps and record a clip: no surface may jump layers between frames. Log the draw order of the blended pass and check it is farthest first. View the tree from 2 m, 20 m and 200 m and count its covered pixels against screen area; a sharp fall means lost coverage. Look at cutout edges against a light and a dark background for fringes. Read the GPU time of the transparent pass at the worst view before and after any change.",
+  "terms": [
+   "transparency sorting",
+   "draw order",
+   "painter's algorithm",
+   "depth write",
+   "ZWrite",
+   "alpha test",
+   "alpha cutout",
+   "alpha clip",
+   "masked material",
+   "alpha blending",
+   "premultiplied alpha",
+   "alpha to coverage",
+   "alpha hash",
+   "dithered transparency",
+   "order-independent transparency",
+   "OIT",
+   "weighted blended",
+   "depth pre-pass",
+   "render queue",
+   "sorting layer"
+  ],
+  "levers": [
+   "Material type: opaque, cutout or blended decides whether order matters at all.",
+   "Mesh splitting: one object gets one place in the sort, so smaller pieces sort better.",
+   "Sort priority: a hand-set order that beats distance.",
+   "Depth write and pre-pass: hides a model's own back layers, and also whatever comes later behind it.",
+   "Mipmap coverage and cutoff: how full cutouts stay at distance.",
+   "Anti-aliasing method: MSAA enables alpha to coverage; temporal methods smooth dithered alpha.",
+   "Overdraw: the number of blended layers on screen, which sets the cost whatever the order."
+  ],
+  "bar": {
+   "shipped": "Effects, materials and meshes carry explicit sort orders, emitters can be sorted against each other, and the sorted path stays the fast one; exact per-pixel methods are brought in only where their measured cost is acceptable.",
+   "tells": [
+    "an effect jumps in front of glass as the camera turns",
+    "trees thin to sticks at the far end of the map",
+    "a character's inner layers show through its own transparent parts"
+   ],
+   "cost": "Black Ops 4 shipped a nine-layer A-buffer for exact sorting; Activision later reported it cost over 2.5 times their sorted path, with about 530 MB of buffers at 4K for monochrome transmittance.",
+   "source": "Adaptive Voxel-Based Order Independent Transparency"
   }
  },
  "rasterization": {
@@ -449,166 +429,6 @@
     "Blended or displaced surfaces are missing"
    ],
    "source": "Nanite: A Deep Dive"
-  }
- },
- "bsp-trees": {
-  "prompt": "Build a 2D BSP tree from a set of wall segments offline: pick a splitter (score = splits*8 + |front-back|), split any segment that straddles it, recurse until each leaf is convex. Store per node the plane and a bounding box per child. At runtime, traverse from the camera: visit the near child first, test the far child's box against the view frustum and a 1D 'covered columns' array, and stop once every screen column is covered. Use the same tree for point-in-leaf queries and segment-vs-world collision. Keep moving objects in a separate BVH or grid. Show a debug view of leaf ids and traversal order.",
-  "symptoms": [
-   "level compile takes minutes and the polygon count doubles after building",
-   "thin cracks or 'hall of mirrors' smearing where walls meet",
-   "moving doors or platforms need special-case code to draw and collide",
-   "the camera sees through walls at certain angles (leaks)",
-   "editing one wall forces a full rebuild of the level"
-  ],
-  "engines": {
-   "unity": "No BSP in the renderer or physics. For brush-style blockouts use ProBuilder, then rely on baked occlusion culling and the physics engine's own acceleration structures. A BSP is only worth writing yourself for a custom software renderer or level tool.",
-   "unreal": "Geometry (BSP) brushes still exist for blocking out levels with additive and subtractive CSG. Convert them to Static Meshes before shipping; meshes get proper LODs, lightmap UVs, Nanite and better culling.",
-   "godot": "CSG nodes (CSGBox3D, CSGCombiner3D and friends) cover brush-style blockouts; bake them to a mesh for final levels. Visibility uses frustum and occlusion culling, not a BSP."
-  },
-  "vr": "A BSP itself is cheap, but its main gift, exact back-to-front order, matters less with a depth buffer. In VR the useful parts are leaf queries (which room is each hand or head in) and the visibility data built from the tree. Keep any runtime traversal stable between the two eyes, or objects can pop in one eye only. This holds on Quest, PC VR and PSVR2.",
-  "avoid": "Don't write a BSP for a game on a modern engine. Unity, Unreal and Godot already cull and collide with BVHs and occlusion systems, and moving objects cannot live in a BSP. Consider it only for a software renderer, a retro-style engine, a CSG level tool, or as a step toward a PVS. It doesn't suit open worlds, dense meshes or procedural, destructible geometry. If you only need to know which room a point is in, a grid or a list of convex rooms is simpler.",
-  "verify": "Build the tree on a test level and print node count, leaf count, depth and the segment count before and after splitting. A ratio above about 1.5 to 2 means the splitter choice is poor. Assert every leaf is convex, and that point-in-leaf results match a brute-force test for 10,000 random points. From 100 random camera positions, cast 100 rays each: along every ray, the walls it hits must appear in the tree's order from nearest to farthest. Look at the debug view of leaf IDs and traversal order for cracks along split lines.",
-  "terms": [
-   "BSP",
-   "binary space partitioning",
-   "BSP tree",
-   "Doom renderer",
-   "Quake BSP",
-   "painter's algorithm",
-   "front-to-back order",
-   "convex leaves",
-   "CSG brushes",
-   "geometry brushes",
-   "visibility sorting without depth buffer"
-  ],
-  "levers": [
-   "Splitter score: weight on splits against balance decides how many extra walls you get.",
-   "Classification tolerance: one shared thickness for every test stops cracks and leaks.",
-   "Level geometry: sealed, simple brushes. A gap to the outside leaks whatever the tree does.",
-   "Detail objects: keep small props out of the tree so they do not cut it.",
-   "Moving parts: doors and lifts belong in a separate structure.",
-   "Visibility bake: long compiles usually come from the PVS and lighting steps, not from the tree."
-  ],
-  "bar": {
-   "shipped": "The level tree is walked front to back, whole subtrees outside the view are rejected by their bounds, and a potentially visible set computed offline for each leaf, stored as compressed bits, limits what is considered, so the worst view costs little more than the best; in Quake that set came to about 20 KB for a good-size level and typically left around 50 percent overdraw.",
-   "tells": [
-    "Frame time follows the size of the level instead of what is visible",
-    "The same pixels are drawn many times over in dense views",
-    "Rooms behind walls are still submitted"
-   ],
-   "source": "Inside Quake: Visible-Surface Determination"
-  }
- },
- "transparency-and-draw-order": {
-  "prompt": "First list every see-through material in the scene and put each in one of three groups: opaque (alpha always 1, or a pane that can be a solid with a reflection), cutout (alpha is 0 or 1 apart from edges: leaves, fences, grates, hair cards) and blended (glass, smoke, water, fades). Render opaque, then cutout, both with depth test and depth write on; then blended, back to front by view depth, with depth test on and depth write off, using premultiplied alpha. Split meshes so glass is its own material and object. Where two blended things still flip, give them explicit sort priorities (smoke inside a room behind its window, say) before reaching for anything heavier. For cutouts, turn on coverage-preserving mipmaps and, with MSAA, alpha to coverage. For distance fades, dither or hash the alpha so the surface stays in the opaque pass. Use order-independent transparency only after naming the overlap that sorting cannot solve, and measure its GPU time and memory on the target hardware.",
-  "symptoms": [
-   "transparent objects draw in the wrong order",
-   "objects flicker in front of and behind each other when i turn the camera",
-   "smoke shows through or pops in front of a window",
-   "i can see the back faces of my glass model through the front",
-   "leaves and fences disappear or thin out in the distance",
-   "dark or white fringe around the edges of cutout textures",
-   "jagged shimmering edges on foliage"
-  ],
-  "engines": {
-   "unity": "Render queues run Geometry (2000), AlphaTest (2450), Transparent (3000); queues above 2500 are sorted by distance. Set order with Renderer.sortingOrder, sorting layers or the material's Render Queue; change the sort mode with Camera.transparencySortMode. Use Alpha Clipping for cutouts, `AlphaToMask On` in ShaderLab for alpha to coverage, and Preserve Coverage in the texture's mipmap import settings.",
-   "unreal": "Masked blend mode for cutouts; Translucent for glass. Set Translucency Sort Priority on the component. For order independence, AVBOIT is r.OIT.Method=1 (add r.AVBOIT.NonNanite=1 for particles and ordinary meshes); it needs Shader Model 6, is not on mobile and turns off with MSAA. The sorted-pixels method is a separate experimental project setting that needs raster ordered views.",
-   "godot": "StandardMaterial3D Transparency: Alpha Scissor or Alpha Hash for cutouts, Depth Pre-Pass where a mostly solid surface needs soft parts. Sorting is by node position; adjust with the material's Render Priority or the node's Sorting Offset. Set Alpha Antialiasing with MSAA 3D at 2x or more, and turn on Preserve Alpha Test Coverage in the texture import. There is no built-in order-independent transparency."
-  },
-  "vr": "Alpha-tested edges shimmer more in a headset and differ between the eyes. Prefer MSAA with alpha to coverage for foliage and grilles, and keep blended layers few, since both eyes pay for each.",
-  "avoid": "Do not add order-independent transparency to fix a handful of panes; a sort priority or a split mesh is exact and free. Do not use weighted blended OIT for foliage or near-opaque surfaces: it has no real order, so a surface at alpha 1 does not fully cover what is behind it. Do not use alpha blending for hard-edged cutouts, or cutout for soft smoke.",
-  "verify": "Build a test view with two overlapping panes of different colors, a particle puff behind and in front of one, two intersecting blended quads and a cutout tree. Orbit the camera in 5 degree steps and record a clip: no surface may jump layers between frames. Log the draw order of the blended pass and check it is farthest first. View the tree from 2 m, 20 m and 200 m and count its covered pixels against screen area; a sharp fall means lost coverage. Look at cutout edges against a light and a dark background for fringes. Read the GPU time of the transparent pass at the worst view before and after any change.",
-  "terms": [
-   "transparency sorting",
-   "draw order",
-   "painter's algorithm",
-   "depth write",
-   "ZWrite",
-   "alpha test",
-   "alpha cutout",
-   "alpha clip",
-   "masked material",
-   "alpha blending",
-   "premultiplied alpha",
-   "alpha to coverage",
-   "alpha hash",
-   "dithered transparency",
-   "order-independent transparency",
-   "OIT",
-   "weighted blended",
-   "depth pre-pass",
-   "render queue",
-   "sorting layer"
-  ],
-  "levers": [
-   "Material type: opaque, cutout or blended decides whether order matters at all.",
-   "Mesh splitting: one object gets one place in the sort, so smaller pieces sort better.",
-   "Sort priority: a hand-set order that beats distance.",
-   "Depth write and pre-pass: hides a model's own back layers, and also whatever comes later behind it.",
-   "Mipmap coverage and cutoff: how full cutouts stay at distance.",
-   "Anti-aliasing method: MSAA enables alpha to coverage; temporal methods smooth dithered alpha.",
-   "Overdraw: the number of blended layers on screen, which sets the cost whatever the order."
-  ],
-  "bar": {
-   "shipped": "Effects, materials and meshes carry explicit sort orders, emitters can be sorted against each other, and the sorted path stays the fast one; exact per-pixel methods are brought in only where their measured cost is acceptable.",
-   "tells": [
-    "an effect jumps in front of glass as the camera turns",
-    "trees thin to sticks at the far end of the map",
-    "a character's inner layers show through its own transparent parts"
-   ],
-   "cost": "Black Ops 4 shipped a nine-layer A-buffer for exact sorting; Activision later reported it cost over 2.5 times their sorted path, with about 530 MB of buffers at 4K for monochrome transmittance.",
-   "source": "Adaptive Voxel-Based Order Independent Transparency"
-  }
- },
- "floating-origin": {
-  "prompt": "First measure the largest distance from the world origin that play can reach, find the engine's precision mode, and check whether the game is networked or saved. If everything stays within a few kilometers, change nothing but the level's placement. Otherwise choose one: the engine's large world coordinates, if it has them and the platforms can pay; or origin shifting. For shifting, pick a threshold and a grid-snapped offset, move every root object, camera, physics body, particle, trail, decal, navigation data and cached world point in one step between physics ticks, and keep the accumulated offset in doubles. Save, network and seed procedural content in absolute coordinates (cell index plus local position, or doubles), never in local ones. With several players, keep absolute coordinates on the server and give each client its own origin; one server simulating far-apart players needs separate spaces or double precision.",
-  "symptoms": [
-   "objects jitter or shake far from the start of the map",
-   "the character's hands vibrate when we are far away",
-   "physics goes wrong only in distant parts of the world",
-   "my spaceship teleports when flying far",
-   "shadows and textures swim at large distances",
-   "things snap to a grid far from the origin",
-   "after shifting the world particles jump"
-  ],
-  "engines": {
-   "unity": "Positions are single precision. HDRP renders camera-relative by default, which fixes drawing only; for physics shift the origin yourself (move root transforms, call Physics.SyncTransforms if needed, move particle simulation space).",
-   "unreal": "Unreal 5 uses double-precision world coordinates by default. Watch for code or Blueprint interfaces that cast to float, and for custom shaders that use absolute world position; Niagara stores a grid cell plus a float position.",
-   "godot": "Double precision needs the engine and export templates built with precision=double; rendering then emulates doubles for model-view math, but triplanar materials, world_vertex_coords shaders and GPUParticles3D with Local Coords off do not benefit. Otherwise shift the origin in script."
-  },
-  "vr": "Jitter shows first in the tracked hands and in near geometry, so shift earlier than on a flat screen, and do it without moving anything relative to the headset.",
-  "avoid": "Do not add a floating origin to a game with a small or level-based world. Do not switch to double precision only to fix a flicker that is really depth precision (z-fighting), which a larger near plane or reversed depth fixes. Do not shift a multiplayer server's single world per player.",
-  "verify": "Teleport to the farthest reachable point and record a clip of a slowly moving character up close: no vibration in hands, feet or camera. Shoot, stand on a small object and run a stacked-boxes test there. Then force a shift every few seconds during combat and particle effects and look for jumps, lost trails and AI walking to old places. Save far away, reload and compare positions. In multiplayer, put two clients far apart and check each sees the other in the right place.",
-  "terms": [
-   "floating origin",
-   "origin shifting",
-   "origin rebasing",
-   "large world coordinates",
-   "double precision",
-   "floating point precision",
-   "camera-relative rendering",
-   "jitter far from origin",
-   "world origin",
-   "planet-sized world",
-   "space game scale"
-  ],
-  "levers": [
-   "World layout: placing the playable area around zero, or splitting it into levels.",
-   "Coordinate type: single, double, or cell plus offset.",
-   "Rendering: camera-relative math removes visual shake without touching game logic.",
-   "Shift threshold: smaller is more precise and shifts more often.",
-   "Simulation space: local frames for vehicles or ships keep their physics stable anywhere.",
-   "Depth buffer setup: many distance artifacts are depth precision, a different fix."
-  ],
-  "bar": {
-   "shipped": "Nothing visible or physical changes with distance, the shift cannot be noticed, and saves and network messages use absolute positions.",
-   "tells": [
-    "hands trembling in a distant zone",
-    "particles or AI left behind after a shift",
-    "a save that loads the player into empty space"
-   ],
-   "cost": "Godot's guide suggests single precision up to about 4 km for first person and 8 km for third person, and says doubles usually become required past about 32 km (documentation, 2026).",
-   "source": "Large world coordinates"
   }
  }
 }

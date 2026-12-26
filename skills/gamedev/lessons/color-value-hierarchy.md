@@ -32,7 +32,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Take ten gameplay screenshots from different levels. For each important object compute the L* difference against the median of the pixels around it and log it; every value should be at least 25. Repeat under protanopia, deuteranopia and tritanopia simulation. Run a timed test: players click the pickup in a screenshot; median time should drop after the change.
+Take ten gameplay screenshots from different levels. For each important object compute the L* difference against the median of the pixels around it and log it; every value should be at least 25. Repeat under protanopia, deuteranopia and tritanopia simulation. Run a timed test: players click the pickup in a screenshot; median time should drop after the change. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

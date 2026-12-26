@@ -39,7 +39,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Place two objects side by side, one in front of another, one behind a wall and one behind glass, then walk and turn around them with the scores drawn: the prompt changes once per boundary and never names something hidden. Rebind use and switch between keyboard and gamepad with a prompt on screen. Finish the game with holds turned into presses. Press on the frame the target changes and confirm the action matches what was shown. Runnable recipes: [performance](../../game-verify/performance.md), [determinism](../../game-verify/determinism.md).
+Place two objects side by side, one in front of another, one behind a wall and one behind glass, then walk and turn around them with the scores drawn: the prompt changes once per boundary and never names something hidden. Rebind use and switch between keyboard and gamepad with a prompt on screen. Finish the game with holds turned into presses. Press on the frame the target changes and confirm the action matches what was shown. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

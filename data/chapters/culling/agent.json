@@ -1,0 +1,596 @@
+{
+ "frustum-culling": {
+  "prompt": "Leave the engine's culling on. Make sure each object's bounds cover everything it can show, including animation, particles and vertices moved by a shader. Split very large meshes so parts of them can be skipped. Test shadow casters against the light's view, because something behind you can still throw a shadow in front of you.",
+  "symptoms": [
+   "skinned or procedural objects pop out at screen edges",
+   "lots of off-screen objects still rendered",
+   "culling cost itself is high"
+  ],
+  "engines": {
+   "unity": "Automatic. Fix bounds: Renderer.localBounds, SkinnedMeshRenderer.updateWhenOffscreen, Mesh.RecalculateBounds after procedural edits. Occlusion culling is a separate feature (GPU occlusion culling in URP and HDRP).",
+   "unreal": "Automatic. HZB is a separate occlusion option. Fix with Bounds Scale or custom bounds on the component; 'show Bounds' to inspect.",
+   "godot": "Automatic. GeometryInstance3D.custom_aabb or extra_cull_margin for shader-displaced meshes."
+  },
+  "vr": "Cull against the union of both eye frusta (engines do this in single-pass stereo). Vertex-animated foliage and shader-displaced meshes need enlarged bounds or they pop at the edge of one eye only.",
+  "avoid": "Do not write your own frustum culling in Unity, Unreal or Godot for normal meshes: it is on by default, and a second pass only adds cost. Write one only for something the engine cannot see into: instanced crowds, GPU particles or a custom renderer. Never turn culling off to fix an object that vanishes at the screen edge; the bounds are too small (animation, vertex shader or particles move it outside). This is not occlusion culling: objects hidden behind a wall are still inside the frustum.",
+  "verify": "Unit test the box or sphere against the six planes: fully inside, fully outside, straddling one plane, a huge object whose centre is outside but whose edge crosses the view. Straddling must count as visible. For 10,000 random objects compare your result with a brute-force reference and assert zero false negatives (nothing culled that is actually visible). Turn the camera away and assert the drawn count falls to near zero. For animated or shader-displaced meshes, place them one pixel inside the screen edge and assert they are drawn, with the bounds gizmo on.",
+  "terms": [
+   "view frustum culling",
+   "camera frustum",
+   "culling",
+   "bounding box test",
+   "bounding sphere",
+   "AABB",
+   "objects disappearing at edge",
+   "custom_aabb",
+   "updateWhenOffscreen",
+   "extra_cull_margin",
+   "culling bounds",
+   "off-screen culling"
+  ]
+ },
+ "level-of-detail": {
+  "prompt": "Make two to four versions, each with a half to a quarter of the triangles before it. Choose by the share of the screen the object covers, not by distance alone, so zoom and field of view are included. Switch back at a slightly larger size than you switch down, about 10%, to stop flicker. Fade between versions where the swap is visible.",
+  "symptoms": [
+   "too many triangles in the distance",
+   "visible popping between LODs",
+   "LODs flicker at a threshold distance"
+  ],
+  "engines": {
+   "unity": "LODGroup (switches by screen relative height), Fade Mode Cross Fade + LOD Cross Fade in URP; Mesh LOD (Unity 6.2+) for auto-generated LODs.",
+   "unreal": "Static Mesh LOD Screen Size and auto LOD generation; Nanite for most static geometry; HLOD for distant clusters. For skeletal meshes: Update Rate Optimization (bEnableUpdateRateOptimizations), VisibilityBasedAnimTickOption, and the Animation Budget Allocator.",
+   "godot": "Automatic mesh LOD on import (lod_bias), visibility ranges (HLOD) with fade."
+  },
+  "vr": "Use the larger projected size from the two eyes to choose one shared LOD. Check fades and silhouettes in both eyes and measure the cost during overlap.",
+  "avoid": "Do not add LODs to a fixed camera, a small room, or objects that never appear small. Skip them for meshes under a few hundred triangles, and in Unreal for static meshes with Nanite on, which does it itself. LODs only cut vertex and triangle work (and bone or material cost if you lower those): if the capture shows you are CPU-bound on draw calls or pixel-bound (see overdraw and render scale), LODs will not change frame time. Check the triangle count and GPU vertex time first.",
+  "verify": "At one fixed camera spot (for example 100 rocks spread near to far), log the triangle count and GPU ms with LODs off and on; the triangle count should fall by the ratio you designed (for instance 1,280 to 80 to 20 per rock far away) and the GPU time should follow. Take a screenshot at each switch distance and compare against the higher LOD; the difference should be small. Oscillate the camera distance about 3% around each threshold for 5 s and count LOD changes: with hysteresis of about 10% you should see one or two, not dozens. Check that shadows use the same LOD.",
+  "terms": [
+   "LOD",
+   "HLOD",
+   "LODGroup",
+   "Mesh LOD",
+   "LOD crossfade",
+   "discrete LOD",
+   "continuous LOD",
+   "distance LOD",
+   "mesh simplification",
+   "decimation",
+   "LOD popping",
+   "visibility ranges"
+  ],
+  "levers": [
+   "Switch size on the screen: how early the cheap version appears.",
+   "Triangles left in each version, and the shape they keep: outline first.",
+   "The swap: a fade or dither hides the pop, and drawing both versions for a moment costs more.",
+   "Materials: a distant version with the same number of materials keeps its draw calls.",
+   "Impostors: replace the last version when an object is only a few pixels wide.",
+   "Bones, animation rate and shadows: often cost more than the triangles of a distant character.",
+   "Number of objects: merging distant ones or culling them can save more than another version.",
+   "Who makes them: versions that somebody has to remember to build go missing."
+  ],
+  "bar": {
+   "shipped": "Halo: Reach made low-detail models automatically, because in earlier Halo games artists could attach their own and mostly forgot to. Each asset got a default when it was updated, down to about 10% in one example: a character of around 10,000 vertices became about 1,000, with materials and skinning carried over so that it still animated. The team switched objects at about 30 times their bounding radius. Artists could turn it off for any part that came out badly or replace it by hand.",
+   "tells": [
+    "Some large assets have no low version and nobody noticed",
+    "The low version keeps every material, so the draw count does not fall",
+    "The outline changes at the switch",
+    "The switch uses a fixed distance for objects of every size"
+   ],
+   "source": "Automated Level of Detail Generation for HALO: REACH"
+  }
+ },
+ "occlusion-culling": {
+  "prompt": "Enable occlusion culling where large opaque occluders hide many objects (cities, interiors, terrain ridges): mark big static walls, buildings and terrain as occluders, small props only as occludees, bake visibility for static levels or use GPU hierarchical-Z culling for dynamic ones, and confirm with the engine's culling visualization and draw-call counts that it removes more than it costs.",
+  "symptoms": [
+   "draw calls stay high in interiors and cities even though little is visible",
+   "frame time does not drop when looking at a wall",
+   "objects pop in when a door opens"
+  ],
+  "engines": {
+   "unity": "Unity 6, URP or HDRP: enable the GPU Resident Drawer, then GPU Occlusion Culling (URP: GPU Occlusion in the active Universal Renderer). The baked system (Window > Rendering > Occlusion Culling) is deprecated since Unity 6.7 and hidden in new projects; use it only where a project already depends on it.",
+   "unreal": "On by default (hardware queries / HZB; Nanite uses two-pass HZB). Cut query count with a Cull Distance Volume or per-primitive Min/Max Draw Distance on small props (non-Nanite only), plus level streaming and HLOD. `r.VisualizeOccludedPrimitives 1`, `FreezeRendering` to inspect.",
+   "godot": "OccluderInstance3D + Bake Occluders, enabled in Project Settings (Embree-based software raster)."
+  },
+  "vr": "Cull only if hidden in both eyes. A shared frustum covers both views but cannot prove occlusion. Check narrow gaps near the headset.",
+  "avoid": "Skip it in open fields, space scenes, top-down cameras and small levels: little is hidden, so the test only adds cost. Signals: with the system toggled, the draw count barely changes in your busiest views. Do not mark every small prop as an occluder, only big opaque walls, buildings and terrain. A baked system does not fit procedurally generated or fully dynamic levels (use runtime hierarchical-Z culling there), and it does nothing for a GPU pixel bottleneck or CPU script cost.",
+  "verify": "Pick three to five fixed camera spots inside the densest area and record draw calls and CPU or GPU frame time with occlusion on and off. It is worth keeping only if net frame time is lower, not just the draw count. Use the engine view (Unreal `r.VisualizeOccludedPrimitives 1` and FreezeRendering, Godot's occlusion buffer debug draw, Unity's occlusion visualization). Take a screenshot with it on and off from the same spot: freeze animation and jitter, then check for missing visible surfaces. Walk through and open a door to check nothing pops in.",
+  "terms": [
+   "Umbra",
+   "HZB",
+   "Hi-Z",
+   "hierarchical Z buffer",
+   "occlusion queries",
+   "hardware occlusion queries",
+   "software occlusion",
+   "GPU occlusion culling",
+   "OccluderInstance3D",
+   "Cull Distance Volume",
+   "occluders",
+   "hidden object culling"
+  ],
+  "levers": [
+   "Occluders: a few large, simple shapes hide more for each triangle than detailed ones.",
+   "Layout of the level: corners, doors and hills decide how much can be hidden at all.",
+   "Frustum and size culling before the test: fewer objects to check.",
+   "Bounds of the hidden objects: loose boxes stay visible.",
+   "Size of merged meshes: a merged street is visible as soon as one corner is.",
+   "Delay: a result from the last frame shows holes when the camera turns fast.",
+   "What else is tested: shadow casters, lights, particles and animation can use the same answer.",
+   "Draw cost: if draws are already cheap, the test may cost more than it saves."
+  ],
+  "bar": {
+   "shipped": "Splinter Cell: Conviction draws a chosen set of simple occluders, mostly made by artists, into a 512 by 256 depth image and tests the bounds of every object against it on the GPU. The same system also culls lights, particles, decals and shadow casters. Battlefield: Bad Company does the same job on the CPU, so it can also skip the animation of characters that are hidden.",
+   "cost": "Conviction: 0.52 ms on Xbox 360 for one camera and about 22,000 objects. Bad Company: 2.3 ms of work for each of five SPUs on PS3 with about 6,000 occluder triangles and 3,000 tests.",
+   "tells": [
+    "Objects appear late when the camera turns quickly",
+    "Every small prop is marked as an occluder",
+    "Hidden characters still animate and cast shadows",
+    "An occluder is larger than the wall it stands for, so things disappear in plain sight"
+   ],
+   "source": "Practical, Dynamic Visibility for Games"
+  }
+ },
+ "potentially-visible-sets": {
+  "prompt": "Build a conservative PVS for convex cells. Include the source cell and assume doors open. Clip possible sightlines from the entire source cell through portal chains. Reject only proven impossibilities. A missed ray sample proves nothing. Track cycles per path and keep alternative paths. Store compressed bit rows. At runtime keep an object if any cell its bounds touch is visible. Fall back to frustum tests outside coverage or with stale data. Rebuild after geometry edits and tint candidate cells for debugging.",
+  "symptoms": [
+   "the frame cost barely drops when walking into a small closed room",
+   "objects pop in at doorways or around corners",
+   "everything vanishes when the camera leaves the playable area",
+   "bake times grow to hours on large levels",
+   "a newly added wall does not hide anything until the next bake"
+  ],
+  "engines": {
+   "unity": "Unity's PVS is baked occlusion culling (Window > Rendering > Occlusion Culling): mark static occluders and occludees, limit the cells with Occlusion Areas, bake and check the visualization. It is deprecated since Unity 6.7 and hidden in new projects, so plan new work on GPU occlusion culling: enable the GPU Resident Drawer (Forward+ or Deferred+), then GPU Occlusion in the Universal Renderer; HDRP has a similar option.",
+   "unreal": "Enable Precomputed Visibility in World Settings. Place Precomputed Visibility Volumes over playable space and build lighting; mainly worth it on low-end targets. Desktop and console rely on runtime occlusion queries by default.",
+   "godot": "No baked PVS in Godot 4; it uses OccluderInstance3D occluders rasterised on the CPU with Embree at runtime. Godot 3.x had a Rooms and Portals system that filled a similar role."
+  },
+  "vr": "A baked PVS is one of the cheapest culling tools on standalone headsets like Quest, where runtime GPU queries cost frame time you do not have. Bake with the head height range and room-scale walking area in mind, and take the union of the rows for both eye positions, so both eyes cull the same objects. On PC VR and PSVR2 it still saves CPU draw-call time.",
+  "avoid": "Don't bake a PVS for open worlds, procedural or destructible levels, or levels with moving walls, and don't bother when the engine's runtime occlusion already keeps frame time in budget. Desktop and console targets with GPU occlusion culling rarely need it; it matters for mobile, standalone VR and old hardware. First measure how much hidden geometry you actually draw. Never use a PVS as exact line of sight for gameplay.",
+  "verify": "Log draw calls and triangle counts at 20 fixed camera positions with the PVS on and off: they should drop clearly at indoor positions and stay about the same in open spots. At each position compare a render with culling on against one with culling off; any object present only in the unculled image is a leak. Put the camera outside every cell (noclip, cutscene) and check it falls back to drawing everything. Record bake time and data size and compare them with your budget.",
+  "terms": [
+   "PVS",
+   "precomputed visibility",
+   "Precomputed Visibility Volumes",
+   "visibility cells",
+   "Quake vis",
+   "portal flooding",
+   "Teller and Sequin",
+   "baked visibility",
+   "visibility sets",
+   "Occlusion Areas",
+   "offline visibility"
+  ],
+  "levers": [
+   "cell size and placement: set tightness against memory",
+   "sealing and portals in the level: what the builder can prove hidden",
+   "compression: storage per level",
+   "bake time: how often it is rebuilt during work",
+   "runtime tests after the set: overdraw that remains",
+   "dynamic objects and doors: what a static set cannot know"
+  ],
+  "bar": {
+   "shipped": "Visibility from each leaf is computed offline and stored as compressed bit vectors, levels are sealed and split with leaf count in mind to keep the sets small, and at run time only the leaves in the set of the camera's leaf are considered before frustum culling.",
+   "tells": [
+    "Frame time swings widely between open and closed views",
+    "Data grows with the square of the room count",
+    "Rooms vanish or appear at cell borders",
+    "Geometry outside the sealed level is still processed"
+   ],
+   "source": "Inside Quake: Visible-Surface Determination"
+  }
+ },
+ "portal-rendering": {
+  "prompt": "Implement see-through portals: for each visible portal (frustum test plus screen size above a threshold), use rigid portal frames with local +Z outward and +Y up. Compute virtualCam = otherPortal.world * rotateY(180 degrees) * inverse(thisPortal.world) * currentCam.world, build an oblique projection whose near plane is the destination portal plane, and render into either a stencil-masked region of the main target or a render texture sampled in screen space on the portal mesh. Recurse to depth 2 at most, drawing a flat fallback color at the limit. Also cull the scene through cells and portals: clip the view rectangle by each portal's screen bounds and only recurse into neighbors whose rectangle is non-empty and which are absent from the current path. Start a new path in the exit cell for each virtual view.",
+  "symptoms": [
+   "objects behind a mirror or portal show up inside it",
+   "frame time doubles whenever a portal is on screen",
+   "a flash or black frame when walking through a portal",
+   "distant geometry seen through a portal flickers",
+   "facing portals freeze the game or show garbage at the deepest level"
+  ],
+  "engines": {
+   "unity": "No built-in portal culling; use GPU occlusion culling or your own cell graph for that. For see-through portals render a second Camera into a RenderTexture (or stencil via a URP Render Objects feature) and use Camera.CalculateObliqueMatrix for the near plane.",
+   "unreal": "Turn on Project Settings > Rendering > Support global clip plane for Planar Reflections. For windows and portals use a SceneCapture2D with a render target, and set bEnableClipPlane, ClipPlaneBase and ClipPlaneNormal on its component so nothing between the virtual camera and the exit portal is drawn; for mirrors use a Planar Reflection actor. Both render the scene again, so limit capture size and update rate.",
+   "godot": "Godot 4: a SubViewport with its own Camera3D, shown on the portal mesh via a ViewportTexture; Camera3D has no tilted near plane or custom projection, so discard everything between the virtual camera and the exit portal in the fragment shader of the materials around it. Godot 3.x has the Rooms and Portals culling system."
+  },
+  "vr": "In VR a portal needs two virtual cameras, one per eye, each with its own oblique projection; a single mono render looks flat and wrong in depth. That doubles the cost, so cap recursion at 1 on standalone headsets like Quest and lower the portal render resolution. Walking through a portal also teleports the player's view, which can be uncomfortable; keep orientation changes small or fade. The same applies on PC VR and PSVR2.",
+  "avoid": "Don't render a second camera for every window or mirror. Each see-through portal re-renders the scene, so keep to one or two on screen, and use cheaper fakes for decoration: a cubemap, a planar or screen-space reflection, or a painted interior. For culling, skip runtime portal culling if baked occlusion culling or the engine's own occlusion works. Cap recursion at depth 2. On mobile VR, two eyes multiplied by recursion rarely fits the budget.",
+  "verify": "Count scene renders per frame (Unity Frame Debugger, RenderDoc, Unreal `stat scenerendering`, Godot's render monitors) and compare against one main view plus one render per actual virtual view in the recursion tree, and falls when portals are off screen or tiny. Walk through a portal slowly and capture every frame: no one-frame flash, no object visible from behind the destination plane, and velocity rotated to match. Put two portals facing each other and confirm recursion stops at the cap and draws the fallback colour. Look for z-fighting in far geometry while the oblique projection is active.",
+  "terms": [
+   "portals",
+   "portal culling",
+   "cell and portal",
+   "see-through portals",
+   "Portal game",
+   "Rooms and Portals",
+   "SceneCapture2D",
+   "render-to-texture portal",
+   "oblique near plane",
+   "doorway rendering",
+   "stencil portal",
+   "Luebke and Georges"
+  ]
+ },
+ "async-asset-loading": {
+  "prompt": "Reference big or optional assets (meshes, textures, sounds, ability VFX, other levels) with soft references or addressable keys, never hard ones from always-loaded objects. Request them asynchronously ahead of need (on entering a trigger, on menu hover, when an enemy type is about to spawn), show a placeholder or delay the feature until the handle completes, and release handles when done. Audit the dependency chain of your core classes with the engine's size map or reference viewer.",
+  "symptoms": [
+   "opening one menu or spawning one item freezes the game for a moment",
+   "memory use is far higher than what is on screen",
+   "the load screen gets longer every time content is added",
+   "an asset pops in late or appears untextured after being requested",
+   "deleting an unused asset breaks references in unrelated levels"
+  ],
+  "engines": {
+   "unity": "Addressables (LoadAssetAsync / Release, reference-counted) or AssetReference fields; Resources.LoadAsync for small projects; SceneManager.LoadSceneAsync for scenes.",
+   "unreal": "TSoftObjectPtr / TSoftClassPtr plus UAssetManager::LoadPrimaryAsset or FStreamableManager::RequestAsyncLoad; keep the returned FStreamableHandle alive while in use; Asset Bundles, and the Size Map / Reference Viewer to audit hard references.",
+   "godot": "ResourceLoader.load_threaded_request() then load_threaded_get_status() / load_threaded_get(); export a path string instead of a preload() when the resource is optional."
+  },
+  "vr": "Never load synchronously during gameplay in VR: the freeze becomes a frozen or reprojected view. Preload during fades or loading screens and keep a head-locked loading indicator responsive while background loads run.",
+  "avoid": "Do not turn a small game into soft references and handle management if everything fits in memory and the load screen is under a few seconds: load it all up front. Keep hard references for what is always resident (player, core UI). Check that the freeze really is loading before building this: it stalls on first use only, and the capture shows Resources.Load, LoadObject, a synchronous scene or texture load or a texture upload on the main thread. If the stall comes back on every use it is garbage collection or instantiation, and if the assets are already loaded but the first draw of a new material still stalls it is shader compilation. Neither is fixed by async loading.",
+  "verify": "Log elapsed time from cold launch to the first controllable frame. Compare medians over five runs at the same spawn before and after, then double the distant content and check startup stays within 10%. Log the time of the load call and the frame times around it: with async loading no frame during the load should be above 2x the median, and the log should show request time, ready time and the frame it was used. Log resident memory before and after entering and leaving an area; it should return to within about 5% of the baseline, which proves handles are released. In Unreal, check the Size Map of the player class stays under your memory budget. Test with the slowest storage you ship on (or throttle the disk) and confirm the placeholder or delay still covers the wait.",
+  "terms": [
+   "Addressables",
+   "soft references",
+   "TSoftObjectPtr",
+   "hard references",
+   "AssetReference",
+   "LoadAsync",
+   "FStreamableManager",
+   "load_threaded_request",
+   "background loading",
+   "asset manager",
+   "hard reference chain",
+   "loading screen"
+  ],
+  "levers": [
+   "What is referenced: one hard reference can pull in a whole chain of assets.",
+   "When the request starts: a trigger, a menu hover or a camera cut that is known in advance.",
+   "Order: what the camera sees first, then what it may see next.",
+   "What shows until it arrives: a small version kept in memory is better than a gap.",
+   "Work on the main thread after the read: creating objects can hitch even when the file was read in the background.",
+   "Size and compression on disk: less to read shortens every load.",
+   "Memory budget: what is thrown away, and whether it is needed again a moment later.",
+   "Shader and pipeline compilation: looks like a loading hitch and needs its own warm-up."
+  ],
+  "bar": {
+   "shipped": "Ghost of Tsushima always keeps the smallest versions of its textures, so everything can be drawn blurry at once and sharpen as data arrives. Camera cuts and characters about to appear are requested in advance, because a face that sharpens on screen is the kind of pop the team could not accept. Textures have a budget of about 1 GB. When requests go over it, quality drops everywhere a little more each frame until they fit. Reloads after a death became so short that the loading tips are held for a minimum time so that people can read them.",
+   "cost": "In a development test that jumps about 200 m, the important content near the camera arrived in about 3 seconds. A cold start took about 44 seconds. Both are figures from the PS4 game's team, the first on development hardware.",
+   "tells": [
+    "An object is missing until its full version arrives",
+    "A character's face sharpens after the camera cuts to it",
+    "The file is read in the background but creating the object still hitches",
+    "Going over the memory budget crashes the game or drops random assets"
+   ],
+   "source": "Zen of Streaming: Building and Loading 'Ghost of Tsushima'"
+  }
+ },
+ "chunk-streaming": {
+  "prompt": "Split the world into equal chunks. Each time the player enters a new chunk, request every chunk inside the load radius, nearest first, and release those beyond a radius at least one chunk larger. Read files in the background, then spend at most 1 or 2 ms per frame adding finished chunks to the scene.",
+  "symptoms": [
+   "startup gets slower as the world grows",
+   "hitches when crossing area borders",
+   "memory grows the further the player travels",
+   "load/unload thrashing at a boundary"
+  ],
+  "engines": {
+   "unity": "Additive scenes with SceneManager.LoadSceneAsync / UnloadSceneAsync, or Addressables.LoadSceneAsync; set Application.backgroundLoadingPriority. Keep separate load and unload radii.",
+   "unreal": "World Partition with streaming sources and per-grid Loading Range; Data Layers; HLOD for what is unloaded. Level Streaming Volumes for older setups.",
+   "godot": "ResourceLoader.load_threaded_request() then load_threaded_get(); add/remove chunk scenes as children."
+  },
+  "vr": "A stall during a load is felt as the world freezing to the head. Loads must be fully async and leave headroom in the frame. For big transitions, fade to black or a static loading environment rather than hitching.",
+  "avoid": "Do not stream a world that loads in a couple of seconds or fits in memory on your lowest device: use one scene and a loading screen, because streaming makes saves, AI and quests handle places that are not loaded. Do not hand-write it in Unreal when World Partition covers the case. If the hitch comes from creating hundreds of objects in the frame a chunk arrives, smaller chunks do not fix it; spread the instantiation over frames. A freeze when a big texture or scene first loads is asset loading, so use async loading and preloading for that.",
+  "verify": "Log elapsed time from cold launch to the first controllable frame. Compare medians over five runs at the same spawn before and after, then double the distant content and check startup stays within 10%. Pace back and forth across a chunk border for 30 s and count loads per chunk: with separate load and unload radii each chunk should load once per real crossing, not every pace. Run a scripted straight path at your maximum vehicle speed and log frame time (no frame above 2x the median, and under 2 ms per frame spent adding chunks). Assert the chunk ahead is always loaded before the player reaches it. Run for 10 minutes and check the resident chunk count and memory stay flat. Edit a chunk, unload it, reload it, and assert the edit survived.",
+  "terms": [
+   "world streaming",
+   "open world loading",
+   "level streaming",
+   "World Partition",
+   "streaming sources",
+   "additive scenes",
+   "infinite world",
+   "chunk loading",
+   "Minecraft chunks",
+   "load radius hysteresis",
+   "Data Layers",
+   "Level Streaming Volumes"
+  ],
+  "levers": [
+   "Top speed of the player: sets how long you have to load a chunk.",
+   "Chunk size: small chunks mean more edges and more requests, and large ones mean more data at a time.",
+   "Bytes for each chunk: the easiest place to win time when loading cannot keep up.",
+   "Direction of travel: chunks ahead first, those at the side later.",
+   "What can wait: fine textures and small props can load when the player slows down.",
+   "Distant stand-in: a cheap version of the whole world hides what is not loaded.",
+   "Main-thread time for each frame: creating the objects of a chunk has to be spread over frames.",
+   "Gap between the load radius and the unload radius: too small a gap loads and frees the same chunk over and over."
+  ],
+  "bar": {
+   "shipped": "Marvel's Spider-Man worked out its budget from the player's speed: about 32 m/s over tiles 128 m wide. About nine tiles stay loaded. A diagonal move can call for five new ones, but only the three ahead are urgent, which leaves about 1.3 seconds for each. The team gave a tile 20 MB up front and moved another 20 MB of finer textures and props to a second load that runs when the player slows down. One low-detail version of the whole city is always in memory.",
+   "cost": "Creating and removing objects takes 2 to 5 ms of the main thread in each 33 ms frame, spread out on purpose (PS4).",
+   "tells": [
+    "The player can outrun the loading at top speed",
+    "A whole chunk is created in one frame",
+    "Beyond the loaded area there is nothing to see",
+    "The size of a chunk was never compared with the disk speed and the player's speed"
+   ],
+   "source": "Marvel's Spider-Man: A Technical Postmortem"
+  }
+ },
+ "floating-origin": {
+  "prompt": "First measure the largest distance from the world origin that play can reach, find the engine's precision mode, and check whether the game is networked or saved. If everything stays within a few kilometers, change nothing but the level's placement. Otherwise choose one: the engine's large world coordinates, if it has them and the platforms can pay; or origin shifting. For shifting, pick a threshold and a grid-snapped offset, move every root object, camera, physics body, particle, trail, decal, navigation data and cached world point in one step between physics ticks, and keep the accumulated offset in doubles. Save, network and seed procedural content in absolute coordinates (cell index plus local position, or doubles), never in local ones. With several players, keep absolute coordinates on the server and give each client its own origin; one server simulating far-apart players needs separate spaces or double precision.",
+  "symptoms": [
+   "objects jitter or shake far from the start of the map",
+   "the character's hands vibrate when we are far away",
+   "physics goes wrong only in distant parts of the world",
+   "my spaceship teleports when flying far",
+   "shadows and textures swim at large distances",
+   "things snap to a grid far from the origin",
+   "after shifting the world particles jump"
+  ],
+  "engines": {
+   "unity": "Positions are single precision. HDRP renders camera-relative by default, which fixes drawing only; for physics shift the origin yourself (move root transforms, call Physics.SyncTransforms if needed, move particle simulation space).",
+   "unreal": "Unreal 5 uses double-precision world coordinates by default. Watch for code or Blueprint interfaces that cast to float, and for custom shaders that use absolute world position; Niagara stores a grid cell plus a float position.",
+   "godot": "Double precision needs the engine and export templates built with precision=double; rendering then emulates doubles for model-view math, but triplanar materials, world_vertex_coords shaders and GPUParticles3D with Local Coords off do not benefit. Otherwise shift the origin in script."
+  },
+  "vr": "Jitter shows first in the tracked hands and in near geometry, so shift earlier than on a flat screen, and do it without moving anything relative to the headset.",
+  "avoid": "Do not add a floating origin to a game with a small or level-based world. Do not switch to double precision only to fix a flicker that is really depth precision (z-fighting), which a larger near plane or reversed depth fixes. Do not shift a multiplayer server's single world per player.",
+  "verify": "Teleport to the farthest reachable point and record a clip of a slowly moving character up close: no vibration in hands, feet or camera. Shoot, stand on a small object and run a stacked-boxes test there. Then force a shift every few seconds during combat and particle effects and look for jumps, lost trails and AI walking to old places. Save far away, reload and compare positions. In multiplayer, put two clients far apart and check each sees the other in the right place.",
+  "terms": [
+   "floating origin",
+   "origin shifting",
+   "origin rebasing",
+   "large world coordinates",
+   "double precision",
+   "floating point precision",
+   "camera-relative rendering",
+   "jitter far from origin",
+   "world origin",
+   "planet-sized world",
+   "space game scale"
+  ],
+  "levers": [
+   "World layout: placing the playable area around zero, or splitting it into levels.",
+   "Coordinate type: single, double, or cell plus offset.",
+   "Rendering: camera-relative math removes visual shake without touching game logic.",
+   "Shift threshold: smaller is more precise and shifts more often.",
+   "Simulation space: local frames for vehicles or ships keep their physics stable anywhere.",
+   "Depth buffer setup: many distance artifacts are depth precision, a different fix."
+  ],
+  "bar": {
+   "shipped": "Nothing visible or physical changes with distance, the shift cannot be noticed, and saves and network messages use absolute positions.",
+   "tells": [
+    "hands trembling in a distant zone",
+    "particles or AI left behind after a shift",
+    "a save that loads the player into empty space"
+   ],
+   "cost": "Godot's guide suggests single precision up to about 4 km for first person and 8 km for third person, and says doubles usually become required past about 32 km (documentation, 2026).",
+   "source": "Large world coordinates"
+  }
+ },
+ "bsp-trees": {
+  "prompt": "Build a 2D BSP tree from a set of wall segments offline: pick a splitter (score = splits*8 + |front-back|), split any segment that straddles it, recurse until each leaf is convex. Store per node the plane and a bounding box per child. At runtime, traverse from the camera: visit the near child first, test the far child's box against the view frustum and a 1D 'covered columns' array, and stop once every screen column is covered. Use the same tree for point-in-leaf queries and segment-vs-world collision. Keep moving objects in a separate BVH or grid. Show a debug view of leaf ids and traversal order.",
+  "symptoms": [
+   "level compile takes minutes and the polygon count doubles after building",
+   "thin cracks or 'hall of mirrors' smearing where walls meet",
+   "moving doors or platforms need special-case code to draw and collide",
+   "the camera sees through walls at certain angles (leaks)",
+   "editing one wall forces a full rebuild of the level"
+  ],
+  "engines": {
+   "unity": "No BSP in the renderer or physics. For brush-style blockouts use ProBuilder, then rely on baked occlusion culling and the physics engine's own acceleration structures. A BSP is only worth writing yourself for a custom software renderer or level tool.",
+   "unreal": "Geometry (BSP) brushes still exist for blocking out levels with additive and subtractive CSG. Convert them to Static Meshes before shipping; meshes get proper LODs, lightmap UVs, Nanite and better culling.",
+   "godot": "CSG nodes (CSGBox3D, CSGCombiner3D and friends) cover brush-style blockouts; bake them to a mesh for final levels. Visibility uses frustum and occlusion culling, not a BSP."
+  },
+  "vr": "A BSP itself is cheap, but its main gift, exact back-to-front order, matters less with a depth buffer. In VR the useful parts are leaf queries (which room is each hand or head in) and the visibility data built from the tree. Keep any runtime traversal stable between the two eyes, or objects can pop in one eye only. This holds on Quest, PC VR and PSVR2.",
+  "avoid": "Don't write a BSP for a game on a modern engine. Unity, Unreal and Godot already cull and collide with BVHs and occlusion systems, and moving objects cannot live in a BSP. Consider it only for a software renderer, a retro-style engine, a CSG level tool, or as a step toward a PVS. It doesn't suit open worlds, dense meshes or procedural, destructible geometry. If you only need to know which room a point is in, a grid or a list of convex rooms is simpler.",
+  "verify": "Build the tree on a test level and print node count, leaf count, depth and the segment count before and after splitting. A ratio above about 1.5 to 2 means the splitter choice is poor. Assert every leaf is convex, and that point-in-leaf results match a brute-force test for 10,000 random points. From 100 random camera positions, cast 100 rays each: along every ray, the walls it hits must appear in the tree's order from nearest to farthest. Look at the debug view of leaf IDs and traversal order for cracks along split lines.",
+  "terms": [
+   "BSP",
+   "binary space partitioning",
+   "BSP tree",
+   "Doom renderer",
+   "Quake BSP",
+   "painter's algorithm",
+   "front-to-back order",
+   "convex leaves",
+   "CSG brushes",
+   "geometry brushes",
+   "visibility sorting without depth buffer"
+  ],
+  "levers": [
+   "Splitter score: weight on splits against balance decides how many extra walls you get.",
+   "Classification tolerance: one shared thickness for every test stops cracks and leaks.",
+   "Level geometry: sealed, simple brushes. A gap to the outside leaks whatever the tree does.",
+   "Detail objects: keep small props out of the tree so they do not cut it.",
+   "Moving parts: doors and lifts belong in a separate structure.",
+   "Visibility bake: long compiles usually come from the PVS and lighting steps, not from the tree."
+  ],
+  "bar": {
+   "shipped": "The level tree is walked front to back, whole subtrees outside the view are rejected by their bounds, and a potentially visible set computed offline for each leaf, stored as compressed bits, limits what is considered, so the worst view costs little more than the best; in Quake that set came to about 20 KB for a good-size level and typically left around 50 percent overdraw.",
+   "tells": [
+    "Frame time follows the size of the level instead of what is visible",
+    "The same pixels are drawn many times over in dense views",
+    "Rooms behind walls are still submitted"
+   ],
+   "source": "Inside Quake: Visible-Surface Determination"
+  }
+ },
+ "hi-z-occlusion-culling": {
+  "prompt": "Implement Hi-Z occlusion culling in a compute pass. Build a max-depth mip pyramid from the depth buffer (min-depth if using reversed Z), padding the base to powers of two with far depth. For each object: project its bounding sphere or AABB to a screen rectangle and its nearest depth in the same projected depth convention as the pyramid; choose mip = ceil(log2(max(1, width, height) in pixels)) clamped to the pyramid, use unfiltered integer loads for the up to 2 x 2 texels covering the rectangle, and cull if the object's nearest depth is farther than all four. Run first against last frame's pyramid reprojected with the current camera (phase 1), draw the survivors, rebuild the pyramid from this frame's depth, re-test objects rejected in phase 1 (phase 2) and draw any that pass. Treat objects that cross the near plane as visible. Write survivors into an indirect draw buffer; do not read results back to the CPU. Report objects tested, culled and drawn per phase.",
+  "symptoms": [
+   "objects behind walls still cost draw calls",
+   "objects pop in a frame late after a fast camera turn",
+   "occlusion culling removes objects that should be visible",
+   "occlusion queries stall the CPU",
+   "frame time does not drop indoors"
+  ],
+  "engines": {
+   "unity": "Unity 6's GPU occlusion culling works this way for everything the GPU Resident Drawer draws: in URP enable the GPU Resident Drawer, then GPU Occlusion in the active Universal Renderer. The older baked occlusion culling is another technique, deprecated since Unity 6.7. For custom instancing, build the pyramid in a compute shader and cull into a Graphics.RenderMeshIndirect args buffer.",
+   "unreal": "Hardware occlusion queries are the default for regular meshes (`r.HZBOcclusion 1` switches to HZB tests). Nanite always culls clusters against the HZB in two passes. Visualize culled objects with `r.VisualizeOccludedPrimitives 1`.",
+   "godot": "Godot 4 uses a CPU occlusion culler: bake OccluderInstance3D nodes and enable Rendering > Occlusion Culling. It rasterizes occluders into a small depth buffer with Embree and tests bounding boxes against it, the same idea on the CPU."
+  },
+  "vr": "Test each eye against its own pyramid. For a shared draw list retain anything visible to either eye.",
+  "avoid": "Skip it for open, flat scenes with little occlusion and for small object counts where frustum culling suffices. For static levels that never change, baked visibility (PVS, portals) is cheaper at runtime.",
+  "verify": "Render a debug view coloring culled objects; walk behind a large wall and check most objects behind it are culled. Spin the camera 180 degrees in one frame and confirm no object appears a frame late (phase 2 catches it). Count tests, culls and draws per frame and log the compute pass time; it should be a small fraction of the draw time it saves. Check objects crossing the near plane are always visible.",
+  "terms": [
+   "Hi-Z",
+   "HZB",
+   "hierarchical Z-buffer",
+   "depth pyramid",
+   "two-phase occlusion culling",
+   "GPU occlusion culling",
+   "Z-pyramid"
+  ],
+  "levers": [
+   "which depth builds the pyramid: how stale the occluders are",
+   "second test pass: whether newly visible objects pop",
+   "reduction rule and depth convention: false culling against weak culling",
+   "bounds tightness: how often an object passes that could be rejected",
+   "object against cluster tests: granularity",
+   "views covered, main and shadow: where the saving shows"
+  ],
+  "bar": {
+   "shipped": "Culling runs in two phases: objects and clusters are tested against the depth pyramid of the last frame and the survivors drawn, the pyramid is rebuilt, and only what was rejected is tested again and drawn if it is now visible, with no separate low-poly occluder pass.",
+   "tells": [
+    "Objects blink or arrive a frame late after a camera turn",
+    "A hand-made occluder mesh has to be maintained",
+    "Things visible through a gap vanish",
+    "Nothing extra is culled indoors"
+   ],
+   "source": "GPU-Driven Rendering Pipelines"
+  }
+ },
+ "mesh-shaders": {
+  "prompt": "Build meshlets offline with meshoptimizer: meshopt_buildMeshlets with 64 vertices, 96 triangles and cone_weight 0.25, then meshopt_computeMeshletBounds for sphere and normal cone. Treat the size as a setting: NVIDIA recommends up to 64/126, AMD up to 128/256. Store per meshlet: vertex index list, packed 8-bit local triangle indices, bounding sphere, cone axis and cutoff. Task/amplification shader: one thread per meshlet, skipping ids past the meshlet count. With d = center - cameraPos, cull if the sphere is outside the frustum, if it fails the Hi-Z test, or if dot(d, coneAxis) >= coneCutoff * length(d) + radius (all triangles face away). Skip the cone test for two-sided materials, and move camera and cone into the same space for scaled or animated meshes. Compact survivors with a wave/subgroup prefix count if one wave covers the group, else with a groupshared atomic counter, and dispatch one mesh group per survivor. Mesh shader: 64-128 threads; call SetMeshOutputCounts, then transform vertices and write primitive indices. Fall back to an index-buffer path where mesh shaders are unsupported. Report meshlets tested, culled by each test, and vertices shaded per frame.",
+  "symptoms": [
+   "vertex shading is the bottleneck on dense meshes",
+   "back faces of dense meshes still cost vertex work",
+   "GPU-driven culling is per object and too coarse",
+   "the input assembler limits throughput",
+   "need to generate geometry on the GPU"
+  ],
+  "engines": {
+   "unity": "Unity 6 has no mesh shader stage: its shader directives stop at vertex, tessellation, geometry and fragment. Use the GPU Resident Drawer, or compute culling into Graphics.RenderMeshIndirect, or a native rendering plugin for DX12/Vulkan mesh shaders.",
+   "unreal": "Nanite uses mesh shaders for its hardware-rasterized clusters where the GPU supports them (`r.Nanite.MeshShaderRasterization`). There is no mesh shader path for materials on regular meshes, so turn Nanite on instead of writing one.",
+   "godot": "Godot has no mesh shader stage (checked in 4.8). Godot's RenderingDevice compute can cull meshlets and write indirect draw arguments as an alternative."
+  },
+  "vr": "Mesh shaders help VR scenes that are vertex-bound; cull meshlets against the union of both eye frustums, or use multiview with per-view culling in the task shader.",
+  "avoid": "Skip mesh shaders for low-poly or stylized games, mobile targets without support, and teams without a GPU-driven renderer to plug them into. They do not reduce pixel shading cost, which is the usual bottleneck.",
+  "verify": "Count meshlets tested and culled per test per frame; on a closed mesh about half of the triangles face away, so that is the ceiling for cone culling; the culled share must rise when meshlets get smaller. Zero means a wrong sign or cutoff. Then fly close along the surface and compare with cone culling off: any hole means the test is too aggressive. Compare vertex shader invocations (pipeline statistics query) between the classic and mesh path. Profile the task shader pass; it should cost far less than the vertex work it saves. Check the fallback path renders identically.",
+  "terms": [
+   "mesh shader",
+   "task shader",
+   "amplification shader",
+   "meshlet",
+   "cone culling",
+   "VK_EXT_mesh_shader",
+   "DispatchMesh"
+  ],
+  "levers": [
+   "meshlet size: culling precision against per-meshlet cost",
+   "per-meshlet frustum, cone and occlusion tests: how much is rejected",
+   "task stage amplification: whether it saves more than it costs",
+   "payload and vertex output size: bandwidth between stages",
+   "level of detail selection: tiny triangles",
+   "fallback path: hardware without mesh shaders"
+  ],
+  "bar": {
+   "shipped": "A GPU-driven pipeline culls whole meshes and then their meshlets, tests occlusion with everything in the scene able to occlude, down to single-pixel precision, and draws only what survives.",
+   "tells": [
+    "A whole mesh is submitted when a corner of it shows",
+    "Only hand-picked occluders hide anything",
+    "Meshlet bounds are never tested"
+   ],
+   "source": "How Northlight makes Alan Wake 2 shine"
+  }
+ },
+ "virtualized-geometry": {
+  "prompt": "For opaque, high-poly meshes, build a cluster hierarchy offline. Use meshoptimizer's demo/clusterlod.h, or do the steps yourself: split triangles into clusters of up to 128 (meshopt_buildMeshletsFlex); group 8-32 adjacent clusters (meshopt_partitionClusters); merge each group and simplify it to half its triangles with the group's border vertices locked (meshopt_simplifyWithAttributes with a vertex lock, or meshopt_SimplifyLockBorder); split the result into new clusters; regroup and repeat until nothing simplifies further. Store for each group one bounding sphere and one error. The error must be at least the largest error of its children, and the sphere must contain their spheres. Every cluster keeps the values of the group it came from and of the group it was simplified into, and all clusters of a group must share exactly the same values, or cracks appear. At runtime in compute: traverse the hierarchy, cull by frustum and two-phase Hi-Z, and select a cluster when its projected error is at most 1 pixel and its parent's is above 1 pixel. Start by drawing everything with the hardware rasterizer; add a compute rasterizer for clusters with edges under 32 pixels once profiling shows that small triangles are the limit. Write a 64-bit visibility buffer (depth, cluster id, triangle id), then shade in a deferred material pass. Stream cluster pages on demand and always keep the root loaded.",
+  "symptoms": [
+   "LOD switches pop visibly",
+   "huge meshes need hand-made LODs",
+   "cracks between parts of a mesh at different detail",
+   "triangle count limits the art",
+   "tiny triangles make the GPU slow"
+  ],
+  "engines": {
+   "unity": "No built-in virtualized geometry in Unity 6 (checked in 6.7). The GPU Resident Drawer, LOD Groups and the automatic Mesh LOD (6.2 and later) cover instancing and classic LOD; a Nanite-style system would need a custom SRP pass with meshoptimizer-built clusters and compute culling.",
+   "unreal": "Enable Nanite on static meshes, skeletal meshes and geometry collections in their editors, or in bulk in the Content Browser (right-click > Nanite > Enable). It needs DirectX 12 with Shader Model 6. Opaque and masked materials work, and masked ones cost more. Not supported in 5.9: translucent materials, mesh decals, morph targets, forward rendering, MSAA, stereo rendering and lighting channels. Check with the Nanite visualization modes (Triangles, Clusters, Overdraw). `r.Nanite.MaxPixelsPerEdge` (default 1) trades detail for speed. Nanite Foliage (assemblies, voxels, skinning) is still experimental.",
+   "godot": "No virtualized geometry in Godot (checked in 4.8). Godot generates automatic mesh LODs on import (meshoptimizer-based) and supports visibility ranges for HLOD, which cover part of the same need."
+  },
+  "vr": "Do not plan a VR game around Nanite: Epic lists stereo rendering and the forward renderer among the features it does not support. Use authored or automatic LODs, HLOD and instancing. In a custom system, select clusters by the eye with the larger projected error, and measure the fixed cost of the visibility buffer and material pass at headset resolution before committing.",
+  "avoid": "Avoid it for translucent surfaces, meshes with morph targets, VR, and low-poly stylized games where triangle count is not the bottleneck: use automatic LODs with instancing there. For grass and leaves compare it with LOD meshes and impostors first. A custom compute rasterizer needs 64-bit atomics, so keep a hardware path for GPUs without them.",
+  "verify": "View clusters colored by LOD level and fly toward a large mesh: detail should increase smoothly with no visible pop. Check for cracks by rendering on a bright background. Log triangles drawn per frame; it should track screen resolution, not scene triangle count. Zoom in and out on one mesh and count selected clusters that overlap: every patch of the surface must be covered exactly once. Compare GPU time and disk size against a three-LOD version of the same scene.",
+  "terms": [
+   "Nanite",
+   "virtual geometry",
+   "cluster LOD",
+   "cluster DAG",
+   "visibility buffer",
+   "software rasterization",
+   "micropolygon"
+  ],
+  "levers": [
+   "screen-space error threshold: triangles drawn against visible faceting",
+   "cluster size and hierarchy: how finely detail follows distance",
+   "streaming pool and disk format: pop-in against memory",
+   "software against hardware rasterization: cost of tiny triangles",
+   "material count: cost of the shading passes",
+   "what it cannot hold, such as deforming or translucent meshes: the second path"
+  ],
+  "bar": {
+   "shipped": "Meshes are cut into clusters with a level hierarchy chosen per cluster without cracks, culled and rasterized entirely on the GPU into a buffer of depth and IDs, with a software rasterizer for tiny triangles and streaming of the data on demand, so the triangle count stays about constant however complex the scene is.",
+   "tells": [
+    "Triangle count or frame time grows with scene detail",
+    "Cracks between neighboring patches",
+    "Detail pops when turning quickly",
+    "Thin or deforming things fall apart or are missing"
+   ],
+   "cost": "In the Unreal Engine 5 demos on console, at about 1400p upsampled to 4K: about 2.5 ms to cull and rasterize and about 2 ms for materials.",
+   "source": "Nanite: A Deep Dive"
+  }
+ },
+ "visibility-buffer-materials": {
+  "prompt": "First measure: capture the GPU frame on the target hardware and record the material or base pass time and quad overdraw. Only if small triangles dominate, build the resolve: a 32-bit visibility target holding instance and triangle IDs; a compute pass that counts pixels per material, prefix sums, and writes a pixel list; one indirect compute dispatch per material shader that fetches indices and vertices from buffers, computes perspective-correct barycentrics with screen derivatives, interpolates attributes, and writes the existing G-buffer so lighting is unchanged. In the material graph compiler, emit derivatives for each node on a path to a texture coordinate and sample with explicit gradients. Keep alpha-tested and vertex-animated geometry correct in the visibility pass, or leave them on the old path.",
+  "symptoms": [
+   "material pass cost rises steeply as meshes get denser at the same resolution",
+   "textures are blurry or sparkle along triangle edges after moving shading to compute",
+   "one material with a UV distortion samples the wrong mip",
+   "visibility path is slower than deferred on simple scenes",
+   "deformed or skinned meshes shade with wrong attributes"
+  ],
+  "engines": {
+   "unity": "No built-in path is assumed. Plan it as custom Scriptable Render Pipeline work with its own shader compilation.",
+   "unreal": "Nanite already resolves materials from a visibility buffer, with GPU-driven material passes. Tune material count and complexity there instead of writing a resolve.",
+   "godot": "No built-in path is assumed. Plan it as engine rendering code and a material compiler change."
+  },
+  "vr": "The fixed classification cost and vertex fetches are paid at high resolution and frame rate, and standalone headsets use tile-based GPUs where forward with MSAA is the usual path. Do not adopt it for VR without a measured win on the headset.",
+  "avoid": "Don't build it for scenes with large triangles and cheap materials. Don't replace derivatives with a fixed or distance-based mip. Don't write a custom resolve inside Unreal for Nanite meshes. Don't dispatch over the full screen once per material.",
+  "verify": "Compare mip level and final color against the rasterized G-buffer on the same camera, including grazing angles, tiled UVs, UV distortion and triangle edges. Time each pass (visibility, classification, material, lighting) on big-triangle, ten-pixel and one-pixel scenes, and compare with the old path on the minimum GPU. Assert that the per-material counts sum to the number of covered pixels.",
+  "terms": [
+   "visibility buffer",
+   "material classification",
+   "indirect dispatch",
+   "prefix sum",
+   "analytic derivatives",
+   "barycentric coordinates",
+   "quad utilization",
+   "material depth"
+  ],
+  "levers": [
+   "Triangle size in pixels, set by LOD and resolution: the main source of the gain or loss.",
+   "Material cost: long graphs hide the fetch and interpolation overhead and short ones expose it.",
+   "Classification method: per-pixel lists, tiles or a material depth test.",
+   "Vertex data packing and coherence: small triangles make each pixel fetch different vertices.",
+   "The cheaper alternative: better LODs that remove small triangles from a deferred or forward renderer."
+  ],
+  "bar": {
+   "shipped": "Nanite of 2021 rasterized visibility once, built a material depth buffer in compute, and culled per-material screen tiles from a 32-bit mask before shading, so that a material covering little of the screen cost little.",
+   "tells": [
+    "A full-screen pass for every material",
+    "Mip selection that differs from the rasterized path at triangle edges"
+   ],
+   "source": "Nanite: A Deep Dive"
+  }
+ }
+}

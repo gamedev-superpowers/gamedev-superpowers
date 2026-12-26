@@ -234,6 +234,8 @@ export interface Translation {
   lessons: Record<string, LessonTranslation>;
   cases: Record<string, string>;
   chapters: Record<string, string>;
+  /** The name and the line of each path by its id, and the names of the shelves by their English name. */
+  paths: Record<string, [name: string, pitch: string] | string>;
   /** The Daily: the texts of each day by game, the techniques by their English name, and the names of games. */
   daily: Record<string, { about: string; by: string; secrets: string[] }>;
   techniques: Record<string, string>;
@@ -351,9 +353,25 @@ export interface LessonQuestion {
   practice?: { question: string; answers: string[]; why: string }[];
 }
 
+/** A learning path, as data/paths.json has it. */
+export interface PathRecord {
+  name: string;
+  pitch: string;
+  description: string;
+  /** What else people type when they look for it. */
+  terms: string[];
+  /** The lesson whose demo is the picture of the path, and the part of that demo to show: left, top and width. */
+  cover: string;
+  frame: [left: number, top: number, width: number];
+  lessons: string[];
+  /** The paths to follow after this one. */
+  next: string[];
+}
+
 interface Handbook {
   questions: Record<string, LessonQuestion>;
-  stages: { name: string; ids: string[] }[];
+  stages: { name: string; pitch: string; ids: string[] }[];
+  paths: { name: string; paths: Record<string, PathRecord> }[];
   chapters: Record<string, [title: string, summary: string]>;
   concepts: Lesson[];
   cases: CaseStudy[];
@@ -376,6 +394,7 @@ export const cases = data.cases;
 /** The ones with the most wishlists first. */
 export const launches = data.launches.sort((a, b) => wishlisted(b) - wishlisted(a));
 export const questions = data.questions;
+export const pathShelves = data.paths;
 export const library = data.library;
 export const canonicalSources = data.sources;
 export const canonicalBooks = data.books;
@@ -459,6 +478,7 @@ export const symptomFamilies = families.map((family) => {
 
 export const stages = data.stages.map((stage) => ({
   name: stage.name,
+  pitch: stage.pitch,
   chapters: stage.ids.map((id) => ({
     id,
     title: data.chapters[id][0],
@@ -673,9 +693,17 @@ export const stageTone = (stage: number) => String(((Math.max(stage, 1) - 1) % 6
 /** Pixel-art world theme for each stage. */
 export const STAGE_THEMES = ['night', 'dusk', 'snow', 'cavern', 'lab', 'space'] as const;
 
-/** Pixel-art 9x8 icon rows for a chapter, falling back to a default icon if unmapped. */
+/** Every pixel-art world, in an order where neighbours differ. */
+const PLACES = ['dusk', 'castle', 'dawn', 'desert', 'night', 'city', 'snow', 'lab', 'space', 'cavern'] as const;
+
+/** The world that a chapter or a path is drawn as on the map of lessons, by its place in the list. */
+export const placeFor = (index: number) => PLACES[index % PLACES.length];
+
+/** Pixel-art 9x8 icon rows for a chapter. */
 export function chapterIconRows(chapterId: string): string[] {
-  return chapterIcons[chapterId] ?? chapterIcons.history;
+  const rows = chapterIcons[chapterId];
+  if (!rows) throw new Error(`No icon for the chapter ${chapterId} in chapter-icons.ts`);
+  return rows;
 }
 
 export const readingMinutes = (words: number) => Math.max(1, Math.round(words / 220));

@@ -36,7 +36,7 @@ Everything that moves this result. A complaint usually involves more than one, s
 
 ## Targets and checks
 
-Record a few minutes of play and count how long the eyes or camera stay on the route indicator versus the world, or ask the tester afterwards to sketch the area. Ask players to point to a named place with the map closed. Check the map with color blindness simulation, at television distance and on the smallest screen. Count icons on screen in the busiest spot. Time the minimap's draw and vision update. Runnable recipes: [feel](../../game-verify/feel.md).
+Record a few minutes of play and count how long the eyes or camera stay on the route indicator versus the world, or ask the tester afterwards to sketch the area. Ask players to point to a named place with the map closed. Check the map with color blindness simulation, at television distance and on the smallest screen. Count icons on screen in the busiest spot. Time the minimap's draw and vision update. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 

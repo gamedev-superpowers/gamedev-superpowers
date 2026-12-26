@@ -57,6 +57,184 @@
   ]
  },
  {
+  "slug": "scrolling-textures",
+  "num": "774",
+  "name": "Scrolling textures",
+  "title": "UV scrolling: lava, conveyor belts and force fields",
+  "level": "intro",
+  "tagline": "Slide the picture across the surface and a still object starts to move",
+  "text": "Crates ride a conveyor belt across a factory floor. Look closely at the belt and you find that it never moves an inch. Only the picture painted on it slides along.\n\nEvery corner of a 3D model carries two numbers that say which point of the picture goes there. Add a little to them on every frame and the picture travels. This is ==UV scrolling==, about the cheapest animation there is: no bones, no extra frames. Veer Sharma's GDC talk on effect shaders points to the lava falls in Spyro as a repeating texture on the move.\n\nOne picture on its own looks like a carpet being pulled. Add a ==second layer== at another size and speed, and combine the two. The shapes now change as they cross, which the eye takes for churning lava, smoke or a force field. Nick Seavert, rebuilding a method from Julian Love's talk on Diablo III, found that the trick works when the two speeds are fairly close. Very different speeds give away that there are two pictures sliding past each other.\n\nThe picture has to ==tile==: what leaves on the right must match what enters on the left. And the crates need their own push. The developers at Island Delta feed the belt's picture, its gears and its physics from one speed, so they cannot drift apart.\n\nWhat you give up is shape. The surface stays as flat as it was, its outline never ripples, and nothing on it reacts to a boot. For that you need moving geometry, or a simulation.",
+  "sections": [
+   [
+    "When to use it",
+    "For anything that flows in one steady direction on a surface that keeps its shape: lava, waterfalls, conveyors, force fields, energy in a pipe, drifting clouds, warning signs. Water that has to curve around rocks needs a flow map. An explosion that changes shape needs a flipbook. Waves that change the outline need the vertices to move. In pixel art a slow scroll moves in whole-texel steps that can look uneven: see sub-pixel animation."
+   ],
+   [
+    "Implementation example",
+    "```\n# once per frame, on the CPU. Speeds are in repeats of the picture per second\noffset_a = frac(offset_a + 0.05 * dt)\noffset_b = frac(offset_b + 0.14 * dt)   # 0.07 of the surface, as it tiles twice\n\n# in the shader, with the texture set to repeat\na = sample(noise, uv     + vec2(offset_a, 0)).r\nb = sample(noise, uv * 2 + vec2(offset_b, 0)).r   # whole number: no seam on a pipe\nglow = ramp(saturate(a * b * 2))                  # a color ramp turns gray to lava\n\n# conveyor: one speed for the picture and for the crates. u grows along the belt\nbelt_offset = frac(belt_offset - belt_speed * dt / meters_per_repeat)\nvelocity_of_crates = belt_speed\nslats = sample(belt, uv + vec2(belt_offset, 0))\n# 1.5 m/s on a picture 2 m long = 0.75 repeats a second, 1/80 per frame at 60 fps\n```"
+   ],
+   [
+    "Common mistakes",
+    "Multiplying the game's clock by a speed inside the shader: after a long session the number is large, small steps get lost and the motion stutters, first on phones. Keep a wrapped offset instead. Changing that speed with the multiply in place, which makes the picture jump. Cutting the coordinate back to 0 to 1 for each pixel, which draws a thin line where it wraps. A picture whose edges do not match. Scrolling inside an atlas, so the neighboring pictures slide into view. Hazard stripes with strong contrast racing across a big part of the screen, which can harm players with photosensitivity."
+   ],
+   [
+    "Practice",
+    "Put one noise texture on a flat square and scroll it. Add the second layer and try three pairs of speeds: equal, close and very different. Write down which one stops looking like two pictures."
+   ]
+  ],
+  "related": [
+   [
+    "flow-maps",
+    "Flow maps"
+   ],
+   [
+    "flipbooks-and-motion-vectors",
+    "Flipbooks and motion vectors"
+   ],
+   [
+    "texture-atlas",
+    "Texture atlas"
+   ],
+   [
+    "texture-filtering",
+    "Texture filtering"
+   ],
+   [
+    "parallax-layers",
+    "Parallax layers"
+   ],
+   [
+    "photosensitivity",
+    "Flashing and photosensitivity"
+   ],
+   [
+    "subpixel-animation",
+    "Sub-pixel animation"
+   ],
+   [
+    "conveyor-belts",
+    "Conveyor belts"
+   ]
+  ]
+ },
+ {
+  "slug": "particle-system",
+  "num": "24",
+  "name": "Particle system",
+  "title": "How particle systems work in games",
+  "level": "core",
+  "tagline": "Many small sprites from one set of rules",
+  "text": "Look closely at the fire in the demo. It is about 180 small squares. Each one starts at the wood, flies up, shrinks, turns from white through orange to gray, and is gone after about a second. Nobody animated them one by one.\n\nA ==particle system== creates many short-lived pieces and moves all of them by the same few rules: how many appear each second, how long each one lives, how fast it starts and what pulls on it. Each piece picks its own values from a small range, so no two sparks fly alike.\n\nTwo of these rules decide how much room you need. Multiply the ==emission rate== by the ==lifetime==: 150 a second times 1.2 seconds is about 180 alive at once. The demo has room for 300. Raise the rate to 400, and some sparks never appear, because no place is free. The header counts how often that happens.\n\nDrawing the particles usually costs more than moving them. They are see-through and lie on top of each other, so the graphics chip paints the same pixels again and again. Ten clouds of smoke that each fill the screen cost ten full screens of painting.",
+  "sections": [
+   [
+    "When to use it",
+    "Use it for anything loose and short-lived: dust, sparks, smoke, leaves, magic. Run it on the GPU once you need tens of thousands. Use an animated sprite for one explosion that must look the same every time, and real objects for debris the player can touch."
+   ],
+   [
+    "Implementation example",
+    "```\nowed += RATE * dt\nwhile owed >= 1:\n    owed -= 1\n    p = pool.takeFree()\n    if p: p.start(position, randomCone(SPREAD) * random(SPEED), random(LIFE))\n\nfor p in pool.alive:\n    p.velocity += (GRAVITY - p.velocity * DRAG) * dt\n    p.position += p.velocity * dt\n    p.age += dt\n    p.size = sizeOverLife(p.age / p.life)\n    if p.age >= p.life: pool.free(p)\n```"
+   ],
+   [
+    "Common mistakes",
+    "Spawning a fixed number per frame, so the fire is twice as thick at 120 fps. Adding more particles when bigger or better textures would do. Filling the screen with large transparent sprites, which hurts the GPU far more than the simulation does. Giving every particle the same lifetime, so the whole cloud vanishes at once."
+   ]
+  ],
+  "related": [
+   [
+    "object-pooling",
+    "Object pooling"
+   ],
+   [
+    "overdraw",
+    "Overdraw"
+   ],
+   [
+    "billboarding",
+    "Billboarding"
+   ],
+   [
+    "easing",
+    "Easing"
+   ]
+  ],
+  "family": {
+   "intro": "A particle effect has two separate choices: where the simulation runs and what each particle is drawn as. The rows start with the simulation and then go through the rendering options.",
+   "rows": [
+    {
+     "name": "CPU particles",
+     "when": "1983 →",
+     "idea": "Each frame the CPU spawns, ages and moves particles in a pool, then uploads their positions to draw as billboards.",
+     "cost": "low for hundreds to a few thousand; CPU time and upload grow with the count",
+     "good": "full control: collision with the game world, events and gameplay hooks, easy to debug",
+     "bad": "the count is capped by CPU time and the per-frame upload",
+     "src": {
+      "ref": "Particle Systems — A Technique for Modeling a Class of Fuzzy Objects"
+     }
+    },
+    {
+     "name": "GPU particles",
+     "when": "2014 (compute)",
+     "idea": "Keep particle state in GPU buffers. A compute shader spawns, integrates and collides particles against the depth buffer, sorts them with a bitonic sort, and draws them with indirect arguments.",
+     "cost": "low CPU cost; GPU time grows with the count, into tens of thousands and beyond",
+     "good": "very large counts with almost no CPU work, and depth-buffer collision",
+     "bad": "the CPU cannot easily read the state back for gameplay; the world is only seen through depth; sorting for blending costs",
+     "src": {
+      "source": "compute-based-gpu-particle-systems"
+     }
+    },
+    {
+     "name": "Soft particles",
+     "when": "2007",
+     "idea": "In the sprite's pixel shader, read the scene depth and fade alpha by the gap between the sprite and the surface behind it, so the quad does not cut a hard line through the floor.",
+     "cost": "low; one depth read per particle pixel",
+     "good": "smoke and fog meet walls and floors without visible quad edges",
+     "bad": "needs readable scene depth (often a copy); does not reduce overdraw; large sprites that intersect each other still show lines",
+     "src": {
+      "source": "soft-particles"
+     }
+    },
+    {
+     "name": "Flipbook with motion-vector blending",
+     "when": "2010s →",
+     "idea": "Play a sprite sheet of a baked simulation. Between two frames, warp each one along stored motion vectors and cross-fade, so a sheet with few frames still moves smoothly. In Unity's VFX Graph this is the Flipbook Motion Blend UV mode.",
+     "cost": "low; a few texture samples per pixel and memory for the sheet and the vectors",
+     "good": "film-quality fire, smoke and explosions at low runtime cost, smooth with fewer frames",
+     "bad": "a fixed look that does not react to wind, lights or gameplay; needs a bake pipeline for the vectors",
+     "src": {
+      "source": "flipbook-player-block-visual-effect-graph"
+     }
+    },
+    {
+     "name": "Mesh particles",
+     "when": "2010s →",
+     "idea": "Each particle draws a small 3D mesh (debris, shards, leaves, rocks) instead of a billboard, instanced from the same particle data.",
+     "cost": "medium; triangles multiplied by the particle count",
+     "good": "correct perspective, rotation, depth and shadows; reads as solid objects",
+     "bad": "much heavier than sprites per particle; needs its own LOD or a low count",
+     "src": {
+      "kind": "docs",
+      "title": "Output Particle Mesh Context",
+      "by": "Unity Technologies",
+      "year": 2024,
+      "venue": "Unity Visual Effect Graph manual",
+      "url": "https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Context-OutputParticleMesh.html"
+     }
+    },
+    {
+     "name": "Lit particles (six-way lighting)",
+     "when": "2023, Unity VFX Graph",
+     "idea": "Bake smoke lighting from six directions into textures. At runtime, weight them by the scene's light directions, so a flat sprite shades like a volume under moving lights.",
+     "cost": "low to medium; extra texture samples per pixel and a baking step",
+     "good": "smoke, dust and clouds react to lights from any side without simulating a volume",
+     "bad": "diffuse only (reflection probes do not affect it); a bake per effect; not real shadowing",
+     "src": {
+      "source": "unity-6-way-smoke-lighting"
+     }
+    }
+   ]
+  }
+ },
+ {
   "slug": "hit-sparks-and-impact-frames",
   "num": "734",
   "name": "Hit sparks and impact frames",
@@ -232,6 +410,96 @@
   ]
  },
  {
+  "slug": "explosions-fire-and-smoke",
+  "num": "474",
+  "name": "Explosions, fire and smoke",
+  "title": "Explosion, fire and smoke VFX: flipbooks and light",
+  "level": "core",
+  "tagline": "Flash, fire, debris, smoke: a blast is several effects, each on its own clock",
+  "text": "Ask for an explosion and the first version often looks like this: an orange ball that grows, gray circles that fade, a handful of cubes. It reads as a puff of paint. Nothing happened to the world.\n\nA convincing blast is a ==stack of layers==, each with its own timing. A flash lasts a few frames and lights the walls and floor. The fireball swells fast, cools from white to orange to dark and breaks apart. A shock ring or a ripple of dust shows how far the force reached. Sparks and chunks fly out, arc and land. Smoke rises slowly and outlasts the rest, and a scorch mark stays. The short layers sell the hit; the slow ones sell the size.\n\nEach layer is cheap to fake and easy to get wrong. Most fire and smoke is flat pictures facing the camera, so it cuts a hard line where it meets the floor unless you use ==soft particles==, and big see-through pictures stacked on each other cost a great deal of fill rate. Bungie's Halo 3 effects lead found that just fading a fire particle out looked bland, so their shader crushed the dark values as it aged, which leaves more interesting shapes. Then hold back. In a fight, players have to see through it, and fast flashing across the screen can trigger seizures in some people.",
+  "sections": [
+   [
+    "When to use it",
+    "For any blast, impact or death the player watches: grenades, barrels, vehicles, spell hits. Size it to what it means in play first. Its visible radius should match the damage radius, and it should not hide the next threat."
+   ],
+   [
+    "Implementation example",
+    "```\n# One event, many emitters. Each has its own delay and lifetime.\nlayer    starts     lasts      does\nflash    at once    shortest   additive sprite plus a short light\nshock    at once    very short ring on the ground, dust kicked outwards\nfire     at once    short      grows fast, cools by color ramp, erodes\nsparks   at once    medium     many streaks, gravity, few collide\ndebris   at once    medium     a few irregular meshes, bounce and settle\nsmoke    slightly late longest rises, slows, thins, lit by the scene\nscorch   at once    stays      decal\n\n# fire and smoke: alpha = fade(texture_value, age)\n# raise the black point with age so thin parts vanish first\n```"
+   ],
+   [
+    "Common mistakes",
+    "Starting every layer and ending every layer together. Fading alpha only, so fire turns into a faint copy of itself. Smoke in one flat gray with no lit side. Cubes for debris. Hard lines where sprites meet the ground, and square edges where a texture touches its frame. Testing one explosion in an empty room and shipping twenty at once. A full-screen white flash on every hit. Unsorted smoke, so that puffs jump in front of each other as the camera moves."
+   ]
+  ],
+  "related": [
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "gpu-particles",
+    "GPU particles"
+   ],
+   [
+    "overdraw",
+    "Overdraw"
+   ],
+   [
+    "screen-shake",
+    "Screen shake"
+   ]
+  ],
+  "family": {
+   "intro": "Fire and smoke are usually pictures on flat quads. The variants differ in where the sense of volume comes from and what you pay for it.",
+   "rows": [
+    {
+     "name": "Animated sprites",
+     "when": "small, short or stylized effects",
+     "idea": "Quads facing the camera, scaled, rotated, colored and faded over their life.",
+     "cost": "overdraw: large overlapping quads are the expensive part",
+     "good": "cheap to author and fully controllable",
+     "bad": "flat, hard edges at geometry",
+     "src": {
+      "source": "soft-particles"
+     }
+    },
+    {
+     "name": "Flipbooks with motion vectors",
+     "when": "fire and smoke seen up close or for seconds",
+     "idea": "Play frames rendered from a simulation and move pixels between them.",
+     "cost": "a frame atlas plus an uncompressed motion-vector texture",
+     "good": "long, smooth motion from few frames",
+     "bad": "one fixed look and view per atlas",
+     "src": {
+      "ref": "Frame Blending with Motion Vectors"
+     }
+    },
+    {
+     "name": "Six-way lit smoke",
+     "when": "smoke that must react to scene lights",
+     "idea": "Bake how the puff looks lit from six directions and mix them by the real lights.",
+     "cost": "comparable to a lit sprite, plus the lightmap textures",
+     "good": "inner shadow and backlit edges",
+     "bad": "still a flat sheet: no real depth",
+     "src": {
+      "source": "unity-6-way-smoke-lighting"
+     }
+    },
+    {
+     "name": "Ray-marched volume",
+     "when": "a hero effect the camera can circle",
+     "idea": "Keep density in a 3D texture, simulated or played back, and march rays through it.",
+     "cost": "by far the highest: memory for the volume and work at every step of every ray",
+     "good": "true volume, can flow around obstacles",
+     "bad": "hard to fit into the renderer and the frame",
+     "src": {
+      "ref": "Chapter 30. Real-Time Simulation and Rendering of 3D Fluids"
+     }
+    }
+   ]
+  }
+ },
+ {
   "slug": "dissolve-and-burn",
   "num": "744",
   "name": "Dissolve and burn",
@@ -403,59 +671,6 @@
   ]
  },
  {
-  "slug": "vertex-animation-textures",
-  "num": "770",
-  "name": "Vertex animation textures",
-  "title": "Vertex animation textures (VAT) explained",
-  "level": "deep",
-  "tagline": "Bake the motion into a picture and let the vertex shader replay it",
-  "text": "A stone tower breaks into hundreds of pieces, they tumble and settle, and the frame rate does not move. No physics ran. Every bounce was simulated long before and saved into a texture.\n\nThe idea of a ==vertex animation texture== is a spreadsheet. Each column is one vertex of the mesh and each row is one frame of the motion. The color of a cell holds that vertex's position. The ==vertex shader==, the small program that places each vertex on screen, looks up its own column and the row for the current time. To the CPU the mesh is standing still.\n\nThat is why it suits crowds too. Stoyan Dimitrov of Space Ape Games measured a Galaxy S8 dropping under 30 frames per second past 441 animated robots. Each one cost a draw call, an animator update and 43 joints. With the walk, run and shoot clips baked into a texture, their post reports 4,900 in a single draw call.\n\nSoft things such as cloth keep the same vertices in every frame. Debris can store one position and rotation per chunk, which is far smaller. Liquid that keeps changing shape needs a pile of spare triangles that the shader moves into place and collapses when unused.\n\nThe price is that the motion is finished. It cannot bump into the player, land on a new slope or react to anything the bake did not see. The textures also need care. Ordinary image compression damages them, and with only 8 bits per channel a slow movement can visibly ==jitter== when the camera comes close.",
-  "sections": [
-   [
-    "When to use it",
-    "For motion that is expensive to compute and the same each time: collapses, cloth flags, splashes, goo, creatures made of simulation, and large crowds of simple characters. For a few characters up close that blend many animations or plant their feet, keep skeletal animation. For a large crowd with many long clips, storing bone transforms in the texture and skinning on the GPU takes far less memory than storing every vertex. For pieces the player can push, use real physics bodies, or swap to them when the bake ends."
-   ],
-   [
-    "Implementation example",
-    "```\n# bake: column = vertex, row = frame, value = offset from the rest pose, scaled to 0..1\ntex[v, f] = (position[f][v] - rest[v] - lo) / (hi - lo)\n\n# vertex shader, 30 frames per second baked, point filtering, no mipmaps\nf  = clamp(age * 30, 0, frames - 1)        # age 1.25 s -> 37.5\na  = floor(f)                              # 37\nb  = min(a + 1, frames - 1)                # 38\nu  = (vertex_id + 0.5) / vertex_count      # middle of this vertex's column\n                                           # (or store u in a spare UV set)\npa = textureLod(positions, vec2(u, (a + 0.5) / frames), 0).rgb\npb = textureLod(positions, vec2(u, (b + 0.5) / frames), 0).rgb\nposition = rest + mix(pa, pb, f - a) * (hi - lo) + lo\nnormal   = normalize(mix(na, nb, f - a) * 2 - 1)   # na, nb: same lookup, normal texture\n\n# positions: 1,000 vertices x 30 frames x 8 bytes (RGBA, 16-bit float)\n# = 240 KB per second, and normals come on top\n```"
-   ],
-   [
-    "Common mistakes",
-    "Importing the textures as color images, with sRGB or block compression on. Sampling on the edge between two texels, so a vertex borrows its neighbor's position. Trusting the vertex index after an importer has split or reordered the vertices. Reading the rows from the wrong end, so the clip runs backwards. Letting bilinear filtering blend the last frame of one clip into the first of the next: repeat the end frame as padding, or blend rows yourself. Keeping the rest pose bounding box, so the object vanishes while part of it is still on screen. Updating positions and forgetting normals, which leaves lighting frozen in the first pose. Changing playback speed by multiplying the global clock, which makes the animation jump; advance a per-object time instead."
-   ],
-   [
-    "Practice",
-    "Bake a 16 by 16 grid waving for two seconds into a small texture by hand or by script. Play it, then switch the texture to 8 bits and widen the bounds to 20 meters. Watch the slow parts."
-   ]
-  ],
-  "related": [
-   [
-    "flipbooks-and-motion-vectors",
-    "Flipbooks and motion vectors"
-   ],
-   [
-    "particle-system",
-    "Particle system"
-   ],
-   [
-    "draw-calls",
-    "Draw calls"
-   ],
-   [
-    "animation-compression",
-    "Animation compression"
-   ],
-   [
-    "texture-filtering",
-    "Texture filtering"
-   ],
-   [
-    "rvo-crowd-avoidance",
-    "Reciprocal collision avoidance (RVO/ORCA)"
-   ]
-  ]
- },
- {
   "slug": "distortion-and-heat-haze",
   "num": "772",
   "name": "Distortion and heat haze",
@@ -562,67 +777,6 @@
   ]
  },
  {
-  "slug": "scrolling-textures",
-  "num": "774",
-  "name": "Scrolling textures",
-  "title": "UV scrolling: lava, conveyor belts and force fields",
-  "level": "intro",
-  "tagline": "Slide the picture across the surface and a still object starts to move",
-  "text": "Crates ride a conveyor belt across a factory floor. Look closely at the belt and you find that it never moves an inch. Only the picture painted on it slides along.\n\nEvery corner of a 3D model carries two numbers that say which point of the picture goes there. Add a little to them on every frame and the picture travels. This is ==UV scrolling==, about the cheapest animation there is: no bones, no extra frames. Veer Sharma's GDC talk on effect shaders points to the lava falls in Spyro as a repeating texture on the move.\n\nOne picture on its own looks like a carpet being pulled. Add a ==second layer== at another size and speed, and combine the two. The shapes now change as they cross, which the eye takes for churning lava, smoke or a force field. Nick Seavert, rebuilding a method from Julian Love's talk on Diablo III, found that the trick works when the two speeds are fairly close. Very different speeds give away that there are two pictures sliding past each other.\n\nThe picture has to ==tile==: what leaves on the right must match what enters on the left. And the crates need their own push. The developers at Island Delta feed the belt's picture, its gears and its physics from one speed, so they cannot drift apart.\n\nWhat you give up is shape. The surface stays as flat as it was, its outline never ripples, and nothing on it reacts to a boot. For that you need moving geometry, or a simulation.",
-  "sections": [
-   [
-    "When to use it",
-    "For anything that flows in one steady direction on a surface that keeps its shape: lava, waterfalls, conveyors, force fields, energy in a pipe, drifting clouds, warning signs. Water that has to curve around rocks needs a flow map. An explosion that changes shape needs a flipbook. Waves that change the outline need the vertices to move. In pixel art a slow scroll moves in whole-texel steps that can look uneven: see sub-pixel animation."
-   ],
-   [
-    "Implementation example",
-    "```\n# once per frame, on the CPU. Speeds are in repeats of the picture per second\noffset_a = frac(offset_a + 0.05 * dt)\noffset_b = frac(offset_b + 0.14 * dt)   # 0.07 of the surface, as it tiles twice\n\n# in the shader, with the texture set to repeat\na = sample(noise, uv     + vec2(offset_a, 0)).r\nb = sample(noise, uv * 2 + vec2(offset_b, 0)).r   # whole number: no seam on a pipe\nglow = ramp(saturate(a * b * 2))                  # a color ramp turns gray to lava\n\n# conveyor: one speed for the picture and for the crates. u grows along the belt\nbelt_offset = frac(belt_offset - belt_speed * dt / meters_per_repeat)\nvelocity_of_crates = belt_speed\nslats = sample(belt, uv + vec2(belt_offset, 0))\n# 1.5 m/s on a picture 2 m long = 0.75 repeats a second, 1/80 per frame at 60 fps\n```"
-   ],
-   [
-    "Common mistakes",
-    "Multiplying the game's clock by a speed inside the shader: after a long session the number is large, small steps get lost and the motion stutters, first on phones. Keep a wrapped offset instead. Changing that speed with the multiply in place, which makes the picture jump. Cutting the coordinate back to 0 to 1 for each pixel, which draws a thin line where it wraps. A picture whose edges do not match. Scrolling inside an atlas, so the neighboring pictures slide into view. Hazard stripes with strong contrast racing across a big part of the screen, which can harm players with photosensitivity."
-   ],
-   [
-    "Practice",
-    "Put one noise texture on a flat square and scroll it. Add the second layer and try three pairs of speeds: equal, close and very different. Write down which one stops looking like two pictures."
-   ]
-  ],
-  "related": [
-   [
-    "flow-maps",
-    "Flow maps"
-   ],
-   [
-    "flipbooks-and-motion-vectors",
-    "Flipbooks and motion vectors"
-   ],
-   [
-    "texture-atlas",
-    "Texture atlas"
-   ],
-   [
-    "texture-filtering",
-    "Texture filtering"
-   ],
-   [
-    "parallax-layers",
-    "Parallax layers"
-   ],
-   [
-    "photosensitivity",
-    "Flashing and photosensitivity"
-   ],
-   [
-    "subpixel-animation",
-    "Sub-pixel animation"
-   ],
-   [
-    "conveyor-belts",
-    "Conveyor belts"
-   ]
-  ]
- },
- {
   "slug": "screen-transitions",
   "num": "778",
   "name": "Screen transitions",
@@ -672,6 +826,59 @@
    [
     "photosensitivity",
     "Flashing and photosensitivity"
+   ]
+  ]
+ },
+ {
+  "slug": "vertex-animation-textures",
+  "num": "770",
+  "name": "Vertex animation textures",
+  "title": "Vertex animation textures (VAT) explained",
+  "level": "deep",
+  "tagline": "Bake the motion into a picture and let the vertex shader replay it",
+  "text": "A stone tower breaks into hundreds of pieces, they tumble and settle, and the frame rate does not move. No physics ran. Every bounce was simulated long before and saved into a texture.\n\nThe idea of a ==vertex animation texture== is a spreadsheet. Each column is one vertex of the mesh and each row is one frame of the motion. The color of a cell holds that vertex's position. The ==vertex shader==, the small program that places each vertex on screen, looks up its own column and the row for the current time. To the CPU the mesh is standing still.\n\nThat is why it suits crowds too. Stoyan Dimitrov of Space Ape Games measured a Galaxy S8 dropping under 30 frames per second past 441 animated robots. Each one cost a draw call, an animator update and 43 joints. With the walk, run and shoot clips baked into a texture, their post reports 4,900 in a single draw call.\n\nSoft things such as cloth keep the same vertices in every frame. Debris can store one position and rotation per chunk, which is far smaller. Liquid that keeps changing shape needs a pile of spare triangles that the shader moves into place and collapses when unused.\n\nThe price is that the motion is finished. It cannot bump into the player, land on a new slope or react to anything the bake did not see. The textures also need care. Ordinary image compression damages them, and with only 8 bits per channel a slow movement can visibly ==jitter== when the camera comes close.",
+  "sections": [
+   [
+    "When to use it",
+    "For motion that is expensive to compute and the same each time: collapses, cloth flags, splashes, goo, creatures made of simulation, and large crowds of simple characters. For a few characters up close that blend many animations or plant their feet, keep skeletal animation. For a large crowd with many long clips, storing bone transforms in the texture and skinning on the GPU takes far less memory than storing every vertex. For pieces the player can push, use real physics bodies, or swap to them when the bake ends."
+   ],
+   [
+    "Implementation example",
+    "```\n# bake: column = vertex, row = frame, value = offset from the rest pose, scaled to 0..1\ntex[v, f] = (position[f][v] - rest[v] - lo) / (hi - lo)\n\n# vertex shader, 30 frames per second baked, point filtering, no mipmaps\nf  = clamp(age * 30, 0, frames - 1)        # age 1.25 s -> 37.5\na  = floor(f)                              # 37\nb  = min(a + 1, frames - 1)                # 38\nu  = (vertex_id + 0.5) / vertex_count      # middle of this vertex's column\n                                           # (or store u in a spare UV set)\npa = textureLod(positions, vec2(u, (a + 0.5) / frames), 0).rgb\npb = textureLod(positions, vec2(u, (b + 0.5) / frames), 0).rgb\nposition = rest + mix(pa, pb, f - a) * (hi - lo) + lo\nnormal   = normalize(mix(na, nb, f - a) * 2 - 1)   # na, nb: same lookup, normal texture\n\n# positions: 1,000 vertices x 30 frames x 8 bytes (RGBA, 16-bit float)\n# = 240 KB per second, and normals come on top\n```"
+   ],
+   [
+    "Common mistakes",
+    "Importing the textures as color images, with sRGB or block compression on. Sampling on the edge between two texels, so a vertex borrows its neighbor's position. Trusting the vertex index after an importer has split or reordered the vertices. Reading the rows from the wrong end, so the clip runs backwards. Letting bilinear filtering blend the last frame of one clip into the first of the next: repeat the end frame as padding, or blend rows yourself. Keeping the rest pose bounding box, so the object vanishes while part of it is still on screen. Updating positions and forgetting normals, which leaves lighting frozen in the first pose. Changing playback speed by multiplying the global clock, which makes the animation jump; advance a per-object time instead."
+   ],
+   [
+    "Practice",
+    "Bake a 16 by 16 grid waving for two seconds into a small texture by hand or by script. Play it, then switch the texture to 8 bits and widen the bounds to 20 meters. Watch the slow parts."
+   ]
+  ],
+  "related": [
+   [
+    "flipbooks-and-motion-vectors",
+    "Flipbooks and motion vectors"
+   ],
+   [
+    "particle-system",
+    "Particle system"
+   ],
+   [
+    "draw-calls",
+    "Draw calls"
+   ],
+   [
+    "animation-compression",
+    "Animation compression"
+   ],
+   [
+    "texture-filtering",
+    "Texture filtering"
+   ],
+   [
+    "rvo-crowd-avoidance",
+    "Reciprocal collision avoidance (RVO/ORCA)"
    ]
   ]
  }
