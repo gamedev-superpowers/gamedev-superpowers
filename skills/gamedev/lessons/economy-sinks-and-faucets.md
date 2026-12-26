@@ -56,3 +56,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Path of Exile**: Start the economy over on a fixed 13-week calendar, ship content large enough to market, and get variety by stacking random axes and reusing what exists. [Designing Path of Exile to Be Played Forever](https://www.youtube.com/watch?v=tmuy9fyNUjY)
+- **Ultima Online**: Tag objects with resources and let creatures want them; but creature searches, pathfinding and every closed supply of resources have to survive real player counts and hoarding. [Classic Game Postmortem: Ultima Online](https://www.youtube.com/watch?v=lnnsDi7Sxq0)

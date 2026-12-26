@@ -95,3 +95,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Micro Mages**: Small player sprites stay under the line limit and leave tile space. A boss is split into parts that reuse and flip tiles, taking its top from 16 tiles to 4. Levels are tiles built of smaller tiles, 60 bytes a screen instead of 960, and mirroring halves that to 30. [How we fit an NES game into 40 Kilobytes](https://www.youtube.com/watch?v=ZWQ0591PAxM)
+- **Sonic the Hedgehog**: Make the jump the attack: the character rolls into a ball in the air, so one button does both. The animal was then picked to fit that move. [Classic Game Postmortem: Sonic the Hedgehog](https://www.youtube.com/watch?v=DYO1ZmRuZ_U)

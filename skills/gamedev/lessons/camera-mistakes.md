@@ -81,3 +81,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Third-person camera with spring arm](https://docs.godotengine.org/en/stable/tutorials/3d/spring_arm.html) (Godot Engine). SpringArm3D sweeps a shape each physics frame; why a plain ray is not enough.
 - [Scroll Back: The Theory and Practice of Cameras in Side-Scrollers](https://www.gamedeveloper.com/design/scroll-back-the-theory-and-practice-of-cameras-in-side-scrollers) (Itay Keren, 2015). The 2D counterpart: what to show and when to move.
 - [Real-Time Cameras](https://www.sciencedirect.com/book/9780123116345/real-time-cameras) (Mark Haigh-Hutchinson, 2009). The book-length treatment of game cameras, which the talk names.
+
+Shipped games:
+
+- **God of War (2018)**: Let only a few enemies attack at once, give each a zone it may stand in instead of one best spot, keep off-screen ones in the quadrant where they were last seen, point to them with arrows and push hit enemies back into view. [Evolving Combat in 'God of War' for a New Perspective](https://www.youtube.com/watch?v=hE5tWF-Ou2k)

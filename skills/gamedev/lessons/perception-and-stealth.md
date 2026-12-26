@@ -80,3 +80,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Mark of the Ninja**: Draw the poses by hand, then cut them into separate pieces that are reused and tweened, so new animation costs little memory and little cleanup. [2D Animation at Klei Entertainment](https://www.youtube.com/watch?v=8_KBjd0iaCU)
+- **Dishonored 2**: Keep a grid of cells over the navmesh, spread search influence from each sighting at about the player's speed, let guards wipe the cells they can see, and give the group its own behavior tree that hands out roles. [Taking Back What's Ours: The AI of Dishonored 2](https://www.youtube.com/watch?v=VoXSJBVqdek)

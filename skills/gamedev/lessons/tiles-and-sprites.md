@@ -60,3 +60,4 @@ Shipped games:
 
 - **Micro Mages**: Small player sprites stay under the line limit and leave tile space. A boss is split into parts that reuse and flip tiles, taking its top from 16 tiles to 4. Levels are tiles built of smaller tiles, 60 bytes a screen instead of 960, and mirroring halves that to 30. [How we fit an NES game into 40 Kilobytes](https://www.youtube.com/watch?v=ZWQ0591PAxM)
 - **Super Mario Bros.**: Arrange the space so that a player who panics still gets the good thing and learns from the result. [Iwata Asks: Letting Everyone Know It Was A Good Mushroom](https://iwataasks.nintendo.com/interviews/wii/nsmb/0/3)
+- **Ms. Pac-Man**: Small random changes to where the monsters head broke memorized routes without a rewrite of the AI; new mazes and a moving fruit went into the same patched board. [Classic Game Postmortem: Ms. Pac-Man](https://www.youtube.com/watch?v=rhM8NAMW_VQ)

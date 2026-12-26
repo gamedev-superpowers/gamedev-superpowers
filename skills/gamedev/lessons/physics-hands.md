@@ -52,3 +52,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Half-Life: Alyx**: The gravity gloves add a lock-on step between selecting and pulling, each stage with its own sound, so the player and the game always agree on which object is coming. [VR Design Unpacked: The Incredible Details of 'Half-Life: Alyx'](https://www.roadtovr.com/these-details-make-half-life-alyx-unlike-any-other-vr-game-inside-xr-design/)
+- **Job Simulator**: Job Simulator hides the hand while it holds something, so the object stands in for it, and builds objects to do what playtesters expect of them. [The Job Simulator Postmortem](https://www.youtube.com/watch?v=G5a5VIdjiJA)

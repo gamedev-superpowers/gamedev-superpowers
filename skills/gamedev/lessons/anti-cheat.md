@@ -82,3 +82,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Marvel Rivals team issue a statement on recent bans for Steam Deck and macOS players](https://gamingonlinux.com/2025/01/marvel-rivals-team-issue-a-statement-on-recent-bans-for-steam-deck-and-macos-players) (GamingOnLinux, 2025). A false positive that hit a whole group of honest players because of how they ran the game.
 - [An update from the Anti-Cheat Team](https://forums.ea.com/blog/apex-legends-game-info-hub-en/an-update-from-the-anti-cheat-team-19-11-2026/13887053) (EA, on Apex Legends, 2026). One update wrongly banned about a thousand players, and the bans were reversed.
 - [Actor Relevancy in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-relevancy-in-unreal-engine) (Epic Games). The engine hook for deciding which actors each client is told about.
+
+Shipped games:
+
+- **Counter-Strike: Global Offensive**: Train a network on the jury's verdicts to pick which replays the jury sees next, and let people keep deciding who is guilty. [Robocalypse Now: Using Deep Learning to Combat Cheating in Counter-Strike: Global Offensive](https://www.youtube.com/watch?v=kTiP0zKF9bc)

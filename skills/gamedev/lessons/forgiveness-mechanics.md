@@ -84,3 +84,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Celeste**: Late jumps count, early presses are remembered, and gravity halves at the peak of a held jump. Thorson lists each forgiveness trick and the mistake it absorbs. [Celeste & Forgiveness](https://maddymakesgames.com/articles/celeste_and_forgiveness/index.html)
+- **Devil May Cry 5**: Success need not be all or nothing: the exact frame still pays the full charge, a near try pays part of it, and after a death the player chooses how much to spend on health. [Devil May Cry 5: Creating a Standout Action Game](https://www.youtube.com/watch?v=CWi5gjxdh4o)

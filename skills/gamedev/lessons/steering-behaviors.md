@@ -65,3 +65,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **ABZÛ**: Draw fish as instanced static meshes and animate them with vertex math and a few blend shapes, then keep the picture readable with iconic shapes, tuned fog and cards that brighten the way. [Creating the Art of ABZU](https://www.youtube.com/watch?v=l9NX06mvp2E)
+- **For Honor**: Let every peer compute the soldiers' inputs inside the same deterministic, rewindable simulation, so they cost no network traffic, and update them only about 3 times a second. [Deterministic vs. Replicated AI: Building the Battlefield of For Honor](https://www.youtube.com/watch?v=4Z0aUEBp_Os)

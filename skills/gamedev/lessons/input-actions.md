@@ -60,3 +60,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Enhanced Input in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/enhanced-input-in-unreal-engine) (Epic Games). See how contexts, priorities, modifiers and triggers interact.
 - [InputMap](https://docs.godotengine.org/en/stable/classes/class_inputmap.html) (Godot Engine). Inspect bindings, action deadzones and runtime rebinding.
 - [Steam Controller](https://www.youtube.com/watch?v=7I4SiAiKqqk) (Jeff Bellinghausen (Valve), Lars Doucet (Level Up Labs), 2016, From minute 16; pressed and released states around minute 36). Actions in place of buttons, from a platform that depends on them: a set of actions for each context, such as menu and battle, and a thin layer that derives just pressed and just released from the previous frame.
+
+Shipped games:
+
+- **Sonic the Hedgehog**: Make the jump the attack: the character rolls into a ball in the air, so one button does both. The animal was then picked to fit that move. [Classic Game Postmortem: Sonic the Hedgehog](https://www.youtube.com/watch?v=DYO1ZmRuZ_U)

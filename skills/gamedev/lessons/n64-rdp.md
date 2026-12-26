@@ -57,3 +57,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [N64 Programming Manual, 13.1 Texture Mapping](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro13/13-01.html) (Nintendo, 1999, Overview). The eight tiles, the split of large images and perspective correction.
 - [N64 Programming Manual, 12.4 Texture Engine](https://ultra64.ca/files/documentation/online-manuals/man/pro-man/pro12/12-04.html) (Nintendo, 1999, Texture tiles and color-indexed textures). Why palettes must sit in the upper half of the texture memory.
 - [Colour and image format types for the N64](https://n64squid.com/homebrew/n64-sdk/textures/image-formats/) (N64 Squid, Reference table). A homebrew table of the largest sizes that fit for each format.
+
+Shipped games:
+
+- **GoldenEye 007**: Rare's team spent about a year adding small movements, sounds and reactions, one layer on another, until the game seemed to listen to the player. [Classic Postmortem: GoldenEye 007](https://www.youtube.com/watch?v=Z1Fx18cppZk)

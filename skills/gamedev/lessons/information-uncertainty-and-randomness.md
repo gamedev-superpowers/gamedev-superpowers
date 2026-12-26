@@ -83,3 +83,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 Shipped games:
 
 - **Into the Breach**: Let one rule dictate the rest: enemies attack buildings that cannot move, pushing matters more than killing, weapons are only those the screen can explain, and upgrade systems that the combat cannot carry are cut. [Into the Breach Design Postmortem](https://www.youtube.com/watch?v=s_I07Iq_2XM)
+- **Sid Meier's Civilization**: Switching to turns drew the player in and gave them time to think ahead. The rest took shape as one designer rebuilt the game and another played each new version daily. [Classic Game Postmortem: Sid Meier's Civilization](https://www.youtube.com/watch?v=AJ-auWfJTts)
+- **Ms. Pac-Man**: Small random changes to where the monsters head broke memorized routes without a rewrite of the AI; new mazes and a moving fruit went into the same patched board. [Classic Game Postmortem: Ms. Pac-Man](https://www.youtube.com/watch?v=rhM8NAMW_VQ)

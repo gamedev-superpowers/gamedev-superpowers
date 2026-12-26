@@ -72,3 +72,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Voronoi split screen notes](https://mattwoelk.github.io/voronoi_split_screen_notes) (Matt Woelk, 2016). Build the dividing line that turns with the two players and merges when they meet.
 - [The Player Input Manager component](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.14/manual/PlayerInputManager.html) (Unity Technologies, Input System 1.14). Join behaviors, automatic split areas and per-player UI in one component.
 - [Using Viewports](https://docs.godotengine.org/en/stable/tutorials/rendering/viewports.html) (Godot, stable). How extra views share one world, and why a second view needs its own listener and input setup.
+
+Shipped games:
+
+- **GoldenEye 007**: Rare's team spent about a year adding small movements, sounds and reactions, one layer on another, until the game seemed to listen to the player. [Classic Postmortem: GoldenEye 007](https://www.youtube.com/watch?v=Z1Fx18cppZk)

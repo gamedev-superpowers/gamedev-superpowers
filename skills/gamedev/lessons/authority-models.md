@@ -76,3 +76,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [High-level multiplayer](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html) (Godot Engine). Multiplayer authority per node and RPC permissions.
 - [Multiplayer Game Programming: Architecting Networked Games](https://www.informit.com/store/multiplayer-game-programming-architecting-networked-9780134034300) (Joshua Glazer, Sanjay Madhav, 2015, Chapter 6, Network Topologies and Sample Games). Client-server versus peer-to-peer topologies and who owns what.
 - [I Shot You First: Networking the Gameplay of HALO: REACH](https://www.youtube.com/watch?v=h47zZrqjgLc) (David Aldridge (Bungie), 2011, Minute 12 on authority, minutes 26 to 34 on the grenade). Authority decided in a shipped shooter: the host keeps almost all of it against cheating, and one grenade throw is worked through three ways, ending with the client predicting the animation and the host creating the grenade.
+
+Shipped games:
+
+- **Watch Dogs 2**: Dead reckon the other cars, but when one touches something let local physics have it for a moment and then blend back, and extrapolate further when a crash is about to happen. [Replicating Chaos: Vehicle Replication in Watch Dogs 2](https://www.youtube.com/watch?v=_8A2gzRrWLk)

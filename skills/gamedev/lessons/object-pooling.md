@@ -75,3 +75,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Taking back control of Garbage Collection in Unreal Engine](https://tomlooman.com/unreal-engine-garbage-collection-subsystem/) (Tom Looman, 2026). Explains why pooling matters in Unreal beyond spawn cost: every destroyed actor or temporary UObject is garbage the collector must later process, which shows up as a GC hitch.
 - [Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead](https://arxiv.org/abs/2210.16471) (Ben Kenwright, 2022). The smallest version of a pool: the free list lives in the unused slots, so it needs no loop and no extra memory, with timings against the system allocator.
 - [The Great Divide: Unique Visuals and Deterministic Gameplay in Deserts of Kharak](https://www.youtube.com/watch?v=wwLW6CjswxM) (Yossarian King (Blackbird Interactive), 2017, Minutes 45 to 47 and 53 to 55). A pool as a shipped Unity strategy game built it, and an entity system that allocates once.
+
+Shipped games:
+
+- **Assassin's Creed Unity**: Draw the far crowd as very cheap animated meshes with no game entity, swap in characters from a pre-spawned pool as the player comes close, and run full AI only within 12 m, on 40 at most. [Massive Crowd on Assassin's Creed Unity: AI Recycling](https://www.youtube.com/watch?v=Rz2cNWVLncI)

@@ -67,3 +67,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [StepMania Player.cpp](https://raw.githubusercontent.com/stepmania/stepmania/5_1-new/src/Player.cpp) (StepMania contributors, 2026, TimingWindowSecondsInit). The default judgment windows of a long-running dance game, with their scale and offset settings.
 - [osu! OsuHitWindows.cs](https://raw.githubusercontent.com/ppy/osu/master/osu.Game.Rulesets.Osu/Scoring/OsuHitWindows.cs) (ppy and contributors, 2026). Windows that narrow with chart difficulty, written as ranges.
 - [StepMania .sm simfile format](https://github.com/stepmania/stepmania/wiki/sm) (StepMania, 2026). A chart as beats, tempo changes, stops and one offset.
+
+Shipped games:
+
+- **Thumper**: They built one smooth bending track with a vertex shader, made turns something you lean into with a held button, and tuned post-processing to lead the eye to the next cue. [Seven Years in Alpha: The Thumper Postmortem](https://www.youtube.com/watch?v=ckm8_SEIXQM)

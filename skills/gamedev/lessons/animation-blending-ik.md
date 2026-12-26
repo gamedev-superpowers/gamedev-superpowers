@@ -84,3 +84,4 @@ Shipped games:
 
 - **For Honor**: Searching a large mocap database every frame for the best-matching pose replaced hand-built blend trees and stayed responsive to input. [Motion Matching and The Road to Next-Gen Animation](https://www.gdcvault.com/play/1022985/Motion-Matching-and-The-Road)
 - **Half-Life (1998)**: Quake animated models by storing every vertex for every frame. Half-Life switched to skeletal models, so animations could be blended (e.g. aim while walking) and mouths could move with speech, using far less memory. [Half-Life SDK: StudioModelRenderer.cpp](https://github.com/ValveSoftware/halflife/blob/master/cl_dll/StudioModelRenderer.cpp)
+- **Just Cause 3**: Play the animation for the look, but pull its root movement out and correct it part by part: turn, direction and speed each from the clip or from the game. [Realizing Responsive High Fidelity Character Movement in Just Cause 3](https://www.youtube.com/watch?v=4Go_hzVhh90)

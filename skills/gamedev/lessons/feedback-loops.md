@@ -60,3 +60,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Rules of Play: Game Design Fundamentals](https://mitpress.mit.edu/9780262240451/rules-of-play/) (Katie Salen, Eric Zimmerman, 2003, Ch. 18 Games as Cybernetic Systems). Positive and negative feedback loops in games, including LeBlanc's examples.
 - [Machinations documentation](https://docs.machinations.io/) (Machinations, 2024). Tool documentation for modelling feedback loops in a running diagram.
 - [Formal Design Tools: Feedback Systems and the Dramatic Structure of Competition](http://algorithmancy.8kindsoffun.com/cgdc99.ppt) (Marc LeBlanc, 1999). The talk the lesson names. Its short rules still hold: negative feedback stabilizes a game and can prolong it, positive feedback can end it.
+
+Shipped games:
+
+- **NBA Jam**: A hidden modifier based on the score difference raised the odds for the trailing side and lowered them for the leader, in shots, steals, blocks, rebounds and more, to keep games close enough to pay for another period. [Classic Game Postmortem: NBA Jam](https://www.youtube.com/watch?v=Dp3Os2kk6V4)

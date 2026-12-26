@@ -79,3 +79,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Gauntlet by Design: Creating the Four-Player-at-Once Arcade Game Experience](https://www.museumofplay.org/blog/gauntlet-by-design-creating-the-four-player-at-once-arcade-game-experience/) (The Strong National Museum of Play). The draining health and four coin slots as ways to earn more in the same time.
 - [Pac-Man operator manual](https://archive.org/download/ArcadeGameManualPac-man/pac-man_text.pdf) (Midway). The switches an operator set: price per game, lives and bonus score.
 - [Space Invaders (IEEE Spectrum, December 1982)](https://spectrum.ieee.org/space-invaders/particle-3) (IEEE Spectrum, 1982). An early account of the game's success, and the source of the claim that the speed-up was accidental.
+
+Shipped games:
+
+- **Ms. Pac-Man**: Small random changes to where the monsters head broke memorized routes without a rewrite of the AI; new mazes and a moving fruit went into the same patched board. [Classic Game Postmortem: Ms. Pac-Man](https://www.youtube.com/watch?v=rhM8NAMW_VQ)

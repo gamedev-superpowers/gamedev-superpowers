@@ -62,3 +62,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Demonstrating the Feasibility of Automatic Game Balancing](https://doi.org/10.1145/2908812.2908913) (Vanessa Volz, Günter Rudolph, Boris Naujoks, 2016). Evolutionary search plus simulated play to tune card decks toward balance goals.
 - [Simulating Mechanics to Study Emergence in Games](https://doi.org/10.1609/aiide.v7i3.12477) (Joris Dormans, 2011). Machinations used to simulate and balance a game design before it was built.
 - [Game Balance](https://www.routledge.com/Game-Balance/Schreiber-Romero/p/book/9781498799577) (Ian Schreiber, Brenda Romero, 2021, Chapter 24, Statistics, and Chapters 26 to 37 on spreadsheets). How to read a win rate, and how to build a balance sheet from the first formula.
+
+Shipped games:
+
+- **Sid Meier's Civilization**: Switching to turns drew the player in and gave them time to think ahead. The rest took shape as one designer rebuilt the game and another played each new version daily. [Classic Game Postmortem: Sid Meier's Civilization](https://www.youtube.com/watch?v=AJ-auWfJTts)

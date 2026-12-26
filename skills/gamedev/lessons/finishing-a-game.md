@@ -82,3 +82,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Evidence Based Scheduling](https://www.joelonsoftware.com/2007/10/26/evidence-based-scheduling/) (Joel Spolsky). Shows how to track the ship date over time, and what it means when it moves away faster than the days pass.
 - [Decide When to Stop](https://basecamp.com/shapeup/3.5-chapter-14) (Ryan Singer). How a team tells must-haves from nice-to-haves at the end, and treats found bugs as optional until proven otherwise.
 - [Exporting projects](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html) (Godot Engine). How to make a release build from the command line in one engine, so that it can happen every week.
+
+Shipped games:
+
+- **Gunpoint**: Rank features by value for the work they cost, give an uncertain one about a day to find out what it takes, keep a list in order of importance, and ship when what is left matters little. [Lessons Learned Making Gunpoint Quickly Without Going Mad](https://www.youtube.com/watch?v=aXTOUnzNo64)
