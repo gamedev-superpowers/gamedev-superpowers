@@ -81,8 +81,16 @@ declare global {
   }
 }
 
+declare const __DEMO_VERSION__: string;
+
 const loaded = new Map<string, Promise<void>>();
 const preloaded = new Set<string>();
+
+// Append the build's demo content hash so deploys do not wait on stale CDN or browser caches.
+const scriptUrl = (path: string) => {
+  const href = url(`handbook/${path}.js`);
+  return path.startsWith('demos/') ? `${href}?v=${__DEMO_VERSION__}` : href;
+};
 
 /** Hints the browser to download a script in parallel before loadScript appends and runs it in order. */
 export function preloadScript(path: string) {
@@ -91,7 +99,7 @@ export function preloadScript(path: string) {
   const link = document.createElement('link');
   link.rel = 'preload';
   link.as = 'script';
-  link.href = url(`handbook/${path}.js`);
+  link.href = scriptUrl(path);
   document.head.append(link);
 }
 
@@ -102,7 +110,7 @@ export function loadScript(path: string) {
       path,
       new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = url(`handbook/${path}.js`);
+        script.src = scriptUrl(path);
         script.onload = () => resolve();
         script.onerror = () => reject(new Error(`Could not load ${script.src}`));
         document.head.append(script);
