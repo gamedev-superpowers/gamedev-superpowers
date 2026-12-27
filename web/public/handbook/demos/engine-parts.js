@@ -17,32 +17,64 @@
   ];
 
   // ---------------------------------------------------------------- shaders
-  const SURFACE = `${NOISE} ${BUMP} ${SHADOW} varying vec3 vAt, vOwn, vNormal, vPaint, vTint; varying float vLight, vKind;
-    uniform float uFlat, uTime, uYard; uniform vec3 uSun, uSunTone, uSky, uGround, uFire; uniform vec4 uTubes[7]; uniform float uMachine;
-    vec3 room(vec3 r) { float up = r.y * 0.5 + 0.5; vec3 c = mix(uGround * 0.5, uSky * 1.5, smoothstep(0.35, 0.8, up)); c += uSunTone * 0.55 * smoothstep(0.80, 0.98, dot(r, uSun)); c += vec3(1.0, 0.85, 0.6) * 0.7 * smoothstep(0.86, 0.94, r.y) * smoothstep(0.35, 0.5, fract(r.x * 2.0)); return c; }
+  // Split by surface role so HLSL never flattens gradient ops across unrelated branches in one uber-shader.
+  const ROOM = `vec3 room(vec3 r) { float up = r.y * 0.5 + 0.5; vec3 c = mix(uGround * 0.5, uSky * 1.5, smoothstep(0.35, 0.8, up)); c += uSunTone * 0.55 * smoothstep(0.80, 0.98, dot(r, uSun)); c += vec3(1.0, 0.85, 0.6) * 0.7 * smoothstep(0.86, 0.94, r.y) * smoothstep(0.35, 0.5, fract(r.x * 2.0)); return c; }`;
+  const STAGE_HEAD = `${NOISE} ${SHADOW} varying vec3 vAt, vOwn, vNormal, vPaint, vTint; varying float vLight, vKind;
+    uniform float uFlat, uTime, uYard; uniform vec3 uSun, uSunTone, uSky, uGround, uFire;
+    ${ROOM}`;
+  const STAGE_LIT = `float nl = dot(N, uSun), lit = sunlit(vAt, N * sign(nl)); vec3 light = uSunTone * lit * max(nl, 0.0), shine = uSunTone * lit * pow(max(dot(N, normalize(uSun + V)), 0.0), hard) * step(0.0, nl);
+      light += mix(uGround, uSky, N.y * 0.5 + 0.5) * ao; float edge = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+      vec3 F = uFire - vAt; float fd = dot(F, F); light += vec3(1.0, 0.42, 0.10) * 14.0 * step(0.0, uFire.y) * max(dot(N, F / sqrt(fd)), 0.0) / (1.0 + fd);
+      vec3 c = base * light + shine * gloss * 0.8; vec3 seen = room(reflect(-V, N)) * mix(0.35, 1.0, ao); c = mix(c, seen * mix(vec3(1.0), base * 1.8, 0.7), mirror) + seen * edge * gloss * 0.25; gl_FragColor = vec4(c, 1.0);`;
+  const STAGE_F = `${BUMP} ${STAGE_HEAD}
     void main() {
       if (uFlat > 0.5) { gl_FragColor = vec4(1.0); return; }
-      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint * vTint; if (dot(N, V) < 0.0) N = -N; float kind = floor(vKind + 0.5), ao = mix(0.22, 1.0, clamp(vLight, 0.0, 1.0)), gloss = 0.05, hard = 20.0, mirror = 0.0;
-      if (kind == 20.0) { // concrete, with a painted pad and lanes
-        vec2 p = vAt.xz; float n = cloudy(p * 1.3), fine = noise(p * 34.0); base = vec3(0.170, 0.190, 0.200) * (0.55 + 0.9 * n) * (0.94 + 0.12 * fine); vec2 s = abs(fract(p / 4.0 + 0.5) - 0.5) * 4.0; float joint = smoothstep(0.0, 0.035, min(s.x, s.y)); base *= mix(0.45, 1.0, joint);
-        vec2 q = abs(p - vec2(${PAD[0].toFixed(2)}, ${PAD[1].toFixed(2)})); float d = max(q.x, q.y) - ${PAD[2].toFixed(2)}, wear = smoothstep(0.25, 0.55, noise(p * 9.0) * 0.6 + n * 0.6), line = smoothstep(0.0, 0.02, 0.075 - abs(d)), stripe = step(0.5, fract((p.x + p.y) * 2.2)); base = mix(base, mix(vec3(0.95, 0.60, 0.04), vec3(0.04), stripe * step(-0.075, d) * 0.0), line * wear * 0.95); base = mix(base, base * vec3(1.35, 1.12, 0.55), step(d, -0.08) * 0.55);
-        float lane = smoothstep(0.02, 0.0, abs(abs(p.x + 0.2) - 6.0) - 0.05) * step(-3.0, p.y); base = mix(base, vec3(0.80, 0.78, 0.70), lane * wear * 0.7); gloss = 0.30 * smoothstep(0.35, 0.75, n); hard = 60.0; mirror = 0.05 + 0.20 * smoothstep(0.42, 0.66, n); N = bump(vAt, N, joint * 0.01 + fine * 0.002, 1.0); ao = smoothstep(-0.3, 1.6, vAt.z + 3.6); }
-      else if (kind == 21.0) { // the flagstones of the yard
-        vec2 p = vAt.xz + 0.10 * vec2(noise(vAt.xz * 1.3), noise(vAt.zx * 1.3 + 4.0)); float row = floor(p.y / 0.92); p.x += hash(vec2(row, 1.0)) * 3.0; vec2 c = vec2(floor(p.x / 1.25), row), f = vec2(fract(p.x / 1.25) * 1.25, fract(p.y / 0.92) * 0.92), e = min(f, vec2(1.25, 0.92) - f); float m = smoothstep(0.02, 0.09, min(e.x, e.y)), n = cloudy(vAt.xz * 2.2), moss = smoothstep(0.50, 0.68, cloudy(vAt.xz * 0.6 + 9.0) + (1.0 - m) * 0.20);
-        base = mix(vec3(0.24, 0.215, 0.19), vec3(0.38, 0.33, 0.27), hash(c)) * (0.60 + 0.7 * n); base = mix(vec3(0.10, 0.12, 0.05), base, m); base = mix(base, vec3(0.16, 0.24, 0.07) * (0.6 + 0.8 * noise(vAt.xz * 26.0)), moss * 0.8); N = bump(vAt, N, m * 0.035 + n * 0.02, 1.0); ao = smoothstep(-0.4, 1.8, vAt.z + 3.9); }
-      else if (kind == 22.0) { vec2 g = abs(fract(vAt.xz) - 0.5), w = fwidth(vAt.xz); vec2 l = smoothstep(w * 1.6, vec2(0.0), 0.5 - g); base = mix(vec3(0.075, 0.080, 0.088), vec3(0.22, 0.24, 0.26), max(l.x, l.y)); float far = smoothstep(9.0, 4.5, length(vAt.xz * vec2(0.8, 1.0))); base *= far; }
-      else if (kind == 23.0) { vec3 q = floor(vOwn * 4.4444 + 0.001 * vNormal + 64.0); base = mix(vec3(0.40, 0.42, 0.44), vec3(0.60, 0.62, 0.64), mod(q.x + q.y + q.z, 2.0)) * vTint; }
-      else if (kind == 7.0) { vec3 q = vOwn; ao = mix(0.55, 1.0, ao); float g = noise(vec2(q.x * 3.0 + q.z * 3.0, q.y * 46.0 + q.x * 2.0 + q.z * 2.0)) * 0.6 + noise(vec2(q.x * 9.0 - q.z * 7.0, q.y * 90.0)) * 0.4; base *= 0.66 + 0.62 * g; gloss = 0.10; }
-      else if (kind == 5.0) { float n = cloudy(vAt.xy * 2.6 + vAt.z * 1.7); base *= 0.62 + 0.72 * n; N = bump(vAt, N, n * 0.03, 1.0); }
-      else if (kind == 1.0) { float n = noise(vOwn.xz * 7.0 + vOwn.y * 5.0); base *= 0.92 + 0.12 * n; gloss = 0.75; hard = 70.0; mirror = 0.20 + 0.14 * step(vPaint.b, vPaint.r * 0.45) * uMachine; }
+      float kind = floor(vKind + 0.5);
+      if (kind == 2.0) { gl_FragColor = vec4(vPaint * mix(1.6, 2.6, uYard * 0.3), 1.0); return; }
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint * vTint; if (dot(N, V) < 0.0) N = -N; float ao = mix(0.22, 1.0, clamp(vLight, 0.0, 1.0)), gloss = 0.05, hard = 20.0, mirror = 0.0, bh = 0.0;
+      if (kind == 7.0) { vec3 q = vOwn; ao = mix(0.55, 1.0, ao); float g = noise(vec2(q.x * 3.0 + q.z * 3.0, q.y * 46.0 + q.x * 2.0 + q.z * 2.0)) * 0.6 + noise(vec2(q.x * 9.0 - q.z * 7.0, q.y * 90.0)) * 0.4; base *= 0.66 + 0.62 * g; gloss = 0.10; }
+      else if (kind == 5.0) { float n = cloudy(vAt.xy * 2.6 + vAt.z * 1.7); base *= 0.62 + 0.72 * n; bh = n * 0.03; }
+      else if (kind == 1.0) { float n = noise(vOwn.xz * 7.0 + vOwn.y * 5.0); base *= 0.92 + 0.12 * n; gloss = 0.75; hard = 70.0; mirror = 0.20; }
       else if (kind == 4.0) { base *= 0.85 + 0.25 * noise(vOwn.xy * 30.0 + vOwn.z * 20.0); }
       else if (kind == 3.0) { base *= 0.75 + 0.6 * noise(vAt.xy * 5.0); }
       else if (kind == 0.0) { gloss = 0.22; hard = 28.0; base *= 0.94 + 0.10 * noise(vOwn.xz * 12.0 + vOwn.y * 9.0); }
-      if (kind == 2.0) { gl_FragColor = vec4(vPaint * mix(1.6, 2.6, uYard * 0.3) * (uMachine > 0.5 ? 0.6 : 1.0), 1.0); return; }
-      float nl = dot(N, uSun), lit = uMachine > 0.5 ? 1.0 : sunlit(vAt, N * sign(nl)); vec3 light = uSunTone * lit * max(nl, 0.0), shine = uSunTone * lit * pow(max(dot(N, normalize(uSun + V)), 0.0), hard) * step(0.0, nl);
+      vec3 bn = bump(vAt, N, bh, 1.0); if (kind == 5.0) N = bn;
+      ${STAGE_LIT}
+    }`;
+  const BOX_F = `${STAGE_HEAD}
+    void main() {
+      if (uFlat > 0.5) { gl_FragColor = vec4(1.0); return; }
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint * vTint; if (dot(N, V) < 0.0) N = -N; float kind = floor(vKind + 0.5), ao = mix(0.22, 1.0, clamp(vLight, 0.0, 1.0)), gloss = 0.05, hard = 20.0, mirror = 0.0;
+      if (kind == 23.0) { vec3 q = floor(vOwn * 4.4444 + 0.001 * vNormal + 64.0); base = mix(vec3(0.40, 0.42, 0.44), vec3(0.60, 0.62, 0.64), mod(q.x + q.y + q.z, 2.0)) * vTint; }
+      else if (kind == 7.0) { vec3 q = vOwn; ao = mix(0.55, 1.0, ao); float g = noise(vec2(q.x * 3.0 + q.z * 3.0, q.y * 46.0 + q.x * 2.0 + q.z * 2.0)) * 0.6 + noise(vec2(q.x * 9.0 - q.z * 7.0, q.y * 90.0)) * 0.4; base *= 0.66 + 0.62 * g; gloss = 0.10; }
+      else if (kind == 1.0) { float n = noise(vOwn.xz * 7.0 + vOwn.y * 5.0); base *= 0.92 + 0.12 * n; gloss = 0.75; hard = 70.0; mirror = 0.20; }
+      else if (kind == 0.0) { gloss = 0.22; hard = 28.0; base *= 0.94 + 0.10 * noise(vOwn.xz * 12.0 + vOwn.y * 9.0); }
+      ${STAGE_LIT}
+    }`;
+  const floorShader = (body, withBump = false) => `${withBump ? BUMP : ''} ${STAGE_HEAD}
+    void main() {
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint * vTint; if (dot(N, V) < 0.0) N = -N; float ao = mix(0.22, 1.0, clamp(vLight, 0.0, 1.0)), gloss = 0.05, hard = 20.0, mirror = 0.0;
+      { ${body} }
+      ${STAGE_LIT}
+    }`;
+  const FLOOR_F = {
+    forklift: floorShader(`vec2 p = vAt.xz; float n = cloudy(p * 1.3), fine = noise(p * 34.0); base = vec3(0.170, 0.190, 0.200) * (0.55 + 0.9 * n) * (0.94 + 0.12 * fine); vec2 s = abs(fract(p / 4.0 + 0.5) - 0.5) * 4.0; float joint = smoothstep(0.0, 0.035, min(s.x, s.y)); base *= mix(0.45, 1.0, joint);
+      vec2 q = abs(p - vec2(${PAD[0].toFixed(2)}, ${PAD[1].toFixed(2)})); float d = max(q.x, q.y) - ${PAD[2].toFixed(2)}, wear = smoothstep(0.25, 0.55, noise(p * 9.0) * 0.6 + n * 0.6), line = smoothstep(0.0, 0.02, 0.075 - abs(d)), stripe = step(0.5, fract((p.x + p.y) * 2.2)); base = mix(base, mix(vec3(0.95, 0.60, 0.04), vec3(0.04), stripe * step(-0.075, d) * 0.0), line * wear * 0.95); base = mix(base, base * vec3(1.35, 1.12, 0.55), step(d, -0.08) * 0.55);
+      float lane = smoothstep(0.02, 0.0, abs(abs(p.x + 0.2) - 6.0) - 0.05) * step(-3.0, p.y); base = mix(base, vec3(0.80, 0.78, 0.70), lane * wear * 0.7); gloss = 0.30 * smoothstep(0.35, 0.75, n); hard = 60.0; mirror = 0.05 + 0.20 * smoothstep(0.42, 0.66, n); N = bump(vAt, N, joint * 0.01 + fine * 0.002, 1.0); ao = smoothstep(-0.3, 1.6, vAt.z + 3.6);`, true),
+    dragon: floorShader(`vec2 p = vAt.xz + 0.10 * vec2(noise(vAt.xz * 1.3), noise(vAt.zx * 1.3 + 4.0)); float row = floor(p.y / 0.92); p.x += hash(vec2(row, 1.0)) * 3.0; vec2 c = vec2(floor(p.x / 1.25), row), f = vec2(fract(p.x / 1.25) * 1.25, fract(p.y / 0.92) * 0.92), e = min(f, vec2(1.25, 0.92) - f); float m = smoothstep(0.02, 0.09, min(e.x, e.y)), n = cloudy(vAt.xz * 2.2), moss = smoothstep(0.50, 0.68, cloudy(vAt.xz * 0.6 + 9.0) + (1.0 - m) * 0.20);
+      base = mix(vec3(0.24, 0.215, 0.19), vec3(0.38, 0.33, 0.27), hash(c)) * (0.60 + 0.7 * n); base = mix(vec3(0.10, 0.12, 0.05), base, m); base = mix(base, vec3(0.16, 0.24, 0.07) * (0.6 + 0.8 * noise(vAt.xz * 26.0)), moss * 0.8); N = bump(vAt, N, m * 0.035 + n * 0.02, 1.0); ao = smoothstep(-0.4, 1.8, vAt.z + 3.9);`, true),
+    none: floorShader(`vec2 g = abs(fract(vAt.xz) - 0.5), w = fwidth(vAt.xz); vec2 l = smoothstep(w * 1.6, vec2(0.0), 0.5 - g); base = mix(vec3(0.075, 0.080, 0.088), vec3(0.22, 0.24, 0.26), max(l.x, l.y)); float far = smoothstep(9.0, 4.5, length(vAt.xz * vec2(0.8, 1.0))); base *= far;`),
+  };
+  const RACK_F = `${NOISE} varying vec3 vAt, vOwn, vNormal, vPaint, vTint; varying float vLight, vKind;
+    uniform vec3 uSun, uSunTone, uSky, uGround; uniform vec4 uTubes[7];
+    ${ROOM}
+    void main() {
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint * vTint; if (dot(N, V) < 0.0) N = -N; float kind = floor(vKind + 0.5), ao = mix(0.22, 1.0, clamp(vLight, 0.0, 1.0)), gloss = 0.22, hard = 28.0, mirror = 0.0;
+      if (kind == 1.0) { base *= 0.92 + 0.12 * noise(vOwn.xz * 7.0 + vOwn.y * 5.0); gloss = 0.75; hard = 70.0; mirror = 0.20 + 0.14 * step(vPaint.b, vPaint.r * 0.45); }
+      else { base *= 0.94 + 0.10 * noise(vOwn.xz * 12.0 + vOwn.y * 9.0); }
+      float nl = dot(N, uSun); vec3 light = uSunTone * max(nl, 0.0), shine = uSunTone * pow(max(dot(N, normalize(uSun + V)), 0.0), hard) * step(0.0, nl);
       light += mix(uGround, uSky, N.y * 0.5 + 0.5) * ao; float edge = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-      vec3 F = uFire - vAt; float fd = dot(F, F); light += vec3(1.0, 0.42, 0.10) * 14.0 * step(0.0, uFire.y) * max(dot(N, F / sqrt(fd)), 0.0) / (1.0 + fd);
-      if (uMachine > 0.5) for (int k = 0; k < 7; k++) { vec3 L = vec3(float(k) * 2.0 - 6.0, 0.95, 0.35) - vAt; float d = dot(L, L); L /= sqrt(d); vec3 tone = uTubes[k].rgb * uTubes[k].a; light += tone * 1.6 * max(dot(N, L), 0.0) / (0.35 + d); shine += tone * 2.6 * pow(max(dot(N, normalize(L + V)), 0.0), 34.0) / (0.5 + d); }
+      for (int k = 0; k < 7; k++) { vec3 L = vec3(float(k) * 2.0 - 6.0, 0.95, 0.35) - vAt; float d = dot(L, L); L /= sqrt(d); vec3 tone = uTubes[k].rgb * uTubes[k].a; light += tone * 1.6 * max(dot(N, L), 0.0) / (0.35 + d); shine += tone * 2.6 * pow(max(dot(N, normalize(L + V)), 0.0), 34.0) / (0.5 + d); }
       vec3 c = base * light + shine * gloss * 0.8; vec3 seen = room(reflect(-V, N)) * mix(0.35, 1.0, ao); c = mix(c, seen * mix(vec3(1.0), base * 1.8, 0.7), mirror) + seen * edge * gloss * 0.25; gl_FragColor = vec4(c, 1.0);
     }`;
   const GLASS_V = 'varying vec3 vN, vAt; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vAt = p.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * p; }';
@@ -75,8 +107,9 @@
   function build(art) {
     const phone = matchMedia('(pointer: coarse)').matches, film = Levels.studio({ shadow: phone ? 1024 : 2048 }), bench = Levels.studio({ shadow: 0 }), scene = new T.Scene(), rack = new T.Scene();
     const shared = () => ({ uTime: { value: 0 }, uWind: { value: 1 }, uFlat: { value: 0 }, uYard: { value: 0 }, uMachine: { value: 0 }, uSun: { value: new T.Vector3() }, uSunTone: { value: new T.Vector3() }, uSky: { value: new T.Vector3() }, uGround: { value: new T.Vector3() }, uFire: { value: new T.Vector3(0, -9, 0) }, uTubes: { value: PARTS.map(() => new T.Quaternion()) }, uShadow: { value: null }, uShadowView: { value: new T.Matrix4() }, uShadowSize: { value: film.shadowSize } });
-    const u = shared(), ru = shared(), skin = new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: SURFACE, side: T.DoubleSide, uniforms: u }), metal = new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: SURFACE, side: T.DoubleSide, uniforms: ru });
-    const add = (m, to) => { m.frustumCulled = false; to.add(m); return m; }, one = (part, to, mat = skin) => add(new T.Mesh(art[part].geo, mat), to), joint = (part, to) => { const g = new T.Group(); g.position.set(...art[part].joint); one(part, g); to.add(g); return g; };
+    const u = shared(), ru = shared(), mat = (fragmentShader, uniforms = u) => new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, side: T.DoubleSide, uniforms });
+    const skin = mat(STAGE_F), boxMat = mat(BOX_F), metal = mat(RACK_F, ru);
+    const add = (m, to) => { m.frustumCulled = false; to.add(m); return m; }, one = (part, to, m = skin) => add(new T.Mesh(art[part].geo, m), to), joint = (part, to) => { const g = new T.Group(); g.position.set(...art[part].joint); one(part, g); to.add(g); return g; };
     const G = { film, bench, scene, rack, u, ru, skin };
     // two vehicles for one body
     G.truck = new T.Group(); one('truck', G.truck); G.driver = joint('driver', G.truck); G.forks = joint('forks', G.truck);
@@ -84,12 +117,12 @@
     G.beast = new T.Group(); G.dbody = new T.Group(); G.beast.add(G.dbody); one('dragon', G.dbody); G.tail = joint('tail', G.dbody); G.dhead = joint('dhead', G.dbody); G.jaw = new T.Group(); const a = art.jaw.joint, b = art.dhead.joint; G.jaw.position.set(a[0] - b[0], a[1] - b[1], a[2] - b[2]); one('jaw', G.jaw); G.dhead.add(G.jaw);
     G.wings = [1, -1].map((s) => { const m = new T.Group(), g = joint('dwing', m); m.scale.x = s; G.dbody.add(m); return g; }); G.legs = [[-0.40, 0.42], [0.40, 0.42], [-0.44, -0.46], [0.44, -0.46]].map(([x, z]) => { const g = new T.Group(); g.position.set(x, 0.62, -z); one('dleg', g); G.beast.add(g); return g; }); scene.add(G.beast);
     // the boxes, in three looks
-    const many = (geo, n) => { const m = add(new T.InstancedMesh(geo, skin, n), scene); for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color().setScalar(0.82 + 0.34 * U.hash(i, 4))); return m; };
+    const many = (geo, n) => { const m = add(new T.InstancedMesh(geo, boxMat, n), scene); for (let i = 0; i < n; i++) m.setColorAt(i, new T.Color().setScalar(0.82 + 0.34 * U.hash(i, 4))); return m; };
     G.crates = many(art.crate.geo, 12); G.chests = many(art.chest.geo, 12); G.cubes = many(Levels.dress(new T.BoxGeometry(0.9, 0.9, 0.9), '#ffffff', 23), 13);
     // the two places, and nothing
-    G.depot = new T.Group(); one('hall', G.depot); const lamps = add(new T.InstancedMesh(art.lamp.geo, skin, 3), G.depot); [-4.2, 0, 4.2].forEach((x, i) => lamps.setMatrixAt(i, new T.Matrix4().makeTranslation(x, 4.0, -1.9))); G.lamps = lamps;
+    G.depot = new T.Group(); one('hall', G.depot); for (const x of [-4.2, 0, 4.2]) one('lamp', G.depot).position.set(x, 4.0, -1.9);
     G.yard = new T.Group(); one('yard', G.yard); G.torches = [[-2.6, 2.5, -4.72], [2.6, 2.5, -4.72]]; for (const [x, y, z] of G.torches) one('torch', G.yard).position.set(x, y, z); for (const x of [-3.8, 3.8]) one('banner', G.yard).position.set(x, 4.35, -4.70);
-    const floor = (kind) => add(new T.Mesh(Levels.dress(new T.PlaneGeometry(26, 18).rotateX(-Math.PI / 2).translate(0, 0, 1.5), '#ffffff', kind), skin), scene); G.floors = { forklift: floor(20), dragon: floor(21), none: floor(22) }; scene.add(G.depot, G.yard);
+    const floor = (which) => add(new T.Mesh(Levels.dress(new T.PlaneGeometry(26, 18).rotateX(-Math.PI / 2).translate(0, 0, 1.5), '#ffffff', 0), mat(FLOOR_F[which])), scene); G.floors = { forklift: floor('forklift'), dragon: floor('dragon'), none: floor('none') }; scene.add(G.depot, G.yard);
     // smoke and fire
     G.cloud = add(new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: PUFF_V, fragmentShader: PUFF_F, ...OVER }), 270), scene); G.cloud.renderOrder = 5;
     // the sun of each place
@@ -209,9 +242,16 @@
   }
   function shadow(G, r, dark, hide) { const { u } = G, was = hide.map((m) => m.visible); hide.forEach((m) => (m.visible = false)); G.sun.position.copy(u.uSun.value).multiplyScalar(17).add(V.set(0, 0, -0.4)); G.sun.lookAt(0, 0, -0.4); G.sun.updateMatrixWorld(); u.uShadowView.value.multiplyMatrices(G.sun.projectionMatrix, G.sun.matrixWorldInverse); u.uShadow.value = null; u.uFlat.value = 1; r.setRenderTarget(dark); r.clear(); r.render(G.scene, G.sun); u.uFlat.value = 0; u.uShadow.value = dark.depthTexture; hide.forEach((m, i) => (m.visible = was[i])); }
   const flats = (G) => [...Object.values(G.floors), G.depot, G.yard, G.cloud];
-  function stamp(G, r) { // photographs the two vehicles for their cartridges
-    const S = init(); for (const l of G.labels) { S.on.forklift = l.part === 'forklift'; S.on.dragon = !S.on.forklift; S.car.p = [0, 0.61, 0]; S.yaw = 0; S.boxes.forEach((b, i) => { b.p = [i % 2 ? -1.9 : 9, 0.45, i % 2 && i < 3 ? 0.7 : 40]; }); pose(G, S); l.t.setSize(300, 258); const was = G.depot.visible; G.depot.visible = G.yard.visible = false; r.setClearColor(l.part === 'forklift' ? '#2f8f9f' : '#7a3f8f'); G.film.develop(r, G.scene, l.cam, 300, 258, l.t, { before: (r2, dark) => { r2.setRenderTarget(dark); shadow(G, r2, dark, flats(G)); }, glow: 0.2, light: 1.15, edge: 0.6 }); G.depot.visible = was; G.slots.find((s) => s.p.k === l.part).label.material.uniforms.uArt.value = l.t.texture; }
+  function stampOne(G, r, l) { // photographs one vehicle for its cartridge
+    const S = init();
+    S.on.forklift = l.part === 'forklift'; S.on.dragon = !S.on.forklift; S.car.p = [0, 0.61, 0]; S.yaw = 0;
+    S.boxes.forEach((b, i) => { b.p = [i % 2 ? -1.9 : 9, 0.45, i % 2 && i < 3 ? 0.7 : 40]; });
+    pose(G, S); l.t.setSize(300, 258); const was = G.depot.visible; G.depot.visible = G.yard.visible = false;
+    r.setClearColor(l.part === 'forklift' ? '#2f8f9f' : '#7a3f8f');
+    G.film.develop(r, G.scene, l.cam, 300, 258, l.t, { before: (r2, dark) => { r2.setRenderTarget(dark); shadow(G, r2, dark, flats(G)); }, glow: 0.2, light: 1.15, edge: 0.6 });
+    G.depot.visible = was; G.slots.find((s) => s.p.k === l.part).label.material.uniforms.uArt.value = l.t.texture;
   }
+  function stamp(G, r) { for (const l of G.labels) stampOne(G, r, l); }
   function bench(G, S, ctx, r) {
     G.slots.forEach((s, i) => {
       const { p } = s, out = S.pop[p.k], turn = G.ru.uTubes.value[i], pass = Math.exp(-((((S.pulse * 7 - 0.5 - p.cell + 10.5) % 7) - 3.5) ** 2) * 2.2), on = (1 - out) * (0.62 + 0.38 * Math.min(1.3, S.flare[p.k]) * 1.6 + 0.30 * pass);
@@ -241,7 +281,26 @@
   }
   function draw(ctx, S, P, w, h) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, w, h); const parts = art(); if (!parts || !GL.ok()) { U.text(ctx, GL.ok() ? 'Unpacking the machine' : 'WebGL is not available in this browser', W / 2, H / 2, C.ink, 14, 'center'); return; }
-    const r = GL.get(), auto = r.autoClear; r.autoClear = true; if (!stage) { stage = build(parts); } if (!stage.stamped && !window.Demo.art.patient()) { stage.stamped = true; stamp(stage, r); } const G = stage; pose(G, S);
+    const r = GL.get(), auto = r.autoClear; r.autoClear = true; if (!stage) { stage = build(parts); }
+    if (!stage.stamped) {
+      if (!window.Demo.art.patient()) { stage.stamped = true; stamp(stage, r); }
+      else if (stage.seen && !stage.stamping) {
+        // Photograph the two cartridge labels after initial shaders compile, pausing on the GPU fence between them
+        // so the first live drawImage does not flush three shadow maps and four bloom chains synchronously.
+        stage.stamping = true;
+        window.Demo.art.later((async () => {
+          const gl = r.getContext();
+          await window.Demo.art.quiet(gl);
+          for (const l of stage.labels) {
+            GL.now(() => stampOne(stage, r, l));
+            await window.Demo.art.quiet(gl);
+          }
+          stage.stamped = true;
+        })());
+      }
+      stage.seen = true;
+    }
+    const G = stage; pose(G, S);
     if (S.on.rendering || !S.still) { show(G, S, ctx, r); if (!S.on.rendering) { const a = ctx.getTransform().a, s = (S.still = document.createElement('canvas')); s.width = Math.round(W * a); s.height = Math.round(VIEW * a); s.getContext('2d').drawImage(ctx.canvas, 0, 0, s.width, s.height, 0, 0, s.width, s.height); } } else { ctx.drawImage(S.still, 0, 0, W, VIEW); ctx.fillStyle = '#10111240'; ctx.fillRect(0, 0, W, VIEW); }
     bench(G, S, ctx, r); r.autoClear = auto; const [tone, say] = words(S); pill(ctx, say, 12, 12, tone, { size: 15.5 }); if (S.hand) U.pointer?.(ctx, ...S.hand);
     const s = (S.mean ||= {}); for (const k of ['input', 'game', 'collision', 'physics', 'rendering']) s[k] = lerp(s[k] ?? S.cost[k] ?? 0, S.cost[k] ?? 0, 0.02); const ms = (k) => `${(s[k] || 0).toFixed(2)} ms`;

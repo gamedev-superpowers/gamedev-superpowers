@@ -29,15 +29,39 @@
   // A picture that is drawn once and kept has to be right at once: draw it inside GL.now().
   let atOnce = false;
   function now(work) { const was = atOnce; atOnce = true; try { return work(); } finally { atOnce = was; } }
+  const pause = (ms) => new Promise((next) => setTimeout(next, ms));
+  const queues = new WeakMap(); // per-renderer serial chain so non-parallel compiles never pile up in the GPU process
+  function enqueue(r, work) {
+    const next = (queues.get(r) || Promise.resolve()).then(work, work);
+    queues.set(r, next);
+    return next;
+  }
+  function collect(root, keep = () => true) {
+    const items = [];
+    root.traverse((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      if (list.some(keep)) items.push({ mesh: o, material: Array.isArray(o.material) ? [...o.material] : o.material });
+    });
+    return items;
+  }
   // Starts the compiler for every shader `work` draws with, without drawing. Resolves when they are ready, so that
   // doing the work after that does not hold up the page.
   function compiled(r, work) {
-    const programs = new Set(), render = r.render;
+    if (r.extensions.has('KHR_parallel_shader_compile')) {
+      const programs = new Set(), render = r.render;
+      r.render = (scene, camera) => {
+        for (const m of r.compile(scene, camera)) for (const p of r.properties.get(m).programs?.values() ?? []) programs.add(p);
+      };
+      try { now(work); } finally { r.render = render; }
+      return ready(r, [...programs]);
+    }
+    const calls = [], render = r.render;
     r.render = (scene, camera) => {
-      for (const m of r.compile(scene, camera)) for (const p of r.properties.get(m).programs?.values() ?? []) programs.add(p);
+      calls.push({ items: collect(scene), scene, camera, rt: r.getRenderTarget(), tm: r.toneMapping, sm: r.shadowMap.enabled, smType: r.shadowMap.type });
     };
     try { now(work); } finally { r.render = render; }
-    return ready(r, [...programs]);
+    return enqueue(r, async () => { for (const call of calls) await stagger(r, call); });
   }
   // Waits for the compiler, and then asks for what a first draw would ask for, while the card has nothing else to do.
   const warm = new WeakSet(); // the programs that have been through this
@@ -52,26 +76,74 @@
       await Demo.art.quiet(gl);
     }
   }
+  // Without KHR_parallel_shader_compile (e.g. Firefox), compiling a whole scene at once locks the GPU process
+  // and freezes hover/click handling. Compile one mesh at a time, yielding between new programs.
+  async function stagger(r, { items, scene, camera, rt, tm, sm, smType }) {
+    const gl = r.getContext();
+    for (const { mesh, material } of items) {
+      if (gl.isContextLost()) return;
+      const prevRt = r.getRenderTarget(), prevTm = r.toneMapping, prevSm = r.shadowMap.enabled, prevSmType = r.shadowMap.type, prevMat = mesh.material;
+      let added = [];
+      try {
+        r.setRenderTarget(rt); r.toneMapping = tm; r.shadowMap.enabled = sm; r.shadowMap.type = smType;
+        mesh.material = material;
+        const before = new Set(r.info.programs);
+        now(() => r.compile(mesh, camera, scene));
+        added = r.info.programs.filter((p) => !before.has(p));
+      } finally {
+        mesh.material = prevMat;
+        r.setRenderTarget(prevRt); r.toneMapping = prevTm; r.shadowMap.enabled = prevSm; r.shadowMap.type = prevSmType;
+      }
+      if (!added.length) continue;
+      await Demo.art.quiet(gl);
+      await pause(24);
+      for (const p of added) {
+        if (warm.has(p) || gl.isContextLost()) continue;
+        p.getUniforms(); p.getAttributes(); warm.add(p);
+        await Demo.art.quiet(gl);
+      }
+    }
+  }
   function compileFirst(r) {
-    if (!r.extensions.has('KHR_parallel_shader_compile')) return;
-    const render = r.render, rounds = {}; // material -> is it ready? One list for each kind of output, because each needs its own shaders
+    const parallel = r.extensions.has('KHR_parallel_shader_compile');
+    if (!parallel) {
+      r.compileAsync = (scene, camera, target = scene) => {
+        const call = { items: collect(scene), scene: target, camera, rt: r.getRenderTarget(), tm: r.toneMapping, sm: r.shadowMap.enabled, smType: r.shadowMap.type };
+        return enqueue(r, () => stagger(r, call)).then(() => scene);
+      };
+    }
+    const render = r.render, rounds = {}; // material -> true once ready, or the pending Promise while compiling
     r.render = (scene, camera) => {
       const draw = () => now(() => render.call(r, scene, camera));
       if (atOnce || !Demo.art.patient()) return draw();
       const asked = (rounds[[r.getRenderTarget() === null, r.toneMapping, r.shadowMap.enabled, r.shadowMap.type]] ||= new WeakMap());
       const used = new Set();
       scene.traverse(({ material }) => { if (material) [material].flat().forEach((m) => used.add(m)); });
-      if ([...used].some((m) => !asked.has(m))) {
-        const fresh = [...now(() => r.compile(scene, camera))].filter((m) => !asked.has(m));
-        const cold = fresh.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => !warm.has(p));
-        const done = (is) => fresh.forEach((m) => asked.set(m, is));
-        done(!cold.length);
-        if (cold.length) Demo.art.later((async () => {
-          await ready(r, cold);
-          done(true);
-        })());
+      const missing = [...used].filter((m) => !asked.has(m));
+      if (missing.length) {
+        if (parallel) {
+          const fresh = [...now(() => r.compile(scene, camera))].filter((m) => !asked.has(m));
+          const cold = fresh.flatMap((m) => [...(r.properties.get(m).programs?.values() ?? [])]).filter((p) => !warm.has(p));
+          if (!cold.length) fresh.forEach((m) => asked.set(m, true));
+          else {
+            const job = ready(r, cold).then(() => fresh.forEach((m) => asked.set(m, true)));
+            fresh.forEach((m) => asked.set(m, job));
+            Demo.art.later(job);
+          }
+        } else {
+          const call = {
+            items: collect(scene, (m) => !asked.has(m)),
+            scene, camera,
+            rt: r.getRenderTarget(), tm: r.toneMapping, sm: r.shadowMap.enabled, smType: r.shadowMap.type,
+          };
+          const job = enqueue(r, () => stagger(r, call)).then(() => missing.forEach((m) => asked.set(m, true)));
+          missing.forEach((m) => asked.set(m, job));
+          Demo.art.later(job);
+        }
       }
-      if ([...used].every((m) => asked.get(m) ?? true)) return draw();
+      const waiting = [...used].map((m) => asked.get(m)).filter((v) => v && v !== true);
+      if (!waiting.length) return draw();
+      for (const job of new Set(waiting)) Demo.art.later(job);
       // Labels on top of the picture need to know where things are.
       if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
       if (!camera.parent && camera.matrixWorldAutoUpdate) camera.updateMatrixWorld();

@@ -174,29 +174,7 @@
     int roomAt(vec3 p) { if (abs(p.x) > 7.7 || p.z < -1.9 || p.z > 1.75 || p.y < -0.12 || p.y > 9.4 - abs(p.x) * 0.42) return -1; if (p.y > 6.14) return 6; return (p.y > 3.04 ? 3 : 0) + int(clamp(floor((p.x + 7.5) / 5.0), 0.0, 2.0)); }
     vec3 lampOf(int r) { return r == 0 ? vec3(-5.0, 2.0, 0.1) : r == 1 ? vec3(-0.4, 2.0, 0.1) : r == 2 ? vec3(3.2, 2.0, 0.1) : r == 3 ? vec3(-5.7, 5.1, 0.1) : r == 4 ? vec3(-0.2, 5.1, 0.1) : r == 5 ? vec3(3.4, 5.1, 0.1) : vec3(-2.6, 7.7, 0.1); }
     vec3 lampColor(int r) { for (int k = 0; k < 7; k++) if (k == r) return uLamp[k]; return vec3(0.0); }`;
-  const SURFACE = `${NOISE} ${BUMP} ${SHADOW} ${ROOM} uniform float uTime, uRim, uGhost;
-    varying vec3 vAt, vOwn, vNormal, vPaint, vTint; varying float vLight, vKind;
-    void main() {
-      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint; float ao = clamp(vLight, 0.0, 1.0), kind = floor(vKind + 0.5), shine = 0.06, thin = 0.15; vec3 own = vec3(0.0);
-      if (!gl_FrontFacing) N = -N; int r = roomAt(vAt + N * 0.02);
-      if (kind == 11.0) {
-        vec2 p = vAt.xy; vec3 more = base * 1.28 + 0.03; float y = p.y - (r > 2 ? 3.1 : 0.0);
-        if (r == 0) base = mix(base, more, smoothstep(0.02, -0.02, abs(fract(p.x * 2.5) - 0.5) - 0.24));
-        else if (r == 1) { vec2 q = fract(vec2(p.x * 2.2, p.y * 2.2 + 0.5 * mod(floor(p.x * 2.2), 2.0))) - 0.5; base = mix(base, more, smoothstep(0.22, 0.18, abs(q.x) + abs(q.y)) * 0.8); }
-        else if (r == 2) { vec2 q = abs(fract(p * 3.2) - 0.5); base = mix(base, vec3(0.80, 0.83, 0.74), y < 1.35 ? 1.0 : 0.0) * (y < 1.35 ? 0.86 + 0.14 * smoothstep(0.49, 0.45, max(q.x, q.y)) : 1.0); shine = y < 1.35 ? 0.3 : 0.05; }
-        else if (r == 3) { vec2 c = vec2(p.x * 1.9, p.y * 1.9 + 0.5 * mod(floor(p.x * 1.9), 2.0)), q = fract(c) - 0.5; float a = atan(q.y, q.x); base = mix(base, vec3(0.86, 0.50, 0.62), smoothstep(0.02, -0.02, length(q) - 0.13 - 0.05 * cos(a * 5.0))); }
-        else if (r == 4) { vec2 c = floor(p * 3.0), q = fract(p * 3.0) - 0.5; q += (vec2(hash(c), hash(c + 7.0)) - 0.5) * 0.5; float s = step(0.45, hash(c + 3.0)); base = mix(base * 0.85, vec3(1.0, 0.80, 0.36), s * smoothstep(0.10, 0.03, abs(q.x) * abs(q.y) * 22.0 + length(q) * 0.55)); }
-        else if (r == 5) { vec2 q = vec2(p.x * 2.4 + 0.5 * mod(floor(p.y * 2.4), 2.0), p.y * 2.4); q = fract(q) - 0.5; base *= 0.84 + 0.18 * smoothstep(0.52, 0.30, length(q - vec2(0.0, 0.18))); shine = 0.25; }
-      }
-      else if (kind == 12.0) { vec3 q = abs(N.y) > 0.7 ? vec3(vAt.x, vAt.z * 3.4, 0.0) : abs(N.z) > 0.7 ? vec3(vOwn.y, vOwn.x * 3.0, 0.0) : vec3(vOwn.z, vOwn.y * 3.0, 0.0); float g = noise(vec2(q.x * 1.3, q.y * 9.0)), plank = abs(N.y) > 0.7 ? smoothstep(0.03, 0.0, abs(fract(q.y * 0.9) - 0.5) - 0.47) : 1.0; base *= (0.78 + 0.34 * g) * (0.82 + 0.18 * hash(vec2(floor(q.y * 0.9), 3.0))) * mix(0.5, 1.0, plank); shine = 0.16; }
-      else if (kind == 5.0 || kind == 6.0) { float g = cloudy(vOwn.xy * 2.6 + vOwn.z * 3.0); base *= 0.66 + 0.68 * g; N = bump(vAt, N, g * 0.03, 1.0); }
-      else if (kind == 4.0) { float g = noise(vOwn.xy * 34.0 + vOwn.z * 21.0); base *= 0.88 + 0.2 * g; thin = 0.4; }
-      else if (kind == 3.0) { base *= 0.75 + 0.5 * hash(floor(vOwn.xy * 9.0)); thin = 0.5; }
-      else if (kind == 1.0) shine = 0.75; else if (kind == 13.0) { shine = 0.35; thin = 0.35; }
-      else if (kind == 10.0) { base = vTint; thin = 0.4; }
-      else if (kind == 15.0) { base *= 0.6 + 0.7 * cloudy(vAt.xz * 1.4); }
-      else if (kind == 14.0) { vec2 c = floor(vAt.xy * 9.0), q = fract(vAt.xy * 9.0) - 0.5; base *= 0.5; own += vec3(0.05, 0.10, 0.24) * (1.0 + uDark * 1.2) + step(0.92, hash(c)) * smoothstep(0.2, 0.0, length(q)) * vec3(0.8, 0.9, 1.0); shine = 0.6; }
-      vec3 light = vec3(0.0), gloss = vec3(0.0);
+  const LIT = `vec3 light = vec3(0.0), gloss = vec3(0.0);
       vec3 moon = normalize(vec3(-0.5, 0.75, 0.62));
       if (r < 0) { light = mix(vec3(0.05, 0.08, 0.17), vec3(0.13, 0.20, 0.38), N.y * 0.5 + 0.5) * ao + vec3(0.34, 0.46, 0.80) * 0.62 * max((dot(N, moon) + thin) / (1.0 + thin), 0.0) * (0.4 + 0.6 * ao);
         for (int k = 0; k < 2; k++) { vec3 w = vec3(k == 0 ? -7.4 : 7.6, 1.2, 0.8), d = w - vAt; float l = length(d); vec3 c = k == 0 ? uLamp[0] : uLamp[2] * uCandle.w; light += c * (k == 0 ? 0.75 : 0.0) * max((dot(N, d / l) + 0.4) / 1.4, 0.0) / (0.6 + l * l * 0.45); } }
@@ -211,7 +189,43 @@
       if (N.y > 0.8 && uFoot.z > 0.0 && abs(vAt.y - uFoot.y) < 0.12) light *= 1.0 - 0.6 * uFoot.z * exp(-dot((vAt.xz - vec2(uFoot.x, 0.4)) * vec2(2.4, 3.4), (vAt.xz - vec2(uFoot.x, 0.4)) * vec2(2.4, 3.4)));
       vec3 c = base * light + gloss + own; if (kind == 2.0) c = vPaint * mix(vec3(2.6, 1.9, 1.3), vec3(0.05), (r >= 0 && uRim < 0.5 && vOwn.y > 1.75) ? uDark : 0.0);
       c += uRim * pow(1.0 - max(dot(N, V), 0.0), 2.2) * vec3(1.0, 0.86, 0.66) * 0.9;
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(c, 1.0);`;
+  const SURFACE = `${NOISE} ${BUMP} ${SHADOW} ${ROOM} uniform float uTime, uRim, uGhost;
+    varying vec3 vAt, vOwn, vNormal, vPaint, vTint; varying float vLight, vKind;
+    void main() {
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint; float ao = clamp(vLight, 0.0, 1.0), kind = floor(vKind + 0.5), shine = 0.06, thin = 0.15, bh = 0.0; vec3 own = vec3(0.0);
+      if (!gl_FrontFacing) N = -N; int r = roomAt(vAt + N * 0.02);
+      if (kind == 11.0) {
+        vec2 p = vAt.xy; vec3 more = base * 1.28 + 0.03; float y = p.y - (r > 2 ? 3.1 : 0.0);
+        if (r == 0) base = mix(base, more, smoothstep(0.02, -0.02, abs(fract(p.x * 2.5) - 0.5) - 0.24));
+        else if (r == 1) { vec2 q = fract(vec2(p.x * 2.2, p.y * 2.2 + 0.5 * mod(floor(p.x * 2.2), 2.0))) - 0.5; base = mix(base, more, smoothstep(0.22, 0.18, abs(q.x) + abs(q.y)) * 0.8); }
+        else if (r == 2) { vec2 q = abs(fract(p * 3.2) - 0.5); base = mix(base, vec3(0.80, 0.83, 0.74), y < 1.35 ? 1.0 : 0.0) * (y < 1.35 ? 0.86 + 0.14 * smoothstep(0.49, 0.45, max(q.x, q.y)) : 1.0); shine = y < 1.35 ? 0.3 : 0.05; }
+        else if (r == 3) { vec2 c = vec2(p.x * 1.9, p.y * 1.9 + 0.5 * mod(floor(p.x * 1.9), 2.0)), q = fract(c) - 0.5; float a = atan(q.y, q.x); base = mix(base, vec3(0.86, 0.50, 0.62), smoothstep(0.02, -0.02, length(q) - 0.13 - 0.05 * cos(a * 5.0))); }
+        else if (r == 4) { vec2 c = floor(p * 3.0), q = fract(p * 3.0) - 0.5; q += (vec2(hash(c), hash(c + 7.0)) - 0.5) * 0.5; float s = step(0.45, hash(c + 3.0)); base = mix(base * 0.85, vec3(1.0, 0.80, 0.36), s * smoothstep(0.10, 0.03, abs(q.x) * abs(q.y) * 22.0 + length(q) * 0.55)); }
+        else if (r == 5) { vec2 q = vec2(p.x * 2.4 + 0.5 * mod(floor(p.y * 2.4), 2.0), p.y * 2.4); q = fract(q) - 0.5; base *= 0.84 + 0.18 * smoothstep(0.52, 0.30, length(q - vec2(0.0, 0.18))); shine = 0.25; }
+      }
+      else if (kind == 12.0) { vec3 q = abs(N.y) > 0.7 ? vec3(vAt.x, vAt.z * 3.4, 0.0) : abs(N.z) > 0.7 ? vec3(vOwn.y, vOwn.x * 3.0, 0.0) : vec3(vOwn.z, vOwn.y * 3.0, 0.0); float g = noise(vec2(q.x * 1.3, q.y * 9.0)), plank = abs(N.y) > 0.7 ? smoothstep(0.03, 0.0, abs(fract(q.y * 0.9) - 0.5) - 0.47) : 1.0; base *= (0.78 + 0.34 * g) * (0.82 + 0.18 * hash(vec2(floor(q.y * 0.9), 3.0))) * mix(0.5, 1.0, plank); shine = 0.16; }
+      else if (kind == 5.0 || kind == 6.0) { float g = cloudy(vOwn.xy * 2.6 + vOwn.z * 3.0); base *= 0.66 + 0.68 * g; bh = g * 0.03; }
+      else if (kind == 4.0) { float g = noise(vOwn.xy * 34.0 + vOwn.z * 21.0); base *= 0.88 + 0.2 * g; thin = 0.4; }
+      else if (kind == 3.0) { base *= 0.75 + 0.5 * hash(floor(vOwn.xy * 9.0)); thin = 0.5; }
+      else if (kind == 1.0) shine = 0.75; else if (kind == 13.0) { shine = 0.35; thin = 0.35; }
+      else if (kind == 10.0) { base = vTint; thin = 0.4; }
+      else if (kind == 15.0) { base *= 0.6 + 0.7 * cloudy(vAt.xz * 1.4); }
+      else if (kind == 14.0) { vec2 c = floor(vAt.xy * 9.0), q = fract(vAt.xy * 9.0) - 0.5; base *= 0.5; own += vec3(0.05, 0.10, 0.24) * (1.0 + uDark * 1.2) + step(0.92, hash(c)) * smoothstep(0.2, 0.0, length(q)) * vec3(0.8, 0.9, 1.0); shine = 0.6; }
+      // Keep bump() in uniform control flow so HLSL does not flatten every room-wallpaper branch around it.
+      vec3 bn = bump(vAt, N, bh, 1.0); if (kind == 5.0 || kind == 6.0) N = bn;
+      ${LIT}
+    }`;
+  // Instanced raccoons only use kinds 0, 1, 4 and 10, so they need none of the house wallpaper or bump branches.
+  const CREW_F = `${NOISE} ${SHADOW} ${ROOM} uniform float uTime, uRim, uGhost;
+    varying vec3 vAt, vOwn, vNormal, vPaint, vTint; varying float vLight, vKind;
+    void main() {
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint; float ao = clamp(vLight, 0.0, 1.0), kind = floor(vKind + 0.5), shine = 0.06, thin = 0.15; vec3 own = vec3(0.0);
+      if (!gl_FrontFacing) N = -N; int r = roomAt(vAt + N * 0.02);
+      if (kind == 4.0) { float g = noise(vOwn.xy * 34.0 + vOwn.z * 21.0); base *= 0.88 + 0.2 * g; thin = 0.4; }
+      else if (kind == 1.0) shine = 0.75;
+      else if (kind == 10.0) { base = vTint; thin = 0.4; }
+      ${LIT}
     }`;
   const SKY = `${NOISE} varying vec2 vUv; uniform float uTime;
     void main() { vec2 p = vec2(vUv.x * 1.83, vUv.y); vec3 c = mix(vec3(0.16, 0.13, 0.30), vec3(0.018, 0.030, 0.095), smoothstep(0.05, 0.85, p.y)); c += vec3(0.36, 0.16, 0.20) * exp(-p.y * 7.0) * 0.5;
@@ -228,7 +242,7 @@
   const four = () => ({ x: 0, y: 0, z: 0, w: 0, isVector4: true, set(x, y, z, w) { Object.assign(this, { x, y, z, w }); } }); // this copy of three.js has no Vector4
   function build(art) {
     const film = Levels.studio({ shadow: 1024 }), u = { uTime: { value: 0 }, uWind: { value: 0.5 }, uShadow: { value: null }, uShadowView: { value: new T.Matrix4() }, uShadowSize: { value: 1024 }, uLamp: { value: TINT.map((c) => new T.Vector3(...c)) }, uDark: { value: 0 }, uCandle: { value: four() }, uGranny: { value: four() }, uFoot: { value: new T.Vector3() }, uPower: { value: 1 } };
-    const scene = new T.Scene(), skin = (rim) => new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: SURFACE, uniforms: { ...u, uRim: { value: rim }, uGhost: { value: 0 } }, side: T.DoubleSide }), plain = skin(0), bright = skin(0.42), add = (m) => { m.frustumCulled = false; scene.add(m); return m; };
+    const scene = new T.Scene(), skin = (rim, fragmentShader = SURFACE) => new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: { ...u, uRim: { value: rim }, uGhost: { value: 0 } }, side: T.DoubleSide }), plain = skin(0), bright = skin(0.42, CREW_F), add = (m) => { m.frustumCulled = false; scene.add(m); return m; };
     const one = (name, mat = plain) => add(new T.Mesh(art[name].geo, mat)), G = { film, u, scene, art };
     for (const k of ['house', 'yard', 'door', 'ways', 'boards', 'granny', 'dog', 'doghead', 'dogeyes', 'cake', 'cheese']) G[k] = one(k); const h = art.doghead.joint; for (const k of ['doghead', 'dogeyes']) G[k].position.set(DOG + h[0], h[1], h[2] - 0.12); G.dog.position.set(DOG, 0, -0.12);
     const crew = (name, n, mat) => { const m = add(new T.InstancedMesh(art[name].geo, mat, n)); for (let k = 0; k < n; k++) m.setColorAt(k, new T.Color(1, 0.15, 0.1)); return m; }; G.crew = { raccoon: crew('raccoon', FULL, bright), arm: crew('arm', FULL * 2, bright), leg: crew('leg', FULL * 2, bright), tail: crew('tail', FULL, bright) };

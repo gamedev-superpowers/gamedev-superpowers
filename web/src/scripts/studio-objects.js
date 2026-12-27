@@ -1,4 +1,4 @@
-import { canRunWebGL, gpuQuiet } from './gpu';
+import { canRunWebGL, compileScene, gpuQuiet } from './gpu';
 import { loadScript } from './pixel-kit';
 
 // One WebGL context for all exhibits. Each canvas retains its last frame at rest.
@@ -41,7 +41,7 @@ async function mount(element) {
   camera.position.set(4, 3.3, 11);
   camera.lookAt(0,0,0);
   await gpuQuiet(renderer.getContext());
-  await renderer.compileAsync(scene, camera);
+  await compileScene(renderer, scene, camera);
   let yaw = 0, pitch = 0, rest = 0, frame = 0;
   let drag;
   let moved = false;

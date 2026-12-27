@@ -83,3 +83,79 @@ export async function gpuQuiet(gl: WebGL2RenderingContext): Promise<void> {
   while (!signaled());
   gl.deleteSync(fence);
 }
+
+interface ThreeProgram {
+  isReady(): boolean;
+  getUniforms(): unknown;
+  getAttributes(): unknown;
+}
+
+interface ThreeObject {
+  isMesh?: boolean;
+  isPoints?: boolean;
+  isLine?: boolean;
+  isSprite?: boolean;
+  material?: unknown;
+  traverse(cb: (object: ThreeObject) => void): void;
+}
+
+interface ThreeRenderer {
+  extensions: { has(name: string): boolean };
+  info: { programs: ThreeProgram[] };
+  properties: { get(material: unknown): { programs?: Map<string, ThreeProgram> } };
+  getContext(): WebGL2RenderingContext;
+  compile(object: ThreeObject, camera: unknown, targetScene?: ThreeObject): Set<unknown>;
+}
+
+const pause = (ms: number) => new Promise<void>((next) => setTimeout(next, ms));
+
+/**
+ * Compiles every material in `root` without stalling the UI.
+ * With KHR_parallel_shader_compile it starts all programs together and polls readiness;
+ * without it (e.g. Firefox) it compiles one mesh at a time and yields between programs so hover and clicks stay responsive.
+ */
+export async function compileScene(
+  renderer: ThreeRenderer,
+  root: ThreeObject,
+  camera: unknown,
+  targetScene: ThreeObject = root,
+): Promise<void> {
+  const gl = renderer.getContext();
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+    const programs = new Set<ThreeProgram>();
+    for (const material of renderer.compile(root, camera, targetScene)) {
+      for (const program of renderer.properties.get(material).programs?.values() ?? []) programs.add(program);
+    }
+    await gpuQuiet(gl);
+    const start = performance.now();
+    while (performance.now() - start < 10000 && !gl.isContextLost() && [...programs].some((p) => !p.isReady())) {
+      await pause(8);
+    }
+    for (const program of programs) {
+      if (gl.isContextLost()) return;
+      program.getUniforms();
+      program.getAttributes();
+      await gpuQuiet(gl);
+    }
+    return;
+  }
+  const items: ThreeObject[] = [];
+  root.traverse((object) => {
+    if ((object.isMesh || object.isPoints || object.isLine || object.isSprite) && object.material) items.push(object);
+  });
+  for (const item of items) {
+    if (gl.isContextLost()) return;
+    const before = new Set(renderer.info.programs);
+    renderer.compile(item, camera, targetScene);
+    const added = renderer.info.programs.filter((program) => !before.has(program));
+    if (!added.length) continue;
+    await gpuQuiet(gl);
+    await pause(24);
+    for (const program of added) {
+      if (gl.isContextLost()) return;
+      program.getUniforms();
+      program.getAttributes();
+      await gpuQuiet(gl);
+    }
+  }
+}

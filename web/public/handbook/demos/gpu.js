@@ -313,7 +313,7 @@
       maps.rough = paint((m, k) => { const v = m ? 40 + nz(k) : 150 + nz(k); return [v, v, v]; }, false); yield;
       maps.metal = paint((m) => (m ? [255, 255, 255] : [0, 0, 0]), false); yield;
       const r = GL.get(); let env = null;
-      if (r) { const oven = new T.PMREMGenerator(r), room = new T.RoomEnvironment(), bake = () => oven.fromScene(room, 0.04); yield GL.compiled(r, () => bake().dispose()); env = GL.now(bake).texture; }
+      if (r) { const oven = new T.PMREMGenerator(r), room = new T.RoomEnvironment(), bake = () => oven.fromScene(room, 0.04); let dry; yield GL.compiled(r, () => { dry = bake(); }); dry?.dispose(); env = GL.now(bake).texture; }
       const scene = new T.Scene(); scene.background = new T.Color(C.bg); const sun = new T.DirectionalLight('#ffffff', 2.2); sun.position.set(3, 2.5, 3); scene.add(sun);
       const mat = new T.MeshStandardMaterial({ map: maps.albedo }), ball = new T.Mesh(new T.SphereGeometry(1, 96, 48), mat); scene.add(ball);
       const cam = new T.PerspectiveCamera(30, 1.4, 0.1, 50); cam.position.set(0, 0.4, 4.3); cam.lookAt(0, 0, 0);

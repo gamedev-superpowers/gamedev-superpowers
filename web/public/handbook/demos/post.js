@@ -58,11 +58,23 @@ void main(){ vec2 v=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); uv=v; 
       return (programs[key] = p);
     }
     // False while the driver still compiles and the demo prepares its first picture. Any other time this waits, as WebGL does.
+    let queue = Promise.resolve();
     function linked(p) {
       if (p.loc) return true;
-      const { art } = window.Demo, compiled = () => !parallel || gl.isContextLost() || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR);
-      if (art.patient() && !compiled()) {
-        art.later(art.until(compiled));
+      const { art } = window.Demo;
+      if (parallel) {
+        const compiled = () => gl.isContextLost() || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR);
+        if (art.patient() && !compiled()) {
+          art.later(art.until(compiled));
+          return false;
+        }
+      } else if (art.patient() && !p.ready) {
+        // Without KHR_parallel_shader_compile (e.g. Firefox), wait for the GPU fence before querying LINK_STATUS.
+        art.later((p.wait ||= (queue = queue.then(async () => {
+          await art.quiet(gl);
+          await new Promise((next) => setTimeout(next, 24));
+          p.ready = true;
+        }))));
         return false;
       }
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`[post] ${p.key}: ${p.shaders.map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p)}`);

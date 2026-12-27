@@ -1,4 +1,4 @@
-import { canRunWebGL, gpuQuiet } from './gpu';
+import { canRunWebGL, compileScene, gpuQuiet } from './gpu';
 import { loadScript } from './pixel-kit';
 
 // One WebGL context and one model draw every cartridge. Each canvas keeps its last frame at rest.
@@ -63,24 +63,58 @@ async function openStudio(model) {
   const scene = new T.Scene();
   const pmrem = new T.PMREMGenerator(renderer);
   // Pre-compile PMREM's internal blur, GGX, and integration shaders asynchronously before drawing.
+  const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
   const programs = new Set();
+  const captured = [];
   const render = renderer.render;
   renderer.render = (target, view) => {
-    for (const material of renderer.compile(target, view)) {
-      for (const program of renderer.properties.get(material).programs?.values() ?? []) programs.add(program);
+    if (parallel) {
+      for (const material of renderer.compile(target, view)) {
+        for (const program of renderer.properties.get(material).programs?.values() ?? []) programs.add(program);
+      }
+      return;
     }
+    captured.push({
+      target,
+      material: target.isMesh ? target.material : null,
+      view,
+      rt: renderer.getRenderTarget(),
+      tm: renderer.toneMapping,
+    });
   };
   let dry;
   try {
     dry = pmrem.fromScene(room, 0.012);
   } finally {
     renderer.render = render;
-    dry?.dispose();
   }
-  await gpuQuiet(context);
-  const start = performance.now();
-  while (performance.now() - start < 10000 && !context.isContextLost() && [...programs].some((p) => !p.isReady())) {
-    await new Promise((next) => setTimeout(next, 8));
+  if (parallel) {
+    dry?.dispose();
+    await gpuQuiet(context);
+    const start = performance.now();
+    while (performance.now() - start < 10000 && !context.isContextLost() && [...programs].some((p) => !p.isReady())) {
+      await new Promise((next) => setTimeout(next, 8));
+    }
+  } else {
+    try {
+      for (const { target, material, view, rt, tm } of captured) {
+        const prevRt = renderer.getRenderTarget();
+        const prevTm = renderer.toneMapping;
+        const prevMat = target.isMesh ? target.material : null;
+        try {
+          renderer.setRenderTarget(rt);
+          renderer.toneMapping = tm;
+          if (target.isMesh) target.material = material;
+          await compileScene(renderer, target, view);
+        } finally {
+          if (target.isMesh) target.material = prevMat;
+          renderer.setRenderTarget(prevRt);
+          renderer.toneMapping = prevTm;
+        }
+      }
+    } finally {
+      dry?.dispose();
+    }
   }
   scene.environment = pmrem.fromScene(room, 0.012).texture;
   pmrem.dispose();
@@ -112,7 +146,7 @@ async function openStudio(model) {
     paper.color.setScalar(1);
   }
   await gpuQuiet(context);
-  await renderer.compileAsync(scene, camera);
+  await compileScene(renderer, scene, camera);
   return { T, renderer, scene, pivot, parts, camera, blank, width: 0, height: 0 };
 }
 

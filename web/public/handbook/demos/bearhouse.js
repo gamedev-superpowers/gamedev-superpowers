@@ -19,14 +19,16 @@
     float grain(vec2 p) { return noise(p * vec2(3.0, 42.0)) * 0.6 + noise(p * vec2(7.0, 110.0)) * 0.4; }
     void main() {
       if (uFlat > 0.5) { gl_FragColor = vec4(1.0); return; }
-      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint; if (dot(N, V) < 0.0) N = -N; float kind = floor(vKind + 0.5), ao = clamp(vLight, 0.0, 1.0) * corner(vAt), gloss = 0.04, id = 0.0, haze = 0.0; vec3 glow = vec3(0.0);
+      vec3 N = normalize(vNormal), V = normalize(cameraPosition - vAt), base = vPaint; if (dot(N, V) < 0.0) N = -N; float kind = floor(vKind + 0.5), ao = clamp(vLight, 0.0, 1.0) * corner(vAt), gloss = 0.04, id = 0.0, haze = 0.0, bh = 0.0; vec3 glow = vec3(0.0);
       if (kind == 10.0) { // a wall: boards below, plaster above
         vec2 p = abs(N.x) > 0.5 ? vAt.zy : vAt.xy; float dado = uRoom.y * 0.36, low = step(vAt.y, dado), m = plank(p.yx, 0.15, id); base = mix(vec3(0.72, 0.62, 0.47) * (0.90 + 0.2 * cloudy(p * 1.7)), vec3(0.16, 0.30, 0.26) * (0.8 + 0.35 * id) * mix(0.45, 1.0, m), low); float rail = smoothstep(0.05, 0.04, abs(vAt.y - dado)); base = mix(base, vec3(0.42, 0.26, 0.14), rail); if (abs(N.y) > 0.5) base = vec3(0.42, 0.26, 0.14); }
       else if (kind == 11.0) { float m = plank(vAt.xz, 0.19, id); base = mix(vec3(0.40, 0.235, 0.12), vec3(0.52, 0.33, 0.18), id) * (0.75 + 0.45 * grain(vAt.xz)) * mix(0.4, 1.0, m); gloss = 0.16; }
       else if (kind == 12.0) { vec2 p = vAt.xz; float far = length(p); base = mix(vec3(0.085, 0.17, 0.045), vec3(0.19, 0.28, 0.075), cloudy(p * 0.5)) * (0.6 + 0.8 * noise(p * vec2(46.0, 13.0))); vec2 g = floor(p * 5.0), f = fract(p * 5.0) - 0.5 - (vec2(hash(g), hash(g + 7.0)) - 0.5) * 0.6; if (hash(g + 3.0) > 0.86) base = mix(vec3(0.95, 0.90, 0.80), vec3(0.85, 0.35, 0.22), step(0.6, hash(g + 5.0))) * smoothstep(0.17, 0.10, length(f)) + base * smoothstep(0.10, 0.17, length(f)); float way = smoothstep(0.75, 0.55, abs(p.x + uRoom.x * 0.30 + 0.35 * sin(p.y * 0.8))) * step(p.y, -uRoom.z * 0.5); base = mix(base, vec3(0.52, 0.44, 0.32) * (0.8 + 0.4 * noise(p * 7.0)), way); haze = smoothstep(5.0, 15.0, far); }
       else if (kind == 13.0) { base = vec3(0.70, 0.58, 0.42) * (0.75 + 0.3 * grain(vAt.zx)); }
       else if (kind == 0.0) { if (vPaint.r > vPaint.g * 1.25 && vPaint.b < vPaint.g) base *= 0.72 + 0.5 * grain(vOwn.yz + vOwn.xx * 0.7); else base *= 0.92 + 0.16 * noise(vOwn.xy * 30.0); }
-      else if (kind == 4.0) base *= 0.88 + 0.24 * noise(vOwn.xz * 55.0 + vOwn.y * 40.0); else if (kind == 5.0) { float s = cloudy(vOwn.xy * 3.0 + vOwn.z); base *= 0.6 + 0.8 * s; N = bump(vAt, N, s * 0.04, 1.0); } else if (kind == 1.0) gloss = 0.5;
+      else if (kind == 4.0) base *= 0.88 + 0.24 * noise(vOwn.xz * 55.0 + vOwn.y * 40.0); else if (kind == 5.0) { float s = cloudy(vOwn.xy * 3.0 + vOwn.z); base *= 0.6 + 0.8 * s; bh = s * 0.04; } else if (kind == 1.0) gloss = 0.5;
+      // Keep bump() in uniform control flow so HLSL does not flatten every surface branch around it.
+      vec3 bn = bump(vAt, N, bh, 1.0); if (kind == 5.0) N = bn;
       bool fur = kind == 0.0 && vTint.x > 1.5; if (fur) { base = vPaint * (0.82 + 0.36 * noise(vOwn.xz * 60.0 + vOwn.y * vec2(21.0, 13.0))); }
       float on = sunlit(vAt, N), nl = max(dot(N, SUN), 0.0); if (uInside > 0.5) on *= 0.42;
       vec3 q = uFire - vAt; float d2 = dot(q, q); vec3 fire = vec3(1.0, 0.48, 0.16) * (0.9 + 0.1 * sin(uTime * 11.0) * sin(uTime * 7.3)) * 1.9 * max(dot(N, normalize(q)) * 0.7 + 0.3, 0.0) / (0.5 + d2);
