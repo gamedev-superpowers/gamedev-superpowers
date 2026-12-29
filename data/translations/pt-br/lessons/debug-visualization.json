@@ -1,0 +1,33 @@
+{
+  "source": "aad667351bd3",
+  "name": "Desenho de debug e ferramentas no jogo",
+  "title": "Desenho de debug: veja o que o código do seu jogo está fazendo",
+  "tagline": "torne o invisível visível: desenhe hitboxes, raios, caminhos e números no jogo rodando",
+  "text": "Uma bala deveria acertar o inimigo e não acerta. Você encara a tela e não vê nada de errado, porque as coisas que decidem o resultado são invisíveis: a hitbox, o raio, a velocidade, o frame em que a checagem rodou. Um debugger consegue mostrar os números, mas para o jogo e mostra um frame por vez.\n\nUma camada de ==desenho de debug== mostra essas coisas como formas no jogo rodando. Qualquer código pode chamar line(a, b, color), sphere(center, radius) ou text(position, string) a qualquer momento. As chamadas vão para uma lista por frame que o renderizador desenha depois da cena e limpa em seguida; uma duração opcional mantém uma forma na tela por um segundo para que um evento de um frame possa ser lido. Isso é ==modo imediato==: você descreve o que desenhar a cada frame em vez de criar e destruir objetos. Adicione um interruptor por sistema (física, IA, navegação, rede) e uma UI de modo imediato como a ==Dear ImGui== de Omar Cornut para sliders, tabelas e gráficos, e um bug que você consegue ver já está meio resolvido.\n\nO custo é disciplina. Desenhe os dados que o sistema realmente usa, não uma cópia com o próprio raio, ou a imagem mente (a sobreposição de hitbox da demo é a real). Para eventos rápidos demais para ver, guarde alguns segundos de histórico e desenhe rastros. E compile a camada inteira fora das builds finais.",
+  "sections": {
+    "When to use it": "Use para qualquer coisa espacial ou difícil de enxergar: física e colisão, IA e navegação, câmeras, rede e predição. Monte a primeira versão (linhas de hitbox e uma tecla para alternar) na primeira semana; cada sistema novo ganha sua própria categoria de desenho no dia em que é escrito. Não construa uma suíte de ferramentas antes de ter uma dúvida. Para um único valor escondido, um Debug.DrawLine ou um número na tela basta, e as visualizações próprias de colisão, navegação e física da engine devem ser ligadas antes de você escrever as suas.",
+    "Implementation example": "```\nstruct DebugCmd { Kind kind; vec3 a, b; float radius; Color color; float ttl; string text; };\nlist<DebugCmd> cmds;\n\nvoid dd_line(vec3 a, vec3 b, Color c, float ttl = 0) {\n  if (!cvar(\"debug.draw\")) return;              // desligado: custa um desvio\n  cmds.push({LINE, a, b, 0, c, ttl});\n}\n\nvoid Player::update(float dt) {\n  // ... o movimento usa hurtbox, vel e ground_hit ...\n  if (cvar(\"debug.physics\")) {\n    dd_box(hurtbox(), GREEN);                       // a caixa que o teste de acerto realmente usa\n    dd_arrow(pos, pos + vel * 0.1, YELLOW);\n    dd_line(pos, pos + down * ground_len, ground_hit ? GREEN : RED);\n    trail.push(pos);                                // buffer circular, últimos 3 s\n  }\n}\n\nvoid end_of_frame(float dt) {\n  for (c in cmds) draw(c);\n  cmds.removeIf(c => (c.ttl -= dt) <= 0);          // ttl 0 dura um frame\n}\n```",
+    "Common mistakes": "Desenhar a partir de uma cópia dos dados (os limites da mesh quando a física usa uma cápsula), fazendo a imagem mentir e você depurar a coisa errada. Deixar desenho de debug em builds finais, o que custa tempo de frame e mostra hitboxes e estado de IA para jogadores. Montar strings ou alocar formas a cada frame mesmo quando a categoria está desligada. Desenhar eventos de um frame sem duração, fazendo-os piscar rápido demais para ler. Colocar tudo na tela ao mesmo tempo até nada ficar legível; dê a cada sistema um interruptor e uma cor. Deixar o console ou a ImGui dividir entrada com o jogo, de modo que digitar uma cvar também move o personagem."
+  },
+  "question": {
+    "question": "Uma esfera verde de debug toca o inimigo, mas o golpe não causa dano. A esfera é desenhada no personagem com raio fixo de 1,5, enquanto o ataque testa a partir da arma com o alcance da arma. Qual regra foi quebrada?",
+    "answers": [
+      "Desenhar os valores que o ataque realmente usa, nunca uma cópia deles",
+      "Desenhar a esfera um pouco menor do que a área que pode ser atingida",
+      "Fazer o ataque testar contra a esfera de debug, para que ambos concordem"
+    ],
+    "why": "Um desenho com seus próprios números mostra algo que não acontece, e você procura o bug no lugar errado. Passe a posição e o raio do teste real para o desenho. Uma esfera menor continua sendo um segundo conjunto de números. E o jogo não pode depender do desenho de debug, porque builds de lançamento o deixam de fora.",
+    "practice": [
+      {
+        "question": "Durante um dash rápido a 120 fps, uma checagem de chão dá errado em um único frame. A linha dela fica na tela por 8 ms, então ninguém consegue ver o que ela acertou. O que ajuda?",
+        "answers": [
+          "Manter a linha na tela por 2 segundos, colorida por acerto ou erro, e adicionar uma pausa",
+          "Reduzir o jogo para 5% automaticamente sempre que uma checagem de chão errar em um dash",
+          "Gravar todas as 120 checagens de cada segundo em um arquivo e plotar depois"
+        ],
+        "why": "A checagem dura um frame, mas o desenho dela pode ficar mais tempo. Com cor para acerto ou erro, pausa e uma câmera livre, há tempo para olhar. Desacelerar depois do erro chega tarde demais, e um arquivo de números é muito mais difícil de ler do que uma linha na cena."
+      }
+    ]
+  },
+  "hint": "O disparo passa acima dos chifres. Ligue a caixa de colisão real para ver por que o monstro ainda leva dano, depois reduza a altura extra para zero."
+}

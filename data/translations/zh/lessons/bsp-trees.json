@@ -1,0 +1,33 @@
+{
+  "source": "6ac05a0b8e70",
+  "name": "BSP 树",
+  "title": "什么是 BSP 树？DOOM 是如何给墙壁排序的",
+  "tagline": "用关卡自己的墙壁预先切分一次空间，任意视角都能免费得到绘制顺序",
+  "text": "DOOM 时代还没有深度缓冲——也就是如今告诉显卡哪个表面离得最近的那块显存。它的墙壁必须按正确顺序绘制。单纯按距离排序会失败，因为一面长墙可能一头比箱子近，另一头却比箱子远。演示上方的视图就是按距离排序的，粉色竖条标出了远墙盖住近墙的穿帮位置。\n\n==BSP 树==（二叉空间分割树）在游戏启动前就完成了排序。任选一面墙，将其延长为贯穿地图的直线；这条线把关卡一分为二，被它穿过的墙就地切开。接着在每一半内部重复同样的操作，直到再无可分。\n\n现在站在任意位置，只需问自己位于第一条线的哪一侧。另一侧的墙永远不可能遮挡你这一侧的墙，因此先画你这一侧。在下一条分割线继续这样判断，所有墙壁就会严格按由近到远的顺序输出。只要屏幕被填满，游戏就能立刻停止绘制。\n\n代价在于切割。每次切割都会把一面墙变成两面，选得不好的分割线会留下大量多余碎片。而且一旦墙壁开始移动，就再也放不进这棵树里了。",
+  "sections": {
+    "When to use it": "适用于静态、以平面为主的室内关卡，且需要精确可见顺序或廉价的点在区域内查询：软件渲染器、复古或极小内存平台、CSG 关卡编辑器，以及计算 PVS 的前置步骤。不适用于开放世界、动态几何体或高密网格；那些场景应使用 BVH、八叉树或网格。",
+    "Implementation example": "```\nbuild(segs):\n    if convex(segs): return Leaf(segs)\n    p = chooseSplitter(segs)            // 尽量减少切割次数与左右失衡\n    front, back = [], []\n    for s in segs:\n        side = classify(s, p)\n        if side == FRONT: front.add(s)\n        elif side == BACK: back.add(s)\n        else: f, b = split(s, p); front.add(f); back.add(b)\n    return Node(p, build(front), build(back))\n\nrender(node, cam):                     // 由近到远\n    if node.isLeaf: drawSegs(node, clipAgainst(coveredColumns)); return\n    near, far = node.side(cam) == FRONT ? (node.front, node.back) : (node.back, node.front)\n    render(near, cam)\n    if allColumnsCovered(): return\n    if boxVisible(far.bbox, cam, coveredColumns): render(far, cam)\n```",
+    "Common mistakes": "只为了追求树平衡而选择分割面，结果切割出海量多边形。试图把移动物体塞进 BSP 树，而不是用单独的数据结构管理。在加载大型关卡时实时构建 BSP 树导致卡顿。classify 阶段浮点容差（epsilon）不一致，导致细长碎片同时落入两侧或哪侧都不在，产生裂缝和漏光。以为 BSP 能在 GPU 上免费消除过度绘制——在 GPU 上真正的解法是 Early-Z 深度预通道或遮挡剔除。"
+  },
+  "question": {
+    "question": "两面长墙在平面图上相交。按中心点排序只能修好交点一侧，另一侧依然穿帮。离线构建器应该怎么做？",
+    "answers": [
+      "切分跨线的墙壁，将两段分别放入各自的子树",
+      "保持墙壁完整，改按最近端点的距离排序",
+      "保持墙壁完整，将其放入中心点所在的那一侧"
+    ],
+    "why": "远近关系在交点处发生了反转。对整面墙使用单一顺序无法表达这种变化。",
+    "practice": [
+      {
+        "question": "某 BSP 构建器用 splits*8 + |front - back| 为每面候选分割墙打分，并选取得分最低的。为什么不直接选把地图平分得最均匀的那面墙？",
+        "answers": [
+          "最均匀的切法可能会把许多墙切成额外碎片",
+          "不平衡的树会按错误顺序返回墙壁",
+          "被切开的两半墙壁会获得新法线并出现接缝"
+        ],
+        "why": "每次切割都会在关卡中永久多出一面墙，而树多深几层只多花几次左右侧判定。无论平衡与否，任何 BSP 树输出的顺序都是正确的。切开后的两半墙壁朝向不变，光照也不会改变。"
+      }
+    ]
+  },
+  "hint": "左侧是地图，右侧是摄像机看到的画面。上方：每面墙按距离排序并由远及近绘制，因此远墙可能以错误高度盖在近墙上。下方：关卡在游戏启动前就被切成了 BSP 树；由近到远遍历它，每一列屏幕像素只会被填充一次（DOOM 的 solidsegs），屏幕填满即停止。开启遍历步骤即可逐墙观察填充过程。"
+}

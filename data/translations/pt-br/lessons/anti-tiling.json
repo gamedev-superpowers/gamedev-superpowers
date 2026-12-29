@@ -1,0 +1,94 @@
+{
+  "source": "eb4f38f30ef1",
+  "name": "Como esconder repetição de textura",
+  "title": "Como esconder repetição e tiling de textura",
+  "tagline": "faça uma textura pequena que se repete parecer que nunca se repete",
+  "text": "Voe sobre um deserto e uma pedra escura chama sua atenção. Depois você a vê de novo, e de novo, em fileiras retas. O chão é uma única imagem quadrada pequena, disposta como azulejos de banheiro, e nossos olhos são muito bons em detectar repetições.\n\nUma imagem maior ajudaria, mas consome mais memória. O ==tiling estocástico== (estocástico significa aleatório) mantém a imagem pequena. O jogo divide o chão em células, e cada célula começa a ler a imagem em um ponto aleatório diferente. Onde as células se encontram, o jogo faz o blend entre elas para que nenhuma linha apareça. Na demo, acompanhe a pedra escura à esquerda e depois procure por ela à direita. “Tile borders” mostra onde a imagem original se repete.\n\nIsso exige duas ou três leituras da imagem onde antes bastava uma. O blend também tem um custo: ele faz a média de trechos que não combinam entre si, e uma média parece chapada, então versões melhores devolvem o contraste perdido depois.\n\nO método só funciona bem em padrões sem ordem rígida, como areia, grama ou cascalho. Em uma parede de tijolos, as fileiras de tijolos se quebrariam.",
+  "sections": {
+    "When to use it": "Use em superfícies grandes vistas de longe ou em ângulo raso: terreno, estradas, pisos, paredes grandes, paredões de rocha. Escolha a solução mais barata que resolva, nesta ordem: uma textura maior ou uma taxa de repetição menor, uma camada de variação macro somada a uma textura de detalhe, camadas pintadas em taxas de repetição diferentes com props e decals por cima, um blend de 2 amostras com offset ou rotação e, por fim, amostragem hexagonal ou com preservação de histograma. Não use amostragem hexagonal ou estocástica em texturas estruturadas como tijolos, tábuas, ladrilhos, veios de madeira ou texto: isso transforma linhas retas em um mosaico quebrado. Nesses casos, use texturas únicas, trim sheets ou decals. No mobile, pule as técnicas multi-amostra e apoie-se em variação macro e decals.",
+    "Implementation example": "```\n// 2 leituras base mais uma leitura de ruído compartilhada (segundo Inigo Quilez, \"technique 3\"). As derivadas vêm do uv ORIGINAL.\nvec4 sampleNoTile(sampler2D tex, sampler2D variation, vec2 uv) {\n  vec2 dx = dFdx(uv), dy = dFdy(uv);\n  float k = texture(variation, uv * 0.005).x * 8.0;     // ruído de baixa frequência 0..8\n  float i = floor(k), f = fract(k);\n  vec2 offA = sin(vec2(3.0, 7.0) * (i + 0.0));          // qualquer hash serve\n  vec2 offB = sin(vec2(3.0, 7.0) * (i + 1.0));\n  vec4 a = textureGrad(tex, uv + offA, dx, dy);\n  vec4 b = textureGrad(tex, uv + offB, dx, dy);\n  return mix(a, b, smoothstep(0.2, 0.8, f));\n}\n// Hex tiling, 3 leituras (Mikkelsen 2022): c_i = textureGrad(tex, rotate(uv, r_i) * s_i + o_i, rotate(dx, r_i) * s_i, rotate(dy, r_i) * s_i)\n// com r_i, s_i, o_i aleatórios por célula hexagonal. Aumente o contraste e normalize:\n// w_i = pow(gridWeight_i, 7) * mix(1, luminance(c_i), 0.6)\n// color = sum(w_i * c_i);\n```",
+    "Common mistakes": "Amostrar as cópias deslocadas com derivadas automáticas: os offsets aleatórios quebram a continuidade do uv, a GPU escolhe o nível de mip errado nas bordas dos tiles e surgem linhas finas e claras; use textureGrad com as derivadas do uv contínuo, rotacionadas e escaladas do mesmo jeito que a célula. Fazer cross-fade linear entre trechos aleatórios, o que gera ghosting e perda de contraste em toda borda. Rotacionar um normal map sem rotacionar as normais de volta, fazendo a iluminação inclinar em cada tile; Mikkelsen também observa que a normal média do mapa precisa ficar próxima da vertical, senão a inclinação aparece. Usar offsets aleatórios diferentes para albedo, normal e roughness, fazendo as camadas discordarem entre si. Aplicar hash em coordenadas de mundo grandes em floats de 32 bits, o que perde precisão longe da origem (Mikkelsen oferece uma variante para isso) e gera aliasing à distância. Aplicar hex tiling em uma parede de tijolos."
+  },
+  "family": {
+    "intro": "Formas de esconder repetição, da mais barata e antiga para a mais recente. A contagem de leituras é por mapa de textura e por camada.",
+    "rows": [
+      {
+        "name": "Variação macro e texturas de detalhe",
+        "when": "clássico",
+        "idea": "Multiplicar uma textura ou ruído de grande escala e baixo contraste na cor base, e adicionar uma textura de detalhe de alta frequência de perto.",
+        "cost": "1 leitura extra para a camada macro e 1 para a camada de detalhe.",
+        "good": "Barato, fácil de dirigir artisticamente, funciona em qualquer engine.",
+        "bad": "Esconde a repetição em grande escala, mas não um detalhe marcante que se repete na textura base."
+      },
+      {
+        "name": "Texture bombing",
+        "when": "2004",
+        "idea": "Dividir o espaço uv em células e posicionar uma imagem pequena em um ponto aleatório de cada célula, compondo com os vizinhos.",
+        "cost": "4 a 9 consultas de célula por pixel.",
+        "good": "Espalha elementos discretos (flores, manchas, pedrinhas) sem grade visível.",
+        "bad": "Exige imagens com bordas transparentes; não serve para texturas contínuas."
+      },
+      {
+        "name": "Variantes de offset aleatório e blend de tiles",
+        "when": "2015",
+        "idea": "As três receitas de Quilez: offset ou espelhamento aleatório por tile com blend nas bordas, nove cópias com pesos de Voronoi ou duas cópias deslocadas misturadas por ruído de baixa frequência.",
+        "cost": "4, 9 ou 2 leituras.",
+        "good": "Código curto, sem pré-processamento, funciona em qualquer textura repetível.",
+        "bad": "Blends lineares suavizam o contraste; o tratamento de derivadas exige cuidado."
+      },
+      {
+        "name": "Ruído por exemplo com preservação de histograma",
+        "when": "2018",
+        "idea": "Fazer o blend de 3 trechos aleatórios por triângulo de uma grade após converter a textura para valores gaussianos e depois converter de volta, preservando contraste e distribuição de cores.",
+        "cost": "3 leituras da textura mais consultas às texturas de transformação pré-calculadas.",
+        "good": "Melhor fidelidade para texturas estocásticas (musgo, areia, casca de árvore), cerca de 20 vezes mais rápido que métodos anteriores.",
+        "bad": "Exige etapa de pré-cálculo e integração na engine; o solver original é lento."
+      },
+      {
+        "name": "Texturas estocásticas práticas",
+        "when": "2019",
+        "idea": "Substitui a transformação 3D por três transformações 1D, adiciona uma tabela de consulta pré-filtrada para níveis de mip e suporta formatos comprimidos.",
+        "cost": "Mesma amostragem acima, com pré-cálculo muito mais barato.",
+        "good": "Viável em produção; lançado como protótipo de nó no Unity Shader Graph.",
+        "bad": "Ainda precisa das texturas de transformação pré-calculadas e de um nó customizado."
+      },
+      {
+        "name": "Blend com preservação de histograma para tiling aleatório",
+        "when": "2019",
+        "idea": "Formulação de Brent Burley por canal de cor com pesos de blend exponenciados que reduzem ghosting e evitam pré-cálculo demorado.",
+        "cost": "Tiling aleatório com poucas leituras mais matemática por canal.",
+        "good": "Preserva contraste e detalhes estruturados melhor que um blend linear.",
+        "bad": "Mais matemática por pixel do que um blend simples."
+      },
+      {
+        "name": "Hex tiling prático",
+        "when": "2022",
+        "idea": "Fazer o blend de amostras de três tiles hexagonais vizinhos com offsets e rotações aleatórias. Ajustar os pesos do blend para reduzir a perda de contraste.",
+        "cost": "3 leituras por mapa. No exemplo da Unity, o shader de terreno hexagonal custa de 3 a 4 vezes o shader básico.",
+        "good": "Sem pré-cálculo; a rotação aleatória funciona especialmente bem para normal maps.",
+        "bad": "Aspecto de mosaico quebrado em padrões regulares; alguma perda de qualidade de cor em comparação ao método de histograma."
+      }
+    ]
+  },
+  "question": {
+    "question": "Cada célula do seu chão lê a textura com um offset aleatório, e linhas borradas aparecem onde duas células se encontram. A GPU escolhe suas cópias mais borradas (mipmaps) pela velocidade com que as coordenadas de textura mudam. Quais coordenadas ela deve observar?",
+    "answers": [
+      "As suaves, de antes de adicionar os offsets aleatórios",
+      "As finais, com os saltos aleatórios nelas",
+      "Nenhuma delas: ela deve sempre usar a cópia mais nítida"
+    ],
+    "why": "Na borda de uma célula as coordenadas dão um salto, e para a GPU um salto parece uma superfície muito distante. As coordenadas suaves mudam na mesma proporção nos dois lados da borda. Usar sempre a cópia mais nítida remove as linhas, mas faz o chão cintilar ao longe.",
+    "practice": [
+      {
+        "question": "Você dá a cada tile um offset aleatório com floor(uv). Agora uma linha de 1 pixel de largura cintila ao longo de toda borda de tile. Por quê?",
+        "answers": [
+          "O salto nas coordenadas faz a GPU ler uma cópia da textura pequena demais",
+          "floor(uv) faz o filtro misturar pixels da borda esquerda e da borda direita da textura",
+          "Offsets aleatórios desligam o filtro anisotrópico ao longo das bordas"
+        ],
+        "why": "A GPU compara as coordenadas de pixels vizinhos para escolher um mipmap, uma cópia menor para superfícies distantes. Ao cruzar uma borda elas saltam, então ela escolhe uma cópia minúscula. Passe os gradientes das coordenadas originais com textureGrad e a linha some. Os filtros funcionam normalmente nos dois lados da borda."
+      }
+    ]
+  },
+  "hint": "Acompanhe a pedra escura. A grade mostra o período de repetição original de 16 × 16. O tom macro varia o brilho, o ruído mistura dois offsets e o hex tiling rotaciona três trechos e restaura o contraste. A contagem inclui amostras de textura por pixel."
+}

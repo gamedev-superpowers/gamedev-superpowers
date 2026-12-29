@@ -1,0 +1,124 @@
+{
+  "source": "7592080b9bc9",
+  "name": "Iluminação global",
+  "title": "O que é iluminação global em jogos?",
+  "tagline": "luz que rebate antes de chegar ao olho",
+  "text": "Coloque uma luminária ao lado de uma parede vermelha, e o piso claro próximo a ela fica levemente avermelhado. A luz atingiu a tinta primeiro, absorveu sua cor e rebateu para o restante do ambiente. O piso sob uma mesa está fora do alcance direto da luminária, e você ainda consegue vê-lo porque a luz chega até lá vinda das paredes e do teto.\n\nUm jogo simples pula esse rebote. Ele ilumina o que a luminária enxerga e adiciona o mesmo cinza a todo o resto, fazendo as sombras parecerem chapadas e uma parede vermelha não colorir nada. A ==iluminação global== (GI) contabiliza os dois tipos de luz: o que vem direto da fonte e o que rebateu em alguma superfície antes.\n\nSeguir cada rebote para cada pixel é trabalho demais para a maioria das máquinas. Muitos jogos medem a luz rebatida em alguns pontos do ambiente, chamados ==probes==, e deixam cada superfície misturar os mais próximos.\n\nAs paredes são o ponto fraco. O probe mais próximo pode estar na sala ao lado, onde a iluminação é diferente. Arraste a luminária até a parede fina na demo: na imagem do meio, a luz vaza para a sala escura à direita. A imagem de baixo ignora probes escondidos por uma parede.",
+  "sections": {
+    "When to use it": "Faça o bake de um ambiente quando suas paredes e luzes não mudam de lugar. Faça a amostragem de probes próximos para personagens em movimento. Uma porta que se abre para a luz solar intensa pode justificar atualizar a luz indireta em tempo real.",
+    "Why it matters today": "Um ambiente com bake pode parecer correto até um personagem em movimento entrar nele. A parede tem um lightmap, mas o personagem precisa de uma amostra no ponto onde está. Deslize a luminária em direção à parede vermelha e acompanhe o rebote colorido. Um probe além de uma divisória fechada pode estar fisicamente perto e ainda assim ser uma amostra ruim.",
+    "Implementation example": "Na vista superior, cada ponto recebe o mesmo preenchimento cinza. As outras duas vistas armazenam uma cor em cada ponto. Cada ponto coleta luz dos trechos de parede que consegue ver. A vista do meio mistura os quatro pontos ao redor. A vista inferior descarta qualquer ponto escondido atrás de uma parede e divide pelo peso restante. Se nenhum estiver visível, apenas a luminária contribui.",
+    "Common mistakes": "Vazamento de luz através de paredes finas porque probes do outro lado são amostrados sem teste de visibilidade. Costuras de lightmap por pouco padding de UV. Objetos dinâmicos que parecem colados na cena porque nenhum probe foi posicionado. Ativar GI dinâmica em tudo quando nada na fase se move. Esperar resposta instantânea: caches de probes e superfícies convergem ao longo de vários frames, então uma luz apagada deixa um brilho residual.",
+    "Audit local lights before adding fill": "Corrija a exposição, verifique a decodificação de texturas de cor e inspecione normal maps. No three.js, teste uma captura pré-filtrada do ambiente como scene.environment com as luzes diretas desativadas. Mantenha o render target PMREM ativo até a substituição e descarte-o então. Conte as point lights com sombra, seis vistas de cubo por atualização e os objetos que realmente projetam sombra. Remova projetores desnecessários apenas após verificar vazamentos. Registre bytes de textura, draw calls e tempo de frame a partir da mesma câmera."
+  },
+  "brain": {
+    "fact": "As pessoas são surpreendentemente ruins em notar iluminação inconsistente em uma cena. Em testes com cenas de aparência natural e fotografias alteradas, um objeto iluminado pela direção errada era muito difícil de encontrar quando essa era a única pista, o que sugere que o sistema visual não verifica se as estimativas locais de iluminação concordam globalmente.",
+    "caveat": "Isso diz respeito à direção da luz nos objetos, não ao color bleeding ou ao brilho geral; a falta de GI costuma ser percebida como cantos escuros e chapados, o que as pessoas notam."
+  },
+  "family": {
+    "intro": "Os métodos de GI vão de totalmente pré-calculados (baked) a totalmente traçados; a maioria dos jogos combina uma base baked com uma camada dinâmica mais barata.",
+    "rows": [
+      {
+        "name": "Lightmaps (radiosidade / baked)",
+        "when": "1984 →",
+        "idea": "Resolve o rebote da luz offline e armazena o resultado em texturas nas superfícies estáticas.",
+        "cost": "leituras de textura e memória em tempo de execução, bakes demorados",
+        "good": "alta qualidade, barato para exibir, padrão em VR e mobile",
+        "bad": "luzes e geometria estáticas; memória para os mapas"
+      },
+      {
+        "name": "Volumes de irradiância / light probes",
+        "when": "1998 →",
+        "idea": "Armazena a luz incidente em pontos no espaço para que objetos em movimento capturem a luz rebatida do bake.",
+        "cost": "baixo",
+        "good": "objetos dinâmicos se integram ao mundo baked",
+        "bad": "vaza através de paredes finas, baixa resolução espacial"
+      },
+      {
+        "name": "Probes de harmônicos esféricos",
+        "when": "2001",
+        "idea": "Comprime a iluminação de cada probe em 9 coeficientes de harmônicos esféricos, baratos de avaliar por pixel.",
+        "cost": "muito baixo",
+        "good": "suave, armazenamento mínimo",
+        "bad": "apenas luz de baixa frequência; sem rebotes nítidos"
+      },
+      {
+        "name": "Screen-space GI (SSGI)",
+        "when": "2009 →",
+        "idea": "Trata a tela iluminada como a cena inteira. Coleta luz rebatida de pixels próximos na tela ou de raios curtos no depth buffer e soma à iluminação existente.",
+        "cost": "médio; geralmente roda em meia resolução com denoiser",
+        "good": "totalmente dinâmico sem bake, rebote colorido de qualquer coisa visível, qualquer geometria",
+        "bad": "só enxerga a tela, então a luz muda quando a câmera gira ou uma superfície clara sai do frame; ruidoso"
+      },
+      {
+        "name": "Voxel cone tracing",
+        "when": "2011",
+        "idea": "Voxeliza a cena em uma textura 3D com mipmaps e traça alguns cones largos por pixel através dela.",
+        "cost": "alto custo de memória e voxelização",
+        "good": "rebote difuso e especular totalmente dinâmico",
+        "bad": "vazamentos de luz, limites de resolução dos voxels"
+      },
+      {
+        "name": "DDGI (probes com ray tracing)",
+        "when": "2019, NVIDIA",
+        "idea": "Uma grade de probes atualizada a cada frame com poucos raios por probe, armazenando também a distância para ignorar probes atrás de paredes.",
+        "cost": "médio",
+        "good": "dinâmico, resistente a vazamentos, escalável",
+        "bad": "ainda de baixa frequência; exige cuidado no posicionamento dos probes"
+      },
+      {
+        "name": "Surfel GI",
+        "when": "2021, EA SEED / Frostbite",
+        "idea": "Cria pequenos discos (surfels) nas superfícies conforme entram em vista. Cada um acumula luz de alguns raios por frame, e os pixels coletam dos surfels próximos.",
+        "cost": "médio a alto; ray tracing em hardware com orçamento fixo de raios",
+        "good": "sem pré-computação, sem UVs especiais; lida com personagens com skinning e cenas grandes",
+        "bad": "apenas difuso indireto na versão lançada; exige ray tracing em hardware; iluminação atrasa em mudanças rápidas"
+      },
+      {
+        "name": "Lumen",
+        "when": "2022, Unreal Engine 5",
+        "idea": "Híbrido: traços em tela primeiro, depois signed distance fields ou raios em hardware, com surface cache e radiance caching.",
+        "cost": "alto, escalável",
+        "good": "GI e reflexos dinâmicos sem bake",
+        "bad": "ruído e atraso após mudanças rápidas de luz; pesado em hardware modesto"
+      },
+      {
+        "name": "Radiance cache (probes em espaço de mundo)",
+        "when": "2022 (relatório técnico GI-1.0)",
+        "idea": "Dois caches. Probes em superfícies visíveis dão detalhe em escala de tela, e um cache em espaço de mundo (um hash espacial de células) guarda a luz incidente para os raios disparados. Tanto o Lumen quanto o GI-1.0 da AMD se baseiam em screen-space radiance caching.",
+        "cost": "médio; 3,5–4,2 ms em 1080p em uma Radeon RX 6900 XT no artigo do GI-1.0",
+        "good": "responsivo e resistente a vazamentos, com raios compartilhados entre pixels e frames",
+        "bad": "dois caches, hashing e denoiser para construir e ajustar; precisa de um meio para traçar a cena e sofre atraso na atualização do cache após mudanças de luz"
+      },
+      {
+        "name": "Path-traced GI",
+        "when": "2023 → (ex.: Cyberpunk 2077 RT Overdrive)",
+        "idea": "Traça caminhos completos de luz por pixel com reamostragem (ReSTIR) e forte denoising.",
+        "cost": "muito alto",
+        "good": "mais próximo da referência física, iluminação unificada",
+        "bad": "poucas amostras por pixel deixam ruído, então versões em tempo real costumam exigir denoising e upscaling"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um armário fechado brilha em rosa sempre que a luminária do corredor se move. As sombras diretas parecem corretas. Qual experimento ataca o vazamento?",
+    "answers": [
+      "Rejeitar amostras indiretas separadas do armário por uma parede",
+      "Aumentar a resolução do shadow map direto da luminária",
+      "Subir a exposição até o armário e o corredor parecerem ambos claros"
+    ],
+    "why": "Uma amostra de iluminação pode pertencer à sala ao lado mesmo estando fisicamente próxima. Inspecione a contribuição dos probes com a iluminação direta desativada.",
+    "practice": [
+      {
+        "question": "Um bunker sem janelas fica ao lado de um pátio ensolarado. A parede entre eles tem 20 cm de espessura, e os light probes ficam em uma grade com 2 m de espaçamento. Por que a luz azul do céu aparece no piso do bunker?",
+        "answers": [
+          "O piso mistura os probes mais próximos, e alguns deles estão do lado de fora",
+          "O shadow map é muito grosseiro, então a luz do sol escapa pela parede fina",
+          "A câmera clareia ambientes escuros, e isso deixa o piso azul"
+        ],
+        "why": "Cada ponto no piso mistura os 8 probes ao seu redor. Com 2 m entre eles, alguns ficam no pátio claro atrás da parede. Luz solar por uma fresta formaria uma mancha clara e nítida, e a exposição não adiciona cor. Aproxime os probes ou ignore aqueles escondidos pela parede."
+      }
+    ]
+  },
+  "hint": "Siga o caminho amarelo até a tinta vermelha e depois o caminho vermelho até um probe. Mova a luminária em direção à parede divisória e observe a sala escura."
+}

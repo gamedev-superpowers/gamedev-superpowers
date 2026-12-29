@@ -1,0 +1,33 @@
+{
+  "source": "6f97e49462e0",
+  "name": "Lockstep determinístico e replays de input",
+  "title": "Netcode lockstep determinístico para jogos RTS",
+  "tagline": "envie apenas os botões, e cada máquina calcula o mesmo jogo",
+  "text": "No ==lockstep determinístico==, cada máquina roda a mesma simulação a partir do mesmo estado inicial e recebe os mesmos inputs na mesma ordem, chegando todas ao mesmo resultado. Só os inputs trafegam pela rede, o que mantém a banda minúscula e independente do número de unidades, e um replay é apenas o log de inputs. DOOM (1993) rodava a fixos 35 tics por segundo, trocava um pequeno ticcmd por jogador por tic, usava uma tabela fixa de números aleatórios e reproduzia demos reinjetando os ticcmds gravados. Age of Empires usou a mesma ideia para sincronizar centenas de unidades em modems 28.8k, agendando cada comando para dois turnos de comunicação no futuro para esconder a latência.\n\nO preço: a simulação precisa ser idêntica bit a bit em cada máquina (timestep fixo, RNG com seed, ordem de iteração estável, ponto flutuante cuidadoso ou nenhum), o jogo espera pelo jogador mais lento e qualquer diferença cresce até virar um ==desync==. A demo roda uma multidão em duas máquinas: com floats em ordem diferente elas divergem em poucos ticks; com números inteiros na mesma ordem permanecem idênticas. Jogos detectam desyncs trocando um ==checksum== do estado do jogo; netcode de rollback como o GGPO mantém a simulação determinística, mas prevê inputs remotos e re-simula quando os reais chegam.",
+  "sections": {
+    "When to use it": "RTS e outros jogos com muitas unidades e poucos jogadores, jogos de luta (com rollback), puzzles de física e qualquer coisa que precise de replays compactos ou modo espectador. Não combina com jogos de muitos jogadores e entrada no meio da partida, clientes não confiáveis que não podem ver estado oculto, ou engines cuja física não dá para tornar determinística.",
+    "Implementation example": "```\ntick = 0\n# ticks 0 .. INPUT_DELAY-1 começam com inputs vazios para todos os jogadores\nloop:\n    sendInput(localInput(), forTick = tick + INPUT_DELAY)\n    while not haveAllInputs(tick):\n        pumpNetwork()                         // trava aqui se algum par atrasar\n    for p in playersSortedById:\n        applyInput(p, inputs[tick][p])\n    simulate(FIXED_DT)                         // passo fixo, rng com seed, sem floats no estado\n    replay.append(inputs[tick])\n    if tick % 30 == 0:\n        h = hash(gameState)\n        sendHash(tick, h)\n        if peerHash(tick) != h: desync(tick)\n    tick += 1\n```",
+    "Common mistakes": "Ler delta time, hora do sistema ou uma função aleatória sem seed dentro da simulação. Iterar sobre um hash map ou set cuja ordem difere entre máquinas. Deixar UI, áudio ou partículas chamarem o RNG de gameplay e deslocarem sua sequência. Confiar que floats batem entre compiladores, conjuntos de instruções de CPU ou flags de otimização. Rodar física ou animação que realimentam o gameplay fora do passo travado. Checar desyncs com pouca frequência para descobrir onde começaram."
+  },
+  "question": {
+    "question": "Um jogo de estratégia em lockstep perde a sincronia após 4 minutos, mas apenas quando um PC Windows (x86) joga contra um Mac (ARM). Os inputs e a seed aleatória são iguais. Qual é a causa mais provável?",
+    "answers": [
+      "Alguma conta matemática ou a ordem de uma lista difere um pouco, e a diferença cresce",
+      "As duas telas atualizam em taxas diferentes, fazendo o jogo rodar ticks em momentos diferentes",
+      "Os dois processadores armazenam bytes em ordens diferentes, o que embaralha os inputs"
+    ],
+    "why": "Em lockstep, um único bit diferente basta. Arredondamento, sin e cos, ou a ordem em que um hash map é lido podem diferir entre as duas builds, e minutos depois as batalhas não se parecem em nada. Use números de ponto fixo ou funções matemáticas próprias, e percorra unidades ordenadas por ID. Ticks não dependem da tela, e ambos os processadores armazenam bytes na mesma ordem.",
+    "practice": [
+      {
+        "question": "Duas máquinas em lockstep divergem no tick 501. Ninguém percebe até o tick 900, quando seus exércitos estão em lugares diferentes. Como você encontra a causa?",
+        "answers": [
+          "Comparar um checksum para cada tick e depois um para cada sistema no tick 501",
+          "Reproduzir os inputs em velocidade 10x e procurar um frame lento no tick 501",
+          "Salvar o mundo a cada 100 ticks e rastrear as posições de volta a partir do tick 900"
+        ],
+        "why": "Um checksum por tick aponta o primeiro que difere, antes que o erro se espalhe. Comparar as partes daquele único tick, como unidades, números aleatórios e inputs, mostra o que quebrou. Um frame lento não diz nada sobre resultado errado, e salvar a cada 100 ticks só estreita a busca para 100."
+      }
+    ]
+  },
+  "hint": "Dois computadores movem os mesmos 90 robôs e recebem apenas as ordens. Robôs vermelhos estão no lugar errado. O Computador 2 arredonda números um pouco diferente, como acontece de verdade."
+}

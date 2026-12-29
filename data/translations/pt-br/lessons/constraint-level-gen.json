@@ -1,0 +1,42 @@
+{
+  "source": "db7f7a5b6faa",
+  "name": "Geração de fases por restrições",
+  "title": "Geração de fases por restrições com ASP",
+  "tagline": "descreva o que é uma boa fase e deixe um solver encontrar uma",
+  "text": "Seu gerador posiciona paredes, uma chave e uma saída. Aí você faz remendos: nada de chave atrás da própria porta, pelo menos cinco paredes, um caminho de pelo menos vinte passos. Cada remendo é outro loop que tenta de novo, e as regras brigam entre si. A ==geração por restrições== inverte isso. Você escreve o que pode ser escolhido e o que precisa ser verdadeiro, e um ==solver== genérico encontra uma fase que satisfaz tudo isso.\n\nUma linguagem comum para isso é ==answer set programming== (ASP). Regras de escolha dizem o que é livre, como quais células têm parede. Regras comuns derivam fatos, como quais células o jogador consegue alcançar. Uma ==restrição de integridade== descarta qualquer mundo onde algo esteja errado, como uma saída inalcançável. Uma ferramenta como o clingo procura mundos que sobrevivam. Uma nova regra de design costuma ser só mais uma linha, e se nenhuma fase conseguir satisfazer as regras, uma busca completa avisa.\n\nAdam Smith e coautores aplicaram isso em Refraction, um jogo educativo online de quebra-cabeça em que jogadores dividem feixes de laser para formar frações. Um único solver conseguia projetar um quebra-cabeça, montá-lo no grid e resolvê-lo. Em um Xeon de 3 GHz de 2006, montar um quebra-cabeça difícil de fim de jogo levou 110 ms de busca após 630 ms de preparação do problema. Resolvê-lo levou 350 ms de busca, enquanto o solver em profundidade escrito à mão pela própria equipe não encontrou nada em uma hora.\n\nA lição mais difícil é que ser solucionável não basta. Um quebra-cabeça feito para ensinar uma fração é inútil se um ==atalho== o resolve sem usar nenhuma. O solver vai montar fases assim feliz da vida, a menos que você também exija que nenhuma solução indesejada exista, o que é uma busca bem mais pesada. Os outros custos: a preparação cresce rápido com o tamanho do mapa, pedir um pouco a mais pode transformar segundos em horas, e um solver deixado sozinho pode entregar fases válidas, mas todas iguais.",
+  "sections": {
+    "When to use it": "Use quando as fases forem pequenas e as regras forem rígidas: quebra-cabeças, salas de chave e fechadura, uma tela de mapa tático, posicionar algumas dezenas de objetos com garantias. Combina com trabalho de design em que as regras mudam o tempo todo, e com geração offline em que você empacota os resultados. Wave function collapse cobre o caso em que a única regra é quais vizinhos se encaixam; recorra a um solver genérico quando você também precisar de contagens, distâncias, alcançabilidade ou uma ordem obrigatória. Evite para terrenos abertos grandes, para qualidades que são uma questão de grau em vez de sim ou não, e quando um gerador construtivo curto já garante o que você precisa.",
+    "Implementation example": "```\n% clingo level.lp --seed=7 --rand-freq=1\n#const n = 8.\ncell(1..n, 1..n).\nadj((X,Y),(A,B)) :- cell(X,Y), cell(A,B), |X-A|+|Y-B| = 1.\n\n% espaço de design: o que o solver pode escolher\n10 { wall(X,Y) : cell(X,Y) } 20.\n1 { key(X,Y) : cell(X,Y) } 1.\nopen(X,Y) :- cell(X,Y), not wall(X,Y).\n\n% o que decorre de uma escolha: flood fill a partir da entrada em (1,1)\nreach((1,1)).\nreach((X,Y)) :- reach(C), adj(C,(X,Y)), open(X,Y).\n\n% o que precisa ser verdadeiro\n:- wall(1,1).\n:- wall(n,n).\n:- key(X,Y), not reach((X,Y)).\n:- not reach((n,n)).\n:- key(X,Y), X+Y < n.          % a chave não fica ao lado da entrada\n```",
+    "Common mistakes": "Checar apenas se existe uma solução, deixando a fase ser concluída passando reto pela ideia que ela deveria ensinar. Escrever o caminho como uma sequência de movimentos ao longo de vários passos de tempo quando alcançabilidade simples resolveria, multiplicando o tamanho do problema. Rodar o solver com as configurações padrão e lançar as primeiras respostas, que tendem a ficar todas parecidas. Chamá-lo na thread do jogo sem limite de tempo. Adicionar restrições até não existir mais nenhuma fase e não saber qual delas causou isso: adicione uma por vez e guarde o conjunto que falhou. Testar em 8 por 8 e lançar em 40 por 40. Confiar mais no modelo das regras do que no jogo: reexecute cada fase no código real de movimentação."
+  },
+  "question": {
+    "question": "Seu solver monta fases de quebra-cabeça que sempre têm solução, mas os jogadores terminam a maioria delas sem nunca usar o espelho que a fase deveria ensinar. O que resolve isso?",
+    "answers": [
+      "Exigir que a fase não tenha solução quando o espelho for removido e rejeitar o restante",
+      "Exigir que o espelho fique no caminho mais curto entre a entrada e a saída da fase",
+      "Exigir dois ou mais espelhos em cada fase para que os jogadores encontrem um deles mais cedo"
+    ],
+    "why": "Um gerador que só pede uma solução fica livre para deixar outra rota. Exigir que não exista solução sem o espelho é a declaração direta do que você quer. Um espelho no caminho mais curto ainda pode ser contornado ou ignorado, e espelhos extras poluem a fase sem obrigar o uso de nenhum deles.",
+    "practice": [
+      {
+        "question": "Um gerador em clingo leva 0,4 s em um mapa 10 × 10. Em 40 × 40 ele não terminou depois de dez minutos. O que você tenta primeiro?",
+        "answers": [
+          "Resolver um plano macro primeiro e depois cada sala separadamente, com as conexões fixas",
+          "Rodar o mesmo programa com uma seed diferente em várias threads e ficar com a primeira resposta",
+          "Remover a restrição de alcançabilidade e rejeitar mapas impossíveis depois de montados"
+        ],
+        "why": "O problema cresce muito mais rápido do que o mapa, então resoluções menores com bordas fixas atacam a causa. Outra seed pode dar sorte, mas não diminui o problema. Tirar a alcançabilidade produz mapas que quase sempre falham na checagem posterior em um grid grande, fazendo você pagar em retentativas."
+      },
+      {
+        "question": "Um designer pede fases que pareçam “tensas, mas justas”. Como você passa isso para um solver de restrições?",
+        "answers": [
+          "Como regras que ele consegue checar, como cobertura a poucos passos e duas saídas",
+          "Como uma regra chamada “tenso”, que o solver então maximiza o quanto puder",
+          "Como um passo final, em que um modelo de linguagem aprova ou rejeita cada fase"
+        ],
+        "why": "Um solver só entende fatos verdadeiros ou falsos, então uma sensação precisa virar coisas que ele consegue contar. Playtests mostram depois se as fases realmente parecem tensas. Uma regra chamada “tenso” não significa nada até alguém defini-la. Um modelo que aprova fases não dá garantia nenhuma e não diz qual regra mudar."
+      }
+    ]
+  },
+  "hint": "Os dois lados precisam de uma fase que obedeça às cinco regras. A esquerda espalha paredes e testa. A direita descarta quadrados, escolhe um e desfaz uma escolha que não pode funcionar."
+}

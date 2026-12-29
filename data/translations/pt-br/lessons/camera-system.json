@@ -1,0 +1,50 @@
+{
+  "source": "0719802a1f38",
+  "name": "Seleção de câmera e blending",
+  "title": "Sistemas de câmera virtual: prioridade e blending",
+  "tagline": "Escolha uma visão quando várias câmeras disputam o controle",
+  "text": "Um chefe entra na arena, e a imagem começa a piscar entre duas visões. Um script move a câmera para seguir o jogador, outro a move para mostrar o chefe, e qual deles roda por último pode mudar de frame para frame.\n\nPor isso, nenhum script deve mover a câmera diretamente. Cada script entrega um ==shot==: onde a câmera deve ficar, para onde deve olhar e o quão importante isso é. Um único ==gerenciador de câmera== controla a câmera real. A cada frame, ele escolhe o shot mais importante e ignora o resto. Quando um shot diferente vence, a câmera transita em um ==blend==, que começa na imagem exibida na tela e termina no novo shot.\n\nNa demo, arraste o corredor para além da bandeira. A visão de cima corta para o shot do chefe, e a de baixo faz o blend. Volte na metade do caminho, e o novo blend começa a partir do que você está vendo, sem dar saltos.\n\nUm blend leva tempo, e o jogador continua se movendo. Ajuste o tempo de blend para 2 segundos, deixe o shot do chefe se estabilizar e puxe o corredor para a borda esquerda. Por cerca de um segundo, ele fica fora do quadro. Um blend mais curto encontra o corredor mais cedo, mas se parece mais com um corte.",
+  "sections": {
+    "When to use it": "Use assim que mais de uma coisa quiser controlar a câmera: seguir o jogador, apresentação de chefe, mira, cutscene, modo foto. Com apenas uma câmera de seguimento e nada mais, um gerenciador é código extra. As engines já trazem um pronto, então configure o delas antes de escrever o seu.",
+    "Implementation example": "```\nupdateCamera(dt):                                // depois que tudo se moveu\n    shot = highestPriority(activeShots)          // em caso de empate, o que foi ativado por último\n    if shot != current:\n        from = shown.copy()                      // o que o jogador vê agora, mesmo no meio de um blend\n        current = shot; t = 0\n    t += dt\n    k = shot.blendTime > 0 ? smoothstep(min(1, t / shot.blendTime)) : 1\n    shown = mix(from, current.pose(), k)         // a rotação segue o caminho mais curto\n    shown = pullInFrontOfWalls(shown, current.lookAt)\n    camera.write(shown)                          // o único lugar que move a câmera\n```\nSeguir tem prioridade 10, o shot do chefe tem 20. Quando o chefe morre no meio do blend, o caminho de volta começa da imagem na tela.",
+    "Common mistakes": "Um caminho suave entre dois pontos livres ainda pode atravessar uma parede. Verifique a câmera já interpolada e sua linha de visão após a seleção do alvo."
+  },
+  "question": {
+    "question": "Uma cinemática interrompida pela metade dá um salto de volta para o jogador antes de continuar. Qual pose de origem corrige essa transição?",
+    "answers": [
+      "A pose da câmera exibida no momento da interrupção",
+      "O alvo atual sem blend do shot anterior",
+      "O alvo inicial do novo shot amostrado um frame antes"
+    ],
+    "why": "A última visão renderizada já inclui parte do blend antigo. Reaproveitar um alvo bruto descarta esse progresso parcial.",
+    "practice": [
+      {
+        "question": "Mirar move a câmera de trás do herói para cima de um ombro. Ambas as visões estão livres, mas no meio do blend a câmera entra em um pilar. O que você muda?",
+        "answers": [
+          "Puxa a pose interpolada para frente das paredes a cada frame",
+          "Testa as duas poses finais contra paredes antes do blend começar",
+          "Encurta o blend para 0,1 s para passar pelo pilar mais rápido"
+        ],
+        "why": "O caminho entre duas visões livres ainda pode cruzar geometria, então o teste precisa rodar na pose interpolada. As pontas já estão livres, e um blend rápido só passa menos frames dentro do pilar."
+      },
+      {
+        "question": "A apresentação do chefe e a câmera de mira têm ambas prioridade 15. Um jogador que começa a mirar durante a apresentação perde o chefe de vista. O que você muda?",
+        "answers": [
+          "Dá ao shot da apresentação uma prioridade maior do que a da mira",
+          "Dá à apresentação um blend mais longo do que o da câmera de mira",
+          "Move a câmera também pelo próprio script da apresentação"
+        ],
+        "why": "Em caso de empate, vence o shot ativado por último, que aqui é a câmera de mira. O tempo de blend não define quem vence, e um segundo script movendo a câmera briga com o gerenciador."
+      },
+      {
+        "question": "Seu carro de corrida sai de um shot de túnel para a câmera de perseguição em alta velocidade. Ambas olham para a frente da pista, mas durante o blend de 2 s o carro sai do quadro. O que você muda?",
+        "answers": [
+          "Encurta esse blend para cerca de meio segundo",
+          "Começa o blend a partir do alvo do shot do túnel",
+          "Aumenta o amortecimento da câmera de perseguição"
+        ],
+        "why": "Enquanto o blend longo ainda está preso em parte à visão do túnel, o carro escapa. Começar de um alvo em vez da imagem atual arrisca um salto, e mais amortecimento faz a câmera atrasar ainda mais."
+      }
+    ]
+  }
+}

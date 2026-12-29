@@ -1,0 +1,33 @@
+{
+  "source": "08ebffdd843d",
+  "name": "Compute shaders",
+  "title": "O que é um compute shader? Grupos de threads explicados",
+  "tagline": "rodar uma tarefa pequena em milhares de itens ao mesmo tempo, sem desenhar nada",
+  "text": "Atualizar 100.000 partículas em um loop na CPU leva milissegundos a cada frame, e os resultados ainda precisam ser copiados para a GPU para serem desenhados. A GPU, enquanto isso, tem milhares de unidades aritméticas esperando algo para fazer.\n\nUm ==compute shader== é uma função que a GPU roda milhares de vezes ao mesmo tempo, sem triângulos nem pixels envolvidos. Você diz quantas cópias iniciar, e cada uma recebe um índice que escolhe sua fatia dos dados. As cópias se chamam threads, mas rodam em blocos sincronizados de 32 ou 64 (um ==warp== ou wave), então mantenha as lanes de um bloco no mesmo branch. As threads vêm em ==workgroups== do tamanho que você escolher, sendo 64 um padrão seguro; um grupo roda em um núcleo e pode compartilhar um rascunho pequeno e rápido (shared memory) e esperar em uma barreira, mas grupos diferentes não podem esperar uns pelos outros. Você faz dispatch de grupos, não de threads: ceil(n / 64).\n\nDois hábitos decidem a velocidade: lanes seguindo o mesmo branch, e threads vizinhas lendo memória vizinha para que uma busca atenda várias (coalescing). O custo escondido é ler resultados de volta para a CPU, o que trava a GPU ou chega frames atrasado, então mantenha os dados na GPU e desenhe direto do buffer. Jogos usam compute para partículas, culling, skinning, terreno, fluidos e listas de luzes.",
+  "sections": {
+    "When to use it": "Use quando a mesma tarefa pequena roda sobre milhares de itens independentes e o resultado fica na GPU: partículas, culling de instâncias, skinning, grades de fluidos, geração de terreno e ruído, listas de luzes e clusters. Não use para algumas centenas de itens, para dados que a CPU precisa de volta neste frame, ou para cadeias longas de passos dependentes. O dispatch, a barreira e o readback podem custar mais que o loop de CPU que substituem. Um fragment shader é mais simples quando a saída é uma textura e cada pixel é independente. Um sistema de jobs com SIMD é mais simples quando os dados já moram na memória da CPU.",
+    "Implementation example": "```\n// WGSL: somar um array. Shared memory + barreira + um atomic por grupo.\n@group(0) @binding(0) var<storage, read> input: array<u32>;\n@group(0) @binding(1) var<storage, read_write> total: atomic<u32>;\nvar<workgroup> tile: array<u32, 64>;\n\n@compute @workgroup_size(64)\nfn main(@builtin(global_invocation_id) gid: vec3u,\n        @builtin(local_invocation_index) li: u32) {\n  // preenche a sobra: o último grupo tem threads além do fim do array\n  tile[li] = select(0u, input[gid.x], gid.x < arrayLength(&input));\n  workgroupBarrier();\n  for (var s = 32u; s > 0u; s = s >> 1u) {\n    if (li < s) { tile[li] += tile[li + s]; }\n    workgroupBarrier();            // fora do if: toda thread precisa chegar aqui\n  }\n  if (li == 0u) { atomicAdd(&total, tile[0]); }   // 1 atomic por grupo, não por thread\n}\n\n// Lado da CPU: groups = ceil(n / 64), nunca n / 64\npass.dispatchWorkgroups(Math.ceil(n / 64));\n```",
+    "Common mistakes": "Arredondar o dispatch para baixo: n / 64 pula os últimos itens, e ceil(n / 64) sem uma proteção id < n escreve além do fim do buffer. Colocar uma barreira dentro de um if que só algumas threads alcançam, o que trava o grupo ou falha na validação do shader. Deixar toda thread fazer atomic add no mesmo endereço, fazendo fila; reduza em shared memory primeiro e some uma vez por grupo. Ler o resultado na CPU no mesmo frame (GetData, buffer_get_data, um mapAsync com await); use readback assíncrono e aceite um atraso de 2 ou 3 frames, ou mantenha os dados na GPU. Assumir que grupos rodam em ordem ou que uma escrita simples de muitas threads no mesmo endereço tem um vencedor definido; a especificação não promete nenhum dos dois, e somas de float mudam com a ordem. Escolher um tamanho de grupo que não é múltiplo do tamanho da wave: um grupo de 33 threads em hardware de 32 lanes roda uma segunda wave para uma única thread, deixando 31 das 32 lanes sem fazer nada."
+  },
+  "question": {
+    "question": "Um compute shader soma 1000 números em grupos de 64 threads, então inicia 16 grupos. Você adiciona if (gid.x >= 1000) return; acima de workgroupBarrier(). O que pode acontecer?",
+    "answers": [
+      "O shader é rejeitado ou o último grupo trava, pois 24 threads nunca chegam à barreira",
+      "Nada, porque a barreira espera apenas pelas threads que ainda estão rodando",
+      "O 16º grupo é deixado de fora por não estar cheio, e apenas 15 grupos rodam"
+    ],
+    "why": "16 grupos são 1024 threads, então as últimas 24 não têm número. Uma barreira espera por todas as threads do seu grupo, e um grupo sempre começa com todas as 64. Deixe essas threads somarem 0 e seguirem até a barreira.",
+    "practice": [
+      {
+        "question": "Por que reduzir em shared memory e chamar um único atomicAdd por workgroup de 64 threads vence chamar atomicAdd de toda thread?",
+        "answers": [
+          "Corta a contenção de atomic global em 64x ao reduzir primeiro na memória rápida on-chip do workgroup",
+          "Pipelines de compute em hardware limitam a vazão de atomicAdd global a uma instrução por workgroup",
+          "A shared memory do workgroup ordena automaticamente escritas do índice 0 até N sem pausas de barreira"
+        ],
+        "why": "Se toda thread atualiza atomicamente um único contador global, milhares de lanes se enfileiram na mesma linha de cache. Reduzir localmente em shared memory emite um único atomic global por grupo."
+      }
+    ]
+  },
+  "hint": "Redução: 64 threads somam 64 números em shared memory. Um escalonador emite uma instrução de warp por ciclo, e leituras globais levam um número diferente de ciclos por warp. Cada leitura de shared memory é checada contra a escrita que deveria tê-la produzido, então com barreiras desligadas você vê a corrida que o escalonador realmente produziu (rosa), e a soma errada. Divergência: 32 lanes compartilham um único contador de programa, então quando discordam em um if, o warp roda os dois lados com as outras lanes mascaradas. Clique em uma lane para inverter o branch dela."
+}

@@ -1,0 +1,121 @@
+{
+  "source": "0742ce5928ea",
+  "title": "Como o Overwatch prevê cada habilidade sem que o netcode tome conta",
+  "tldr": {
+    "problem": "Esperar pelo servidor parece morto, então o Overwatch ==prevê movimento, habilidades e armas==, e cada palpite precisa poder ser reproduzido.",
+    "trick": "==Componentes guardam estado, sistemas guardam comportamento==, o tempo avança em passos fixos, e os grandes efeitos colaterais acontecem em um único lugar.",
+    "price": "As regras forçam ==uma única forma de resolver problemas==, e a equipe levou cerca de um ano e meio para acertá-las.",
+    "steal": "Quando um código quer um grande efeito colateral, ==escreva um registro== e deixe um único sistema executá-lo depois."
+  },
+  "facts": [
+    [
+      "Jogo",
+      "shooter de heróis em equipe, online",
+      "Cada herói tem habilidades próprias, e isso é o que torna a previsão difícil."
+    ],
+    [
+      "Equipe",
+      "começou no verão de 2013",
+      "Tim Ford foi o programador principal de gameplay desde o começo do projeto."
+    ],
+    [
+      "Passo",
+      "16 ms, fixo",
+      "A simulação roda em frames de comando, encurtados para 7 ms na configuração de torneio."
+    ],
+    [
+      "Escala",
+      "46 sistemas, 103 componentes",
+      "É o cliente como o Ford o mostrou em 2017."
+    ],
+    [
+      "Árbitro",
+      "o servidor",
+      "Ele confia nos clientes quanto às próprias entradas, e em mais nada."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Aperta, e acontece",
+      "text": [
+        "Pule, atire ou vire um espectro, e a sua tela faz isso de imediato. O servidor ainda decide. A sua máquina guarda um anel com as suas entradas e estados de movimento e, quando o servidor discorda, ==volta atrás e reexecuta== tudo até o momento atual. [[talk]]",
+        "As habilidades são escritas em uma linguagem de script que consegue avançar e voltar no tempo, então sofrem rollback do mesmo jeito que o movimento. [[talk]]"
+      ]
+    },
+    {
+      "title": "A killcam encontra o estado escondido",
+      "text": [
+        "A regra da equipe era que os sistemas não guardam estado, mas alguns antigos guardavam, e outros recorriam a eles por acessadores globais. Aí veio a ==killcam==, que roda um segundo mundo ao lado do mundo ativo. [[talk]]",
+        "De repente, toda busca global estava errada: qual mundo ela queria dizer? A solução foi o componente singleton, um registro compartilhado por mundo, para coisas como os botões apertados neste frame. Cerca de 40% dos tipos de componente acabaram assim. [[talk]]"
+      ],
+      "number": [
+        "40%",
+        "dos componentes são singletons"
+      ]
+    },
+    {
+      "title": "Um lugar só faz a bagunça",
+      "text": [
+        "Uma bala, um raio e um spray podem todos deixar marca em uma parede. Uma dúzia de lugares no código queria criar essa marca, e cada um arrastava carregamento, níveis de detalhe e a limpeza de marcas antigas. [[talk]]",
+        "Agora eles só ==adicionam um registro a uma lista==. Um sistema, mais adiante no frame, cria todos os efeitos. Isso também permite espalhar por vários frames o equivalente a uma parede inteira de acertos de doze heróis. [[talk]]"
+      ]
+    },
+    {
+      "title": "Quando pacotes se perdem, acelere",
+      "text": [
+        "O cliente roda à frente do servidor por metade do round trip mais um frame de buffer, então as entradas chegam na hora certa. Se o servidor fica sem as suas, ele repete a última e avisa você. [[talk]]",
+        "O seu cliente então ==simula um pouco mais rápido==, com passos de 15,2 ms onde o normal é 16, até o servidor ter uma folga maior. Cada pacote também repete todas as entradas que o servidor ainda não confirmou, então uma perda não deixa buraco. [[talk]]"
+      ],
+      "number": [
+        "15,2 ms",
+        "por passo, durante a recuperação"
+      ]
+    },
+    {
+      "title": "Até onde um tiro pode alcançar",
+      "text": [
+        "O servidor volta alvos, portas e plataformas para o que o atirador viu, e checa só os que ficam perto do trajeto da bala. Acima de cerca de 220 ms de round trip, o cliente deixa de prever o acerto e espera o servidor. [[talk]]",
+        "Um ==limite para o retrocesso== impede que uma vítima seja puxada para muito atrás da parede que alcançou. Um Ceifador que fica invulnerável a tempo também sobrevive, qualquer que seja o que o atirador viu. [[talk]]"
+      ],
+      "number": [
+        "220 ms",
+        "de ping, onde os palpites de acerto param"
+      ]
+    },
+    {
+      "title": "Três vezes mais atualizações",
+      "text": [
+        "O passo de 16 ms é a frequência com que o jogo simula. A frequência com que o servidor e os jogadores trocam notícias é outro número. A PC Gamer informou que o Overwatch saiu com uma ==taxa de 21 ticks== por segundo, nesse segundo sentido. [[pcgamer]]",
+        "A revista também informou que a Blizzard estava subindo para 63 a partir de meados de agosto, para acomodar conexões piores. O veredito dela era que a maioria dos jogadores não notaria. Esses números vêm da revista; a palestra do Ford não os traz. [[pcgamer]]"
+      ],
+      "number": [
+        "21 a 63",
+        "atualizações por segundo, segundo a PC Gamer"
+      ]
+    }
+  ],
+  "copy": [
+    "Coloque em componentes tudo o que um replay precisa, inclusive as coisas de que só existe uma.",
+    "Chame cada grande efeito colateral de um único lugar, tarde no frame.",
+    "Simule em passo fixo e quantize posições, para que cliente e servidor raramente discordem.",
+    "Deixe o código que não se encaixa na sua arquitetura atrás de um componente fino que o envolve."
+  ],
+  "avoid": [
+    "Só um personagem precisa de previsão. O movimento de personagem do próprio motor dá muito menos trabalho do que uma arquitetura nova.",
+    "Você precisaria converter um jogo que já funciona só para ter netcode. O Ford aconselha a não forçar código antigo para dentro do padrão.",
+    "Seu jogo precisa de concordância exata, como acontece nos jogos de estratégia em lockstep. O Ford diz que o Overwatch é só determinístico o suficiente."
+  ],
+  "sources": {
+    "talk": "O programador principal de gameplay da Blizzard sobre a arquitetura, depois previsão e registro de acertos, com vídeo em câmera lenta.",
+    "pcgamer": "A taxa de ticks no lançamento e depois, a partir da época da mudança."
+  },
+  "searchTitle": "Como o netcode do Overwatch prevê habilidades e acertos",
+  "tried": [
+    "As entidades novas eram criadas só no fim do frame, o que deixava os sistemas um frame atrás. A equipe tornou a criação imediata em um patch depois do lançamento, e o Ford não dormiu naquela noite.",
+    "Sistemas antigos que não se encaixavam foram postos atrás de uma chave de compilação para revisão, e depois simplesmente apagados.",
+    "Outros estúdios tinham aconselhado a não prever foguetes. A Blizzard fez isso mesmo assim, e aceita que um foguete mal previsto possa sumir."
+  ],
+  "quotes": [
+    "comportamentos ficam muito menos complexos quando são expressos em um único ponto de chamada"
+  ]
+}

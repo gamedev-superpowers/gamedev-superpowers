@@ -1,0 +1,42 @@
+{
+  "source": "3310ae1e6baa",
+  "name": "Física multicore",
+  "title": "Física multicore: ilhas, jobs e Jolt",
+  "tagline": "ilhas, uma broadphase que nunca trava e o problema da pilha única",
+  "text": "Um passo de física em um único núcleo é uma fila: achar pares, achar contatos, agrupar, resolver, mover. Coloque isso em oito núcleos e surgem dois problemas novos. O trabalho que ninguém dividiu, como montar os grupos, continua demorando o mesmo. E o resto do jogo segue fazendo perguntas ao mundo físico a partir de outras threads, então um único ==lock== ao redor dele faz todo mundo esperar.\n\nA divisão habitual é por ==ilha de simulação==: corpos ligados por contatos ou juntas formam um grupo que nenhum outro grupo pode afetar, então cada ilha vira um ==job==. O Jolt monta essas ilhas enquanto os contatos estão sendo encontrados. Cada corpo ativo aponta para si mesmo ou para um corpo de índice menor no seu grupo, as threads unem grupos com um compare-and-swap atômico, e um loop curto em thread única numera as ilhas no final.\n\nA ==broadphase== dele é uma árvore com quatro filhos por nó que outras threads podem ler enquanto os corpos se movem. Um corpo que se move só alarga as caixas acima dele, então uma consulta em andamento nunca perde nada. As caixas vão ficando frouxas, e uma nova árvore é construída em segundo plano e trocada no lugar.\n\nEm Horizon Forbidden West, a Guerrilla migrou para o Jolt e passou de uma simulação de 30 Hz para dois passos de 60 Hz em menos tempo. Uma grande pilha única ainda derrota as ilhas, porque ela é uma ilha só: o Jolt divide ilhas grandes em lotes de restrições que não compartilham corpos, e a Box2D 3.0 colore todos os seus contatos da mesma forma.",
+  "sections": {
+    "When to use it": "Engines já fazem isso, então o trabalho na maioria dos jogos é não atrapalhar: adicione e remova corpos em lote, mantenha objetos estáticos e móveis em camadas separadas da broadphase e faça consultas a partir de worker threads apenas pelas chamadas thread-safe da engine. Escreva seu próprio sistema de jobs para física quando você for dono da física, e faça profiling antes: abaixo de algumas centenas de corpos ativos, o agendamento pode custar mais que a resolução.",
+    "Implementation example": "```\n// links[i] começa como i. Chamado por várias threads conforme contatos são encontrados.\nunion(a, b):\n    lo = find(a); hi = find(b)\n    loop:\n        lo = find(lo); hi = find(hi)          // find: segue links até links[x] == x\n        if lo > hi: swap(lo, hi)\n        if lo == hi: break\n        if compare_exchange(links[hi], expected = hi, new = lo): break\n    atomic_min(links[a], lo); atomic_min(links[b], lo)\n\n// depois que todos os jobs de contato terminarem, em uma thread\nn = 0\nfor i in 0 .. active-1:                        // links sempre apontam para baixo\n    if links[i] == i: island[i] = n++\n    else:             island[i] = island[links[i]]\n```",
+    "Common mistakes": "Proteger todo o mundo físico com um único mutex, fazendo um raycast do job de animação esperar por um corpo sendo adicionado. Adicionar corpos de streaming um por vez, o que deixa a árvore desbalanceada. Criar um job para cada ilha minúscula, fazendo o agendamento pesar mais que a resolução. Esperar que mais núcleos ajudem em uma única pilha grande. Ler resultados na ordem em que as threads acabaram de terminar, mudando o jogo de uma execução para outra. Contar threads como ganho linear: a Guerrilla mediu o passo escalando até cerca de 16 threads, onde a largura de banda de memória acabou."
+  },
+  "question": {
+    "question": "Sua cena de demolição quase não roda mais rápido em 16 núcleos do que em 4. Uma torre desabou e todos os pedaços se tocam. O que está segurando o desempenho?",
+    "answers": [
+      "A pilha é uma única ilha, e uma ilha é um job para um núcleo",
+      "Todos os pares são achados em uma única árvore, então só um núcleo pode buscar",
+      "Uma thread numera as ilhas, e isso ocupa a maior parte do passo"
+    ],
+    "why": "Cada ilha é resolvida como um job, então uma única pilha mantém um núcleo ocupado enquanto os outros esperam. Divida as restrições dela em lotes que não compartilhem corpos. Várias threads podem buscar na árvore ao mesmo tempo, e numerar as ilhas é um loop curto.",
+    "practice": [
+      {
+        "question": "Raycasts de IA em worker threads travam enquanto um bloco de streaming é adicionado ao mundo. Qual mudança resolve a causa?",
+        "answers": [
+          "Construir a árvore do bloco fora da thread principal e ligá-la sem um lock global",
+          "Adicionar o bloco um corpo por frame para que cada lock dure menos",
+          "Mover todos os raycasts para a thread principal para nunca coincidirem com a física"
+        ],
+        "why": "Construir em lote fora da thread e fazer uma ligação atômica curta mantém as consultas rodando. Um corpo por vez gera uma árvore mal formada."
+      },
+      {
+        "question": "Um replay dessincroniza apenas em máquinas com mais núcleos. Os contatos são resolvidos na ordem em que os jobs de narrowphase os reportam. O que você corrige?",
+        "answers": [
+          "Ordenar contatos e restrições por IDs estáveis antes de montar a resolução",
+          "Fixar todo job de narrowphase em um núcleo para que terminem na mesma ordem",
+          "Aumentar o número de iterações até que qualquer ordem convirja para a mesma resposta"
+        ],
+        "why": "Os resultados de Gauss-Seidel dependem da ordem. Faça a ordem depender dos dados, não do agendamento."
+      }
+    ]
+  },
+  "hint": "Cada cor é um gato, e cada gato representa um núcleo. Toque em uma parede de madeira para tirá-la da bandeja ou colocá-la de volta, e veja a cor de uma pilha se espalhar pela outra. Arraste pelas bolinhas para empurrá-las. As barras mostram um passo de física: quanto menor a barra mais longa, mais cedo o passo termina. Depois tire todas as paredes e ligue “Share a big pile”."
+}

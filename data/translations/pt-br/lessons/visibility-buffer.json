@@ -1,0 +1,50 @@
+{
+  "source": "0b3dbc9298c3",
+  "name": "O visibility buffer",
+  "title": "O que é um visibility buffer? Shading depois da geometria",
+  "tagline": "Guarde o triângulo vencedor e busque seu material depois",
+  "text": "Uma parede esconde a maior parte de uma vela pintada. Por que escrever normal, cor e roughness para cada vencedor provisório? Um ==visibility buffer== registra a instância e o primitivo visíveis em cada amostra. Um segundo passe busca seus vértices e reconstrói os atributos. Burns e Hunt descrevem uma codificação de quatro bytes. Isso só economiza tráfego se a indireção extra, a interpolação e as leituras espalhadas de vértices custarem menos.\n\nOs números explicam o apelo. Em 3840×2160 há cerca de 8,3 milhões de pixels; um G-buffer com cinco targets de 32 bits escreve aproximadamente 166 MB por frame, e cada fragmento com overdraw paga seu custo completo de material antes de perder o teste de profundidade. Um visibility buffer de 32 bits tem cerca de 33 MB, e os materiais rodam uma vez por pixel visível. O ==Nanite== da Unreal leva isso além com um buffer de 64 bits que empacota a profundidade acima dos IDs, para que um único max atômico resolva a visibilidade de triângulos minúsculos.\n\nNo segundo passe, dois pixels vizinhos podem estar em triângulos diferentes, então compará-los dá uma escala de textura errada. Ele precisa calcular ==derivadas analíticas== a partir dos gradientes baricêntricos do triângulo para escolher os níveis de mip. Também deve agrupar pixels por material, para que um tile não rode todos os shaders. Cenas com poucos triângulos grandes e materiais baratos muitas vezes não ganham nada.",
+  "sections": {
+    "Implementation example": "Arraste a vela da frente sobre a de trás. O painel esquerdo guarda apenas os vencedores. O passe direito lê esses IDs e reconstrói um padrão a partir dos três vértices. Compare os totais de armazenamento com a mesma contagem de amostras.",
+    "Common mistakes": "Dois pixels adjacentes podem pertencer a triângulos sem relação. Fazer a diferença de suas UVs reconstruídas cria gradientes enormes e emendas borradas. Recortes alpha também precisam de informação de cobertura antes que um ID possa vencer."
+  },
+  "question": {
+    "question": "Você moveu a texturização para o segundo passe de um visibility buffer. Agora as texturas ficam borradas ao longo das bordas entre triângulos e em nenhum outro lugar. Como o shader deve escolher o nível de mip?",
+    "answers": [
+      "A partir de gradientes calculados no próprio triângulo do pixel",
+      "A partir dos IDs de triângulo com média dos pixels vizinhos",
+      "A partir das mesmas diferenças de UV, com IDs de objeto mais longos"
+    ],
+    "why": "O nível de mip depende de quanto a posição da textura (UV) se move de um pixel para o próximo. Em uma borda o vizinho está em outro triângulo, então essa diferença não significa nada. Os cantos do próprio triângulo do pixel dão o valor certo em todo lugar. A média de dois IDs aponta para algum outro triângulo, e IDs mais longos só abrem espaço para mais objetos.",
+    "practice": [
+      {
+        "question": "Seu jogo mobile estilizado tem polígonos grandes e planos, um único material barato e pouco overdraw. Um colega propõe um visibility buffer. O que você escolhe?",
+        "answers": [
+          "Continuar com forward shading e um depth pre-pass",
+          "Adotá-lo, para que os materiais rodem uma vez por pixel visto",
+          "Adotá-lo, já que ele escreve menos que um G-buffer"
+        ],
+        "why": "Com materiais baratos há pouco shading para economizar, e buscar vértices de novo em um segundo passe custa mais do que retorna. Um buffer menor só importa frente a um G-buffer de que você não precisa."
+      },
+      {
+        "question": "Seu ID empacota os números de draw e triângulo em 32 bits. Uma nova fase tem 6.000 draws e meshes de 900.000 triângulos, e alguns pixels pegam o material errado. O que você muda?",
+        "answers": [
+          "Passar para um ID de 64 bits e manter uma checagem de overflow",
+          "Dar 14 bits ao draw e 18 bits ao triângulo",
+          "Deixar os números de draw recomeçarem após o último"
+        ],
+        "why": "6.000 draws precisam de 13 bits e 900.000 triângulos precisam de 20, o que passa de 32. Dezoito bits param em 262.144 triângulos, e números reutilizados apontam para o draw errado."
+      },
+      {
+        "question": "Desde a troca para um visibility buffer, cada card de folha na sua floresta aparece como um retângulo sólido. O formato da folha está no alpha da textura. Onde você testa isso?",
+        "answers": [
+          "No passe de visibilidade, antes de escrever o ID",
+          "No passe de material, descartando pixels transparentes ali",
+          "Em um passe final que mistura as bordas do card de folha"
+        ],
+        "why": "Depois que um texel transparente venceu o teste de profundidade, o que estava atrás dele já se foi. Descartá-lo ou misturá-lo depois não traz essa superfície de volta."
+      }
+    ]
+  },
+  "hint": "O primeiro passe escreve um ID de triângulo por amostra. O segundo lê esse ID, busca três cantos e reconstrói as listras. Os totais excluem a profundidade."
+}

@@ -1,0 +1,36 @@
+{
+  "source": "2640eeeb8c0b",
+  "name": "Atenuação de áudio",
+  "title": "Atenuação de áudio: como o som enfraquece com a distância",
+  "tagline": "mais baixo com a distância, do jeito certo",
+  "text": "Afaste-se de uma fogueira e ela fica mais baixa, mas não em linha reta. Em campo aberto, cada vez que a distância dobra perde-se cerca de 6 dB, uma curva de ==distância inversa==: os primeiros metros importam muito, os últimos cem quase nada. As engines modelam isso com uma ==distância mínima==, dentro da qual o som fica no volume máximo, uma curva de ==rolloff== e uma distância máxima onde o som é cortado.\n\nNa demo, a faixa de cima usa uma queda linear e a de baixo usa a curva de distância inversa; a diferença entre elas chega a 18 dB nas distâncias médias, que é a diferença entre um som que parece longe e um que parece baixo, mas perto. A distância também remove frequências altas, então um filtro low-pass que fecha com a distância (e atrás de paredes) faz sons distantes soarem distantes. A espacialização então faz o pan do som, ou aplica um HRTF em VR, para o jogador poder apontar para ele.",
+  "sections": {
+    "When to use it": "Para todo som 3D. UI, música e a narração do próprio jogador ficam em 2D.",
+    "Implementation example": "```\ngain = minDist / max(distance, minDist)            // distância inversa: −6 dB a cada dobra\ngain *= 1 - smoothstep(0.8 * maxDist, maxDist, distance)   // fade out, sem corte seco\nif distance > maxDist: stop(voice)\nlowpass.cutoff = 20000 * pow(3000 / 20000, saturate(distance / maxDist))   // passos uniformes em oitavas\nif raycast(listener, source, occluders): lowpass.cutoff = min(lowpass.cutoff, 1500); gain *= 0.5\n```",
+    "Common mistakes": "Rolloff linear para tudo. Uma única distância mínima/máxima para todos os sons. Medir distância a partir da câmera em terceira pessoa, fazendo coisas perto do personagem soarem longe e ficarem mais altas quando a câmera gira. Deixe a câmera decidir esquerda e direita, e meça a distância a partir do personagem. Sem limite de vozes, fazendo 50 sons baixos comerem a mixagem. Oclusão feita com um mudo seco."
+  },
+  "brain": {
+    "fact": "O volume percebido aproximadamente dobra a cada aumento de 10 dB. Os −6 dB por dobra de distância da lei do inverso do quadrado soam, portanto, como uma queda para cerca de dois terços do volume, não metade. Por isso, molde a curva de ouvido, não só pela física."
+  },
+  "question": {
+    "question": "Um alarme de fábrica fica mais baixo com a distância, mas nunca fica em silêncio. Mesmo a 800 m o jogo ainda precisa tocá-lo. Como o volume dele deve mudar?",
+    "answers": [
+      "No máximo de perto, caindo com a distância e suavizando até zero em uma distância máxima",
+      "Igual na fase inteira, desligado manualmente quando o jogador sai da sala",
+      "No máximo até 25 metros, e então de 100% para 0% em um único passo"
+    ],
+    "why": "Um som em campo aberto fica cada vez mais fraco, mas nunca chega a zero. Um fade suave até zero no final soa natural, e além dessa distância o jogo pode parar de tocar o alarme. Com o mesmo volume em todo lugar não dá para ouvir quão longe ele está. Uma parada brusca aos 25 metros é fácil de perceber quando você cruza essa linha.",
+    "practice": [
+      {
+        "question": "Em um jogo de corrida, o motor de um carro soa mais agudo enquanto vem na sua direção e mais grave quando se afasta. Quando um carro que saiu da pista é recolocado nela, o motor dá um guincho por um instante. Por quê?",
+        "answers": [
+          "Ele se moveu muito em um único frame, então o jogo acha que está extremamente rápido",
+          "O som dele reinicia em qualidade menor, ficando áspero por um instante",
+          "Ele cruza o centro do mapa, onde o jogo precisa dividir por zero"
+        ],
+        "why": "A mudança de pitch é o efeito Doppler, que o jogo calcula pela velocidade do carro. Ele divide a distância desde o último frame pelo tempo, então um salto de volta à pista parece uma velocidade altíssima. Zere a velocidade após um salto desses e limite a variação de pitch. Um salto não muda a qualidade do som, e a posição no mapa não importa."
+      }
+    ]
+  },
+  "hint": "Um robô se afasta de uma caixa de som e volta. A linha tracejada é o ar livre real, que perde 6 dB cada vez que a distância dobra. Escolha uma linha em Listen para ouvir."
+}

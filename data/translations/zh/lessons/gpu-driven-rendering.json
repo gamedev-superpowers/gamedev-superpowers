@@ -1,0 +1,86 @@
+{
+  "source": "77bd295ddea6",
+  "name": "GPU 驱动渲染",
+  "title": "GPU 驱动渲染：间接绘制详解",
+  "tagline": "让 GPU 决定画什么，让 CPU 开销不再随场景增长",
+  "text": "一个包含 100,000 个物体的场景对 GPU 来说可能很轻松，却依然达不到 60 fps，因为 CPU 把整帧时间都花在决定画什么上：剔除、排序，以及为每个物体发出一个 draw call。无论 GPU 能承受多少，CPU 开销都会随场景规模不断增长。\n\n在 ==GPU 驱动渲染== 中，CPU 只上传一次场景，由 GPU 来做决定。计算着色器针对相机测试每个物体，并将存活下来的写入缓冲区；随后，==间接绘制==（DrawIndirect、ExecuteIndirect、multi-draw indirect）直接从该缓冲区读取参数，而不再由 CPU 提供。遮挡信息来自 Hi-Z 金字塔，而 ==两阶段剔除== 会先绘制上一帧可见的物体，据此构建金字塔，再测试其余所有物体并补画被误跳过的部分。把网格切分成 64 到 128 个三角形的簇，还能让 GPU 按块剔除物体的局部；Nanite 则把这一思路推向了极致。\n\nUbisoft 在 Assassin's Creed Unity 的演讲（SIGGRAPH 2015）中报告，draw call 减少了 1 到 2 个数量级，但 GPU 开销只略有下降，因此收益主要在 CPU 时间。它的代价是大规模重构：材质必须采用 bindless 或合批，调试也要转入计算缓冲区。如果场景只有几千个物体，实例化和 CPU 剔除就已经足够。",
+  "sections": {
+    "When to use it": "当场景有数万个实例或极高密度的网格、瓶颈在 CPU 绘制提交或 CPU 剔除，且目标平台支持计算着色器与间接绘制（D3D12、Vulkan、Metal、当代主机、桌面端 WebGPU）时使用。如果只有几百到几千个物体、帧时间受限于 GPU 着色或 overdraw，或目标平台较弱（如 OpenGL ES 3.0、WebGL2 和老旧手机），请跳过它，改用实例化、合批和 CPU 剔除。在 Unity 或 Unreal 中，自己动手写之前，先开启引擎内置方案（GPU Resident Drawer、Nanite）。",
+    "Implementation example": "```\n// 伪代码。仅构建一次：inst[i] = { sphere, meshId }。固定槽位：网格 m 拥有 visible[m*cap .. m*cap+cap)\n// 0. 重置：对每个网格 m：drawArgs[m].instanceCount = 0; drawArgs[m].firstInstance = m * cap\n// 1. 剔除 pass，每个实例一个线程，共 ceil(N / 64) 个线程组\ncull(i):\n  if i >= N: return\n  s = inst[i].sphere\n  if !insideFrustum(s): return\n  if occluded(s, hizFromLastFrame): return            // 阶段 1\n  m = inst[i].meshId\n  slot = atomicAdd(drawArgs[m].instanceCount, 1)\n  visible[m * cap + slot] = i\n// 2. 绘制：计数从不回传到 CPU\nfor each mesh m: drawIndexedIndirect(drawArgs, m * stride)    // 或单次 multi-draw\n// 3. 阶段 2：用当前深度构建 Hi-Z，重新测试阶段 1 跳过的实例，绘制新露出的部分\noccluded(s, hiz):\n  r = projectToScreenRect(s)\n  level = ceil(log2(max(r.width, r.height)))          // 矩形此时最多覆盖 2x2 个纹素\n  return s.nearestDepth > max(hiz.fetch2x2(r, level)) // 位于该块中最远遮挡物之后\n```",
+    "Common mistakes": "只用上一帧深度做剔除，导致快速转身时物体消失一帧；应加上第二阶段或让测试更保守。包围体忽略了蒙皮、动画或顶点位移，导致物体在屏幕边缘消失。把可见数量回读到 CPU 来决定绘制大小，这会让停顿卷土重来；应让间接调用直接读取计数缓冲区。把无法放进缓冲区的逐物体状态留着：间接绘制共享同一个管线状态，因此要按着色器合并，并使用 bindless 或纹理数组。DOOM Eternal 正是为此只保留了极少数 uber shader。对透明物体排序：原子追加的顺序不稳定，所以透明物体应留在 CPU 路径。在几乎没有遮挡的场景里跑剔除 pass，这纯属 GPU 开销；Unity 官方文档在 GPU 遮挡部分也提醒了这一点。"
+  },
+  "family": {
+    "intro": "从最轻量到最激进的演进步骤。每一步都保留前一步的做法，并把更多决策移到 GPU 上。",
+    "rows": [
+      {
+        "name": "由 GPU 写入参数的间接绘制",
+        "when": "2012-2015",
+        "idea": "计算着色器填充绘制参数缓冲区，再用一次调用（ExecuteIndirect、multi-draw indirect）完成绘制。",
+        "cost": "一个计算 pass、一个缓冲区，以及整批共享的管线状态。",
+        "good": "CPU 不再触碰逐物体的绘制调用。",
+        "bad": "需要计算着色器和间接绘制支持，且每批只能用一个着色器状态。"
+      },
+      {
+        "name": "物体与簇级剔除",
+        "when": "2015",
+        "idea": "先测实例包围体，再测 64 三角形的簇，只写入存活下来的部分。",
+        "cost": "两个小型计算 pass，以及每个网格的簇数据。",
+        "good": "在 Assassin's Creed Unity 中剔除了 20% 到 40% 的三角形。",
+        "bad": "网格必须在离线阶段切分成簇。"
+      },
+      {
+        "name": "两阶段 Hi-Z 遮挡",
+        "when": "2015",
+        "idea": "先画上一帧的可见集合，构建深度金字塔，再拿其余物体与之测试。",
+        "cost": "一次金字塔构建和第二次剔除 pass，在 Xbox One 上金字塔约耗时 0.06 ms。",
+        "good": "无需手动制作遮挡体，且适用于动态几何体。",
+        "bad": "镜头突然切换时，第一阶段效果较差。"
+      },
+      {
+        "name": "三角形剔除与合并",
+        "when": "2016",
+        "idea": "计算预处理 pass 丢弃背面、屏幕外、极小和被遮挡的三角形，并为每个管线状态写入一个紧凑的索引缓冲区。",
+        "cost": "每组几何体一次计算派发，以及 bindless 资源。",
+        "good": "在 DOOM Eternal 中剔除了约 70% 提交的三角形，最多节省 5 ms。",
+        "bad": "要求着色器变体数量很少。"
+      },
+      {
+        "name": "基于任务着色器与网格着色器的 Meshlet",
+        "when": "2018",
+        "idea": "簇剔除直接进入管线：任务着色器剔除 meshlet，网格着色器输出它们的三角形。",
+        "cost": "重新处理的几何体（64 顶点、126 图元）以及支持网格着色器的硬件。",
+        "good": "剔除无需额外的缓冲区往返。",
+        "bad": "老旧 GPU 和大多数手机不支持。"
+      },
+      {
+        "name": "虚拟化几何体（Nanite）",
+        "when": "2021",
+        "idea": "通过簇层级按屏幕尺寸逐簇选择细节，配合针对微小三角形的软件光栅化器与可见性缓冲区。",
+        "cost": "沉重的离线构建、流式加载，以及现代 GPU。",
+        "good": "开销随屏幕像素而非场景复杂度增长。",
+        "bad": "对材质和形变有限制，并不适合所有平台。"
+      }
+    ]
+  },
+  "question": {
+    "question": "你把剔除移到了计算着色器并改用间接绘制。CPU 帧时间从 9 ms 降到了 2 ms，但 GPU 时间几乎没变。是哪里出问题了吗？",
+    "answers": [
+      "没有：GPU 驱动渲染主要消除 CPU 工作；GPU 依然在绘制相同的可见三角形",
+      "是的：计算 pass 肯定把结果回读给了 CPU，掩盖了 GPU 的节省",
+      "是的：间接绘制无法使用深度缓冲区，所以 GPU 现在把所有东西画了两遍"
+    ],
+    "why": "Ubisoft 在 SIGGRAPH 2015 的演讲指出，draw call 减少了 1 到 2 个数量级，但 GPU 节省幅度不大。主要收益是 CPU 时间不再随物体数量增长。GPU 端的节省来自后续更精细的剔除，例如簇剔除和 Hi-Z 遮挡。",
+    "practice": [
+      {
+        "question": "一个场景用实例化绘制了 25,000 个道具，但 CPU 每帧仍要花 7 ms 测试可见性并录制 draw call。GPU 驱动剔除是如何消除这部分开销的？",
+        "answers": [
+          "由计算着色器测试道具，并自行写入绘制参数",
+          "关卡加载时由 CPU 把全部 25,000 个道具合并成一个网格",
+          "在 CPU 提交之后，由顶点着色器丢弃隐藏的道具"
+        ],
+        "why": "GPU 找出可见道具并填充间接绘制要读取的缓冲区，因此无论道具数量多少，CPU 都只需发出寥寥几次调用。合并成单个网格后无法局部剔除；交给顶点着色器则 CPU 依然要做完所有工作。"
+      }
+    ]
+  },
+  "hint": "在每一模拟帧（每秒 30 帧）中，阶段 1 会用上一帧的 Hi-Z 金字塔测试每个物体。这很快但数据滞后：当相机转动时，新露出的敌人会与旧方向的深度对比而被误剔除，晚一帧才弹出（粉色圆环）。阶段 2 根据阶段 1 的绘制结果重建金字塔，再重测被拒绝的物体，从而把它们补回来。存活物体被打包进一个实例 ID 缓冲区，CPU 每阶段只发一次间接绘制，不回读任何计数。"
+}

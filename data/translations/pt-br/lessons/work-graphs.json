@@ -1,0 +1,42 @@
+{
+  "source": "65409f113c1e",
+  "name": "GPU work graphs",
+  "title": "GPU work graphs explicados",
+  "tagline": "deixe um shader passar trabalho para o próximo shader sem voltar à CPU",
+  "text": "Uma parede procedural precisa de hera. Um passo de compute decide onde os galhos começam, mas quantas folhas cada galho vai gerar só se sabe depois que ele cresce. Com dispatches comuns, a CPU registra cada passo com antecedência, então você reserva buffers para o pior caso, coloca uma barreira entre passos e dispara passos que podem não ter nada para fazer.\n\n==ExecuteIndirect== ajuda: um shader grava o tamanho do próximo dispatch em um buffer e a GPU o lê. Ainda assim, a cadeia de passos continua fixa pela CPU. Em um ==work graph==, você descreve ==nós==, que são shaders, e as ligações entre eles. Um nó grava um pequeno ==registro== para outro nó, e o escalonador da GPU o executa assim que houver espaço, sem ida e volta à CPU. Um nó também pode enviar registros para si mesmo, o que dá recursão limitada.\n\nKuth e colegas (AMD e Coburg University, 2024) usaram isso para gerar hera, barracas de mercado e detalhes no chão enquanto desenhavam, e relataram 79.710 instâncias geradas em 3,74 ms em uma Radeon RX 7900 XTX. Agrupar esses pedidos em menos draws importou mais para eles do que gerá-los: o tempo de renderização caiu de 27,74 ms para 0,62 ms em um dos testes.\n\nO custo é portabilidade e controle. Você precisa de GPU e driver recentes, um buffer de ==backing memory== que o escalonador usa para estacionar registros, um grafo com no máximo 32 nós de profundidade e limites de saída declarados para cada nó. A ordem em que os registros rodam não é fixa, então qualquer coisa que dependa de ordem precisa da sua ajuda.",
+  "sections": {
+    "When to use it": "Use quando o trabalho se ramifica em quantidades conhecidas apenas na GPU e passa por vários estágios: posicionamento procedural, subdivisão recursiva, separação de pixels ou objetos em muitos shaders de material, hierarquias de culling de tamanho variável. Use dispatch comum e ExecuteIndirect quando o número de estágios for fixo e os tamanhos forem fáceis de limitar, ou quando precisar rodar em celulares, na web ou em GPUs antigas.",
+    "Implementation example": "```\nstruct Branch { float3 p; float3 dir; uint depth; };\n\n[Shader(\"node\")] [NodeLaunch(\"thread\")] [NodeMaxRecursionDepth(6)]\nvoid Grow(ThreadNodeInputRecord<Branch> input,\n          [MaxRecords(2)] NodeOutput<Branch> Grow,\n          [MaxRecords(8)] NodeOutput<Leaf> Leaves)\n{\n    Branch b = input.Get();\n    // decide aqui quantos filhos e folhas criar e aloca apenas esses registros\n    uint children = (GetRemainingRecursionLevels() > 0) ? CountForks(b) : 0;\n    ThreadNodeOutputRecords<Branch> forks = Grow.GetThreadNodeOutputRecords(children);\n    for (uint i = 0; i < children; i++) forks.Get(i) = Fork(b, i);\n    forks.OutputComplete();\n}\n```",
+    "Common mistakes": "Declarar limites de saída enormes por segurança, o que infla a memória reservada pelo grafo e pode estourar os limites. Enviar um registro minúsculo por item para um nó que dispara um thread group inteiro para ele. Confiar que os registros chegam em ordem, ou que todos os produtores terminaram, já que não existe um join embutido. Reutilizar a mesma backing memory para duas filas ao mesmo tempo. Lançar sem um caminho alternativo para GPUs sem suporte."
+  },
+  "question": {
+    "question": "Um sistema de culling na GPU tem dois passos fixos: testar instâncias e depois desenhar as sobreviventes. Os tamanhos dos passos são limitados pela contagem de instâncias. Esse é um caso para work graph?",
+    "answers": [
+      "Não: um dispatch ou draw indireto cobre uma cadeia fixa com tamanhos limitados, em muito mais hardware",
+      "Sim: remover a barreira entre os dois passos compensa a backing memory extra em qualquer alvo",
+      "Sim: o culling produz uma quantidade variável de resultados, que argumentos indiretos não expressam bem"
+    ],
+    "why": "Uma contagem variável é exatamente para o que servem os argumentos indiretos. Work graphs compensam quando os estágios e suas ramificações são irregulares. Aqui eles adicionariam um buffer de memória e deixariam GPUs antigas de fora por pouco ganho.",
+    "practice": [
+      {
+        "question": "Seu grafo gera vegetação e desenha um registro de mesh node por planta. O tempo de GPU é dominado por disparar draws minúsculos. Qual é a primeira mudança?",
+        "answers": [
+          "Juntar registros da mesma mesh em um nó aglutinador e emitir menos disparos com instancing",
+          "Aumentar o máximo de registros declarado no produtor para o escalonador enfileirar mais deles",
+          "Dividir o produtor em dois nós para que cada um leve metade das plantas ao mesh node"
+        ],
+        "why": "O overhead é por disparo, então disparos menores em número e mais cheios ajudam. Um limite maior só reserva mais memória, e dividir o produtor mantém igual a quantidade de disparos."
+      },
+      {
+        "question": "Um nó que monta uma lista funciona em uma GPU e gera uma ordem diferente de triângulos a cada frame em outra, causando cintilação onde superfícies se sobrepõem. O que explica isso?",
+        "answers": [
+          "Registros podem ser processados em qualquer ordem, então saídas sobrepostas precisam de separação de profundidade ou modo ordenado",
+          "A backing memory não foi limpa a cada frame, então registros do frame anterior são reproduzidos primeiro",
+          "O limite de recursão varia entre fabricantes, então uma GPU trunca os galhos mais profundos da lista"
+        ],
+        "why": "O escalonador não promete ordem nenhuma, a menos que um modo de rasterização ordenada seja solicitado. Um grafo defasado ou truncado mudaria quais itens existem, não apenas a ordem deles."
+      }
+    ]
+  },
+  "hint": "As duas paredes cultivam a mesma hera. À esquerda, os passos foram fixados com antecedência, então a maioria dos disparos não encontra nada (quadrados apagados) e todo passo termina em uma parada (vermelho). À direita, cada galho envia registros para o próximo shader, e qualquer slot livre pega um."
+}

@@ -1,0 +1,33 @@
+{
+  "source": "6a544162d3c9",
+  "name": "Z-fighting",
+  "title": "O que é z-fighting? Por que superfícies cintilam",
+  "tagline": "Cintilação onde duas superfícies dividem a mesma profundidade",
+  "text": "A faixa amarela em uma estrada é contínua perto da câmera. Mais longe ela se quebra em traços que saltam conforme você se move. Tinta e asfalto estão brigando pelos mesmos pixels, e em cada frame um diferente vence.\n\nPara cada pixel, a placa de vídeo guarda a distância até a superfície no ==depth buffer==. Esse número só pode assumir uma quantidade limitada de valores, e a maioria é gasta bem na frente da câmera. Longe, um passo cobre um longo trecho de estrada. Quando a folga entre tinta e asfalto é menor que um passo, ambos recebem a mesma profundidade e o arredondamento decide quem vence.\n\nPara onde vão os passos depende do ==near plane==, a menor distância que a câmera consegue enxergar. Com 24 bits e um near plane em 0,1 m, um passo a 500 m tem cerca de 15 cm. Em 0,01 m, onde a demo começa, tem cerca de 1,5 m. Aumente “Near plane” e a faixa se mantém firme muito mais longe.\n\n==Reversed-Z== ajuda ainda mais. Ele guarda a profundidade como um número de ponto flutuante e coloca o zero na ponta distante. Floats são mais finos perto do zero, justamente onde os passos faltavam. O preço é que todo efeito que lê profundidade precisa saber disso. E duas faces exatamente no mesmo lugar ainda empatam.",
+  "sections": {
+    "When to use it": "Verifique sempre que duas superfícies quase se tocarem: decals, pôsteres, tinta de estrada, água encontrando um piso, peças modulares sobrepostas. Se a cintilação só aparece longe da câmera, olhe primeiro para o near plane. Se aparece de perto, as superfícies realmente estão no mesmo lugar.",
+    "Implementation example": "```\n// menor folga que um depth buffer de 24 bits consegue separar\nfunction depthGap(distance, near):\n    return distance * distance / (near * 2^24)\n\ncamera.near = 0.1  // tente 0.3 em um jogo ao ar livre\ndecal.depthBias = -1  // em direção à câmera; +1 em API crua com reversed-Z\nassert(depthGap(viewDistance, camera.near) < smallestGapInLevel)\n```",
+    "Common mistakes": "Abaixar o near plane para impedir a câmera de atravessar uma parede. Isso troca um bug perto da câmera por cintilação em todo o resto, então mova a câmera em vez disso. Aumentar o bias do decal até a cintilação parar e depois descobrir o decal aparecendo através de uma parede fina ou flutuando em ângulo baixo. Testar apenas de perto, quando o problema cresce com o quadrado da distância."
+  },
+  "question": {
+    "question": "Inverter a profundidade em um target UNORM de 24 bits quase não muda a cintilação distante. Qual mudança dá à inversão sua vantagem de precisão?",
+    "answers": [
+      "Usar profundidade em float com near em um e teste maior-que",
+      "Manter profundidade fixa e aproximar o near plane",
+      "Manter profundidade fixa e trocar os valores de clear novamente"
+    ],
+    "why": "Códigos de ponto fixo são espaçados igualmente na profundidade armazenada. Códigos de ponto flutuante se concentram perto do zero, que a inversão atribui às longas distâncias.",
+    "practice": [
+      {
+        "question": "Reversed-Z guarda a profundidade como um float de 32 bits, com 1 no near plane e 0 ao longe. Por que isso elimina quase toda a cintilação à distância?",
+        "answers": [
+          "Floats são mais finos perto de 0, onde superfícies distantes agora caem",
+          "Inverter a comparação dá mais dígitos a cada float",
+          "Superfícies além de 500 metros não escrevem mais sua profundidade"
+        ],
+        "why": "A perspectiva espreme tudo que está longe em uma faixa minúscula de valores. Floats têm muito mais valores perto de 0 do que perto de 1, e isso compensa a compressão. A comparação apenas segue a nova direção e não adiciona precisão. Superfícies distantes continuam escrevendo sua profundidade."
+      }
+    ]
+  },
+  "hint": "Depth buffer real na GPU. Visão teleobjetiva por uma estrada de 12 km; a faixa amarela é um decal sobre o asfalto. Compare onde a curva Z padrão cruza a linha de decal de 1 mm com o Reverse-Z float32."
+}

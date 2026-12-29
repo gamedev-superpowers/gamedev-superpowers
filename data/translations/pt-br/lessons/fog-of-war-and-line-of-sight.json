@@ -1,0 +1,41 @@
+{
+  "source": "94e2fe0b9d25",
+  "name": "Névoa de guerra",
+  "title": "Névoa de guerra e linha de visão em uma grade",
+  "tagline": "O que suas unidades veem agora, o que viram antes e o que ninguém viu",
+  "text": "Seu batedor passa pelo acampamento inimigo e o mapa se ilumina ao redor dele. Dez segundos depois o batedor está morto, e o quartel que você avistou continua desenhado lá, escurecido e talvez desatualizado. ==Névoa de guerra== mantém três respostas para cada célula: nunca vista, vista antes, vista agora. A do meio lembra terreno e construções, não soldados em movimento.\n\nVer agora é uma questão de ==linha de visão==. Um círculo ao redor de cada unidade enxerga através de paredes. Uma inundação por células abertas é fácil, mas contorna esquinas. ==Shadowcasting== varre para fora fileira por fileira e estreita sua visão em cada parede, visitando cada célula cerca de uma vez. Faça-o simétrico: se eu consigo ver você, você deve conseguir me ver.\n\nAltura adiciona outra regra. A equipe de StarCraft decidiu esconder unidades em terreno elevado das unidades abaixo. Patrick Wyatt, que reconstruiu sua névoa, escreveu que um jogo fica muito mais complicado assim que o inimigo pode agir fora de vista.\n\nRecalcular cada unidade a cada tick desperdiça trabalho. Dê a cada célula um ==contador== de quantas unidades a veem. Quando uma unidade entra em uma nova célula, subtraia sua visão antiga e some a nova. Uma unidade parada não custa nada.\n\nDepois faça parecer certo e mantenha honesto. League of Legends mantinha sua névoa em uma grade de 128 por 128, e as bordas mostravam degraus. A Riot ampliou a imagem para 512 por 512 e a borrou, deixando as regras grossas. Tinta preta também não esconde nada de um cliente hackeado, então em um jogo competitivo o servidor não deve enviar o que você não pode ver.",
+  "sections": {
+    "When to use it": "Estratégia, táticos, roguelikes e jogos de sobrevivência onde não saber faz parte do jogo: reconhecimento, emboscadas, exploração. Mantenha os três estados quando o mapa em si é segredo. Descarte “nunca vista” quando o mapa é público, como em uma arena conhecida. Para o cone de visão de um único guarda, lance alguns raios. Para luz e sombra em torno de paredes de forma livre, use um polígono de visibilidade construído a partir de segmentos de reta.",
+    "Implementation example": "```\n// por equipe: count[c] = observadores que veem a célula c agora\nupdate(u):\n    if u.cell == u.lastCell and not u.dirty: return\n    for c in u.seen: count[c] -= 1          // a lista que ela adicionou\n    view = fieldOfView(u.cell, u.radius, blocks(u))\n    for c in view: explored[c] = true\n    // a borda de um penhasco bloqueia visão, mas continua oculta\n    u.seen = cells of view with height <= height[u.cell]\n    for c in u.seen: count[c] += 1\n    u.lastCell = u.cell; u.dirty = false\n\nblocks(u): c -> isWall(c) or height[c] > height[u.cell]\n\nstate(c) = VISIBLE  if count[c] > 0\n           EXPLORED if explored[c]\n           else UNKNOWN\n\non death(u): for c in u.seen: count[c] -= 1\non wall or door change: mark viewers in range dirty\n```",
+    "Common mistakes": "Testar apenas distância, fazendo paredes não servirem para nada. Contar a borda do penhasco que parou a visão como vista, o que mostra as unidades paradas nela. Deixar um lado ver e atirar em uma unidade que não consegue ver de volta, por acidente. Recalcular a visão antiga para subtraí-la depois que uma parede mudou, deixando contagens que nunca voltam a zero: guarde a lista que você adicionou. Mostrar vida ou posição ao vivo em uma célula que está apenas explorada. Esconder um modelo enquanto seu som, barra de vida, círculo de seleção ou alvo de clique o entrega. Enviar um efeito uma vez, fazendo uma unidade sair da névoa na pose errada. Borrar tão largo que ninguém consegue dizer onde a visão termina."
+  },
+  "question": {
+    "question": "No seu jogo de estratégia, uma parede é destruída e depois um pedaço do mapa continua iluminado embora nenhuma unidade esteja lá. Qual é a correção provável?",
+    "answers": [
+      "Armazenar as células adicionadas por cada unidade e subtrair exatamente essa lista",
+      "Zerar todas as contagens e reconstruir todas as visões em cada tick",
+      "Escurecer qualquer célula depois de ficar iluminada por alguns segundos"
+    ],
+    "why": "Se a visão antiga for calculada de novo depois que a parede caiu, ela difere do que foi adicionado e algumas contagens nunca voltam a zero. Uma reconstrução completa esconde o bug a um custo alto. Um temporizador esconde células que unidades ainda veem.",
+    "practice": [
+      {
+        "question": "Jogadores do seu jogo de estratégia online rodam uma ferramenta que mostra toda unidade inimiga, embora seu shader as pinte de preto. O que você muda?",
+        "answers": [
+          "Enviar ao cliente apenas os inimigos que sua equipe pode ver ou logo poderia",
+          "Embaralhar as posições dos inimigos na memória até que a unidade seja vista",
+          "Desenhar a névoa em um passo posterior que a ferramenta não consegue desligar"
+        ],
+        "why": "Tudo o que chega ao cliente pode ser lido. Embaralhar só atrasa a ferramenta, porque o jogo precisa desembaralhar o valor em algum lugar, e nenhuma ordem de desenho protege dados na memória."
+      },
+      {
+        "question": "Um roguelike usa flood fill para visão, e testadores dizem que monstros dobrando a esquina ficam visíveis. O que você usa no lugar?",
+        "answers": [
+          "Shadowcasting, para que paredes bloqueiem as células atrás delas",
+          "O mesmo flood fill com o raio reduzido perto de qualquer parede",
+          "Um círculo simples que ignora paredes mas tem um raio menor"
+        ],
+        "why": "Um flood fill mede até onde se pode andar, não o que se pode ver. Encolher perto de paredes ainda dobra esquinas, e um círculo enxerga direto através delas."
+      }
+    ]
+  }
+}

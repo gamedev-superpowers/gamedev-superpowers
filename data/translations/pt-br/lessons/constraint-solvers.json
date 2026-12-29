@@ -1,0 +1,86 @@
+{
+  "source": "9cadb5efab53",
+  "name": "Restrições e solvers",
+  "title": "Solvers de restrições em física: por que pilhas tremem",
+  "tagline": "Por que cordas esticam, pilhas tremem e passos curtos ajudam",
+  "text": "Pendure uma bola pesada em uma corda e a corda estica como borracha, embora o código dê a cada elo um comprimento fixo. Empilhe algumas caixas e as de baixo afundam umas nas outras.\n\nUma regra como o comprimento de um elo é uma ==restrição==. Uma sozinha é fácil de manter: quando duas pontas estão longe demais, puxe-as para perto. Mas vizinhos compartilham um ponto, então consertar um elo afasta o próximo de novo. Um ==solver de restrições== percorre todas as regras em sequência e depois recomeça, e cada passada deixa um erro menor. Um frame só tem tempo para poucas passadas. O esticamento que você vê é o erro que sobrou.\n\nAs passadas ajudam mais depois de um movimento curto. Então divida o frame em ==substeps==: mova um pouco, corrija e repita. A gravidade tem menos tempo para afastar os elos. Na demo, ambas as cordas recebem o mesmo número de passadas por frame. A da esquerda recebe todas depois de um movimento longo, e estica cerca de três vezes mais do que a da direita.\n\nSubsteps também custam tempo: tudo precisa ser movido mais vezes, e às vezes as colisões precisam ser encontradas de novo. Um peso grande em elos leves continua sendo o caso mais difícil. Aumente o peso na demo e ambas as cordas esticam mais.",
+  "sections": {
+    "When to use it": "Use as juntas e contatos da engine para corpos rígidos, ragdolls e veículos. Eles já carregam anos de trabalho em empilhamento, atrito e sleep. Escreva seu próprio solver baseado em posição para cordas, correntes, tecidos, cabelo, ganchos e tentáculos, onde são cerca de cinquenta linhas e as juntas da engine esticam ou custam demais, e para simulações que precisam de determinismo ou um visual estilizado. Quando algo estica ou treme, gaste o orçamento nesta ordem: mais substeps, menor razão de massa entre corpos conectados, mais iterações e só então restrições mais macias ou mais rígidas.",
+    "Implementation example": "```\n// corda XPBD, um frame: substeps, cada um com UMA passada\nh = dt / substeps\nrepeat substeps:\n  for p in particles:  p.prev = p.x;  p.v += g*h;  p.x += p.v*h\n  for c in constraints: c.lambda = 0\n  repeat iterations:                          // geralmente 1\n    for c in constraints:                     // distância a-b, comprimento de repouso L\n      d = |b.x - a.x|;  C = d - L;  n = (b.x - a.x) / d\n      alpha = c.compliance / (h*h)            // 0 = rígido\n      dl = (-C - alpha*c.lambda) / (a.w + b.w + alpha)\n      a.x -= a.w*dl*n;  b.x += b.w*dl*n;  c.lambda += dl\n  for p in particles:  p.v = (p.x - p.prev) / h\n// w = inverso da massa; pontos fixos têm w = 0\n```",
+    "Common mistakes": "Aumentar o número de iterações para corrigir esticamento quando o problema real é um passo enorme ou uma razão de massa acima de cerca de 10 para 1, fazendo o custo subir enquanto a corda continua esticando. Limitar o impulso de cada iteração em vez do impulso acumulado do passo inteiro, o que faz contatos em repouso tremerem. Aplicar impulsos em cache enquanto ainda lê velocidades de aproximação para o quique, o que pode explodir uma pilha parada. Pular o warm starting, fazendo uma pilha ter que resolver o próprio peso do zero a cada frame e ficar afundada em si mesma. Ajustar a rigidez de PBD em um frame rate e contagem de iterações, depois lançar em outro, onde a mesma corda parece duas vezes mais rígida ou metade mais rígida. Resolver restrições em uma ordem fixa a cada frame, o que puxa correntes e pilhas para um lado, e esquecer que a ordem importa para a convergência. Deixar um corpo controlado pelo jogador puxar um objeto leve através de uma junta rígida sem limite de força."
+  },
+  "family": {
+    "intro": "Solvers de restrições para jogos, do mais antigo ao mais recente. São parentes próximos: todos visitam as restrições uma de cada vez e repetem.",
+    "rows": [
+      {
+        "name": "Relaxação em partículas Verlet",
+        "when": "2001",
+        "idea": "Move posições para que cada restrição valha, repete algumas vezes; a velocidade é implícita.",
+        "cost": "1 passada costuma bastar para tecido",
+        "good": "Código minúsculo e não explode.",
+        "bad": "A rigidez depende do número de iterações, e corpos rígidos exigem cuidado extra."
+      },
+      {
+        "name": "Impulsos sequenciais (Gauss-Seidel projetado)",
+        "when": "2005",
+        "idea": "Aplica um impulso por restrição para corrigir velocidades, repete, guarda impulsos acumulados e usa warm start.",
+        "cost": "4 a 10 iterações por passo",
+        "good": "Pilhas estáveis e bom atrito; o padrão em Box2D, Bullet e PhysX.",
+        "bad": "Precisa de muitas iterações para altas razões de massa e correntes longas."
+      },
+      {
+        "name": "Position based dynamics (PBD)",
+        "when": "2007",
+        "idea": "Prevê posições, projeta cada restrição nelas e deriva a velocidade do deslocamento.",
+        "cost": "algumas iterações por passo",
+        "good": "Incondicionalmente estável e fácil de estender para tecidos, corpos macios e fluidos.",
+        "bad": "A rigidez muda com o número de iterações e o passo de tempo."
+      },
+      {
+        "name": "XPBD",
+        "when": "2016",
+        "idea": "PBD com compliance e um multiplicador de Lagrange acumulado por restrição.",
+        "cost": "o mesmo do PBD",
+        "good": "Rigidez em unidades físicas que não depende do passo nem das iterações, além de forças de restrição.",
+        "bad": "Ainda converge devagar com grandes razões de massa sem substeps."
+      },
+      {
+        "name": "Passos curtos (substepping, TGS)",
+        "when": "2019",
+        "idea": "Substitui n iterações por n substeps de uma iteração cada.",
+        "cost": "mesmo trabalho de restrição, mais trabalho de integração",
+        "good": "Menos esticamento, menos amortecimento e melhor estabilidade pelo mesmo custo.",
+        "bad": "A detecção de colisão geralmente roda uma vez por frame, então corpos rápidos ainda precisam de cuidado."
+      },
+      {
+        "name": "Soft step (Box2D v3)",
+        "when": "2024",
+        "idea": "Substeps com restrições macias, depois uma passada de relaxação e uma passada de restituição.",
+        "cost": "4 substeps por padrão",
+        "good": "Juntas rígidas e pilhas estáveis sem tremedeira de Baumgarte.",
+        "bad": "Mais estágios para entender do que o PGS simples."
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma corda estica a 30 Hz com oito passadas. Como você pode comparar substeps sem pagar por mais projeções de distância?",
+    "answers": [
+      "Comparar oito passadas de uma vez contra duas passadas em cada um de quatro passos mais curtos",
+      "Comparar oito passadas de uma vez contra oito passadas em cada um de quatro passos mais curtos",
+      "Comparar oito passadas de uma vez contra uma passada depois de quadruplicar a carga"
+    ],
+    "why": "Ambos os esquemas no primeiro teste visitam cada elo oito vezes. Meça o esticamento máximo e o tempo real porque o trabalho de integração também muda.",
+    "practice": [
+      {
+        "question": "Uma pilha de caixas de madeira de 5 kg treme e afunda quando uma bigorna de 500 kg cai em cima. Além de adicionar substeps, o que ajuda um solver iterativo de Gauss-Seidel a estabilizar a pilha?",
+        "answers": [
+          "Usar warm start a partir dos impulsos em cache do frame anterior e manter razões de massa abaixo de ~10:1",
+          "Zerar os impulsos de contato em cache a cada frame para que forças antigas não façam as caixas quicarem",
+          "Aumentar a gravidade nas caixas mais leves para que a força para baixo equilibre a bigorna"
+        ],
+        "why": "Uma razão de massa de 100:1 faz solvers iterativos convergirem dolorosamente devagar. O warm starting carrega as forças de suporte do último passo, e massas mais próximas deixam as poucas passadas disponíveis chegarem a uma resposta."
+      }
+    ]
+  },
+  "hint": "Mesmo número de passadas por frame. O arco pontilhado é o alcance de uma corda sem esticar. Os elos mais quentes foram os que mais esticaram."
+}

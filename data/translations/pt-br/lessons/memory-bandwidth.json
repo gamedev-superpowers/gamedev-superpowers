@@ -1,0 +1,52 @@
+{
+  "source": "505ec98f29b8",
+  "name": "Orçamentos de largura de banda de memória",
+  "title": "Largura de banda de memória da GPU: o custo dos render targets",
+  "tagline": "conte os bytes que cada passe em tela cheia lê e escreve, antes de contar instruções",
+  "text": "Um efeito de pós-processamento com três linhas de código de shader é barato em 1080p no seu desktop, mas leva várias vezes mais tempo em 4K ou em um PC portátil. A matemática não mudou; os bytes mudaram. Cada passe em tela cheia lê imagens inteiras da memória e escreve imagens inteiras de volta, e esse tráfego tem um limite de velocidade.\n\nEsse limite é a ==largura de banda de memória==: o número de bytes que o dispositivo consegue transferir por segundo. Uma GeForce RTX 5060 move até 448 GB por segundo. O primeiro Steam Deck move 88, e sua CPU e GPU dividem isso. Conte como se fosse dinheiro. Um frame em 4K tem 8,3 milhões de pixels; um ==G-buffer== de quatro targets RGBA16F usa 32 bytes por pixel antes da profundidade, então escrevê-lo uma vez dá 265 MB, e o passe de iluminação lê tudo de volta. Um target HDR RGBA16F usa 8 bytes por pixel, e cada passe de pós-processamento lê e escreve de novo. Some os passes e multiplique por 60 para estimar bytes por segundo a 60 fps. Divida os bytes por frame pela largura de banda para ter uma estimativa de tempo. Cache e compressão podem reduzir o tráfego externo, enquanto leituras extras podem aumentá-lo.\n\nAs soluções giram em torno de bytes. ==Formatos de render target== menores (R11G11B10F em vez de RGBA16F, normais empacotadas), menos passes combinando efeitos em um só e manter dados no chip: GPUs mobile baseadas em tiles conseguem manter dados temporários de um tile em memória rápida entre passes compatíveis. GPUs desktop comprimem render targets com ==compressão delta de cor==, cuja eficácia depende dos formatos e de como você escreve os dados. O visibility buffer (Burns e Hunt, JCGT 2013) escreve apenas IDs de triângulo e instância — quatro ou oito bytes por amostra naquele artigo — e faz o shading depois.",
+  "sections": {
+    "When to use it": "Use um orçamento de largura de banda sempre que a resolução subir, quando você mirar portáteis, celulares ou VR standalone, e sempre que um passe ficar mais lento após uma mudança de formato ou resolução sem alterar o shader. Importa mais para renderizadores deferred e pilhas longas de pós-processamento, onde imagens em tela cheia são lidas e escritas muitas vezes por frame.",
+    "Implementation example": "```\n// Frame deferred em 4K, bytes por frame\npx      = 3840 * 2160                 // 8.3 M\ngbuffer = px * 36 * 1.4               // 4 x RGBA16F + depth, 1.4x overdraw = 418 MB\nlight   = px * (36 + 8)               // lê G-buffer, escreve HDR           = 365 MB\npost    = 6 * px * 8 * 2              // seis passes HDR leitura+escrita    = 796 MB\ntotal   = 1.58 GB -> 95 GB/s a 60 fps\nestimate = total / (90 GB/s)          // perto do que um portátil tem: ~17.5 ms se cada byte cruzar o barramento\n```",
+    "Common mistakes": "Medir contagem de instruções de shader enquanto o passe está esperando pela memória. Usar RGBA16F ou RGBA32F em todo target intermediário por hábito. Um passe em tela cheia para cada efeito pequeno, cada um lendo e escrevendo a imagem inteira. Armazenar attachments transientes no mobile (STORE_OP_STORE em um depth buffer que ninguém lê), escrevendo megabytes por frame à toa. Escritas parciais de canal, flag de storage usage ou formatos typeless em render targets, que desativam silenciosamente a compressão de framebuffer.",
+    "Why it matters today": "A resolução cresceu mais rápido do que a largura de banda de memória: 4K tem quatro vezes os pixels de 1080p, enquanto PCs portáteis e celulares dividem um barramento estreito entre CPU e GPU. GPUs mobile baseadas em tiles, compressão de framebuffer, upscalers que renderizam menos pixels e visibility buffers em renderizadores estilo Nanite existem, em grande parte, para mover menos bytes."
+  },
+  "question": {
+    "question": "Uma pilha de seis passes de pós-processamento roda em 1,1 ms em 1080p no desktop, mas leva 7 ms em 1440p em um PC portátil. Simplificar a matemática do shader em cada passe quase não economiza nada. O que você deve tentar primeiro?",
+    "answers": [
+      "Cortar os bytes: formatos HDR menores, mesclar passes, rodar blurs em meia resolução",
+      "Subir o shader model para o compilador emitir instruções matemáticas mais rápidas",
+      "Adicionar mais passes de pós-processamento com matemática mais simples para cada um terminar mais cedo"
+    ],
+    "why": "A contagem de pixels e o dispositivo mudaram. A pouca resposta à matemática mais simples faz valer a pena testar o tráfego de memória. Compare contadores de DRAM e tempos de passe no mesmo portátil após reduzir os bytes intermediários.",
+    "practice": [
+      {
+        "question": "Em 4K, seus seis passes de pós-processamento leem e escrevem uma imagem RGBA16F cada, cerca de 800 MB por frame no total. Nada usa o canal alpha, então você troca todas essas imagens para R11G11B10F. Qual tráfego você espera, antes de caches e compressão?",
+        "answers": [
+          "Cerca de 400 MB por frame",
+          "Cerca de 600 MB por frame",
+          "Cerca de 200 MB por frame"
+        ],
+        "why": "RGBA16F ocupa 8 bytes por pixel e R11G11B10F ocupa 4, então tanto as leituras quanto as escritas caem pela metade. Remover só o alpha deixaria 600 MB, mas os três canais de cor também encolhem. Para 200 MB você precisaria de 2 bytes por pixel."
+      },
+      {
+        "question": "Uma captura do seu jogo de celular mostra o depth buffer inteiro sendo escrito na memória ao final do passe principal de cada frame. Nenhum passe posterior o lê. O que você muda?",
+        "answers": [
+          "Marcar o attachment de profundidade para que seu conteúdo não seja armazenado",
+          "Trocar o depth buffer para 16 bits, para a escrita ficar menor",
+          "Limpar o depth buffer ao final do passe, antes do store"
+        ],
+        "why": "Em uma GPU baseada em tiles, a profundidade pode viver e morrer na memória do tile, então não armazená-la elimina a escrita inteira. Um formato menor ainda escreve algo que ninguém lê, e limpar antes do store ainda grava um buffer inteiro."
+      },
+      {
+        "question": "Você permite que um compute shader escreva no seu color target principal adicionando a flag de storage usage. Desde então, o passe que desenha a cena nele custa mais na GPU desktop, com os mesmos shaders e câmera. O que você verifica?",
+        "answers": [
+          "Se a flag desativou a compressão de framebuffer naquele target",
+          "Se a flag fez o driver manter aquele target em memória mais lenta",
+          "Se os pixel shaders agora rodam em precisão total em vez de meia precisão"
+        ],
+        "why": "Storage usage pode desativar silenciosamente a compressão em algumas GPUs, e aí cada escrita no target move mais bytes. A flag não tira a imagem da memória de vídeo nem muda a precisão do shader."
+      }
+    ]
+  },
+  "hint": "Cada passe em tela cheia lê alguns targets e escreve outros, e cada byte cruza o barramento de memória. Em cima: os bytes que um frame move, passe a passe. Embaixo: quanto de um frame de 60 fps o barramento precisa só para carregá-los, antes de uma única instrução de shader. Mude para 4K, um G-buffer gordo e um portátil: só o barramento consome boa parte do frame. Depois teste um G-buffer mais enxuto, R11G11B10F em vez de RGBA16F, ou menos passes de pós-processamento, e veja a barra encolher. O visibility buffer escreve 8 bytes por pixel em vez de 16 a 36, razão pela qual renderizadores estilo Nanite o usam."
+}

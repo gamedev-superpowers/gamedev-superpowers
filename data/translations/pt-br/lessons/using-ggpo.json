@@ -1,0 +1,42 @@
+{
+  "source": "ec19d38b8214",
+  "name": "Usando uma biblioteca de rollback: GGPO",
+  "title": "Como usar GGPO: salvar, carregar e avançar",
+  "tagline": "Entregue seus inputs à biblioteca e dê a ela um jeito de retroceder seu jogo",
+  "text": "Você tem um jogo de dois jogadores que responde bem offline e parece lento online, e ouviu dizer que ==rollback== resolve isso. O rollback prevê os botões do outro jogador e, quando a previsão falha, restaura um frame antigo e simula novamente até o presente. Escrever as previsões, os pacotes e a sincronização de relógio por conta própria já é um projeto inteiro. A ==GGPO==, biblioteca de Tony Cannon hoje gratuita sob licença MIT, cuida dessa parte.\n\nO acordo é bem direto. Você informa à biblioteca seus inputs locais a cada frame, pergunta quais inputs usar para todos os jogadores, executa um passo do jogo e avisa que fez isso. Ela pede três coisas por meio de callbacks: ==salvar== todo o estado do jogo em um buffer, ==carregar== esse estado de volta e ==avançar== um frame sem desenhar. Quando um rollback é necessário, ela carrega e chama o avanço até você voltar ao presente.\n\nA biblioteca não torna seu jogo capaz disso sozinha. A simulação precisa ser determinística, todo o estado dela precisa estar no que você salva, e um passo precisa ser barato o suficiente para rodar várias vezes dentro de um único frame. Um contador estático em uma função, um gerador aleatório que você esqueceu de salvar ou um som tocado dentro do passo quebram o sistema. O modo ==sync test== da GGPO ajuda: ele faz rollback de um frame a cada frame, offline, e para quando as duas execuções divergem.\n\nO design também sente isso. A Iron Galaxy lançou Divekick com GGPO, e o designer disse depois que o início instantâneo dos pulos e chutes fazia os rollbacks parecerem teleportes; alguns frames de start-up teriam escondido boa parte disso.",
+  "sections": {
+    "When to use it": "Use GGPO ou uma biblioteca semelhante em um jogo peer-to-peer de dois a quatro jogadores com estado pequeno e timing preciso: jogos de luta, plataformas competitivos, esportes arcade. Ela limita a previsão a 8 frames e a sessão a 4 jogadores, e o repositório compila no Windows. Escolha outra solução para um jogo com servidor autoritativo, mundos grandes ou uma engine cuja física você não consegue salvar e reexecutar.",
+    "Implementation example": "```\n// todo callback é obrigatório, mesmo que apenas retorne true\ncb.save_game_state = [](buf, len, checksum, frame) { copy state into *buf; };\ncb.load_game_state = [](buf, len)                  { copy buf over state; };\ncb.advance_frame   = [](flags) { inputs = sync(); step(state, inputs);\n                                 ggpo_advance_frame(s); };   // sem desenho, sem som\n\n// uma vez por frame\nggpo_idle(s, ms_to_spare);            // pacotes e rollbacks acontecem aqui\nr = ggpo_add_local_input(s, me, &pad, sizeof pad);\nif (GGPO_SUCCEEDED(r)) r = ggpo_synchronize_input(s, all, sizeof all, &gone);\nif (GGPO_SUCCEEDED(r)) {\n    step(state, all);                 // use estes inputs, não o controle direto\n    ggpo_advance_frame(s);\n}                                     // senão: não avance este frame\nrender(state);\n```",
+    "Common mistakes": "Avançar o jogo com o controle que você acabou de ler em vez dos inputs retornados pela biblioteca. Avançar mesmo assim quando synchronize retorna erro, o que geralmente indica que o limite de previsão foi atingido. Salvar ponteiros para memória que mudou de lugar. Deixar o estado do gerador aleatório, uma variável estática ou um timer fora do estado salvo. Tocar efeitos dentro do advance, fazendo com que se repitam. Ignorar o evento de sincronização de tempo, fazendo um jogador correr na frente e absorver todos os rollbacks."
+  },
+  "question": {
+    "question": "Seu jogo com GGPO roda bem offline, mas duas máquinas divergem depois de um minuto. O que encontra a causa mais rápido?",
+    "answers": [
+      "Rodar a sessão de sync test, que faz rollback de cada frame em uma máquina e para ao detectar uma diferença",
+      "Aumentar o frame delay, para que menos previsões sejam feitas e menos rollbacks possam dar errado",
+      "Enviar o estado completo do jogo de um jogador a cada segundo e sobrescrever a cópia do outro"
+    ],
+    "why": "Um desync é um passo que não se repete de forma idêntica. O sync test reproduz isso de forma isolada e imediata; mais atraso apenas torna o problema mais raro, e copiar o estado só o esconde.",
+    "practice": [
+      {
+        "question": "ggpo_synchronize_input retorna um erro neste frame. O que o jogo deve fazer?",
+        "answers": [
+          "Pular o passo da simulação neste frame, continuar chamando idle e desenhar o estado atual",
+          "Avançar com os últimos inputs disponíveis, para que a animação não congele na tela",
+          "Avançar com o controle local e um controle remoto vazio, deixando o rollback corrigir depois"
+        ],
+        "why": "A biblioteca normalmente atingiu o limite de previsão. Avançar além dele cria frames que não podem mais sofrer rollback."
+      },
+      {
+        "question": "Online, golpes rápidos parecem teleportar quando são corrigidos, embora não haja desync. Qual mudança ajuda mais?",
+        "answers": [
+          "Dar a esses golpes alguns frames de start-up, para que a correção corte menos conteúdo visível",
+          "Prever que o oponente não está fazendo nada, para que nenhum golpe errado apareça na tela",
+          "Salvar o estado a cada dois frames, o que reduz pela metade o tamanho de cada rollback"
+        ],
+        "why": "Um rollback esconde os primeiros frames da ação do oponente. Se nada muito brusco acontece neles, perde-se pouco visualmente. O designer de Divekick citou os pulos instantâneos como a causa desse efeito."
+      }
+    ]
+  },
+  "hint": "Pule e chute no ar. Aumente o tempo de ida e volta e observe quantas folhas são descartadas."
+}

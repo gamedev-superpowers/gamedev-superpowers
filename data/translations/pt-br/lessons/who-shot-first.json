@@ -1,0 +1,42 @@
+{
+  "source": "07c1d87aecfc",
+  "name": "Quem atirou primeiro: networking em Halo: Reach",
+  "title": "Netcode de Halo: Reach: quem atirou primeiro?",
+  "tagline": "Decida quem tem razão, depois decida onde o atraso se esconde",
+  "text": "Você aperta o gatilho para levantar o escudo, vê a granada chegando, tem certeza de que conseguiu, e morre. A sua tela e a tela do host discordam, e só uma delas pode valer. Halo: Reach tinha o console de um dos jogadores como host, 16 jogadores, conexões domésticas e centenas de objetos capazes de parar uma bala.\n\nA palestra de David Aldridge na GDC 2011 parte de uma divisão que muitos jogos copiam. O ==host decide== tudo o que um trapaceiro gostaria de controlar: vida, dano, projéteis. Os clients ==preveem== o que precisa parecer imediato. Depois, para cada mecânica, você pergunta ==onde o lag está escondido==. Um round trip precisa ir para algum lugar. Jogar uma granada começa a mover o braço na hora, mas a granada só sai da mão quando o host autoriza, e os jogadores não percebiam porque o braço ocupa a tela enquanto isso. Se você não encontrar para onde o lag foi, você não o removeu: você está devendo esse tempo, e ele volta como um warp ou duas telas que discordam.\n\nO Armor Lock mostra o quão difícil isso pode ser. Prever o escudo inteiro no client falhou, e esperar pelo host também, como aconteceu no beta público: os jogadores viam o botão apertado e ainda assim levavam a granada. A correção lançada mudou o jogo. O host ==encurta o wind-up== pelo round trip medido, então o escudo aparece quando seu dono espera. Todo o resto o vê alguns frames mais cedo e quase não liga.\n\nA outra metade é largura de banda. Atualizações de estado só têm garantia de chegar eventualmente e eventos podem ser descartados, então o host pode ranquear cada objeto para cada client e preencher cada pacote de cima para baixo. Isso entrega um jogo de 16 jogadores em cerca de 250 kbit/s, ao preço de trabalho real: casos especiais acumulados a partir de reclamações de jogadores, cálculos de prioridade que custam CPU e ferramentas para descobrir por que algo pareceu com lag.",
+  "sections": {
+    "When to use it": "Use essa forma de decidir para qualquer jogo de ação autoritativo no servidor ou no host, recurso por recurso, antes de escrever o netcode. Importa mais para movimentos defensivos com timing, arremessos, trocas corpo a corpo e animações pareadas. Importa menos em co-op, onde confiar no client custa pouco, e não se aplica a jogos lockstep ou rollback, onde toda máquina roda a mesma simulação.",
+    "Implementation example": "```\n// um escudo com wind-up de 3 frames, autoritativo no host\n// client\non button:  play windup_anim            // na hora: cosmético\n            send RequestShield\non ShieldOn from host: show shield, become solid\n\n// host\non RequestShield from p:\n    delay = max(0, WINDUP - rtt_frames(p))   // paga o round trip aqui\n    after delay: p.invulnerable = true\n                 broadcast ShieldOn(p)\n```\nO custo é explícito: todos menos p veem um wind-up mais curto, e um ping muito alto o remove por completo. Limite o quanto você cede.",
+    "Common mistakes": "Prever um resultado no client sem plano para o caso de a resposta ser não. Esperar pelo host antes de mostrar qualquer coisa, fazendo o botão parecer quebrado. Esconder o lag do jogador errado: quem apertou o botão se importa com o frame exato, os outros raramente. Enviar tudo de forma confiável, o que cria fila em uma conexão ruim. Uma única prioridade para uma classe inteira de objetos, o que certa vez deixou granadas paradas no chão consumirem cerca de um quinto da banda de Reach. Julgar lag pelo fato de os testadores terem vencido ou não."
+  },
+  "question": {
+    "question": "Um parry precisa parecer exato para o jogador que o aperta, em um jogo autoritativo no host com round trips de 150 ms. Qual design esconde melhor o atraso?",
+    "answers": [
+      "Comece o golpe na hora e faça o host abrir a janela de parry mais cedo pelo round trip daquele jogador",
+      "Comece o golpe quando o host confirmar, para que a animação e a janela sempre concordem",
+      "Deixe o client que dá o parry decidir se funcionou e faça o host aceitar o resultado"
+    ],
+    "why": "O jogador vê a janela onde espera e o host ainda decide. Esperar faz o botão parecer morto, e confiar no client entrega o resultado a um trapaceiro.",
+    "practice": [
+      {
+        "question": "Um arremesso de granada começa instantaneamente no client e nenhum passo jamais espera pelo host. O que você deve esperar?",
+        "answers": [
+          "O atraso não foi removido, então as duas máquinas vão discordar e algo vai dar warp",
+          "O arremesso agora está livre de latência, restando apenas a largura de banda da granada",
+          "O host vai rodar um frame atrás, o que a interpolação cobre para todo mundo"
+        ],
+        "why": "Se nada pagou o round trip, a granada do client saiu antes da do host. Essa diferença precisa ser reconciliada depois."
+      },
+      {
+        "question": "Testadores dizem que uma partida pareceu com lag, mas os logs mostram banda sobrando. O que a Bungie encontrou por trás de alguns desses relatos?",
+        "answers": [
+          "Regras que confundiam os jogadores, como morrer para uma única granada com vida cheia",
+          "Um host cujo frame rate caiu, o que nenhuma ferramenta de rede consegue mostrar em um gráfico",
+          "Mensagens confiáveis que encheram a fila sem aparecer nas contagens de bytes"
+        ],
+        "why": "Jogadores apertaram o botão de lag em momentos sem nenhuma falha de rede. As gravações mostraram isso, e a correção era para os designers, não para o código de rede."
+      }
+    ]
+  },
+  "hint": "Toque na imagem para levantar o escudo o mais tarde que ousar. Depois veja o mesmo momento nas duas máquinas."
+}

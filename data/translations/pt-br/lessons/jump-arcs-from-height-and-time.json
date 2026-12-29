@@ -1,0 +1,51 @@
+{
+  "source": "4074657b855f",
+  "name": "Arcos de pulo por altura e tempo",
+  "title": "Física de pulo: gravidade a partir de altura e tempo",
+  "tagline": "Ajuste um pulo em tiles e segundos, não no chute da gravidade",
+  "text": "Pergunte a um level designer sobre um pulo e ele vai dizer “três tiles e meio de altura, e bem ágil”. Pergunte ao código e ele diz “velocidade de lançamento 467, gravidade 1296”. Ajustar esses dois números na mão é um pesadelo, porque cada um altera tanto a altura quanto o tempo. A palestra de Kyle Pittman na GDC 2016 mostra a solução: escolha a ==altura do pulo== h e o ==tempo até o ápice== t, e calcule a física. A velocidade de lançamento é 2h/t e a gravidade é 2h/t².\n\nNa demo, você define a altura em tiles e o tempo em segundos; o arco é desenhado antes do pulo, e o ápice real é medido depois. Mais dois controles dão a maior parte da personalidade de um pulo moderno. Uma ==gravidade de queda== mais forte (1,5 a 3 vezes) torna a descida mais rápida que a subida, deixando o pulo firme em vez de flutuante. Soltar o botão mais cedo corta a velocidade de subida para um pulo curto, assim um único botão cobre pulos pequenos e grandes.\n\nO custo é consistência. Essas fórmulas assumem gravidade constante e um passo de tempo fixo; um passo variável ou uma integração imprecisa vai errar a altura por alguns pixels — o suficiente para errar uma plataforma que o designer montou para aquele pulo.",
+  "sections": {
+    "When to use it": "Use para qualquer personagem que pula sob gravidade, em 2D ou 3D. Derive o alcance horizontal do mesmo jeito: com velocidade de corrida v, a distância até o ápice é v·t, permitindo aos designers dimensionar vãos em tiles. Dispense em pulos guiados por animação root-motion, onde a própria animação define o arco.",
+    "Implementation example": "```\nfunction setJump(height, timeToApex):\n    gravity     = 2 * height / (timeToApex * timeToApex)\n    launchSpeed = 2 * height / timeToApex\n\nfunction step(dt):  // dt fixo\n    g = gravity * (vel.y > 0 ? 1 : fallMultiplier)   // y para cima\n    if releasedThisStep and vel.y > 0: vel.y *= 0.45  // uma vez, não enquanto estiver solto\n    pos.y += vel.y * dt - 0.5 * g * dt * dt\n    vel.y -= g * dt\n```",
+    "Common mistakes": "Ajustar gravidade e velocidade do pulo separadamente, fazendo com que mudar uma quebre a altura. Integrar com Euler explícito em taxa de frames variável, alterando o ápice conforme o FPS. Aplicar o corte do pulo curto a cada frame em que o botão está solto em vez de uma única vez. Usar a mesma gravidade na subida e na descida, o que parece flutuante em alturas que o jogador quer sentir ágeis. Mudar apenas a gravidade de queda quando o arco inteiro deveria ser mais rápido ou mais lento: a subida continua igual. Alterar o arco sem revisar os vãos da fase, já que o tempo no ar define a distância percorrida."
+  },
+  "question": {
+    "question": "Um designer pede “a mesma altura, mas mais ágil”. O programador aumenta a gravidade em 30%, e agora o pulo não alcança mais uma plataforma a 4 tiles de altura. O que o código deveria fazer?",
+    "answers": [
+      "Manter a altura fixa e diminuir o tempo até o ápice, calculando g = 2h/t² e v0 = 2h/t",
+      "Aumentar a velocidade de lançamento nos mesmos 30% da gravidade para manter a proporção",
+      "Manter a gravidade 30% maior e baixar a altura da plataforma para 3 tiles"
+    ],
+    "why": "A altura é v²/2g, então aumentar só a gravidade diminui o pulo, e aumentar ambos em 30% ainda altera o resultado. Calcular a partir da altura e do tempo mantém a altura exatamente fixa enquanto o pulo fica mais rápido.",
+    "practice": [
+      {
+        "question": "Seu pulo completo está certo, mas um toque rápido mal sai do chão. Enquanto o botão está solto e o herói sobe, cada passo multiplica a velocidade de subida por 0,45. Qual é a correção?",
+        "answers": [
+          "Aplicar o corte uma única vez, no momento em que o botão é solto",
+          "Aumentar a velocidade de lançamento até o toque rápido subir o suficiente",
+          "Reduzir a gravidade na subida até o toque rápido ter tempo de subir mais"
+        ],
+        "why": "Cortar em todo passo remove quase toda a velocidade em poucos frames. Mais velocidade de lançamento ou menos gravidade estragaria o pulo completo, que já estava certo."
+      },
+      {
+        "question": "A velocidade de corrida é 6 tiles por segundo, a subida leva 0,4 s e a descida 0,3 s. Um designer precisa que um pulo correndo leve o herói por 4,5 tiles e pouse na mesma altura. Ele consegue?",
+        "answers": [
+          "Não, ele percorre 4,2 tiles, então encurte o vão ou aumente o tempo no ar",
+          "Sim, ele percorre 4,8 tiles, já que o alcance é o dobro da distância até o ápice",
+          "Não, ele percorre 2,4 tiles, já que o alcance é a velocidade de corrida vezes o tempo até o ápice"
+        ],
+        "why": "O alcance é a velocidade de corrida vezes o tempo total no ar: 6 × (0,4 + 0,3) = 4,2 tiles. Dobrar a distância até o ápice só funciona quando a descida dura o mesmo que a subida, e 2,4 tiles é apenas a subida."
+      },
+      {
+        "question": "Seu pulo alcança uma plataforma em um portátil a 30 fps, mas erra em um PC a 144 Hz. A física usa o delta time de cada frame. O que você muda?",
+        "answers": [
+          "Rodar a física do pulo em um passo de tempo fixo nas duas máquinas",
+          "Adicionar meio tile de altura para o arco mais fraco alcançar",
+          "Limitar a velocidade de queda mais baixo para os dois arcos ficarem mais parecidos"
+        ],
+        "why": "Com passo variável, o erro de integração depende da taxa de frames. Altura extra transfere o problema para outras plataformas, e limitar a queda não afeta a subida."
+      }
+    ]
+  },
+  "hint": "Configure o pulo do jeito que um level designer fala: quantos tiles de altura e quanto tempo até o topo. A demo calcula a velocidade de lançamento e a gravidade, desenha o arco antes de você pular e mede o ápice real depois."
+}

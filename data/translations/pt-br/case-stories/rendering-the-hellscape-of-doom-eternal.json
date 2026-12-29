@@ -1,0 +1,106 @@
+{
+  "source": "c3549554b1f4",
+  "title": "Como o Doom Eternal desenha três vezes mais triângulos a 60 fps",
+  "tldr": {
+    "problem": "Fases maiores, com mais luzes, decalques e triângulos, tinham de ==continuar a 60 fps== nos mesmos consoles.",
+    "trick": "Deixe os compute shaders ==ordenar as luzes, descartar triângulos escondidos== e juntar muitos modelos em um único desenho.",
+    "price": "Depende de ==poucas variantes de shader e de recursos bindless==, para que malhas diferentes possam compartilhar um desenho.",
+    "steal": "==Descarte os triângulos cedo==, antes que as partes fixas da GPU sequer os vejam."
+  },
+  "facts": [
+    [
+      "Engine",
+      "id Tech 7",
+      "O renderizador é totalmente forward, ou seja, cada superfície é iluminada enquanto é desenhada."
+    ],
+    [
+      "Meta",
+      "60 fps nos consoles",
+      "Nas mesmas resoluções do jogo de 2016."
+    ],
+    [
+      "Triângulos",
+      "3× o jogo de 2016",
+      "A contagem é de triângulos na tela."
+    ],
+    [
+      "Modelos na vista",
+      "até 15.000",
+      "As fases são construídas com grande número de modelos repetidos, muitos deles simples."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Luzes demais para uma caixa só",
+      "text": [
+        "O jogo de 2016 ordenava luzes e decalques em caixas 3D chamadas clusters, então um pixel só checava as que estavam por perto. Em fases maiores, as luzes pequenas e distantes se amontoavam em ==um cluster grande só==, e os inimigos carregavam seus próprios conjuntos de luzes. [[talk]]",
+        "A id escreveu um pequeno rasterizador em compute shaders que também as ordena em tiles de tela de 32 por 32 pixels. Cada pixel pega a lista, tile ou cluster, que for ==mais curta==. O orçamento era menor que meio milissegundo. [[talk]]"
+      ],
+      "number": [
+        "500 µs",
+        "orçamento para ordenar luzes e decalques"
+      ]
+    },
+    {
+      "title": "Carona grátis para a lógica do jogo",
+      "text": [
+        "Esse rasterizador roda por muito tempo com poucas threads ocupadas, então acrescentar mais caixas custa quase nada. A equipe mandou ==milhares de checagens de visibilidade da jogabilidade== pelo mesmo código. [[talk]]",
+        "Em vez de perguntar se uma caixa toca superfícies sólidas, ele pergunta se a caixa fica entre a câmera e essas superfícies. O processador lê as respostas no quadro seguinte. [[talk]]"
+      ]
+    },
+    {
+      "title": "A maioria dos triângulos nunca chega",
+      "text": [
+        "Antes de desenhar, uma passada de compute descarta triângulos que apontam para longe, caem fora da visão ou são pequenos demais para importar. Também descarta ==os escondidos==, usando uma pirâmide de imagens de profundidade construída a partir de um buffer de oclusão por software. [[talk]]",
+        "Isso roda por cima do culling usual na CPU e remove cerca de 70% do que sobra numa cena típica. De um orçamento de 3 milhões de triângulos, só cerca de 1 milhão chega ao rasterizador. [[talk]]"
+      ],
+      "number": [
+        "70%",
+        "dos triângulos enviados removidos"
+      ]
+    },
+    {
+      "title": "Um desenho para centenas de malhas",
+      "text": [
+        "Milhares de modelos simples desperdiçam trabalho de vértices e custam uma chamada de desenho cada um no processador. Então a passada de culling escreve os triângulos sobreviventes de muitos modelos em ==um único index buffer==. [[talk]]",
+        "Um desenho indireto, cujos tamanhos a GPU preenche, pode então cobrir até 256 malhas. Os materiais podem ser diferentes, mas o estado do pipeline precisa ser o mesmo. Em cenas densas, o culling e a junção economizaram até 5 ms de tempo de GPU, e um tempo parecido no processador. [[talk]]"
+      ],
+      "number": [
+        "5 ms",
+        "de tempo de GPU economizado, no máximo"
+      ]
+    },
+    {
+      "title": "Parafusos e adesivos que ficam no lugar",
+      "text": [
+        "Os artistas queriam pequenos decalques que pertencem a um modelo. Um frame desmontado pelo programador Simon Coenen mostra parafusos, grades e adesivos feitos desse jeito. [[study]]",
+        "Um renderizador forward não consegue pintá-los depois. Então os decalques são criados junto com a malha, e cada um é guardado como ==uma pequena projeção== de 32 bytes. [[talk]]",
+        "Uma passada curta escreve qual decalque cobre cada pixel numa imagem de um canal, e o shader de iluminação lê isso e mistura à vontade. A passada custa cerca de 50 microssegundos. [[talk]]"
+      ],
+      "number": [
+        "~50 µs",
+        "para a passada de decalques"
+      ]
+    }
+  ],
+  "copy": [
+    "Faça culling de triângulos numa passada de compute quando suas cenas enviam muito mais deles do que os que acabam visíveis.",
+    "Junte por estado de pipeline, e mantenha poucas variantes de shader para que haja poucos estados.",
+    "Quando um job de GPU roda muito tempo com threads ociosas, dê a ele mais trabalho vindo de outro lugar."
+  ],
+  "avoid": [
+    "Suas cenas têm algumas centenas de objetos. Instancing simples e frustum culling chegam lá com muito menos código.",
+    "Seu alvo não tem recursos bindless. Juntar materiais diferentes num só desenho depende deles.",
+    "Você precisa de decalques que envolvam curvas com suavidade. Essas projeções não lidam bem com formas curvas."
+  ],
+  "sources": {
+    "talk": "Três programadores de engine sobre culling, junção e decalques, com números.",
+    "study": "Alguém de fora desmonta um frame e mostra cada passada em ordem."
+  },
+  "tried": [
+    "Deixar o hardware gráfico ordenar as luzes em tiles foi descartado, porque trocar o estado dele tantas vezes é ineficiente. Compute shaders fazem isso no lugar.",
+    "Dar 64 tiles a um grupo de 64 threads foi lento demais, porque até 63 ficavam ociosas. Agora uma thread só começa para um tile que uma forma possa cobrir.",
+    "Tiles pequenos vão mal onde a profundidade salta bruscamente, por isso cada pixel pode cair de volta na lista do cluster.",
+    "Misturar decalques num G-buffer, do jeito deferred usual, foi considerado lento demais, mesmo que tivessem trocado o renderizador para deferred."
+  ]
+}

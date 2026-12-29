@@ -1,0 +1,78 @@
+{
+  "source": "de8d4e0f2170",
+  "name": "Retargeting de animação",
+  "title": "Retargeting de animação: um clipe, muitos esqueletos",
+  "tagline": "um clipe, muitos corpos, pés ainda no chão",
+  "text": "Dê a um goblin a caminhada de um cavaleiro alto. As pernas dele balançam como as do cavaleiro e, ainda assim, ele patina, porque o clipe move o corpo tão longe quanto as pernas longas do cavaleiro alcançariam. Na demo, o robô azul é o original. O robô ao lado tem os quadris a 55% dessa altura e, quando tudo é copiado, ele desliza cerca de 25 px por passo.\n\nO ==retargeting== leva um movimento para outro corpo. Você pareia os ossos, coxa com coxa e coluna com coluna. Depois copia o quanto cada um girou a partir de sua ==pose de repouso==, a pose neutra em que o modelo foi construído. Copiar o ângulo em si dá errado quando um modelo foi construído com os braços esticados na horizontal e o outro com os braços mais baixos. Ligue e desligue “A-pose target” e observe o braço mais próximo na metade superior.\n\nDepois o jogo escala o deslocamento pela altura dos quadris e dobra cada perna para que o pé apoiado fique no lugar. Essa dobra se chama cinemática inversa.\n\nO resultado é uma boa primeira versão. Qualquer coisa que o personagem toque precisa de uma segunda correção. Uma mão que descansava no cinto do cavaleiro agora fica no ar ou dentro do goblin.",
+  "sections": {
+    "When to use it": "Use retargeting quando você compra ou captura animações para um rig e precisa delas em vários personagens de tamanhos diferentes: clipes do Mixamo ou de mocap no seu próprio elenco, locomoção compartilhada entre NPCs, avatares criados por usuários. Não faça retargeting quando um único conjunto de animações puder servir a todos. Dê a todos os personagens um único esqueleto e varie a mesh ou o comprimento dos ossos, o que muitos jogos fazem para evitar qualquer artefato de retargeting. Não faça retargeting entre corpos tão diferentes que um clipe humano não faça sentido (uma aranha, um cavalo a partir de um bípede), nem para ações com muito contato que exigem precisão (escalada, interações com props): reanime essas no alvo. Asse clipes com retargeting offline para builds finais e guarde o retargeting em tempo de execução para avatares que você não conhece de antemão.",
+    "Implementation example": "```\n// ambos os rigs ficam primeiro na MESMA pose de referência (T ou A); salve as rotações globais de repouso\nfunction retargetFrame(srcPose, out):\n  for bone in targetBonesRootFirst:                       // pais antes dos filhos\n    s = map[bone]                                         // osso correspondente na origem, ou nenhum\n    if s is none: out.global[bone] = out.global[parent] * tgtRest.local[bone]; continue\n    dWorld = srcPose.global[s] * inverse(srcRest.global[s])   // rotação a partir do repouso, nos eixos do mundo\n    out.global[bone] = dWorld * tgtRest.global[bone]\n    out.local[bone]  = inverse(out.global[parent]) * out.global[bone]\n  scale = tgtHipHeight / srcHipHeight\n  out.pelvis.position = srcPose.pelvis.position * scale   // apenas a pelve copia posição\n  for limb in [footL, footR, handL, handR]:\n    goal = srcPose.global[limb.end].position * scale      // mesma escala da pelve, para o pé apoiado continuar apoiado\n    solveTwoBoneIK(out, limb, goal, weight = srcContactWeight(limb))\n```",
+    "Common mistakes": "Fazer retargeting entre um rig em T-pose e um rig em A-pose sem alinhar as poses de repouso: os braços ficam 45 graus fora do lugar e as mãos atravessam o corpo. Corrija a pose de retarget (Auto Align da Unreal) ou exporte ambos na mesma pose. Copiar trilhas de posição para todos os ossos, o que estica membros quando as proporções diferem. Copie apenas a translação da pelve ou do root, escalada, e rotações para o resto; a opção Remove Tracks > Unimportant Positions da Godot mantém apenas Root e Hips. Escalar a pelve pela altura total do personagem em vez da altura do quadril ou comprimento da perna, deixando a passada e a altura do chão erradas; o Normalize Position Tracks da Godot usa a altura de Hips por esse motivo. Esconder o deslize dos pés desacelerando o clipe em vez de usar IK ou stride warping. Misturar root motion no retarget da pelve, fazendo o personagem deslizar pelo chão; mantenha a extração de root motion separada. Deixar ossos extras (dedos, twist bones, rosto, tecido) sem mapeamento sem perceber, fazendo com que travem na pose de repouso."
+  },
+  "family": {
+    "intro": "Formas de reutilizar uma animação em outro corpo, da pesquisa mais antiga ao que as engines oferecem.",
+    "rows": [
+      {
+        "name": "Spacetime constraints",
+        "when": "1998",
+        "idea": "Resolve um novo movimento ao longo de todo o clipe preservando características como pés apoiados como restrições e o formato do sinal original.",
+        "cost": "uma otimização offline por clipe",
+        "good": "Preserva o que importa no movimento para uma figura com comprimentos de segmentos diferentes.",
+        "bad": "Offline e lento; para a mesma estrutura com proporções diferentes."
+      },
+      {
+        "name": "Footskate cleanup",
+        "when": "2002",
+        "idea": "Após o retargeting ou edição, ajusta a pose com IK para que os pés apoiados fiquem exatamente parados, apenas com mudanças suaves.",
+        "cost": "uma passada de IK por frame",
+        "good": "Remove o deslize dos pés de forma barata e funciona em tempo real.",
+        "bad": "Corrige apenas contatos; não corrige poses erradas."
+      },
+      {
+        "name": "Humanoid avatar mapping (Unity)",
+        "when": "Unity 4",
+        "idea": "Mapeie seus ossos para um conjunto humanoide fixo uma vez; qualquer clipe humanoide roda em qualquer avatar humanoide, relativo à transformação do corpo.",
+        "cost": "uma configuração de avatar por personagem",
+        "good": "Quase nenhuma configuração para humanoides; clipes compartilhados por todo o elenco.",
+        "bad": "Apenas humanoides, modelo em T-pose e pouco controle sobre como as proporções são tratadas."
+      },
+      {
+        "name": "IK Rig chain retargeting (Unreal)",
+        "when": "UE 5.0",
+        "idea": "Descreve cada esqueleto como cadeias e uma pelve, edita uma pose de retarget e define modos de rotação, translação e IK por cadeia.",
+        "cost": "um IK Rig por esqueleto e um asset de retargeter por par",
+        "good": "Funciona em qualquer esqueleto, não apenas humanoides, com alvos de IK para pés e mãos.",
+        "bad": "Mais parâmetros para ajustar por cadeia."
+      },
+      {
+        "name": "BoneMap e perfil (Godot)",
+        "when": "Godot 4",
+        "idea": "Mapeia ossos para um perfil humanoide na importação, corrige poses de repouso e normaliza trilhas de posição, ou faz retargeting em tempo de execução com um modificador.",
+        "cost": "um BoneMap por esqueleto",
+        "good": "Gratuito, integrado ao pipeline de importação; também funciona em tempo de execução.",
+        "bad": "Perfil humanoide; ossos extras e rigs incomuns exigem trabalho manual."
+      }
+    ]
+  },
+  "question": {
+    "question": "Após o retargeting, uma mão fica girada pelos mesmos 30 graus em todo clipe, mesmo quando o personagem está parado. O que você verifica primeiro?",
+    "answers": [
+      "A pose de repouso do pulso em ambos os esqueletos e como os dois estão pareados",
+      "O comprimento das pernas de ambos os personagens e a escala do deslocamento",
+      "Quantas chaves a animação dos dedos armazena e como ela está comprimida"
+    ],
+    "why": "Um erro que nunca muda vem da pose inicial: os dois pulsos foram construídos em direções diferentes. O comprimento das pernas afeta o quanto o corpo se move. Mais chaves só armazenariam o mesmo ângulo errado com mais frequência.",
+    "practice": [
+      {
+        "question": "Você coloca a caminhada de um guarda de 1,9 m em um goblin de 1,1 m. Os braços ficam certos, mas os pés deslizam para frente a cada passo. Por quê?",
+        "answers": [
+          "Ele ainda percorre a mesma distância do guarda; escale o deslocamento pelo comprimento da perna e fixe o pé apoiado",
+          "O goblin tem menos ossos na coluna, então seu peso se desloca demais para frente a cada passo",
+          "Ossos mais curtos fazem o clipe rodar mais rápido; desacelere a animação para acompanhar"
+        ],
+        "why": "Os mesmos ângulos de perna cobrem menos terreno em pernas curtas, mas o clipe ainda move o corpo pelos passos longos do guarda. Escalar o deslocamento remove a maior parte do deslize, e a cinemática inversa (IK) mantém o pé apoiado parado. A coluna não tem efeito sobre o comprimento de um passo, e os ossos não alteram a velocidade de um clipe."
+      }
+    ]
+  },
+  "hint": "O robô azul é a origem. Observe as solas brancas e o balanço do braço mais próximo. Com 100% do comprimento da perna a passada coincide, mas as poses de repouso ainda podem discordar."
+}

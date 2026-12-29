@@ -1,0 +1,32 @@
+{
+  "source": "da9c54a47e52",
+  "name": "RPCs e estado replicado",
+  "title": "RPCs vs estado replicado no multiplayer",
+  "tagline": "O que quem entra tarde deve ver?",
+  "text": "Todo jogo em rede envia dois tipos de coisa: eventos e fatos. Um ==RPC== (remote procedure call) é um evento: “toque este som”, “abra este portão agora”. ==Estado replicado== é um fato: “o portão está aberto”. A diferença só aparece quando alguém chega atrasado.\n\nNa demo, um portão abre com uma única mensagem para todos os conectados. Mova o tempo de entrada para depois do momento em que ele abriu: o recém-chegado nunca recebeu a mensagem e vê um portão fechado, mesmo com entrega confiável. Mantendo a flag de aberto como estado replicado, todo jogador novo ou que reconecta começa a partir da verdade.\n\nA regra prática: tudo o que continua verdadeiro depois (portas, placar, posse, vida) é estado; tudo o que só importa naquele instante (clarão de disparo, som de acerto, balão de chat) pode ser evento. Pedidos vindos de clientes também são RPCs, e o servidor precisa validá-los antes de alterar qualquer estado.",
+  "sections": {
+    "When to use it": "Use pedidos para intenção, estado para consequências persistentes e eventos transitórios para sons. Um novo observador precisa da pose atual do portão, mesmo tendo perdido todas as animações.",
+    "Implementation example": "```\nonRequest(sender, gate):\n  if canReach(sender, gate) and allowed(sender, gate):\n    gate.open = true\nonInitialState(state): setPose(state.open)\nonChange(state): animateTo(state.open)\n```",
+    "Common mistakes": "Um toggle pode se desfazer em uma retentativa. Defina um valor explícito. Evite depender de uma propriedade chegar antes de um RPC no mesmo tick."
+  },
+  "question": {
+    "question": "Um portão abre com uma mensagem confiável para todos, OnGateOpened. Jogadores que chegam 30 segundos depois veem um portão fechado. O que corrige isso?",
+    "answers": [
+      "Manter isOpen como estado replicado e enviá-lo a todos que chegarem",
+      "Enviar a mensagem novamente a cada poucos segundos, para que recém-chegados a ouçam",
+      "Salvar todas as mensagens da partida e reproduzi-las todas para quem entrar"
+    ],
+    "why": "Uma mensagem some depois de entregue. O fato de o portão estar aberto continua verdadeiro depois, então pertence ao estado que todo novo jogador recebe primeiro. Repetir a mensagem toca a abertura de novo para todo mundo, e reproduzir a partida inteira demora mais quanto mais tarde alguém entra.",
+    "practice": [
+      {
+        "question": "Você pode enviar algo como uma mensagem que pode se perder ou manter como estado replicado. Para qual destes a mensagem é a melhor escolha?",
+        "answers": [
+          "As faíscas quando uma espada bate em um escudo",
+          "Se a porta do chefe já foi destrancada",
+          "Qual arma um jogador está segurando agora"
+        ],
+        "why": "Faíscas importam por um instante. Se a mensagem se perder, ou alguém entrar depois, ninguém sente falta. A porta e a arma continuam verdadeiras depois, então quem entra tarde precisa ficar sabendo."
+      }
+    ]
+  }
+}

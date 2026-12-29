@@ -1,0 +1,106 @@
+{
+  "source": "ce194c330737",
+  "title": "Como um quadro de Doom (2016) depende dos quadros anteriores",
+  "tldr": {
+    "problem": "Um quadro a 60 fps dura menos de 17 ms, pouco para ==redesenhar tudo== para sombras, texturas e reflexos.",
+    "trick": "==Mantenha o que não mudou==: sombras em cache, blocos de textura transmitidos e a imagem do quadro anterior para reflexos e anti-aliasing.",
+    "price": "O detalhe de textura carrega depois de ser pedido, então ==pode aparecer de repente==, e reflexos de tela somem quando a fonte deles sai da visão.",
+    "steal": "Em cada passagem, pergunte ==o que do quadro anterior== ainda serve antes de calcular de novo."
+  },
+  "facts": [
+    [
+      "Motor",
+      "id Tech 6",
+      "O mesmo que o programador-chefe de renderização apresentou na SIGGRAPH 2016."
+    ],
+    [
+      "Quadro analisado",
+      "menos de 16 ms",
+      "Capturado com Vulkan numa GTX 980, em Ultra, por um programador de fora."
+    ],
+    [
+      "Draw calls",
+      "1.331",
+      "No mesmo quadro, com 132 texturas e 50 render targets."
+    ],
+    [
+      "Passagem de superfície",
+      "forward, clustered",
+      "Ela também grava dois pequenos buffers extras que efeitos posteriores leem."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Sombras que ficam no lugar",
+      "text": [
+        "Dois relatos se encontram aqui. O programador Adrian Courrèges desmontou um quadro do jogo para PC a partir de fora. A id Software explicou partes disso numa palestra e num painel. [[study]]",
+        "As sombras são o relato da própria id. Cada luz que projeta sombra recebe uma imagem de profundidade numa folha de ==8k por 8k== em um PC de ponta. Se nem a luz nem o que está sob ela se move, a imagem do quadro anterior é simplesmente reutilizada. [[talk]]",
+        "Quando um inimigo anda por baixo, o jogo copia a imagem salva das paredes e do chão e ==desenha só as coisas em movimento== por cima. Luzes distantes têm imagens menores e são atualizadas com menos frequência. [[talk]]"
+      ],
+      "number": [
+        "8k × 4k",
+        "folha de sombra de 16 bits nos consoles"
+      ]
+    },
+    {
+      "title": "Texturas chegam quando pedidas",
+      "text": [
+        "O Doom mantém uma textura virtual enorme e carrega só os ==blocos de 128 por 128== que a visão precisa. Enquanto desenha, as superfícies anotam num buffer minúsculo de 160 por 120 quais blocos e níveis de detalhe queriam. [[study]]",
+        "O motor carrega os blocos que faltam depois de pedidos. Os desenvolvedores listam o resultado como um defeito ainda presente: texturas que entram em foco de repente. [[talk]]"
+      ],
+      "number": [
+        "128 × 128",
+        "texels por bloco transmitido"
+      ]
+    },
+    {
+      "title": "Pule o que está escondido",
+      "text": [
+        "O Courrèges descobriu que a maioria dos objetos escondidos é descartada pelo ==Umbra==, uma biblioteca de middleware. Depois o motor pergunta à GPU sobre caixas ao redor de grupos de malhas: algum pixel dessa caixa apareceu? [[study]]",
+        "A resposta não fica pronta na hora, e esperar travaria a GPU. A análise diz que o jeito comum é lê-la num ==quadro posterior== e errar para o lado de desenhar, para que os objetos não pisquem. [[study]]"
+      ]
+    },
+    {
+      "title": "Reflexos a partir da última imagem",
+      "text": [
+        "Reflexos de espaço de tela lançam o raio de cada pixel pela tela e tiram a cor que atingem do ==quadro anterior==. Onde isso falha, uma imagem cúbica pré-feita do cômodo completa. [[study]]",
+        "Olhe para os seus pés e os reflexos de tela rareiam até sumir, porque o que eles precisam está fora da tela. As imagens cúbicas cobrem a lacuna. [[study]]"
+      ]
+    },
+    {
+      "title": "Suavizando no tempo",
+      "text": [
+        "A imagem é deslocada em ==meio pixel== a cada dois quadros. Depois cada pixel encontra onde estava um quadro antes, usando movimento por pixel, e se mistura a esse ponto. [[study]]",
+        "Bordas serrilhadas amaciam, e também os brilhos minúsculos que piscam por um único quadro. O autor da análise considera isso bem melhor do que filtros que só olham a imagem final. [[study]]"
+      ]
+    },
+    {
+      "title": "Uma cadeia de desfoque, dois usos",
+      "text": [
+        "No começo do quadro, a cena iluminada é reduzida várias vezes e as cópias menores são desfocadas. Uma cadeia assim costuma ficar no fim, para o brilho. [[study]]",
+        "O Doom a constrói cedo para que o ==vidro fosco== possa lê-la. Cada pixel do vidro mistura as duas cópias mais próximas do seu grau de desfoque, então um decalque pode desfocar um ponto e não outro. [[study]]",
+        "Os slides da id acrescentam o limite: quatro tamanhos, atualizados no máximo duas vezes por quadro para economizar tempo. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Guarde em cache a parte estática dos mapas de sombra e redesenhe só o que se move.",
+    "Nunca espere por uma consulta da GPU. Use a resposta do quadro anterior e erre para o lado de desenhar.",
+    "Monte entradas compartilhadas, como uma cadeia de desfoque, uma só vez e cedo o bastante para todo efeito que as quiser."
+  ],
+  "avoid": [
+    "Os cortes de câmera ou cômodos inteiros mudam com frequência. O histórico de quadros anteriores fica errado, e você precisa zerá-lo.",
+    "Sua arte é chapada ou em estilo pixel. Misturar no tempo desfoca as bordas nítidas que você queria.",
+    "Sua cena é pequena e já roda rápido o bastante. Cada cache é mais uma coisa que pode ficar desatualizada."
+  ],
+  "sources": {
+    "study": "Um quadro desmontado passagem por passagem, com imagens, em parte com palpites do autor e em parte da palestra dos desenvolvedores.",
+    "talk": "O relato dos próprios desenvolvedores sobre o cache de sombras e o streaming de texturas.",
+    "panel": "Os programadores da id percorrem um quadro em ordem, com palavras simples."
+  },
+  "searchTitle": "Doom (2016): um quadro que reaproveita trabalho antigo",
+  "tried": [
+    "A equipe testou métodos de sombra que guardam estatísticas extras em cada texel. Todos mostraram artefatos, então foi lançado o PCF (percentage-closer filtering) simples.",
+    "As sombras dos braços em primeira pessoa sobre si mesmos ganharam um canto próprio na folha, mas foram desligadas nos consoles para economizar espaço, o que deixa a luz vazar sobre os braços."
+  ]
+}

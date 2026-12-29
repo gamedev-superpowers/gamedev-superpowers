@@ -1,0 +1,51 @@
+{
+  "source": "7e39d5acdfea",
+  "name": "Console no jogo e cheats",
+  "title": "Como construir um console de desenvolvedor no jogo",
+  "tagline": "digite um comando no jogo rodando em vez de recompilar para testar",
+  "text": "Você quer saber se o pulo fica melhor com gravidade 1.400 em vez de 1.200. Muda o número, recompila, abre o jogo, carrega a fase, anda até o ponto: dois minutos para uma tentativa. Testar uma luta contra chefe significa jogar 20 minutos para chegar lá toda vez. A velocidade de iteração decide quantas ideias você consegue testar em um dia.\n\nUm ==console de desenvolvedor== deixa você digitar no jogo rodando. Quake o tornou famoso em 1996: aperte a tecla til e uma caixa de texto desce na tela. Dois tipos de coisa são registrados por nome. ==Variáveis de console== (cvars) são configurações nomeadas que você lê e altera ao vivo, como gravidade, timescale ou campo de visão. ==Comandos== executam código com argumentos: spawn brute 3, god 1, give rocketlauncher, noclip. Uma linha é dividida em palavras, a primeira é procurada no registro e o resto vai como argumento. Cvars também podem ser salvas em um arquivo de configuração e definidas pela linha de comando, para um testador abrir direto em uma fase com cheats ligados.\n\nO custo é pequeno, mas real: todo comando é código que vai para o jogo final se você não o remover, e cheats em uma build multiplayer são um exploit. Marque comandos de cheat, desative-os em release e em servidores, e registre o uso deles nos relatórios de bug.",
+  "sections": {
+    "When to use it": "Adicione um console nas primeiras semanas do projeto: ajustar valores, criar situações de teste, ligar e desligar debug drawing, pular para fases. Exponha o mesmo registro para um menu de ajuste na tela para controles e para testes automatizados. Mantenha comandos de cheat disponíveis em builds de QA, porque testadores precisam deles para chegar rápido ao conteúdo.",
+    "Implementation example": "```\nCVARS = { 'gravity': CVar(1200, min=0, max=5000, flags=CHEAT),\n          'timescale': CVar(1.0, min=0.01, max=10, flags=CHEAT),\n          'fov': CVar(90, min=60, max=120, flags=SAVED) }\nCOMMANDS = { 'spawn': Cmd(spawn, flags=CHEAT, help='spawn <type> [count]') }\n\nfunction run(line):\n    words = split(line)\n    if not words: return\n    name, args = words[0], words[1:]\n    entry = CVARS.get(name) or COMMANDS.get(name)\n    if not entry: print('unknown command', name, suggest(name)); return\n    if entry is CVar and not args: print(name, '=', entry.value); return\n    if entry.flags & CHEAT and not cheatsAllowed():       // no multiplayer, o servidor responde isso\n        print('cheats disabled'); return\n    if entry is CVar: entry.set(args[0])                  // recusa texto e valores fora do intervalo\n    else: entry.fn(args)\n```",
+    "Common mistakes": "Valores de ajuste fixos no código sem cvar, exigindo recompilação a cada toque. Nenhuma validação de intervalo, deixando timescale 0 ou gravity -1 travar ou derrubar o jogo. Comandos de cheat deixados ativos em uma release multiplayer. Valores digitados que nunca são salvos, fazendo você perder o ajuste perfeito do pulo encontrado na sessão; imprima os valores finais ou salve-os. Um console que só funciona com teclado, impedindo testadores de console e VR de usá-lo; adicione um menu sobre o mesmo registro."
+  },
+  "question": {
+    "question": "Um vídeo mostra um jogador voando através das paredes no seu jogo multiplayer em produção. Seu console tem um comando noclip para testadores. Qual é a falha mais provável?",
+    "answers": [
+      "O servidor executa comandos de cheat sem checar se eles são permitidos",
+      "O console abre com uma tecla que jogadores comuns conseguem descobrir",
+      "O jogo ter um comando noclip, mesmo que seja só para os próprios testadores"
+    ],
+    "why": "Um jogador com uma cópia alterada do jogo consegue alcançar qualquer console, escondido ou não. Marque os comandos de cheat, desligue-os em builds de lançamento e deixe o servidor recusá-los. Removê-los por completo tira uma ferramenta diária dos seus testadores.",
+    "practice": [
+      {
+        "question": "Um testador digita “timescale 0” para congelar uma cena para uma captura de tela. O jogo trava e não aceita mais digitação para voltar. O que você muda no console?",
+        "answers": [
+          "Recusar valores fora do intervalo definido na cvar",
+          "Marcar timescale como um cheat que só o QA pode usar",
+          "Salvar timescale no arquivo de configuração a cada alteração"
+        ],
+        "why": "Um valor mínimo na variável barra o valor ruim antes que o jogo o veja. Uma flag de cheat ainda deixa o testador digitar zero, e salvar o valor traria o jogo congelado de volta na próxima execução."
+      },
+      {
+        "question": "Depois de uma hora digitando valores, você encontrou um pulo que parece certo. Na manhã seguinte o jogo abre com o pulo antigo. O que faltou?",
+        "answers": [
+          "Uma forma de salvar ou imprimir os valores escolhidos",
+          "Uma flag de cheat nas variáveis de gravidade e pulo",
+          "Um preenchimento automático para os nomes das variáveis"
+        ],
+        "why": "Uma mudança no console vive só no jogo em execução, então os números precisam ser gravados e depois enviados para os dados do projeto. Uma flag controla quem pode alterá-los, e o preenchimento automático ajuda a digitar o nome, mas nenhum dos dois guarda o resultado."
+      },
+      {
+        "question": "Seu jogo de VR tem um console, mas os testadores precisam tirar o headset e procurar o teclado para cada comando. O que você adiciona?",
+        "answers": [
+          "Um menu de pulso que executa os mesmos comandos registrados",
+          "Um segundo conjunto de cheats escrito para os controles",
+          "Uma configuração inicial que liga todos os cheats ao abrir"
+        ],
+        "why": "Um único registro pode atender a um console digitado e a um menu, garantindo que ambos sempre façam a mesma coisa. Um segundo conjunto de cheats diverge do primeiro, e uma configuração inicial não consegue criar ou alternar nada no meio da sessão."
+      }
+    ]
+  },
+  "hint": "Um minijogo com console de desenvolvedor. Comandos e variáveis de console (cvars) são registrados por nome; uma linha é dividida em palavras, a primeira é procurada e o resto são seus argumentos. Mudar a gravidade ou a escala de tempo faz efeito no próximo frame, sem recompilar."
+}

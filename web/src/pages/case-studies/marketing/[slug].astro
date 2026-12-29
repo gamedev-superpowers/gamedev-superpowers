@@ -7,32 +7,42 @@ import ReportMistake from '../../../components/ReportMistake.astro';
 import WishlistChart from '../../../components/WishlistChart.astro';
 import Base from '../../../layouts/Base.astro';
 import { citer } from '../../../lib/cite';
-import { getLesson, launchStudy, launches } from '../../../lib/handbook';
+import { fill } from '../../../lib/fill';
+import { launchStudy, launches } from '../../../lib/handbook';
 import { renderInline } from '../../../lib/markdown';
 import { launchPageUrl, lessonPageUrl, url } from '../../../lib/site';
+import { launchIn, lessonOrFallback, pageLanguage } from '../../../lib/translations';
 import '../../../styles/prose.css';
 import '../../../styles/study.css';
 import '../../../styles/story.css';
 
+type Props = Record<string, never>;
+
 export const getStaticPaths = () => launches.map(({ slug }) => ({ params: { slug } }));
 
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
 const at = launches.findIndex(({ slug }) => slug === Astro.params.slug);
-const launch = launches[at];
-const previous = launches[at - 1];
-const next = launches[at + 1];
+const englishLaunch = launches[at];
+const launch = launchIn(language, englishLaunch);
+const previous = launches[at - 1] ? launchIn(language, launches[at - 1]) : undefined;
+const next = launches[at + 1] ? launchIn(language, launches[at + 1]) : undefined;
 
 const { cite, text } = citer(launch.sources);
 const day = (date: string, options: Intl.DateTimeFormatOptions = { day: 'numeric' }) =>
-  new Date(date).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'long', ...options });
+  new Date(date).toLocaleDateString(tag, { timeZone: 'UTC', year: 'numeric', month: 'long', ...options });
 const { points } = launch.wishlists;
 const first = launch.sources.find((source) => source.first)!;
 
-const made = (label: string) => launch.setup.find((row) => row[0] === label)?.[1] ?? `${label} not public`;
+const made = (label: string) => {
+  const index = englishLaunch.setup.findIndex((row) => row[0] === label);
+  return (index >= 0 ? launch.setup[index]?.[1] : undefined) ?? t.marketing.notPublic;
+};
+const englishPublisher = englishLaunch.setup.find((row) => row[0] === 'Publisher')?.[1];
 const brief = [
-  ['The play', launch.tldr.play],
-  ['The payoff', launch.tldr.payoff],
-  ['The catch', launch.tldr.catch],
-  ['Steal this', launch.tldr.steal],
+  [t.marketing.thePlay, launch.tldr.play],
+  [t.marketing.thePayoff, launch.tldr.payoff],
+  [t.marketing.theCatch, launch.tldr.catch],
+  [t.marketing.stealThis, launch.tldr.steal],
 ];
 
 const schema = {
@@ -43,16 +53,16 @@ const schema = {
   url: new URL(Astro.url.pathname, Astro.site).href,
   about: { '@type': 'VideoGame', name: launch.game, url: `https://store.steampowered.com/app/${launch.steam}/` },
   citation: launch.sources.map((source) => ({ '@type': 'CreativeWork', name: source.title, author: source.by, url: source.url })),
-  inLanguage: 'en',
+  inLanguage: tag,
 };
 ---
 
 <Base title={`${launch.searchTitle ?? launch.title} | GameDev Superpowers`} description={launch.takeaway} type="article" schema={schema}>
   <article class="container study told">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href={url('case-studies/')}>Case studies</a>
+      <a href={url('case-studies/')}>{t.site.caseStudies}</a>
       <span aria-hidden="true">/</span>
-      <a href={url('case-studies/marketing/')}>How it found players</a>
+      <a href={url('case-studies/marketing/')}>{t.cases.tabMarketing}</a>
       <span aria-hidden="true">/</span>
       <span>{launch.game}</span>
     </nav>
@@ -60,35 +70,35 @@ const schema = {
     <header class="study-hero" style={`--art: url(${url(`covers/${launch.cartridge.cover}.webp`)})`}>
       <div class="study-hero-body">
         <h1 class="page-title">{launch.title}</h1>
-        <ul class="byline-pills" aria-label="At a glance">
+        <ul class="byline-pills" aria-label={t.marketing.atAGlance}>
           <li>{made('Team')}</li>
-          <li>{made('Publisher') === 'None' ? 'No publisher' : `Publisher: ${made('Publisher')}`}</li>
+          <li>{englishPublisher === 'None' ? t.marketing.noPublisher : fill(t.marketing.publisher, { name: made('Publisher') })}</li>
           <li>{made('Experience')}</li>
           <li>{launch.genre}</li>
-          <li>{launch.released ? day(launch.released) : 'Not out yet'}</li>
+          <li>{launch.released ? day(launch.released) : t.marketing.notOutYet}</li>
         </ul>
         <div class="hero-actions">
-          <Button href="#story">The full story ↓</Button>
-          <Button href={first.url} target="_blank" variant="secondary">The main source ↗</Button>
-          <Button href={`https://store.steampowered.com/app/${launch.steam}/`} target="_blank" variant="secondary">Steam page ↗</Button>
+          <Button href="#story">{t.marketing.fullStoryCta}</Button>
+          <Button href={first.url} target="_blank" variant="secondary">{t.marketing.mainSource}</Button>
+          <Button href={`https://store.steampowered.com/app/${launch.steam}/`} target="_blank" variant="secondary">{t.marketing.steamPage}</Button>
         </div>
       </div>
       <Cartridge study={launchStudy(launch)} eager />
     </header>
 
     <section class="block" aria-labelledby="tldr">
-      <h2 id="tldr">TL;DR</h2>
+      <h2 id="tldr">{t.cases.tldr}</h2>
       <dl class="tldr">{brief.map(([label, line]) => <div><dt>{label}</dt><dd set:html={renderInline(line)} /></div>)}</dl>
     </section>
 
     <section class="block" aria-labelledby="setup">
-      <h2 id="setup">Who made it, and with what</h2>
+      <h2 id="setup">{t.cases.whoMadeIt}</h2>
       <dl class="setup">
         {launch.setup.map(([label, value, detail, source]) => (
           <div>
             <dt>{label}</dt>
             <dd>
-              {value ? <strong>{value} {!detail && source && <Fragment set:html={cite(source)} />}</strong> : 'Not public'}
+              {value ? <strong>{value} {!detail && source && <Fragment set:html={cite(source)} />}</strong> : t.marketing.notPublic}
               {detail && <span set:html={text(`${detail} [[${source}]]`)} />}
             </dd>
           </div>
@@ -98,13 +108,13 @@ const schema = {
 
     {points.length > 1 && (
       <section class="block" aria-labelledby="wishlists">
-        <h2 id="wishlists">{launch.wishlists.total} wishlists {launch.wishlists.when}</h2>
+        <h2 id="wishlists">{fill(t.marketing.wishlistsLine, { total: launch.wishlists.total, when: launch.wishlists.when })}</h2>
         <WishlistChart points={points} game={launch.game} />
       </section>
     )}
 
     <section class="story" aria-labelledby="story">
-      <h2 id="story">The full story</h2>
+      <h2 id="story">{t.marketing.fullStory}</h2>
       {launch.story.map((step, index) => (
         <CampaignStep step={step} index={index + 1} slug={launch.slug} text={text} id={`step-${index + 1}`} />
       ))}
@@ -118,7 +128,7 @@ const schema = {
     ))}
 
     <section class="block" aria-labelledby="channels">
-      <h2 id="channels">Where the wishlists came from</h2>
+      <h2 id="channels">{t.marketing.whereWishlists}</h2>
       <ul class="channels">
         {launch.channels.map((channel) => (
           <li>
@@ -132,32 +142,32 @@ const schema = {
 
     <div class="lists">
       <section aria-labelledby="copy">
-        <h2 id="copy">Worth copying</h2>
+        <h2 id="copy">{t.cases.worthCopying}</h2>
         <ol>{launch.copy.map((item) => <li set:html={renderInline(item)} />)}</ol>
         <p>
-          Learn it:{' '}
-          {launch.lessons.map((slug, index) => <>{index > 0 && ', '}<a href={lessonPageUrl(slug)}>{getLesson(slug).name}</a></>)}
+          {t.marketing.learnIt}{' '}
+          {launch.lessons.map((slug, index) => <>{index > 0 && ', '}<a href={lessonPageUrl(slug)}>{lessonOrFallback(language, slug).name}</a></>)}
         </p>
       </section>
       <section aria-labelledby="luck">
-        <h2 id="luck">What you may not have</h2>
+        <h2 id="luck">{t.marketing.whatNotHave}</h2>
         <ul>{launch.luck.map((item) => <li>{item}</li>)}</ul>
-        <h2>What did not work</h2>
+        <h2>{t.marketing.whatNotWork}</h2>
         <ul>{launch.misses.map((miss) => <li set:html={text(`${miss.text} [[${miss.source}]]`)} />)}</ul>
       </section>
     </div>
 
     <section class="block" aria-labelledby="sources">
-      <h2 id="sources">Where this comes from</h2>
+      <h2 id="sources">{t.cases.whereFrom}</h2>
       <details>
-        <summary>Every published wishlist number</summary>
+        <summary>{t.marketing.everyNumber}</summary>
         <table>
-          <thead><tr><th scope="col">Date</th><th scope="col">Wishlists</th><th scope="col">What happened</th></tr></thead>
+          <thead><tr><th scope="col">{t.marketing.dateCol}</th><th scope="col">{t.marketing.wishlistsCol}</th><th scope="col">{t.marketing.whatHappenedCol}</th></tr></thead>
           <tbody>
             {points.map(([date, count, source, event, about]) => (
               <tr>
-                <td>{about ? `About ${day(date, {})}` : day(date)}</td>
-                <td>{count.toLocaleString('en-US')}</td>
+                <td>{about ? fill(t.marketing.aboutDate, { date: day(date, {}) }) : day(date)}</td>
+                <td>{count.toLocaleString(tag)}</td>
                 <td>{event} <Fragment set:html={cite(source)} /></td>
               </tr>
             ))}
@@ -168,27 +178,27 @@ const schema = {
         {launch.sources.map((source, index) => (
           <li id={`source-${index + 1}`}>
             <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
-            <span>{source.by}, {source.year}{source.first && ' · Start here'}</span>
+            <span>{source.by}, {source.year}{source.first && ` · ${t.cases.startHere}`}</span>
             <span>{source.why}</span>
           </li>
         ))}
       </ol>
       <p class="credit">
-        Footage from the trailers on the <a href={`https://store.steampowered.com/app/${launch.steam}/`} target="_blank" rel="noopener noreferrer">Steam page of {launch.game}</a>{launch.game.endsWith('.') ? '' : '.'}
+        {t.cases.steamFootageBefore} <a href={`https://store.steampowered.com/app/${launch.steam}/`} target="_blank" rel="noopener noreferrer">{t.cases.steamPage}</a>.
       </p>
       <ReportMistake name={`How ${launch.game} found players`} />
     </section>
 
-    <nav class="pager" aria-label="More games">
+    <nav class="pager" aria-label={t.cases.relatedHeading}>
       {previous && (
         <a class="pager-card" href={launchPageUrl(previous.slug)}>
-          <span class="pager-label">← Previous · {previous.game}</span>
+          <span class="pager-label">{t.cases.previous} · {previous.game}</span>
           <strong>{previous.title}</strong>
         </a>
       )}
       {next && (
         <a class="pager-card next" href={launchPageUrl(next.slug)}>
-          <span class="pager-label">Next · {next.game} →</span>
+          <span class="pager-label">{next.game} · {t.cases.next}</span>
           <strong>{next.title}</strong>
         </a>
       )}

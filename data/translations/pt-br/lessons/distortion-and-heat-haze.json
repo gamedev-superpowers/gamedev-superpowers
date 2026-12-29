@@ -1,0 +1,42 @@
+{
+  "source": "d1a5bf438a0a",
+  "name": "Distorção e névoa de calor",
+  "title": "Shaders de névoa de calor e distorção para jogos",
+  "tagline": "Não desenhe cor alguma e distorça o que já está na tela",
+  "text": "O ar sobre uma fornalha ondula, e você acredita que está quente antes mesmo de qualquer coisa tocar em você. Uma explosão acontece e um anel de cenário distorcido se espalha para fora. Nenhum dos dois efeitos adiciona cor. O shader pega a imagem que já está ali e a lê alguns pixels para o lado.\n\nIsso é ==distorção de tela==. Uma pequena textura de ruído ou uma forma de anel decide para qual lado cada pixel olha e quão longe. Role o ruído para cima e você tem névoa de calor. Expanda o anel ao longo de alguns frames e você tem uma ==onda de choque==.\n\nA armadilha é que a imagem é plana. Um herói parado na frente da fornalha também está nela, então a manga dele acaba borrada dentro da névoa atrás dele. Em GPU Gems 2, Tiago Sousa, da Crytek, mostra esse vazamento e o impede com uma máscara: uma leitura distorcida só é usada se cair sobre o vidro. Sua interface não deve distorcer de jeito nenhum, então ela é desenhada depois.\n\nAdrian Courrèges desmontou um frame de DOOM (2016) e encontrou os pontos quentes desenhados primeiro em um pequeno ==mapa de distorção==, testado contra profundidade. Ele não guarda nenhuma imagem, apenas quanto mover cada pixel e quanto borrá-lo. Um passe posterior faz o deslocamento. Efeitos sobrepostos podem então compartilhar uma única leitura da tela.\n\nO custo é essa leitura de tela. Para amostrar a imagem, o jogo precisa de uma cópia dela. Chips gráficos de celular desenham em pequenos tiles, e parar no meio para gravar a imagem inteira e lê-la de volta consome tempo real, mesmo quando a ondulação cobre apenas um punhado de pixels.",
+  "sections": {
+    "When to use it": "Para calor sobre fogo, motores e estradas no deserto, para ondas de choque, para a borda de um portal ou de um inimigo camuflado, e para dar corpo a um efeito transparente. Em um celular de entrada, um anel de sprites claros ou um leve impacto de escala na câmera costumam comunicar a mesma coisa sem a cópia. Evite onde o jogador precisa mirar ou ler através da área.",
+    "Implementation example": "```\n# roda após a cena sólida, antes da interface. screen = cópia dessa cena\nm   = soft_mask(uv) * age_fade              # chega a 0 na borda do card\nn   = sample(noise, uv * 3 + vec2(0, -frac(time * 0.4))).rg * 2 - 1   # sobe se v aponta para cima\npx  = strength_px * screen_height / 1080    # início: 3 névoa, 16 onda de choque\noff = n * m * px / screen_size\nsuv = screen_uv + off\nif scene_distance(suv) < my_distance:       # mais perto da câmera do que eu\n    suv = screen_uv                         # então deixa como está\nout = sample(screen, suv)                   # substitui o pixel, sem adicionar brilho\n\n# em 1080p, n.x = 0.5, m = 1, 16 px: x move 8 px para o lado\n# onda de choque: o raio do anel cresce por 12 frames a 60 fps enquanto a força cai para 0\n```",
+    "Common mistakes": "Distorcer objetos na frente do efeito. Uma borda quadrada onde o card termina, porque a máscara não desvanece até zero. Fumaça, vidro e partículas sumindo atrás da névoa, já que a cópia da tela foi feita antes do passe de transparências. Distorcer texto, barras de vida ou miras. Força ajustada em um monitor grande e nunca verificada no tamanho de um celular. Uma cópia em baixa resolução que deixa a área inteira borrada mesmo onde o deslocamento é zero. Dez cards de névoa, cada um lendo a tela novamente.",
+    "Practice": "Coloque um tabuleiro quadriculado e um personagem parado atrás da sua névoa. Aumente a força até a grade ficar claramente distorcida, depois faça o personagem passar na frente dela e corrija tudo o que o acompanhar."
+  },
+  "question": {
+    "question": "A névoa da sua fornalha parece certa até o herói passar por ela, quando a borda da capa dele ondula junto com o ar. O que você muda?",
+    "answers": [
+      "Ignora o deslocamento quando o pixel que ele leria está mais perto do que a névoa",
+      "Diminui a força até a ondulação na capa ficar pequena demais para notar",
+      "Faz teste de profundidade no card da névoa, para que seus pixels fiquem escondidos atrás da capa"
+    ],
+    "why": "Um teste de profundidade no pixel sendo lido mantém objetos mais próximos de fora e deixa a névoa tão forte quanto antes. Enfraquecê-la perde o efeito. O teste de profundidade do próprio card só esconde pixels do card, e os pixels ao lado da capa ainda alcançam e copiam a capa.",
+    "practice": [
+      {
+        "question": "A fumaça atrás de um campo de força desaparece onde o campo distorce a imagem. Tanto o campo quanto a fumaça são transparentes. O que está acontecendo?",
+        "answers": [
+          "A cópia da tela foi feita antes de os objetos transparentes serem desenhados",
+          "A fumaça não grava profundidade, então o teste de profundidade do campo a rejeita",
+          "O deslocamento é tão grande que lê completamente além da fumaça"
+        ],
+        "why": "Engines costumam copiar a imagem apenas depois dos objetos sólidos. Um valor de profundidade ausente não apaga cor, e um deslocamento grande deslocaria a fumaça, não a removeria por completo."
+      },
+      {
+        "question": "A refração funciona bem no seu computador, mas em celulares o tempo de frame dispara assim que um pequeno portal fica visível. Onde você olha primeiro?",
+        "answers": [
+          "Na cópia da tela e nas leituras e gravações extras que ela força",
+          "No tamanho da textura de ruído e na quantidade de amostras dela",
+          "Na contagem de triângulos do portal e na frequência com que ele é reconstruído"
+        ],
+        "why": "Um efeito pequeno ainda pode forçar a tela inteira a ser gravada e lida de volta. Uma leitura de ruído em poucos pixels e um punhado de triângulos custam muito pouco."
+      }
+    ]
+  }
+}

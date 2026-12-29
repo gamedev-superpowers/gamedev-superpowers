@@ -1,22 +1,28 @@
 ---
 import LevelBadge from '../../components/LevelBadge.astro';
 import Base from '../../layouts/Base.astro';
+import { fill } from '../../lib/fill';
 import { chapterOf, lessonLevel, stageTone, symptomFamilies } from '../../lib/handbook';
 import { renderInline } from '../../lib/markdown';
 import { lessonPageUrl, symptomPageUrl, url } from '../../lib/site';
+import { pageLanguage, symptomFamiliesIn } from '../../lib/translations';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return symptomFamilies.map((family) => ({ params: { slug: family.slug } }));
 }
 
-const family = symptomFamilies.find(({ slug }) => slug === Astro.params.slug)!;
-const others = symptomFamilies.filter(({ slug }) => slug !== family.slug);
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
+const localizedFamilies = symptomFamiliesIn(language);
+const family = localizedFamilies.find(({ slug }) => slug === Astro.params.slug)!;
+const others = localizedFamilies.filter(({ slug }) => slug !== family.slug);
 const linkFamilies = (text: string) =>
   text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/`([a-z-]+)\.md`/g, (_, slug: string) => {
-      const target = symptomFamilies.find((item) => item.slug === slug);
+      const target = localizedFamilies.find((item) => item.slug === slug);
       return target ? `<a href="${symptomPageUrl(slug)}">${target.name.toLowerCase()}</a>` : slug;
     });
 
@@ -24,10 +30,11 @@ const lessonCount = family.areas.reduce((sum, area) => sum + area.rows.length, 0
 const primaryLesson = family.areas[0]?.rows[0]?.lesson;
 const primaryTone = stageTone(primaryLesson ? chapterOf(primaryLesson)?.stage ?? 1 : 1);
 
-const description = `${family.name}: a checklist to find the cause, and ${lessonCount} game development lessons across ${family.areas.length} areas that fix it, from ${family.areas
-  .slice(0, 3)
-  .map((area) => area.title.toLowerCase())
-  .join(', ')} and more.`;
+const description = fill(t.symptomsPage.detailDesc, {
+  name: family.name,
+  lessons: lessonCount,
+  areas: family.areas.length,
+});
 
 const schema = {
   '@context': 'https://schema.org',
@@ -35,7 +42,7 @@ const schema = {
   headline: family.question,
   description,
   url: new URL(Astro.url.pathname, Astro.site).href,
-  inLanguage: 'en',
+  inLanguage: tag,
   isAccessibleForFree: true,
 };
 ---
@@ -43,7 +50,7 @@ const schema = {
 <Base title={`${family.question} | GameDev Superpowers`} description={description} type="article" schema={schema}>
   <article class="container page" data-stage={primaryTone}>
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href={url('symptoms/')}>Symptoms</a>
+      <a href={url('symptoms/')}>{t.symptomsPage.breadcrumb}</a>
       <span aria-hidden="true">/</span>
       <span>{family.name}</span>
     </nav>
@@ -52,13 +59,12 @@ const schema = {
       <p class="kicker">{family.name}</p>
       <h1 class="page-title">{family.question}</h1>
       <p class="lead">
-        This symptom can come from {family.areas.length} different parts of a game ({lessonCount} lessons). Start with the quick check below, then
-        open the lesson that matches what you see.
+        {fill(t.symptomsPage.detailLead, { areas: family.areas.length, lessons: lessonCount })}
       </p>
     </header>
 
     <section class="check" aria-labelledby="check-first-title">
-      <p class="kicker" id="check-first-title">Check first</p>
+      <p class="kicker" id="check-first-title">{t.symptomsPage.checkFirst}</p>
       <p class="check-body" set:html={linkFamilies(family.check)} />
     </section>
 
@@ -71,7 +77,7 @@ const schema = {
               <div class="area-head">
                 <i class="stage-dot" aria-hidden="true" />
                 <h2>{area.title}</h2>
-                <span class="area-count">{area.rows.length} {area.rows.length === 1 ? 'lesson' : 'lessons'}</span>
+                <span class="area-count">{fill(t.symptomsPage.lessonsCount, { count: area.rows.length })}</span>
               </div>
               <ul class="area-grid">
                 {area.rows.map(({ lesson, symptoms }) => (
@@ -82,7 +88,7 @@ const schema = {
                         <LevelBadge level={lessonLevel(lesson)} />
                       </span>
                       <span class="tagline" set:html={renderInline(lesson.tagline)} />
-                      <span class="said">Read it when: {symptoms.join('; ')}</span>
+                      <span class="said">{fill(t.symptomsPage.readItWhen, { symptoms: symptoms.join('; ') })}</span>
                     </a>
                   </li>
                 ))}
@@ -94,8 +100,8 @@ const schema = {
     </div>
 
     <section class="others-section" aria-labelledby="others-title">
-      <p class="kicker">Keep diagnosing</p>
-      <h2 id="others-title">Other symptom families</h2>
+      <p class="kicker">{t.symptomsPage.keepDiagnosing}</p>
+      <h2 id="others-title">{t.symptomsPage.otherFamilies}</h2>
       <ul class="others-grid">
         {
           others.map((other) => (

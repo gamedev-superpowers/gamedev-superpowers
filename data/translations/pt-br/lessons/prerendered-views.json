@@ -1,0 +1,79 @@
+{
+  "source": "e780fb551571",
+  "name": "Vistas pré-renderizadas e impostors",
+  "title": "Gráficos pré-renderizados: fundos e impostors",
+  "tagline": "renderize o 3D caro offline e, em tempo real, exiba a imagem que corresponde ao ângulo atual",
+  "text": "Se a câmera só pode olhar de poucas direções, você não precisa renderizar o 3D em tempo real. Renderize offline, tão devagar e bonito quanto quiser, guarde as imagens e, em tempo real, escolha a imagem que bate com a vista. Isso aparece de três formas. ==Sprites pré-renderizados==: Donkey Kong Country transformou modelos renderizados em workstations em sprites de SNES. ==Fundos pré-renderizados==: Myst e Resident Evil mostram uma imagem fixa por ângulo de câmera e desenham personagens 3D ao vivo por cima, então cada imagem precisa de um mapa de profundidade ou máscara de oclusão para aquilo atrás do qual o personagem passa. ==Impostors==: um conjunto de vistas de um objeto a partir de uma esfera de direções. Doom guardava até 8 ângulos por monstro; impostors octaédricos modernos usam uma grade como 12 por 12 frames, e o shader mistura os três mais próximos.\n\nBX3D leva isso longe, com 32 vistas de câmera de uma ilha que compartilham uma biblioteca de tiles e um sprite guardado em 16 tamanhos. O compromisso central é o número de vistas contra memória e popping: menos vistas significa saltos visíveis entre ângulos vizinhos. Guardar profundidade e normais ao lado da cor permite fazer oclusão e reiluminação em tempo real.",
+  "sections": {
+    "When to use it": "Use quando as direções de visão permitidas forem limitadas (câmera fixa, plataforma giratória, card distante), quando o objeto for caro e distante (árvores, prédios, multidões) ou quando quiser um visual offline que o hardware não consegue renderizar ao vivo. Não use quando a câmera se move livremente perto do objeto: o número de vistas cresce com o quadrado do detalhe angular desejado, e cards planos denunciam sua espessura de perto. Evite também em objetos que animam ou mudam muito de iluminação, já que cada frame de animação ou estado de luz multiplica a contagem de vistas. Use meshes de LOD e deixe impostors como último LOD.",
+    "Rotating art on a tile machine": "Comece pelo renderizador-alvo, sua paleta, o modelo existente e os tiles já reservados para o resto do jogo. Asse um anel de vistas em guinada (yaw). Quantize a iluminação para os tons disponíveis com um dither ordenado repetitivo, corte cada vista no tamanho nativo de tile e compartilhe tiles idênticos entre ângulos. Use espelhamentos só onde forem suportados. Escolha a vista mais próxima pelo ângulo. Uma camada de fundo pode cobrir mais de uma scanline do que sprites.\n\nConte tiles residentes e uploads separadamente. Se a biblioteca couber ao lado dos tiles existentes, carregue uma vez e troque os índices do mapa. Caso contrário, reserve duas páginas. Uma imagem de W por H tiles precisa de no máximo W × H espaços por página, mesmo sem compartilhamento. Reduza se os tiles existentes mais ambas as páginas passarem da capacidade. Preencha só a página oculta, usando o limite restante de upload de cada frame. Vire o mapa quando terminar. A troca mais lenta leva ceil(tiles alterados / uploads livres por frame) frames.",
+    "Implementation example": "```\n// busca de impostor octaédrico, N x N frames em um atlas\nvec2 octEncode(vec3 d) {                      // direção unitária -> [0,1]^2\n  d /= abs(d.x) + abs(d.y) + abs(d.z);\n  vec2 e = d.xz;\n  vec2 s = vec2(e.x < 0.0 ? -1.0 : 1.0, e.y < 0.0 ? -1.0 : 1.0); // sign(0) seria 0\n  if (d.y < 0.0) e = (1.0 - abs(e.yx)) * s;       // desdobra a metade inferior\n  return e * 0.5 + 0.5;\n}\nvec2 grid = octEncode(normalize(camLocal)) * (N - 1.0);\nvec2 cell = floor(grid), f = fract(grid);\nbool lower = f.x > f.y;                         // qual triângulo da célula\nvec2 b = cell + (lower ? vec2(1, 0) : vec2(0, 1));\nvec3 w = lower ? vec3(1.0 - f.x, f.x - f.y, f.y)\n               : vec3(1.0 - f.y, f.y - f.x, f.x);\n// frame(g) = amostra a célula g do atlas, deslocada pela profundidade para paralaxe\nvec4 color = w.x * frame(cell) + w.y * frame(b) + w.z * frame(cell + 1.0);\n```",
+    "Common mistakes": "Desalinhar a câmera assada e a câmera em tempo real (campo de visão, inclinação, proporção de pixel), deixando personagens fora do chão; renderize o fundo e a câmera ao vivo com os mesmos números e teste com um marcador. Assar fundos sem passe de profundidade ou máscara, fazendo o personagem aparecer sempre na frente de mesas e corrimãos. Poucas vistas e sem mistura, fazendo o objeto dar popping sempre que o ângulo cruza a fronteira de um frame. Assar iluminação em vistas que você quer reiluminar, em vez de guardar normais e máscara ao lado da cor. Deixar halos escuros ou claros nas bordas do impostor porque pixels transparentes guardam a cor errada; dilate a cor para dentro da área transparente antes de empacotar. Usar um impostor perto demais ou em ângulo rasante, onde um card plano mostra sua espessura; troque para a mesh antes de o objeto passar de cerca de um décimo da altura da tela."
+  },
+  "family": {
+    "intro": "Técnicas baseadas em vistas, de uma imagem a muitas.",
+    "rows": [
+      {
+        "name": "Sprites pré-renderizados",
+        "when": "1994",
+        "idea": "Renderiza um modelo offline e entrega como frames de sprite.",
+        "cost": "Memória por frame e por ângulo",
+        "good": "Visual de cinema em hardware fraco",
+        "bad": "Animação fixa e ângulos fixos"
+      },
+      {
+        "name": "Conjuntos de rotação (estilo Doom)",
+        "when": "1993",
+        "idea": "Guarda 8 ângulos de um sprite e escolhe um pelo ângulo do observador; vistas espelhadas são compartilhadas.",
+        "cost": "8 imagens por frame de animação",
+        "good": "Barato e legível",
+        "bad": "Popping entre 8 ângulos, sem ângulo vertical"
+      },
+      {
+        "name": "Fundos de câmera fixa",
+        "when": "1993-1996",
+        "idea": "Uma imagem pré-renderizada por ângulo de câmera, com profundidade ou máscaras para oclusão.",
+        "cost": "Uma imagem e máscara por câmera",
+        "good": "Qualidade cinematográfica com orçamento mínimo em tempo real",
+        "bad": "Sem câmera livre"
+      },
+      {
+        "name": "Impostors octaédricos",
+        "when": "2018",
+        "idea": "N x N vistas em um mapa octaédrico, três mais próximas misturadas, com profundidade e normais.",
+        "cost": "N x N frames por objeto",
+        "good": "Um quad substitui uma árvore inteira em qualquer ângulo",
+        "bad": "Borrado de perto; memória cresce com N ao quadrado"
+      },
+      {
+        "name": "Codec de vistas com tiles compartilhados (BX3D)",
+        "when": "2026",
+        "idea": "32 vistas de uma cena que compartilham uma biblioteca de tiles; o runtime só escolhe tiles e escala um sprite.",
+        "cost": "Bake offline e biblioteca de tiles",
+        "good": "3D interativo em hardware sem 3D",
+        "bad": "Conjunto fixo de ângulos e posições"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um jogo de aventura desenha uma personagem 3D ao vivo sobre a imagem pronta de um templo. Ela passa atrás de uma coluna de mármore, mas aparece na frente dela. O que está faltando?",
+    "answers": [
+      "Uma imagem de profundidade ou uma máscara da coluna, feita para essa câmera",
+      "Uma imagem em 4K, para que o jogo reconheça a coluna nela",
+      "Uma regra que desenhe a personagem atrás da imagem inteira"
+    ],
+    "why": "Uma imagem guarda só cores, então o jogo não tem como saber que a coluna está mais perto do que ela. Uma imagem de profundidade da mesma câmera informa isso, assim como um recorte da coluna. Mais pixels não acrescentam profundidade, e atrás da imagem inteira ela sumiria.",
+    "practice": [
+      {
+        "question": "Um fundo foi renderizado com campo de visão de 45°. Depois alguém ajusta a câmera do jogo para 50°. O personagem ao vivo fica certo no meio da escada e flutua ao lado dos degraus perto das bordas. Por quê?",
+        "answers": [
+          "A câmera do jogo não corresponde mais à que gerou a imagem",
+          "A imagem de profundidade é menos precisa perto das bordas da tela",
+          "Uma câmera que nunca se move precisa de uma projeção sem perspectiva"
+        ],
+        "why": "A imagem tem uma câmera congelada nela: sua posição, seu campo de visão e seu formato. A 50° tudo o que é ao vivo encolhe em direção ao centro, e o erro cresce nas bordas. A profundidade é tão precisa lá quanto em qualquer outro lugar, e uma imagem com perspectiva precisa de uma câmera com perspectiva."
+      }
+    ]
+  },
+  "hint": "O ponteiro gira suavemente. A ilha só muda quando a câmera cruza um tick. Reduza para quatro vistas para fazê-la saltar. Teste quatro cores por tile para trocar sombreamento por uma biblioteca menor."
+}

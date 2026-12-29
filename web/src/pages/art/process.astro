@@ -1,60 +1,51 @@
 ---
 import '../../styles/art-library.css';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { getLesson } from '../../lib/handbook';
-import { lessonUrl, url } from '../../lib/site';
+import { fill } from '../../lib/fill';
+import { lessonUrl } from '../../lib/site';
+import { artDataIn, langUrl, lessonOrFallback, pageLanguage } from '../../lib/translations';
 
-interface Process {
-  id: string;
-  name: string;
-  text: string;
-  time: string;
-  steps: { title: string; text: string; lesson: string }[];
-}
-interface Week {
-  week: number;
-  name: string;
-  lessons: string[];
-  exercise: string;
-  check: string;
-}
-const read = (name: string) => JSON.parse(readFileSync(resolve(`../data/art/${name}.json`), 'utf8'));
-const processes: Process[] = read('processes');
-const plan: Week[] = read('plan');
+const {
+  language,
+  t: { art: t },
+} = pageLanguage(Astro.url.pathname);
+const { processes, plan } = artDataIn(language);
 ---
 
-<Base
-  title="How artists work: step lists and a 12-week art plan | GameDev Superpowers"
-  description="The usual order of work for a picture, a character, a screen or a palette, and a twelve-week plan for game developers who want to learn to see and draw."
->
+<Base title={t.processTitle} description={t.processDesc}>
   <section class="container art-library">
     <header class="page-head">
       <ArtTabs current="process" />
-      <h1>One step at a time</h1>
-      <p class="lead">Nobody makes good things in one go. These are the usual orders of work, and a plan to practice them.</p>
+      <h1>{t.processHeading}</h1>
+      <p class="lead">{t.processLead}</p>
       <ul class="jump-links">
-        <li><a class="link-primary" href="#plan">The twelve weeks</a></li>
+        <li><a class="link-primary" href="#plan">{t.theTwelveWeeks}</a></li>
         {processes.map((process) => <li><a class="link-quiet" href={`#${process.id}`}>{process.name}</a></li>)}
       </ul>
     </header>
 
-    <section class="plan" id="plan" data-plan>
+    <section
+      class="plan"
+      id="plan"
+      data-plan
+      data-plan-empty={t.planEmpty}
+      data-plan-progress={t.planProgress}
+      data-plan-all-done={t.planAllDone}
+    >
       <div class="section-head">
-        <h2>Twelve weeks</h2>
-        <p class="lead">About three and a half hours a week. Four or five short sessions beat one long one.</p>
+        <h2>{t.twelveWeeks}</h2>
+        <p class="lead">{t.twelveWeeksLead}</p>
         <p class="muted" role="status" data-plan-status></p>
       </div>
 
       <div class="session">
-        <h3>A session of 30 to 45 minutes</h3>
+        <h3>{t.sessionTitle}</h3>
         <ol>
-          <li><b>5 minutes.</b> One round of <a href={url('art/')}>practice</a>.</li>
-          <li><b>5 minutes.</b> One <a href={url('art/paintings/')}>painting</a>, or a screenshot you love. Describe it, then judge it.</li>
-          <li><b>20 minutes or more.</b> A lesson, or the exercise of the week with your own hands.</li>
-          <li><b>2 minutes.</b> Write one sentence: “Today I noticed that…”</li>
+          <li set:html={fill(t.session1, { art: langUrl(language, 'art/') })} />
+          <li set:html={fill(t.session2, { paintings: langUrl(language, 'art/paintings/') })} />
+          <li set:html={t.session3} />
+          <li set:html={t.session4} />
         </ol>
       </div>
 
@@ -64,12 +55,12 @@ const plan: Week[] = read('plan');
             <li data-week={week.week}>
               <label>
                 <input type="checkbox" data-week-done={week.week} />
-                <span><small>Week {week.week}</small><strong>{week.name}</strong></span>
+                <span><small>{fill(t.weekLabel, { week: week.week })}</small><strong>{week.name}</strong></span>
               </label>
               <p>{week.exercise}</p>
               <p class="muted">{week.check}</p>
-              <ul class="lesson-links" aria-label="Lessons">
-                {week.lessons.map((slug) => <li><a class="link-primary" href={lessonUrl(slug)}>{getLesson(slug).name}</a></li>)}
+              <ul class="lesson-links" aria-label={t.lessonsLabel}>
+                {week.lessons.map((slug) => <li><a class="link-primary" href={lessonUrl(slug)}>{lessonOrFallback(language, slug).name}</a></li>)}
               </ul>
             </li>
           ))
@@ -77,14 +68,14 @@ const plan: Week[] = read('plan');
       </ol>
 
       <div class="session">
-        <h3>Keep two folders</h3>
-        <p>In the first, save everything you find beautiful, with one line for each: what does it do? After three months the folder tells you what your taste is. In the second goes the work you make, with the date. Compare month one with month three, never with somebody else’s best piece.</p>
+        <h3>{t.foldersTitle}</h3>
+        <p>{t.foldersText}</p>
       </div>
     </section>
 
     <div class="section-head processes-head">
-      <h2>Orders of work</h2>
-      <p class="lead">Big decisions come first, because they are cheap to change early.</p>
+      <h2>{t.ordersHeading}</h2>
+      <p class="lead">{t.ordersLead}</p>
     </div>
     {
       processes.map((process) => (
@@ -101,7 +92,7 @@ const plan: Week[] = read('plan');
                 <div>
                   <strong>{step.title}</strong>
                   <p>{step.text}</p>
-                  <a class="link-primary" href={lessonUrl(step.lesson)}>{getLesson(step.lesson).name}</a>
+                  <a class="link-primary" href={lessonUrl(step.lesson)}>{lessonOrFallback(language, step.lesson).name}</a>
                 </div>
               </li>
             ))}
@@ -114,8 +105,12 @@ const plan: Week[] = read('plan');
 
 <script>
   const KEY = 'gfg.artPlan';
+  const planEl = document.querySelector<HTMLElement>('[data-plan]')!;
   const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-week-done]')];
   const status = document.querySelector<HTMLElement>('[data-plan-status]')!;
+  const emptyText = planEl.dataset.planEmpty ?? 'Tick a week when its exercise is done. The ticks stay in this browser.';
+  const progressText = planEl.dataset.planProgress ?? '{done} of {total} weeks done. Next: {next}.';
+  const allDoneText = planEl.dataset.planAllDone ?? 'All weeks done. Put your first drawing next to your last one.';
   let done: number[] = [];
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '[]');
@@ -136,10 +131,10 @@ const plan: Week[] = read('plan');
     }
     const finished = boxes.filter((box) => box.checked).length;
     status.textContent = !finished
-      ? 'Tick a week when its exercise is done. The ticks stay in this browser.'
+      ? emptyText
       : next
-        ? `${finished} of ${boxes.length} weeks done. Next: ${next}.`
-        : 'All weeks done. Put your first drawing next to your last one.';
+        ? progressText.replace('{done}', String(finished)).replace('{total}', String(boxes.length)).replace('{next}', next)
+        : allDoneText;
   };
 
   boxes.forEach((box) =>

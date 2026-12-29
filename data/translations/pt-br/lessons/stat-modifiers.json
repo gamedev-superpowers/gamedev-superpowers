@@ -1,0 +1,33 @@
+{
+  "source": "dc59bfabad5e",
+  "name": "Sistemas de atributos e modificadores",
+  "title": "Modificadores de atributos: como buffs e debuffs se somam",
+  "tagline": "Base, depois somas, depois multiplicadores: a ordem é o design",
+  "text": "Um anel dá +10 de dano, um buff dá +50% e um talento dá “dobro de dano”. Aplique o anel por último em vez de primeiro e o mesmo personagem causa 20 de dano a menos. A maioria dos jogos calcula um atributo a partir de um ==valor base== mais uma lista de ==modificadores==, em uma ordem fixa: base, mais adições fixas, vezes a soma dos aumentos percentuais, vezes cada multiplicador separado, e depois aplica o limite (clamp).\n\nSe as porcentagens se somam (“increased” em Path of Exile, modificadores somados no Gameplay Ability System da Unreal) ou se multiplicam (“more”) decide o quão forte o empilhamento fica. Na demo, quarenta bônus entram e saem. A faixa de cima edita e arredonda o número guardado a cada vez e termina longe da base de 5,00; a de baixo guarda a lista e recalcula, voltando exatamente para 5,00.\n\nO custo é a organização: todo modificador precisa de uma fonte, uma regra de empilhamento (empilhar, renovar ou manter o mais forte) e um jeito de ser removido. ==Recalcule a partir da lista==; nunca edite o valor atual diretamente.",
+  "sections": {
+    "When to use it": "Qualquer jogo com buffs, equipamentos, talentos ou auras que alteram números: RPGs, ARPGs, survival, roguelites, MOBAs, shooters com perks. Pule em jogos com poucos atributos fixos.",
+    "Implementation example": "```\ndef evaluate(stat):\n    if not stat.dirty: return stat.cached\n    add = sum(m.v for m in stat.mods if m.op == ADD)\n    pct = sum(m.v for m in stat.mods if m.op == ADD_PERCENT)\n    mul = product(m.v for m in stat.mods if m.op == MULTIPLY)\n    v = (stat.base + add) * (1 + pct) * mul\n    if any override: v = highestPriority(overrides).v\n    stat.cached = clamp(v, stat.min, stat.max); stat.dirty = false\n    return stat.cached\n\n// base 20, +10 fixo, +50% : (20+10)*1.5 = 45 ; (20*1.5)+10 = 40 (aritmética própria)\n// dois aumentos de +50%: aditivo (1+1.0)=x2.0 ; multiplicativo 1.5*1.5=x2.25\n```",
+    "Common mistakes": "Editar o valor atual diretamente ('speed *= 1.2' ao iniciar o buff, '/= 1.2' ao terminar), o que deriva com arredondamento e quebra quando buffs se sobrepõem.\nCaminhos de código diferentes para tooltips e cálculos reais.\nOrdem não documentada entre sistemas.\nDeixar bônus multiplicativos se empilharem sem limite, criando poder exponencial.\nFalta de regras de empilhamento, fazendo a mesma aura de cinco aliados empilhar cinco vezes.\nNão recalcular atributos dependentes quando um atributo base muda."
+  },
+  "question": {
+    "question": "Um personagem corre a 6,0 m/s. Em uma partida ele recebe dezenas de mudanças de velocidade de +25% e -20%, e cada uma é desfeita depois. No fim nada está ativo, mas a velocidade é 5,78 m/s. Por quê?",
+    "answers": [
+      "Cada mudança editou a velocidade guardada, e desfazê-la nunca foi totalmente exato",
+      "Um float não consegue guardar 1,25 com exatidão, então cada +25% somou um pequeno erro",
+      "As porcentagens foram somadas, e deveriam ter sido multiplicadas"
+    ],
+    "why": "Desfazer só funciona se reverter exatamente o que foi feito. Arredondamento, limites ou uma ordem diferente deixam um pequeno erro a cada vez, e os erros se acumulam. Mantenha a velocidade base intacta e calcule a velocidade a partir da lista de mudanças ativas. Um float guarda 1,25 exatamente, e seus erros são pequenos demais para dar 0,22 m/s. Somar ou multiplicar muda a força dos efeitos, e nenhum dos dois deveria deixar sobras.",
+    "practice": [
+      {
+        "question": "Uma arma causa 20 de dano. Um anel soma 10 e uma aura soma 50%. Colocando o anel primeiro você obtém 45. Começando pela aura você obtém 40. Como fazer a ordem deixar de importar?",
+        "answers": [
+          "Calcular em uma ordem fixa: somar os bônus fixos e depois aplicar as porcentagens",
+          "Calcular de novo após cada mudança, na ordem em que os itens foram equipados",
+          "Proibir bônus fixos enquanto uma aura estiver ativa, para que os dois nunca se encontrem"
+        ],
+        "why": "Somar primeiro ou multiplicar primeiro dá resultados diferentes, então o jogo precisa escolher uma ordem e mantê-la: (base + fixos) × (1 + porcentagens). Assim a arma causa 45 independente de como o jogador se equipou. Calcular na ordem dos itens repete o problema. Proibir combinações tira escolhas do jogador para esconder uma questão de aritmética."
+      }
+    ]
+  },
+  "hint": "Quarenta bônus entram e saem ao longo de um minuto, acelerado aqui. Quando todos acabam, a velocidade deve voltar a ser 5,00."
+}

@@ -1,0 +1,51 @@
+{
+  "source": "f95d38bf57be",
+  "name": "NAT traversal e relays",
+  "title": "NAT traversal: hole punching, STUN e TURN",
+  "tagline": "Dois jogadores atrás de roteadores residenciais e nenhum endereço para discar",
+  "text": "Jogar peer-to-peer parece simples até você perceber que nenhum dos dois jogadores tem um endereço público. Roteadores residenciais fazem ==tradução de endereço de rede== (NAT): vários dispositivos compartilham um único IP público, e o roteador só deixa um pacote entrar se algum dispositivo interno tiver enviado algo para aquele endereço antes. Dois jogadores atrás de NATs não conseguem simplesmente se conectar.\n\nO ==hole punching== contorna isso. Os dois jogadores perguntam a um servidor público (um servidor ==STUN==) qual endereço e porta a internet enxerga para eles. O servidor troca esses endereços, e os dois jogadores enviam pacotes um para o outro no mesmo instante. Cada roteador vê primeiro um pacote saindo para o outro jogador e abre a porta para as respostas. A demo mostra isso passo a passo. Coloque um roteador como simétrico: ele escolhe uma porta nova para cada destino, então o endereço que o servidor viu está errado para o par e, quando o outro roteador também é restritivo, nenhum pacote entra.\n\nÉ por isso que todo sistema peer-to-peer sério tem um ==relay== de fallback (TURN, Steam Datagram Relay, serviços de relay de consoles): o tráfego passa por um servidor que ambos conseguem alcançar. Sempre funciona, mas adiciona um salto de latência e custa largura de banda para quem opera o serviço. O ICE, método por trás do WebRTC, tenta os caminhos diretos primeiro e o relay por último.",
+  "sections": {
+    "When to use it": "Sempre que jogadores hospedam ou se conectam diretamente: jogos de luta peer-to-peer, cooperativo com um jogador como host, chat de voz e partidas estilo LAN pela internet. Jogos com servidor dedicado não precisam disso, porque o servidor tem um endereço público.",
+    "Implementation example": "```\n# fluxo ICE simplificado\ncands_a = [local(a), stun_reflexive(a), turn_relay(a)]\ncands_b = [local(b), stun_reflexive(b), turn_relay(b)]\nexchange_via_signaling(cands_a, cands_b)\nfor pair in sorted_pairs(cands_a, cands_b):   # direto primeiro, relay por último\n    send_probe(pair); send_probe(pair.reverse())   # ambos os lados ao mesmo tempo\n    if wait_for_reply(pair, timeout=0.5): return use(pair)\nreturn use(relay_pair)                           # sempre funciona\n```",
+    "Common mistakes": "Lançar sem um relay, fazendo com que uma parcela dos jogadores nunca consiga se conectar entre si. Fazer o hole punching apenas de um lado. Deixar os mapeamentos de NAT expirarem durante um lobby parado (envie keep-alives a cada poucos segundos). Expor o endereço IP dos jogadores aos oponentes quando um relay os esconderia, o que facilita ataques contra a conexão deles."
+  },
+  "question": {
+    "question": "Seu jogo cooperativo conecta jogadores diretamente, com STUN e hole punching. Cerca de 8% dos pares nunca conseguem se conectar, quase sempre quando um deles está em rede móvel. O que resolve isso?",
+    "answers": [
+      "Enviar o tráfego deles por um relay quando o caminho direto falhar",
+      "Repetir o hole punching com mais frequência e esperar mais por uma resposta",
+      "Pedir para esses jogadores abrirem uma porta manualmente nas configurações do roteador"
+    ],
+    "why": "Redes móveis costumam usar um NAT que escolhe uma porta nova para cada destino. A porta que o STUN viu então está errada, não importa quantas vezes você tente. Um relay é um servidor que ambos os jogadores alcançam, então sempre funciona. Poucos jogadores sabem configurar um roteador, e o da operadora móvel nem é deles.",
+    "practice": [
+      {
+        "question": "No seu código de hole punching, o jogador que entra envia sondas para o endereço público do host, enquanto o host apenas escuta. Funciona em LAN e falha entre a maioria das casas. O que você muda?",
+        "answers": [
+          "Fazer os dois lados enviarem pacotes para o endereço público um do outro ao mesmo tempo",
+          "Deixar quem entra enviando por mais tempo antes de desistir",
+          "Consultar o servidor STUN para obter o endereço do host antes de cada sonda"
+        ],
+        "why": "O roteador do host descarta pacotes vindos de alguém para quem o host nunca enviou nada. O próprio pacote de saída dele é o que abre essa porta, algo que mais paciência ou um endereço mais recente não resolvem."
+      },
+      {
+        "question": "Amigos se conectam diretamente no seu jogo cooperativo, mas depois de ficarem alguns minutos em um lobby silencioso, a mensagem do host para iniciar a partida muitas vezes nunca chega. O que você adiciona?",
+        "answers": [
+          "Um pacote pequeno entre os pares a cada poucos segundos enquanto estiverem ociosos",
+          "Reenvios automáticos, para que a mensagem de início seja mandada até chegar",
+          "Um timeout de desconexão mais longo, para que o lobby espere com paciência"
+        ],
+        "why": "Roteadores esquecem um mapeamento que não carrega tráfego, e keep-alives o mantêm aberto. Depois que ele some, reenvios e paciência só batem em uma porta fechada."
+      },
+      {
+        "question": "No seu jogo de luta peer-to-peer, alguns maus perdedores inundam a conexão residencial do oponente depois da partida. O que você muda?",
+        "answers": [
+          "Enviar as partidas por um relay, que esconde cada endereço",
+          "Criptografar o tráfego da partida, para que os pares não consigam ler os pacotes",
+          "Usar uma nova porta aleatória em cada partida, para que as antigas fiquem obsoletas"
+        ],
+        "why": "O ataque precisa apenas do endereço IP do oponente, que uma conexão direta acaba revelando. Criptografia e portas novas mantêm o endereço igual, enquanto um relay o esconde ao custo de um salto."
+      }
+    ]
+  },
+  "hint": "Dois jogadores estão atrás de roteadores residenciais que traduzem endereços (NAT). 1: cada um pergunta a um servidor público qual endereço a internet vê para ele. 2: o servidor informa a cada um o endereço público do outro. 3: ambos enviam pacotes um para o outro ao mesmo tempo, para que cada roteador veja tráfego saindo primeiro e deixe a resposta entrar. Um NAT simétrico escolhe uma porta nova para cada destino, então o endereço visto pelo servidor está errado para o par. Quando nenhum pacote passa, o jogo recorre a um relay."
+}

@@ -1,0 +1,42 @@
+{
+  "source": "3717b3709188",
+  "name": "Texturas com scroll",
+  "title": "UV scrolling: lava, esteiras e campos de força",
+  "tagline": "Deslize a imagem pela superfície e um objeto parado começa a se mover",
+  "text": "Caixas andam sobre uma esteira pelo chão de uma fábrica. Olhe de perto para a esteira e você vê que ela não se move um milímetro. Só a imagem pintada nela desliza.\n\nCada canto de um modelo 3D carrega dois números que dizem qual ponto da imagem vai ali. Some um pouco a eles a cada frame e a imagem viaja. Isso é ==UV scrolling==, praticamente a animação mais barata que existe: sem ossos, sem frames extras. A palestra de Veer Sharma na GDC sobre shaders de efeitos aponta as cachoeiras de lava de Spyro como uma textura repetida em movimento.\n\nUma imagem sozinha parece um tapete sendo puxado. Adicione uma ==segunda camada== em outro tamanho e velocidade, e combine as duas. Agora as formas mudam ao se cruzar, o que o olho lê como lava borbulhante, fumaça ou campo de força. Nick Seavert, recriando um método da palestra de Julian Love sobre Diablo III, viu que o truque funciona quando as duas velocidades são razoavelmente próximas. Velocidades muito diferentes entregam que há duas imagens deslizando uma sobre a outra.\n\nA imagem precisa ==ladrilhar==: o que sai pela direita deve encaixar no que entra pela esquerda. E as caixas precisam do próprio empurrão. Os desenvolvedores de Island Delta alimentam a imagem da esteira, as engrenagens e a física com uma única velocidade, para que nunca se desalinhem.\n\nO que você abre mão é de forma. A superfície continua tão plana quanto antes, o contorno nunca ondula e nada nela reage a uma bota. Para isso você precisa de geometria em movimento ou de uma simulação.",
+  "sections": {
+    "When to use it": "Para qualquer coisa que flua em uma direção constante sobre uma superfície que mantém a forma: lava, cachoeiras, esteiras, campos de força, energia em um tubo, nuvens passando, faixas de aviso. Água que precisa contornar pedras pede um flow map. Uma explosão que muda de forma pede um flipbook. Ondas que alteram a silhueta precisam mover os vértices. Em pixel art, um scroll lento anda em passos de texel inteiro que podem parecer irregulares: veja animação subpixel.",
+    "Implementation example": "```\n# uma vez por frame, na CPU. Velocidades em repetições da imagem por segundo\noffset_a = frac(offset_a + 0.05 * dt)\noffset_b = frac(offset_b + 0.14 * dt)   # 0.07 da superfície, já que repete 2x\n\n# no shader, com a textura configurada para repetir\na = sample(noise, uv     + vec2(offset_a, 0)).r\nb = sample(noise, uv * 2 + vec2(offset_b, 0)).r   # número inteiro: sem emenda em tubos\nglow = ramp(saturate(a * b * 2))                  # rampa de cor transforma cinza em lava\n\n# esteira: uma velocidade para a imagem e para as caixas. u cresce ao longo da esteira\nbelt_offset = frac(belt_offset - belt_speed * dt / meters_per_repeat)\nvelocity_of_crates = belt_speed\nslats = sample(belt, uv + vec2(belt_offset, 0))\n# 1.5 m/s em uma imagem de 2 m = 0.75 repetições por segundo, 1/80 por frame a 60 fps\n```",
+    "Common mistakes": "Multiplicar o relógio do jogo por uma velocidade dentro do shader: após uma sessão longa o número fica grande, passos pequenos se perdem e o movimento engasga, primeiro em celulares. Mantenha um offset circular em vez disso. Alterar essa velocidade com a multiplicação ativa, o que faz a imagem saltar. Cortar a coordenada de volta para 0 a 1 por pixel, o que desenha uma linha fina onde ela dá a volta. Uma imagem cujas bordas não casam. Fazer scroll dentro de um atlas, trazendo as imagens vizinhas para dentro da área. Listras de alerta com alto contraste correndo por grande parte da tela, o que pode prejudicar jogadores fotossensíveis.",
+    "Practice": "Coloque uma textura de ruído em um quadrado plano e faça scroll. Adicione a segunda camada e teste três pares de velocidades: iguais, próximas e muito diferentes. Anote qual deles deixa de parecer duas imagens."
+  },
+  "question": {
+    "question": "Sua lava é uma única imagem com scroll, e os jogadores dizem que parece um tapete sendo puxado. O que você tenta primeiro?",
+    "answers": [
+      "Adicionar uma segunda camada em outro tamanho e velocidade e combinar as duas",
+      "Fazer o scroll da camada única bem mais rápido para que o fluxo pareça bem mais vivo",
+      "Pintar uma imagem muito maior para que o padrão se repita com menos frequência"
+    ],
+    "why": "Duas camadas criam formas novas onde se cruzam, então nada mantém o formato ao viajar. Um tapete mais rápido continua sendo um tapete, e uma imagem maior esconde a repetição, mas não o deslizamento.",
+    "practice": [
+      {
+        "question": "Caixas andam sobre sua esteira, mas as ripas pintadas deslizam sob elas em outro ritmo. Qual é a correção?",
+        "answers": [
+          "Controlar imagem e empurrão a partir de uma única velocidade, usando o comprimento da imagem",
+          "Ajustar a velocidade do scroll no olho na fase até os dois parecerem casados",
+          "Mover o próprio modelo da esteira para frente e puxá-lo de volta uma vez por segundo"
+        ],
+        "why": "Metros por segundo divididos por metros por repetição dão a velocidade exata do scroll. Uma velocidade ajustada no olho quebra assim que alguém altera ou estica a esteira, e um modelo que volta de golpe mostra o salto."
+      },
+      {
+        "question": "Após uma sessão longa no celular, sua cachoeira começa a se mover aos trancos, e reiniciar resolve. O que você muda?",
+        "answers": [
+          "Manter um offset circular no código do jogo e enviá-lo em vez do tempo",
+          "Baixar a velocidade do scroll para que cada passo entre dois frames fique menor",
+          "Adicionar níveis de mip menores à textura para que ela seja amostrada com mais estabilidade"
+        ],
+        "why": "O tempo continua crescendo e os números pequenos no shader não conseguem mais guardar a parte fracionária. Um scroll mais lento reduz os saltos sem acabar com eles, e níveis de mip só ajudam com a distância."
+      }
+    ]
+  }
+}

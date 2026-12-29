@@ -1,0 +1,33 @@
+{
+  "source": "33accffd4908",
+  "name": "WebGPU para jogos",
+  "title": "WebGPU para jogos: o que ele adiciona sobre o WebGL",
+  "tagline": "compute, storage buffers e pipelines explícitos no navegador, com fallback para todo o resto",
+  "text": "O WebGL deu 3D de verdade ao navegador, mas segue o OpenGL ES, um design dos anos 2000: sem compute shaders, sem storage buffers, uma máquina de estados global e overhead de CPU em cada chamada. Jogos de navegador que queriam técnicas modernas precisavam fingi-las.\n\n==WebGPU== é a API moderna do navegador, modelada em Vulkan, Metal e D3D12. Você monta ==pipelines== adiantado, todo o estado em um objeto imutável; agrupa recursos em ==bind groups==; grava comandos em um encoder e os envia. Ele adiciona o que o WebGL2 nunca teve: compute shaders, storage buffers grandes e graváveis, indirect draws, render bundles que cortam o custo de CPU e timestamp queries para medir tempo de GPU. Os shaders são escritos em WGSL, e os erros chegam de forma assíncrona, então você precisa escutá-los.\n\nO custo é o alcance. No fim de 2026 ele vem no Chrome e no Edge (desde o 113), no Safari 26 nas plataformas Apple e no Firefox no Windows e em Macs Apple Silicon, com Linux e Android irregulares; o caniuse coloca perto de 88% dos usuários. Por isso a maioria dos jogos mantém um fallback para WebGL2, que o three.js e o Babylon.js cuidam para você.",
+  "sections": {
+    "When to use it": "Use quando o jogo precisa de compute no navegador (partículas, culling, simulação, skinning), milhares de draw calls ou storage buffers grandes, ou quando sua engine exporta para ele. Pule em jogos 2D e 3D leves, e em qualquer coisa que precise rodar em todo celular e toda versão mais antiga do iOS: WebGL2 alcança mais gente e dá conta. Mantenha um caminho WebGL2 a menos que você controle os dispositivos (um quiosque, uma ferramenta interna). Em uma engine ou biblioteca como Three.js ou Babylon.js, ligue a opção de WebGPU dela em vez de escrever WebGPU puro.",
+    "Implementation example": "```js\nif (!navigator.gpu) return startWebGL2();            // Safari antigo, Firefox no Linux, muitos celulares Android\nconst adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });\nif (!adapter) return startWebGL2();                  // a API existe, mas nenhuma GPU utilizável\nconsole.log(adapter.info.vendor, adapter.info.architecture, [...adapter.features],\n  adapter.limits.maxStorageBufferBindingSize, adapter.limits.maxComputeInvocationsPerWorkgroup);\nconst wants = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];\nconst device = await adapter.requestDevice({ requiredFeatures: wants });\ndevice.lost.then(i => console.error('device lost:', i.reason, i.message));\ndevice.addEventListener('uncapturederror', e => console.error(e.error.message));\nconst format = navigator.gpu.getPreferredCanvasFormat();\ncanvas.getContext('webgpu').configure({ device, format });\nconst module = device.createShaderModule({ code: wgsl });\nconst info = await module.getCompilationInfo();        // registra avisos e erros com números de linha\nconst pipeline = await device.createComputePipelineAsync({\n  layout: 'auto', compute: { module, entryPoint: 'main' } });\n// por frame: encoder = device.createCommandEncoder(); pass = encoder.beginComputePass();\n//   pass.setPipeline(p); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(g); pass.end();\n//   device.queue.submit([encoder.finish()]);\n```",
+    "Common mistakes": "Exigir WebGPU sem fallback. navigator.gpu pode não existir, ou existir com requestAdapter() retornando null, e o Safari antes do 26 não tem. Testar no celular por um endereço LAN http:// comum: o WebGPU exige um contexto seguro (https ou localhost), e algumas engines caem no fallback silenciosamente. Criar shader modules ou pipelines dentro do loop do frame, o que causa engasgos; construa-os no carregamento com as variantes assíncronas. Usar muitos buffers separados para argumentos de indirect draw. Em um teste no Chrome no Windows, 412 buffers separados custaram cerca de 3 ms de validação, e juntá-los em um único buffer cortou para cerca de 10 microssegundos. Dar await em mapAsync todo frame para ler resultados, ou reconstruir render bundles todo frame. Bundles só ajudam em listas de draw que permanecem iguais, e resultados são melhor lidos alguns frames depois. Confiar cegamente nos limites padrão e nos timestamps: os limites padrão são pequenos (256 invocações por workgroup, 16 KB de memória de workgroup), e o Chrome arredonda timestamps para 100 microssegundos a menos que uma flag de desenvolvedor esteja ligada."
+  },
+  "question": {
+    "question": "Seu jogo web precisa de WebGPU. Um jogador o abre no Safari em um iPhone com sistema anterior ao iOS 26. O que acontece, e o que o jogo deve fazer?",
+    "answers": [
+      "navigator.gpu não existe, então verifique isso e use WebGL2 no lugar",
+      "O Safari roda WebGPU por cima de WebGL2, então aceite uma taxa de frames menor",
+      "O Safari não consegue rodar, então peça ao jogador para instalar o Chrome"
+    ],
+    "why": "O WebGPU chegou ao iPhone no iOS 26. Navegadores no iOS usam o WebKit da Apple, então o Chrome não adiciona suporte, e o Safari não faz tradução. Uma checagem no início e uma versão WebGL2 deixam o jogador entrar.",
+    "practice": [
+      {
+        "question": "Você migrou um jogo web de WebGL2 para WebGPU. Desenhar custa menos, mas o jogo trava por 80 ms sempre que um novo material entra em cena. O que remove o travamento?",
+        "answers": [
+          "Criar os pipelines durante o carregamento, com createRenderPipelineAsync()",
+          "Criar os bind groups de novo a cada frame, para manter os shaders prontos",
+          "Pedir a GPU 'high-performance', para pular as checagens no shader"
+        ],
+        "why": "O primeiro draw com um pipeline novo espera até o shader dele ser compilado. createRenderPipelineAsync() entrega o pipeline quando está pronto, então a espera acontece atrás da tela de carregamento. Bind groups não guardam shaders, e uma GPU mais rápida ainda precisa esperar o compilador."
+      }
+    ]
+  },
+  "hint": "Uma thread WebGPU avança cada partícula. Um draw lê o mesmo storage buffer sem copiar posições para o JavaScript. Troque para a CPU para testar o fallback. Esta demo limita o loop em JavaScript a 4.000 partículas. O painel mostra os limites do adapter, que podem superar os limites pedidos pela demo."
+}

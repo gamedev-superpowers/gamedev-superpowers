@@ -1,0 +1,51 @@
+{
+  "source": "0f69da52d9e3",
+  "name": "Mixagem, ducking e sidechain",
+  "title": "Ducking e sidechain na mixagem de jogos",
+  "tagline": "Quando o personagem fala, a música dá um passo atrás",
+  "text": "Uma fase pode ter ótima música, ótimos diálogos e ótimas explosões e ainda soar mal, porque tudo toca no volume máximo ao mesmo tempo e as palavras somem. A ==mixagem== decide o que o jogador deve ouvir em cada momento. A ferramenta mais comum é o ==ducking==: quando um som importante toca, outros grupos são abaixados em um número definido de decibéis e voltam depois.\n\nNa demo, a música toca enquanto um personagem diz duas falas. Na faixa de cima, a voz fica apenas 3 dB acima da música; na de baixo, o bus da música cai 9 dB enquanto a voz está ativa e retorna suavemente em 450 ms. Ligue o som e alterne entre as faixas. Deixe o release curto demais e a música bombeia entre as palavras; deixe longo demais e a música fica baixa depois que a fala termina.\n\nA versão automática é o ==sidechain==: o nível de um bus (diálogo) controla um compressor ou ganho em outro (música), então o ducking acompanha o quão alta a voz realmente está. Middlewares (Wwise, FMOD) e engines (Audio Mixer da Unity, submixes da Unreal, buses da Godot) oferecem buses, ducking e sidechains; o trabalho de design é definir a ordem de prioridade — em geral diálogo acima de feedback do jogador, acima de música, acima de ambiência.",
+  "sections": {
+    "When to use it": "Em todo jogo com diálogo sobre música ou combate intenso. Também aplique ducking na ambiência sob vinhetas importantes e abaixe tudo levemente sob uma grande explosão para que o impacto ganhe leitura. Dispense em jogos de ritmo, onde a música é o próprio gameplay.",
+    "Implementation example": "```\n# por bloco de áudio: seguidor de envelope no bus de diálogo controla o ganho da música\nlevel = rms(dialogue_block)\ntarget_db = -depth_db if level > threshold else 0.0\ntau = attack_s if target_db < duck_db else release_s\nduck_db += (target_db - duck_db) * (1 - exp(-block_s / tau))\nmusic_bus.gain = db_to_lin(duck_db)\n```",
+    "Common mistakes": "Aplicar ducking com release tão curto que a música bombeia entre as palavras. Fazer um ducking tão fundo que a música some e volta num tranco. Programar ducking por linha de diálogo e esquecer barks, rádio e cutscenes. Mixar só em monitores de estúdio, fazendo a voz sumir em alto-falantes de TV."
+  },
+  "question": {
+    "question": "O diálogo está aplicando ducking na música, mas testadores dizem que a música “respira” para dentro e para fora entre cada frase. A profundidade é de 10 dB, attack de 30 ms e release de 60 ms. Que mudança corrige isso?",
+    "answers": [
+      "Aumentar o release para ~300–800 ms para que pausas breves entre palavras não deixem a música subir",
+      "Reduzir a profundidade de 10 dB para 3 dB para que o bombeamento fique sutil entre falas",
+      "Aumentar o attack para além de 60 ms para a música cair aos poucos em cada frase"
+    ],
+    "why": "Com 60 ms de release, a música se recupera em toda pausa entre palavras e cai de novo quando a fala volta, causando o bombeamento. Um release entre 300 e 800 ms sustenta o ducking nas pausas; um ducking mais raso volta a esconder a voz e um attack lento enterra a primeira sílaba.",
+    "practice": [
+      {
+        "question": "Cada fala da história no seu jogo chama um script que abaixa a música. Agora os jogadores reclamam que não conseguem ouvir os barks de combate. Qual é a solução mais sólida?",
+        "answers": [
+          "Enviar toda fala para um único bus e deixar o nível dele controlar o ducking da música",
+          "Aumentar o volume de cada arquivo de bark até vencer a música de combate",
+          "Abaixar o bus de música no jogo inteiro, dentro e fora do combate"
+        ],
+        "why": "O sidechain aplica ducking para qualquer coisa no bus de diálogo, incluindo falas adicionadas depois. Arquivos mais altos continuam brigando com a música, e um bus mais baixo tira a música mesmo quando ninguém fala."
+      },
+      {
+        "question": "Um medidor mostra a voz apenas 3 dB acima da música durante uma fala, e testadores perdem palavras. A voz já bate perto do limite, e o compositor quer música cheia entre falas. O que você configura?",
+        "answers": [
+          "Um ducking de cerca de 9 dB na música enquanto a voz estiver ativa",
+          "Um nível cerca de 9 dB mais baixo no bus de música durante toda a cena",
+          "Um ganho de cerca de 9 dB no bus de voz enquanto a fala estiver tocando"
+        ],
+        "why": "O ducking abre espaço só enquanto é necessário e devolve a música depois. Abaixar a cena inteira quebra o pedido do compositor, e a voz não tem margem para subir."
+      },
+      {
+        "question": "Em um tiroteio, um aliado começa a falar e o batimento cardíaco de vida baixa do jogador quase desaparece, porque tudo exceto fala sofre ducking. O que você muda?",
+        "answers": [
+          "Deixar os sons de feedback do próprio jogador fora do ducking de diálogo",
+          "Deixar o attack mais lento para o batimento passar antes de a música cair",
+          "Encurtar o release para o batimento voltar entre as palavras dele"
+        ],
+        "why": "O batimento é uma informação de que o jogador precisa enquanto a fala toca, então a voz não deve abaixá-lo. Um attack mais lento salva só a primeira batida, e um release curto faz a mixagem bombear."
+      }
+    ]
+  },
+  "hint": "Oito segundos de uma fase: a música toca, um personagem diz duas falas e duas explosões acontecem. A linha amarela é o nível da música; a faixa azul é a voz. Em cima: tudo no volume original. Embaixo: enquanto a voz toca, o bus da música é abaixado (ducking) e volta suavemente depois que a fala termina. Ligue o som e alterne entre as faixas para ouvir as palavras virem à frente."
+}

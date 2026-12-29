@@ -1,0 +1,103 @@
+{
+  "source": "c16a14f8a891",
+  "title": "Como o Indiana Jones desenha cabelo em mechas a 60 fps",
+  "tldr": {
+    "problem": "Lutas em primeira pessoa e cerca de quatro horas de cenas colocam rostos de perto, e ==cartões de cabelo eram lentos== para os artistas fazerem.",
+    "trick": "A MachineGames desenhou as mechas com o próprio rasterizador por software, ==pré-calculou a autossombra== e ==limitou cada parte== da carga de trabalho.",
+    "price": "As sombras pré-calculadas ==perdem um pouco de qualidade com vento forte==, e os cachorros ainda ficaram com cartões.",
+    "steal": "Defina um ==limite rígido de pior caso== para cada parte de um sistema de cabelo, senão o conteúdo mais cedo ou mais tarde estoura o seu orçamento."
+  },
+  "facts": [
+    [
+      "Engine",
+      "Motor, a partir da id Tech 7",
+      "A engine da MachineGames compartilha grande parte do código de renderização com a id Tech 7."
+    ],
+    [
+      "Máquinas",
+      "Xbox Series, PS5, PC",
+      "As versões de PC miravam placas que traçam raios, e o Steam Deck recebeu a configuração baixa."
+    ],
+    [
+      "Orçamento",
+      "Cerca de 2 ms",
+      "A estimativa para simular e desenhar todo o cabelo na máquina mais fraca, com cerca de uma dúzia de personagens e alguns de perto."
+    ],
+    [
+      "Medido",
+      "2,39 ms no Series S",
+      "Uma tomada média em 1080p com async compute desligado. Sobrepor outro trabalho da GPU escondeu cerca de 0,5 ms."
+    ],
+    [
+      "Memória",
+      "131 MB",
+      "Buffers de cabelo fixos no Xbox Series S e nas configurações baixas de PC, antes de qualquer asset de cabelo."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma versão para cada cabeça de cabelo",
+      "text": [
+        "Muito cabelo de jogo é ==cartões==: tiras planas com cabelo pintado por cima. Um artista modela os fios, os grava em texturas, posiciona as tiras e corrige as normais. [[slides]]",
+        "Com fios, o artista penteia as curvas e as exporta. A equipe não queria construir também uma versão em cartões, então o sistema de fios precisava ser rápido o bastante para ser usado em todo lugar. [[slides]]"
+      ]
+    },
+    {
+      "title": "Menos fios, e mais grossos",
+      "text": [
+        "Um acampamento inimigo lotado pode encher a tela de cabelo. Os fios de cada modelo são guardados em ordem aleatória, então o jogo pode desenhar só uma parte da lista e deixar cada fio mais grosso. A forma se mantém. [[slides]]",
+        "A cada frame ele conta os segmentos, os pedaços retos curtos de um fio, e ==reduz os modelos== até que todos juntos fiquem abaixo de 2 milhões. [[slides]]"
+      ],
+      "number": [
+        "2 milhões",
+        "segmentos de cabelo por frame, no máximo"
+      ]
+    },
+    {
+      "title": "Um rasterizador feito para linhas finas",
+      "text": [
+        "Um segmento de cabelo costuma ser bem mais fino que um pixel, e o hardware gráfico é lento para desenhar formas tão minúsculas. A MachineGames escreveu um ==rasterizador por software== que roda como compute shader e guarda os três fios mais próximos em cada pixel. [[slides]]",
+        "Três fios não bastam para deixar um pixel sólido, então ele também soma quanto do pixel todos eles cobrem e reconstrói o resto a partir dessa soma. [[slides]]"
+      ]
+    },
+    {
+      "title": "Sombras assadas em cada fio",
+      "text": [
+        "Cabelo sem ==autossombra==, com fios sombreando uns aos outros, brilha forte demais. Fazer ray marching em direção a cada luz escalava mal, e traçar em todas as direções custava 6 ms para uma única peça de cabelo no Series S. [[slides]]",
+        "Os penteados eram em sua maioria curtos e parados, então a equipe ==traçou a autossombra offline== e guardou um pequeno registro em cada vértice do cabelo. Em tempo de execução, isso é quase de graça, para qualquer número de luzes. [[slides]]"
+      ],
+      "number": [
+        "6 ms",
+        "por uma peça de cabelo, no método que descartaram"
+      ]
+    },
+    {
+      "title": "Um projetor de sombra falso para o herói",
+      "text": [
+        "As sombras do cabelo sobre a pele vêm de percorrer uma grade grosseira de densidade de cabelo. O cabelo não projeta sombra em paredes nem pisos, e quase ninguém percebe. [[slides]]",
+        "O personagem do jogador era a exceção: a sombra faltando quebrava o contorno no chão. A correção é uma ==malha esculpida simples== desenhada apenas nos shadow maps. [[slides]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Guarde os fios em ordem aleatória, para que desenhar a primeira parte da lista já seja um nível de detalhe.",
+    "Dê a fios, segmentos por área e pixels cada um um teto, e decida o que encolhe quando um deles for atingido.",
+    "Se os seus penteados quase não se movem, pré-calcule a autossombra offline e consulte-a para cada luz.",
+    "Quando um efeito falta só no herói, remende o herói com um substituto barato."
+  ],
+  "avoid": [
+    "Cabelo muito longo que balança. As sombras assadas sobre a forma em repouso podem deixar de combinar com ele.",
+    "Um orçamento sem espaço para o seu próprio trabalho no rasterizador. Este levou muito tempo para ficar rápido.",
+    "Animais peludos que se dobram muito: estas sombras de cabelo seguem só uma junta da cabeça."
+  ],
+  "sources": {
+    "slides": "Cada número, trecho de shader e beco sem saída, com as notas do palestrante.",
+    "video": "A gravação de 38 minutos, com as imagens em movimento."
+  },
+  "tried": [
+    "Uma versão inicial gastou 8,4 ms só para fazer culling e rasterizar dois modelos de cabelo no Xbox Series X, muito acima do orçamento.",
+    "Os deep opacity maps para as sombras foram descartados: precisavam de memória e desenhavam cada peça de cabelo de novo para cada luz.",
+    "Fios para toda pelagem animal não funcionaram por completo. Aranhas e um macaco usam fios, os cachorros ficaram com cartões.",
+    "As sombras assadas ainda contam fios que os níveis de detalhe mais baixos removeram. Passos de detalhe fixos talvez tivessem sido melhores, mas os artefatos eram pequenos o bastante para manter o sistema."
+  ]
+}

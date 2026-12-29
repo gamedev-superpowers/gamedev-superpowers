@@ -1,26 +1,38 @@
 ---
 import ReportMistake from '../../components/ReportMistake.astro';
 import Base from '../../layouts/Base.astro';
+import { fill } from '../../lib/fill';
 import { caseSlug, caseTitle, chapterOf, lessonMinutes } from '../../lib/handbook';
 import { getPerson, peopleProfiles } from '../../lib/people';
 import { bookMetaParts, formatKind, sourceMetaParts } from '../../lib/resources';
 import { renderInline } from '../../lib/markdown';
 import { casePageUrl, lessonPageUrl, url } from '../../lib/site';
+import { chapterTitleIn, getPersonIn, pageLanguage } from '../../lib/translations';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return peopleProfiles.map((person) => ({ params: { slug: person.slug } }));
 }
 
-const person = getPerson(Astro.params.slug!);
+const { language, t } = pageLanguage(Astro.url.pathname);
+const englishPerson = getPerson(Astro.params.slug!);
+const person = getPersonIn(language, Astro.params.slug!);
 ---
 
 <Base
-  title={`${person.name} — talks, books & lessons | GameDev Superpowers`}
-  description={`${person.name} (${person.role}): ${person.knownFor}. ${person.totalWorks} cited works and case studies connected to ${person.lessons.length} game development lessons.`}
+  title={fill(t.people.detailTitle, { name: person.name })}
+  description={fill(t.people.detailDesc, {
+    name: person.name,
+    role: person.role,
+    knownFor: person.knownFor,
+    works: person.totalWorks,
+    lessons: person.lessons.length,
+  })}
 >
   <article class="container profile" data-stage={person.tone}>
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href={url('people/')}>People</a>
+      <a href={url('people/')}>{t.site.people}</a>
       <span aria-hidden="true">/</span>
       <span>{person.name}</span>
     </nav>
@@ -29,32 +41,32 @@ const person = getPerson(Astro.params.slug!);
       <span class="monogram" aria-hidden="true">{person.name.split(/\s+/).map((word) => word[0]).filter(Boolean).slice(0, 2).join('')}</span>
       <p class="kicker">{person.disciplineLabel}</p>
       <h1 class="page-title">{person.name}</h1>
-      <p class="role">{person.role} · Known for <strong>{person.knownFor}</strong></p>
+      <p class="role">{fill(t.people.knownFor, { role: person.role })} <strong>{person.knownFor}</strong></p>
       <p class="bio">{person.bio}</p>
-      <ul class="stats" aria-label="Profile totals">
-        <li><strong>{person.totalWorks}</strong><span>cited works</span></li>
-        <li><strong>{person.lessons.length}</strong><span>lessons connected</span></li>
-        {person.cases.length > 0 && <li><strong>{person.cases.length}</strong><span>shipped case studies</span></li>}
+      <ul class="stats" aria-label={t.people.profileTotals}>
+        <li><strong>{person.totalWorks}</strong><span>{t.people.citedWorks}</span></li>
+        <li><strong>{person.lessons.length}</strong><span>{t.people.lessonsConnected}</span></li>
+        {person.cases.length > 0 && <li><strong>{person.cases.length}</strong><span>{t.people.shippedCases}</span></li>}
       </ul>
     </header>
 
     {
       person.cases.length > 0 && (
         <section class="block" aria-labelledby="cases-heading">
-          <h2 id="cases-heading">Shipped game case studies</h2>
+          <h2 id="cases-heading">{t.people.casesHeading}</h2>
           <ul class="work-list">
-            {person.cases.map((study) => (
+            {person.cases.map((study, index) => (
               <li class="work-card">
                 <div class="work-meta">
                   <span class="badge">{study.game}</span>
                   <span>{[study.venue, study.year].filter(Boolean).join(' · ')}</span>
                 </div>
                 <h3>
-                  <a href={casePageUrl(caseSlug(study))}>{caseTitle(study)}</a>
+                  <a href={casePageUrl(caseSlug(englishPerson.cases[index] ?? study))}>{caseTitle(study)}</a>
                 </h3>
                 <p class="work-desc">{study.takeaway}</p>
                 <p class="work-links">
-                  <a href={study.url} target="_blank" rel="noopener noreferrer">Original talk / write-up ↗</a>
+                  <a href={study.url} target="_blank" rel="noopener noreferrer">{t.people.originalTalk}</a>
                 </p>
               </li>
             ))}
@@ -66,12 +78,12 @@ const person = getPerson(Astro.params.slug!);
     {
       person.books.length > 0 && (
         <section class="block" aria-labelledby="books-heading">
-          <h2 id="books-heading">Books</h2>
+          <h2 id="books-heading">{t.people.booksHeading}</h2>
           <ul class="work-list">
             {person.books.map((book) => (
               <li class="work-card">
                 <div class="work-meta">
-                  <span class="badge">Book</span>
+                  <span class="badge">{t.people.bookBadge}</span>
                   <span>{bookMetaParts(book).join(' · ')}</span>
                 </div>
                 <h3>
@@ -80,7 +92,7 @@ const person = getPerson(Astro.params.slug!);
                 {book.blurb && <p class="work-desc">{book.blurb}</p>}
                 {book.lessons.length > 0 && (
                   <p class="work-links">
-                    Lessons:{' '}
+                    {t.people.lessonsPrefix}{' '}
                     {book.lessons.map((lesson, i) => (
                       <>
                         {i > 0 && ', '}
@@ -100,7 +112,7 @@ const person = getPerson(Astro.params.slug!);
     {
       person.sources.length > 0 && (
         <section class="block" aria-labelledby="sources-heading">
-          <h2 id="sources-heading">Talks, videos, papers &amp; articles</h2>
+          <h2 id="sources-heading">{t.people.sourcesHeading}</h2>
           <ul class="work-list">
             {person.sources.map((source) => (
               <li class="work-card">
@@ -114,12 +126,12 @@ const person = getPerson(Astro.params.slug!);
                 {source.why && (
                   <p class="work-desc">
                     <span set:html={renderInline(source.why)} />
-                    {source.where && <span class="where"> See {source.where}.</span>}
+                    {source.where && <span class="where"> {fill(t.people.seeWhere, { where: source.where })}</span>}
                   </p>
                 )}
                 {source.lessons.length > 0 && (
                   <p class="work-links">
-                    Lessons:{' '}
+                    {t.people.lessonsPrefix}{' '}
                     {source.lessons.map((lesson, i) => (
                       <>
                         {i > 0 && ', '}
@@ -136,7 +148,7 @@ const person = getPerson(Astro.params.slug!);
     }
 
     <section class="block" aria-labelledby="lessons-heading">
-      <h2 id="lessons-heading">Lessons connected to {person.name}</h2>
+      <h2 id="lessons-heading">{fill(t.people.connectedHeading, { name: person.name })}</h2>
       <ul class="lesson-grid">
         {
           person.lessons.map((lesson) => {
@@ -146,8 +158,8 @@ const person = getPerson(Astro.params.slug!);
               <li class="lesson-card">
                 <a href={lessonPageUrl(lesson.slug)}>
                   <span class="lesson-meta">
-                    <span>{chapter?.title ?? lesson.category}</span>
-                    <span>{mins} min</span>
+                    <span>{chapter ? chapterTitleIn(language, chapter.id) : lesson.category}</span>
+                    <span>{fill(t.lesson.minutes, { count: mins })}</span>
                   </span>
                   <strong>{lesson.name}</strong>
                   <span class="lesson-tag" set:html={renderInline(lesson.tagline)} />
@@ -162,7 +174,7 @@ const person = getPerson(Astro.params.slug!);
     <ReportMistake name={person.name} />
 
     <p class="back-link">
-      <a href={url('people/')}>← Browse all practitioners</a>
+      <a href={url('people/')}>← {t.site.people}</a>
     </p>
   </article>
 </Base>

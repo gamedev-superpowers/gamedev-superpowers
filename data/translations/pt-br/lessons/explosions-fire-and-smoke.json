@@ -1,0 +1,79 @@
+{
+  "source": "2ff0c7afc121",
+  "name": "Explosões, fogo e fumaça",
+  "title": "VFX de explosão, fogo e fumaça: flipbooks e luz",
+  "tagline": "Clarão, fogo, destroços, fumaça: uma explosão são vários efeitos, cada um no seu próprio relógio",
+  "text": "Peça uma explosão e a primeira versão costuma ficar assim: uma bola laranja que cresce, círculos cinzas que somem e um punhado de cubos. Parece um borrifo de tinta. Nada aconteceu ao mundo.\n\nUma explosão convincente é uma ==pilha de camadas==, cada uma com seu próprio tempo. Um clarão dura poucos frames e ilumina paredes e chão. A bola de fogo se expande rápido, esfria do branco ao laranja e ao escuro e se desfaz. Um anel de choque ou uma onda de poeira mostra até onde a força chegou. Faíscas e pedaços voam, fazem arco e caem. A fumaça sobe devagar e dura mais que o resto, e uma marca de queimado permanece. As camadas curtas vendem o impacto; as lentas vendem o tamanho.\n\nCada camada é barata de simular e fácil de errar. Grande parte do fogo e da fumaça são imagens planas voltadas para a câmera, então criam uma linha dura onde encontram o chão, a menos que você use ==soft particles==, e grandes imagens semitransparentes empilhadas custam muito fill rate. O líder de efeitos de Halo 3 na Bungie descobriu que apenas reduzir a opacidade de uma partícula de fogo deixava o visual sem graça, então o shader deles esmagava os valores escuros conforme ela envelhecia, deixando formas mais interessantes. E depois segure a mão. Em um combate, o jogador precisa enxergar através do efeito, e clarões rápidos pela tela podem desencadear convulsões em algumas pessoas.",
+  "sections": {
+    "When to use it": "Para qualquer explosão, impacto ou morte que o jogador acompanha: granadas, barris, veículos, acertos de magia. Dimensione primeiro pelo significado no gameplay. O raio visível deve corresponder ao raio de dano, e o efeito não deve esconder a próxima ameaça.",
+    "Implementation example": "```\n# Um evento, vários emissores. Cada um tem seu próprio atraso e tempo de vida.\ncamada    inicia        dura         faz\nflash     na hora       mais curta   sprite aditivo mais uma luz curta\nshock     na hora       muito curta  anel no chão, poeira chutada para fora\nfire      na hora       curta        cresce rápido, esfria por rampa de cor, sofre erosão\nsparks    na hora       média        vários riscos, gravidade, poucos colidem\ndebris    na hora       média        algumas meshes irregulares, quicam e param\nsmoke     pouco depois  mais longa   sobe, desacelera, rareia, iluminada pela cena\nscorch    na hora       permanece    decal\n\n# fogo e fumaça: alpha = fade(texture_value, age)\n# eleve o ponto preto com a idade para que as partes finas sumam primeiro\n```",
+    "Common mistakes": "Começar todas as camadas e terminar todas juntas. Reduzir apenas o alpha, fazendo o fogo virar uma cópia fraca de si mesmo. Fumaça em um cinza chapado sem lado iluminado. Cubos como destroços. Linhas duras onde sprites encontram o chão e bordas quadradas onde a textura encosta no limite do quadro. Testar uma explosão em uma sala vazia e enviar vinte de uma vez no jogo. Um clarão branco em tela cheia a cada acerto. Fumaça sem ordenação, fazendo nuvens saltarem na frente umas das outras quando a câmera se move."
+  },
+  "family": {
+    "intro": "Fogo e fumaça geralmente são imagens em quads planos. As variantes diferem em de onde vem a sensação de volume e quanto você paga por ela.",
+    "rows": [
+      {
+        "name": "Sprites animados",
+        "when": "efeitos pequenos, curtos ou estilizados",
+        "idea": "Quads voltados para a câmera, escalados, girados, coloridos e esmaecidos ao longo da vida.",
+        "cost": "overdraw: quads grandes sobrepostos são a parte cara",
+        "good": "baratos de produzir e totalmente controláveis",
+        "bad": "planos, com bordas duras na geometria"
+      },
+      {
+        "name": "Flipbooks com motion vectors",
+        "when": "fogo e fumaça vistos de perto ou por vários segundos",
+        "idea": "Reproduzir frames renderizados de uma simulação e mover os pixels entre eles.",
+        "cost": "um atlas de frames mais uma textura de motion vectors sem compressão",
+        "good": "movimento longo e suave com poucos frames",
+        "bad": "um visual e um ângulo fixos por atlas"
+      },
+      {
+        "name": "Fumaça iluminada em seis direções",
+        "when": "fumaça que precisa reagir às luzes da cena",
+        "idea": "Fazer bake de como a nuvem parece iluminada por seis direções e misturá-las conforme as luzes reais.",
+        "cost": "comparável a um sprite iluminado, mais as texturas de lightmap",
+        "good": "sombra interna e bordas contraluz",
+        "bad": "ainda é uma folha plana: sem profundidade real"
+      },
+      {
+        "name": "Volume com ray marching",
+        "when": "um efeito principal que a câmera pode contornar",
+        "idea": "Guardar densidade em uma textura 3D, simulada ou pré-gravada, e avançar raios através dela.",
+        "cost": "de longe o mais alto: memória para o volume e trabalho a cada passo de cada raio",
+        "good": "volume real, pode contornar obstáculos",
+        "bad": "difícil de encaixar no renderizador e no orçamento do frame"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um efeito de granada tem boas texturas, mas os testadores dizem que parece fraco. Todas as partes surgem juntas e somem juntas ao longo de um segundo. O que você deve mudar primeiro?",
+    "answers": [
+      "Dar a cada camada seu próprio tempo: um clarão instantâneo, fogo rápido e fumaça lenta",
+      "Dobrar a quantidade de partículas para que a bola de fogo cubra mais da tela",
+      "Adicionar um camera shake mais forte para que o jogador sinta a explosão chegar"
+    ],
+    "why": "O peso vem do contraste no tempo: algo instantâneo e depois algo que permanece. Mais partículas só fazem uma versão maior da mesma nuvem, e o shake não conserta um efeito sem impacto.",
+    "practice": [
+      {
+        "question": "A fumaça da sua explosão mostra uma linha reta e nítida onde encontra o chão. Qual correção ataca a causa?",
+        "answers": [
+          "Esmaecer cada sprite conforme a proximidade com a superfície atrás dele",
+          "Subir o emissor para que a fumaça nasça bem acima do chão",
+          "Suavizar o alpha externo da textura de fumaça com uma queda mais longa"
+        ],
+        "why": "A linha é o quad atravessando o chão, então esmaeça por profundidade. Subir o emissor quebra o contato com o solo e falha perto de paredes, e uma borda de textura mais suave não ajuda onde o meio do quad é cortado."
+      },
+      {
+        "question": "Uma explosão roda bem, mas uma reação em cadeia de barris derruba o frame rate quando o jogador está ao lado deles. Qual é o melhor primeiro passo?",
+        "answers": [
+          "Reduzir os quads grandes e sobrepostos de fumaça e medir o overdraw novamente",
+          "Cortar pela metade a contagem de faíscas e destroços em cada explosão",
+          "Mover a colisão dos destroços do sistema de partículas para a física real"
+        ],
+        "why": "Perto da câmera, o custo são pixels desenhados muitas vezes, o que é causado por quads grandes de fumaça e fogo. Faíscas cobrem poucos pixels, e destroços com física rígida adicionam mais trabalho."
+      }
+    ]
+  },
+  "hint": "Uma explosão desmontada. Cada linha abaixo da imagem é uma camada, desenhada tão intensa quanto está naquele momento; o primeiro décimo de segundo está esticado para você conseguir enxergar. Arraste pelas linhas para avançar ou voltar no tempo. Desligue uma camada para ver o que ela fazia. A linha sob a fumaça marca quando ela esconde o que está atrás."
+}

@@ -1,0 +1,86 @@
+{
+  "source": "fd25fd86c550",
+  "name": "GPU 抓帧分析",
+  "title": "用 RenderDoc、PIX 和 Nsight 做 GPU 抓帧",
+  "tagline": "定格一帧，按耗时排序事件，然后修掉排第一的那个",
+  "text": "CPU 分析器告诉你这一帧受限于 GPU、耗时 20 ms，但它能说的也就这么多：GPU 在自己的队列上落后于 CPU 执行，光靠 CPU 采样根本看不出是哪一次绘制慢。要看清 GPU 内部，你得换工具。\n\n==GPU 抓帧（GPU frame capture）==会录下某一帧的所有图形命令及其用到的数据，让 RenderDoc、PIX 或 Xcode 等工具能够回放并停在任意事件上：按==调试标记（debug markers）==归类到各个通道的绘制、计算派发与拷贝，每一步之后的渲染目标、管线状态、纹理和缓冲区，以及可用的耗时数据。Radeon GPU Profiler 等时间轴分析器还能展示 GPU 任务何时执行和重叠。抓帧前先做一个低成本测试：把渲染比例降到 50%。纯像素受限的帧会省掉约 75% 的 GPU 时间；如果几乎没变化，瓶颈就在顶点、带宽、细碎绘制或 CPU。\n\n接着在最卡的位置抓帧，把事件按耗时排序，看前五名。厂商工具还会提供==硬件计数器==；NVIDIA 的峰值性能法把各 GPU 单元按峰值利用率排序，最高单元超过 80% 就说明该给它减负。回放本身有开销，所以用抓帧时间给通道排优先级，再用实际运行的游戏确认每一项修复。",
+  "sections": {
+    "When to use it": "一旦确认或怀疑瓶颈在 GPU 时就用抓帧：帧时间紧跟 GPU 时间、`stat unit` 显示 GPU 接近 Frame，或者降低渲染比例能拉高帧率。它能在你动着色器之前先回答“哪个通道最贵？”，还能揪出经典浪费：本该 1080p 的渲染目标开成了 4K、多余的全屏拷贝、画了两遍的阴影贴图、几百个细碎绘制。当 CPU 线程才是最长柱条时不要用单帧抓帧（改用 CPU 分析器，见性能分析与 draw call），也不要用它查着色器编译、GC 或流式加载引起的偶发卡顿——那些需要跨多帧的时间轴工具，比如 Unreal Insights 或 PIX 时序抓取。不要在和目标相差甚远的机器上抓帧：高性能桌面显卡会掩盖手机或头显的带宽问题。主机平台则需要使用主机厂商自家的工具。",
+    "Implementation example": "```\n// A. 游戏内 GPU 计时器：每个通道一对时间戳\npool = acquireCompletedPoolOrSkipTiming()  // 用 fence 保护查询和回读\nscope(name):  writeTimestamp(pool, slot)          // 通道开始前\n              ...录制通道命令...\n              writeTimestamp(pool, slot + 1)      // 通道结束后\nendFrame():   resolveQueries(pool, readbackBuf)\n// 稍后轮询 fence，只读取已完成的结果再回收槽位\nms = (tEnd - tBegin) * tickPeriodNs / 1e6         // Vulkan: limits.timestampPeriod; D3D12: tickPeriodNs = 1e9 / GetTimestampFrequency()\n// B. 自动化的瓶颈分诊流程\nfor s in [1.0, 0.75, 0.5]:\n    setRenderScale(s); warmup(60); gpu[s] = median(gpuMs over 300 frames)\npixelBound = (gpu[1.0] - gpu[0.5]) / (0.75 * gpu[1.0])      // 1.0 表示纯像素受限\nif cpuMs > gpu[1.0]:   report('CPU-bound: use the CPU profiler')\nelif pixelBound > 0.6: report('pixel-bound: check overdraw, shader cost, render-target size')\nelif pixelBound < 0.2: report('not pixel-bound: check vertex work, bandwidth, barriers, tiny draws')\nelse:                  report('mixed: fix the top pass first, then retest')\n```",
+    "Common mistakes": "盲信在编辑器里、开着验证层或调试运行时、或开着引擎自身绘制事件开销时抓出来的毫秒数。请抓取开发版或分析版构建，用数字给通道排序，别当最终真相。把 draw call 的 CPU 耗时当成 GPU 耗时：在 D3D12 和 Vulkan 下，GPU 开销来自写在 GPU 时间轴上的时间戳，而不是 API 调用本身花了多久。不给事件命名：没有标记（PIX 事件、Vulkan debug utils 标签、`glPushDebugGroup`），列表里就是几千条匿名绘制；给每个通道和主要特性命名，让事件树读起来像你的帧图。只抓轻松的场景，或者只抓一次：要抓最重的位置、抓两次，并留意 GPU 频率波动会影响耗时；平台允许时锁定频率（D3D12 开发机可用 `SetStablePowerState`），且两次抓帧之间只改一件事。不检查关键路径就去优化最长的柱条：与其他队列（异步计算）重叠执行的通道可能几乎不占总耗时，动手前先看 PIX 或 RGP 的时间轴泳道。把叠加视图当成真实耗时：2×2 像素块（quad）过度绘制视图会统计着色的像素块，小三角形确实会在那里浪费算力，但只有事件自身的耗时才能说明它到底重不重要。"
+  },
+  "family": {
+    "intro": "排查 GPU 帧的起点：从引擎自带的工具，一直到能读取硬件计数器的厂商分析器。",
+    "rows": [
+      {
+        "name": "引擎帧调试器与 GPU 统计",
+        "when": "从这里开始",
+        "idea": "在编辑器里逐步查看绘制事件和渲染目标，并用引擎自带工具读取各通道 GPU 耗时（Unity Frame Debugger 与 GPU Usage、Unreal `stat gpu` 与 `ProfileGPU`、Godot Visual Profiler）。",
+        "cost": "内置，无需抓帧",
+        "good": "用你熟悉的引擎术语命名，一分钟内回答“哪个通道最慢？”",
+        "bad": "带编辑器开销，且缺少底层硬件细节"
+      },
+      {
+        "name": "RenderDoc",
+        "when": "跨厂商",
+        "idea": "抓取 Vulkan、D3D11、D3D12、OpenGL 或 OpenGL ES（Windows、Linux、Android、Switch）的单帧，检查事件、纹理、管线状态、叠加视图和耗时。",
+        "cost": "免费；有回放开销",
+        "good": "一套工具覆盖绝大多数 PC 和 Android API，最适合看清“画了什么、为什么这样画”",
+        "bad": "不支持 Metal；硬件计数器需要 AMD 或 NVIDIA 支持，且单事件耗时是回放计时"
+      },
+      {
+        "name": "PIX on Windows",
+        "when": "Windows 上的 D3D12",
+        "idea": "抓取并回放 Direct3D 12 帧，采集平均耗时数据，在带计数器的时间轴上查看管线起点到终点的耗时。",
+        "cost": "免费；GPU 抓帧仅支持 D3D12",
+        "good": "事件计时准确，队列时间轴清晰，带像素开销视图",
+        "bad": "仅限 D3D12；厂商计数器不如显卡厂商自家工具深入"
+      },
+      {
+        "name": "Nsight Graphics GPU Trace",
+        "when": "NVIDIA 显卡",
+        "idea": "分析实时帧，按峰值吞吐量百分比给各 GPU 单元排序，提供 GPU 活跃度、占用率和停顿原因。",
+        "cost": "免费；NVIDIA 显卡；Direct3D、Vulkan、OpenGL、OpenXR",
+        "good": "用峰值性能法直接指出是哪个硬件单元限制了某段渲染",
+        "bad": "仅限 NVIDIA，且解读指标需要一定硬件知识"
+      },
+      {
+        "name": "Radeon GPU Profiler",
+        "when": "AMD 显卡",
+        "idea": "通过 Radeon Developer Panel 抓取 D3D12 或 Vulkan 帧，查看事件计时、wavefront 占用率、屏障（barrier）和指令耗时。",
+        "cost": "免费；Radeon RDNA 显卡；D3D12 和 Vulkan",
+        "good": "能直观展示其他工具隐藏的事件间屏障与等待",
+        "bad": "仅限 AMD；不支持 D3D11 和 OpenGL"
+      },
+      {
+        "name": "Xcode GPU 工具",
+        "when": "Apple GPU",
+        "idea": "抓取 Metal 负载，查看性能时间轴、计数器（占用率、瓶颈单元、带宽），在 A17 Pro 或 M3 及更新芯片上还可看着色器开销图与热力图。",
+        "cost": "随 Xcode 免费提供",
+        "good": "唯一能深入观察 Apple GPU 的工具，包含带宽和逐着色器开销",
+        "bad": "仅限 Apple 平台；最新视图需要较新硬件"
+      }
+    ]
+  },
+  "question": {
+    "question": "作为测试，你把场景宽高各减半渲染，也就是只画 25% 的像素，但 GPU 耗时只下降了 10%。这说明了什么？",
+    "answers": [
+      "瓶颈不在像素，应该去查顶点、阴影贴图、计算任务和等待",
+      "瓶颈在烟雾等半透明层，应该先减少粒子数量",
+      "等待屏幕刷新被算进了 GPU 耗时，所以这项测试毫无意义"
+    ],
+    "why": "如果全部开销都在像素上，像素减到四分之一应该能省下约 75% 的时间。只降了 10% 说明大部分工作不随分辨率变化，比如顶点处理或固定尺寸的阴影贴图。烟雾属于像素工作，也会随之变快。GPU 计时器不包含等待屏幕刷新的时间。",
+    "practice": [
+      {
+        "question": "一个全屏模糊通道每个像素要读取 49 个 8 字节纹素，耗时 6.8 ms，而 GPU 算术单元在这段时间内只有 18% 处于忙碌状态。最可能的瓶颈是什么？",
+        "answers": [
+          "内存带宽：GPU 等待读取这些纹素的时间远长于计算它们的时间",
+          "算力：每个像素累加 49 次采样超出了 GPU 的计算能力",
+          "Draw call：GPU 在这一个通道里处理了太多细碎指令"
+        ],
+        "why": "49 个 8 字节纹素等于每像素读取 392 字节，而每个纹素只需要一次乘法和一次加法。用内存计数器确认后，减少读取字节数：拆成两趟分离模糊、降到半分辨率，或改用更小格式如 R11G11B10F。如果是算力瓶颈，算术单元会很忙；而且全屏模糊通常只有一次 draw call。"
+      }
+    ]
+  },
+  "hint": "模拟的 GPU 耗时。导览会先将 Post 减半，再按原始耗时排序，转而将最慢的通道减半。时间轴保持提交顺序。点击任意通道即可接管操作。试试 50% 渲染比例。像素受限得分（pixel-bound score）等于半分辨率下省下的时间除以全分辨率时间的 75%。"
+}

@@ -3,37 +3,64 @@ import ConsolePhoto from '../../components/ConsolePhoto.astro';
 import PhotoCredit from '../../components/PhotoCredit.astro';
 import ReportMistake from '../../components/ReportMistake.astro';
 import Base from '../../layouts/Base.astro';
-import { KIND_LABEL, SPEC_LABEL, formatDate, formatSold, generations, isConsole, releaseYear, sceneConsoles } from '../../lib/consoles';
-import { caseSlug, caseTitle, cases, consoles, getCase, getConsole, getLesson, type ConsoleRecord } from '../../lib/handbook';
+import { formatDate, isConsole, releaseYear, sceneConsoles } from '../../lib/consoles';
+import { fill } from '../../lib/fill';
+import { caseSlug, caseTitle, cases, consoles, getCase, type ConsoleRecord } from '../../lib/handbook';
 import { renderInline } from '../../lib/markdown';
 import { casePageUrl, consolePageUrl, lessonPageUrl, url } from '../../lib/site';
+import { casesAllIn, consoleShelvesIn, consolesIn, getConsoleIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return consoles.map(({ slug }) => ({ params: { slug } }));
 }
 
-const at = consoles.findIndex(({ slug }) => slug === Astro.params.slug);
-const item = consoles[at];
-const previous: ConsoleRecord | undefined = consoles[at - 1];
-const next: ConsoleRecord | undefined = consoles[at + 1];
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
+const allConsoles = consolesIn(language);
+const at = allConsoles.findIndex(({ slug }) => slug === Astro.params.slug);
+const item = allConsoles[at];
+const previous: ConsoleRecord | undefined = allConsoles[at - 1];
+const next: ConsoleRecord | undefined = allConsoles[at + 1];
 const year = releaseYear(item);
-const generation = generations.find(({ number }) => number === item.generation);
-const compared = isConsole(item) || item.kind === 'addon' ? 'another console' : 'another machine';
-const specs = (Object.keys(SPEC_LABEL) as (keyof typeof SPEC_LABEL)[]).filter((key) => item.specs[key]);
-const studies = cases.filter((study) => study.console === item.slug);
+const generation = consoleShelvesIn(language).find(({ id }) => id === `generation-${item.generation}`);
+const compared = isConsole(item) || item.kind === 'addon' ? t.consoles.anotherConsole : t.consoles.anotherMachine;
+const specs = (Object.keys(t.consoles.specs) as (keyof typeof t.consoles.specs)[]).filter((key) => item.specs[key]);
+const allCases = casesAllIn(language);
+const studies = cases
+  .map((english, index) => ({ english, study: allCases[index] }))
+  .filter(({ english }) => english.console === item.slug);
 const models = item.models ?? [];
-const host = item.plugsInto ? getConsole(item.plugsInto) : undefined;
-const addons = consoles.filter((entry) => entry.plugsInto === item.slug);
-const modelsTitle = models.some((model) => model.region) ? 'Versions and later models' : 'Later models';
+const host = item.plugsInto ? getConsoleIn(language, item.plugsInto) : undefined;
+const addons = allConsoles.filter((entry) => entry.plugsInto === item.slug);
+const modelsTitle = models.some((model) => model.region) ? t.consoles.versionsAndModels : t.consoles.laterModels;
+const hasScene = sceneConsoles.some((c) => c.slug === item.slug);
+
+const formatDateLocalized = (date: string) => {
+  if (language === 'en') return formatDate(date);
+  const [y, m, d] = date.split('-').map(Number);
+  if (!m) return String(y);
+  return new Intl.DateTimeFormat(tag, {
+    year: 'numeric',
+    month: 'long',
+    ...(d ? { day: 'numeric' } : {}),
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d || 1)));
+};
+
+const formatSoldLocalized = (millions: number) =>
+  millions < 1
+    ? Math.round(millions * 1e6).toLocaleString(tag)
+    : fill(t.consoles.soldMillion, { count: millions.toLocaleString(tag, { maximumFractionDigits: 2 }) });
 ---
 
 <Base
-  title={`${item.name} (${year}): ${item.name.length > 30 ? 'specs' : 'specs, release and hardware'} | GameDev Superpowers`}
-  description={`${item.name} by ${item.maker}, ${year}. ${item.tagline} Release dates, processor, graphics${item.sold ? ', memory and sales' : ' and memory'}, with sources.`}
+  title={fill(t.consoles.detailTitle, { name: item.name, year })}
+  description={fill(t.consoles.detailDesc, { name: item.name, maker: item.maker, year, tagline: item.tagline })}
 >
   <article class="container console">
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href={url('consoles/')}>Consoles</a>
+      <a href={url('consoles/')}>{t.site.consoles}</a>
       <span aria-hidden="true">/</span>
       <span>{item.name}</span>
     </nav>
@@ -44,58 +71,58 @@ const modelsTitle = models.some((model) => model.region) ? 'Versions and later m
         <figcaption><PhotoCredit photo={item.photo} /></figcaption>
       </figure>
       <div class="intro">
-        <p class="kicker">{[KIND_LABEL[item.kind], generation?.name].filter(Boolean).join(' · ')}</p>
+        <p class="kicker">{[t.consoles.kinds[item.kind], generation?.name].filter(Boolean).join(' · ')}</p>
         <h1 class="page-title">{item.name}</h1>
-        {item.alsoCalled && <p class="also">Also sold as {item.alsoCalled}</p>}
+        {item.alsoCalled && <p class="also">{fill(t.consoles.alsoSoldAs, { name: item.alsoCalled })}</p>}
         <p class="lead">{item.tagline}</p>
         <dl class="facts">
-          <div><dt>Maker</dt><dd>{item.maker}</dd></div>
-          {host && <div><dt>Plugs into</dt><dd><a href={consolePageUrl(host.slug)}>{host.name}</a></dd></div>}
+          <div><dt>{t.consoles.maker}</dt><dd>{item.maker}</dd></div>
+          {host && <div><dt>{t.consoles.plugsInto}</dt><dd><a href={consolePageUrl(host.slug)}>{host.name}</a></dd></div>}
           {
             addons.length > 0 && (
               <div>
-                <dt>Add-ons</dt>
+                <dt>{t.consoles.addons}</dt>
                 <dd>{addons.map((addon) => <a class="addon" href={consolePageUrl(addon.slug)}>{addon.name}</a>)}</dd>
               </div>
             )
           }
           {
             item.released.map(({ region, date }) => (
-              <div><dt>{region}</dt><dd>{formatDate(date)}</dd></div>
+              <div><dt>{region}</dt><dd>{formatDateLocalized(date)}</dd></div>
             ))
           }
-          {item.price && <div><dt>Launch price</dt><dd>{item.price}</dd></div>}
-          {item.discontinued && <div><dt>Discontinued</dt><dd>{item.discontinued}</dd></div>}
+          {item.price && <div><dt>{t.consoles.launchPrice}</dt><dd>{item.price}</dd></div>}
+          {item.discontinued && <div><dt>{t.consoles.discontinued}</dt><dd>{item.discontinued}</dd></div>}
           {
             item.sold && (
               <div>
-                <dt>Sold</dt>
+                <dt>{t.consoles.sold}</dt>
                 <dd>
-                  {formatSold(item.sold.millions)}
+                  {formatSoldLocalized(item.sold.millions)}
                   {item.sold.note && <small>{item.sold.note}</small>}
                 </dd>
               </div>
             )
           }
         </dl>
-        <p class="compare-link"><a href={url(`consoles/compare/?c=${item.slug}`)}>Compare it with {compared} →</a></p>
-        {sceneConsoles.includes(item) && <p class="compare-link"><a href={url(`consoles/one-scene/#${item.slug}`)}>Play a scene drawn within its limits →</a></p>}
+        <p class="compare-link"><a href={url(`consoles/compare/?c=${item.slug}`)}>{fill(t.consoles.compareWith, { target: compared })}</a></p>
+        {hasScene && <p class="compare-link"><a href={url(`consoles/one-scene/#${item.slug}`)}>{t.consoles.playScene}</a></p>}
       </div>
     </header>
 
     <div class="columns">
       <div class="main">
         <section>
-          <h2>What it meant for its games</h2>
+          <h2>{t.consoles.whatMeant}</h2>
           <p class="prose" set:html={renderInline(item.text)} />
         </section>
         {
           item.controller && (
             <section>
-              <h2>Its controller</h2>
+              <h2>{t.consoles.itsController}</h2>
               <p class="prose">{item.controller.text}</p>
               <p class="links">
-                {item.controller.lessons.map(getLesson).map((lesson) => <a href={lessonPageUrl(lesson.slug)}>{lesson.name}</a>)}
+                {item.controller.lessons.map((slug) => lessonOrFallback(language, slug)).map((lesson) => <a href={lessonPageUrl(lesson.slug)}>{lesson.name}</a>)}
               </p>
               <p class="cite">
                 {item.controller.refs.map((ref) => <a href={ref.url} target="_blank" rel="noopener noreferrer">{ref.title} ↗</a>)}
@@ -106,15 +133,15 @@ const modelsTitle = models.some((model) => model.region) ? 'Versions and later m
         {
           item.games && (
             <section>
-              <h2>Games that showed what it could do</h2>
+              <h2>{t.consoles.gamesShowed}</h2>
               <ul class="games">
                 {item.games.map((game) => (
                   <li>
                     <h3>{game.game} <span>{game.year}</span></h3>
                     <p>{game.text}</p>
                     <p class="links">
-                      {game.lesson && <a href={lessonPageUrl(game.lesson)}>{getLesson(game.lesson).name}</a>}
-                      {game.case && <a href={casePageUrl(caseSlug(getCase(game.case)))}>Case study</a>}
+                      {game.lesson && <a href={lessonPageUrl(game.lesson)}>{lessonOrFallback(language, game.lesson).name}</a>}
+                      {game.case && <a href={casePageUrl(caseSlug(getCase(game.case)))}>{t.consoles.caseStudy}</a>}
                     </p>
                     <p class="cite">
                       <a href={game.source.url} target="_blank" rel="noopener noreferrer">{game.source.title} ↗</a>
@@ -129,20 +156,20 @@ const modelsTitle = models.some((model) => model.region) ? 'Versions and later m
         {
           item.limits && (
             <section>
-              <h2>What developers worked around</h2>
-              <h3>Limits</h3>
+              <h2>{t.consoles.workedAround}</h2>
+              <h3>{t.consoles.limits}</h3>
               <ul class="around">
                 {item.limits.around.map((limit) => <li>{limit}</li>)}
               </ul>
-              <h3>Where things sat</h3>
+              <h3>{t.consoles.whereSat}</h3>
               <dl class="memory">
                 {item.limits.memory.map(({ at, holds }) => <div><dt>{at}</dt><dd>{holds}</dd></div>)}
               </dl>
-              <h3>Moving data</h3>
+              <h3>{t.consoles.movingData}</h3>
               <p>{item.limits.bus}</p>
-              <h3>Tools</h3>
+              <h3>{t.consoles.tools}</h3>
               <p>{item.limits.tools}</p>
-              <h3>On paper and in games</h3>
+              <h3>{t.consoles.onPaper}</h3>
               <p>{item.limits.claims}</p>
               <p class="cite">
                 {item.limits.refs.map((ref) => <a href={ref.url} target="_blank" rel="noopener noreferrer">{ref.title} ↗</a>)}
@@ -151,10 +178,10 @@ const modelsTitle = models.some((model) => model.region) ? 'Versions and later m
           )
         }
         <section>
-          <h2>Lessons behind it</h2>
+          <h2>{t.consoles.lessonsBehind}</h2>
           <ul class="lessons">
             {
-              item.lessons.map(getLesson).map((lesson) => (
+              item.lessons.map((slug) => lessonOrFallback(language, slug)).map((lesson) => (
                 <li>
                   <a href={lessonPageUrl(lesson.slug)}>
                     <strong>{lesson.name}</strong>
@@ -168,11 +195,11 @@ const modelsTitle = models.some((model) => model.region) ? 'Versions and later m
         {
           studies.length > 0 && (
             <section>
-              <h2>How its games were built</h2>
+              <h2>{t.consoles.studiesHeading}</h2>
               <ul class="lessons">
-                {studies.map((study) => (
+                {studies.map(({ english, study }) => (
                   <li>
-                    <a href={casePageUrl(caseSlug(study))}>
+                    <a href={casePageUrl(caseSlug(english))}>
                       <strong>{study.game}</strong>
                       <span>{caseTitle(study)}</span>
                     </a>
@@ -186,13 +213,13 @@ const modelsTitle = models.some((model) => model.region) ? 'Versions and later m
 
       <div class="side">
         <section>
-          <h2>Hardware</h2>
+          <h2>{t.consoles.specsHeading}</h2>
           <dl class="specs">
-            {specs.map((key) => <div><dt>{SPEC_LABEL[key]}</dt><dd>{item.specs[key]}</dd></div>)}
+            {specs.map((key) => <div><dt>{t.consoles.specs[key]}</dt><dd>{item.specs[key]}</dd></div>)}
           </dl>
         </section>
         <section>
-          <h2>Sources</h2>
+          <h2>{t.finish.sources}</h2>
           <ul class="sources">
             {
               item.refs.map((ref) => (

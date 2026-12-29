@@ -1,0 +1,94 @@
+{
+  "source": "747fc007e23b",
+  "name": "Height maps",
+  "title": "Height maps: terreno, displacement e parallax",
+  "tagline": "Uma imagem cinza, uma paisagem inteira",
+  "text": "Você exporta uma colina suave e, no jogo, ela vira uma escadaria. A colina foi guardada como uma imagem em tons de cinza. Cada pixel é um ponto no chão, preto para o mais baixo e branco para o mais alto, e o jogo ergue uma grade de triângulos para acompanhar. Uma imagem assim é um ==height map==.\n\nOs degraus vêm da quantidade de tons de cinza. Uma imagem comum tem só 256 deles. Espalhados por 800 metros de altura, cada cinza é um degrau de cerca de 3,1 metros. Com 16 bits por pixel há 65.536 tons de cinza, e cada degrau cai para cerca de 12 milímetros. Isso custa dois bytes por ponto em vez de um. Uma grade mais fina de triângulos só acompanharia os degraus mais de perto.\n\nA demo mostra a mesma montanha dos dois jeitos. Aumente a faixa de altura e os degraus na versão de cima crescem junto.\n\nUm artista pode pintar uma paisagem inteira com um pincel, e o jogo acha o chão sob os pés do jogador lendo poucos pixels. Mas cada ponto tem só uma altura. O chão nunca dobra sobre si mesmo, então cavernas e penhascos suspensos precisam de modelos próprios.",
+  "sections": {
+    "When to use it": "Terrenos e grandes áreas externas; displacement em pedras, paredes e pisos vistos de perto ou em ângulos rasos; sempre que o artista quiser pintar relevo em vez de modelá-lo. Evite POM em superfícies vistas de frente ou de longe, onde um normal map entrega o mesmo resultado por uma fração do custo.",
+    "Implementation example": "```\n// terreno: um vértice por texel do height map, LOD pulando texels\nfor z in 0..N step lodStep: for x in 0..N step lodStep:\n    h = heightMap16[x, z] / 65535 * maxHeight\n    vertex(x * cellSize, h, z * cellSize)\nnormal(x, z) = normalize(vec3(h(x-1,z) - h(x+1,z), 2 * cellSize, h(x,z-1) - h(x,z+1)))\n// detalhe de superfície: parallax occlusion mapping no fragment shader\nsteps = mix(32, 8, abs(dot(N, V)))           // mais passos em ângulos rasos\nuvStep = (V.xy / V.z) * depthScale / steps\n// altura 1 é a superfície, então a profundidade abaixo dela é 1 - height\nwhile layerDepth < 1 - sampleHeight(uv): uv -= uvStep; layerDepth += 1 / steps\n```",
+    "Common mistakes": "Usar height map de 8 bits para terreno, criando degraus visíveis. Tirar normais da mesh de triângulos em vez do height field, fazendo a iluminação denunciar a grade. Rachaduras entre níveis de LOD. Contagem fixa de amostras no POM, que ou custa caro demais de frente ou escorrega em ângulos rasos. Esquecer que POM não muda a silhueta nem a colisão."
+  },
+  "family": {
+    "intro": "Um height map pode fingir profundidade no pixel shader, deslocar geometria real ou dirigir um terreno inteiro. Cada degrau acima custa mais, mas aguenta mais ângulos.",
+    "rows": [
+      {
+        "name": "Normal map a partir de altura",
+        "when": "1978 → (bump mapping)",
+        "idea": "Transforma diferenças de altura em normais e muda só a iluminação; a superfície continua plana.",
+        "cost": "mais baixo",
+        "good": "barato, funciona em qualquer lugar",
+        "bad": "sem parallax: silhuetas e ângulos rasos entregam o truque"
+      },
+      {
+        "name": "Parallax mapping",
+        "when": "2001",
+        "idea": "Desloca a leitura da textura uma vez ao longo da direção da visão pela altura daquele pixel.",
+        "cost": "baixo",
+        "good": "uma leitura extra de textura, convincente em ângulos bem abertos",
+        "bad": "escorrega e borra em ângulos rasos; sem auto-oclusão"
+      },
+      {
+        "name": "Parallax occlusion mapping (POM)",
+        "when": "2006, ATI",
+        "idea": "Faz ray-march por camadas do height field até o raio mergulhar sob a superfície; relevos escondem uns aos outros, e uma segunda marcha gera sombras próprias suaves.",
+        "cost": "médio (escala com os passos)",
+        "good": "auto-oclusão e sombras a partir de um quad plano",
+        "bad": "silhuetas planas; efeito escada com poucos passos; caro com muitos passos"
+      },
+      {
+        "name": "Relief mapping",
+        "when": "2005",
+        "idea": "Busca linear para achar o primeiro passo sob a superfície, depois busca binária para refinar o impacto.",
+        "cost": "médio",
+        "good": "interseções mais nítidas que o avanço simples por camadas",
+        "bad": "a busca linear ainda pode pular detalhes finos"
+      },
+      {
+        "name": "Cone step mapping",
+        "when": "2006, cones relaxados em 2007",
+        "idea": "Pré-calcula, por texel, o cone vazio mais largo acima dele; o raio pode saltar essa distância com segurança num único passo.",
+        "cost": "baixo–médio por pixel, mais um bake offline",
+        "good": "muito menos passos para a mesma qualidade",
+        "bad": "exige pré-processamento e um canal extra de textura"
+      },
+      {
+        "name": "Tessellation / displacement",
+        "when": "2009 → (Direct3D 11)",
+        "idea": "Subdivide a mesh na GPU e move os novos vértices pela altura: geometria real com silhuetas reais.",
+        "cost": "alta contagem de triângulos",
+        "good": "silhuetas corretas, sombras e colisões podem bater",
+        "bad": "triângulos pequenos são ineficientes em GPUs; exige LOD cuidadoso"
+      },
+      {
+        "name": "Height fields de terreno",
+        "when": "2004 → (geometry clipmaps)",
+        "idea": "Uma mesh em grade deslocada por um height map de 16 bits, com anéis de detalhe em volta da câmera carregados e refinados conforme ela se move.",
+        "cost": "escala com a distância de visão",
+        "good": "mundos enormes com dados compactos; colisão barata na mesma grade",
+        "bad": "sem cavernas ou saliências sem meshes extras; mapas de 8 bits criam degraus"
+      }
+    ]
+  },
+  "question": {
+    "question": "Seu terreno tem 800 m de altura e apresenta degraus de cerca de 3 m. Você dobra o número de triângulos e os degraus continuam lá. Como verificar se a culpa é do height map?",
+    "answers": [
+      "Contar quantas alturas diferentes existem no arquivo de origem",
+      "Contar quantos triângulos estão visíveis na tela",
+      "Comparar a textura do chão em dois níveis de mip"
+    ],
+    "why": "Com 8 bits há 256 alturas e 255 degraus entre elas, e 800 m / 255 dá cerca de 3 m. Mais triângulos só seguem os mesmos degraus. Os triângulos visíveis e a cor do chão não dizem nada sobre as alturas no arquivo.",
+    "practice": [
+      {
+        "question": "Ao sobrevoar um terreno com LOD em blocos, aparecem frestas finas e claras de céu nas bordas onde um bloco de alto detalhe encontra um de detalhe menor. O que evita essas rachaduras de T-junction?",
+        "answers": [
+          "Costurar os índices da borda para bater com o vizinho mais grosso ou pendurar saias para baixo nas bordas",
+          "Ativar renderização de dois lados nos blocos do terreno para que pixels distantes do céu não vazem pelas emendas",
+          "Calcular as normais dos vértices da borda a partir do vizinho mais grosso para a iluminação esconder a diferença de altura"
+        ],
+        "why": "Quando uma borda de LOD alto tem vértices intermediários que o vizinho mais grosso não tem, esses pontos deslocados se afastam da borda reta do vizinho. Costurar índices ou adicionar saias nas bordas fecha a fresta."
+      }
+    ]
+  },
+  "hint": "A mesma montanha guardada de dois jeitos. O lado direito amplia o trecho marcado em vermelho, e os pontos brancos são o chão real."
+}

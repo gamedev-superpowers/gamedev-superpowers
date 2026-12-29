@@ -1,0 +1,52 @@
+{
+  "source": "3be72546f908",
+  "name": "Profundidade de campo e bokeh",
+  "title": "Profundidade de campo em jogos: bokeh e foco",
+  "tagline": "desfoque pela distância do plano de foco, sem deixar o fundo vazar sobre o primeiro plano",
+  "text": "Uma cutscene corta para um close-up do rosto de um personagem, e o fundo continua perfeitamente nítido. Isso entrega que é videogame, porque toda lente de câmera real foca em uma distância e desfoca o resto. Esse desfoque é a ==profundidade de campo==, e pontos brilhantes nele viram discos suaves chamados ==bokeh==.\n\nA quantidade de desfoque vem da fórmula de lente fina. Para cada pixel, sua profundidade e a distância de foco dão um ==círculo de confusão==: quão largo é o disco em que aquele ponto se espalharia no sensor. Uma abertura grande (um f-number pequeno como f/1,4) e uma lente longa deixam o círculo maior; f/16 mantém quase tudo nítido. Jogos calculam esse círculo para cada pixel a partir do depth buffer e espalham a cor do pixel sobre ele.\n\nA versão ingênua falha nas bordas. Um personagem nítido na frente de uma parede desfocada ganha um halo, porque o desfoque da parede invade o personagem, e um objeto desfocado na frente termina em um recorte duro, porque os pixels nítidos atrás dele se recusam a receber seu desfoque. A palestra de Jimenez sobre Call of Duty: Advanced Warfare (2014) resolveu isso com ==scatter-as-gather==: cada amostra pergunta se seu próprio círculo é grande o bastante para alcançar este pixel, e amostras do fundo não podem vazar sobre um primeiro plano mais nítido. O custo é o número de amostras por pixel, então as engines rodam isso em meia resolução e só onde o círculo é maior que um pixel.",
+  "sections": {
+    "When to use it": "Use em cutscenes, modos foto, close-ups de diálogo, mira com luneta e menus sobre o mundo do jogo, para guiar o olhar ao assunto. Use de leve ou nem use no gameplay momento a momento, onde o jogador precisa ler a tela inteira, e nunca em VR.",
+    "Implementation example": "```\n// raio de CoC com sinal em pixels: negativo na frente do foco, positivo atrás\nfloat cocPx(float z, float zf, float f, float N, float pxPerMeter) {\n  float A = f / N;                                   // diâmetro da abertura\n  return 0.5 * A * f * (z - zf) / (z * (zf - f)) * pxPerMeter;\n}\n// coleta em duas camadas: near (na frente do foco) e far. Só contam amostras cujo próprio círculo nos alcança\nfloat reach(float r, float c)  { return smoothstep(r - 0.5, r + 0.5, c); }\nfloat spread(float c)          { return MAX_R * MAX_R / max(c * c, 1.0); }   // um círculo largo é tênue\nfloat cocC = texture(cocTex, uv).r;\nvec4 center = vec4(texture(colorTex, uv).rgb, 1.0);\nvec4 near = cocC < 0.0 ? center * spread(cocC) : vec4(0.0);\nvec4 far  = cocC < 0.0 ? vec4(0.0) : center;\nfor (int i = 0; i < TAPS; i++) {\n  float r = sqrt((i + 0.5) / TAPS) * MAX_R, a = i * 2.39996;   // disco de ângulo áureo\n  vec2  p = uv + vec2(cos(a), sin(a)) * r / res;\n  vec4  s = vec4(texture(colorTex, p).rgb, 1.0);\n  float c = texture(cocTex, p).r;\n  if (c < 0.0) near += s * reach(r, -c) * spread(c);\n  else         far  += s * (cocC < 0.0 ? 1.0 : reach(r, min(c, cocC)));   // não pode cobrir um pixel mais nítido\n}\nvec3 back  = far.a > 0.0 ? far.rgb / far.a : center.rgb;\nvec3 front = near.rgb / max(near.a, 1e-4);\ncolor = mix(back, front, clamp(near.a / float(TAPS), 0.0, 1.0));   // borda suave do primeiro plano\n```",
+    "Common mistakes": "Desfocar cada pixel apenas pelo seu próprio CoC, o que deixa halos em volta de primeiro plano nítido e bordas recortadas em primeiro plano desfocado. Calcular o CoC a partir de profundidade não linear. Rodar depois do tone mapping, fazendo os brilhos de bokeh virarem discos cinzentos sem vida em vez de círculos luminosos. Travar o foco instantaneamente quando a sonda cruza uma borda, fazendo a imagem pulsar. Usar um raio máximo tão grande que o passe em meia resolução deixa os texels visíveis.",
+    "Why it matters today": "Jogos cinematográficos dependem disso em toda cutscene, e modos foto expõem f-stop e distância focal diretamente aos jogadores. O Cinematic DOF da Unreal e a câmera física da HDRP aceitam valores reais de lente, então os mesmos números que um diretor de fotografia usa servem aqui."
+  },
+  "question": {
+    "question": "Uma cutscene mostra um personagem nítido na frente de uma cidade desfocada, e um halo suave de luz da cidade cobre as bordas dos ombros. O shader espalha cada pixel pelo seu próprio círculo de desfoque. O que resolve isso?",
+    "answers": [
+      "Limitar o quanto um pixel distante se espalha ao círculo do pixel em que ele cai",
+      "Pegar mais amostras por pixel, para que o halo fique suave e desapareça",
+      "Calcular os círculos depois do tone mapping, quando as luzes da cidade estão menos brilhantes"
+    ],
+    "why": "A cidade está fora de foco, então seus pixels têm círculos largos que alcançam os ombros. Mas o personagem está na frente e deveria cobri-los. Um pixel em foco tem um círculo minúsculo, então com esse limite quase nenhuma luz da cidade cai nele. Isso faz parte do scatter-as-gather. Mais amostras só deixam o halo mais suave, e o tone mapping o deixa mais fraco sem movê-lo.",
+    "practice": [
+      {
+        "question": "Em uma cutscene noturna, postes fora de foco viram discos cinzentos apagados, embora na cena as lâmpadas sejam muito mais brilhantes que o branco. O que você muda?",
+        "answers": [
+          "Rodar o desfoque na imagem HDR, antes do tone mapping",
+          "Abrir mais a abertura, para que os discos fiquem maiores",
+          "Pegar mais amostras, para que os discos sejam preenchidos de forma mais uniforme"
+        ],
+        "why": "Depois que o tone mapper espreme uma lâmpada perto do branco de papel, espalhá-la por um disco deixa muito pouca luz por pixel. Uma abertura maior espalha ainda mais fino, e mais amostras só suavizam o cinza."
+      },
+      {
+        "question": "O autofoco segue uma sonda no centro da tela. Conforme o jogador passa por uma cerca de ripas, a imagem inteira pulsa entre nítida e desfocada. Como acalmar isso sem mudar o visual?",
+        "answers": [
+          "Suavizar a distância de foco em direção ao valor da sonda ao longo de uma fração de segundo",
+          "Aumentar o f-number, para que tanto a cerca quanto a parede distante fiquem razoavelmente nítidas",
+          "Diminuir o raio máximo de desfoque, para que cada mudança de foco seja menos visível"
+        ],
+        "why": "A sonda salta entre uma ripa próxima e a parede distante, e o foco copia isso na hora. Uma abertura menor ou um teto mais baixo esconderiam os saltos tirando o desfoque que você queria."
+      },
+      {
+        "question": "Um personagem em foco conversa com um painel holográfico de vidro à mesma distância. O painel sai tão desfocado quanto a parede distante atrás dele. Por quê?",
+        "answers": [
+          "O painel não escreve profundidade, então recebe o círculo de confusão da parede",
+          "Os círculos largos da parede se espalham sobre o painel, que precisa de um clamp",
+          "O painel é desfocado em meia resolução e precisa da imagem em tamanho total"
+        ],
+        "why": "O desfoque é calculado a partir do depth buffer, e uma superfície transparente deixa a profundidade da parede ali. Clamp e resolução agem sobre o círculo que essa profundidade gerou, que já é o errado."
+      }
+    ]
+  },
+  "hint": "Um círculo de confusão real de lente fina calculado a partir do depth buffer, seguido de um gather blur com o mesmo número de amostras nos dois lados. Esquerda: cada pixel desfoca pelo seu próprio círculo, o jeito barato, então a esfera nítida borra nos pilares suaves atrás dela e coisas desfocadas na frente param numa borda dura. Direita: scatter-as-gather. Cada amostra pergunta se seu próprio círculo alcança este pixel, e amostras do fundo não podem vazar sobre um primeiro plano mais nítido. As lâmpadas viram bokeh redondo porque são muito mais brilhantes que 1."
+}

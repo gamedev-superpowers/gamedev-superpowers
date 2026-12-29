@@ -1,0 +1,116 @@
+{
+  "source": "787776ed71d8",
+  "title": "Como Mortal Kombat X ganhou netcode com rollback em um patch",
+  "tldr": {
+    "problem": "O atraso dos botões online mudava com a conexão, então um combo cronometrado ==de um jeito numa partida== podia falhar na seguinte.",
+    "trick": "Chutar que a entrada do oponente não mudou, e quando mudou, ==refazer até 7 frames== dentro de um só passo.",
+    "price": "Cerca de ==nove meses e de quatro a doze engenheiros==, e no início o tempo ocioso de CPU quase triplicou.",
+    "steal": "Mantenha um modo de depuração que ==refaça cada frame== ligado desde a primeira semana."
+  },
+  "facts": [
+    [
+      "Jogo",
+      "Luta 1 contra 1 a 60 Hz",
+      "A regra do estúdio é não perder nenhum frame, o que deixa 16,66 ms para cada um. As duas máquinas se conectam diretamente."
+    ],
+    [
+      "Equipe",
+      "de 4 a 12 engenheiros",
+      "Isso foi durante nove meses, seguido de apoio em meio período de cerca de seis."
+    ],
+    [
+      "Prazo",
+      "um patch de Game of the Year",
+      "O jogo já estava lançado, e a mudança precisava entrar nele."
+    ],
+    [
+      "Tráfego",
+      "só entradas do controle",
+      "As duas máquinas não enviam estado do jogo, nem antes nem depois da troca."
+    ],
+    [
+      "Depois",
+      "também em jogos seguintes",
+      "A palestra cobre Injustice 2. Que Mortal Kombat 11 manteve o rollback vem de Infil, que escreve sobre netcode."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Um atraso que não parava quieto",
+      "text": [
+        "O modelo antigo era ==lockstep==: o jogo espera os botões dos dois jogadores antes de se mover. Para esconder a espera, cada toque era retido, e a retenção mudava com a conexão, entre 5 e 20 frames no jogo anterior do estúdio. [[talk]]",
+        "O novo retém a entrada por 3 frames fixos e aguenta viagens de ida e volta de até 333 ms. Acima disso, pausa. Michael Stallone, que liderou o trabalho da equipe do motor, diz que isso cobre mais de 99% das partidas. [[talk]]"
+      ],
+      "number": [
+        "3 frames",
+        "de atraso de entrada, fixo"
+      ]
+    },
+    {
+      "title": "Primeiro, não faça nada acontecer",
+      "text": [
+        "O primeiro objetivo foi de propósito sem graça: dois lutadores parados, voltando no tempo e avançando de novo. Física, partículas e toda a camada online foram desligadas. [[talk]]",
+        "Um modo de depuração forçava um rollback de 7 frames em cada frame, sem rede nenhuma. Quando funcionava, você não via nada. Todos rodavam com ele desde o primeiro dia, e Stallone diz que ainda rodavam na época da palestra. [[talk]]"
+      ]
+    },
+    {
+      "title": "A conta da CPU",
+      "text": [
+        "Com os dois lutadores parados, um frame levava 9 ou 10 ms de CPU antes da troca. O primeiro rollback que funcionou levou 30, num orçamento de 16,66. Um rollback de 7 frames significa simular 8 frames onde antes havia um. [[talk]]",
+        "Então os frames reexecutados viraram ==frames enxutos==. Tecido, física e efeitos rodam uma vez por tick, e não mais a cada reexecução. Restaurar o estado salvo em paralelo caiu de 2,7 ms para 1,3. O Injustice 2 lançado faz um rollback de 7 frames parado em cerca de 13 ms. [[talk]]"
+      ],
+      "number": [
+        "8 frames",
+        "simulados dentro de 16,66 ms"
+      ]
+    },
+    {
+      "title": "Partículas que só parecem iguais",
+      "text": [
+        "Os efeitos causaram os piores picos. Muitos deles não tocam do mesmo jeito duas vezes, então reexecutar um deles fazia o efeito pular visivelmente. [[talk]]",
+        "A correção foi reutilizar em vez de reexecutar. Se o jogador está mais ou menos no mesmo lugar e o script do movimento fez mais ou menos a mesma coisa, o jogo mantém o efeito que já tem. Cerca de 100 MB de cache evitam criar sistemas de partículas durante a partida. Stallone avisa que esse casamento frouxo só funciona para coisas que a jogabilidade nunca lê. [[talk]]"
+      ],
+      "number": [
+        "100 MB",
+        "de cache de partículas, aproximadamente"
+      ]
+    },
+    {
+      "title": "O benchmark estava errado, depois se confirmou",
+      "text": [
+        "Com um mês ou pouco mais de prazo, ainda travava no teste deles, que voltava 7 frames a cada frame. A QA pediu para lançar mesmo assim: jogadores de verdade apertam botões algumas vezes por segundo, então rollbacks profundos são raros. [[talk]]",
+        "Depois, uma beta pública com cerca de 20.000 usuários mostrou que um jogador em quase todas as partidas fazia exatamente isso. Um frame lento deixava aquela máquina para trás, o que causava mais rollback, que causava mais frames lentos. A correção foi ==desacelerar um pouco o jogador que estava à frente== até os dois se alinharem. [[talk]]"
+      ]
+    },
+    {
+      "title": "Uma máquina pode reproduzir o bug",
+      "text": [
+        "O rollback também trouxe muito mais ==desyncs==, em que as duas máquinas discordam sobre o jogo e a partida cai. Código que dependia de sistemas agora desligados foi a grande causa. [[talk]]",
+        "O jogo é determinístico: as mesmas entradas com o mesmo tempo de rede dão a mesma partida. Assim, um desenvolvedor podia baixar uma partida que falhou de um jogador real, reproduzi-la numa só máquina de teste e adicionar logs até a causa aparecer. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Faça a simulação dar o mesmo resultado com as mesmas entradas antes de escrever qualquer código de rede.",
+    "Deixe a jogabilidade comandar o visual. Nunca deixe que ela pergunte a uma mão ou cabeça animada onde ela está.",
+    "Rode o modo de rollback forçado na máquina de cada designer, para que movimentos lentos e estados quebrados apareçam cedo.",
+    "Segure eventos que não podem ser desfeitos, como um finalizador, até que as duas máquinas precisem concordar que aconteceram."
+  ],
+  "avoid": [
+    "O estado é grande demais para ser salvo e reexecutado várias vezes no mesmo frame, como num mundo grande de física.",
+    "Um servidor já decide tudo. Stallone diz que peer to peer foi central na escolha deles.",
+    "A latência quase não importa para a jogabilidade. O lockstep é bem mais simples e nunca dá saltos na tela."
+  ],
+  "sources": {
+    "talk": "Toda a adaptação contada pelo engenheiro que a liderou, com capturas de frames, erros e uma longa sessão de perguntas.",
+    "infil": "Coloca os números da NetherRealm lado a lado com o que o rollback exige de qualquer jogo de luta, em termos simples."
+  },
+  "tried": [
+    "Só o último frame com a entrada dos dois jogadores precisava ser salvo. Fazer só isso ajudou o pior caso e tornou o rollback médio mais longo. Salvamentos extras, feitos quando há tempo, depois cortaram o número de rollbacks em 30%.",
+    "Tentaram mesclar um lutador na pose corrigida. Ficou pior, os pés deslizavam, e a QA queria o frame certo de uma vez.",
+    "Pausar o jogo quando um pacote chegava atrasado ficou truncado. Perto do limite de latência, em vez disso, esticam os frames em até cerca de 2 ms."
+  ],
+  "quotes": [
+    "projete os sistemas do jogo para comandar o estado visual, e não depender dele"
+  ]
+}

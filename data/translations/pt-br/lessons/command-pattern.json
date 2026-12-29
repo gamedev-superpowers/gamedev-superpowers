@@ -1,0 +1,33 @@
+{
+  "source": "c370ab23713d",
+  "name": "Padrão command",
+  "title": "Padrão command: desfazer, replays e remapeamento",
+  "tagline": "transforme ações em dados que você pode enfileirar, desfazer, reproduzir e enviar",
+  "text": "O código de input chama player.jump() diretamente. Isso funciona até você querer uma tela de remapeamento de teclas, um botão de desfazer no editor de fases, uma IA que controla o mesmo personagem ou um replay do bug que um testador encontrou. Cada um precisa do seu próprio caminho para dentro do jogo, e nenhum deles concorda entre si.\n\nUm ==command== é uma ação transformada em dados: “pular”, “mover unidade 7 para (12, 4)”. O input cria um comando e o entrega para quem o executa. Essa pequena mudança se paga muitas vezes. Remapear significa mudar qual comando um botão gera. Um jogador, uma IA e a rede podem produzir os mesmos comandos. Cada comando pode saber como se reverter, ou guardar o estado que alterou, dando a você ==desfazer e refazer==. E, se você gravar o fluxo de comandos com o tick em que cada um se aplica, pode reproduzir a partida de novo.\n\nEsse último truque tem uma condição. Replays e rede em ==lockstep determinístico== se apoiam na mesma ideia: o mesmo estado inicial, a mesma seed e a mesma lista de comandos geram o mesmo jogo. Isso só vale se a simulação em si for determinística, com timestep fixo e sem números aleatórios sem seed. A demo mostra o que acontece quando não é: a gravação reproduz levemente errada e o erro cresce.",
+  "sections": {
+    "When to use it": "Use para desfazer/refazer em editores e jogos de puzzle ou estratégia, remapeamento de input, replays e kill-cams, jogos por turnos e RTS, rede em lockstep ou rollback, e IA que deve controlar a mesma interface que o jogador. Exagero para um jogo de ação simples em que o input controla diretamente o personagem e nada precisa ser gravado.",
+    "Implementation example": "```\nstruct MoveCmd { unitId, to, tick, from = null }\n    def execute(world):\n        from = world.units[unitId].pos      // onde está agora, não onde estava no clique\n        world.units[unitId].pos = to\n    def undo(world):    world.units[unitId].pos = from\n\ndef onClick(target):\n    u = selected\n    processor.submit(MoveCmd(u.id, target, world.tick + inputDelay))\n\ndef processor.step(world):\n    for c in pending where c.tick == world.tick (sorted by player, seq):\n        if valid(c, world):\n            c.execute(world); undoStack.push(c); redoStack.clear(); log.append(c)\n\n// replay: mesmo estado inicial + seed + log -> mesmo resultado\n```",
+    "Common mistakes": "Comandos que guardam referências vivas de objetos em vez de IDs, impedindo que sejam salvos, enviados ou reproduzidos. Desfazer implementado invertendo contas que não são exatamente reversíveis (floats, clamping); guarde o valor antigo em vez disso. Replays que saem de sincronia porque algo fora do fluxo de comandos (física dependente da taxa de frames, aleatoriedade sem seed, iteração em conjuntos sem ordem) afeta a simulação. Pilhas de desfazer sem limite de tamanho. Transformar cada pequena ação de UI em um comando."
+  },
+  "question": {
+    "question": "O input altera a velocidade do jogador diretamente, a IA move seus personagens no próprio script e o código de rede faz isso de um terceiro jeito. Agora você quer replays e remapeamento de teclas. O que une os três?",
+    "answers": [
+      "Transformar cada ação em um objeto de comando e executar todos em um só lugar",
+      "Fazer a IA e a rede pressionarem botões falsos no sistema de input",
+      "Gravar a posição de cada objeto 60 vezes por segundo para os replays"
+    ],
+    "why": "Quando uma ação vira dado, não importa quem a criou. O remapeamento muda qual tecla gera qual comando, e o replay executa a lista salva de novo. Botões falsos amarram a IA aos controles, e gravar posições só ajuda o replay.",
+    "practice": [
+      {
+        "question": "No seu editor de fases, desfazer executa o oposto de cada edição. Depois de “Achatar terreno para altura 0”, desfazer não consegue trazer as montanhas de volta. O que o comando deveria guardar?",
+        "answers": [
+          "As alturas da área como estavam antes da edição",
+          "O caminho do pincel, para executar o traço ao contrário",
+          "O ponto mais alto da área antes da edição"
+        ],
+        "why": "Mover algo em 5 tem um oposto, mover em -5. Achatar não tem, porque as alturas antigas sumiram, então o comando precisa guardá-las. O caminho só diz onde a edição foi feita, e uma única altura não reconstrói uma montanha."
+      }
+    ]
+  },
+  "hint": "Um robô com sete comandos gravados, reproduzidos duas vezes. O contorno é a primeira execução."
+}

@@ -1,0 +1,33 @@
+{
+  "source": "998c11afd122",
+  "name": "Composição de componentes em vez de herança",
+  "title": "Composição sobre herança em código de jogos",
+  "tagline": "Monte objetos a partir de peças pequenas em vez de uma árvore de classes profunda",
+  "text": "Você começa com uma árvore de classes: GameObject, depois Actor, depois Character, depois Enemy, depois FlyingEnemy. Parece organizado até um designer pedir uma caixa que pode levar dano. Caixas não são personagens, então você copia o código de vida para Crate. Depois um coletável voador, depois uma porta com vida. Cada ideia nova cai em dois galhos ao mesmo tempo, e a mesma habilidade acaba escrita duas vezes.\n\n==Composição== vira a pergunta de “o que é este objeto?” para “o que ele pode fazer?”. Um objeto é um contêiner, e o comportamento vem dos ==componentes== anexados a ele: Renderer, Collider, Health, Flies, AIController. Cada componente faz um trabalho e conversa com seus irmãos por uma interface pequena ou uma mensagem. Uma caixa quebrável é um cubo com Renderer, Collider e Health; um inimigo voador adiciona Flies. Designers criam novos tipos de objetos combinando peças, muitas vezes sem escrever código. Scott Bilas construiu Dungeon Siege assim em 2002, Mick West escreveu em 2007 sobre migrar os jogos Tony Hawk da Neversoft para isso, e o GameObject do Unity, os Actor components da Unreal e a árvore de nós do Godot são todos versões dessa ideia.\n\nO custo é a indireção. Um componente precisa encontrar seus irmãos (busque-os uma vez no início, nunca a cada frame), e a ordem em que os componentes atualizam passa a precisar de controle. Composição não é ECS: aqui os componentes ainda carregam seus próprios métodos e vivem dentro do objeto.",
+  "sections": {
+    "When to use it": "Padrão para objetos de gameplay em Unity, Unreal e Godot. Use herança apenas para relações verdadeiras de “é um” que nunca precisarão se misturar, e mantenha-a rasa. Migre para ECS para quantidades muito grandes de entidades semelhantes.",
+    "Implementation example": "```\nclass Entity:\n    components = []\n    def get<T>(): return first c in components where c is T\n\nclass Health(Component):\n    hp, maxHp\n    onDied = Event()\n    def damage(n):\n        if hp <= 0: return          // já morreu: morre apenas uma vez\n        hp -= n\n        if hp <= 0: onDied.raise()\n\n// uma caixa quebrável e um inimigo compartilham Health sem compartilhar uma classe base\ncrate = Entity(Mesh, Collider, Health, LootDropper)\nenemy = Entity(Mesh, Collider, Health, NavAgent, AIBrain)\n\nclass LootDropper(Component):\n    def start(): owner.get<Health>().onDied += drop\n```",
+    "Common mistakes": "Componentes Deus que fazem tudo (PlayerController com 3.000 linhas). Componentes chamando GetComponent ou buscas na árvore a cada frame em vez de guardar em cache. Dependências ocultas de ordem entre componentes no mesmo objeto. Reconstruir uma hierarquia de classes a partir de classes base de componentes. Acoplamento forte onde um componente acessa campos privados de outro. Componentes minúsculos demais que custam mais em sobrecarga e ligação do que economizam."
+  },
+  "question": {
+    "question": "O código de vida e explosão fica fundo na sua árvore de classes: Actor, LivingActor, FlyingLivingActor, ExplodingBoss. Agora um barril deve explodir, mas não é um LivingActor. Como evitar copiar o código?",
+    "answers": [
+      "Tornar Health, Explosive e Flight componentes que qualquer objeto pode ter",
+      "Colocar o barril sob FlyingLivingActor e desligar o voo dele",
+      "Criar uma segunda árvore de classes para props, com sua própria classe Health"
+    ],
+    "why": "Assim o barril recebe Health e Explosive e nada mais, e o chefe usa o mesmo código. Em uma árvore, um objeto fica em um galho e herda tudo acima dele. Uma segunda árvore é justamente a cópia que você queria evitar.",
+    "practice": [
+      {
+        "question": "Um script PlayerController cresceu para 3.200 linhas. Ele cuida de entrada, física, inventário, som e salvamento, e toda mudança quebra outra coisa. Como você o divide?",
+        "answers": [
+          "Em componentes com um trabalho cada, que conversam por interfaces pequenas ou eventos",
+          "Em quatro arquivos de tamanho igual que ainda compartilham todos os campos privados",
+          "Em uma classe auxiliar global, para que o script em si tenha apenas 200 linhas"
+        ],
+        "why": "O problema é que cada parte pode alterar todas as outras. Componentes com uma interface pequena acabam com isso, e você pode testá-los um por um. As outras duas opções só movem o código e mantêm todas as conexões."
+      }
+    ]
+  },
+  "hint": "Escolha uma habilidade para acompanhá-la nas duas imagens."
+}

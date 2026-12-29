@@ -24,19 +24,23 @@ const pathOrder = pathShelves.flatMap(({ paths }) => Object.keys(paths));
 /** The shelves of ready paths in order, with their names on the cards in one language. */
 export const pathShelvesIn = (language: string) => {
   const own = translations[language]?.paths ?? {};
+  const details = translations[language]?.stages?.pathDetails ?? {};
   return pathShelves.map((shelf) => ({
     id: shelf.name.toLowerCase().replaceAll(' ', '-'),
     name: (own[shelf.name] as string | undefined) ?? shelf.name,
     paths: Object.entries(shelf.paths).map(([id, path]): CuratedPath => {
       const [name, pitch] = (own[id] as [string, string] | undefined) ?? [path.name, path.pitch];
+      const extra = details[id];
       const game = shelf.name === GAMES && path.name[0].toLowerCase() + path.name.slice(1);
       return {
         ...path,
         id,
         name,
         pitch,
-        title: game ? `Make ${game}` : path.name,
-        search: game ? `How to make ${game}` : path.name,
+        description: extra?.description ?? path.description,
+        terms: extra?.terms?.length ? extra.terms : path.terms,
+        title: language === 'en' ? (game ? `Make ${game}` : path.name) : name,
+        search: language === 'en' ? (game ? `How to make ${game}` : path.name) : name,
         place: placeFor(pathOrder.indexOf(id)),
         url: pathPageUrl(id),
         minutes: lessonsOf(path).reduce((sum, lesson) => sum + lessonMinutes(lesson), 0),
@@ -45,7 +49,8 @@ export const pathShelvesIn = (language: string) => {
   }));
 };
 export const READY_PATHS = pathShelvesIn('en').flatMap(({ paths }) => paths);
-export const getPath = (id: string) => READY_PATHS.find((path) => path.id === id)!;
+export const getPath = (id: string, language = 'en') =>
+  pathShelvesIn(language).flatMap(({ paths }) => paths).find((path) => path.id === id)!;
 
 export function formatMinutes(minutes: number, unit = 'min') {
   const hours = Math.floor(minutes / 60);

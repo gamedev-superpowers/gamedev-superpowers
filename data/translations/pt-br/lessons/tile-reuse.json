@@ -1,0 +1,78 @@
+{
+  "source": "037bab06250e",
+  "name": "Tiles, deduplicação e orçamento de tiles",
+  "title": "Orçamento e deduplicação de tiles em jogos retrô",
+  "tagline": "corte a imagem em tiles de 8x8, guarde cada tile distinto uma vez e armazene a imagem como uma lista de índices",
+  "text": "Um ==tilemap== guarda uma imagem como uma grade de números pequenos mais uma folha compartilhada de tiles. Uma tela de NES tem 960 índices de tiles, não 61.440 pixels. A economia vem da repetição: céu, grama e tijolo são os mesmos poucos padrões de 8×8 usados várias vezes. A ==deduplicação== encontra esses padrões. Corte a imagem em tiles, calcule o hash de cada um, guarde a primeira cópia e aponte cada cópia seguinte para ela; teste também as versões espelhadas na horizontal e na vertical, que muitos chips desenham de graça (o NES só para sprites, não para fundos).\n\nUm ==orçamento de tiles== transforma isso em um problema de design. Uma pattern table do NES comporta 256 tiles, então você redesenha a imagem até caber ou mescla tiles apenas um pouco diferentes. Esse segundo passo é quantização vetorial, a mesma ideia por trás do vídeo Cinepak. BX3D leva isso ao limite: 32 vistas pré-renderizadas de uma ilha compartilham uma única biblioteca de tiles 8×8 com dither, e o console só escolhe qual tile vai onde, usando bancos do MMC5 e paletas por tile para passar de 256. A mesma lógica sobrevive em texture atlases, metatiles, kits de cenário e sparse virtual textures, onde só as páginas visíveis são carregadas. O modelo de custo é simples: tamanho da biblioteca mais tamanho do mapa, ambos contra um orçamento.",
+  "sections": {
+    "When to use it": "Use em fases 2D baseadas em tiles, projetos retrô ou demakes com orçamento rígido de tiles, UI e decals que se repetem e visuais pré-assados (vistas pré-renderizadas, terreno, sombreamento com dither) onde boa parte da imagem é chapada ou repetida. Para texturas comuns em uma GPU moderna, prefira um atlas ou virtual texturing: não há limite de 256 tiles, repetições exatas em arte pintada ou fotográfica são raras e a mesclagem com perda aparece em blocos visíveis. Comece com deduplicação exata e só adicione mesclagem quando estourar o orçamento. Não mescle tiles por causa de um limite que a plataforma-alvo não tem.",
+    "Implementation example": "```\n# deduplicação exata com detecção de espelhamento, depois mesclagem por orçamento\ndef pack(img, T=8, budget=256):\n    lib, keys, tilemap = [], {}, []\n    for ty in range(0, img.h, T):\n        for tx in range(0, img.w, T):\n            t = img.crop(tx, ty, T, T)\n            for fx, fy in ((0, 0), (1, 0), (0, 1), (1, 1)):\n                k = flip(t, fx, fy).tobytes()\n                if k in keys:                     # t é uma cópia espelhada desse tile\n                    tilemap.append((keys[k], fx, fy)); break\n            else:\n                keys[t.tobytes()] = len(lib); lib.append(t)\n                tilemap.append((len(lib) - 1, 0, 0))\n    uses = count_uses(tilemap, len(lib))\n    while live(lib) > budget:\n        a, b = closest_pair(lib, uses)         # menor erro ponderado pelo uso\n        tilemap = remap(tilemap, b, a); lib[b] = None; uses[a] += uses[b]\n    return compact(lib, tilemap)\n```",
+    "Common mistakes": "Calcular o hash antes de quantizar: dois tiles visualmente idênticos que diferem por um bit baixo nunca batem, então quantize para a paleta final primeiro. Aplicar dither com um padrão preso à posição da tela, fazendo uma área cinza chapada gerar um tile diferente em cada posição; ancore o padrão às coordenadas do tile ou use uma matriz ordenada 8x8. Ignorar a paleta: no NES o atributo é por área de 16x16 (por tile só com MMC5), então tiles com índices idênticos mas paletas diferentes são tiles diferentes, e a chave precisa incluir isso. Mesclar só pelo erro de pixel, o que preserva grandes áreas chapadas e descarta um brilho de um pixel que importa; pondere pela contagem de uso e proteja contornos e texto. Espelhar tiles com luz direcional assada, deixando lados sombreados iluminados da direção errada. Contar só a biblioteca e esquecer o mapa: 32 vistas de 960 índices de dois bytes custam 61.440 bytes."
+  },
+  "family": {
+    "intro": "Formas de reaproveitar tiles, da exata à com perda.",
+    "rows": [
+      {
+        "name": "Deduplicação exata",
+        "when": "Anos 1980",
+        "idea": "Calcula o hash de cada tile e guarda cada tile distinto uma vez.",
+        "cost": "Um hash por tile",
+        "good": "Sem perda, trivial de verificar",
+        "bad": "Encontra pouco em arte ruidosa ou pintada"
+      },
+      {
+        "name": "Deduplicação com espelhamento",
+        "when": "Anos 1980",
+        "idea": "Trata um tile e seu espelho como uma entrada na biblioteca mais flags de flip.",
+        "cost": "4 testes de hash por tile",
+        "good": "Até 4 vezes menos tiles em arte simétrica",
+        "bad": "Quebra com luz direcional assada"
+      },
+      {
+        "name": "Mesclagem por orçamento (quantização vetorial)",
+        "when": "Anos 1990",
+        "idea": "Mescla os tiles mais parecidos até a biblioteca caber no orçamento.",
+        "cost": "Busca quadrática de similaridade, offline",
+        "good": "Atinge um orçamento rígido com erro controlado",
+        "bad": "Com perda; blocos aparecem se o orçamento for apertado demais"
+      },
+      {
+        "name": "Biblioteca compartilhada entre vistas",
+        "when": "2026",
+        "idea": "Várias imagens compartilham uma biblioteca de tiles, então repetições entre imagens não custam nada.",
+        "cost": "Codec offline e grande pool de tiles",
+        "good": "32 vistas de uma cena 3D em um cartucho",
+        "bad": "Precisa de bancos ou paletas por tile para passar de 256 tiles"
+      },
+      {
+        "name": "Páginas de virtual texture",
+        "when": "2008",
+        "idea": "Divide uma textura enorme em páginas e mantém residentes só as visíveis, acessadas por uma tabela de páginas.",
+        "cost": "Leitura indireta mais streaming",
+        "good": "Texturas únicas enormes em pouca memória",
+        "bad": "Latência de streaming e pipeline mais complexo"
+      }
+    ]
+  },
+  "question": {
+    "question": "Sua masmorra retrô preenche a tela (240×160) com 600 tiles de 8×8 pixels. Todas as 12 áreas do jogo compartilham 4 KB de imagens de tiles. Como você ainda faz as áreas parecerem diferentes?",
+    "answers": [
+      "Espelhe tiles, troque suas paletas e compartilhe bordas e cantos",
+      "Salve cada sala como uma imagem única e carregue enquanto o jogador anda",
+      "Reduza os personagens para 2×2 pixels para liberar memória para tiles"
+    ],
+    "why": "Um tile espelhado ou recolorido não precisa de nova imagem, então poucos tijolos constroem muitos lugares. Uma única imagem de tela inteira já passa de 4 KB. Personagens minúsculos liberam pouca memória e estragam o jogo.",
+    "practice": [
+      {
+        "question": "Uma ferramenta empacota 32 vistas de uma ilha em uma pequena biblioteca de tiles 8×8. Ela mescla dois tiles quando a diferença entre eles fica abaixo de um limite que você define. O que acontece ao mover esse limite?",
+        "answers": [
+          "Baixo demais e a biblioteca estoura. Alto demais e as bordas viram blocos",
+          "Baixo demais e o mapa de índices cresce com o quadrado da largura",
+          "Alto demais e compartilhar tiles obriga o jogo a fazer muito mais draw calls"
+        ],
+        "why": "Um limite baixo mantém quase todos os tiles, e eles não cabem. Um limite alto troca um tile por outro só parecido, e os contornos quebram em blocos. O mapa guarda um número por posição de qualquer jeito, e compartilhar tiles não adiciona draw calls."
+      }
+    ]
+  },
+  "hint": "Cada quadrado contornado lê o mesmo padrão 8 × 8. Corte o orçamento até os detalhes começarem a pegar emprestado o tile errado."
+}

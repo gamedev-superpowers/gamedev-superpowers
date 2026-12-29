@@ -1,0 +1,113 @@
+{
+  "source": "b007bdaade7b",
+  "title": "Como Gears 5 sombreia as partes lisas da imagem com menos detalhe",
+  "tldr": {
+    "problem": "Os novos efeitos para Xbox Series X|S e PC eram ==caros até em placas de vídeo rápidas==, e a meta continuava 4K a 60 quadros por segundo.",
+    "trick": "Ache as bordas no ==último frame==, e diga à GPU para sombrear tudo liso ==em blocos maiores==.",
+    "price": "O mapa precisa ser ==feito barato e redimensionado== junto com a resolução, e alguns passes precisam de um mais suave.",
+    "steal": "Force sombreamento 2 × 2 em toda parte uma vez para ver ==aproximadamente o máximo que dá para ganhar==, e então decida."
+  },
+  "facts": [
+    [
+      "Engine",
+      "Unreal Engine",
+      "A equipe usou seu upscaling temporal e a resolução dinâmica junto com as novas taxas de sombreamento."
+    ],
+    [
+      "Meta",
+      "4K a 60 fps",
+      "Com sombras de contato e iluminação global em espaço de tela acrescentadas."
+    ],
+    [
+      "Hardware",
+      "DirectX 12 Ultimate",
+      "Xbox Series X|S, placas AMD Radeon RX 6000 e NVIDIA RTX 20 e 30."
+    ],
+    [
+      "Custo",
+      "menos de 0,1 ms",
+      "Tempo para montar o mapa de taxa de sombreamento nesses consoles e placas."
+    ],
+    [
+      "Ganho sem perda visível",
+      "14%",
+      "Em 4K numa AMD 6900 XT, com todas as opções em Insane e iluminação global em espaço de tela. Em Ultra, foi 8%."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma taxa por malha era grosseiro demais",
+      "text": [
+        "O Gears Tactics, de turnos, saiu primeiro com ==Tier 1== de variable rate shading, em que uma draw call inteira recebe uma taxa de sombreamento. A equipe sombreava com menos detalhe objetos pequenos, borrados e enevoados. [[tactics]]",
+        "Isso dava velocidade com alguma perda de qualidade, e não combinava bem com a resolução dinâmica. O Tier 2 tira a taxa de uma ==textura sobre a tela==, com um valor por bloco de 8 × 8 ou 16 × 16 pixels. [[post]]"
+      ]
+    },
+    {
+      "title": "O último frame diz onde",
+      "text": [
+        "Um compute shader roda um detector de bordas sobre a imagem pronta, na luminosidade como o olho a percebe. Onde encontra poucas bordas, o ==próximo frame sombreia com menos detalhe==. [[post]]",
+        "Sombra, névoa, partículas espessas e desfoque de movimento saem todos lisos, então são pegos sem casos especiais. As cinemáticas ganham muito, já que a profundidade de campo borra boa parte da tela. [[post]]"
+      ],
+      "number": [
+        "8 × 8",
+        "ou 16 × 16 pixels por bloco"
+      ]
+    },
+    {
+      "title": "Fazendo o mapa quase de graça",
+      "text": [
+        "Um filtro de bordas lento pode custar mais do que economiza. Um bloco grosso nunca cruza a borda de um tile, então o shader ==pula os pixels de borda==: 36 testes num tile de 8 × 8, em vez de 64. [[post]]",
+        "A primeira versão era um passe separado, que precisava ler de volta a imagem 4K inteira da memória. Ela foi incorporada ao ==tonemapping==, o último passo do pós-processamento. [[post]]"
+      ],
+      "number": [
+        "36 de 64",
+        "pixels testados por tile"
+      ]
+    },
+    {
+      "title": "Rodando na brecha",
+      "text": [
+        "Nada precisa do mapa até o ==primeiro passe opaco== do próximo frame. A equipe já tinha movido o pós-processamento para sobrepor o passe de profundidade do frame seguinte. [[post]]",
+        "Então o mapa é montado na ==fila de async compute==, uma segunda pista da GPU, ao lado desse trabalho. [[post]]"
+      ]
+    },
+    {
+      "title": "Dois mapas, e um falsificado",
+      "text": [
+        "Alguns passes mostram blocos grossos mais do que outros. Reflexos que dependem de dithering usam um ==segundo mapa, mais rigoroso==, feito no mesmo shader. [[post]]",
+        "A iluminação global roda em compute, onde o recurso de hardware não existe. O shader copia o efeito descartando threads e deixando as restantes cobrirem seus pixels, depois informa ao denoiser qual taxa cada ponto teve. [[post]]"
+      ]
+    },
+    {
+      "title": "Dividindo o trabalho com a resolução dinâmica",
+      "text": [
+        "O mapa é montado a partir da imagem em tamanho cheio, enquanto o próximo frame pode renderizar menor. Um passe extra minúsculo ==redimensiona o mapa== em 0,02 ms no Xbox Series X|S. [[post]]",
+        "A escala de resolução então vê um frame mais barato e pode ficar mais alta. Em cinemáticas em tempo real no Series X, ela rodou ==10% mais alta== em média, e às vezes nem precisou cair. [[post]]"
+      ],
+      "number": [
+        "10%",
+        "resolução mais alta em cinemáticas no Series X"
+      ]
+    }
+  ],
+  "copy": [
+    "Alimente o detector de bordas com a imagem pronta, para que desfoque e névoa contem como lisos.",
+    "Ofereça um mapa rigoroso que passes frágeis possam escolher.",
+    "Espere de 30 a 50% do ganho forçado do 2 × 2, contado só nos passes que podem usar o mapa.",
+    "Ofereça ao jogador alguns níveis, de nenhuma mudança visível até um agressivo."
+  ],
+  "avoid": [
+    "A GPU não está ocupada com sombreamento de pixels. Taxas mais grossas então mudam pouco.",
+    "Os jogadores rodam em 1080p ou menos, onde a equipe viu os ganhos encolherem.",
+    "Os passes que mais pesam são os mapas de sombra, que um mapa feito a partir da visão do jogador não consegue atender."
+  ],
+  "sources": {
+    "post": "O método, cada otimização e as tabelas de tempo.",
+    "tactics": "A versão anterior do Tier 1, com os passes que tiveram que ficar de fora."
+  },
+  "tried": [
+    "No Gears Tactics, o sombreamento grosso de coisas translúcidas com o Tier 1 produziu artefatos graves demais para manter, porque partes da interface eram desenhadas assim. Com o Tier 2, a equipe conseguiu trazê-lo de volta.",
+    "O Gears Tactics chegou a ganhos acima de 30% com taxas agressivas. A equipe viu perda de qualidade demais e ajustou à mão cada passe em vários biomas. A configuração mais agressiva então mediu 18,9% em 4K numa RTX 2080 Super.",
+    "O detector de bordas primeiro rodou como passe de compute próprio depois do pós-processamento, e bateu num limite de largura de banda de memória em 4K."
+  ]
+}

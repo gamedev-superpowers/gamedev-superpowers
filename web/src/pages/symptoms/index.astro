@@ -1,18 +1,24 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { chapterOf, lessons, stageTone, symptomFamilies } from '../../lib/handbook';
+import { fill } from '../../lib/fill';
+import { chapterOf, lessons, stageTone } from '../../lib/handbook';
 import { lessonPageUrl, symptomPageUrl, url } from '../../lib/site';
+import { chapterTitleIn, langUrl, lessonOrFallback, pageLanguage, symptomFamiliesIn } from '../../lib/translations';
 
+const { language, t } = pageLanguage(Astro.url.pathname);
 const INITIAL_SYMPTOMS = 36;
+const localizedFamilies = symptomFamiliesIn(language);
 
 const every = lessons
-  .flatMap((lesson) => {
-    const chapter = chapterOf(lesson);
+  .flatMap((baseLesson) => {
+    const lesson = lessonOrFallback(language, baseLesson.slug);
+    const chapter = chapterOf(baseLesson);
     const tone = stageTone(chapter?.stage ?? 1);
-    return lesson.symptoms.map((symptom) => ({
+    const chapterTitle = chapter ? chapterTitleIn(language, chapter.id) : lesson.category;
+    return baseLesson.symptoms.map((symptom) => ({
       symptom,
       lesson,
-      chapterTitle: chapter?.title ?? lesson.category,
+      chapterTitle,
       tone,
     }));
   })
@@ -20,7 +26,7 @@ const every = lessons
 
 const initialEvery = every.slice(0, INITIAL_SYMPTOMS);
 
-const families = symptomFamilies.map((family) => {
+const families = localizedFamilies.map((family) => {
   const lessonCount = family.areas.reduce((sum, area) => sum + area.rows.length, 0);
   const firstLesson = family.areas[0]?.rows[0]?.lesson;
   const firstStage = firstLesson ? chapterOf(firstLesson)?.stage ?? 1 : 1;
@@ -38,65 +44,63 @@ const families = symptomFamilies.map((family) => {
   return { family, lessonCount, tone, plainCheck, search };
 });
 
-const suggestions = [
-  'movement jitters',
-  'bullets pass through walls',
-  'frame stutter',
-  'floaty jump',
-  'surfaces flicker',
-  'hits feel weightless',
-  'blurry textures',
-  'rubber banding',
-];
+const suggestions = t.symptomsPage.suggestions;
 ---
 
 <Base
-  title="Game development symptoms: find why your game feels wrong | GameDev Superpowers"
-  description={`Stutter, floaty jumps, things passing through walls, blurry textures, players quitting: ${symptomFamilies.length} common game problems and ${every.length} symptoms, each linked to the lesson that fixes it.`}
+  title={t.symptomsPage.title}
+  description={fill(t.symptomsPage.description, { families: localizedFamilies.length, symptoms: every.length })}
 >
   <section
     class="container page"
     data-symptoms-page
-    data-symptoms-url={url('symptoms.json')}
-    data-lesson-base={url('lessons/')}
+    data-symptoms-url={langUrl(language, 'symptoms.json')}
+    data-lesson-base={langUrl(language, 'lessons/')}
+    data-show-more={t.symptomsPage.showMore}
+    data-fix-cta={t.symptomsPage.fixCta}
+    data-families-count-tpl={t.symptomsPage.familiesCount}
+    data-families-filtered-tpl={t.symptomsPage.familiesFiltered}
+    data-symptoms-count-tpl={t.symptomsPage.symptomsCount}
+    data-symptoms-filtered-tpl={t.symptomsPage.symptomsFiltered}
+    data-top-matched-tpl={t.symptomsPage.topMatched}
+    data-no-direct-matches={t.symptomsPage.noDirectMatches}
   >
     <header class="sym-hero">
-      <h1 class="page-title">What is wrong with <em>your game?</em></h1>
+      <h1 class="page-title" set:html={t.symptomsPage.heading} />
       <p class="lead">
-        Say what you see, in plain words. You get the lessons that explain it.
+        {t.symptomsPage.lead}
       </p>
       <p class="sym-art-note">
-        Is it the picture that looks off rather than the code? <a href={url('art/flaws/')}>What looks wrong</a> asks the same question about art.
+        {t.symptomsPage.artNoteBefore} <a href={url('art/flaws/')}>{t.symptomsPage.artFlawsLink}</a> {t.symptomsPage.artNoteAfter}
       </p>
     </header>
 
-    <section class="search-panel" aria-label="Search symptoms">
+    <section class="search-panel" aria-label={t.symptomsPage.searchRegion}>
       <div class="search-bar">
-        <label class="visually-hidden" for="symptoms-search">Describe what is wrong with your game</label>
+        <label class="visually-hidden" for="symptoms-search">{t.symptomsPage.searchLabel}</label>
         <input
           id="symptoms-search"
           type="search"
-          placeholder="Describe the bug — e.g. camera jitters, bullets pass through walls, floaty jump…"
+          placeholder={t.symptomsPage.searchPlaceholder}
           autocomplete="off"
           data-sym-input
         />
-        <button type="button" class="clear-btn" data-sym-clear hidden>Clear</button>
+        <button type="button" class="clear-btn" data-sym-clear hidden>{t.symptomsPage.clear}</button>
         <kbd class="key-hint" aria-hidden="true">/</kbd>
       </div>
 
-      <div class="suggestions" role="group" aria-label="Common searches">
+      <div class="suggestions" role="group" aria-label={t.symptomsPage.commonSearches}>
         {suggestions.map((text) => <button type="button" data-sym-chip={text} aria-pressed="false">{text}</button>)}
       </div>
 
       <div class="ranked-panel" data-sym-ranked hidden>
         <div class="ranked-head">
-          <p class="kicker">Best matching fixes</p>
+          <p class="kicker">{t.symptomsPage.bestFixes}</p>
           <p class="ranked-status" role="status" data-sym-status></p>
         </div>
         <ul class="ranked-grid" data-sym-results></ul>
         <p class="ranked-empty" data-sym-empty hidden>
-          No lessons matched that exact wording. Try fewer words (like <strong>jitter</strong>, <strong>blur</strong>, or <strong>walls</strong>) or
-          browse the problem families below.
+          {t.symptomsPage.emptyHint}
         </p>
       </div>
     </section>
@@ -104,10 +108,10 @@ const suggestions = [
     <section class="families-section" data-families-section aria-labelledby="families-title">
       <div class="section-bar">
         <div>
-          <p class="kicker">Start with a checklist</p>
-          <h2 id="families-title">Common problems</h2>
+          <p class="kicker">{t.symptomsPage.checklistKicker}</p>
+          <h2 id="families-title">{t.symptomsPage.commonProblems}</h2>
         </div>
-        <p class="count" data-families-count>{families.length} families</p>
+        <p class="count" data-families-count>{fill(t.symptomsPage.familiesCount, { count: families.length })}</p>
       </div>
 
       <ul class="families-grid">
@@ -117,15 +121,15 @@ const suggestions = [
               <a href={symptomPageUrl(family.slug)}>
                 <span class="family-top">
                   <span class="family-name">{family.name}</span>
-                  <span class="family-count">{lessonCount} lessons</span>
+                  <span class="family-count">{fill(t.symptomsPage.lessonsCount, { count: lessonCount })}</span>
                 </span>
                 <strong class="family-question">{family.question}</strong>
                 <span class="family-check">{plainCheck}</span>
-                <ul class="chips family-chips" aria-label="Areas to check">
+                <ul class="chips family-chips" aria-label={t.symptomsPage.areasLabel}>
                   {family.areas.slice(0, 4).map((area) => (
                     <li>{area.title}</li>
                   ))}
-                  {family.areas.length > 4 && <li>+{family.areas.length - 4} more</li>}
+                  {family.areas.length > 4 && <li>{fill(t.symptomsPage.moreAreas, { count: family.areas.length - 4 })}</li>}
                 </ul>
               </a>
             </li>
@@ -137,10 +141,10 @@ const suggestions = [
     <section class="every" data-every-section aria-labelledby="every-title">
       <div class="section-bar">
         <div>
-          <p class="kicker">Full index</p>
-          <h2 id="every-title">Every symptom, A to Z</h2>
+          <p class="kicker">{t.symptomsPage.fullIndexKicker}</p>
+          <h2 id="every-title">{t.symptomsPage.everySymptom}</h2>
         </div>
-        <p class="count" data-every-count>{every.length} symptoms</p>
+        <p class="count" data-every-count>{fill(t.symptomsPage.symptomsCount, { count: every.length })}</p>
       </div>
 
       <ul class="every-grid" data-every-grid>
@@ -164,14 +168,14 @@ const suggestions = [
         every.length > initialEvery.length && (
           <div class="every-more-bar">
             <button type="button" class="every-more-btn" data-every-more data-total={String(every.length)}>
-              Show more symptoms ({every.length - initialEvery.length} remaining)
+              {fill(t.symptomsPage.showMore, { count: every.length - initialEvery.length })}
             </button>
           </div>
         )
       }
       <noscript>
         <p class="every-noscript">
-          Showing the first {initialEvery.length} of {every.length} symptoms. Enable JavaScript to search or expand the full index, or open any problem family above.
+          {fill(t.symptomsPage.noscript, { shown: initialEvery.length, total: every.length })}
         </p>
       </noscript>
     </section>
@@ -251,7 +255,10 @@ const suggestions = [
     const remaining = total - shownEvery;
     everyMoreBtn.hidden = remaining <= 0;
     if (remaining > 0) {
-      everyMoreBtn.textContent = `Show more symptoms (${remaining} remaining)`;
+      everyMoreBtn.textContent = (root.dataset.showMore ?? 'Show more symptoms ({count} remaining)').replace(
+        '{count}',
+        String(remaining),
+      );
     }
   }
 
@@ -280,7 +287,7 @@ const suggestions = [
     chapter.textContent = entry.chapter;
     const go = document.createElement('span');
     go.className = 'ranked-go';
-    go.textContent = 'Fix →';
+    go.textContent = root.dataset.fixCta ?? 'Fix →';
     top.append(chapter, go);
 
     const title = document.createElement('strong');
@@ -329,7 +336,11 @@ const suggestions = [
       if (show) visibleFamilies++;
     }
     familiesSection.hidden = query.length > 0 && visibleFamilies === 0;
-    familiesCount.textContent = query ? `${visibleFamilies} of ${familyItems.length} families` : `${familyItems.length} families`;
+    familiesCount.textContent = query
+      ? (root.dataset.familiesFilteredTpl ?? '{visible} of {total} families')
+          .replace('{visible}', String(visibleFamilies))
+          .replace('{total}', String(familyItems.length))
+      : (root.dataset.familiesCountTpl ?? '{count} families').replace('{count}', String(familyItems.length));
 
     syncUrl(query);
 
@@ -342,7 +353,7 @@ const suggestions = [
       activeEvery = undefined;
       everyGrid.innerHTML = initialMarkup;
       shownEvery = everyGrid.children.length;
-      everyCount.textContent = `${initialTotal} symptoms`;
+      everyCount.textContent = (root.dataset.symptomsCountTpl ?? '{count} symptoms').replace('{count}', String(initialTotal));
       updateMoreButton(initialTotal);
       return;
     }
@@ -354,7 +365,9 @@ const suggestions = [
     rankedList.replaceChildren(...matches.map(buildRankedItem));
     rankedEmpty.hidden = matches.length > 0;
     rankedStatus.textContent =
-      matches.length > 0 ? `${matches.length} top ${matches.length === 1 ? 'lesson' : 'lessons'} matched` : 'No direct matches';
+      matches.length > 0
+        ? (root.dataset.topMatchedTpl ?? '{count} top lessons matched').replace('{count}', String(matches.length))
+        : (root.dataset.noDirectMatches ?? 'No direct matches');
 
     // Filter A-Z list from the already-loaded symptoms.json
     const matchedEvery = sorted.filter((entry) => {
@@ -365,7 +378,9 @@ const suggestions = [
     shownEvery = 0;
     everyGrid.replaceChildren();
     everySection.hidden = matchedEvery.length === 0;
-    everyCount.textContent = `${matchedEvery.length} of ${sorted.length} symptoms`;
+    everyCount.textContent = (root.dataset.symptomsFilteredTpl ?? '{visible} of {total} symptoms')
+      .replace('{visible}', String(matchedEvery.length))
+      .replace('{total}', String(sorted.length));
     appendEveryBatch();
   }
 

@@ -1,0 +1,79 @@
+{
+  "source": "0acd039ec90c",
+  "name": "Microfacet BRDF: GGX, Fresnel e energia",
+  "title": "Microfacet BRDF: GGX e Fresnel explicados",
+  "tagline": "o modelo especular dentro de todo shader PBR, e as duas correções que engines reais adicionam a ele",
+  "text": "Pula uma porta de aço e uma lâmpada aparece nela como um ponto pequeno e nítido. Deixe o aço áspero e o ponto vira um brilho largo e suave. Em um jogo 3D moderno, a mesma fórmula curta costuma desenhar os dois.\n\nA fórmula é uma ==microfacet BRDF==. Ela trata a superfície como inúmeros espelhos pequenos demais para enxergar, cada um um pouco inclinado. Uma parte, D, diz quantos deles apontam na direção certa para mandar a luz da lâmpada ao seu olho. A seguinte, G, diz quantos ficam escondidos atrás dos vizinhos. A última, F, diz quanta luz cada um reflete. As escolhas usuais para as três são GGX, Smith e Schlick.\n\nA demo mostra duas falhas que ainda restam. No topo, esferas metálicas que não deveriam perder luz ficam em uma sala uniformemente branca, então você nem deveria vê-las. As ásperas ficam cinzas. A fórmula conta um único rebote e descarta a luz que bate em um segundo espelho. Na rugosidade máxima, quase 60% da luz some desse jeito. Devolver esse ==espalhamento múltiplo== custa leituras extras em uma tabela pequena.\n\nAbaixo, a esfera da esquerda cintila porque muitos de seus relevos dividem um único pixel. À direita, o shader aumenta a rugosidade onde isso acontece. Exagerar nisso deixa uma superfície nítida sem vida.",
+  "sections": {
+    "When to use it": "Use em toda superfície opaca iluminada em um pipeline PBR: é a metade especular alimentada pelos mapas PBR. GGX para D, Smith para G e Schlick para F é o padrão seguro; Unreal Engine 4 e Filament usam essa base e diferem principalmente no termo de visibilidade. Adicione o lobo de compensação de energia quando metais ásperos parecerem mais escuros que polidos em um teste de forno branco, e adicione anti-aliasing especular quando superfícies brilhantes, com normal map ou curvas cintilarem e o TAA não bastar. Para tecido, cabelo, pele, vidro ou películas finas, verifique quais lobos adicionais ou transmissão o material precisa. Pule em visuais estilizados ou sem iluminação, onde uma rampa ou brilho desenhado funciona melhor. Teste a compensação primeiro em metais ásperos, onde reflexos repetidos mais importam.",
+    "Implementation example": "```\nfloat D_GGX(float NoH, float a) {            // a = alpha = perceptualRoughness^2\n  float a2 = a * a, d = NoH * NoH * (a2 - 1.0) + 1.0;\n  return a2 / (PI * d * d);\n}\nfloat V_SmithGGXCorrelated(float NoV, float NoL, float a) {   // V = G / (4 NoV NoL)\n  float a2 = a * a;\n  float gv = NoL * sqrt(NoV * NoV * (1.0 - a2) + a2);\n  float gl = NoV * sqrt(NoL * NoL * (1.0 - a2) + a2);\n  return 0.5 / max(gv + gl, 1e-6);\n}\nvec3 F_Schlick(vec3 f0, float VoH) { return f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0); }\nfloat specularAA(float a, vec3 hTS) {         // hTS: half vector em espaço tangente\n  vec2 b = fwidth(hTS.xy / max(abs(hTS.z), 1e-4));\n  float k = min(2.0 * 0.15915494 * max(b.x * b.x, b.y * b.y), 0.18);\n  return sqrt(saturate(a * a + k));           // alpha filtrado\n}\n// Uma luz direta. Use o mesmo alpha filtrado para D, V e a consulta de E.\nvec3 f0 = mix(vec3(0.16 * reflectance * reflectance), baseColor, metallic);\nvec3 diffuseColor = baseColor * (1.0 - metallic);\nfloat a = specularAA(sq(max(perceptualRoughness, 0.045)), hTS);\nvec3 Fr = D_GGX(NoH, a) * V_SmithGGXCorrelated(NoV, NoL, a) * F_Schlick(f0, VoH);\nfloat E = texture(albedoLut, vec2(NoV, sqrt(a))).r;   // albedo com F = 1\nFr *= 1.0 + f0 * (1.0 / max(E, 1e-5) - 1.0);             // compensação de espalhamento múltiplo\nvec3 F = F_Schlick(f0, VoH);\ncolor = ((1.0 - F) * diffuseColor / PI + Fr) * lightColor * NoL;\n```",
+    "Common mistakes": "Elevar a rugosidade ao quadrado duas vezes, ou nenhuma: aí o slider não faz nada abaixo de 0,3 e faz tudo acima disso, ou o contrário. Alpha é roughness ao quadrado, uma vez, em um único lugar. Tratar metais como dielétricos: um F0 de 0,04 mais um termo difuso cheio transforma aço em plástico cinza, enquanto um metal pega seu F0 da cor base e não tem difuso. Deixar a rugosidade chegar a zero em luzes pontuais, fazendo D colapsar em um pixel estourado ou dar overflow em meia precisão; limite perceptualRoughness a 0,045 em fp32 ou 0,089 em fp16. Usar o remap de rugosidade de Burley dentro de G em IBL; Karis afirma que esse remap vale só para luzes analíticas e que aplicá-lo a IBL deixa ângulos rasantes escuros demais. Nunca rodar um teste de forno branco, deixando a perda de energia passar despercebida enquanto artistas compensam clareando a cor base de metais ásperos, o que quebra sob qualquer outra luz. Filtrar demais no specular AA: derivadas do half vector são grandes em ângulos rasos até em um piso plano, então um kernel sem limite borra o chão inteiro; mantenha o limite de 0,18 e avalie em piso plano, não só em rocha irregular.",
+    "Why it matters today": "O forno branco dá um alvo claro. Um espelho sem perdas que devolve 0,65 após um rebote tem 0,35 faltando. Kulla e Conty distribuem a energia faltante pelas direções. O shader mais curto aqui segue a aproximação do Filament e reescala o lobo existente. Com Fresnel unitário, um fator de 1 / 0,65 restaura o total, mas bater apenas esse total não garante o formato do brilho."
+  },
+  "family": {
+    "intro": "Formas de acabar com a cintilação especular, da mais antiga para a mais recente. Elas resolvem causas diferentes, então se somam.",
+    "rows": [
+      {
+        "name": "Limite de rugosidade",
+        "when": "ad hoc",
+        "idea": "Manter uma rugosidade mínima para limitar o pico e evitar uma singularidade.",
+        "cost": "Gratuito.",
+        "good": "Limita valores extremos sob luzes pontuais.",
+        "bad": "Não faz nada pela variância de normal maps e limita o quão espelhada uma superfície pode parecer."
+      },
+      {
+        "name": "Toksvig",
+        "when": "2004",
+        "idea": "Em um mip de normal map, a normal média encurta onde as normais discordam; use esse encurtamento para reduzir a potência especular.",
+        "cost": "Uma consulta extra ou um mapa de gloss pré-assado.",
+        "good": "Barato, e corrige a cintilação que vem de normal maps.",
+        "bad": "Enxerga apenas normal maps, não geometria; feito para a potência de Blinn-Phong, então o mapeamento para GGX exige cuidado."
+      },
+      {
+        "name": "Filtragem de NDF de Kaplanyan et al.",
+        "when": "2016",
+        "idea": "Tratar a área do pixel como uma gaussiana no espaço de inclinação, estimá-la pelas derivadas em screen space do half vector e convoluir com a NDF.",
+        "cost": "Algumas derivadas e um pouco de ALU por pixel.",
+        "good": "Lida com geometria e normais juntas, é estável no tempo e funciona com deferred shading.",
+        "bad": "As estimativas de derivada falham em ângulos rasos e perto de bordas, e borram demais sem limite."
+      },
+      {
+        "name": "Filtragem em espaço projetado",
+        "when": "2019-2021",
+        "idea": "Filtrar no espaço projetado do half vector em vez do espaço de inclinação, mantendo o kernel estável perto de silhuetas e em ângulos rasos; a versão prática tem poucas linhas.",
+        "cost": "Quase o mesmo de Kaplanyan 2016, com menos código.",
+        "good": "Muito menos artefatos de borda; kernel simples com limite (variância 1/(2 pi), limite 0,18).",
+        "bad": "Ainda é uma estimativa; o artigo observa que a versão não alinhada aos eixos pode cintilar em animação."
+      },
+      {
+        "name": "Temporal AA",
+        "when": "qualquer",
+        "idea": "Aplicar jitter na câmera e fazer a média de vários frames sombreados, para que a cintilação se dilua ao longo do tempo.",
+        "cost": "Um passe em tela cheia, buffers de histórico e motion vectors.",
+        "good": "Também limpa bordas e outros aliasings de shader, e funciona com qualquer BRDF.",
+        "bad": "Ghosting e suavização, e um único frame ainda pode cintilar; a documentação da Godot diz que supera o limitador de rugosidade."
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma esfera metálica áspera que não deveria perder luz fica em uma sala uniformemente branca e parece cinza. Esferas lisas passam no teste. Como descobrir para onde a luz está indo?",
+    "answers": [
+      "Somar a luz de um único rebote, depois ligar a compensação de energia e comparar",
+      "Aumentar a cor base até que a esfera mais áspera fique tão branca quanto a sala",
+      "Limitar a parte mais clara do brilho e usar menos amostras"
+    ],
+    "why": "A fórmula de um único rebote descarta a luz que bate em um segundo espelhinho. Se a parte que faltava volta com a compensação, era essa a perda. Uma cor base mais clara esconde o erro nesta sala e fica errada em todas as outras. Limitar o brilho remove ainda mais luz.",
+    "practice": [
+      {
+        "question": "Paralelepípedos brilhantes com normal map cintilam com pontos brancos quando a câmera se afasta. Como acalmar os pontos sem borrar a textura?",
+        "answers": [
+          "Aumentar a rugosidade onde as normais dentro de um pixel apontam para muitas direções",
+          "Desligar os mipmaps do normal map, para que os relevos continuem nítidos",
+          "Limitar o brilho a 1,0 antes do tone mapping, para que nenhum ponto fique claro demais"
+        ],
+        "why": "De longe, muitos relevos caem dentro de um único pixel, e um brilho nítido salta entre eles. O anti-aliasing especular, como o método de Toksvig, alarga o brilho conforme o espalhamento das normais, transformando os pontos em um sheen estável. Sem mipmaps há ainda mais cintilação. Um limite deixa os pontos mais escuros, mas eles continuam cintilando."
+      }
+    ]
+  },
+  "hint": "A rugosidade vai de 0 a 1 em passos de um quarto. Cada número é a energia média refletida em um forno branco uniforme. A compensação devolve a luz perdida. Abaixo, conte os pixels onde o brilho GGX em movimento ultrapassa o dobro da radiância incidente."
+}

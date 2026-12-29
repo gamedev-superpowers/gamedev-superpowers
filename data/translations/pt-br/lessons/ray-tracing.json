@@ -1,0 +1,33 @@
+{
+  "source": "b9f2a810c75f",
+  "name": "Ray tracing em tempo real",
+  "title": "Como o ray tracing em tempo real funciona em jogos",
+  "tagline": "raios são baratos de lançar e caros de sombrear",
+  "text": "Um espelho deve mostrar o guarda que está atrás de você. A câmera não o vê, então nenhum truque que reaproveite a imagem pronta consegue encontrá-lo. O ==ray tracing== consulta a própria cena: dispara uma linha do espelho na direção refletida e procura a primeira coisa que ela atinge. Uma linha em direção a uma luminária diz se há algo no caminho, o que gera sombras.\n\nTestar cada triângulo para cada raio é lento demais. Por isso, os triângulos são agrupados em caixas, e as caixas em caixas maiores. Um raio que erra uma caixa pula tudo o que está dentro dela. Essa árvore de caixas dentro de caixas chama-se ==BVH==, sigla para bounding volume hierarchy. Na demo, 300 triângulos exigem 300 testes por raio na imagem superior e cerca de 25 na inferior. Com 4.000 triângulos, são 4.000 contra cerca de 30.\n\nA árvore consome memória e precisa acompanhar tudo o que se move. Um guarda andando muda de forma a cada frame, então suas caixas precisam ser atualizadas antes do primeiro raio ser lançado. Encontrar o impacto é só parte do trabalho, porque o jogo ainda precisa calcular a cor daquele ponto. Por isso os jogos lançam poucos raios por pixel. Sombras suaves e luz vinda de todos os lados ficam granuladas, e um filtro precisa suavizá-las.",
+  "sections": {
+    "When to use it": "Use para efeitos que métodos em screen-space erram: sombras suaves de area lights, reflexos fora da tela, GI dinâmica. Evite em hardware sem núcleos RT, em VR standalone e mobile, e quando a iluminação baked já entrega um bom resultado.",
+    "Implementation example": "```\n// Consulta de sombra inline para uma cena de triângulos, pseudocódigo estilo HLSL\nfloat3 origin = offsetRayOrigin(worldPos, geometricNormal, lightSample);\nfloat3 delta = lightSample - origin;\nRayDesc ray = { origin, 0.0, normalize(delta), length(delta) - endpointBias };\nRayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;\nq.TraceRayInline(sceneTLAS, RAY_FLAG_NONE, 0xFF, ray);\nwhile (q.Proceed()) {\n    if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE && !alphaTestFails(q))\n        q.CommitNonOpaqueTriangleHit();\n}\nvisibility = (q.CommittedStatus() == COMMITTED_NOTHING) ? 1.0 : 0.0;\n```",
+    "Common mistakes": "Reconstruir cada BLAS em todo frame em vez de fazer refit ou reutilizar. Marcar toda geometria como não opaca para que cada impacto rode um any-hit shader. Traçar reflexos em resolução total com shading completo de material em superfícies ásperas. Esquecer o offset do raio, causando acne por autointerseção. Medir o tempo de traçado ignorando a construção da BVH e o denoiser, que podem custar o mesmo."
+  },
+  "question": {
+    "question": "Um espelho mostra a pose antiga de um braço acenando. Objetos estáticos e a raiz do personagem se movem corretamente. Qual atualização está faltando?",
+    "answers": [
+      "Atualizar a estrutura de aceleração da mesh com skinning após a deformação",
+      "Aumentar o alcance do raio de reflexo após cada movimento da câmera",
+      "Atualizar apenas a transformação de instância da raiz do personagem"
+    ],
+    "why": "Uma transformação rígida move a mesh inteira. Seus triângulos internos e limites também precisam acompanhar os vértices deformados.",
+    "practice": [
+      {
+        "question": "Uma cena tem um piso enorme e milhares de objetos minúsculos. Você pode dividir os triângulos em duas caixas com quantidades iguais ou usar a surface area heuristic (SAH). Por que os raios rodam mais rápido com SAH?",
+        "answers": [
+          "Raios atingem caixas grandes com mais frequência, então a SAH evita caixas grandes cheias de triângulos",
+          "A SAH coloca a mesma quantidade de triângulos em cada caixa, então todos os raios levam o mesmo tempo",
+          "Contagens iguais não conseguem separar triângulos que estão no mesmo plano"
+        ],
+        "why": "Um raio que entra em uma caixa precisa testar o que há dentro. A SAH estima o custo de uma caixa como sua área de superfície vezes o número de triângulos e escolhe a divisão mais barata. Com contagens iguais, metade dos objetos pode dividir uma caixa com o piso, e quase todo raio entra nessa caixa. Ambos os métodos conseguem dividir um piso plano."
+      }
+    ]
+  },
+  "hint": "Cada traço é um triângulo visto de lado. Os coloridos são os triângulos que o raio brilhante precisou testar."
+}

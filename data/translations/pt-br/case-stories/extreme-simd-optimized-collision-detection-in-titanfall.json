@@ -1,0 +1,111 @@
+{
+  "source": "f8f14a8779de",
+  "title": "Como o código de colisão de Titanfall ficou mais de duas vezes mais rápido",
+  "tldr": {
+    "problem": "Os artistas não paravam de adicionar geometria, e o código de colisão não tinha ==mais bits sobrando== para contar mais de cerca de um milhão de triângulos.",
+    "trick": "A Respawn moldou os dados ao processador: ==quatro caixas num nó de 64 bytes==, testadas juntas e ordenadas sem branches.",
+    "price": "O código é delicado: ==um teste de caixa que parece mais rápido está quebrado==, e Hammon pede que os avisos fiquem nos comentários.",
+    "steal": "Antes de adicionar um branch para um caso de borda, verifique se ==a conta normal já resolve==, como a divisão por zero resolveu aqui."
+  },
+  "facts": [
+    [
+      "Tipo",
+      "colisão contínua",
+      "Encontra o primeiro momento em que uma forma em movimento bate, percorrendo uma árvore de caixas e uma malha de triângulos."
+    ],
+    [
+      "Equipe",
+      "Respawn Entertainment",
+      "Earl Hammon, um dos lead programmers, deu a palestra e agradeceu a Chris Butcher pela ajuda."
+    ],
+    [
+      "Máquinas",
+      "consoles x64 e PC",
+      "Sem SSE4 nem AVX, por causa de PCs de entrada, mas SSSE3 é obrigatório."
+    ],
+    [
+      "Velocidade",
+      "mais de 2×",
+      "Medido em console, contra um código que já estava otimizado. Hammon não diz em qual jogo a nova versão saiu."
+    ],
+    [
+      "Memória",
+      "poucos por cento a menos",
+      "Hammon diz que não é nada de outro mundo."
+    ],
+    [
+      "Limite antigo",
+      "cerca de 1 milhão de triângulos",
+      "Os triângulos eram numerados com 20 bits."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma varredura, não uma foto",
+      "text": [
+        "Uma bala rápida pode estar de um lado da parede num quadro e do outro lado no seguinte. Por isso, Titanfall e Titanfall 2 ==varreram formas pelo seu movimento== para achar o primeiro impacto, em movimento retilíneo. A rotação era feita em passos fixos. [[talk]]",
+        "O colisor costumava ser um cilindro com cortes planos, e algumas coisas caíam para uma caixa simples. Inclinar isso significava encaixá-lo numa cápsula maior e transformar o mundo. [[talk]]"
+      ]
+    },
+    {
+      "title": "Um nó do tamanho de uma linha de cache",
+      "text": [
+        "O novo mundo é uma árvore de caixas, com ==quatro filhos por nó==, porque o processador consegue testar quatro números de uma vez. [[talk]]",
+        "Quatro caixas ocupariam 96 bytes. Guardadas como inteiros de 16 bits, com índices de 24 bits e tags de tipo, um nó cabe em 64 bytes, uma linha de cache. Desempacotar os inteiros roda junto com a matemática de ponto flutuante, então não custa nada. [[talk]]"
+      ],
+      "number": [
+        "64 bytes",
+        "por nó com quatro caixas filhas"
+      ]
+    },
+    {
+      "title": "Cresça a árvore para jogadores, não para raios",
+      "text": [
+        "A árvore é dividida pela heurística de área de superfície: uma caixa com mais superfície é considerada mais provável de ser atingida. Jogadores são largos, então ==cada caixa é inflada em meio raio do jogador== antes de ser avaliada, o que resulta numa árvore mais rasa. [[talk]]",
+        "Uma forma extra de dividir ajudou muito: as caixas grandes vão para um lado e as pequenas para o outro. Isso evita que um céu ou um fundo enormes se emaranhem com o chão por onde você anda. [[talk]]"
+      ]
+    },
+    {
+      "title": "Quatro testes, e a divisão por zero",
+      "text": [
+        "Uma rotina curta testa um raio contra as quatro caixas. Um raio paralelo a um lado divide por zero, e ==os infinitos de ponto flutuante dão a resposta certa sozinhos==. [[talk]]",
+        "Sobra um caso: um raio exatamente ao longo da aresta de uma caixa gera um resultado que não é um número. Eles tratam as arestas como internas, para que nada passe entre duas paredes que se encostam, e ordenam as instruções de min e max com cuidado. [[talk]]"
+      ]
+    },
+    {
+      "title": "Pule a maior parte da matemática de triângulos",
+      "text": [
+        "Uma cápsula varrida contra um triângulo tem 24 pares de partes para checar. Olhar na direção do movimento transforma isso numa imagem plana, e no exemplo de Hammon ==20 de 22 testes são descartados==. [[talk]]",
+        "Os sobreviventes esperam em filas por tipo, para que possam rodar quatro de cada vez. Arestas compartilhadas por dois triângulos são testadas uma vez, e arestas em um vale não são testadas, o que elimina 60% dos testes de aresta. [[talk]]"
+      ],
+      "number": [
+        "60%",
+        "dos testes de aresta eliminados por uma máscara guardada"
+      ]
+    }
+  ],
+  "copy": [
+    "Escolha a largura da árvore e o tamanho do nó a partir do que o seu processador faz de uma vez.",
+    "Se os jogadores colidem como formas largas, infle as caixas ao calcular as divisões.",
+    "Junte folhas meio vazias em pares para economizar memória, se ninguém precisar de links para o pai.",
+    "Comente as linhas frágeis e diga qual caso de borda quebra se elas forem reordenadas."
+  ],
+  "avoid": [
+    "A física da sua engine já é rápida o bastante. Esses truques de bits não trariam nada que você perceba.",
+    "Você escreve numa linguagem sem acesso a registradores SIMD, onde essas instruções não podem ser usadas.",
+    "A geometria muda de forma o tempo todo. Esta árvore é construída antecipadamente."
+  ],
+  "sources": {
+    "talk": "Construção da árvore, o teste de caixa, os truques de ordenação e a matemática da cápsula, com o código na tela.",
+    "vault": "A palestra num parágrafo, com a lista do que ela cobre."
+  },
+  "searchTitle": "Detecção de colisão com SIMD em Titanfall",
+  "tried": [
+    "Dividir numa grade regular, em que uma peça grande pode ficar nos dois lados, não ajudou de verdade. O construtor quase nunca a escolhe, provavelmente porque a divisão grande-e-pequena dá melhor resultado.",
+    "Hammon tentou pedir ao processador que buscasse os nós antecipadamente. No console, não ajudou em lugar nenhum onde fosse colocado.",
+    "Enfileirar testes de triângulo não compensava para raios finos. Testar cada triângulo na hora era mais rápido, então só as formas mais largas esperam numa fila."
+  ],
+  "quotes": [
+    "deixou nosso código de colisão duas vezes mais rápido, mesmo fazendo mais trabalho"
+  ]
+}

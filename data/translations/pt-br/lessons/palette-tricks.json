@@ -1,0 +1,78 @@
+{
+  "source": "2bf6f4f27762",
+  "name": "Cor indexada e truques de paleta",
+  "title": "Cor indexada: palette swaps e color cycling",
+  "tagline": "Guarde qual cor, não que cor, e uma tabela troca, cicla ou limita a imagem toda",
+  "text": "Uma ==imagem indexada== guarda um número pequeno para cada pixel, e uma tabela separada, a ==paleta==, diz que cor cada número significa. Mude uma entrada da tabela e todo pixel que a usa muda na hora, sem tocar em um único pixel. Isso rende três truques baratos. Um ==palette swap== desenha o mesmo sprite com outra tabela, então um goblin vira um vermelho e um azul. ==Palette cycling== rotaciona uma faixa de entradas a cada frame, então uma imagem parada mostra água correndo, nuvens passando e fogo tremulando; Mark Ferrari desenhou cenas para PCs de 256 cores assim, sem camadas e sem animação de frames.\n\nLimites de hardware também moldam a arte: o NES tem 4 paletas de fundo de 4 cores, e cada área de 16×16 pixels da tela escolhe uma delas. O mapper MMC5 permite que cada tile 8×8 escolha sua própria paleta, recurso que o BX3D usa para sombreamento suave. Hoje a mesma ideia roda em um shader: guarde o índice no canal vermelho de uma textura e consulte a cor em uma pequena textura de paleta, amostrada com filtragem nearest. Trate a paleta como dado e você ganha recolors, cores de time, grading de dia e noite, e um limite rígido de cores que mantém o estilo consistente.",
+  "sections": {
+    "When to use it": "Use quando muitas coisas compartilham o mesmo desenho e diferem só na cor (níveis de inimigos, cores de time, estações), para água, céu ou fogo animados em um fundo parado, ou quando você quer um limite rígido de cores para visual retrô. NÃO use para texturas fotográficas ou PBR, para gradientes que precisam ficar suaves em 8 bits, ou quando um tint basta: uma cor multiplicada ou um hue shift no shader faz o mesmo sem textura de consulta. Cycling também exige arte desenhada para isso. Ciclar as cores de uma imagem comum só a faz piscar, então desenhe cada faixa animada como um gradiente ordenado.",
+    "Implementation example": "```\n// Renderizador indexado em CPU: a imagem nunca muda, só a paleta\nconst index = new Uint8Array(W * H);        // pixel -> slot da paleta\nconst palette = new Uint32Array(256);       // slot  -> 0xAABBGGRR\n\nfunction cycle(pal, first, last, t, speed) { // rotaciona uma faixa, com mistura\n  const n = last - first + 1, s = (t * speed) % n;\n  const i = Math.floor(s), f = s - i;       // f = 0 dá cycling em degraus simples\n  const out = pal.slice();\n  for (let k = 0; k < n; k++) {\n    const a = pal[first + (k + i) % n];\n    const b = pal[first + (k + i + 1) % n];\n    out[first + k] = mixRGBA(a, b, f);\n  }\n  return out;\n}\nfunction render(pal) {\n  for (let p = 0; p < W * H; p++) frame32[p] = pal[index[p]];\n}\n// palette swap: render(enemyPalette) em vez de render(heroPalette)\n```",
+    "Common mistakes": "Filtrar a textura de índice: filtragem linear, mipmaps ou compressão de textura misturam valores de índice, então um pixel entre o slot 3 e o slot 9 pega a cor do slot 6. Use filtragem point, sem mips, sem compressão e sRGB desligado na textura de índice. Amostrar a paleta em index / 255 em vez de (index + 0.5) / width, o que cai entre texels e pega um vizinho. Colocar as cores animadas sem ordem, fazendo o cycling parecer pisca-pisca aleatório em vez de fluxo. Reutilizar um slot para coisas sem relação, como água e céu, fazendo um ciclo mover ambos. Colorir por pixel ao imitar o NES, que colore por área de 16×16, e depois estranhar por que a grade real do hardware quebra a arte. Criar um material novo para cada paleta, o que pode quebrar o batching; mantenha todas as paletas como linhas de uma única textura e passe o número da linha por sprite."
+  },
+  "family": {
+    "intro": "Truques de paleta, do mais antigo ou barato ao mais recente.",
+    "rows": [
+      {
+        "name": "Palette swap",
+        "when": "Anos 1980",
+        "idea": "Desenhar os mesmos índices com outra paleta para criar uma variante.",
+        "cost": "Uma paleta extra, poucos bytes",
+        "good": "Muitas variantes de inimigos e times de graça",
+        "bad": "Todas as variantes compartilham as mesmas formas e sombreamento"
+      },
+      {
+        "name": "Paletas por área (NES)",
+        "when": "1983",
+        "idea": "Cada bloco de 16×16 pixels escolhe uma de 4 paletas de fundo de 4 cores.",
+        "cost": "2 bits por bloco",
+        "good": "Muitas cores na tela a partir de uma tabela de atributos minúscula",
+        "bad": "A arte precisa seguir a grade 16×16 ou as cores entram em conflito nas bordas"
+      },
+      {
+        "name": "Palette cycling",
+        "when": "Anos 1980–1990",
+        "idea": "Rotacionar uma faixa de entradas da paleta a cada frame para gradientes pintados parecerem se mover.",
+        "cost": "Poucos bytes gravados por frame",
+        "good": "Água, fogo e nuvens sem animação de frames",
+        "bad": "Exige arte planejada para isso; uma paleta para a imagem toda"
+      },
+      {
+        "name": "Paletas por tile (MMC5)",
+        "when": "1990",
+        "idea": "Cada tile 8×8 carrega sua própria escolha de paleta em memória extra.",
+        "cost": "1 byte por tile de RAM extra",
+        "good": "Sombreamento suave e muito menos conflitos de paleta",
+        "bad": "Precisa do chip mapper"
+      },
+      {
+        "name": "Shader de consulta de paleta",
+        "when": "hoje",
+        "idea": "Índice em uma textura com filtragem nearest, cores em uma pequena textura de paleta.",
+        "cost": "Uma leitura extra de textura",
+        "good": "Recolors em tempo real, grading e limites de cor em qualquer GPU",
+        "bad": "Sem filtragem, mips ou compressão na textura de índice"
+      }
+    ]
+  },
+  "question": {
+    "question": "Seus sprites guardam um número de cor em cada pixel, e um shader consulta a cor em uma paleta. Os contornos dos sprites estão cheios de pontos em cores erradas. Qual configuração de textura causa isso?",
+    "answers": [
+      "A filtragem está ligada, então os números 2 e 10 são misturados em 6",
+      "A filtragem está desligada, então os contornos não são suavizados",
+      "A paleta não tem cópias menores para sprites que estão longe"
+    ],
+    "why": "Um número de cor é um nome, não uma quantidade. No meio do caminho entre 2 (azul) e 10 (bege) está o 6, que pode ser magenta vibrante. Leia a textura de números com filtragem nearest, sem cópias menores nem compressão com perdas. Suavizar os números é o que cria as cores erradas.",
+    "practice": [
+      {
+        "question": "Seu jogo tem 400 sprites. Você os quer nas cores de 8 facções, e quer cachoeiras que corram. A memória não pode crescer 8 vezes, e não há tempo para desenhar frames extras. O que sprites indexados permitem fazer?",
+        "answers": [
+          "Dar uma paleta para cada facção e rotacionar as cores da água nela",
+          "Guardar 8 cópias coloridas de cada sprite e rolar a imagem da água",
+          "Multiplicar cada sprite, água incluída, pela cor da facção"
+        ],
+        "why": "Cada desenho é guardado uma vez, como números de cor. Uma paleta de 256 cores ocupa 1 KB e pode mudar a armadura deixando a pele intacta. Mover 4 a 6 cores de água uma posição por vez faz a água correr. Cópias exigem 8 vezes mais memória, e multiplicar tinge tudo."
+      }
+    ]
+  },
+  "hint": "Ambas as imagens leem os mesmos bytes. Troque a segunda paleta ou pare os três brilhos do mar de rotacionar."
+}

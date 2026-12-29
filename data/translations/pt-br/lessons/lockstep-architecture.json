@@ -1,0 +1,42 @@
+{
+  "source": "3a5b379f92b3",
+  "name": "Uma simulação feita para a rede",
+  "title": "Arquitetura lockstep: uma simulação feita para netcode",
+  "tagline": "Milhares de unidades num modem, se cada ordem esperar dois turnos",
+  "text": "Age of Empires queria oito jogadores e exércitos de arqueiros num modem 28.8k. Enviar a posição de cada unidade teria limitado o jogo a cerca de 250 unidades em movimento, então a Ensemble enviou apenas os ==comandos== e rodou a mesma simulação em cada máquina. Lockstep determinístico é essa ideia. Esta lição é sobre como o resto do programa precisa ser estruturado para isso se sustentar.\n\nO jogo é dividido em ==turnos de comunicação==, separados dos frames desenhados, normalmente com 200 ms de duração. Uma ordem dada durante o turno 1000 roda no turno 1002, dando um turno inteiro para entregá-la enquanto todo mundo continua animando. Um turno não pode terminar até que as ordens de todas as máquinas cheguem, então o computador mais lento e o pior link ditam o ritmo. O ==controle de velocidade== da Ensemble fazia cada cliente reportar sua taxa de frames e ping, e o host alongava os turnos rapidamente quando a rede piorava e os encurtava devagar quando ela se recuperava.\n\nIsso molda o código. O input nunca toca numa unidade; ele cria um comando, e o comando é validado ao ser enviado e novamente ao ser executado. Nada dentro da simulação pode depender da máquina: nem a taxa de frames, nem a câmera, nem uma configuração ou tempo ocioso. Sons aleatórios de terreno puxando números do RNG do jogo bastavam para fazer as máquinas discordarem. A recompensa é que uma gravação de comandos serve como replay e como caso de reprodução para um bug.\n\nO preço chega quando duas máquinas divergem. Um cervo posicionado levemente fora do lugar coletava de modo diferente, e minutos depois a contagem de comida não batia. A equipe vasculhou traces de 50 MB para achar essas causas e, na engine seguinte, embutiu verificação de sincronia no código desde o início. O game feel é o outro custo, e foi medido cedo: meio segundo constante era jogável, enquanto um atraso que saltava entre 80 e 500 ms não era.",
+  "sections": {
+    "When to use it": "Escolha no início de um projeto com muitas unidades e poucos jogadores, onde as ordens podem esperar uma fração de segundo: estratégia em tempo real, construtores de fábricas e cidades, jogos táticos grandes. Isso alcança todos os sistemas, então sai caro adicionar depois. Pule quando jogadores entram e saem livremente, quando um cliente não pode conhecer estado oculto ou quando os controles precisam responder dentro de um frame.",
+    "Implementation example": "```\n// três camadas, sentido único\ninput/UI  -> Command{ player, turn, kind, target }     // nunca edita o mundo\nturn layer-> roda quando todos os comandos do turno chegaram\nsimulation-> step(world, commands)   // sem relógio, câmera, configurações ou UI\nview      <- lê o mundo, interpola, toca sons com o próprio RNG\n\nSEND_AHEAD = 2\non order:      cmd.turn = turn + SEND_AHEAD; send_to_all(cmd)\nend of turn:   send Done{ turn, avg_frame_ms, worst_ping }\n               every N turns also send hash(world)\nhost:          next_len = sobe rápido para cobrir worst_ping,\n                          desce devagar até o que o mais lento consegue renderizar\nsync_check(\"random\", rng.state, file, line)   // removido na compilação de release\n```",
+    "Common mistakes": "Deixar UI, auxiliares de IA ou áudio escreverem no mundo ou usarem seus números aleatórios. Amarrar a duração do turno à taxa de renderização. Mudar a duração do turno em saltos grandes, o que os jogadores sentem mais do que um atraso maior porém constante. Manter uma configuração que altera regras fora do fluxo de comandos, fazendo máquinas rodarem regras diferentes. Remover a telemetria de rede antes do código final ficar pronto. Confiar na promessa de ordem e entrega de um transporte sem um programa de teste que verifique isso. Enviar cada clique repetido: um filtro para ordens idênticas cortou os picos da Ensemble."
+  },
+  "question": {
+    "question": "Seu jogo de estratégia em lockstep responde às ordens em 100 ms nos turnos bons e 500 ms nos ruins, e os jogadores dizem que está quebrado. O que você tenta primeiro?",
+    "answers": [
+      "Manter o atraso estável em um valor maior e mudá-lo apenas em passos pequenos e graduais",
+      "Encurtar os turnos ao máximo que a rede permitir para que os casos bons fiquem ainda melhores",
+      "Executar a ordem imediatamente na máquina que a emitiu e corrigir as outras quando ela chegar"
+    ],
+    "why": "Jogadores se adaptam a um atraso constante; a Ensemble viu que meio segundo fixo era jogável e um atraso oscilante não. Executar uma ordem antes quebra a simulação idêntica.",
+    "practice": [
+      {
+        "question": "De onde o sistema de som deve tirar o pitch aleatório de um passo?",
+        "answers": [
+          "Do próprio gerador, que a simulação nunca lê nem avança",
+          "Do gerador da simulação, para que todos os jogadores ouçam o mesmo pitch",
+          "Do fluxo de comandos, com um novo comando para cada passo tocado"
+        ],
+        "why": "As máquinas tocam sons diferentes dependendo da câmera e das configurações. Se tocar um som avançar o gerador do jogo, as simulações se separam."
+      },
+      {
+        "question": "Um relato de desync chega aos dez minutos de partida. Qual ferramenta economiza mais tempo?",
+        "answers": [
+          "Registros de sincronia marcados por sistema, para que os dumps dos dois lados mostrem a primeira diferença",
+          "Um checksum maior do mundo, para que colisões não escondam uma divergência",
+          "Transferências de estado completo mais frequentes, para que a diferença seja logo sobrescrita"
+        ],
+        "why": "A causa costuma estar longe do sintoma. Um checksum diz que há diferença; um registro ordenado do que cada sistema fez mostra onde ela aconteceu."
+      }
+    ]
+  },
+  "hint": "Desenhe uma linha no campo. Todos os 1.500 soldados nos quatro computadores vão formá-la, dois turnos depois. Toque em uma tela pequena para vê-la maior."
+}

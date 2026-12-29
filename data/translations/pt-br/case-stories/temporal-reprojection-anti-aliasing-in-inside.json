@@ -1,0 +1,104 @@
+{
+  "source": "ed3edb7be88a",
+  "title": "Como o INSIDE impediu que a imagem ficasse tremendo",
+  "tldr": {
+    "problem": "Geometria fina, muitas camadas transparentes e uma câmera que nunca fica parada faziam as ==bordas tremerem==.",
+    "trick": "A Playdead deslocou cada frame por uma fração de pixel e ==misturou com o passado==, descartando o histórico que não se encaixa mais.",
+    "price": "Movimento rápido pode ==perder o histórico por um frame==, que eles cobriram com um toque de motion blur.",
+    "steal": "Comprima as cores antigas dentro da ==faixa dos vizinhos do pixel==, para que um histórico errado deixe um fantasma bem menor."
+  },
+  "facts": [
+    [
+      "Jogo",
+      "Um side-scroller 2D",
+      "A câmera se move sobretudo de lado e está sempre se movendo um pouco."
+    ],
+    [
+      "Engine",
+      "Unity",
+      "Ela não fornecia um velocity buffer próprio, então a equipe construiu um."
+    ],
+    [
+      "Custo",
+      "Cerca de 1,7 ms",
+      "Medido no Xbox One, e o Pedersen ainda não tinha tentado otimizá-lo."
+    ],
+    [
+      "Tempo",
+      "2,5 a 3 meses",
+      "Estimativa do Pedersen para o total, espalhada por alguns anos entre outros trabalhos."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma imagem que nunca para",
+      "text": [
+        "O menino caminha por uma cerca, e as bordas dela não deveriam pular de pixel em pixel. O INSIDE é cheio de detalhes finos e transparência em camadas, e ==a câmera sempre deriva==. [[talk]]",
+        "Cada frame amostra as bordas um pouco diferente. Misture o frame atual com um histórico de frames anteriores e esse detalhe se acumula com o tempo. O Pedersen escreveu uma primeira versão no começo de 2014, e ela logo virou o antialiasing principal. [[talk]]"
+      ]
+    },
+    {
+      "title": "Encontre onde o pixel estava",
+      "text": [
+        "Um velocity buffer diz quanto cada pixel se moveu desde o frame anterior, para que a passada possa voltar e ler o histórico ali. [[talk]]",
+        "Ela não lê a própria velocidade. Pega a da ==sombra mais próxima num bloco 3×3==, para que a borda de algo em movimento se desloque com a coisa, e não com a parede atrás dela. [[talk]]"
+      ],
+      "number": [
+        "3 × 3",
+        "pixels pesquisados pela profundidade mais próxima"
+      ]
+    },
+    {
+      "title": "Não confie no passado",
+      "text": [
+        "Algo entra na frente, ou um raio de sol atravessa. O histórico agora mostra a coisa errada, e misturá-lo deixa um fantasma borrado. [[talk]]",
+        "Camadas transparentes não têm velocidade, então a correção olha só a cor. A cor do histórico é puxada para o centro de uma caixa que contém ==as cores em volta do pixel atual== até cair dentro dela. A ideia veio de slides de Tiago Sousa, da Crytek, e o bloco maior e o clipping vieram de Brian Karis, da Epic. [[talk]]"
+      ]
+    },
+    {
+      "title": "Borre o que não dá para salvar",
+      "text": [
+        "Numa estação de trabalho lenta, com baixa taxa de quadros e resolução, o Pedersen viu o contorno do menino se desfazer por um frame nas curvas e nas aterrissagens. O clipping tinha ==jogado o histórico fora==. [[talk]]",
+        "Então os pixels rápidos se desvanecem num motion blur, começando numa velocidade de 2 e totalmente em 15. O blur entra apenas na saída, nunca de volta no histórico. [[talk]]"
+      ],
+      "number": [
+        "2 a 15",
+        "faixa de velocidade em que o blur aparece"
+      ]
+    },
+    {
+      "title": "Semanas com uma lupa",
+      "text": [
+        "Descobrir para onde empurrar cada frame exigiu tentativa e erro. O Pedersen ficou com uma ==lupa de tela==, fazendo o menino subir e descer uma mesma rampa para ver uma linha de meio pixel sob um abajur ir se acendendo. [[talk]]",
+        "Um padrão de quatro amostras serviu por um ano. Com o bloco de clipping maior, eles se fixaram nos primeiros 16 pontos de uma sequência de Halton, uma distribuição uniforme porém irregular. [[talk]]"
+      ]
+    },
+    {
+      "title": "Um efeito colateral que vale a pena",
+      "text": [
+        "A mesma média ==absorve o ruído== de efeitos que usam poucas amostras aleatórias. A palestra cita reflexos e luz volumétrica, e o INSIDE constrói muitos efeitos sobre isso. [[talk]]",
+        "A Playdead liberou o código-fonte sob a licença MIT, como um componente da Unity. [[code]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Tire a velocidade da profundidade mais próxima ao redor do pixel, para que as silhuetas mantenham o histórico.",
+    "Restrinja o histórico com cores da vizinhança atual, o que também cobre coisas sem velocidade.",
+    "Mantenha os efeitos de cobertura fora do ciclo de realimentação.",
+    "Julgue os padrões de tremor com zoom, na pior cena que você tiver, em movimento."
+  ],
+  "avoid": [
+    "A sua arte é pixel art ou precisa ficar extremamente nítida. Misturar frames luta contra isso.",
+    "A sua cena é simples e o multisampling do hardware já cuida das bordas.",
+    "Coisas rápidas preenchem a sua tela e você não consegue produzir velocidades para elas. O clipping então descarta a maior parte do histórico delas."
+  ],
+  "sources": {
+    "talk": "Cada etapa com clipes lado a lado, e as abordagens que foram descartadas.",
+    "code": "O shader que foi lançado, pronto para ler."
+  },
+  "tried": [
+    "Ponderar o histórico pela variação da velocidade era frágil: o limiar certo ficava escorregando, e não fazia nada pelas camadas transparentes.",
+    "Por cerca de um ano, eles limitaram o histórico a algumas amostras que se aproximavam conforme o movimento acelerava. Um bloco 3×3 com clipping custava mais e ficava melhor, então o substituiu.",
+    "O Pedersen experimentou um padrão de amostras que acompanha a direção de movimento da câmera. Não iria para o jogo lançado."
+  ]
+}

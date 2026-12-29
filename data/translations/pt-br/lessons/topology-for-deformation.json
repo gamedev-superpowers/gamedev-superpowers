@@ -1,0 +1,51 @@
+{
+  "source": "c427ae42b0b8",
+  "name": "Topologia para deformação",
+  "title": "Topologia para cotovelos e joelhos: edge loops que dobram",
+  "tagline": "Coloque os edge loops onde a mesh dobra",
+  "text": "A mesh de um personagem pode parecer perfeita na pose de repouso e desmoronar no instante em que o braço dobra: o cotovelo belisca e a parte interna da articulação colapsa como um canudo amassado. Engines movem cada vértice como uma mistura ponderada dos ossos próximos a ele (==linear blend skinning==). Um vértice que segue dois ossos meio a meio cai na linha reta entre duas posições, e essa linha corta o canto. Em uma dobra de 120 graus, um anel desses vértices fica com apenas metade da espessura anterior.\n\nA ==topologia==, o jeito como as arestas correm, decide até onde esse dano se espalha. A demo dobra o mesmo braço de duas formas. Com um único anel de arestas no cotovelo, o membro inteiro afina em direção ao ponto estreito. Com ==edge loops== extras dos dois lados, o braço mantém a largura até a articulação e a dobra fica arredondada. Por isso, modeladores colocam cerca de três loops em cotovelos e joelhos, passam loops ao redor do ombro na direção em que ele estica e mantêm faces longas onde nada dobra para economizar triângulos.\n\nMais loops não curam o meio fino, porque o anel do meio continua seguindo ambos os ossos meio a meio. A solução comum é um ==osso auxiliar== no cotovelo que gira metade do ângulo: ligue o loop do meio a ele e esse anel mantém o tamanho completo. Um pulso que torce precisa de ==ossos de torção== pelo mesmo motivo, ou fecha como uma embalagem de bala. Blend shapes corretivos e dual-quaternion skinning também ajudam. Tudo isso custa trabalho extra no rig, então gaste-o nas articulações que o jogador vê de perto.",
+  "sections": {
+    "When to use it": "Em toda mesh com skinning: personagens, criaturas, partes de tecido, mangueiras e qualquer coisa que dobre com ossos. Verifique antes das UVs e da texturização, porque corrigir a topologia depois quebra ambas.",
+    "Implementation example": "```\n# checagem de amplitude de movimento: anel mais fino da articulação vs. pose de repouso\nfor pose in rom_poses:                    # cotovelo 0..140 deg etc.\n    skin(mesh, pose)                       # linear blend skinning\n    for ring in joint_rings:\n        ratio = ring.min_diameter() / ring.rest_diameter\n        assert ratio > 0.6, (pose, ring)     # limite de beliscão\n# um anel ponderado meio a meio mantém cos(bend / 2): 71% a 90 deg, 50% a 120 deg\n```",
+    "Common mistakes": "Um único loop exatamente na articulação, fazendo o membro inteiro afinar em direção a ela. Adicionar loop atrás de loop enquanto o do meio ainda segue ambos os ossos meio a meio: ele continua tão fino quanto antes. Loops densos e uniformes por todo o membro, que custam triângulos e ainda beliscam se os pesos saltarem. Pesos que mudam de um osso para o outro em uma única aresta. Tentar corrigir um colapso de torção com mais loops quando o que falta é um osso de torção."
+  },
+  "question": {
+    "question": "Em uma dobra de 120°, o cotovelo de um personagem fica com apenas metade da espessura. O único loop na articulação segue os dois ossos do braço meio a meio. O modelador adiciona um loop de cada lado; a dobra fica mais arredondada, mas o meio continua com metade da espessura. O que corrige o meio?",
+    "answers": [
+      "Ligar o loop do meio a um osso auxiliar que gira metade do ângulo",
+      "Adicionar mais quatro loops e distribuir os pesos igualmente entre todos eles",
+      "Aumentar o limite de quatro ossos por vértice para oito nas configurações de importação"
+    ],
+    "why": "Um anel que segue dois ossos meio a meio cai na linha reta entre eles e encolhe pela metade a 120°, não importa quantos loops estejam ao lado. Um osso auxiliar na metade do ângulo gira o anel por inteiro, mantendo o tamanho. Mais ossos por vértice não mudam nada quando apenas dois ossos puxam.",
+    "practice": [
+      {
+        "question": "O pulso do seu personagem fecha como uma embalagem de bala quando a mão gira uma maçaneta. Edge loops extras no pulso não ajudaram. O que você deve tentar?",
+        "answers": [
+          "Distribuir a torção entre dois ou três ossos de torção ao longo do antebraço",
+          "Adicionar ainda mais loops e suavizar os pesos entre a mão e o braço",
+          "Aumentar o limite de pesos de skinning de quatro ossos por vértice para oito"
+        ],
+        "why": "Vértices misturados entre duas rotações caem para dentro, não importa quantos existam, então o rig precisa girar em passos menores. Mais ossos por vértice não ajudam quando são os mesmos dois que puxam."
+      },
+      {
+        "question": "Seu teste reprova qualquer anel de articulação que caia abaixo de 60% da espessura de repouso. Um anel ponderado meio a meio passa em uma dobra de 90° com 71%. Agora os animadores precisam de 140°. O que acontece?",
+        "answers": [
+          "Ele cai para cerca de um terço da espessura, então precisa de um osso auxiliar",
+          "Ele ainda passa, porque o tamanho mantido a 90° se sustenta em dobras mais fechadas",
+          "Ele reprova, mas mais dois loops ao lado vão levantá-lo de volta acima de 60%"
+        ],
+        "why": "Esse anel mantém cos(bend / 2) do tamanho, o que dá cerca de 34% a 140°. Loops vizinhos mudam a aparência da dobra ao redor, não onde esse anel cai."
+      },
+      {
+        "question": "O braço do seu robô é feito de placas de metal separadas, uma sobre cada osso. Elas têm skinning com pesos suaves e, no cotovelo, dobram como borracha. Qual é a correção?",
+        "answers": [
+          "Vincular cada placa rigidamente ao único osso sob ela",
+          "Adicionar edge loops em cada placa onde ela dobra",
+          "Trocar o braço para dual-quaternion skinning"
+        ],
+        "why": "Uma peça rígida deve seguir um único osso e manter a forma. Loops dão à dobra emborrachada mais lugares para acontecer, e dual quaternions mantêm o volume, mas ainda misturam a placa entre dois ossos."
+      }
+    ]
+  },
+  "hint": "Um braço dobra no cotovelo. Cada vértice segue o braço, o antebraço ou uma mistura de ambos (linear blend skinning, o padrão de toda engine). Em cima: um edge loop no cotovelo, então toda a dobra acontece em um único anel. Embaixo: vários loops distribuem a dobra e mantêm o volume."
+}

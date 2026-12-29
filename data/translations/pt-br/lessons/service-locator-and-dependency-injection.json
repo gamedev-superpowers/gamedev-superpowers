@@ -1,0 +1,33 @@
+{
+  "source": "6cc8fd270714",
+  "name": "Service locator e injeção de dependência",
+  "title": "Singleton vs service locator vs injeção de dependência",
+  "tagline": "como o código encontra áudio, saves e telemetria sem singletons globais",
+  "text": "Sua calculadora de loot tem vinte linhas de matemática, e você não consegue testá-la sem subir o jogo inteiro, porque ela chama AudioManager.Instance.Play() e Telemetry.Instance.Log(). Toda classe que toca um ==singleton== carrega a engine inteira junto com ela.\n\nSingletons são estado global oculto: qualquer código pode acessá-los, a ordem de carregamento fica frágil e você não pode trocar um deles para um teste ou outro console. Um ==service locator== é um registro. Serviços são registrados uma vez na inicialização e o código pede ao locator uma interface (IAudio), então um serviço de áudio silencioso para testes ou um serviço de save específico de plataforma muda em um só lugar. A ==injeção de dependência== vai além: um objeto recebe o que precisa pelo construtor ou campos, conectado em uma única raiz de composição, deixando suas dependências visíveis na assinatura sem buscar nada global. O artigo de Martin Fowler de 2004 deu nome à injeção de dependência e comparou as duas abordagens. Engines têm suas próprias formas: subsystems na Unreal, autoloads na Godot, contêineres na Unity como VContainer e Zenject.\n\nO custo é a cerimônia. Injeção adiciona parâmetros de construtor e código de ligação, e um locator ainda esconde dependências, só que atrás de uma porta em vez de várias. Use para o punhado de serviços reais (áudio, saves, telemetria, plataforma), não para todo objeto do jogo.",
+  "sections": {
+    "When to use it": "Use locator ou injeção para serviços transversais que variam por plataforma, build ou teste (save, conquistas, serviços de plataforma, backend de áudio, telemetria). Referências diretas simples são melhores para coisas dentro de uma mesma feature. Um singleton só é aceitável para utilitários de nível de engine realmente globais e sem estado. Contêineres completos de DI compensam em bases de código e equipes maiores; projetos pequenos podem usar um locator simples.",
+    "Implementation example": "```\ninterface ISaveStore { write(slot, bytes); read(slot) }\n\n// raiz de composição, roda primeiro\nservices = Services()\nservices.register<ISaveStore>( platform == CONSOLE ? ConsoleSave() : FileSave() )\nservices.register<IAudio>( headless ? NullAudio() : EngineAudio() )\n\n// injeção: dependências são explícitas\nclass Checkpoint:\n    def init(save: ISaveStore, audio: IAudio):\n        self.save = save; self.audio = audio\n    def reached():\n        save.write(\"auto\", world.serialize()); audio.play(\"checkpoint\")\n\n// fallback com locator: resolva uma vez, guarde em cache\nsave = services.get<ISaveStore>()\n```",
+    "Common mistakes": "Chamar o locator em todo lugar, o que vira apenas um singleton com passos extras e ainda esconde dependências. Serviços que dependem uns dos outros em ciclo na inicialização. Resolver serviços todo frame em vez de guardar em cache. Singletons estáticos que sobrevivem a recarregamentos de cena com estado velho. Configurações enormes de contêiner de DI com custo de reflexão em plataformas com compilação AOT (IL2CPP, consoles) ou inicialização lenta. Nenhum fallback nulo, fazendo um serviço ausente travar longe da causa."
+  },
+  "question": {
+    "question": "Sua calculadora de loot tem 20 linhas de matemática. Ela também chama AudioManager.Instance.Play() e Telemetry.Instance.Log(), então um teste unitário falha a menos que o jogo inteiro esteja rodando. O que a torna testável?",
+    "answers": [
+      "Passar uma interface de áudio e uma de telemetria, para que o teste use fakes simples",
+      "Colocar cada chamada em um bloco try/catch vazio, para ignorar managers ausentes",
+      "Carregar o menu e a cena do jogo em cada teste antes de rodar a calculadora"
+    ],
+    "why": "A calculadora passa a mostrar do que precisa, e o teste decide o que entregar. Um catch vazio também esconde erros reais. Carregar cenas deixa cada teste lento e testa muito mais do que a calculadora.",
+    "practice": [
+      {
+        "question": "Um testador inicia o jogo direto na Fase 4 e ele trava porque SaveSystem.Instance é nulo. Esse objeto normalmente é criado no menu principal. Qual é a correção duradoura?",
+        "answers": [
+          "Criar todos os serviços centrais em um passo de inicialização que roda antes de qualquer cena",
+          "Colocar uma cópia do SaveSystem em cada cena e deletar as extras",
+          "Esperar um pouco em cada script, para que os objetos do menu existam primeiro"
+        ],
+        "why": "Com um único passo de inicialização, toda fase funciona sozinha e os serviços sobem na mesma ordem sempre. Cópias em cada cena são fáceis de esquecer e podem guardar dados antigos. Esperar não ajuda, porque na Fase 4 o menu nunca roda."
+      }
+    ]
+  },
+  "hint": "A cada poucos segundos o jogo muda para outra plataforma. Robôs rosas são arquivos que você precisa abrir e alterar."
+}

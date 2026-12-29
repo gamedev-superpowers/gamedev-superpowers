@@ -1,0 +1,32 @@
+{
+  "source": "f365665adc5f",
+  "name": "Migração de host",
+  "title": "Migração de host: quando o host sai do jogo",
+  "tagline": "Recupere uma sessão depois que o host sai",
+  "text": "Em jogos hospedados por jogadores, a máquina de um jogador é o servidor. Quando esse jogador sai ou a conexão dele cai, todo mundo seria expulso, a menos que a sessão consiga escolher um novo host e continuar: ==migração de host==.\n\nO novo host precisa do estado do jogo, e essa é a parte difícil. Se ele só tiver o último ==checkpoint== que o host transmitiu, tudo desde então se perde e os jogadores veem o mundo voltar no tempo. A demo compara o último tick confirmado com o último salvo. Pares que também guardam os inputs confirmados desde o checkpoint podem repeti-los, se a simulação for determinística, e recuperar o estado exato.\n\nO resto é coordenação. Exatamente um sucessor precisa ser escolhido (um serviço de sessão ou uma regra fixa como melhor conexão), o host antigo precisa perder sua autoridade mesmo que volte, e todo client precisa se reconectar ao novo host em poucos segundos. A arquitetura de missões de Destiny e os exemplos de reconexão do Photon mostram as duas metades.",
+  "sections": {
+    "When to use it": "Use em sessões hospedadas por jogadores que precisam sobreviver a uma saída. Decida qual estado pode voltar atrás e quais transações precisam de armazenamento durável separado.",
+    "Implementation example": "```\nlease = acquireNextLease(session)\nrestore(checkpoint)\nfor tick in contiguousLogAfter(checkpoint.tick):\n  simulate(tick.inputs)\npublish(lease, state)\n```",
+    "Common mistakes": "Um snapshot guardado apenas pelo host que saiu não ajuda. Replique checkpoints antes da falha. Um replay também precisa de seeds aleatórias, timers e um histórico contíguo. Nunca reemita compras externas durante o replay."
+  },
+  "question": {
+    "question": "O host de uma partida co-op cai no tick 73. Os outros jogadores têm uma cópia completa do jogo do tick 60. Do que mais eles precisam para continuar no tick 73 sem perder nada?",
+    "answers": [
+      "Os inputs confirmados dos ticks 61 a 73, para executá-los de novo",
+      "As posições que cada jogador viu na tela no tick 73",
+      "Os inputs confirmados do tick 73, para adicioná-los à cópia"
+    ],
+    "why": "Se a simulação for determinística, a cópia do tick 60 e cada input desde então dão exatamente o estado do tick 73. Posições na tela são suavizadas, e um jogador poderia falsificá-las. Os inputs apenas do tick 73 deixam de fora os 12 ticks anteriores.",
+    "practice": [
+      {
+        "question": "O Wi-Fi do host cai por 3 segundos e o jogador B assume como host. Então o host antigo volta e continua enviando, e o lobby se divide em dois jogos. O que evita isso?",
+        "answers": [
+          "Dar a cada novo host um número maior e ignorar pacotes com um número menor",
+          "Seguir o host que tiver simulado mais ticks desde que a conexão caiu",
+          "Tornar o jogador com o menor ID o host sempre que o sinal pausar"
+        ],
+        "why": "O número maior, chamado epoch, diz a todos quem é o host atual, inclusive ao que voltou. Um serviço de sessão ou a maioria dos jogadores precisa distribuí-lo, para que haja apenas um. O número de ticks não diz nada sobre quem manda, e uma regra por ID deixa ambos os lados escolherem um host enquanto não conseguem se ouvir."
+      }
+    ]
+  }
+}

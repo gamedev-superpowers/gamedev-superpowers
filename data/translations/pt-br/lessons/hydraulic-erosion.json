@@ -1,0 +1,51 @@
+{
+  "source": "cd2588635677",
+  "name": "Erosão hidráulica",
+  "title": "Erosão hidráulica: esculpa terreno com água",
+  "tagline": "deixe a chuva simulada cavar vales e depositar sedimentos em leques",
+  "text": "Terreno feito só com ruído fractal entrega o truque: toda encosta parece igual, os morros são irregulares por todo lado e nada escoa. Montanhas reais têm cristas afiadas, vales que se ramificam morro abaixo e leques planos de sedimento onde os riachos desaceleram. A água fez isso, e você pode fazer do mesmo jeito.\n\nA ==erosão hidráulica baseada em partículas== simula gotas de chuva uma por vez. Uma gota nasce num ponto aleatório, lê a inclinação (o gradiente do heightmap) sob ela e rola morro abaixo, com alguma ==inércia== para não fazer zigue-zague. Ao acelerar em terreno íngreme, sua ==capacidade de carga== cresce e ela arranca solo; ao desacelerar no plano ou encontrar uma subida, deposita o que carrega. Depois de 50.000 a 200.000 gotas num mapa de 256 × 256, os caminhos compartilhados pelas gotas se aprofundam em vales, e o solo carregado se acumula mais abaixo. A tese de 2015 de Hans Theobald Beyer descreve esse método, e a implementação aberta de Sebastian Lague o tornou muito popular.\n\nO custo é alto: cada gota dá até 30 passos com leituras bilineares e um pincel de escritas, então 200.000 gotas somam cerca de 6 milhões de passos, levando segundos na CPU. Rode offline ou no carregamento, ou migre para um método em grade na GPU, como a simulação de águas rasas de Mei, Decaudin e Hu de 2007.",
+  "sections": {
+    "When to use it": "Use para pós-processar terreno de ruído em mundos abertos, mapas de estratégia e jogos de voo onde vales, cristas e drenagem precisam ler bem à distância. Use erosão térmica (material desliza quando a inclinação passa de um ângulo de repouso) junto dela para cascalho e penhascos mais suaves. Use erosão de águas rasas em grade na GPU quando precisar de rios e lagos ou edição interativa. Pule em mapas pequenos ou estilizados onde o custo não compra nada visível.",
+    "Implementation example": "```\nfor each drop:\n    pos = random(); dir = (0,0); speed = 1; water = 1; sed = 0\n    repeat 30:\n        (h, grad) = sample(pos)                  // bilinear\n        dir = normalize(dir*inertia - grad*(1 - inertia)); old = pos; pos += dir\n        if outside(pos): break\n        dh = sample(pos).h - h\n        cap = max(-dh * speed * water * CAP, MIN_CAP)\n        if sed > cap or dh > 0:\n            amt = dh > 0 ? min(dh, sed) : (sed - cap) * DEPOSIT\n            sed -= amt; addBilinear(old, amt)\n        else:\n            amt = min((cap - sed) * ERODE, -dh)\n            sed += takeWithBrush(old, amt, radius = 3)\n        speed = sqrt(max(0, speed*speed - dh*GRAVITY)); water *= 1 - EVAP\n    putBackWithBrush(last cell inside the map, sed, radius = 3)   // senão o mapa inteiro afunda aos poucos\n```",
+    "Common mistakes": "Erodir mais do que a diferença de altura em um único passo, o que cava buracos onde outras gotas ficam presas, virando espinhos; limite a −dh. Erodir em uma única célula em vez de usar um pincel, o que corta trincheiras de um pixel. Inércia zero, fazendo as gotas ziguezaguearem pelo gradiente e deixando os vales ruidosos. Rodar em tempo de execução a cada carregamento na thread principal; faça bake antes. Erodir um mapa cujas bordas ficam abaixo do nível do mar sem tratar gotas que saem do mapa, fazendo o sedimento sumir e a costa continuar afundando."
+  },
+  "question": {
+    "question": "Com poucas gotas, seu terreno erodido fica bom. Depois de 100.000 gotas, ele ganha espinhos finos e buracos de uma célula de largura. O que corrige a causa?",
+    "answers": [
+      "Retirar no máximo o quanto o passo desceu, e retirar com um pincel largo",
+      "Parar depois de 50.000 gotas, porque mais do que isso sempre fica instável",
+      "Definir a inércia como 1, para que as gotas nunca passem pelas mesmas células duas vezes"
+    ],
+    "why": "Uma gota que retira mais solo do que a diferença de altura deixa um buraco mais fundo que a célula seguinte. Gotas posteriores rolam para dentro do buraco e cavam ainda mais, enquanto o chão ao redor fica de pé como espinhos. Menos gotas só escondem o problema, e a erosão correta roda bem com 200.000. Com inércia 1, as gotas seguem em linha reta e ignoram os vales.",
+    "practice": [
+      {
+        "question": "Depois da erosão, sua ilha está 6% mais baixa em média e a costa afundou no mar. Ela deveria manter a altura média. O que você corrige?",
+        "answers": [
+          "Devolver o que a gota ainda carrega quando ela termina",
+          "Dar mais passos a cada gota antes de encerrá-la",
+          "Reduzir a taxa de erosão para que menos solo seja arrancado"
+        ],
+        "why": "O solo que ainda está sendo carregado quando a gota para ou sai do mapa desaparece, a menos que você o devolva. Mais passos ou uma taxa menor apenas diminuem o vazamento."
+      },
+      {
+        "question": "Suas encostas erodidas parecem ruidosas: as gotas fazem zigue-zague de um lado para o outro na descida em vez de cavar vales. O que você muda?",
+        "answers": [
+          "Deixar cada gota manter parte da sua direção anterior",
+          "Rodar quatro vezes mais gotas para tirar a média",
+          "Aumentar a evaporação para que cada gota acabe mais cedo"
+        ],
+        "why": "Uma gota que só segue a inclinação abaixo dela vira a cada ondulação, e um pouco de inércia suaviza o trajeto. Mais gotas fazem zigue-zague do mesmo jeito, e gotas mais fracas não se guiam melhor."
+      },
+      {
+        "question": "No seu editor de terreno, jogadores levantam montanhas e esperam que rios e lagos se formem enquanto trabalham. Em que você constrói isso?",
+        "answers": [
+          "Uma simulação de água em grade, rodando na GPU",
+          "Uma passagem completa de 200.000 gotas após cada edição",
+          "Algumas centenas de novas gotas ao redor de cada edição"
+        ],
+        "why": "Métodos em grade mantêm a água no mapa, permitindo que ela flua e se acumule enquanto o jogador edita. Uma passagem completa de gotas leva segundos, e gotas avulsas cavam vales mas não deixam lagos para trás."
+      }
+    ]
+  },
+  "hint": "Esquerda: terreno só com ruído fractal. Direita: o mesmo terreno enquanto milhares de gotas de chuva rolam morro abaixo, pegam solo onde aceleram e depositam onde desaceleram. As linhas azuis são as gotas deste frame."
+}

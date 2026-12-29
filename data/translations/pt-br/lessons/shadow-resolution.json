@@ -1,0 +1,50 @@
+{
+  "source": "15d278bee18e",
+  "name": "Cascatas e virtual shadow maps",
+  "title": "Cascaded vs virtual shadow maps: resolução",
+  "tagline": "gaste texels de sombra onde o jogador consegue vê-los",
+  "text": "A luz do sol corta uma escadinha no degrau da porta, e a sombra fina de uma travessa de cerca se quebra em tracejados. O shadow map não é pequeno demais; ele está esticado demais. Um mapa de 2048 de largura esticado por 512 m dá 25 cm a cada texel, enquanto um pixel perto da câmera cobre poucos milímetros de chão. O chão bem à frente do jogador precisa da maior parte dos texels e recebe a mesma fatia que as colinas no horizonte.\n\nOs ==cascaded shadow maps== cortam a visão em fatias de profundidade e ajustam um mapa separado para cada uma. Cubra apenas os primeiros 32 m com os mesmos 2048 texels e cada um passa a cobrir cerca de 1,6 cm. Onde cortar é o ==esquema de divisão==: divisões uniformes desperdiçam o mapa próximo, divisões puramente logarítmicas deixam os distantes enormes, então as engines misturam os dois. Quando a câmera se move, cada mapa também precisa deslizar em texels inteiros (==texel snapping==), ou as bordas das sombras rastejam a cada frame.\n\nO custo está em draw calls e memória. Cada cascata renderiza seus casters de novo, então uma árvore em duas fatias é desenhada duas vezes, e as fatias precisam de mistura nas bordas para que a mudança de nitidez não apareça como uma linha no chão.",
+  "sections": {
+    "Implementation example": "A câmera anda por um caminho cercado. A vista da esquerda usa um único mapa de 1024 texels até 100 m, cerca de 15 cm por texel a 5 m, então as sombras da travessa perto da parte inferior viram escadinhas e as sombras dos postes somem. A vista da direita divide a mesma distância em cascatas com o esquema prático de divisão. Arraste para os lados para girar o sol, mova o controle log/uniform para ver as divisões mudarem, ative as cores de cascata para ver a fatia de cada mapa e desligue o snapping para ver as bordas das sombras próximas rastejarem enquanto a câmera se move.",
+    "Why it matters today": "Os ==virtual shadow maps== subdividem um grande mapa lógico em páginas. Clipmaps direcionais cobrem diferentes escalas. Renderizar páginas solicitadas e reaproveitar páginas em cache ajuda uma rua estática, mas o vento movendo cada árvore pode invalidar muitas páginas a cada frame."
+  },
+  "question": {
+    "question": "Em áreas externas, as bordas das sombras ficam boas enquanto a câmera está parada. Quando ela se move um pouco, elas rastejam. Cada shadow map sempre cobre o mesmo tamanho de terreno. O que você deve fazer?",
+    "answers": [
+      "Mover cada shadow map apenas em passos de texels inteiros",
+      "Aumentar o shadow bias em cada fatia da visão",
+      "Trazer o far plane para mais perto do near plane"
+    ],
+    "why": "Quando o mapa desliza por uma fração de texel, a mesma borda cai em texels diferentes a cada frame. Passos inteiros a mantêm nos mesmos texels. Bias corrige listras em superfícies iluminadas, e um far plane mais próximo diminui os texels sem mantê-los parados no lugar.",
+    "practice": [
+      {
+        "question": "Seu sol usa quatro cascatas, cortadas em distâncias iguais até 400 m. As sombras distantes estão boas, mas as nos pés do jogador estão quadriculadas. O que você tenta primeiro?",
+        "answers": [
+          "Mover as divisões para mais perto da câmera, em direção a um espaçamento logarítmico",
+          "Alargar a mistura entre cascatas, para que a nitidez mude suavemente",
+          "Estender a distância das sombras, para que cada cascata cubra de forma mais uniforme"
+        ],
+        "why": "Divisões iguais dão à primeira cascata 100 m de chão, o mesmo comprimento da última. Uma mistura mais larga só esconde bordas, e uma distância maior estica todos os mapas."
+      },
+      {
+        "question": "Com virtual shadow maps, sua vila roda bem. Na fase da floresta, um vento constante move todas as árvores e o custo de sombra dispara. O que ataca a causa?",
+        "answers": [
+          "Parar o movimento de vento nas árvores distantes, para que suas páginas fiquem em cache",
+          "Diminuir o ângulo da fonte do sol, para que as bordas de sombra precisem de menos filtragem",
+          "Aumentar o cache de páginas, para que mais da floresta caiba na memória de uma vez"
+        ],
+        "why": "Uma árvore que se move invalida as páginas sobre as quais projeta sombra, e elas são desenhadas de novo. Um sol mais suave ou nítido muda a filtragem, e um cache maior não consegue manter uma página que ficou desatualizada."
+      },
+      {
+        "question": "Uma torre alta fica atrás do jogador e o sol está baixo atrás dela. A sombra dela atravessa a rua, mas some quando a câmera vira um pouco. O que está errado?",
+        "answers": [
+          "Cada cascata deixa de fora casters fora da sua fatia de visão que alcançam dentro dela",
+          "Cada cascata se move por frações de texel, então sombras finas somem",
+          "Cada borda de cascata não tem sobreposição, então sombras longas são cortadas ali"
+        ],
+        "why": "Uma cascata precisa desenhar tudo o que está entre o sol e a sua fatia, incluindo objetos que a câmera não vê. Snapping corrige bordas rastejantes e sobreposição corrige emendas, mas nenhum dos dois traz de volta um caster que sofreu culling."
+      }
+    ]
+  },
+  "hint": "A câmera anda para a frente. Perto da parte inferior, o mapa único dá cerca de 10 cm a cada texel, então a sombra da travessa vira uma escadinha e os postes somem. Ative as cores de cascata para ver onde cada mapa assume e desligue o snapping para ver as bordas próximas rastejarem enquanto a câmera se move."
+}

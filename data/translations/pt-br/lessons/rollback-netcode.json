@@ -1,0 +1,51 @@
+{
+  "source": "f060b8a6f978",
+  "name": "Rollback netcode",
+  "title": "Como o rollback netcode funciona, vs baseado em atraso",
+  "tagline": "Chute o input do outro jogador e reescreva a história quando errar",
+  "text": "Num jogo de luta, um único frame decide uma defesa ou um golpe, e o input do oponente está a 5 ou 10 frames de distância pela internet. O ==netcode baseado em atraso== espera por ele: os botões dos dois jogadores são atrasados pela latência da rede para que ambas as máquinas sempre simulem com o input completo. Está sempre correto, mas todo soco parece pesado, e o atraso muda conforme a conexão.\n\nO ==rollback netcode== executa o seu input imediatamente e ==prevê== o do oponente, geralmente assumindo que ele continua fazendo o que fazia por último. Na maioria das vezes esse chute acerta, porque jogadores seguram direções por muitos frames. Quando o input real chega e é diferente, o jogo faz ==rollback==: restaura o estado salvo daquele frame e re-simula todos os frames até o presente com o input corrigido, tudo dentro de um único frame. A demo roda rollback real num pequeno jogo de luta determinístico: aumente a latência e a faixa baseada em atraso fica mais pesada, enquanto a faixa de rollback continua responsiva e a tira mostra os frames re-simulados. O cabeçalho verifica se o estado do rollback nos frames confirmados bate com uma simulação que conhecia todos os inputs.\n\nOs custos são rígidos: a simulação precisa ser ==determinística== e barata de salvar e restaurar, e re-simular 7 ou 8 frames precisa caber no tempo de um frame. A NetherRealm descreveu re-simular até 8 frames dentro de 16 ms em Mortal Kombat e Injustice 2. Rollbacks grandes também aparecem como saltos visíveis, então os jogos adicionam um ou dois frames de atraso de input para mantê-los curtos.",
+  "sections": {
+    "When to use it": "De dois a poucos jogadores com timing apertado e estado pequeno e determinístico: jogos de luta, platform fighters, esportes e corrida com poucos carros. Combina com peer-to-peer. É impraticável quando o estado é enorme (mundos grandes de física, muitos agentes de IA) ou a simulação é cara demais para rodar várias vezes por frame.",
+    "Implementation example": "```\ndef advance(frame):\n    rollback_to = frame\n    for f, real in received_remote_inputs():\n        confirmed[f] = real\n        if f < frame and used[f] != real:          # simulamos f com um chute errado\n            rollback_to = min(rollback_to, f)\n    if rollback_to < frame:\n        state = saved[rollback_to]\n    for f in range(rollback_to, frame + 1):        # refaz os frames errados e depois o novo\n        saved[f] = state\n        used[f] = confirmed.get(f, last_confirmed_input())\n        state = step(state, local[f - DELAY], used[f])\n```",
+    "Common mistakes": "Simulação não determinística (diferenças de ponto flutuante, iteração sem ordem, leituras do relógio do sistema), que causa desync após um rollback. Disparar sons e partículas durante a re-simulação, fazendo-os tocar duas vezes. Salvar estado fazendo cópia profunda de grafos de objetos lentos demais para copiar a cada frame. Zero atraso de input em conexões ruins, fazendo um rollback grande teletransportar o oponente visivelmente a cada poucos frames."
+  },
+  "question": {
+    "question": "Em conexões com 150 ms de atraso, os oponentes no seu jogo de luta com rollback pulam pela tela várias vezes por segundo. Os rollbacks têm 9 frames de duração, e a simulação é determinística e rápida o bastante. Qual é a correção usual?",
+    "answers": [
+      "Atrasar o próprio input do jogador em 2 ou 3 frames, para que os rollbacks fiquem mais curtos",
+      "Atrasar o input dos dois jogadores em todos os 9 frames, para que nada faça rollback",
+      "Chutar que o oponente não aperta nada, em vez de repetir o que ele segurou por último"
+    ],
+    "why": "Cada frame de atraso no seu próprio input é um frame que ninguém precisa chutar. Os rollbacks ficam mais curtos e os saltos menores, e 2 ou 3 frames são difíceis de sentir. Nove frames são 150 ms, e cada soco pareceria pesado. Jogadores seguram botões por muitos frames, então chutar que não apertam nada erra mais vezes.",
+    "practice": [
+      {
+        "question": "No seu jogo de luta com rollback, o som de defesa às vezes toca duas vezes para um único soco defendido, só online. O que você muda?",
+        "answers": [
+          "Rastrear quais sons já tocaram, para que frames re-simulados os pulem",
+          "Adicionar dois frames de atraso de input, para que nenhum frame seja re-simulado",
+          "Tocar sons apenas para os golpes do jogador local, não para os do rival"
+        ],
+        "why": "Um rollback roda os mesmos frames de novo, e seus efeitos colaterais junto. Atraso de input só torna os rollbacks mais curtos e raros, e golpes locais também são re-simulados."
+      },
+      {
+        "question": "Um passo do seu platform fighter custa 3 ms, e salvar o estado não custa quase nada. Você quer fazer rollback de até 8 frames a 60 frames por segundo, e rollbacks longos engasgam. O que você faz?",
+        "answers": [
+          "Reduzir o passo para cerca de 1 ms, para que nove deles caibam em um frame",
+          "Adicionar um frame de atraso de input e manter a janela em oito",
+          "Salvar o estado a cada quatro frames, para gastar menos tempo com cópias"
+        ],
+        "why": "Oito passos re-simulados mais o novo levam 27 ms, e um frame tem menos de 17. Um pouco de atraso mantém o pior caso igual, e salvar com menos frequência obriga a re-simular ainda mais passos."
+      },
+      {
+        "question": "Seu jogo online de cerco tem centenas de soldados de IA e um grande mundo de física, e o cavaleiro do jogador precisa responder na hora. Um colega quer rollback netcode. O que você usa?",
+        "answers": [
+          "Um servidor no controle, com o cliente prevendo o próprio cavaleiro",
+          "Rollback, com uma janela curta de dois frames para limitar o custo",
+          "Rollback, salvando e re-simulando apenas um a cada dois passos de física"
+        ],
+        "why": "Rollback exige um estado pequeno que possa ser salvo e simulado várias vezes em um frame. Janelas mais curtas e menos saves não tornam esse mundo pequeno."
+      }
+    ]
+  },
+  "hint": "Duas cópias de um pequeno jogo de luta, ambas online contra o mesmo jogador remoto. Você é o azul, o jogador remoto é o rosa. Em cima: o netcode baseado em atraso espera o input remoto chegar, então seu próprio botão também espera. Embaixo: o rollback netcode roda seu input na hora, chuta que o jogador remoto continua fazendo o que fazia por último e, quando o input real chega e difere, volta àquele frame e re-simula até o presente. O contorno tracejado mostra onde o jogador remoto realmente está; uma caixa e linha rosas piscam onde um chute errado foi corrigido; a tira abaixo marca os frames re-simulados."
+}

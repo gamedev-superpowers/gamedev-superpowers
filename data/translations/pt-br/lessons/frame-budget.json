@@ -1,0 +1,46 @@
+{
+  "source": "c5d2df96c531",
+  "name": "Orçamento de frame",
+  "title": "Orçamento de frame: 16,6 ms a 60 fps, e para onde ele vai",
+  "tagline": "Quanto tempo um frame pode gastar",
+  "text": "Uma média de 60 fps pode esconder uma deixa de aterrissagem perdida. Em um monitor de 60 Hz a tela atualiza a cada 16,67 ms, e esse é o seu ==orçamento de frame==: input, lógica de jogo, física e desenho precisam caber ali. Com VSync ligado, um frame que leva 19 ms perdeu sua atualização, então a imagem anterior fica na tela por 33 ms. Você atrasou 2,3 ms e o jogador viu uma imagem pelo dobro do tempo.\n\nO orçamento encolhe rápido: 11,1 ms a 90 Hz, 8,3 ms a 120 Hz. A CPU e a GPU geralmente trabalham lado a lado, então a mais lenta dita o ritmo. Médias escondem o problema. Coloque dois frames de 40 ms entre 98 que levam 10 ms e a média é um saudável 10,6 ms. O ==percentil 99==, o tempo dentro do qual 99 de 100 frames ficam, acusa 40 ms.\n\nA demo começa com cerca de 10,4 ms de trabalho contra um orçamento de 11,1 ms. Toque para adicionar um pico de 6 ms e uma marca rosa mostra a imagem repetida, enquanto a média quase não se mexe. Agora reduza Update e Render até o mesmo toque não causar repetição. Esse espaço vazio é o custo de um jogo estável: um frame típico precisa usar bem menos do que o orçamento permite.",
+  "sections": {
+    "When to use it": "Defina o orçamento no início do projeto e confira toda semana, não no final. Defina por plataforma: um celular também precisa ficar frio por meia hora, então pode usar bem menos do que sua velocidade de pico. Em VR, um frame perdido pode causar enjoo, então deixe mais folga.",
+    "Implementation example": "```\nBUDGET = 1000 / 60  // ms\n\nframe = { cpu: measureCpu(), gpu: readGpuTimer() }\nhistory.add(max(frame.cpu, frame.gpu))\n\nif percentile(history, 99) > BUDGET:\n    if frame.gpu > frame.cpu: inspect passes, pixels, shaders\n    else:                     inspect scripts, physics, draw calls\n```",
+    "Common mistakes": "Confiar no FPS médio, que esconde o único frame lento por segundo que os jogadores sentem. Medir os draw calls na CPU e chamar isso de tempo de GPU; a GPU faz esse trabalho depois. Medir dentro do editor ou em uma fase vazia. Somar tempos de CPU e GPU quando eles rodam em paralelo e o mais lento dita o ritmo."
+  },
+  "brain": {
+    "fact": "A fusão clássica de cintilação fica em torno de 50–90 Hz, mas com bordas nítidas e movimentos oculares pessoas viram artefatos de cintilação acima de 500 Hz.",
+    "caveat": "Isso mediu artefatos de cintilação em uma tela controlada especialmente, não quedas de frame em jogos; mostra sensibilidade temporal, não uma taxa de frames obrigatória."
+  },
+  "question": {
+    "question": "Uma captura mostra 12 ms de trabalho na CPU sobrepostos a 14 ms na GPU, e depois um pico ocasional de GPU para 23 ms. Por onde você começa para 60 Hz?",
+    "answers": [
+      "Investigar o pico da GPU e seu prazo de apresentação",
+      "Cortar o tempo de CPU pela metade porque o frame normal leva 26 ms",
+      "Aumentar o buffering até o tempo médio de GPU chegar a 16 ms"
+    ],
+    "why": "Estágios sobrepostos conseguem sustentar um frame a cada 14 ms. O estágio ocasional de 23 ms ainda pode perder uma atualização da tela.",
+    "practice": [
+      {
+        "question": "O envio de comandos na CPU leva 3 ms por frame, enquanto a execução na GPU leva 21 ms. Qual otimização pode de fato elevar a taxa de frames rumo a 60 FPS?",
+        "answers": [
+          "Reduzir custos de passes na GPU como resolução de sombras, overdraw ou pós-processamento pesado",
+          "Paralelizar scripts de gameplay na CPU para baixar o tempo de CPU de 3 ms para 1 ms",
+          "Aumentar a taxa de polling de input para os comandos chegarem antes à fila da GPU"
+        ],
+        "why": "A GPU termina por último em 21 ms, bem acima do orçamento de 16,67 ms. Cortar tempo de CPU que já termina em 3 ms deixa o gargalo da GPU intacto."
+      },
+      {
+        "question": "O VSync está ligado, com dois buffers, e a tela atualiza a cada 16,67 ms (60 Hz). Um frame começa em 0 ms e termina em 24 ms. Quando você o vê?",
+        "answers": [
+          "Em 33,3 ms, na segunda atualização",
+          "Em 24 ms, assim que termina",
+          "Em 16,67 ms, com parte dele faltando"
+        ],
+        "why": "Com VSync a imagem só muda quando a tela atualiza. O frame perdeu a atualização em 16,67 ms, então espera pela próxima em 33,33 ms. Um frame inacabado nunca é exibido."
+      }
+    ]
+  },
+  "hint": "VSync com buffer duplo em câmera lenta. Cada barra é o trabalho de um frame, com variação de ±10%. Um frame acima do orçamento espera a próxima atualização, então a tela repete a imagem antiga e a corrida engasga."
+}

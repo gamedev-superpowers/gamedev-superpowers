@@ -1,0 +1,51 @@
+{
+  "source": "381632980cb6",
+  "name": "Latência motion-to-photon",
+  "title": "O que é latência motion-to-photon em VR?",
+  "tagline": "Quando você vira a cabeça, o mundo não pode virar junto",
+  "text": "Em VR a tela fica presa ao seu rosto. Vire a cabeça e a imagem precisa mudar para acompanhar, ou o mundo inteiro parece deslizar junto com você. ==Latência motion-to-photon== é o tempo desde o movimento da cabeça até a luz da imagem correspondente chegar ao seu olho: leitura do sensor, atualização do jogo, renderização, envio para a tela e varredura de exibição. O valor geralmente citado como meta é cerca de 20 ms ou menos; muito acima disso o mundo visivelmente ==flutua== durante giros, o que é uma das formas mais rápidas de deixar as pessoas enjoadas.\n\nA demo gira uma cabeça e mostra o que o headset exibe. Com 45 ms de latência e sem ajuda, os postes deslizam vários graus a cada giro e voltam de repente quando a cabeça para. A faixa inferior adiciona o truque que todo headset usa: o renderizador ==prevê== onde a cabeça estará quando os fótons saírem da tela e desenha para essa pose. O deslize quase desaparece, exceto no início e na inversão de um giro, onde nenhuma predição pode saber o que a cabeça vai fazer.\n\nPredição é uma correção, não uma cura. Headsets a combinam com leitura tardia da pose (late latching), reprojeção logo antes da varredura e, acima de tudo, frame times curtos e estáveis, para haver menos a prever.",
+  "sections": {
+    "When to use it": "Em toda aplicação de VR e AR de cabeça, desde o primeiro protótipo. Também explica por que um jogo plano suave a 60 fps pode deixar pessoas enjoadas quando rodado em um headset com os mesmos frame times.",
+    "Implementation example": "```\n# por frame (estilo OpenXR)\nframe_state = xrWaitFrame()\nxrBeginFrame()\nviews = xrLocateViews(space, frame_state.predictedDisplayTime)  # pose prevista\nrender(views)                          # use estas poses, não as do frame anterior\nxrEndFrame(layers, frame_state.predictedDisplayTime)\n\n# o que a predição faz, conceitualmente\nyaw_display = yaw_sampled + angular_velocity * (t_display - t_sampled)\n```",
+    "Common mistakes": "Ler a pose da cabeça no início da atualização do jogo e renderizar com ela um frame depois. Mover a câmera com suavização ou interpolação, o que adiciona latência de propósito. Deixar a GPU enfileirar vários frames. Copiar a pose da câmera para o código de gameplay e usar essa cópia obsoleta para renderizar."
+  },
+  "question": {
+    "question": "Um jogo de VR roda estável a 90 frames por segundo, mas o mundo balança quando você vira a cabeça. O jogo suaviza o movimento da cabeça ao longo de 3 frames antes de desenhar, para esconder tremores. Qual é a correção?",
+    "answers": [
+      "Parar de suavizar e desenhar para onde a cabeça estará quando a imagem aparecer",
+      "Suavizar ao longo de 6 frames, para que o balanço fique lento demais para ser notado",
+      "Desenhar em uma resolução menor, para que cada frame fique pronto um pouco mais cedo"
+    ],
+    "why": "Suavizar faz a imagem seguir a cabeça atrasada, e uma imagem atrasada faz o mundo deslizar. O headset prevê onde a cabeça estará quando a imagem acender, e desenhar para esse momento mantém o mundo parado. Mais suavização significa mais atraso. Uma resolução menor acelera o desenho, mas a suavização continua segurando a imagem.",
+    "practice": [
+      {
+        "question": "Seu jogo de VR a 90 Hz nunca perde um frame, mas o mundo flutua. Uma captura mostra três frames esperando na fila da GPU. O que você muda?",
+        "answers": [
+          "Permitir apenas um frame na fila, mesmo com menos folga para frames lentos",
+          "Manter a fila e prever a pose da cabeça três frames à frente",
+          "Manter a fila e reduzir a resolução para a GPU ter folga"
+        ],
+        "why": "Cada frame extra na fila adiciona cerca de 11 ms. Prever mais longe gera erros maiores sempre que a cabeça muda de velocidade, e uma GPU mais rápida não esvazia uma fila que o jogo tem permissão para encher."
+      },
+      {
+        "question": "Seu jogo de VR prevê a pose e a lê tarde, mas o mundo ainda balança brevemente quando um giro de cabeça começa ou inverte. O que ajuda?",
+        "answers": [
+          "Frames mais curtos, para que a predição alcance menos longe à frente",
+          "Predição mais longa, para que a visão lidere a cabeça nos giros",
+          "Velocidade média da cabeça, para que a predição mude mais suavemente"
+        ],
+        "why": "Nenhuma predição sabe que um giro está prestes a começar, então o erro cresce conforme o quão longe à frente ela tenta adivinhar. Ultrapassar ou tirar a média do movimento adiciona erro próprio."
+      },
+      {
+        "question": "Para um momento de história em VR, seu diretor quer que a visão gire suavemente do jogador para uma porta se abrindo atrás dele. O que você constrói?",
+        "answers": [
+          "Um fade para preto e um fade de volta já olhando para a porta",
+          "Um giro suavizado de um segundo da câmera que sobrescreve a cabeça",
+          "Um giro interpolado lento que ainda soma o movimento da cabeça"
+        ],
+        "why": "Em VR a visão precisa seguir a cabeça imediatamente e apenas a cabeça. Suavizar ou girar a câmera faz o mundo se mover contra o que o pescoço sente, então use fade."
+      }
+    ]
+  },
+  "hint": "Um jogador vira a cabeça. Cada janela é o que o headset mostra; o mastro deve permanecer na linha de referência tracejada. A visão é estabilizada para isolar o erro de pose. Topo: a imagem foi desenhada para a pose da cabeça lida há uma latência atrás, então o mundo desliza a cada giro e volta de repente quando a cabeça para. Base: a mesma latência, mas o renderizador prevê onde a cabeça estará quando os fótons saírem da tela. O gráfico mostra o erro nos últimos dois segundos."
+}

@@ -1,0 +1,52 @@
+{
+  "source": "b8c0b61523d6",
+  "name": "Geração de frames",
+  "title": "Como a geração de frames funciona e por que adiciona latência",
+  "tagline": "invente um frame entre dois reais: movimento mais suave, não resposta mais rápida",
+  "text": "O contador diz 120 fps, mas o jogo parece rodar a 60 quando você dá um puxão rápido no mouse. As duas coisas são verdade. Metade desses frames nunca foi renderizada pelo jogo: eles foram inventados entre dois reais por ==geração de frames==, o DLSS 3 nas placas RTX 40 da NVIDIA (2022) e o FSR 3 na AMD (2023), que abriu o código da sua versão.\n\nA ideia é ==interpolação==. Renderize o frame 1, renderize o frame 2, depois construa uma imagem no meio do caminho entre eles usando os motion vectors do jogo (e, no DLSS, uma unidade de optical-flow em hardware) para mover cada pixel ao longo da sua trajetória, e mostre-a antes do frame 2. O movimento na tela fica duas vezes mais suave, ao custo de um pequeno passe extra em vez de um frame inteiro.\n\nA pegadinha está na ordem. O frame intermediário precisa do frame 2, então o frame 2 precisa esperar: ele chega à tela cerca de meio frame renderizado mais tarde do que chegaria. A imagem extra não adiciona nenhum novo passo de simulação. Qualquer atraso antes de mostrar o frame real também atrasa a resposta visível. É por isso que os fabricantes combinam o recurso com ==redução de latência== (NVIDIA Reflex, AMD Anti-Lag) que remove a fila antes da GPU, e por isso ele funciona melhor a partir de uma base já decente, por volta de 60 fps: em uma base de 30, o atraso é grande e os frames inventados, que chutam áreas recém-descobertas e UI, exibem seus erros por mais tempo.",
+  "sections": {
+    "When to use it": "Use para deixar o movimento mais suave em telas de alta taxa de atualização quando o jogo já roda em uma boa taxa base, em jogos single-player onde fluidez importa mais que os últimos milissegundos de latência. Evite em jogos competitivos e a partir de taxas base baixas.",
+    "Implementation example": "```\n// linha do tempo em uma base de 60 fps (16.7 ms por frame renderizado)\n// sem:  render N ........ show N\n// com:  render N, render N+1 -> build N+0.5 -> show N+0.5 -> 8.3 ms depois show N+1\n//\n// a latência do frame N+1 cresce cerca de meio frame renderizado mais o passe de geração.\n// Reflex / Anti-Lag podem reduzir a fila. Meça o atraso líquido no alvo.\nstruct FrameGenInputs {\n  Texture color;           // antes da UI\n  Texture depth;\n  Texture motionVectors;   // sem jitter\n  float4x4 viewProj, prevViewProj;\n  bool cameraCut;          // resetar histórico, não interpolar entre cortes\n};\n```",
+    "Common mistakes": "Gerar frames a partir da imagem já composta incluindo o HUD, fazendo textos de UI borrar e gerar ghosting. Esquecer de resetar em cortes de câmera, fazendo um frame misturar dois planos. Ligar a partir de uma taxa base baixa para bater 60 fps e chamar o jogo de 60 fps. Não ativar o modo de baixa latência. Relatar apenas a taxa de frames de saída em benchmarks.",
+    "Common myths": "“A geração de frames dobra o desempenho.” Ela dobra o número de imagens exibidas, não a taxa em que o jogo lê o input e simula. A responsividade segue a taxa de frames base, e fica ligeiramente pior, não melhor."
+  },
+  "question": {
+    "question": "Um estúdio liga a geração de frames para levar sua build de console de 30 fps para “60 fps”. O jogo simula e lê o input uma vez por frame renderizado. Os testadores dizem que mirar parece pior do que antes. Por quê?",
+    "answers": [
+      "O input continua atualizando a 30 fps, e o frame real agora espera pelo gerado, então a latência aumenta",
+      "Frames gerados são renderizados em metade da resolução, então a mira treme entre frames reais e inventados",
+      "A geração de frames roda na CPU, tirando tempo da thread do jogo que lê o controle"
+    ],
+    "why": "O frame intermediário precisa do próximo frame renderizado, então cada frame real é mostrado cerca de meio frame base mais tarde. O jogo continua amostrando input e simulando 30 vezes por segundo. Movimento mais suave, resposta mais lenta — pior em taxas base baixas.",
+    "practice": [
+      {
+        "question": "Com a geração de frames ligada, o contador de munição e o texto de objetivo no seu shooter deixam cópias fantasma quando você gira a câmera. O que você muda?",
+        "answers": [
+          "Entregue ao gerador a imagem sem UI e adicione o HUD depois",
+          "Escreva motion vectors para o HUD que acompanhem a câmera quando ela gira",
+          "Ligue o modo de latência, para que frames não fiquem enfileirados antes da GPU"
+        ],
+        "why": "Pixels do HUD ficam parados enquanto o mundo atrás deles se move, então distorcer a imagem final arrasta o HUD junto. O movimento da câmera moveria texto que não se move, e o modo de latência muda o tempo, não o que é interpolado."
+      },
+      {
+        "question": "Nas suas cutscenes com geração de frames, cada corte mostra uma imagem confusa que mistura o plano antigo e o novo. O que corrige isso?",
+        "answers": [
+          "Sinalize o corte para o gerador, para que ele resete e pule esse par",
+          "Zere os motion vectors no corte, para que nenhum pixel seja movido",
+          "Aumente a taxa base de frames, para que a imagem misturada apareça por menos tempo"
+        ],
+        "why": "O gerador está inventando uma imagem no meio do caminho entre dois planos sem relação, e só um reset diz a ele para não fazer isso. Vetores zerados ainda deixam duas imagens diferentes para misturar, e um flash mais curto continua lá."
+      },
+      {
+        "question": "Seu jogo de ação renderiza cerca de 40 fps no PC alvo, e você quer que ele pareça suave em uma tela de 120 Hz sem ficar pesado na resposta. O que você faz primeiro?",
+        "answers": [
+          "Eleve a taxa renderizada para cerca de 60, por exemplo com upscaling, e só então gere frames",
+          "Ligue a geração agora junto com o modo de latência, que cancela o atraso",
+          "Trave a renderização em 30 constantes, para que os frames gerados fiquem igualmente espaçados"
+        ],
+        "why": "A responsividade segue a taxa renderizada, e o frame segurado custa mais quando essa taxa é baixa. O modo de latência enxuga a fila, mas não adiciona atualizações do jogo, e travar em 30 piora o input e os artefatos."
+      }
+    ]
+  },
+  "hint": "Em cima: uma bola em trajetória circular, como aparece na tela. Bolas preenchidas são frames renderizados; ocas são geradas entre eles. Embaixo: quando cada frame é renderizado e exibido. Um frame gerado precisa do frame renderizado seguinte, então o frame renderizado mais recente espera meio frame antes de chegar à tela: o movimento fica duas vezes mais suave enquanto o atraso do seu input até a tela cresce. A interpolação linear também corta o canto da curva: observe as bolas ocas ficarem ligeiramente para dentro do círculo quando a bola anda rápido. Modos de baixa latência (Reflex, Anti-Lag) reduzem a fila antes da GPU para recuperar parte disso."
+}

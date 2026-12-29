@@ -1,0 +1,51 @@
+{
+  "source": "0cc82e8ef624",
+  "name": "HRTF e áudio espacial",
+  "title": "O que é áudio HRTF em jogos? Áudio espacial explicado",
+  "tagline": "Dois ouvidos, uma cabeça: como um som ganha direção",
+  "text": "Feche os olhos e você ainda consegue apontar para um som, mesmo atrás de você. Seu cérebro usa três pistas. O ouvido mais distante do som o escuta uma fração de milissegundo depois, a ==diferença interaural de tempo== (até cerca de 0,65 ms para uma cabeça média). A cabeça bloqueia frequências altas, então o ouvido mais distante o escuta mais abafado, a ==diferença interaural de nível==. E as dobras da orelha externa filtram o som de forma diferente para cada direção, o que distingue frente de trás e cima de baixo. Juntas, elas formam uma ==função de transferência relacionada à cabeça== (HRTF), medida colocando microfones nos ouvidos de uma pessoa ou de um manequim e reproduzindo sons de centenas de direções.\n\nO panning estéreo dá apenas diferença de nível. Na demo, o painel esquerdo mostra que um som à frente e seu espelho atrás produzem exatamente o mesmo pan, então o jogador não consegue diferenciá-los. O painel direito adiciona o atraso e o formato espectral; com fones de ouvido, troque o panner e o som se move ao redor da sua cabeça em vez de apenas entre os ouvidos.\n\nA renderização HRTF custa uma convolução por fonte (barata o suficiente em CPUs modernas para dezenas de vozes) e funciona corretamente apenas em fones de ouvido. Os ouvidos de cada pessoa são diferentes, então um HRTF genérico se encaixa melhor para alguns jogadores do que para outros; jogos oferecem alguns perfis e mantêm um modo estéreo simples ou surround para caixas de som.",
+  "sections": {
+    "When to use it": "Em VR, onde é esperado, e em jogos em primeira pessoa ou competitivos onde localizar sons (passos acima, uma recarga atrás) faz parte do gameplay. Não para caixas de som, onde o ambiente já fornece as pistas e o HRTF colore o som.",
+    "Implementation example": "```\n# ITD de cabeça esférica de Woodworth, azimute theta em radianos (0 = frente)\nr, c = 0.0875, 343.0\nlat = asin(sin(theta))             # frente/trás dão o mesmo ângulo lateral\nitd = (r / c) * (lat + sin(lat))   # segundos, máx ~0.66 ms a 90 graus\n\n# o que um espacializador real faz por fonte:\nleft  = convolve(mono, hrir_left[az][el])\nright = convolve(mono, hrir_right[az][el])\n```",
+    "Common mistakes": "Ativar HRTF para caixas de som. Rodar HRTF em toda voz, incluindo ambiências e música. Esperar que o HRTF funcione sem rastreamento de cabeça ou orientação do ouvinte relativa à câmera (em VR o ouvinte precisa acompanhar a cabeça). Usar HRTF sem pistas de distância (atenuação, absorção do ar, reverb), fazendo os sons parecerem próximos e dentro da cabeça."
+  },
+  "question": {
+    "question": "Em um shooter, jogadores com fones conseguem dizer se passos vêm da esquerda ou da direita, mas não se estão na frente ou atrás. O jogo usa panning estéreo. Por que isso acontece e o que ajuda?",
+    "answers": [
+      "O panning define apenas esquerda e direita. Um HRTF também filtra o som como o ouvido faz",
+      "O volume cai devagar demais com a distância. Uma curva mais íngreme distingue frente de trás",
+      "Os passos são mono. Gravações estéreo mantêm a direção com que foram feitas"
+    ],
+    "why": "Um som a 30° à direita na frente e outro a 150° atrás recebem o mesmo panning, então soam iguais. A orelha externa filtra o som de modo diferente para cada direção, e o HRTF copia isso. A curva de volume diz quão longe algo está, e é igual na frente e atrás. Uma gravação estéreo tem seus próprios lados fixos, então o jogo não consegue posicioná-la no mundo.",
+    "practice": [
+      {
+        "question": "Seu shooter aplica HRTF a todos os jogadores. Alguém usando caixas de som na sala diz que vozes e tiros soam estranhamente coloridos desde o último patch. O que você muda?",
+        "answers": [
+          "Usar panning comum sempre que a saída for para caixas de som",
+          "Oferecer mais perfis de HRTF para que encontrem um para seus ouvidos",
+          "Adicionar mais reverb e pistas de distância para cobrir a coloração"
+        ],
+        "why": "Com caixas de som, o ambiente já fornece as pistas, então o HRTF apenas colore o som. Ele é feito para fones de ouvido, qualquer que seja o perfil."
+      },
+      {
+        "question": "Em uma batalha em VR você roda HRTF em cada uma de 200 fontes, e a thread de áudio estoura o orçamento. Como reduzir o custo?",
+        "answers": [
+          "Manter HRTF nas vozes mais próximas ou importantes e usar panning no resto",
+          "Desligar o HRTF no jogo inteiro e usar panning estéreo em todas as vozes",
+          "Encurtar o buffer de áudio para que cada convolução tenha menos para processar"
+        ],
+        "why": "Cada fonte espacializada custa sua própria convolução, então gaste-as onde a direção importa. Usar panning em tudo perde frente e trás em VR, e um buffer menor deixa menos tempo para concluir cada bloco."
+      },
+      {
+        "question": "Seu jogo tem HRTF, mas sem atenuação por distância, absorção do ar ou reverb. As direções funcionam, porém uma explosão distante soa como se acontecesse dentro da cabeça do jogador. O que você adiciona?",
+        "answers": [
+          "Pistas de distância que tornam sons distantes mais baixos, abafados e reverberantes",
+          "Um atraso maior para o ouvido distante em fontes mais longe do jogador",
+          "Uma segunda passagem de HRTF em fontes distantes para reforçar a filtragem da orelha"
+        ],
+        "why": "O HRTF diz principalmente de onde o som vem. Sem pistas de distância ele parece próximo, enquanto o atraso entre os ouvidos segue a direção e outra passagem de filtro apenas colore o som."
+      }
+    ]
+  },
+  "hint": "Um som circula o ouvinte, visto de cima (nariz para cima). Esquerda: panning estéreo simples ajusta apenas o volume esquerdo e direito. Direita: uma função de transferência relacionada à cabeça (HRTF) também atrasa o ouvido distante e molda o espectro como a cabeça e a orelha externa fazem. O ponto fraco é a posição espelhada atrás (ou na frente) do ouvinte. Fones colocados, som ligado, depois troque os panners."
+}

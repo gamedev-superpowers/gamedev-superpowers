@@ -1,0 +1,50 @@
+{
+  "source": "b0c7277ac4dc",
+  "name": "Formatos de save e migrações",
+  "title": "Versões de arquivos de save: carregue saves antigos após uma atualização",
+  "tagline": "Leve o inventário de um jogador através de um patch",
+  "text": "Um save antigo abre após uma atualização sem nenhum erro, e a espada nele virou uma poção. O arquivo diz item 2. Essa era a espada quando o jogador salvou. Desde então alguém ordenou a lista de itens, e agora 2 é a poção.\n\nPor isso, um arquivo de save começa com sua ==versão de esquema==, um número que diz com quais regras ele foi gravado. Quando o jogo encontra uma versão antiga, ele roda uma ==migração==, uma pequena função que transforma a versão 1 na versão 2. Outra transforma a 2 na 3, até que os dados tenham o formato de hoje. O primeiro passo carrega uma cópia congelada da lista antiga de itens, descobre que 2 era a espada e escreve o nome no lugar do número. Depois disso, ordenar a lista não pode fazer mal.\n\nToque em um item na demo. A linha do meio procura o número antigo na lista de hoje, e a linha de baixo migra primeiro. O controle chamado Fixture tem mais armadilhas: uma contagem de zero que não pode virar um, e um save de uma versão mais nova, que é recusado e deixado como está.\n\nO preço cresce a cada lançamento. Cada versão que um jogador já teve precisa de seu passo, de sua lista antiga e de um save real nos seus testes, enquanto alguém ainda puder abrir um.",
+  "sections": {
+    "When to use it": "Desde a primeira build pública, incluindo demo e acesso antecipado, porque é quando começam a existir saves que você não pode recolher. Escreva uma migração sempre que o significado dos dados salvos mudar: um campo renomeado, uma nova unidade, outro tipo de ID, um valor dividido ou fundido. Uma mudança que só afeta a aparência não precisa de nenhuma. Se um save guarda apenas algumas configurações, um valor ausente com um padrão sensato basta.",
+    "Implementation example": "```\nCURRENT = 3\nOLD_ITEMS_V1 = { 1: \"potion\", 2: \"sword\" }        // cópia congelada do catálogo antigo, nunca editada\n\nmigrate = {\n    1: save -> items become OLD_ITEMS_V1[id],     // 2 vira \"sword\"\n    2: save -> items become { name, count: 1 },   // \"sword\" vira uma espada\n}\n\nload(bytes):\n    save = parse(bytes)\n    if save.version > CURRENT: return Error(\"made by a newer version\")   // deixa o arquivo intacto\n    while save.version < CURRENT:\n        from = save.version\n        save = migrate[from](save); save.version = from + 1\n    if not valid(save): return Error(\"damaged\")                          // mantém o arquivo original\n    return save                                   // o jogo só vê o formato mais novo\n```\nA espada continua sendo uma espada mesmo quando o catálogo de hoje está ordenado de outra forma, porque o primeiro passo lê o catálogo antigo.",
+    "Common mistakes": "Ausente e explicitamente zero são coisas diferentes. Mantenha os bytes originais se uma versão for mais nova que o leitor ou se a validação falhar."
+  },
+  "question": {
+    "question": "Um catálogo reordenado corrompe IDs numéricos antigos de inventário. Qual consulta pertence à migração?",
+    "answers": [
+      "O catálogo arquivado da versão que gravou os IDs",
+      "O catálogo atual ordenado pelo rótulo de exibição traduzido",
+      "O primeiro espaço correspondente no inventário atual do jogador"
+    ],
+    "why": "Números antigos só têm significado sob o mapeamento histórico. Converta uma vez para chaves estáveis antes de usar os dados atuais.",
+    "practice": [
+      {
+        "question": "Um patch adicionou estamina. Seu carregador dá 100 a qualquer save que leia zero, então jogadores exaustos voltam descansados. Saves de antes do patch ainda devem receber 100. O que você muda?",
+        "answers": [
+          "Definir 100 no passo que adiciona o campo e manter os zeros",
+          "Ler um valor ausente como zero e remover o caso especial",
+          "Salvar pelo menos 0,01 daqui em diante, para que zero signifique ausente"
+        ],
+        "why": "Apenas o passo que adiciona o campo sabe que o save ainda não pode tê-lo. Sem um valor padrão, saves antigos começam exaustos, e um novo mínimo não resolve os zeros que já estão no disco."
+      },
+      {
+        "question": "Seu passo já lançado de 1 para 2 renomeia gold para coins, mas esqueceu o registro de missões, que ainda tem o formato antigo. Desde então, jogadores salvaram na versão 2. O que você faz?",
+        "answers": [
+          "Adicionar um passo de 2 para 3 que converte o registro de missões",
+          "Fazer o passo de 1 para 2 converter o registro de missões também",
+          "Voltar os saves deles para 1 e migrá-los novamente"
+        ],
+        "why": "Um save que já está na versão 2 nunca roda o primeiro passo de novo. Voltar a versão roda a renomeação em dados que não têm mais gold. Um novo passo alcança todo mundo."
+      },
+      {
+        "question": "Um jogador salva na sua beta e depois volta para a build estável mais antiga, que carrega o arquivo e o sobrescreve. O que a build estável deve fazer com esse save?",
+        "answers": [
+          "Recusá-lo com uma mensagem e deixar o arquivo intacto",
+          "Carregar os campos que conhece e salvar apenas esses depois",
+          "Lê-lo como se fosse da própria versão e validar o resultado"
+        ],
+        "why": "Uma build mais antiga não pode saber o que um formato mais novo significa. Salvar apenas campos conhecidos destrói o resto, e uma checagem de IDs e intervalos pode passar em um valor cuja unidade mudou."
+      }
+    ]
+  }
+}

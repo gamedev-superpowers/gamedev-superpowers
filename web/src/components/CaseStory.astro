@@ -4,21 +4,24 @@ import '../styles/demo.css';
 import '../styles/prose.css';
 import '../styles/story.css';
 import { citer } from '../lib/cite';
-import { findDemoScripts, getLesson, posterShape, posterUrl, type CaseStep, type CaseStory } from '../lib/handbook';
+import { fill } from '../lib/fill';
+import { findDemoScripts, posterShape, posterUrl, type CaseStep, type CaseStory } from '../lib/handbook';
 import { renderInline } from '../lib/markdown';
 import { lessonPageUrl } from '../lib/site';
+import { lessonOrFallback, pageLanguage } from '../lib/translations';
 import FootageLoop from './FootageLoop.astro';
 import VideoStill from './VideoStill.astro';
 
 interface Props { story: CaseStory; slug: string }
 const { story, slug } = Astro.props;
+const { language, t } = pageLanguage(Astro.url.pathname);
 const { cite, text } = citer(story.sources);
 
 const brief = [
-  ['The problem', story.tldr.problem],
-  ['The trick', story.tldr.trick],
-  ['The price', story.tldr.price],
-  ['Steal this', story.tldr.steal],
+  [t.cases.theProblem, story.tldr.problem],
+  [t.cases.theTrick, story.tldr.trick],
+  [t.cases.thePrice, story.tldr.price],
+  [t.cases.stealThis, story.tldr.steal],
 ];
 
 const still = async (lesson: string) => posterUrl(lesson) && `--poster: url(${posterUrl(lesson)}); --poster-shape: ${await posterShape(lesson)}`;
@@ -35,25 +38,25 @@ const talk = ([id, at]: NonNullable<CaseStep['watch']>, step: number) => {
     video,
     start,
     frame: frames[earlier.length % frames.length],
-    title: `Watch from ${at}`,
+    title: fill(t.cases.watchFrom, { at }),
     link: `https://www.youtube.com/watch?v=${video}&t=${start}s`,
   };
 };
 const steps = await Promise.all(story.steps.map(async (step, index) => ({
   ...step,
-  lesson: step.lesson ? { ...getLesson(step.lesson), scripts: findDemoScripts(step.lesson), still: await still(step.lesson) } : undefined,
-  learn: step.lesson ?? step.read ? getLesson((step.lesson ?? step.read)!) : undefined,
+  lesson: step.lesson ? { ...lessonOrFallback(language, step.lesson), scripts: findDemoScripts(step.lesson), still: await still(step.lesson) } : undefined,
+  learn: step.lesson ?? step.read ? lessonOrFallback(language, (step.lesson ?? step.read)!) : undefined,
   watch: step.watch && talk(step.watch, index),
 })));
 ---
 
 <section class="block" aria-labelledby="tldr">
-  <h2 id="tldr">TL;DR</h2>
+  <h2 id="tldr">{t.cases.tldr}</h2>
   <dl class="tldr">{brief.map(([label, line]) => <div><dt>{label}</dt><dd set:html={renderInline(line)} /></div>)}</dl>
 </section>
 
 <section class="block" aria-labelledby="setup">
-  <h2 id="setup">Who made it, and with what</h2>
+  <h2 id="setup">{t.cases.whoMadeIt}</h2>
   <dl class="setup">
     {story.facts.map(([label, value, detail, source]) => (
       <div>
@@ -65,7 +68,7 @@ const steps = await Promise.all(story.steps.map(async (step, index) => ({
 </section>
 
 <section class="story" aria-labelledby="story">
-  <h2 id="story">How it works</h2>
+  <h2 id="story">{t.cases.howItWorks}</h2>
   {steps.map(({ title, text: paragraphs, number, lesson, learn, watch, clip }, index) => (
     <section class="step" aria-labelledby={`step-${index + 1}`}>
       <header>
@@ -81,7 +84,7 @@ const steps = await Promise.all(story.steps.map(async (step, index) => ({
       )}
       <div class="prose">
         {paragraphs.map((paragraph) => <p set:html={text(paragraph)} />)}
-        {learn && <p><a href={lessonPageUrl(learn.slug)}>Learn it: {learn.name} →</a></p>}
+        {learn && <p><a href={lessonPageUrl(learn.slug)}>{fill(t.cases.learnIt, { name: learn.name })}</a></p>}
         {watch && (
           <p class="from">{lesson?.scripts || clip
             ? <a href={watch.link} target="_blank" rel="noopener noreferrer">{watch.title}: {watch.source.title} ↗</a>
@@ -101,32 +104,32 @@ const steps = await Promise.all(story.steps.map(async (step, index) => ({
 
 <div class="lists">
   <section aria-labelledby="copy">
-    <h2 id="copy">Worth copying</h2>
+    <h2 id="copy">{t.cases.worthCopying}</h2>
     <ol>{story.copy.map((item) => <li set:html={renderInline(item)} />)}</ol>
-    <h2>Leave it out when</h2>
+    <h2>{t.cases.leaveOut}</h2>
     <ul>{story.avoid.map((item) => <li set:html={renderInline(item)} />)}</ul>
   </section>
   {story.tried && (
     <section aria-labelledby="tried">
-      <h2 id="tried">What they would do differently</h2>
+      <h2 id="tried">{t.cases.differently}</h2>
       <ul>{story.tried.map((item) => <li set:html={text(`${item.text} [[${item.source}]]`)} />)}</ul>
     </section>
   )}
 </div>
 
 <section class="block" aria-labelledby="sources">
-  <h2 id="sources">Where this comes from</h2>
+  <h2 id="sources">{t.cases.whereFrom}</h2>
   <ol class="origins">
     {story.sources.map((source, index) => (
       <li id={`source-${index + 1}`}>
         <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
-        <span>{[source.by, source.year].filter(Boolean).join(', ')}{source.first && ' · Start here'}</span>
+        <span>{[source.by, source.year].filter(Boolean).join(', ')}{source.first && ` · ${t.cases.startHere}`}</span>
         <span>{source.why}</span>
       </li>
     ))}
   </ol>
   {story.steam && story.steps.some((step) => step.clip) && (
-    <p class="credit">Footage from the trailers on the <a href={`https://store.steampowered.com/app/${story.steam}/`} target="_blank" rel="noopener noreferrer">Steam page</a>.</p>
+    <p class="credit">{t.cases.steamFootageBefore} <a href={`https://store.steampowered.com/app/${story.steam}/`} target="_blank" rel="noopener noreferrer">{t.cases.steamPage}</a>.</p>
   )}
 </section>
 

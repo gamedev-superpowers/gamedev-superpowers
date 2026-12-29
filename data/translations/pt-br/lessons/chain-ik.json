@@ -1,0 +1,50 @@
+{
+  "source": "23d35983b701",
+  "name": "Alcançando com FABRIK e CCD",
+  "title": "FABRIK vs CCD: cinemática inversa para uma cadeia",
+  "tagline": "Puxe uma cadeia em direção a um alvo um passo de cada vez",
+  "text": "Um braço mecânico com três segmentos precisa pegar uma alça que não para de se mover. A posição da alça é conhecida. Os ângulos das juntas não são, e muitos conjuntos diferentes de ângulos conseguiriam alcançá-la.\n\nEntão o solver chuta, olha a folga e tenta de novo. O ==FABRIK== trata as juntas como pontos. Ele coloca a ponta no alvo e volta pela cadeia, posicionando cada junta a um comprimento de segmento da anterior. Agora a base saiu do lugar, então ela volta para onde estava, e a mesma caminhada corre para frente. Uma ida e volta é um passe.\n\nO ==Cyclic coordinate descent== gira juntas em vez disso. Ele vai da última junta até a primeira e rotaciona cada uma até que a ponta aponte na direção do alvo. Aqui, uma volta por todas as juntas é um passe. Coloque o limite de passes em 1 na demo e arraste o alvo. A linha entre a ponta e o alvo é a folga que sobrou. Cada passe extra a encurta, e cada um consome tempo.\n\nNenhum número de passes deixa o braço mais longo. Quando o alvo fica fora do círculo, ambos os solvers se esticam na direção dele e param antes. Eles também não sabem nada sobre movimento natural e devolvem qualquer dobra em que os passes terminarem.",
+  "sections": {
+    "When to use it": "Use um solver de cadeia quando três ou mais segmentos precisam alcançar um ponto: um tentáculo, a tromba de um elefante, um guindaste, uma coluna que se inclina em direção a uma mão. Um braço ou perna comum tem dois segmentos, e aí uma solução analítica de dois ossos é exata, mais barata e permite escolher para que lado o cotovelo dobra. O FABRIK move pontos e tende a gerar dobras suaves e uniformes. O CCD gira uma junta por vez, o que facilita limites de dobradiça, mas dobra as juntas perto da ponta mais do que o resto.",
+    "Implementation example": "Três segmentos de 40 cm alcançam no máximo 120 cm a partir da base. Uma alça a 145 cm de distância deixa pelo menos 25 cm de erro. Esticar toda a cadeia em direção a ela é um fallback útil. Limites de junta podem reduzir ainda mais o alcance.\n\n```\n// p[0..n] são as juntas, len[i] é o comprimento do segmento i\nif distance(p[0], target) >= sum(len):\n    lay every link along the line to the target; return      // o mais perto que consegue chegar\nbase = p[0]\nif the chain and the target lie on one line: push the middle joints a little sideways\nrepeat up to maxPasses:\n    p[n] = target                                             // para trás\n    for i = n-1 down to 0: p[i] = p[i+1] + unit(p[i] - p[i+1]) * len[i]\n    p[0] = base                                               // para frente\n    for i = 0 to n-1: p[i+1] = p[i] + unit(p[i+1] - p[i]) * len[i]\n    if distance(p[n], target) < tolerance: break\nturn each bone by the shortest rotation from its old link direction to the new one\n```",
+    "Common mistakes": "Parar apenas pela distância pode travar em um alvo inalcançável. Limite os passes e cheque o alcance primeiro. Uma cadeia reta não consegue dobrar em direção a um alvo na própria linha, porque todo ponto permanece nessa linha; então empurre um pouco as juntas do meio para o lado. Começar cada frame a partir da última solução é suave, mas a pose passa a depender de como chegou lá; começar da pose animada dá sempre a mesma resposta. Um alvo que entra e sai do alcance faz a cadeia estalar reta, então suavize-o de volta para cerca de 98% do comprimento total."
+  },
+  "question": {
+    "question": "Uma cadeia de 120 cm não consegue alcançar uma alça a 145 cm de distância após 100 passes. O que o solver deve reportar?",
+    "answers": [
+      "Pelo menos 25 cm de resíduo com um fallback totalmente esticado",
+      "Resíduo zero após relaxar a base sem avisar",
+      "Uma tolerância menor seguida de passes extras sem limite"
+    ],
+    "why": "A soma dos comprimentos dos segmentos limita a distância da ponta. Mais iterações não esticam segmentos rígidos.",
+    "practice": [
+      {
+        "question": "Seu tentáculo está perfeitamente reto e o alvo se aproxima diretamente ao longo da linha da cadeia. O tentáculo nunca dobra para alcançá-lo. O que você adiciona?",
+        "answers": [
+          "Um pequeno empurrão lateral nas juntas do meio antes de resolver",
+          "Um limite de passes muito maior para alvos nessa linha",
+          "Uma tolerância mais folgada para o solver aceitar quase chegar"
+        ],
+        "why": "Cada passe move os pontos ao longo de seus próprios segmentos, então uma cadeia reta apontada para si mesma continua reta. Mais passes repetem a mesma linha, e tolerância não cria uma dobra."
+      },
+      {
+        "question": "O braço de um personagem tem dois segmentos e precisa alcançar maçanetas, e o animador insiste que o cotovelo dobre para fora. O que você usa?",
+        "answers": [
+          "Uma solução analítica de dois ossos que permite escolher o lado da dobra",
+          "FABRIK com limite alto de passes para o resultado ficar exato",
+          "CCD do pulso para cima, rodando até o cotovelo parar de se mover"
+        ],
+        "why": "Dois segmentos podem ser resolvidos de forma exata em um passo, com a direção da dobra como entrada. Solvers iterativos custam mais e deixam o lado do cotovelo depender de onde começaram."
+      },
+      {
+        "question": "Um braço de guindaste segue um alvo que entra e sai do alcance, e ele fica estalando reto. Os segmentos precisam manter o comprimento. O que suaviza isso?",
+        "answers": [
+          "Suavizar o alvo para trás para que fique logo dentro do alcance total",
+          "Rodar mais passes enquanto o alvo estiver perto do limite do alcance",
+          "Desligar o solver sempre que o alvo ficar fora do alcance"
+        ],
+        "why": "Uma cadeia fica rígida e reta quando o alvo atinge seu comprimento total, então segure o objetivo em cerca de 98%. Passes extras não adicionam comprimento, e desligar o solver dá um salto para outra pose."
+      }
+    ]
+  }
+}

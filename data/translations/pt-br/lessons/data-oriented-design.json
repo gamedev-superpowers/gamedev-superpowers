@@ -1,0 +1,33 @@
+{
+  "source": "b4ee2b5bd57c",
+  "name": "Design orientado a dados e ECS",
+  "title": "Design orientado a dados: AoS vs SoA e a cache",
+  "tagline": "organize os dados do jeito que o loop os lê",
+  "text": "Sua atualização de movimento toca 40.000 unidades e o profiler diz que a maior parte do frame é gasta esperando, não calculando. Cada unidade é um objeto na heap de algumas centenas de bytes com posição e velocidade misturadas entre nomes, inventários e diálogos. A CPU busca memória em ==cache lines== de 64 bytes, então para ler 16 bytes úteis ela puxa 64 e joga quase tudo fora, e cada objeto mora em um lugar diferente da memória.\n\nO ==design orientado a dados== parte dos dados que o loop lê, não dos objetos do documento de design. Coloque os campos de que um sistema precisa lado a lado em arrays (==structure of arrays==), processe-os em um loop fechado sem chamadas virtuais e deixe os campos frios em outro lugar. Agora cada cache line guarda 16 floats que o loop vai usar, e o prefetcher do hardware enxerga o padrão linear e busca adiante. A palestra de Mike Acton na CppCon 2014 é o argumento clássico: o propósito de um programa é transformar dados, então projete para os dados e para o hardware em que ele roda.\n\nO custo é que o código deixa de parecer com os conceitos do jogo, e mudar o que um sistema lê pode exigir mudar o layout. Vale a pena para sistemas que tocam milhares de coisas parecidas a cada frame. Frameworks de Entity Component System já trazem esse layout embutido.",
+  "sections": {
+    "When to use it": "Grandes quantidades de entidades parecidas: projéteis, multidões, partículas, corpos físicos, peças de construção, agentes de IA; e qualquer loop que mostre memory stalls no profiler. Exagero para UI, menus e scripts de gameplay únicos, onde legibilidade vale mais do que layout de cache.",
+    "Implementation example": "```\n// orientado a objetos: cada Enemy é um objeto na heap; update() toca memória espalhada\nfor e in enemies: e.update(dt)\n// orientado a dados: um array por campo, um loop fechado por sistema\nstruct Enemies { float x[N], y[N], vx[N], vy[N]; int hp[N]; }\nfor i in 0..count: x[i] += vx[i] * dt; y[i] += vy[i] * dt     // linear, amigável ao prefetch, pronto para SIMD\n// forma ECS: o sistema roda sobre cada chunk que tem Position + Velocity\nforeach (ref Position p, in Velocity v) in query: p.value += v.value * dt\n```",
+    "Common mistakes": "Converter tudo para ECS, incluindo código que roda uma vez por frame e não ganha nada. Mudanças estruturais (adicionar ou remover componentes) dentro de loops quentes, o que move entidades entre chunks. Guardar campos grandes e pouco usados ao lado dos quentes. Medir em build de debug, onde os ganhos não aparecem. Manter referências entre entidades como ponteiros em vez de IDs."
+  },
+  "question": {
+    "question": "Seu jogo move 40.000 unidades, e 68% do frame é gasto esperando memória. Cada unidade é um objeto separado de 384 bytes, com posição e velocidade entre diálogo e inventário. O que mais ajuda?",
+    "answers": [
+      "Guardar posições e velocidades em arrays próprios, lado a lado",
+      "Remover as chamadas virtuais e fazer inline dos métodos de cada unidade",
+      "Ordenar a lista de unidades pela posição no mapa a cada frame"
+    ],
+    "why": "A CPU carrega memória de 64 em 64 bytes e usa só 16 deles por unidade. Em arrays compactados todo byte carregado é usado, e uma instrução pode mover oito unidades. Fazer inline não muda o que é carregado, e ordenar não deixa as unidades menores.",
+    "practice": [
+      {
+        "question": "Um loop percorre 50.000 slots de projéteis, e 85% deles estão vazios. Ele testa if (p.alive) para cada um. Como eliminar esse teste?",
+        "answers": [
+          "Manter os projéteis ativos na frente e iterar só sobre eles",
+          "Guardar as flags de ativo em uma bit mask e ler 64 por vez",
+          "Colocar um projétil stub com Update() vazio em cada slot vazio"
+        ],
+        "why": "Quando um projétil morre, mova o último ativo para o slot dele. Os ativos ficam juntos, e o loop nunca toca um slot vazio. Uma bit mask os encontra mais rápido, mas os deixa espalhados, e um stub ainda custa uma chamada por slot vazio."
+      }
+    ]
+  },
+  "hint": "Cada quadrado é um pequeno bloco de memória. O robô visita o que o loop precisa para mover cada objeto."
+}

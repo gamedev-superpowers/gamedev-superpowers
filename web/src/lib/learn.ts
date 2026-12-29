@@ -11,7 +11,7 @@ import {
 } from './handbook';
 import { renderInline, stripMarks } from './markdown';
 import { url } from './site';
-import { chapterTitleIn, lessonsIn } from './translations';
+import { chapterSummaryIn, chapterTitleIn, getBuildIn, lessonOrFallback, lessonsIn, stageIn } from './translations';
 
 export const CHAPTER_CAPSTONES: Record<string, string> = {
   history: 'game-loop-arcade',
@@ -28,15 +28,32 @@ export const CHAPTER_CAPSTONES: Record<string, string> = {
   net: 'networked-multiplayer',
 };
 
-export const areas = stages.map((stage, index) => ({
-  number: index + 1,
-  name: stage.name,
-  pitch: stage.pitch,
-  tone: stageTone(index + 1),
-  chapters: courseChapters
-    .filter((chapter) => chapter.stage === index + 1)
-    .map((chapter) => ({ ...chapter, place: placeFor(chapter.number - 1), capstone: getBuild(CHAPTER_CAPSTONES[chapter.id]) })),
-}));
+export function areasIn(language = 'en') {
+  return stages.map((stage, index) => {
+    const localized = stageIn(language, stage.name, stage.pitch);
+    return {
+      number: index + 1,
+      name: localized.name,
+      pitch: localized.pitch,
+      tone: stageTone(index + 1),
+      chapters: courseChapters
+        .filter((chapter) => chapter.stage === index + 1)
+        .map((chapter) => {
+          const capSlug = CHAPTER_CAPSTONES[chapter.id];
+          return {
+            ...chapter,
+            title: chapterTitleIn(language, chapter.id),
+            summary: chapterSummaryIn(language, chapter.id),
+            lessons: chapter.lessons.map((lesson) => lessonOrFallback(language, lesson.slug)),
+            place: placeFor(chapter.number - 1),
+            capstone: capSlug ? getBuildIn(language, capSlug) : getBuild(capSlug),
+          };
+        }),
+    };
+  });
+}
+
+export const areas = areasIn('en');
 
 /** The catalog as /learn.json, for the scripts that look lessons up in the browser. */
 export function buildLearnPayload(language = 'en') {
@@ -44,7 +61,7 @@ export function buildLearnPayload(language = 'en') {
     lessonBaseUrl: url(language === 'en' ? 'lessons/' : `${language}/lessons/`),
     chapters: courseChapters.map((chapter) => ({
       id: chapter.id,
-      title: chapter.title,
+      title: chapterTitleIn(language, chapter.id),
       lessons: chapter.lessons.map((lesson) => lesson.slug),
     })),
     lessons: lessonsIn(language).map((lesson) => ({

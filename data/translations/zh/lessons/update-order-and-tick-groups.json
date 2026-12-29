@@ -1,0 +1,33 @@
+{
+  "source": "7988494fc105",
+  "name": "更新顺序与 Tick 组",
+  "title": "脚本执行顺序与 Tick 组",
+  "tagline": "每帧谁先跑，决定了画面里的东西会不会慢半拍",
+  "text": "你的游戏稳稳锁在 120 fps，但主角转身时，手里的剑肉眼可见地拖在手后面。并不是什么东西跑慢了，只是剑在动画移动手之前就读取了手的位置，所以它画出来的永远是手一帧前的位置。\n\n引擎每帧都会更新大量对象，==更新顺序==决定了每个对象看到的是什么状态。引擎为此提供了==阶段==（phases）：输入、固定物理步进、玩法、动画与 IK、供附着物体使用的后期更新、相机，最后是渲染。Unity 有 Update、FixedUpdate、LateUpdate 以及 Script Execution Order；Unreal 有 ==tick 组==（PrePhysics、DuringPhysics、PostPhysics、PostUpdateWork）和 Actor 之间的 tick 依赖；Godot 有带优先级的 _process 和 _physics_process。核心原则是数据单向流动：输入、模拟、动画、附着物、相机、渲染。\n\n代价在于，顺序是一项你必须刻意做出、并且持续维护的设计决策。每个新系统都需要归属一个阶段，有时还要声明对另一个系统的显式依赖；只要有一个依赖指反了方向，一帧延迟就会卷土重来。一个能按实际运行顺序列出所有系统的调试视图，比任何口头规定都管用。",
+  "sections": {
+    "When to use it": "始终需要，但对相机、附着物、带 IK 的角色、物理驱动的对象，以及任何读取其他对象变换（transform）的逻辑最为关键。尽早定好顺序；后期再拆解会非常痛苦。",
+    "Implementation example": "```\nphases = [Input, PreSim, Fixed, Sim, Anim, PostAnim, Camera, UI]\n\ndef frame(dt):\n    run(Input)\n    run(PreSim, dt)\n    acc += dt\n    while acc >= FIXED: run(Fixed, FIXED); acc -= FIXED\n    run(Sim, dt)\n    run(Anim, dt)        // 姿态与 IK\n    run(PostAnim, dt)    // 武器吸附到最终手部姿态\n    run(Camera, dt)      // 跟随最终玩家变换\n    run(UI, dt)\n    render(alpha = acc / FIXED)\n\ndef run(phase, dt):\n    for s in topoSort(systems[phase], by=dependsOn): s.update(dt)\n```",
+    "Common mistakes": "把相机放在 Update 里而不是移动和动画之后，导致画面抖动。依赖对象碰巧被创建或加载的顺序，这在编辑器和打包版本里往往不一致。在写入物理结果的同一个阶段去读取它。成千上万个微小的逐对象 Update 调用带来高昂的调用开销。把脚本执行顺序或 tick 依赖当创可贴贴在几百个脚本上，而不是理顺数据流。把依赖帧率的移动混进固定物理步进里，或者反过来。"
+  },
+  "question": {
+    "question": "你的游戏稳定运行在 120 fps。玩家手里的剑总是比手慢一帧，角色转身时非常明显。原因是什么？",
+    "answers": [
+      "剑的位置是在动画移动手之前计算的",
+      "手部骨骼每秒只更新 60 次",
+      "子对象获取父对象的位置本来就会晚一帧"
+    ],
+    "why": "剑读取手部位置的时机太早，拿到了上一帧的数据。把它放到动画之后的更新组即可。骨骼每帧都会做动画，引擎在同一帧内也会传递父对象的位置。",
+    "practice": [
+      {
+        "question": "一个物理木箱在 50 Hz 的 FixedUpdate 中移动，相机在 144 Hz 的 Update 中移动。其他东西都很顺滑，唯独木箱在抖动。怎么修？",
+        "answers": [
+          "在木箱最近两次物理位置之间插值绘制",
+          "把相机也移到 50 Hz 的 FixedUpdate 中更新",
+          "把物理放到 Update 里，按每帧时长步进"
+        ],
+        "why": "木箱每秒只更新 50 次位置，在 144 Hz 屏幕上，有的位置会停留两帧，有的停留三帧。在最近两次位置之间插值就能填平空隙。相机降到 50 Hz 会让整个画面一起抖，变步长物理则会导致结果不稳定。"
+      }
+    ]
+  },
+  "hint": "一个挥剑的机器人。小图放大了手部。"
+}

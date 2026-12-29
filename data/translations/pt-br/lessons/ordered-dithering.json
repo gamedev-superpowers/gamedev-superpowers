@@ -1,0 +1,81 @@
+{
+  "source": "acef1de06888",
+  "name": "Dithering: ordenado, difusão de erro e blue noise",
+  "title": "Dithering: Bayer, Floyd-Steinberg e blue noise",
+  "tagline": "Troque alguns pixels a mais por mais tons e mantenha o padrão parado quando a câmera se move",
+  "text": "==Dithering== faz poucas cores parecerem muitas. Você não consegue mostrar 40% de cinza só com preto e branco, mas consegue mostrar um padrão de pixels cuja média é 40% de cinza, e o olho faz a mistura. Existem três famílias. O ==dithering ordenado== compara cada pixel com um mapa de limiares repetido pela tela; uma matriz de Bayer cria uma hachura regular que é barata, paralela e idêntica a cada frame. A ==difusão de erro==, como Floyd–Steinberg, arredonda um pixel e empurra o erro restante para os vizinhos ainda não visitados; fica melhor em imagens paradas, mas cada pixel depende dos anteriores, então é serial e uma pequena mudança em qualquer ponto se propaga. ==Blue noise== também é um mapa de limiares, com sua energia empurrada para altas frequências, então não mostra grade nem aglomerados.\n\nDithering não serve só para arte 1-bit. Um pouco de ruído adicionado antes do arredondamento esconde banding em gradientes de 8 bits e céus HDR, e comparar o alpha com um limiar dá transparência screen-door sem ordenação. A parte difícil em jogos é a estabilidade: se o padrão fica colado na tela enquanto os objetos se movem, ele “nada”. Return of the Obra Dinn mapeia seu padrão em uma esfera em vez da tela plana, para que gire com a visão — por isso é a referência para estudar.",
+  "sections": {
+    "When to use it": "Use para limites rígidos de cor (visuais 1-bit, 4-bit, CGA ou Game Boy), para esconder banding em gradientes escuros, neblina e saída HDR (ruído de cerca de um degrau antes de arredondar para 8 bits), e para transparência barata ou cross-fade de LOD sem ordenação. NÃO use dithering ordenado ou difusão de erro para obter tons suaves em uma tela de alta resolução em movimento: ele cintila quando a câmera faz pan, e o anti-aliasing temporal borra o resultado. Para banding, adicione blue noise de cerca de um bit menos significativo, ou renderize em maior precisão. Rode Floyd-Steinberg só em imagens pré-geradas, nunca por frame.",
+    "Implementation example": "```\n// Dither ordenado: mapa de limiar é Bayer 4x4 ou uma textura de blue noise\nconst float BAYER4[16] = float[16](\n   0., 8., 2.,10.,\n  12., 4.,14., 6.,\n   3.,11., 1., 9.,\n  15., 7.,13., 5.);\nfloat threshold(ivec2 p) {\n  return (BAYER4[(p.y & 3) * 4 + (p.x & 3)] + 0.5) / 16.0;\n  // blue noise: return texelFetch(blueNoise, p & 63, 0).r;\n}\nvec3 dither(vec3 color, ivec2 pixel, float levels) { // cores por canal\n  float t = threshold(pixel);\n  return floor(color * (levels - 1.0) + t) / (levels - 1.0);\n}\n// Floyd-Steinberg (apenas imagens paradas): arredonda pixel (x,y), err = old - new, então\n// soma err*7/16 em (x+1,y), 3/16 em (x-1,y+1), 5/16 em (x,y+1), 1/16 em (x+1,y+1)\n```",
+    "With an artist’s eye": "À mão, use em pequenas doses: na emenda entre dois tons, ou em materiais ásperos como pedra e ferrugem. Em coisas lisas como vidro ou pele, parece areia. Ruído fino também pode ==esconder banding== em gradientes modernos, usando o mesmo princípio com um padrão pequeno demais para ser visto.",
+    "Practice": "Converta uma foto para quatro cores sem dithering, com ordenado e com difusão de erro. Escolha uma para um pôster.\n\nDiga em voz alta: “Duas faixas e uma linha de dither entre elas. Já basta.”",
+    "Common mistakes": "Fazer dithering no espaço errado: limiares aplicados a valores codificados em sRGB deixam o brilho médio do padrão errado, então trabalhe em luz linear e codifique depois, ou aceite o desvio de propósito. Usar ruído branco (um número aleatório novo por pixel) onde Bayer ou blue noise serviriam: ele forma aglomerados e, se redesenhado todo frame, cintila. Escalar uma imagem com dithering usando filtragem ou fator fracionário, o que transforma o padrão em pasta; renderize em baixa resolução e amplie por inteiros com amostragem nearest. Rodar difusão de erro todo frame: sua dependência serial é lenta na GPU e qualquer mudança faz a imagem inteira ferver depois dela. Usar uma textura de blue noise que não se repete sem emenda, deixando uma costura visível a cada 64 pixels. Ao esconder banding, adicionar o ruído antes do tone mapping ou da codificação sRGB: nesse caso ele precisa ser o último passo antes de arredondar para o formato da tela."
+  },
+  "family": {
+    "intro": "Métodos de dither, do mais antigo ou simples ao mais recente.",
+    "rows": [
+      {
+        "name": "Ordenado (matriz de Bayer)",
+        "when": "1973",
+        "idea": "Comparar cada pixel com uma pequena matriz de limiares repetida.",
+        "cost": "Uma consulta por pixel, totalmente paralelo",
+        "good": "Estável entre frames, rápido, parece intencional",
+        "bad": "Hachura visível, repetitiva em poucos níveis"
+      },
+      {
+        "name": "Difusão de erro (Floyd-Steinberg)",
+        "when": "1976",
+        "idea": "Arredondar um pixel e empurrar o erro para os vizinhos ainda não visitados.",
+        "cost": "Passada serial pela imagem",
+        "good": "Melhor visual em imagens paradas",
+        "bad": "Ferve quando a imagem muda; não roda por pixel em paralelo"
+      },
+      {
+        "name": "Máscara de blue noise",
+        "when": "1993",
+        "idea": "Comparar com uma textura pré-calculada cujo ruído não tem baixas frequências.",
+        "cost": "Uma leitura de textura",
+        "good": "Sem grade, sem aglomerados, tão barato quanto o ordenado",
+        "bad": "Precisa de textura tileable; parece granulado em poucos níveis"
+      },
+      {
+        "name": "Dither ordenado de paleta arbitrária",
+        "when": "2011",
+        "idea": "Misturar as duas ou três cores mais próximas da paleta com um mapa de limiares quando os níveis não são uniformes.",
+        "cost": "Algumas buscas na paleta por pixel",
+        "good": "Funciona com paletas fixas de console e permanece estável",
+        "bad": "Mais lento que quantização uniforme"
+      }
+    ]
+  },
+  "question": {
+    "question": "Árvores distantes no seu jogo 3D desaparecem gradualmente por um padrão de pontos 4×4 fixo na tela. Quando a câmera gira devagar, as árvores sumindo cintilam. Por quê?",
+    "answers": [
+      "O padrão fica parado enquanto as árvores se movem atrás dele",
+      "Um padrão 4×4 tem só 4 degraus, então o fade pula",
+      "Os pontos desligam o teste de profundidade, então galhos de trás aparecem"
+    ],
+    "why": "Cada ponto decide se seu pixel é desenhado. Conforme a árvore desliza, suas bordas ficam ligando e desligando. Um padrão 4×4 tem 16 degraus e não mexe no teste de profundidade. Prenda o padrão à árvore, ou troque um padrão de blue noise a cada frame e deixe o anti-aliasing temporal (TAA) fazer a média.",
+    "practice": [
+      {
+        "question": "Neblina escura mostra faixas de cinza porque 8 bits têm poucos degraus. Você as esconde com um pouco de ruído, no máximo meio degrau (±0,5). Por que blue noise fica mais limpo que ruído aleatório comum da mesma força?",
+        "answers": [
+          "Seus pontos são distribuídos uniformemente, então cada área pequena mantém a média certa",
+          "Seus pontos são azuis, e o olho enxerga mal detalhes finos em luz azul",
+          "Precisa de metade dos bits, então 4 bits ficam tão bons quanto 8 bits"
+        ],
+        "why": "Ruído aleatório forma aglomerados e buracos, e o olho vê isso como manchas. Blue noise mantém os pontos espaçados de forma uniforme e fina o bastante para se fundir em um tom suave. O nome descreve quão fino é o padrão e não tem nada a ver com cor. O número de bits continua o mesmo."
+      },
+      {
+        "question": "Um gradiente de céu escuro no seu jogo mostra degraus visíveis. Qual é o conserto mais barato?",
+        "answers": [
+          "Adicionar uma quantidade mínima de ruído antes da saída final",
+          "Aumentar a resolução da textura",
+          "Usar um azul mais saturado"
+        ],
+        "why": "Os degraus vêm da saída em 8 bits. Um ruído de cerca de um nível quebra as bordas e o olho faz a média."
+      }
+    ]
+  },
+  "hint": "Observe a rampa embaixo. As mesmas poucas tintas fazem muito mais tons quando um padrão 4 × 4 controla com que frequência cada tinta aparece."
+}

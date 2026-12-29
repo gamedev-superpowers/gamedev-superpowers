@@ -1,0 +1,79 @@
+{
+  "source": "ff1e450fd06a",
+  "name": "Interpolação e extrapolação (netcode)",
+  "title": "Interpolação de snapshots vs extrapolação em netcode",
+  "tagline": "mostre o passado com suavidade, estime o presente com cuidado",
+  "text": "Snapshots do servidor chegam de 20 a 60 vezes por segundo, nunca na hora exata, e alguns nunca chegam. Se você desenhar jogadores remotos na posição mais nova recebida, eles se movem aos trancos e dão saltos sempre que um pacote atrasa. A ==interpolação de snapshots== os desenha um pouco no passado: o cliente armazena snapshots em buffer e os reproduz com suavidade, misturando os dois que cercam um instante ligeiramente atrás do mais recente.\n\nO ==atraso de interpolação== é o preço. Na demo, a faixa de baixo roda 150 ms atrás do movimento ao vivo: 50 ms de trânsito e 100 ms de buffer. Esse buffer precisa cobrir pelo menos dois intervalos de snapshot mais o ==jitter== da rede, senão a reprodução fica sem dados e precisa ==extrapolar== (estimar para a frente) ou parar. Os jogos da Valve em Source usam 100 ms por padrão; jogos competitivos reduzem isso com taxas de envio maiores. Como jogadores remotos aparecem no passado, o servidor precisa de lag compensation para julgar tiros contra o que o atirador viu.",
+  "sections": {
+    "When to use it": "Use para movimento remoto quando as atualizações forem esparsas ou irregulares. Trate teleportes como descontinuidades e limpe amostras antigas.",
+    "Implementation example": "Exemplo com timestamps sincronizados do servidor.\n\n```\ntarget = estimatedServerTime() - transit - extraBuffer\na, b = snapshots.around(target)\nif a and b and b.time > a.time:\n    t = (target - a.time) / (b.time - a.time)\n    position = lerp(a.position, b.position, t)\nelif a:\n    position = a.position + a.velocity * min(target - a.time, 0.25)\nelif b:\n    position = b.position\n```",
+    "Common mistakes": "Definir a transform remota direto a partir de cada pacote. Um atraso de interpolação menor que o intervalo de envio mais o jitter, fazendo o buffer secar o tempo todo. Extrapolar para sempre. Interpolar o jogador local (ele passa a atrasar em relação ao input). Usar o horário local de recebimento em vez dos timestamps do servidor."
+  },
+  "family": {
+    "intro": "Arquiteturas de sincronização multiplayer trocam responsividade de input, largura de banda, resistência a trapaças e determinismo da simulação.",
+    "rows": [
+      {
+        "name": "Lockstep determinístico",
+        "when": "Anos 1990 → (RTS)",
+        "idea": "Envia apenas inputs dos jogadores; cada par roda uma simulação idêntica em ponto fixo no mesmo tick.",
+        "cost": "banda minúscula, atraso de input = RTT",
+        "good": "escala para milhares de unidades de RTS com kilobytes por segundo",
+        "bad": "um par lento trava todo mundo; bugs de dessincronização em ponto flutuante são implacáveis"
+      },
+      {
+        "name": "Rollback netcode (GGPO)",
+        "when": "2006 → (jogos de luta)",
+        "idea": "Prevê inputs remotos localmente com atraso zero; se o input real divergir, volta o estado e avança rápido.",
+        "cost": "ressimulação extra na CPU",
+        "good": "sensação local precisa em jogos de luta 1v1 e ação sensíveis a frame",
+        "bad": "exige salvar/restaurar snapshots de forma rápida e determinística; pesado para muitos jogadores"
+      },
+      {
+        "name": "Snapshots autoritativos do servidor + interpolação",
+        "when": "1999 → (Quake III, Source)",
+        "idea": "O servidor simula a verdade e transmite snapshots do mundo; clientes renderizam entidades remotas ~100 ms no passado.",
+        "cost": "banda moderada, movimento remoto suave",
+        "good": "resistente a trapaças, esconde jitter comum de pacotes para atores remotos",
+        "bad": "o jogador local parece pesado se não for combinado com previsão no cliente"
+      },
+      {
+        "name": "Previsão no cliente + lag compensation",
+        "when": "1996 → (QuakeWorld), com rewind de acerto desde Half-Life",
+        "idea": "Prevê o próprio movimento imediatamente, reconcilia com snapshots do servidor e rebobina hitboxes no servidor nos tiros.",
+        "cost": "buffers de histórico no servidor + código de movimento compartilhado",
+        "good": "controles responsivos de FPS/ação mesmo com 80–120 ms de ping",
+        "bad": "atiradores com ping alto podem acertar alvos que já se abaixaram atrás de cobertura localmente"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um servidor envia 20 atualizações por segundo, uma a cada 50 ms, e elas chegam até 18 ms adiantadas ou atrasadas. Com um buffer de 50 ms, os outros jogadores engasgam. Por que 100 ms é melhor?",
+    "answers": [
+      "Guarda duas atualizações, então uma atrasada ainda está lá antes de ser necessária",
+      "Dá tempo ao cliente para calcular a física entre duas atualizações por conta própria",
+      "Coleta pontos suficientes para desenhar uma curva à frente da atualização mais recente"
+    ],
+    "why": "Para mover com suavidade, o jogo precisa de uma atualização antes e outra depois do instante que desenha. Com 50 ms de buffer, uma atualização que atrasa só 10 ms deixa o jogo sem destino para interpolar. Com 100 ms há mais uma de reserva. O cliente não simula os outros jogadores, e uma curva além da atualização mais recente seria chute.",
+    "practice": [
+      {
+        "question": "Um corredor estava em x = 4 m aos 100 ms e em x = 10 m aos 160 ms. Onde a interpolação linear desenha o corredor aos 120 ms?",
+        "answers": [
+          "Em 6 m, porque passou um terço do tempo",
+          "Em 7 m, porque é a metade entre 4 m e 10 m",
+          "Em 8 m, porque 120 ms são dois terços do caminho"
+        ],
+        "why": "As duas atualizações têm 60 ms de diferença, e passaram 20 ms disso. Isso é um terço. Um terço dos 6 m entre os dois pontos é 2 m, e 4 m mais 2 m dá 6 m. A metade acontece aos 130 ms, e dois terços aos 140 ms."
+      },
+      {
+        "question": "Três atualizações seguidas se perdem, e seu jogo mantém um inimigo correndo na última velocidade conhecida por 400 ms. Ele atravessa uma parede e depois salta de volta. Como limitar o estrago?",
+        "answers": [
+          "Estimar por no máximo 100 a 150 ms, desacelerar e suavizar o retorno depois",
+          "Estimar por até 1.000 ms, mas testar o caminho estimado contra as paredes",
+          "Parar o inimigo na primeira atualização perdida e saltar quando a próxima chegar"
+        ],
+        "why": "Quanto mais você estima, mais se afasta do que o jogador realmente fez. Uma estimativa curta cobre a maioria das lacunas, e suavizar o retorno esconde o resto. Testar contra paredes evita atravessá-las, mas o caminho continua inventado. Parar na hora torna visível toda atualização perdida."
+      }
+    ]
+  },
+  "hint": "Um robô controlado por outro jogador. Sua posição chega algumas vezes por segundo, e algumas mensagens se perdem (pontos rosa). O contorno mostra onde ele realmente está."
+}

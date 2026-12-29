@@ -1,0 +1,33 @@
+{
+  "source": "4a7d265d7583",
+  "name": "Profiling e instrumentação",
+  "title": "Como fazer profiling de um jogo: marcadores e capturas",
+  "tagline": "meça primeiro, depois dê nome ao que você mediu",
+  "text": "Você passa dois dias deixando a IA mais rápida, e o jogo continua exatamente na mesma taxa de frames. A IA nunca foi o problema, e nada avisou você porque nada foi medido.\n\n==Profiling== significa medir para onde o tempo de frame e a memória realmente vão antes de mudar qualquer coisa. ==Instrumentação== é adicionar escopos de tempo nomeados e contadores ao seu próprio código, para que ele apareça no profiler ao lado do trabalho da engine. Sem isso, vários sistemas podem se esconder dentro de um único bloco grande chamado “Tick”. Unreal Insights, Unity Profiler e Tracy mostram escopos em uma linha do tempo por thread. O Profiler embutido do Godot detalha o tempo das funções de script.\n\nA disciplina está na ordem. Faça profiling em uma build próxima de release no hardware alvo com vsync desligado, seguindo um trajeto repetível. Primeiro descubra qual thread é o gargalo: game thread, render thread ou GPU (veja CPU-bound ou GPU-bound). Depois aprofunde nesse ponto e observe os ==piores frames== e o percentil 99, não a média, porque os jogadores sentem as travadinhas. Mantenha os escopos no código; um profiler só é útil se a próxima pessoa conseguir lê-lo.",
+  "sections": {
+    "When to use it": "Sempre, antes de otimizar qualquer coisa, e continuamente no CI ou em builds noturnas no hardware alvo. Especialmente quando uma travadinha não tem causa óbvia ou quando uma “otimização” precisa ser provada.",
+    "Implementation example": "```\n// Unreal. Declare o contador uma vez no escopo do arquivo.\nTRACE_DECLARE_INT_COUNTER(AI_ActiveAgents, TEXT(\"AI/ActiveAgents\"));\n\nvoid AISystem::Tick(float dt) {\n    TRACE_CPUPROFILER_EVENT_SCOPE(AI_Tick);\n    TRACE_COUNTER_SET(AI_ActiveAgents, Agents.Num());\n    {\n        TRACE_CPUPROFILER_EVENT_SCOPE(AI_Perception);\n        UpdatePerception(dt);\n    }\n    {\n        TRACE_CPUPROFILER_EVENT_SCOPE(AI_Repath);\n        UpdatePendingPaths();\n    }\n}\n```",
+    "Common mistakes": "Fazer profiling no editor, onde o overhead do editor encobre o custo do jogo. Deixar o vsync ligado, fazendo todo frame parecer 16,7 ms. Olhar apenas o tempo médio de frame e ignorar as travadinhas. Otimizar o sistema de que você suspeita em vez do que a captura mostra. Instrumentar em um nível tão fino que os próprios marcadores passam a custar tempo."
+  },
+  "question": {
+    "question": "Você trabalha por dois dias até o código de IA levar 4 ms a menos na CPU, mas o jogo continua em 45 fps (22,2 ms por frame). O profiler mostra 11 ms na CPU e 22 ms na GPU. O que deu errado?",
+    "answers": [
+      "A GPU leva mais tempo e define a taxa de frames, então uma CPU mais rápida não muda nada",
+      "O profiler deixa o código de IA de fora, então os 4 ms não aparecem no tempo de frame",
+      "A CPU precisa levar menos da metade do tempo da GPU antes que a taxa de frames suba"
+    ],
+    "why": "A CPU e a GPU trabalham ao mesmo tempo, então um frame leva o tempo da mais lenta das duas. Aqui é a GPU, com 22 ms. Descubra qual lado é mais lento antes de acelerar qualquer coisa. Os 4 ms realmente foram economizados, mas no lado que já tinha folga, e nenhuma regra exige metade do tempo da GPU.",
+    "practice": [
+      {
+        "question": "Você quer saber quanto custa um frame do seu jogo. Por que medir uma build empacotada na máquina alvo com VSync desligado, e não o jogo no editor?",
+        "answers": [
+          "O editor adiciona trabalho próprio, e o VSync arredonda os tempos de frame para cima",
+          "O editor desenha o jogo na CPU, então não diz nada sobre a GPU",
+          "Uma build empacotada roda em uma única thread, então seus tempos são mais fáceis de ler"
+        ],
+        "why": "O editor também desenha suas próprias janelas e executa checagens que os jogadores nunca têm. Com VSync, o frame espera a tela, então em um monitor de 60 Hz você só vê 16,7 ou 33,3 ms e não sabe se uma mudança ajudou. O editor usa sim a GPU, e uma build empacotada usa tantas threads quanto antes."
+      }
+    ]
+  },
+  "hint": "O mesmo jogo medido duas vezes. A cada poucos segundos, um frame fica lento. Uma build de editor e o vsync escondem os números reais, então experimente os dois também."
+}

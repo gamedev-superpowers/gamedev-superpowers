@@ -1,0 +1,62 @@
+{
+  "source": "6320b9268e46",
+  "name": "Renderização HDR e bloom",
+  "title": "HDR e bloom: como os jogos fazem a luz brilhar",
+  "tagline": "mantenha a luz mais brilhante que o branco e depois deixe-a irradiar",
+  "text": "Aponte uma câmera para um poste de rua à noite e a lâmpada brilha: a luz vaza além das bordas para a escuridão. Renderize essa mesma lâmpada em uma imagem comum de 8 bits e ela vira apenas um disco branco, exatamente tão claro quanto uma folha de papel branco, porque a imagem não consegue guardar nada acima de 1,0.\n\nA ==renderização HDR== resolve o armazenamento. A iluminação vai para um buffer de ponto flutuante, geralmente half floats de 16 bits, de modo que um pixel pode guardar 1,0 para papel, 20 para uma lâmpada e 5.000 para o sol, e um tone mapper comprime tudo para a faixa da tela no final. O ==bloom== então simula o halo que uma lente ou o olho adiciona. Ele só funciona em valores HDR, porque só ali a lâmpada é diferente do papel. A receita moderna, da palestra de Jorge Jimenez sobre Call of Duty: Advanced Warfare (2014), dispensa limiar de brilho: reduza a imagem HDR por cinco ou seis ==níveis de mip== à meia resolução, borre cada um um pouco na subida, tire a média e misture uma pequena fração do resultado sobre a cena. 15 por cento é um bom ponto de partida.\n\nO custo é baixo porque cada mip tem um quarto dos pixels do anterior, então a cadeia inteira custa pouco mais que um passe em resolução total, e a cauda larga e suave do brilho vem quase de graça. O problema é a cintilação. Um único pixel muito quente, como um reflexo especular, pode virar uma mancha piscando, então o primeiro downsample pondera cada pixel por 1 / (1 + brilho). Jogos mais antigos usavam um limiar e um desfoque Gaussiano grande ou Kawase, o que é mais fácil de direcionar, mas custa mais para a mesma largura.",
+  "sections": {
+    "When to use it": "Use renderização HDR em qualquer jogo 3D com iluminação real, materiais emissivos, sol ou céu: ela é a base para tone mapping, exposição e luzes baseadas em física. Use bloom quando fontes brilhantes precisarem parecer brilhantes: sol e céu, fogo, neon, magia, lasers, brilhos especulares em superfícies molhadas e transições para clarões brancos. Evite bloom quando o estilo de arte for chapado, nítido ou pixel-perfect, quando uma área clara vier de valores estourados em vez de luz real, ou em uma GPU muito fraca onde uma cadeia de mips em tela cheia custe mais do que o efeito vale. Em um jogo 2D você pode simular o mesmo visual com sprites aditivos de brilho. Se só alguns objetos devem brilhar, dê a eles valores emissivos acima de 1 e mantenha a intensidade global baixa.",
+    "Implementation example": "```\n// 1. scene (HDR) -> mips[0..5], cada um com metade do tamanho anterior\n// 13 taps, deslocamentos em texels de origem: a..i em grade 5x5 (+-2), j k l m em (+-1, +-1)\nvec3 down13(sampler2D s, vec2 uv, vec2 px) {\n  vec3 e = tex(s, uv),\n       a = tex(s, uv + px * vec2(-2, 2)), b = tex(s, uv + px * vec2(0, 2)), c = tex(s, uv + px * vec2(2, 2)),\n       d = tex(s, uv + px * vec2(-2, 0)),                                   f = tex(s, uv + px * vec2(2, 0)),\n       g = tex(s, uv + px * vec2(-2,-2)), h = tex(s, uv + px * vec2(0,-2)), i = tex(s, uv + px * vec2(2,-2)),\n       j = tex(s, uv + px * vec2(-1, 1)), k = tex(s, uv + px * vec2(1, 1)),\n       l = tex(s, uv + px * vec2(-1,-1)), m = tex(s, uv + px * vec2(1,-1));\n  return e*0.125 + (a+c+g+i)*0.03125 + (b+d+f+h)*0.0625 + (j+k+l+m)*0.125;\n}\n// só no primeiro nível: pondere cada uma das 5 caixas por 1 / (1 + luma) para que um pixel quente não domine\n// 2. mips[5] -> subida: filtro tenda 3x3 no raio r, somado ao próximo mip\nvec3 up(sampler2D lowMip, vec2 uv, vec2 px) {\n  vec3 s = tex(lowMip, uv) * 4.0;                        // pesos 1 2 1 / 2 4 2 / 1 2 1\n  s += (tex(lowMip, uv + vec2(-px.x, 0)) + tex(lowMip, uv + vec2(px.x, 0))\n      + tex(lowMip, uv + vec2(0, -px.y)) + tex(lowMip, uv + vec2(0, px.y))) * 2.0;\n  s += tex(lowMip, uv + px * vec2(-1, -1)) + tex(lowMip, uv + px * vec2(1, -1))\n     + tex(lowMip, uv + px * vec2(-1, 1)) + tex(lowMip, uv + px * vec2(1, 1));\n  return s / 16.0;\n}\n// 3. antes do tone mapping. Seis níveis somados ficam seis vezes claros demais, então divida pela quantidade\ncolor = mix(scene, bloom / 6.0, 0.15);   // preserva o brilho médio, ao contrário de scene + bloom\n```",
+    "Common mistakes": "Aplicar bloom depois do tone mapping, quando os valores já estão cortados, fazendo só pixels brancos brilharem com cara de névoa cinza. Somar bloom por cima (scene + bloom) em vez de misturar, de modo que aumentar o efeito clareia a imagem inteira e lava o contraste. Somar os níveis sem dividir pela quantidade, o que ilumina paredes comuns também. Usar um limiar seco sem transição suave (soft knee), fazendo o brilho ligar e desligar de repente quando objetos cruzam o limite. Usar poucos mips ou passes em resolução total, deixando o brilho minúsculo ou caro em milissegundos. Não proteger contra fireflies, fazendo um único pixel especular piscar como um clarão na tela inteira. Aplicar bloom depois da composição da UI, fazendo a UI brilhar junto."
+  },
+  "family": {
+    "intro": "Formas de borrar as partes brilhantes da imagem, da mais barata à mais flexível.",
+    "rows": [
+      {
+        "name": "Desfoque de Kawase",
+        "when": "2003",
+        "idea": "Repete um desfoque de quatro amostras com deslocamentos crescentes, usando o filtro bilinear da GPU para fazer a média de mais pixels por amostra.",
+        "cost": "Alguns passes baratos em resolução reduzida.",
+        "good": "Rápido, sem kernels grandes, leve em hardware antigo.",
+        "bad": "Passes e deslocamentos são ajustados no olho; a forma do brilho é menos controlável."
+      },
+      {
+        "name": "Limiar mais Gaussiano separável",
+        "when": "2004",
+        "idea": "Extrai os pixels brilhantes, borra na horizontal e depois na vertical em resolução reduzida e soma de volta.",
+        "cost": "Dois passes por desfoque em 1/4 da resolução mais um passe de brilho.",
+        "good": "Simples, fácil de direcionar pela arte via limiar, roda em qualquer lugar.",
+        "bad": "Um brilho largo exige kernel grande ou muitas iterações; o limiar pode gerar saltos."
+      },
+      {
+        "name": "Cadeia de mips com downsample e upsample",
+        "when": "2014",
+        "idea": "Filtra descendo por mips à meia resolução e soma os níveis com filtro tenda na subida, sem limiar e com baixa força de mistura.",
+        "cost": "Cerca de 12 passes pequenos, baratos porque os mips encolhem rápido.",
+        "good": "Brilho largo, suave, que conserva energia e não dá saltos.",
+        "bad": "Menos controle sobre a forma do brilho; precisa de proteção contra fireflies."
+      }
+    ]
+  },
+  "question": {
+    "question": "Você adicionou bloom. Agora um reflexo minúsculo e muito brilhante em uma espada vira uma mancha grande de luz que pisca enquanto a espada se move. O que acaba com a cintilação mantendo o brilho?",
+    "answers": [
+      "Ponderar cada pixel por 1 / (1 + brilho) na primeira redução da imagem",
+      "Armazenar a imagem em 8 bits em vez de 16, para que o reflexo não passe de 1,0",
+      "Adicionar o bloom depois do tone mapping, quando o reflexo já foi reduzido a branco"
+    ],
+    "why": "O reflexo é um único pixel que aparece e some, e a cada vez o bloom o espalha por uma área grande. Com o peso menor, um pixel isolado muito quente não consegue ofuscar os vizinhos, enquanto uma lâmpada grande continua brilhante. Com 8 bits, ou depois do tone mapping, todas as luzes são cortadas para branco antes de o bloom vê-las, então as lâmpadas também perdem o brilho.",
+    "practice": [
+      {
+        "question": "Seu bloom soma seis cópias borradas da imagem e mistura 5 por cento da soma na cena. Uma parede cinza comum sem lâmpadas fica um quarto mais clara. O que está errado?",
+        "answers": [
+          "A soma é seis vezes mais brilhante que a parede, então divida pelo número de cópias",
+          "A parede está contando como luz forte, então suba o limiar até só lâmpadas brilharem",
+          "O desfoque é estreito demais, então adicione mais cópias até a luz se espalhar para fora de vista"
+        ],
+        "why": "Em uma parede lisa cada cópia borrada parece com a própria parede, então seis delas ficam seis vezes mais claras: 0,95 + 0,05 × 6 = 1,25. Dividindo por seis, a mistura deixa áreas planas como estão. Um limiar só esconderia o erro nessa parede, e mais cópias deixam a soma ainda maior."
+      }
+    ]
+  },
+  "hint": "Observe a lâmina pulsar ao lado do capacete branco. Cortar antes deixa ambos igualmente claros. Mantenha a luz em uma textura de ponto flutuante e a espada consegue projetar um brilho muito mais largo. Troque para ver só o bloom para enxergar os desfoques à meia resolução combinados."
+}

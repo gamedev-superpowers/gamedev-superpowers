@@ -1,0 +1,104 @@
+{
+  "source": "315112b497ca",
+  "title": "Como a League of Legends aprendeu a rebobinar uma partida ao vivo",
+  "tldr": {
+    "problem": "Um bug raro no palco podia obrigar uma partida profissional a ser ==jogada de novo desde o começo==.",
+    "trick": "Gravar apenas ==o que entra no servidor==, reproduzir até o momento anterior ao bug e deixar os jogadores se reconectarem.",
+    "price": "Fazer o servidor antigo se repetir exigiu ==quase um ano inteiro== de trabalho de vários engenheiros.",
+    "steal": "Registre valores nomeados do jogo a cada quadro e ==compare duas execuções== para achar a primeira que diverge."
+  },
+  "facts": [
+    [
+      "Ferramenta",
+      "Projeto Chronobreak",
+      "Permite que a arbitragem de uma partida profissional devolva o servidor a um momento anterior."
+    ],
+    [
+      "Servidor",
+      "Tempo de quadro variável",
+      "A League mede o tamanho de cada quadro e não usa um passo fixo."
+    ],
+    [
+      "Tempo",
+      "quase um ano inteiro",
+      "Foi o tempo para tornar o servidor determinístico, com vários engenheiros."
+    ],
+    [
+      "Pronto",
+      "Dezembro de 2016",
+      "A primeira versão ficou pronta a tempo para o Spring Split de 2017."
+    ],
+    [
+      "Testes",
+      "2 a 3 mil partidas por dia",
+      "Testes automáticos reproduzem essa quantidade de partidas reais, tiradas dos servidores do beta público, para achar novas diferenças."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Salve as entradas, reproduza a partida",
+      "text": [
+        "Um remake é como reprisar um jogo de beisebol inteiro depois de uma chuva. A Riot olhou para capturas da memória, para partidas reconstruídas à mão e até para uma máquina virtual rodando minutos atrás. Nenhuma conseguia voltar a um momento exato. [[intro]]",
+        "Então o servidor grava o ==tráfego de rede de cada quadro na ordem em que chega==, mais as configurações, e reproduz tudo o mais rápido possível. Chegar ao minuto 40 costuma levar menos de 3 minutos. [[intro]] [[impl]]"
+      ],
+      "number": [
+        "menos de 3 min",
+        "para reproduzir 40 minutos"
+      ]
+    },
+    {
+      "title": "Seis relógios viram um",
+      "text": [
+        "O servidor tinha crescido com ==seis sistemas de relógio diferentes==, cada um alimentando partes diferentes do jogo. A Riot chamou isso de maior barreira única e passou quase seis meses unindo-os. [[impl]]",
+        "Muitos deles somavam tempos de quadro minúsculos num float de 32 bits que guardava a partida inteira, o que perde detalhe conforme o total cresce. O tempo de quadro em si continuou variável, e a gravação guarda cada valor. Esse era o jeito mais seguro de lançar mais cedo. [[clock]] [[impl]]"
+      ],
+      "number": [
+        "6",
+        "sistemas de relógio, reunidos em um"
+      ]
+    },
+    {
+      "title": "Ordem que vinha de endereços de memória",
+      "text": [
+        "Um map do C++ era indexado por ponteiros para objetos do jogo. Ele ordena pelo endereço, então ==qual objeto atualiza primeiro== depende de onde a memória por acaso foi entregue. [[impl]]",
+        "Rodar num sistema costumava parecer idêntico. Gravar em um e reproduzir em outro fazia as diferenças aparecerem. Variáveis que começavam com o que sobrou na memória eram outra fonte. [[impl]]"
+      ]
+    },
+    {
+      "title": "Um jogo em cada cinco mil",
+      "text": [
+        "Um checksum diz que duas execuções diferem, mas não onde. Então o servidor grava valores nomeados num log, só quando mudam, e um script informa ==a primeira diferença==. Tudo depois dela é ruído. [[fix]]",
+        "Um bug acontecia em cerca de um jogo a cada 5.000 e escondia uma variável não inicializada. Os engenheiros preencheram vetores novos com um número enorme para que acontecesse sempre, depois foram dividindo ao meio uma lista de 580.000 construções até que o culpado ficasse sozinho. Levou 20 rodadas de cerca de 6 segundos. Ele estava no código que decide quais minions enviar atualizações. [[fix]]"
+      ],
+      "number": [
+        "580.000",
+        "suspeitos, eliminados em 20 divisões ao meio"
+      ]
+    }
+  ],
+  "copy": [
+    "Canalize todo relógio e todo número aleatório por uma única fonte controlada antes de qualquer outra coisa.",
+    "Grave o que entra na simulação e reproduza numa máquina diferente para tirar a sorte do caminho.",
+    "Rode reproduções de jogos reais automaticamente, em hardware parecido com o dos servidores ao vivo.",
+    "Lance a substituição ao lado do código antigo, para que um erro possa ser desligado."
+  ],
+  "avoid": [
+    "Um snapshot salvo do estado é pequeno e barato. Carregá-lo é melhor do que reproduzir uma partida inteira.",
+    "Ninguém vai rebobinar nem reproduzir. O custo foi um ano, e o determinismo precisa ser vigiado depois.",
+    "Sua física ou seu middleware não conseguem repetir os resultados. Grave as posições para uma reprodução."
+  ],
+  "sources": {
+    "fix": "Como as diferenças são achadas, com um bug caçado do início ao fim.",
+    "intro": "O problema no palco, as opções rejeitadas e o primeiro uso.",
+    "impl": "Cada fonte de diferença que precisaram controlar, com código.",
+    "clock": "A união dos relógios e os problemas que ela trouxe com pausa e espectadores."
+  },
+  "tried": [
+    "Para disparar o bug raro, os engenheiros encheram a memória heap com lixo a cada entrega e devolução. Nada aconteceu, o que indicou que o valor ruim estava na pilha.",
+    "Mudar como a pausa funcionava quebrou a transmissão para espectadores. Uma estimativa de duas semanas virou dois meses de correções.",
+    "O servidor antigo espalhava atualizações longas por vários quadros quando estava atrasado. Isso dependia do tempo real, então foi removido, e o jogo acabou não precisando dele."
+  ],
+  "quotes": [
+    "O preço do determinismo é vigilância eterna."
+  ]
+}

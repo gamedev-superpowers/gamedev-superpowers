@@ -1,0 +1,42 @@
+{
+  "source": "65409f113c1e",
+  "name": "GPU 工作图",
+  "title": "GPU 工作图详解",
+  "tagline": "让着色器直接把任务交给下一个着色器，无需返回 CPU",
+  "text": "一面程序化生成的墙需要长出常春藤。第一个计算 pass 决定树枝从哪里长出，但每根树枝能长出多少片叶子，只有长完之后才知道。用普通 dispatch 时，CPU 必须提前录制每个 pass，所以你只能按最坏情况预留缓冲区、在 pass 之间插入屏障，并启动一堆可能无事可做的 pass。\n\n==ExecuteIndirect== 有所帮助：着色器把下一次派发的规模写入缓冲区，由 GPU 读取。但 pass 链条依然由 CPU 固定死。在 ==工作图==（work graph）中，你描述的是作为着色器的 ==节点==（nodes）以及它们之间的连接。一个节点为另一个节点写入一条小 ==记录==（record），GPU 调度器只要有空位就会立刻运行它，无需往返 CPU。节点还可以把记录发给自己，从而实现有界递归。\n\nKuth 等人（AMD 与 Coburg University，2024）用这一技术在绘制的同时生成常春藤、集市摊位和地面杂物，在 Radeon RX 7900 XTX 上用 3.74 ms 生成了 79,710 个实例。对他们而言，把这些请求合并成更少的绘制比生成本身更重要：在其中一项测试里，渲染时间从 27.74 ms 降到了 0.62 ms。\n\n代价在于可移植性与可控性。你需要较新的 GPU 和驱动、供调度器暂存记录的 ==后备内存==（backing memory）缓冲区、深度不超过 32 个节点的图，以及为每个节点声明输出上限。记录的执行顺序并不固定，因此任何依赖顺序的逻辑都需要你自行处理。",
+  "sections": {
+    "When to use it": "当工作量按只有在 GPU 上才知道的规模展开，并流经多个阶段时使用：程序化摆放、递归细分、将像素或物体分拣到大量材质着色器、可变规模的剔除层级。如果阶段数固定且规模容易限定，或必须运行在手机、Web 或老旧 GPU 上，请使用普通 dispatch 和 ExecuteIndirect。",
+    "Implementation example": "```\nstruct Branch { float3 p; float3 dir; uint depth; };\n\n[Shader(\"node\")] [NodeLaunch(\"thread\")] [NodeMaxRecursionDepth(6)]\nvoid Grow(ThreadNodeInputRecord<Branch> input,\n          [MaxRecords(2)] NodeOutput<Branch> Grow,\n          [MaxRecords(8)] NodeOutput<Leaf> Leaves)\n{\n    Branch b = input.Get();\n    // 在此决定分支与叶片数量，仅分配所需的记录\n    uint children = (GetRemainingRecursionLevels() > 0) ? CountForks(b) : 0;\n    ThreadNodeOutputRecords<Branch> forks = Grow.GetThreadNodeOutputRecords(children);\n    for (uint i = 0; i < children; i++) forks.Get(i) = Fork(b, i);\n    forks.OutputComplete();\n}\n```",
+    "Common mistakes": "为了保险把输出上限声明得过大，导致图预留的内存暴涨甚至超限。把每条极小的记录单独发给一个会为此启动整组线程的节点。依赖记录按顺序到达，或假设所有生产者都已结束——工作图没有内置的汇合（join）。让两个队列同时复用同一块后备内存。发布时不给不支持工作图的 GPU 准备回退路径。"
+  },
+  "question": {
+    "question": "一个 GPU 剔除系统有两个固定 pass：先测试实例，再绘制存活实例，且 pass 规模受实例总数限制。这适合用工作图吗？",
+    "answers": [
+      "不适合：间接派发或间接绘制就能处理规模有界的固定链条，且支持的硬件多得多",
+      "适合：去掉两个 pass 之间的屏障，在任何平台上都值得付出额外的后备内存",
+      "适合：剔除产生的结果数量不固定，间接参数无法很好地表达"
+    ],
+    "why": "可变数量正是间接参数的用武之地。工作图的价值在于阶段和扇出不规则的场景。在这里引入工作图只会增加内存缓冲区、放弃老旧 GPU，却几乎没有收益。",
+    "practice": [
+      {
+        "question": "你的工作图生成植被，并为每株植物发送一条网格节点记录。GPU 时间几乎全花在启动微小的绘制上。第一步应该怎么改？",
+        "answers": [
+          "在合并节点中收集相同网格的记录，发出更少、带实例化的启动",
+          "调高生产者声明的最大记录数，让调度器能排队更多记录",
+          "把生产者拆成两个节点，各自把一半植物送给网格节点"
+        ],
+        "why": "开销按启动次数计，因此减少启动次数并让每次更饱满才有效。调高上限只会预留更多内存，拆分生产者则不会减少启动次数。"
+      },
+      {
+        "question": "一个构建列表的节点在某块 GPU 上正常，在另一块 GPU 上却每帧产生不同的三角形顺序，导致重叠表面闪烁。原因是什么？",
+        "answers": [
+          "记录可能以任意顺序处理，因此重叠输出需要深度分离或有序模式",
+          "后备内存没有每帧清空，导致上一帧的记录被先重放",
+          "不同厂商的递归上限不同，其中一块 GPU 截断了列表最深的分支"
+        ],
+        "why": "除非请求了保证光栅化顺序的模式，否则调度器不承诺执行顺序。数据陈旧或被截断会改变元素的存在与否，而不只是顺序。"
+      }
+    ]
+  },
+  "hint": "两面墙长出的是同样的常春藤。左侧的 pass 事先固定，所以大多数启动都找不到活干（暗色方块），且每个 pass 结束都要停顿（红色）。右侧每根树枝直接把记录发给下一个着色器，任何空闲槽位都会接手处理。"
+}

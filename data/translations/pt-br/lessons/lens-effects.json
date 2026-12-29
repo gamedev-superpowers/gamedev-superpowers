@@ -1,0 +1,52 @@
+{
+  "source": "57f634ae01b7",
+  "name": "Efeitos de lente: aberração cromática, vinheta e grão",
+  "title": "Aberração cromática, vinheta e film grain",
+  "tagline": "falhas de câmera que vendem o clima quando você quase não as vê",
+  "text": "Abra o menu de configurações de quase qualquer jogo recente e você encontrará três opções que os jogadores adoram desligar: aberração cromática, vinheta e film grain. São imitações de falhas em câmeras reais, e dividem os jogadores porque a linha entre clima e dano visual é fina.\n\n==Aberração cromática== é uma lente que falha em focar vermelho, verde e azul no mesmo ponto, fazendo bordas de alto contraste perto dos cantos ganharem franjas coloridas. Um shader amostra o canal vermelho um pouco para dentro e o azul um pouco para fora, em uma quantidade que cresce com a distância do centro. Uma ==vinheta== escurece as bordas do frame, como uma lente real faz, e puxa o olhar para o meio. O ==film grain== adiciona ruído novo a cada frame, mais forte nos meios-tons, o que também esconde banding em gradientes escuros e suaviza texturas de baixa resolução.\n\nOs três são baratos: algumas leituras de textura no passe final. O custo é bom gosto. Uma franja acima de 3 ou 4 pixels parece tela quebrada, uma vinheta pesada parece um túnel e um grão grosso demais parece ruído de compressão. Mantenha-os sutis o bastante para que você só os note quando forem desligados, e sempre dê uma opção para o jogador.",
+  "sections": {
+    "When to use it": "Use uma vinheta leve quase em qualquer lugar para enquadrar a cena. Use grão para um visual cinematográfico ou áspero, e em jogos escuros para quebrar banding em gradientes. Use aberração cromática com moderação, como um flash quando o jogador leva dano ou em um visual estilizado de câmera, mais do que como uma camada constante.",
+    "Implementation example": "```\n// comece com caPixels 1, vig 0.3 (três quartos de ponto no canto), grain 0.03\nvec2  d = uv - 0.5;\nfloat r2 = dot(d * vec2(aspect, 1.0), d * vec2(aspect, 1.0)) / cornerR2;  // 0 centro, 1 canto\nvec2  ca = d * caPixels * r2 / length(0.5 * res);             // caPixels no canto, 0 no centro\nvec3  c = vec3(tex(uv - ca).r, tex(uv).g, tex(uv + ca).b);    // já com tone mapping\nc *= pow(1.0 / (1.0 + vig * r2), 2.0);                        // vinheta\nfloat L = dot(c, vec3(0.2126, 0.7152, 0.0722));\nfloat n = hash(floor(gl_FragCoord.xy) + frame * 17.0) - 0.5; // novo a cada frame\nc += n * grain * 4.0 * L * (1.0 - L);                       // mais forte nos meios-tons\n// por último, após codificação sRGB: adicione ruído de +-1/255. O grão só esconde parte do banding\n```",
+    "Common mistakes": "Aplicar grão ou aberração na UI, fazendo o texto cintilar e ganhar franjas. Grão estático que não muda por frame, o que parece sujeira na tela. Aberração constante na tela inteira em vez de crescer em direção aos cantos. Valores padrão fortes o bastante para aparecer em qualquer captura de tela. Nenhuma opção para o jogador desligar cada efeito.",
+    "Common myths": "“Film grain deixa a imagem mais ruidosa, então reduz a qualidade.” Grão fino em poucos por cento pode fazer a imagem parecer mais detalhada e esconde banding de 8 bits em gradientes escuros; o problema é apenas o grão grosso e exagerado."
+  },
+  "question": {
+    "question": "Depois de um patch, jogadores relatam franjas coloridas em volta do texto da barra de vida. O passe de aberração cromática está normal na cena 3D. Qual é a causa provável?",
+    "answers": [
+      "A UI está sendo desenhada antes do passe final de pós-processamento, então a aberração desloca seus canais vermelho e azul também",
+      "A força da aberração cresce com a distância do centro e a barra de vida fica perto demais dele",
+      "O tone mapper está cortando o texto branco da UI e o corte aparece como bordas coloridas"
+    ],
+    "why": "Efeitos de lente pertencem à imagem 3D. Se a UI for composta antes do passe, suas bordas nítidas recebem deslocamentos de vermelho e azul como todo o resto. Desenhe a UI depois da pilha de pós-processamento.",
+    "practice": [
+      {
+        "question": "O céu noturno do seu jogo mostra faixas. Um film grain sutil de 3% esconde a maior parte delas, mas não todas, e mais grão estraga o visual. O que você adiciona?",
+        "answers": [
+          "Um pequeno dither de cerca de um degrau de 8 bits, após a codificação sRGB",
+          "Uma vinheta mais forte, para escurecer as partes listradas do céu",
+          "Um grão com partículas maiores, para que cada uma cubra mais de uma faixa"
+        ],
+        "why": "Banding é um problema de precisão, e um ruído de cerca de 1/255 na saída quebra os degraus sem ficar visível. Escurecer mantém os degraus, e grão grosso começa a parecer compressão."
+      },
+      {
+        "question": "Um testador diz que o grão do seu jogo de terror parece sujeira no monitor: os pontinhos ficam parados enquanto a câmera se move. A força já está baixa. O que você corrige?",
+        "answers": [
+          "Usar o número do frame como seed do ruído, para que ele seja novo a cada frame",
+          "Diminuir o tamanho dos pontinhos abaixo de um pixel, para que o padrão se misture",
+          "Puxar o peso do ruído para as sombras, para que ele se esconda nas áreas escuras"
+        ],
+        "why": "Grão que nunca muda parece uma camada colada na tela. Pontinhos menores ou com peso diferente que continuam parados seguem parecendo sujeira colada."
+      },
+      {
+        "question": "Depois de adicionar um upscaler temporal com nitidez, seu film grain leve vira aglomerados cintilantes. Qual mudança resolve isso?",
+        "answers": [
+          "Mover o grão para o passe final, depois do upscaling e da nitidez",
+          "Aumentar a força do grão, para que o upscaler o leia como detalhe",
+          "Manter um padrão fixo de grão, para que o upscaler consiga estabilizá-lo"
+        ],
+        "why": "Tanto o upscaler quanto o filtro de nitidez exageram o grão que já está na entrada deles. Grão mais forte dá ainda mais o que exagerar, e um padrão fixo parece sujeira na tela."
+      }
+    ]
+  },
+  "hint": "Três falhas de câmera, cada uma um pequeno passe de shader sobre o frame já com tone mapping. A aberração cromática amostra vermelho e azul um pouco para dentro e para fora do centro, crescendo com o quadrado da distância, então as franjas aparecem apenas perto dos cantos. A vinheta escurece as bordas com queda suave. O grão adiciona ruído novo a cada frame, mais forte nos meios-tons como no filme. O veredito fica rosa quando um efeito chega ao ponto em que a maioria dos jogadores o lê como tela quebrada em vez de câmera."
+}

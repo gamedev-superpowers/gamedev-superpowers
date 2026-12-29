@@ -1,0 +1,50 @@
+{
+  "source": "227dd9fd7f86",
+  "name": "Luz rebatida dinâmica com DDGI e Lumen",
+  "title": "Iluminação global dinâmica: DDGI e Lumen",
+  "tagline": "Acompanhe o que um probe enxerga enquanto a sala muda",
+  "text": "Feche uma porta e a parede continua clara por vários frames. A ==dynamic diffuse global illumination== (DDGI) atualiza probes com raios traçados e mantém parte da iluminação anterior para esconder ruído. O RTXGI armazena irradiância direcional e estatísticas de distância. Uma ==histerese== alta suaviza o ruído de amostragem, mas preserva a luz de antes após uma mudança.\n\nCada probe atualizado dispara raios na cena e usa a estimativa anterior de iluminação para rebotes seguintes. Ele mistura o resultado em um pequeno ==mapa octaédrico==, que dobra direções sobre um quadrado. Para cada direção, registra a distância média de impacto e a média das distâncias ao quadrado. A diferença após elevar a primeira média ao quadrado dá a variância. Um teste de Chebyshev usa essa dispersão para reduzir o peso de probes que provavelmente estão atrás de uma parede. Parte da luz ainda pode vazar.\n\nO ==Lumen== da Unreal tenta traços em tela primeiro. Quando erra, pode traçar distance fields ou usar raios em hardware. Seu surface cache armazena a iluminação nos pontos atingidos na geometria da cena. Em ambos os sistemas, manter mais histórico estabiliza a luz, mas atrasa a resposta quando uma porta se fecha.",
+  "sections": {
+    "Implementation example": "Mova a luminária através da divisória. A estimativa superior mistura probes próximos apenas por distância. A estimativa inferior também usa momentos de distância dos bloqueadores. Aumente o peso do histórico e observe por quanto tempo a mancha antiga de luz sobrevive.",
+    "Why it matters today": "O ==Lumen== segue outro caminho. Traços em tela aproveitam o detalhe visível, traços na cena cobrem os erros e um surface cache fornece a iluminação nos impactos. Na apresentação do SIGGRAPH 2022, Wright e colegas mostram como screen probes coletam essa luz. Verifique a cobertura do cache quando uma parede fora da tela deixa de contribuir, e a visibilidade dos probes quando a luz atravessa uma parede opaca."
+  },
+  "question": {
+    "question": "Uma divisória opaca vaza luz mesmo após milhares de frames estáticos. Probes vizinhos em lados opostos têm pesos de mistura iguais. O que ajuda?",
+    "answers": [
+      "Incluir estatísticas direcionais de distância nos pesos dos probes",
+      "Aumentar o histórico temporal para os mesmos pesos convergirem por mais tempo",
+      "Reduzir o brilho de todas as luminárias diretas nos dois lados"
+    ],
+    "why": "Uma mistura espacial incorreta converge para um valor incorreto. Momentos de distância ajudam a rejeitar probes atrás de uma parede intermediária.",
+    "practice": [
+      {
+        "question": "No seu jogo de terror, o gerador falha e todas as luzes se apagam de uma vez. O corredor continua brilhando com luz rebatida por segundos. Os probes estão ajustados para uma imagem muito estável e sem ruído. O que você muda?",
+        "answers": [
+          "Reduzir o histórico dos probes quando a iluminação muda tão bruscamente",
+          "Traçar mais raios por probe mantendo o mesmo peso de histórico",
+          "Apertar o teste de visibilidade para menos probes alcançarem cada parede"
+        ],
+        "why": "O brilho é luz antiga mantida por um peso de histórico alto, usado para esconder ruído. Mais raios geram um valor novo mais limpo que ainda entra devagar na mistura, e o teste de visibilidade lida com paredes, não com tempo."
+      },
+      {
+        "question": "Usando Lumen com traçado por software, uma parede do seu dojo — uma divisória de madeira da espessura de um dedo — deixa a luz do dia entrar na sala fechada atrás dela. As paredes mais grossas seguram a luz. O que você tenta primeiro?",
+        "answers": [
+          "Dar mais espessura à divisória para que a cena traçada consiga bloqueá-la",
+          "Baixar o peso do histórico para que a luz vazada desapareça mais cedo",
+          "Aumentar os raios por pixel para amostrar a sala escura com mais frequência"
+        ],
+        "why": "Distance fields são uma cópia grosseira das meshes, e uma parede mais fina do que eles conseguem representar vaza. O vazamento acontece em todo novo frame, então menos histórico ou mais raios apenas o reproduzem."
+      },
+      {
+        "question": "Na sua cena com Lumen, uma parede vermelha ao lado do jogador tinge o piso enquanto está na tela. Ao girar a câmera para deixá-la fora de vista, o vermelho some. O que você inspeciona?",
+        "answers": [
+          "Se o surface cache cobre essa parede",
+          "Se o peso do histórico está baixo demais",
+          "Se cada pixel está traçando poucos raios"
+        ],
+        "why": "Traços em tela só enxergam o que é desenhado; fora da tela, o impacto precisa encontrar sua iluminação no surface cache. Pouco histórico ou poucos raios apareceriam como ruído, não como uma cor que some junto com a câmera."
+      }
+    ]
+  },
+  "hint": "A linha branca separa as salas. Observe a mancha clara atravessá-la com e sem ponderação por distância."
+}

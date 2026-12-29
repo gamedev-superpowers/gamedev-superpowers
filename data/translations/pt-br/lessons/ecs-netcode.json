@@ -1,0 +1,42 @@
+{
+  "source": "3027606de904",
+  "name": "Netcode em um ECS: Overwatch",
+  "title": "Netcode de Overwatch: predição em um ECS",
+  "tagline": "Mantenha o netcode em poucos sistemas tirando o estado deles",
+  "text": "Predição significa que o seu client executa o seu próprio movimento antes de o servidor responder e, quando a resposta diverge, volta atrás e executa esses frames de novo. Isso só funciona se você conseguir encontrar tudo de que um frame depende. Em uma base de código onde cada objeto esconde estado dentro de si e chama o que bem entender, você não consegue: uma variável de membro esquecida ou um som disparado duas vezes, e o replay sai errado.\n\nA Blizzard construiu Overwatch sobre um ==entity component system==: componentes guardam estado e não têm comportamento, sistemas guardam comportamento e não têm estado. A palestra de Timothy Ford na GDC 2017 é sobre o que essa regra trouxe. Estado que só existe uma vez, como os botões pressionados neste frame, foi movido para ==componentes singleton==. Efeitos colaterais grandes foram ==adiados==: o código que quer um efeito de impacto só grava um registro, e um sistema mais tarde no frame cria todos eles. Quando o netcode repete um frame, há poucos lugares por onde algo pode vazar.\n\nA simulação roda em ==command frames== fixos de 16 ms, e o client roda à frente do servidor por metade do round trip mais um frame em buffer. Ele mantém um ring buffer de seus inputs e estados de movimento. Se a resposta do servidor diferir, ele restaura esse estado e repete os inputs até o presente. Para disparos, o servidor retrocede cada entidade que carrega um estado de movimento, portas e plataformas incluídas, enquanto sofrer dano é um componente separado tratado depois. Ford diz que apenas um punhado dos muitos sistemas do jogo lida com netcode.\n\nO preço é disciplina. A equipe de Ford levou cerca de um ano e meio para firmar suas regras, mudou como a criação de entidades funcionava depois do lançamento e mantém código antigo que não se encaixa atrás de componentes proxy. O jogo tampouco é estritamente determinístico: é determinístico o bastante para que erros de predição sejam raros, e o servidor corrige o resto.",
+  "sections": {
+    "When to use it": "Use quando um jogo de ação autoritativo no servidor prevê mais do que movimento simples: habilidades, armas ou projéteis que precisam ser retrocedidos e repetidos. Também compensa quando duas simulações precisam rodar lado a lado, como faz a killcam de Overwatch. Um jogo que só prevê um personagem pode usar o movimento de personagem da engine, e converter um jogo orientado a objetos que já funciona para ECS só para ter netcode raramente vale a pena.",
+    "Implementation example": "```\n// componentes: apenas dados\nInput   { buttons, aim }                 // singleton\nMove    { pos, vel, stun; history[] }    // tem histórico, então pode ser retrocedido\nPending { impacts[], damage[] }          // efeitos colaterais esperam aqui\n\n// um command frame fixo, o mesmo código no client e no servidor\nfor s in predicted_systems:\n    s.run(world, frame)                  // sem campos em s; todo o estado está em world\n\n// client, quando o estado do servidor para o frame f chega\nif server.move != history[f].move:\n    move = server.move\n    for g in f+1 .. now:\n        Input = inputs[g]\n        for s in predicted_systems: s.run(world, g)\n\n// uma vez por frame, nunca dentro de um replay\nresolve_impacts(Pending.impacts)         // um único ponto de chamada, pode ter orçamento\napply_damage(Pending.damage)             // apenas no servidor\n```",
+    "Common mistakes": "Deixar estado em um sistema ou em uma variável estática, fazendo o replay começar do presente em vez do passado. Criar efeitos e sons dentro de código previsto, fazendo-os tocar uma vez por replay. Iterar entidades em uma ordem que difere entre client e servidor. Prever dano ou morte no client e depois voltar atrás. Usar o ECS como estrutura para tudo, incluindo física, pathfinding e internos de áudio, que têm seus próprios dados e só precisam de um componente fino na frente."
+  },
+  "question": {
+    "question": "Seu jogo prevê habilidades e repete frames após uma correção. Em uma conexão ruim, o som de um impacto toca três vezes. Onde você corrige isso?",
+    "answers": [
+      "Deixe o código previsto registrar o impacto e toque cada um uma vez depois",
+      "Não repita habilidades após uma correção, apenas o movimento do personagem",
+      "Deixe o servidor enviar o som e não toque nada que seja apenas previsto"
+    ],
+    "why": "Um frame repetido executa seu código de novo, sons incluídos. Se o código apenas gravar um registro com o tick e a origem, um sistema pode tocar cada registro uma vez. Sem o replay a habilidade terminaria em um estado errado, e esperar pelo servidor deixa todo som atrasado em um round trip.",
+    "practice": [
+      {
+        "question": "Uma correção repete dez frames e termina em um lugar diferente do servidor, com os mesmos inputs. O que você verifica primeiro?",
+        "answers": [
+          "Estado que o passo lê e que não é restaurado, como um campo guardado dentro de um sistema",
+          "A ordem dos pacotes na rede, que pode ter entregado inputs fora de ordem",
+          "O tamanho da suavização de correção, que pode estar escondendo a posição final"
+        ],
+        "why": "Os mesmos inputs no mesmo estado devem dar o mesmo resultado. Um campo fora dos componentes restaurados ainda guarda seu valor do presente."
+      },
+      {
+        "question": "Em uma conexão ruim, os inputs de um jogador frequentemente chegam tarde demais ao servidor de Overwatch. O que o jogo faz a respeito?",
+        "answers": [
+          "O servidor diz ao client para rodar um pouco mais rápido, para os inputs chegarem mais cedo",
+          "O servidor para a partida inteira até o input faltante chegar",
+          "O servidor deixa o client decidir esses frames e aceita a posição dele"
+        ],
+        "why": "Para o frame faltante, o servidor repete o último input do jogador. O client então roda ligeiramente à frente e desacelera de novo quando a conexão está boa. Cada pacote também carrega os inputs que o servidor ainda não confirmou. Parar a partida puniria todo mundo, e confiar no client ajudaria trapaceiros."
+      }
+    ]
+  },
+  "hint": "Segure o lado esquerdo ou direito da imagem para mover a raposa. Envie o aríete e veja as fileiras saírem."
+}

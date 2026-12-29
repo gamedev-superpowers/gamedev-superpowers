@@ -1,0 +1,33 @@
+{
+  "source": "0a2d43f26c01",
+  "name": "Entity Component System (ECS)",
+  "title": "O que é um entity component system (ECS)?",
+  "tagline": "entidades são IDs, componentes são dados puros, sistemas são loops",
+  "text": "Você tem 60.000 entidades, e a composição com objetos de componente transformou cada uma em uma arvorezinha de alocações na heap. O loop de movimento visita cada entidade, busca sua transform e sua velocidade e persegue ponteiros pela memória para fazer duas somas. É código limpo, mas no nosso teste com 100.000 entidades levou 0,4 ms onde os mesmos dados em arrays compactados levaram 0,02 ms.\n\nUm ==ECS== desmonta o objeto. Uma ==entidade== é só um ID. ==Componentes== são structs de dados puros ligados a esse ID (Position, Velocity, Health), sem métodos. ==Sistemas== são funções que rodam sobre toda entidade que tem um certo conjunto de componentes: “mova tudo que tem Position e Velocity”. Como componentes do mesmo tipo ficam juntos, os sistemas varrem arrays em sequência, o que agrada à cache e se divide facilmente entre threads. A equipe de Overwatch na Blizzard descreveu seu gameplay e netcode construídos assim na GDC 2017.\n\nExistem dois desenhos principais de armazenamento. O ECS por ==arquétipo== (Unity Entities, Unreal Mass, Bevy, flecs) agrupa entidades com o exato mesmo conjunto de componentes em tabelas; iterar é muito rápido, mas adicionar ou remover um componente move a entidade para outra tabela. O ECS por sparse-set (EnTT) mantém um array por tipo de componente; adicionar e remover é barato, mas queries sobre vários componentes fazem mais buscas. O custo é outra forma de pensar: objetos com scripts únicos e interações profundas ficam mais difíceis de expressar. Para algumas dezenas de objetos únicos, composição simples é mais direta.",
+  "sections": {
+    "When to use it": "Use para grandes quantidades de coisas simuladas parecidas: multidões, projéteis, partículas com lógica de gameplay, unidades de RTS, boids, destroços destrutíveis. Também é bom quando você precisa de estado determinístico e fácil de serializar (networking, rollback). Evite como único modelo para poucos objetos sob medida (chefes, UI, o rig do jogador), onde scripts por objeto são mais claros; arquiteturas híbridas são normais.",
+    "Implementation example": "```\n// armazenamento: uma tabela por conjunto único de componentes\narchetype(Position, Velocity): positions[], velocities[], entities[]\n\nsystem Move(query<Position write, Velocity read>):\n    for table in query.matchingTables:\n        for i in 0..table.count:\n            table.positions[i] += table.velocities[i] * dt\n\n// mudança estrutural durante a iteração: adie\ncmd = CommandBuffer()\nsystem Expire(query<Lifetime>):\n    for each (e, life):\n        life.t -= dt\n        if life.t <= 0: cmd.destroy(e)\ncmd.playback()   // no ponto de sincronização\n```",
+    "Common mistakes": "Colocar lógica ou referências a outros objetos dentro de componentes, trazendo de volta a perseguição de ponteiros. Adicionar e remover componentes de tag a cada frame em um ECS por arquétipo, o que move entidades entre tabelas o tempo todo. Criar ou destruir entidades no meio de uma query sem command buffer. Converter um jogo pequeno inteiro para ECS por uma velocidade de que ele nunca precisou. Componentes muito granulares de que todo sistema precisa juntos, gerando só overhead de query. Reutilizar IDs de entidade sem contador de geração, fazendo handles antigos apontarem para uma entidade nova."
+  },
+  "question": {
+    "question": "Seu ECS por arquétipo guarda 15 estados curtos, como queimando, molhado e atordoado, como componentes de tag. Em uma luta grande, mover entidades entre tabelas causa picos de frame, e milhares de tabelas ficam quase vazias. Qual é a correção usual?",
+    "answers": [
+      "Guardar os estados como bits em um campo de um componente",
+      "Rodar os sistemas de estado em mais threads ao mesmo tempo",
+      "Unir todos os sistemas que leem um estado em um único sistema"
+    ],
+    "why": "Em um ECS por arquétipo, cada combinação de componentes tem sua própria tabela. Adicionar ou remover uma tag move a entidade para outra tabela, e 15 tags geram milhares de combinações. Trocar um bit não move nada. Mais threads ou menos sistemas deixam as movimentações intactas.",
+    "practice": [
+      {
+        "question": "Um loop lê posição e velocidade, 16 bytes, de 100.000 objetos de 192 bytes cada. Com os mesmos dados em arrays compactados, roda muitas vezes mais rápido. De onde vem a maior parte do ganho?",
+        "answers": [
+          "Cada leitura de 64 bytes agora traz dados de quatro entidades",
+          "A CPU consegue pular entidades que estão paradas",
+          "Os arrays ficam na cache L1 durante o frame inteiro"
+        ],
+        "why": "O loop espera memória. Antes, cada objeto custava uma leitura de 64 bytes da qual só 16 eram usados. Agora todo byte é usado, e a CPU consegue pré-carregar adiante. Nenhuma entidade é pulada, e 1,6 MB de posições e velocidades não cabem na cache L1."
+      }
+    ]
+  },
+  "hint": "As duas linhas rodam a mesma atualização de movimento no seu navegador e medem o tempo; só muda onde os dados moram. Cada faixa mostra as cache lines que o loop puxa. Em cima: uma entidade é uma struct de 64 bytes em um endereço aleatório da heap, e a atualização lê 16 desses bytes. Embaixo: posições e velocidades ficam em quatro arrays compactados, então uma linha carrega um campo de 16 entidades e todo byte buscado é usado."
+}

@@ -1,0 +1,101 @@
+{
+  "source": "0f5aa1eb7519",
+  "title": "O que foi preciso para encaixar o ReSTIR no motor da Cyberpunk",
+  "tldr": {
+    "problem": "O ReSTIR escolhe luzes com inteligência, mas o motor ==renumerava as luzes a cada quadro== e não carregava todas elas.",
+    "trick": "Construa em ==etapas verificáveis== contra uma referência lenta, traduza os números das luzes entre quadros e reajuste o filtro de ruído.",
+    "price": "Alguns limites do motor ficaram, porque corrigir o carregamento das luzes sairia ==caro demais==.",
+    "steal": "Mantenha no motor um ==renderizador lento e correto== e compare cada etapa nova com ele."
+  },
+  "facts": [
+    [
+      "Equipe",
+      "NVIDIA e CD Projekt Red",
+      "A palestra foi dada por um engenheiro da NVIDIA e por um artista de iluminação da CD Projekt Red."
+    ],
+    [
+      "Luzes",
+      "até 250",
+      "Era a contagem em uma cena típica."
+    ],
+    [
+      "Kit",
+      "RTXDI",
+      "O kit de amostragem de luz da NVIDIA, construído sobre o ReSTIR."
+    ],
+    [
+      "Lançado",
+      "Abril de 2023",
+      "O modo saiu como prévia de tecnologia."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Comece pela verdade lenta",
+      "text": [
+        "O primeiro passo que os engenheiros descrevem não tem nada de esperto: um ==path tracer que faz média de milhares de quadros==, escolhendo luzes igualmente e fazendo os raios quicarem só pelo material. [[slides]]",
+        "Essa imagem é a meta. A dica deles é mostrar cada atalho posterior ao lado dela, em tela dividida, para que um resultado errado seja visto. [[slides]]"
+      ],
+      "number": [
+        "1000s",
+        "de quadros na imagem de referência"
+      ]
+    },
+    {
+      "title": "Pegue emprestada a luz do vizinho",
+      "text": [
+        "Com centenas de lâmpadas, um pixel consegue testar só algumas. O ==ReSTIR== guarda uma promissora e depois deixa os pixels vizinhos e o quadro anterior compartilharem a sua. [[paper]]",
+        "O conselho é acrescentar uma peça por vez: primeiro escolher candidatos, depois compartilhar entre vizinhos, depois entre quadros, entendendo o viés que cada passo traz. Um slide compara dois desenhos. Se as amostras dos vizinhos ficam fora do quadro seguinte, um pixel usa no máximo cerca de 64. Se elas são realimentadas, o teto é cerca de 65.536. Não diz qual dos dois o jogo usa. [[slides]]"
+      ]
+    },
+    {
+      "title": "As luzes mudavam de número",
+      "text": [
+        "Reaproveitar a escolha do quadro anterior exige saber qual luz ela era. Os números de luz do motor ==mudavam entre quadros==, então um número guardado podia apontar para outra lâmpada. [[slides]]",
+        "Eles acrescentaram uma passagem que traduz cada número antigo no novo. O RTXDI pede esse mapeamento a todo jogo, para manter corretos os reaproveitamentos de quadros anteriores. [[guide]]"
+      ]
+    },
+    {
+      "title": "Luzes que não estavam lá",
+      "text": [
+        "O jogo transmite o mundo em pedaços, e o transmissor ==não carregava todas as luzes==. Mudar isso era caro demais para este jogo. [[slides]]",
+        "Em vez disso, a iluminação sem sombra segue a do próprio jogo, e todas as luzes ainda podem projetar sombras com traçado de raios. [[slides]]"
+      ]
+    },
+    {
+      "title": "O filtro precisou recuar",
+      "text": [
+        "Um denoiser, filtro que remove o granulado, costuma começar com um desfoque para ==engrossar dados esparsos==. A saída do ReSTIR já é densa, então esse primeiro desfoque pode ser pulado. [[slides]]",
+        "O resto também pode ser mais suave, com um histórico menor e um desfoque final menor. Os slides descrevem os dois ==brigando pelo mesmo trabalho==. [[slides]]"
+      ]
+    },
+    {
+      "title": "Nem toda luz passa por ele",
+      "text": [
+        "O RTXDI pode amostrar três tipos de luz: lâmpadas pontuais, superfícies brilhantes e o céu. Cada raio de sombra custa, e as superfícies brilhantes ainda precisam ter o ==material calculado==. [[slides]]",
+        "A Cyberpunk manda as lâmpadas pelo ReSTIR com chances iguais, e acha superfícies brilhantes e o céu fazendo os raios quicarem no material. Usar o ReSTIR para a luz refletida ainda estava nos planos. [[slides]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Faça primeiro o renderizador de referência e depois acrescente um passo de reaproveitamento por vez, comparando cada um.",
+    "Dê às luzes números estáveis, ou uma tabela de antigo para novo, antes de reaproveitar qualquer coisa do quadro anterior.",
+    "Reajuste o denoiser depois de mudar a amostragem, porque as configurações antigas supõem dados mais esparsos."
+  ],
+  "avoid": [
+    "Suas cenas têm poucas luzes. Testar cada uma diretamente é mais simples e sem viés.",
+    "Você não consegue manter os números das luzes estáveis nem traduzi-los. Reaproveitar quadros anteriores escolheria a lâmpada errada.",
+    "Seu alvo não tem traçado de raios por hardware. Cada candidato vencedor ainda precisa de um raio de sombra."
+  ],
+  "sources": {
+    "slides": "As etapas de integração e os problemas que o motor apresentou.",
+    "paper": "O método em si, pelos seus autores.",
+    "guide": "O que um motor precisa fornecer, incluindo o mapeamento de índices de luz.",
+    "blog": "O anúncio do modo e a sua data."
+  },
+  "tried": [
+    "As cenas de teste são mais simples que a cidade lançada. A proporção de primeiros candidatos para luzes precisa bater, ou as configurações ajustadas num teste não se sustentam.",
+    "Para testar sem compartilhar entre vizinhos, daria para deixar essa passagem de fora e religar os dados, o que exige muitas mudanças de código. Os engenheiros sugerem rodar com raio zero, que não exige nada.",
+    "Logo que algo aparece na tela, ele não tem histórico. Os slides mostram um reforço para esse momento: 8 amostras dos vizinhos ali, e 2 depois."
+  ]
+}

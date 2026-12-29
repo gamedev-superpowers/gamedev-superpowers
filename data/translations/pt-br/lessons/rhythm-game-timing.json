@@ -1,0 +1,41 @@
+{
+  "source": "89cf174fe5e3",
+  "name": "Timing em jogos de ritmo",
+  "title": "Timing em jogos de ritmo: sincronia, janelas e calibração",
+  "tagline": "Deixe a música marcar o tempo e meça o que o jogador ouve",
+  "text": "O primeiro verso parece perfeito. Na ponte você está acertando cada nota um pouco cedo, e o jogo diz que você está atrasado. Nada mudou nas suas mãos. O chart estava seguindo o timer de frames enquanto a música seguia a placa de som, e os dois se separaram.\n\nA solução é tratar ==a música como o relógio==: pergunte ao sistema de áudio onde ela está, e desenhe e julgue a partir disso. A resposta avança em blocos e descreve som que ainda não chegou aos seus ouvidos, então precisa ser suavizada e deslocada. O que sobra varia para cada televisão e fone, então o jogo mede isso com o jogador, em uma etapa de ==calibração==.\n\nDepois vem o julgamento. Uma ==janela de timing== é quantos milissegundos adiantado ou atrasado ainda contam. Os padrões do StepMania vão de 22,5 ms para a melhor nota até 180 ms. Rhythm Quest, um jogo de dois botões, não tem notas de classificação e perdoa cerca de 125 ms, uma escolha deliberada de seu desenvolvedor.",
+  "sections": {
+    "When to use it": "Jogos de ritmo e música, e qualquer ação que precise cair na batida: combate rítmico, um emote de dança, um ataque sincronizado em uma fase musical. Se a batida apenas decora a cena e nada é julgado, dirigir a animação pela posição de reprodução já basta.",
+    "Implementation example": "```\nstartSong():\n    start = audioClock() + 0.2              // agende antes, nunca toque imediatamente\n    music.playAt(start)\n\nsongTime():\n    t = smoothedAudioClock() - start - audioOffset\n    return max(t, lastT)                     // nunca volte para trás\n\nonPress(event):\n    t = toSongTime(event.timestamp) - inputOffset\n    note = oldestUnjudged(lane, within=outerWindow of t)\n    if note: judge(note, t - note.time)\n\nupdate():\n    for note in unjudged where songTime() - note.time > outerWindow + inputOffset:\n        miss(note)\n```",
+    "Common mistakes": "Cronometrar o chart somando deltas de frame. Usar a posição bruta de reprodução, que se repete por vários frames. Julgar no frame em que o toque foi lido sem timestamp. Tocar o som de acerto em resposta ao toque em uma saída lenta. Usar um único offset para som e imagem. Nunca testar pausa, perda de foco ou troca de dispositivo de áudio."
+  },
+  "question": {
+    "question": "Jogadores dizem que o jogo está sincronizado no começo da música e claramente fora no final. O que você deve checar primeiro?",
+    "answers": [
+      "Se o chart avança pelos deltas de frame em vez do relógio de áudio",
+      "Se a janela externa de timing é estreita demais para os refrões finais",
+      "Se a tela de calibração pediu toques suficientes antes de salvar"
+    ],
+    "why": "Um offset fixo é igual durante a música inteira. Erro que cresce significa que dois relógios estão rodando, e o chart precisa seguir o de áudio.",
+    "practice": [
+      {
+        "question": "Um log de playtest mostra erros de toque agrupados bem perto de +80 ms para um jogador com fones sem fio. Qual é a resposta certa?",
+        "answers": [
+          "Aplicar um offset da calibração e salvá-lo para aquele dispositivo de saída",
+          "Alargar todas as janelas em 80 ms para que o grupo conte como perfeito",
+          "Dizer ao jogador para tocar mais cedo e deixar o timing como foi construído"
+        ],
+        "why": "Um grupo apertado longe do zero é um atraso constante, não falta de precisão. Deslocar por esse valor mantém as janelas tão rígidas quanto projetado."
+      },
+      {
+        "question": "O som de bateria do acerto soa atrasado mesmo com o julgamento correto. O som é tocado quando o aperto é processado. Qual é uma boa correção?",
+        "answers": [
+          "Agendar a bateria no tempo da nota e aceitar que ela toque em um erro",
+          "Tocar a bateria no frame anterior prevendo o próximo botão",
+          "Fazer a música começar mais tarde para a bateria voltar a alinhar com ela"
+        ],
+        "why": "Um som disparado pelo aperto chega atrasado pela latência de saída. Um som agendado cai na batida, ao custo de soar quando o jogador erra."
+      }
+    ]
+  }
+}

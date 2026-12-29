@@ -1,0 +1,34 @@
+{
+  "source": "534c496c2a68",
+  "name": "Multithreading e job systems",
+  "title": "Multithreading em jogos: job systems explicados",
+  "tagline": "divida o trabalho sem fazer o frame esperar",
+  "text": "Seu jogo usa um núcleo da CPU a 100 por cento enquanto outros sete ficam ociosos, e a simulação atrasa a cada frame. Mover o loop lento para outra thread parece óbvio, mas o frame não fica mais rápido: a main thread agora só espera pelo worker.\n\nUm frame termina quando a última peça de trabalho de que ele precisa fica pronta. Então primeiro conte o trabalho: se o dobro de objetos leva quatro vezes mais tempo, procure um loop sobre pares, e um grid pode remover a maior parte disso em um único núcleo. Depois divida o que resta em ==jobs==, faixas independentes de itens que um ==thread pool== retira de uma fila conforme os núcleos ficam livres. Dê a cada job a mesma entrada congelada e sua própria fatia de saída; se duas threads tocam o mesmo valor e uma escreve sem sincronização, isso é uma ==data race==, e o resultado pode mudar entre execuções.\n\nAgende os jobs cedo, faça trabalho não relacionado e faça o join logo antes de o primeiro leitor precisar dos resultados. A cadeia mais longa de jobs dependentes define um piso para o tempo de frame que nenhum número de núcleos consegue bater, e cada job tem overhead, então lotes de cerca de 64 itens são um bom ponto de partida. O Job System da Unity, o Task Graph da Unreal e o sistema baseado em fibers da Naughty Dog (Gyrling, GDC 2015) são essa ideia em escala.",
+  "sections": {
+    "When to use it": "Use jobs quando o trabalho de CPU ainda estoura o orçamento do frame depois de remover trabalho desperdiçado e há lotes independentes como amostragem de poses, requisições de pathfinding ou geração de terreno. Um worker de navegador também ajuda quando uma tarefa cara pode terminar depois e a página precisa continuar responsiva. Para um loop pequeno, um gargalo de GPU ou uma cadeia em que cada resultado depende do anterior, mantenha em série.",
+    "Implementation example": "```\n// Um tick de simulação. O pool e ambos os arrays já existem.\nfunction tick(dt):\n    group = pool.newGroup()\n    for start in range(0, count, 64):\n        end = min(count, start + 64)\n        group.submit(updateRange, start, end, current, next, dt)\n    prepareUI()  // independente de next\n    group.join()\n    swap(current, next)\n    applyTransforms(current)\n\nfunction updateRange(start, end, src, dst, dt):\n    for i in range(start, end):\n        dst[i] = integrate(src, i, dt)\n```",
+    "Web workers": "Mantenha um worker vivo entre frames. Envie um snapshot compacto com postMessage. Mensagens normalmente clonam os dados. Transferir um ArrayBuffer passa a posse para o receptor e o desanexa no remetente, então mantenha um snapshot completo separado para desenhar e transfira o reserva de volta para reutilização. Marque respostas com o tick e descarte resultados obsoletos. Para trabalho opcional, agrupe requisições enquanto uma está em andamento. Para simulação, preserve a ordem dos ticks e nunca desenhe meio tick nem bloqueie o navegador esperando uma mensagem.",
+    "Common mistakes": "Criar uma thread por objeto gasta o frame no setup. Um job por operação minúscula pode custar mais para enfileirar do que para executar. Ler um vizinho enquanto outro job o move faz o resultado depender do escalonamento. Um lock em volta do loop inteiro coloca o trabalho de volta em série. Esperar logo após o dispatch não deixa trabalho para sobrepor. Uma fila sem limite pode manter a renderização suave enquanto o input fica segundos atrasado."
+  },
+  "question": {
+    "question": "Cada agente boid ajusta sua direção com base nas posições dos vizinhos. Cada agente visita os vizinhos em ordem fixa e não tem outro estado compartilhado. Qual layout paralelo de jobs garante resultados determinísticos e independentes de qual thread worker termina primeiro?",
+    "answers": [
+      "Ler de um buffer congelado do tick atual, escrever em faixas disjuntas em um buffer do próximo tick e trocar após a barreira",
+      "Atualizar a posição de cada agente no lugar com um mutex por agente para que duas threads não escrevam ao mesmo tempo",
+      "Trocar os buffers duplos assim que a primeira thread worker terminar sua fatia para que os workers seguintes vejam posições novas"
+    ],
+    "why": "Escritas no lugar deixam workers rápidos alterarem posições que workers mais lentos ainda estão lendo, tornando o resultado dependente de corrida. Double-buffering com entrada somente leitura e fatias de saída disjuntas é livre de data races e determinístico.",
+    "practice": [
+      {
+        "question": "Um loop move 200 personagens e precisa de 1 microssegundo para cada um. Você transforma isso em 200 jobs para 8 threads, e agora demora mais que antes. Por quê?",
+        "answers": [
+          "Enfileirar um job e acordar uma thread custa mais do que o 1 microssegundo de trabalho dentro dele",
+          "As 8 threads não podem ler a mesma lista ao mesmo tempo, então precisam se revezar",
+          "A primeira thread só pode começar depois que todos os 200 jobs forem colocados na fila"
+        ],
+        "why": "Cada job tem um custo fixo: colocar na fila, acordar uma thread, avisar que terminou. Aqui o trabalho dentro é menor que esse custo. Threads escrevendo perto uma da outra na memória também se atrapalham. Coloque cerca de 64 personagens em um job e compare de novo. Threads podem ler a mesma lista ao mesmo tempo, e começam já no primeiro job."
+      }
+    ]
+  },
+  "hint": "Linhas amarelas marcam vizinhos no alcance. Ambas as buscas contam testes reais de distância. O modelo de tempo cobra 2 µs por teste, 35 µs por nave e 0,28 ms por job. Roxo prepara o trabalho, azul são 3 ms de trabalho independente, rosa é espera e verde é tempo de worker. Teste lotes minúsculos ou um único lote grande."
+}

@@ -1,0 +1,42 @@
+{
+  "source": "ab7e9438a908",
+  "name": "Resolução de contatos com SIMD",
+  "title": "Resolução de contatos com SIMD e coloração de grafos",
+  "tagline": "oito contatos em uma instrução, se nenhum par compartilhar um corpo",
+  "text": "Uma pirâmide de 5.050 caixas na Box2D tem 14.950 pares em contato com dois pontos cada, e todo ponto precisa de uma força normal e de atrito, várias vezes por passo. O processador consegue fazer quatro ou oito operações em ponto flutuante de uma vez, ==SIMD==, mas o solver é Gauss-Seidel: cada contato lê as velocidades que o anterior acabou de escrever. Resolva oito de uma vez que compartilham uma caixa e sete das escritas estarão erradas.\n\nA ==coloração de grafos== separa os contatos em poucas cores para que, dentro de uma mesma cor, nenhum corpo móvel apareça duas vezes. Uma regra gulosa basta: dê ao novo contato a primeira cor em que nenhum dos dois corpos esteja ocupado, e mantenha a coloração de um passo para o outro em vez de reconstruí-la. Corpos estáticos nunca são escritos, então não contam.\n\nCada cor é então cortada em blocos de quatro ou oito. O solver faz o ==gather== das velocidades dos corpos para registradores largos, executa a mesma aritmética do código escalar e faz o ==scatter== dos resultados de volta. As cores rodam uma após a outra, e os blocos dentro de uma cor podem rodar em threads diferentes.\n\nNa pirâmide grande com quatro workers em um AMD 7950X, Catto mediu 1,91 ms para código escalar, 1,02 ms com SSE2 e 0,90 ms com AVX2. A autovetorização do compilador em uma struct de quatro floats não chegou nem perto da versão escrita à mão. O preço é uma segunda cópia da matemática de contato e um layout de dados cuidadoso.",
+  "sections": {
+    "When to use it": "Quando o profiling mostra a resolução de contatos no topo e há milhares de contatos. Engines prontas como a Box2D 3 já fazem isso, então confira o que a sua faz antes de escrever. Algumas centenas de contatos, ou um jogo cujo custo está na detecção de colisão ou em scripts, ganham pouco.",
+    "Implementation example": "```\n// coloração persistente: cada cor mantém um bitset dos corpos que já usa\nadd(contact a-b):\n    for c in 0 .. maxColors-2:\n        if (a is dynamic and used[c][a]) or (b is dynamic and used[c][b]): continue\n        mark the dynamic ones in used[c]; put contact in color c; return\n    put contact in the overflow set            // resolvido um por vez\nremove(contact): clear its bits, take it out of its color\n\n// resolver\nsolve overflow serially\nfor c in colors:\n    parallel for each block of W contacts in c:\n        vA, wA, vB, wB = gather(bodies of the block)     // W pistas\n        run the impulse math on the lanes\n        scatter back to dynamic bodies only\n    wait\n```",
+    "Common mistakes": "Recolorir tudo a cada passo. Escrever velocidades de volta em corpos estáticos ou cinemáticos, o que causa condição de corrida quando várias pistas seguram o mesmo corpo. Não deixar caminho de overflow, fazendo um corpo tocando centenas de outros exigir centenas de cores. Esperar exatamente o mesmo resultado do solver escalar: a coloração muda a ordem. Preencher um bloco parcialmente ocupado com pistas sem máscara. Julgar o ganho por uma biblioteca matemática que coloca um vetor 3D em um registrador SIMD em vez de resolver vários contatos lado a lado."
+  },
+  "question": {
+    "question": "Seu solver largo funciona bem em uma pirâmide, mas treme aleatoriamente quando muitas caixas descansam sobre uma mesma plataforma móvel. O que você verifica?",
+    "answers": [
+      "Se as pistas estão escrevendo velocidade na plataforma, que as cores ignoram",
+      "Se a largura das pistas é grande demais para o número de caixas apoiadas nela",
+      "Se a coloração está sendo reconstruída com frequência suficiente enquanto a plataforma se move"
+    ],
+    "why": "Corpos que a coloração trata como não graváveis podem aparecer várias vezes na mesma cor. Qualquer escrita neles é uma corrida, então faça scatter apenas para corpos dinâmicos.",
+    "practice": [
+      {
+        "question": "Uma bola de demolição toca 300 pedaços de entulho ao mesmo tempo. O que a coloração deve fazer com esses contatos?",
+        "answers": [
+          "Preencher as cores disponíveis e resolver o resto em um conjunto serial de overflow",
+          "Adicionar uma cor por contato para que todos continuem em pistas largas",
+          "Resolver todos em uma cor e tirar a média das mudanças na velocidade da bola"
+        ],
+        "why": "Um corpo só pode aparecer uma vez por cor, então 300 contatos exigiriam 300 cores. Um limite de cores mais um restante serial mantém o custo de sincronização controlado."
+      },
+      {
+        "question": "AVX2 deu 14% sobre SSE2, embora seja duas vezes mais largo. Qual é o próximo passo sensato?",
+        "answers": [
+          "Fazer profiling de gather, scatter e stalls de memória antes de alargar mais",
+          "Ir para 16 pistas para que a parcela aritmética do frame continue caindo",
+          "Voltar para código escalar, já que a largura dos registradores não importou"
+        ],
+        "why": "O acesso aleatório aos dados dos corpos não fica mais largo. As duas versões SIMD ficaram bem à frente da escalar."
+      }
+    ]
+  },
+  "hint": "Cada ponto entre duas caixas é um contato, e cada quadrado abaixo é esse contato na fila. Com oito braços, o polvo resolve oito contatos em um passo, como um processador faz com registradores largos. Desligue a ordenação: agora dois braços podem segurar a mesma caixa, um dos dois resultados se perde e a pilha não para em pé. Puxe uma caixa para fora ou solte o sino em cima dela."
+}

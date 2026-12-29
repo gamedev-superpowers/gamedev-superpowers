@@ -1,0 +1,42 @@
+{
+  "source": "2f802ad93f10",
+  "name": "Busca em árvore Monte Carlo",
+  "title": "Busca em árvore Monte Carlo (MCTS) em jogos",
+  "tagline": "teste jogadas simulando a partida até o fim e busque mais fundo onde compensa",
+  "text": "Você quer um parceiro controlado pelo computador para um jogo de cartas de vazas. Avaliar uma mão pela metade com uma fórmula é difícil: toda regra que você adiciona tem uma exceção, e o jogador vê cada carta boba. A ==busca em árvore Monte Carlo== (MCTS) não precisa de fórmula. A partir da posição atual, ela joga a partida até o fim muitas vezes e conta quais primeiras jogadas tenderam a terminar bem.\n\nCada passada tem quatro etapas. A ==seleção== desce pela árvore construída até agora. A expansão adiciona uma nova jogada. Um ==playout== termina a partida a partir dali, muitas vezes com jogadas aleatórias. A retropropagação grava o resultado em cada jogada do caminho. A seleção costuma seguir ==UCB1==: o resultado médio de uma jogada mais um bônus que é grande enquanto a jogada teve poucas visitas. Assim, boas jogadas recebem a maior parte do tempo e as que parecem ruins ainda ganham outra chance. Você pode parar após qualquer passada e ter uma resposta.\n\nCartas ocultas precisam de mais uma ideia. O MCTS de ==conjunto de informação== distribui as cartas não vistas de uma forma nova e plausível a cada passada e mantém uma única árvore entre todas essas distribuições. A AI Factory usou isso nos dois níveis mais altos de dificuldade de seu jogo de cartas Spades para Android: 2.500 passadas para o mais forte, em menos de um quarto de segundo em um Samsung Galaxy S II. A Creative Assembly usou MCTS na IA de campanha de Total War: Rome II.\n\nForça não é o mesmo que parecer sensato. Testadores de Spades relataram um parceiro que saiu com um rei enquanto o ás ainda estava em jogo, ou deixou o humano perder uma promessa de zero vazas. A árvore perto do início de uma rodada tinha apenas quatro ou cinco jogadas de profundidade, e playouts aleatórios raramente protegem essa promessa. A correção da equipe foi inclinar a busca inicial para jogadas que suas regras antigas consideravam plausíveis e deixar essa inclinação desaparecer conforme as visitas cresciam.",
+  "sections": {
+    "When to use it": "Use para jogos por turnos com muitas jogadas e nenhuma forma confiável de pontuar uma posição: jogos de tabuleiro e cartas, turnos táticos, planejamento de campanha. Encaixa-se bem quando você tem uma cópia rápida das regras que pode rodar milhares de vezes sem tocar no jogo real e quando o jogador aceita esperar algumas centenas de milissegundos ou mais. Também é uma forma de ajustar a dificuldade, mudando o número de passadas. Dispense quando uma função de pontuação curta já joga bem, quando um único erro rápido perde a partida poucas jogadas depois (armadilhas estilo xadrez, onde uma busca exaustiva mais profunda se sai melhor) ou quando o jogo é contínuo em tempo real e você não consegue reduzi-lo a poucas escolhas discretas.",
+    "Implementation example": "```\nsearch(rootState, budgetMs):\n    root = Node()\n    while time left and passes < maxPasses:\n        state = rootState.cloneWithHiddenCardsRedealt()\n        node = root; path = [root]\n        // seleção: desce enquanto toda jogada legal já tiver um filho\n        while not state.over():\n            untried = [m for m in state.legalMoves() if m not in node.children]\n            for m in node.children that are legal in state: m.available += 1\n            if untried is empty:\n                node = legal child maximizing\n                       node.total/node.visits + C * sqrt(ln(node.available) / node.visits)\n                state.apply(node.move); path.add(node)\n            else:                                   // expansão: um novo filho\n                node = node.addChild(random(untried), mover = state.playerToMove())\n                state.apply(node.move); path.add(node); break\n        while not state.over(): state.apply(playoutPolicy(state))\n        for n in path:\n            n.visits += 1\n            if n != root: n.total += state.reward(n.mover)   // 0..1, para quem escolheu n\n    return child of root with the most visits\n```",
+    "Common mistakes": "Somar toda recompensa do ponto de vista de quem busca, fazendo a árvore esperar que o oponente ajude: credite cada nó ao jogador que escolheu aquela jogada. Retornar o filho com a melhor média, que pode ser uma jogada vista duas vezes com sorte em ambas; a mais visitada é mais estável. Recompensas muito fora de 0 a 1 com a constante de exploração de livro-texto, fazendo a busca nunca explorar ou só explorar. Deixar a busca ler as cartas ocultas reais, o que jogadores percebem como trapaça. Playouts que rodam o código real do jogo, com suas animações, eventos e alocações, fazendo caber apenas algumas centenas por turno. Playouts que podem nunca terminar. Comparar taxas de vitória em distribuições aleatórias diferentes, onde o ruído esconde a mudança que você fez. Lançar olhando apenas a taxa de vitória sem observar como as jogadas parecem."
+  },
+  "question": {
+    "question": "Sua IA de cartas usa busca em árvore e vence com frequência, mas testadores dizem que o parceiro às vezes sai com uma carta baixa que estraga uma promessa feita pelo humano. Os playouts são aleatórios. O que você tenta primeiro?",
+    "answers": [
+      "Fazer os playouts e a busca inicial seguirem regras simples que protegem a promessa do parceiro",
+      "Dobrar o número de passadas para que os playouts aleatórios convirjam na média para a resposta certa",
+      "Aumentar a constante de exploração para que a busca analise mais saídas do parceiro"
+    ],
+    "why": "Playouts aleatórios quebram a promessa não importa com o que o parceiro saia, então a busca aprende que protegê-la quase não importa. Uma regra de playout, ou um viés que desaparece em direção a jogadas plausíveis, muda o que a busca mede. Mais passadas medem os mesmos jogos irrealistas com mais precisão, e mais exploração espalha o mesmo orçamento de forma mais rasa.",
+    "practice": [
+      {
+        "question": "A raiz tem duas jogadas. A: 900 visitas, média 0,61. B: 12 visitas, média 0,67. O tempo acabou. Qual a IA deve jogar?",
+        "answers": [
+          "A, porque sua média se apoia em muito mais playouts e a busca continuou voltando a ela",
+          "B, porque tem a média maior e o UCB1 não tinha terminado de explorá-la",
+          "Qualquer uma, porque uma diferença de 0,06 está dentro do ruído para ambas as jogadas"
+        ],
+        "why": "Doze playouts podem facilmente dar média 0,67 por sorte. A contagem de visitas registra onde a busca achou que valia a pena gastar tempo, então a jogada mais visitada é a escolha mais estável. A média de B pode subir ou cair com mais passadas; se continuasse subindo, as visitas acompanhariam. A estimativa de A não é ruidosa do mesmo modo que a de B."
+      },
+      {
+        "question": "Um jogo de luta quer usar busca em árvore para escolher a ação de cada lutador a cada frame a 60 fps. Qual é o principal problema?",
+        "answers": [
+          "Poucos milissegundos compram playouts demais de menos em um jogo longo demais para separar as ações",
+          "A busca em árvore precisa de informação oculta para ser útil, e ambos os lutadores são totalmente visíveis",
+          "A árvore não pode ser construída porque um jogo de luta não tem vencedor até o final"
+        ],
+        "why": "O orçamento é minúsculo e cada playout precisa simular um trecho longo de um jogo rápido, então as estimativas são quase só ruído. Informação oculta não é necessária: grande parte da história do método está em jogos totalmente visíveis como Go. Um vencedor tardio pode ser tratado com um horizonte e uma pontuação, embora isso adicione seu próprio erro."
+      }
+    ]
+  },
+  "hint": "Toque em uma coluna para soltar uma pedra. Quatro em linha vence. Depois observe os tentáculos: um tentáculo é tão grosso quanto o número de partidas que o polvo simulou passando por aquela coluna, e o número sob a coluna mostra com que frequência ele venceu. Toque enquanto ele pensa para fazê-lo responder na hora."
+}

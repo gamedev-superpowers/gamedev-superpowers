@@ -1,0 +1,52 @@
+{
+  "source": "70bc8b4830e6",
+  "name": "Geometria virtualizada (Nanite)",
+  "title": "Como o Nanite funciona: geometria virtualizada",
+  "tagline": "uma hierarquia de clusters de triângulos, cortada a cada frame para que cada pixel receba cerca de um triângulo",
+  "text": "Assets com qualidade de cinema têm milhões de triângulos. O nível de detalhe (LOD) clássico troca uma mesh inteira por outra mais leve em distâncias fixas, então um penhasco de 500 metros fica todo em alto detalhe ou todo em baixo detalhe, e a troca dá um salto visível (pop). Você quer a ponta próxima do penhasco em detalhe máximo e a ponta distante simplificada, dentro de um único objeto, sem emendas e sem pop.\n\nO ==Nanite== da Unreal Engine 5 (Karis, Stubbe e Wihlidal, SIGGRAPH 2021) corta cada mesh em ==clusters== de 128 triângulos. Offline, ele agrupa clusters vizinhos, simplifica cada grupo pela metade dos triângulos mantendo as bordas externas do grupo fixas, e divide o resultado em novos clusters. Repetir isso constrói uma hierarquia (um DAG) do detalhe máximo até um punhado de triângulos, e cada cluster registra o quanto sua superfície simplificada se afasta da original: o seu ==erro==.\n\nA cada frame, a GPU percorre a hierarquia e escolhe, para cada parte da mesh, o cluster mais grosseiro cujo erro projetado na tela fique abaixo de cerca de um pixel. Como o erro é menor que um pixel, a troca é invisível, e como as bordas compartilhadas foram travadas, vizinhos em níveis diferentes continuam se encontrando sem rachaduras. Clusters de triângulos pequenos pulam o rasterizador de hardware e são desenhados por um compute shader, que a Epic mediu como três vezes mais rápido em média.\n\nO custo: um build offline, espaço em disco e um custo base por frame (cerca de 4,5 ms na demo da Epic de 2021), mesmo quando a cena é simples. Ele também tem pontos fracos. Grama e folhas escondem pouco atrás delas, então muitas camadas acabam desenhadas, e na Unreal materiais translúcidos e expressões faciais (morph targets) ainda não funcionam.",
+  "sections": {
+    "When to use it": "Use geometria virtualizada para arte de cenário densa: fotogrametria, rochas esculpidas e arquitetura, cidades montadas por kitbash, onde os artistas querem meshes com qualidade de cinema sem precisar criar LODs na mão. Meça antes de usar em grama e folhas, onde os vãos anulam o culling. Mantenha LODs clássicos ou impostors para cenas simples, para hardware que não consegue rodar, e para qualquer coisa que a versão da sua engine não suporte, como materiais translúcidos.",
+    "Implementation example": "```\n// Seleção de LOD para um cluster (roda em um compute shader)\nbool shouldDraw(Cluster c, Camera cam) {\n  float own    = projectedError(c.lodBounds,    c.lodError,    cam);  // pixels\n  float parent = projectedError(c.parentBounds, c.parentError, cam);\n  return own <= 1.0 && parent > 1.0;   // exatamente um nível cobre cada trecho da superfície\n}\nfloat projectedError(Sphere s, float err, Camera cam) {\n  float d = max(length(s.center - cam.pos) - s.radius, cam.near);\n  return err * cam.pixelsPerUnitAtOneMeter / d;\n}\n```",
+    "Common mistakes": "Simplificar cada cluster isoladamente sem travar as bordas compartilhadas, o que abre rachaduras entre clusters em níveis diferentes. Erros que não são monotônicos subindo na hierarquia, fazendo com que um filho e seu pai sejam ambos selecionados (overdraw) ou nenhum deles (buracos). Montar árvores com cards planos de folhas com materiais cutout: pouca coisa fica escondida atrás deles, então os mesmos pixels são desenhados muitas vezes. Esquecer o espaço em disco: a demo da Epic de 2021 precisou de cerca de 11 MB para cada milhão de triângulos originais, então meshes com qualidade de cinema se acumulam rápido.",
+    "Why it matters today": "O Nanite fez a contagem de triângulos praticamente deixar de importar para cenários sólidos em jogos na Unreal Engine 5, e a ideia está se espalhando: o Bevy tem uma versão experimental, e o meshoptimizer vem com clusterlod.h, para que qualquer engine possa construir a hierarquia. Ele combina com mesh shaders e visibility buffers, outras duas formas de desenhar cenas densas direto da GPU."
+  },
+  "question": {
+    "question": "Um sistema caseiro de LOD por clusters simplifica cada cluster de 128 triângulos por conta própria. De perto parece perfeito, mas onde clusters de níveis diferentes se encontram, rachaduras finas piscam. O que o Nanite fez diferente?",
+    "answers": [
+      "Simplificou grupos de clusters vizinhos com a borda externa do grupo travada, para que as bordas compartilhadas coincidam",
+      "Forçou o mesmo nível em todos os clusters que se tocam, para que clusters de níveis diferentes nunca se encontrem",
+      "Desenhou os clusters de borda nos dois níveis, para que um sempre cubra a fresta do outro"
+    ],
+    "why": "Se cada cluster move seus próprios vértices de borda durante a simplificação, dois vizinhos em níveis diferentes deixam de compartilhar a mesma aresta. O Nanite simplifica grupos de clusters e trava o contorno do grupo, depois reagrupa de outra forma no nível seguinte para que nenhuma aresta fique travada para sempre.",
+    "practice": [
+      {
+        "question": "Sua hierarquia de clusters trava as bordas dos grupos, mas cada cluster calcula sua própria distância a partir dos seus próprios bounds. Conforme a câmera se afasta, partes de uma rocha mostram buracos enquanto outras são desenhadas duas vezes. O que você muda?",
+        "answers": [
+          "Dar a todos os clusters de um mesmo grupo o mesmo erro e a mesma bounding sphere",
+          "Subir o limite de erro de um pixel para dois, para trocas mais lentas",
+          "Travar toda aresta de cluster durante a simplificação, não apenas as bordas dos grupos"
+        ],
+        "why": "O corte só funciona se os clusters que substituem uns aos outros decidirem a partir de números idênticos, para que troquem juntos. Um limite mais folgado só move o desencontro para outra distância, e travar toda aresta impede a simplificação sem corrigir a seleção."
+      },
+      {
+        "question": "Você ativa o Nanite para um campo de grama feito com cards planos e materiais cutout, e o tempo de GPU sobe. O que você testa?",
+        "answers": [
+          "Voltar para meshes com LOD e impostors para a grama, e comparar",
+          "Subdividir os cards planos, para que a hierarquia tenha mais níveis",
+          "Aumentar o erro de pixel permitido, para que menos clusters sejam selecionados"
+        ],
+        "why": "Grama cutout esconde muito pouco, então muitas camadas dos mesmos pixels acabam desenhadas e o occlusion culling não consegue ajudar. Mais triângulos adicionam trabalho, e um corte mais grosseiro não remove as camadas nem seus vãos."
+      },
+      {
+        "question": "Seu jogo low-poly roda o frame de GPU em 9 ms dentro de um orçamento de 16,7 ms, com props simples e sem pop de LOD visível. Um colega quer ativar o Nanite em tudo para “preparar para o futuro”. Qual é a melhor decisão?",
+        "answers": [
+          "Manter o caminho atual, já que o custo base do Nanite não traz benefício aqui",
+          "Ativar, já que o custo dele acompanha a tela e não a cena",
+          "Ativar apenas nos props pequenos, onde o custo base é menor"
+        ],
+        "why": "A geometria virtualizada paga alguns milissegundos mesmo em uma cena simples, cerca de 4,5 ms na demo da Epic de 2021, para resolver um problema de triângulos que este jogo não tem. O custo base é por frame, então limitar a props pequenos não o reduz muito."
+      }
+    ]
+  },
+  "hint": "O contorno tem 2.048 segmentos, cortados em clusters de 16. Cada nível acima na hierarquia junta dois clusters vizinhos e simplifica o par de volta para 16 segmentos, mantendo as pontas compartilhadas fixas, e registra o quanto a linha simplificada se afasta da original. A cada frame, cada parte do contorno escolhe o cluster mais grosseiro cujo erro, projetado na tela a partir da câmera, esteja abaixo do limite. Clusters perto da câmera vêm da base da árvore, e os distantes vêm do topo. Desligue o travamento: clusters simplificados isoladamente movem suas pontas, e rachaduras se abrem entre eles."
+}

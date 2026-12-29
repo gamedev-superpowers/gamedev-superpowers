@@ -1,0 +1,52 @@
+{
+  "source": "01c3dbe2f595",
+  "name": "Meshlets e mesh shaders",
+  "title": "Mesh shaders e meshlets explicados",
+  "tagline": "corte meshes em pequenos pedaços que a GPU pode descartar e expandir como trabalho de compute",
+  "text": "No pipeline clássico, a GPU precisa rodar o vertex shader em todos os vértices de um draw antes de descobrir que metade dos triângulos está de costas para a câmera. Para uma mesh densa, isso é muito trabalho de vértice desperdiçado, e o input assembler que a alimenta foi projetado em outra era.\n\n==Mesh shaders==, introduzidos com a NVIDIA Turing (2018) e hoje presentes em DirectX 12, Vulkan e Metal, substituem o estágio de vértices por algo que funciona como compute. A mesh é cortada offline em ==meshlets==: pequenos pedaços de triângulos vizinhos, geralmente com 64 vértices e cerca de 100 triângulos cada. Um ==task shader== (amplification shader no DirectX) roda primeiro, uma thread por meshlet, e testa cada um: está fora da visão, escondido pela pirâmide de profundidade ou todos os seus triângulos estão de costas? Para esse último teste, cada meshlet guarda um cone que contém as direções frontais de todos os seus triângulos; quando o cone inteiro aponta para longe da câmera, todo triângulo é back face. Apenas os sobreviventes disparam grupos de mesh shader, que carregam os vértices, os transformam e enviam triângulos direto para o rasterizador.\n\nO ganho é fazer culling antes de qualquer trabalho de vértice, na granularidade de algumas dezenas de triângulos, além da liberdade para gerar geometria na hora. O custo é uma nova etapa de build, um pipeline que hardware mais antigo e algumas engines não suportam, e meshes pequenas onde o estágio extra é puro overhead.",
+  "sections": {
+    "When to use it": "Use mesh shaders para geometria estática densa, renderizadores orientados à GPU e geometria procedural (terreno, cabelo, partículas expandidas na GPU). Mantenha o pipeline clássico para conteúdo low-poly, personagens com skinning onde o caminho da sua engine já é rápido e qualquer plataforma sem suporte a mesh shaders.",
+    "Implementation example": "```\n// task (amplification) shader, HLSL: uma thread por meshlet\nstruct Payload { uint ids[32]; };\ngroupshared Payload p;\n[numthreads(32, 1, 1)]\nvoid AS(uint tid : SV_DispatchThreadID) {\n    bool visible = false;\n    if (tid < meshletCount) {                       // o último grupo raramente fica cheio\n        Meshlet m = meshlets[tid];\n        float3 d = m.center - cameraPos;\n        bool backfacing = dot(d, m.coneAxis) >= m.coneCutoff * length(d) + m.radius;\n        visible = inFrustum(m.center, m.radius) && !backfacing;\n    }\n    uint slot = WavePrefixCountBits(visible);       // requer waves de 32 ou mais lanes\n    if (visible) p.ids[slot] = tid;\n    DispatchMesh(WaveActiveCountBits(visible), 1, 1, p);   // dispara apenas os sobreviventes\n}\n```",
+    "Common mistakes": "Meshlets grandes demais, fazendo os cones de normais ficarem largos e quase nunca descartarem nada, ou pequenos demais, onde o overhead por meshlet domina. Construir meshlets na ordem dos índices em vez de por adjacência, o que duplica vértices entre meshlets. Testar o cone de normais a partir do centro do meshlet sem somar o raio dele, o que abre buracos em superfícies próximas. Gravar saídas antes de chamar SetMeshOutputCounts. Lançar o jogo sem fallback em hardware ou drivers sem suporte a mesh shaders. Esperar ganho de desempenho em cenas low-poly que nunca foram limitadas por vértices.",
+    "Why it matters today": "Mesh shaders fazem parte do DirectX 12 Ultimate, então toda placa de vídeo com esse selo tem suporte, assim como o Xbox Series X. Engines feitas para geometria densa os utilizam: o Nanite da Unreal desenha seus triângulos maiores através deles quando disponíveis, e a ideia de meshlets está por trás da maioria dos novos renderizadores orientados à GPU."
+  },
+  "question": {
+    "question": "Depois de mudar para meshlets de 256 triângulos, o cone culling quase nunca rejeita nada, enquanto meshlets de 64 triângulos rejeitavam uma boa parcela. Por quê?",
+    "answers": [
+      "Meshlets maiores cobrem mais superfície curva, então seus cones de normais ficam largos demais para apontar totalmente para longe",
+      "Meshlets maiores excedem a contagem de threads do task shader, então o teste de culling é pulado para eles",
+      "Meshlets maiores compartilham menos vértices, então suas esferas envolventes não passam mais no teste de frustum"
+    ],
+    "why": "Um meshlet só é rejeitado quando todos os triângulos nele estão de costas. Em uma mesh curva, um pedaço grande contém normais apontando em muitas direções, seu cone abre além de 90 graus e o teste nunca passa. Meshlets menores têm cones mais fechados.",
+    "practice": [
+      {
+        "question": "Seu teste de cone descarta um meshlet quando dot(d, coneAxis) >= coneCutoff * length(d), onde d vai da câmera até o centro do meshlet. Bem perto de uma estátua, pequenos buracos aparecem. Qual é a correção?",
+        "answers": [
+          "Somar o raio envolvente do meshlet ao lado direito do teste",
+          "Construir meshlets menores, para que cada um tenha um cone mais estreito",
+          "Reconstruir os meshlets com mais peso de cone, para cones mais fechados"
+        ],
+        "why": "O teste olha apenas a partir do centro, enquanto triângulos em outros pontos do meshlet ainda podem estar virados para uma câmera próxima, e o raio cobre essa dispersão. Meshlets menores ou mais fechados diminuem os buracos sem tornar o teste correto."
+      },
+      {
+        "question": "Depois de adicionar culling de meshlets, os cards planos de folhas das suas árvores somem quando vistos por trás, embora o material seja two-sided. O que você muda?",
+        "answers": [
+          "Pular o teste de cone para meshlets com materiais two-sided",
+          "Agrupar folhas por adjacência, para que o cone de cada meshlet fique mais estreito",
+          "Somar o raio envolvente duas vezes, para que o teste de cone descarte mais tarde"
+        ],
+        "why": "O cone culling assume que um triângulo visto por trás é invisível, o que é falso para folhas two-sided. Um cone mais estreito rejeita o card por trás com ainda mais certeza, e margem extra só muda onde ele some."
+      },
+      {
+        "question": "Seu jogo estilizado tem algumas centenas de props com cerca de 500 triângulos cada e trabalho pesado de pixel em toon-shading. Um colega propõe um caminho com mesh shaders para acelerar a GPU. O que você diz?",
+        "answers": [
+          "Deixe como está, já que o tempo está nos pixels e essas meshes têm poucos vértices",
+          "Faça com meshlets de 64 triângulos, para que o culling funcione em props pequenos",
+          "Faça sem task shader, o que remove o overhead em meshes pequenas"
+        ],
+        "why": "Mesh shaders economizam trabalho de vértice fazendo culling antes que ele aconteça, e não fazem nada pelo custo de pixel. Em props pequenos low-poly, o novo estágio e a etapa de build são overhead, com ou sem task shader."
+      }
+    ]
+  },
+  "hint": "O toro tem 4.608 triângulos divididos em meshlets: pequenos grupos de até 64 vértices e o limite de triângulos que você escolher, crescidos a partir de vizinhos para compartilhar vértices. Cada meshlet guarda um cone que delimita suas normais. Antes que qualquer vértice seja tocado, um task shader testa o cone: se toda normal nele aponta para longe da câmera, o meshlet inteiro é pulado. Direita: a mesma mesh vista por trás, com meshlets pulados em rosa e os fora da visão ampliada em cinza."
+}

@@ -1,0 +1,108 @@
+{
+  "source": "0a2cd210828d",
+  "title": "Como a Atlas dá a todos os jogadores o mesmo oceano",
+  "tldr": {
+    "problem": "Um MMO de piratas precisa que ==cada cliente e cada servidor concordem== sobre ondas grandes nas quais os navios possam flutuar.",
+    "trick": "O mar é calculado apenas a partir do ==relógio e das configurações de clima==, então cada máquina o constrói sozinha e chega às mesmas ondas.",
+    "price": "As ondas da costa ficaram de fora, e ==os rastros dos barcos só ficavam sobre o mar== como sprites planos.",
+    "steal": "Faça o cenário compartilhado ser ==uma função do tempo e de alguns números==, e envie esses números em vez da superfície."
+  },
+  "facts": [
+    [
+      "Motor",
+      "Unreal",
+      "A equipe queria que os artistas controlassem o borrifo do mar dentro do editor de partículas da Unreal."
+    ],
+    [
+      "Equipe",
+      "Grapeshot com NVIDIA",
+      "A palestra é dividida por um programador de motor da Grapeshot e um engenheiro da NVIDIA."
+    ],
+    [
+      "Taxa do servidor",
+      "Muitas vezes abaixo de 10 Hz",
+      "Com que frequência um servidor atualizava sua simulação, o que moldava como os navios flutuavam."
+    ],
+    [
+      "Ondas de vento",
+      "0,5 ms",
+      "Tempo em uma Radeon VII ou em uma RTX 2080 na qualidade máxima, sem o protótipo de rastros."
+    ],
+    [
+      "Status",
+      "Acesso antecipado",
+      "O jogo ainda estava em desenvolvimento quando a palestra foi dada."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Um mar que dá para calcular em qualquer lugar",
+      "text": [
+        "Você navega do quadrado de oceano de um servidor para o do seguinte, e a ondulação continua sem interrupção. [[talk]]",
+        "As ondas vêm de um ==oceano FFT==, que soma muitas ondas a partir de uma receita do vento. O resultado depende só do tempo e dessa receita, então clientes e servidores rodam o cálculo sozinhos e chegam ao mesmo resultado. [[slides]]",
+        "A Grapeshot pegou a água da biblioteca WaveWorks da NVIDIA em vez de construir um sistema desses do zero. [[nvidia]]"
+      ]
+    },
+    {
+      "title": "Pequenos azulejos que se escondem uns dos outros",
+      "text": [
+        "Uma FFT grande é cara, e uma pequena se repete de forma visível. Então as ondas são divididas em ==quatro faixas por comprimento==, cada uma com sua própria FFT pequena. [[talk]]",
+        "O azulejo mais fino é minúsculo e deveria se repetir de forma óbvia. Não se repete, porque as ondas mais longas o empurram o bastante para esconder o padrão. [[talk]]"
+      ],
+      "number": [
+        "4",
+        "faixas de comprimento de onda, somadas"
+      ]
+    },
+    {
+      "title": "Navios flutuam em um plano, não na água",
+      "text": [
+        "Empurrar o casco para cima em pontos de amostragem era ruidoso, levemente instável e lento para reagir. Também ameaçava dar enjoo nos jogadores em mares grandes. [[slides]]",
+        "Então o jogo continua amostrando a altura da onda ao redor do casco, ==ajusta um plano liso== a esses pontos e puxa o navio até ele com uma mola. [[talk]]"
+      ]
+    },
+    {
+      "title": "Brilho sem cintilação",
+      "text": [
+        "De longe, um pixel cobre muitas ondinhas. O jogo guarda as inclinações e os quadrados delas em texturas, que podem ser reduzidas e somadas corretamente. [[slides]]",
+        "A partir delas, ele sabe ==o quão áspera é a água dentro de um pixel==, então o reflexo do sol fica suave em qualquer distância. [[talk]]"
+      ]
+    },
+    {
+      "title": "Espuma onde a superfície se aperta",
+      "text": [
+        "Onde as ondas comprimem a superfície, você está numa crista. O jogo adiciona espuma ali e depois a deixa se espalhar e desaparecer. [[talk]]",
+        "O borrifo começa como partículas traçadoras invisíveis espalhadas pela visão. Só as que caem sobre uma crista de espuma viram partículas de verdade. [[talk]]"
+      ]
+    },
+    {
+      "title": "Os rastros foram o próximo passo",
+      "text": [
+        "Os rastros dos navios no jogo eram sprites planos sobre as ondas, e explosões nunca moviam a água. [[talk]]",
+        "O protótipo da NVIDIA adiciona uma segunda simulação, local: um barco desenha um rastro em V e um barril de pólvora lança anéis. Isso somou de 0,6 a 0,8 ms nessas placas de PC e foi mostrado como ==um candidato para o jogo==, não como parte dele. [[talk]] [[slides]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Derive o mar do tempo e das configurações compartilhadas, para que nenhum dado de onda atravesse a rede.",
+    "Divida as ondas em faixas de comprimento com transformadas pequenas, e deixe as longas distorcerem as curtas.",
+    "Faça os barcos flutuarem em um plano ajustado e numa mola quando as forças reais forem ruidosas.",
+    "Guarde estatísticas de inclinação ao lado das inclinações, para que a água distante fique estável."
+  ],
+  "avoid": [
+    "Um lago ou um rio calmo. Algumas normal maps rolando são muito mais baratas.",
+    "Um jogo sobre ondas que quebram. Esse método deu mar aberto, e a costa ficou plana.",
+    "Barcos cuja colisão exata com cada onda é a jogabilidade. Um plano ajustado suaviza isso."
+  ],
+  "sources": {
+    "talk": "O oceano, depois um protótipo de rastros e explosões, com uma sessão de perguntas e respostas franca sobre as costas.",
+    "slides": "O código da flutuação e os motivos de ele ter sido substituído, legível sem o vídeo.",
+    "nvidia": "Um cofundador da Grapeshot sobre por que usaram a biblioteca de água da NVIDIA em vez de escrever a sua."
+  },
+  "tried": [
+    "O espectro de Phillips clássico assume vento que sopra para sempre e permite ondas enormes numa poça. Dois espectros JONSWAP o substituíram, um para ondas de vento locais e outro para a ondulação.",
+    "A flutuação com física pura foi testada e abandonada em favor do plano ajustado.",
+    "As ondas da costa funcionaram como protótipo com partículas, mas dificultavam atracar e desatracar jangadas, então a água simplesmente se afina na praia.",
+    "As estatísticas das ondas quebravam quando uma textura era esticada perto da câmera. Ali o jogo volta para uma superfície espelhada, com normais filtradas melhor."
+  ]
+}

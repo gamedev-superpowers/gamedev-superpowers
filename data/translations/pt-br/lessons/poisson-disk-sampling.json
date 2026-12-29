@@ -1,0 +1,51 @@
+{
+  "source": "dcb2602986f5",
+  "name": "Amostragem de disco de Poisson",
+  "title": "Amostragem de disco de Poisson: o algoritmo de Bridson",
+  "tagline": "espalhe pontos aleatórios que nunca ficam perto demais uns dos outros",
+  "text": "Coloque 200 árvores em posições aleatórias e olhe de perto: algumas ficam em grupos de três, com troncos se sobrepondo, enquanto grandes áreas ficam vazias. Posições aleatórias independentes se aglomeram porque nada impede dois sorteios de caírem perto um do outro. Jogadores leem os aglomerados como bug, e as sobreposições atravessam umas às outras.\n\nA ==amostragem de disco de Poisson== mantém a aleatoriedade, mas adiciona uma regra: nenhum par de pontos pode ficar a menos de uma distância r. O algoritmo de Robert Bridson de 2007 faz isso em tempo linear. Comece com um ponto e coloque-o em uma ==lista ativa==. Escolha um ponto ativo, tente até k candidatos (k = 30) em posições aleatórias entre r e 2r de distância e fique com o primeiro candidato que esteja a pelo menos r de todo ponto existente. Se todos os k falharem, remova o ponto da lista ativa. Repita até a lista esvaziar. Uma ==grade de fundo== com células de tamanho r/√2 guarda no máximo um ponto por célula, então cada checagem de distância olha apenas células vizinhas em vez de todos os pontos.\n\nO resultado parece natural, como árvores competindo por luz ou células em um olho, motivo pelo qual Robert Cook usou o método para antialiasing em 1986. Custa mais que aleatório puro (cerca de 37 tentativas para cada ponto que fica, com k = 30), e você não escolhe a contagem exata: r e a área decidem quantos pontos cabem.",
+  "sections": {
+    "When to use it": "Use para espalhar árvores, pedras, tufos de grama, itens coletáveis, pontos de spawn de inimigos e estrelas, além de padrões de amostragem em renderização (filtragem de sombras, kernels de AO). Use um raio variável guiado por uma textura de densidade para florestas que rareiam nas bordas. Use uma grade com jitter quando precisar de uma contagem fixa e velocidade importar mais que espaçamento perfeito; use aleatório puro para coisas que devem se aglomerar, como folhas caídas.",
+    "Implementation example": "```\nfunction poisson(w, h, r, k, rng):\n    cell = r / sqrt(2); grid = Grid(ceil(w/cell), ceil(h/cell), EMPTY)\n    first = (rng()*w, rng()*h); pts = [first]; active = [first]; grid.put(first)\n    while active:\n        i = floor(rng() * len(active)); p = active[i]; placed = false\n        repeat k times:\n            a = rng() * TAU; d = r * (1 + rng())          // entre r e 2r\n            q = p + (cos(a), sin(a)) * d\n            if inside(q) and grid.noneWithin(q, r):      // células 5x5\n                pts.append(q); active.append(q); grid.put(q); placed = true; break\n        if not placed: active.swapRemove(i)\n    return pts\n```",
+    "Common mistakes": "Checar todo ponto existente para cada candidato, o que transforma um algoritmo linear em quadrático; use a grade. Fazer células da grade maiores que r/√2, permitindo que dois pontos dividam uma célula e a grade de um slot descarte um silenciosamente. Amostrar candidatos uniformemente no quadrado em volta do ponto em vez do anel entre r e 2r. Esperar uma contagem exata: se você precisa de exatamente 200 árvores, escolha r = √(0,65 × área / contagem) e depois apare ou ajuste. Reiniciar com um RNG sem seed, fazendo a floresta mudar a cada carregamento."
+  },
+  "question": {
+    "question": "As árvores da sua floresta devem ficar a pelo menos r de distância. Cada nova árvore é checada em uma grade de fundo com células de largura r. Mesmo assim, duas árvores às vezes quase se encostam. Qual é o bug?",
+    "answers": [
+      "Uma célula dessa largura comporta duas árvores mas guarda só uma, então a outra é esquecida",
+      "A lista ativa é lida em ordem, e ela precisa ser sorteada aleatoriamente",
+      "Com 30 tentativas por árvore, as últimas tentativas são aceitas sem checagem"
+    ],
+    "why": "Duas árvores podem estar a uma distância r e ainda assim cair na mesma célula. A segunda sobrescreve a primeira, e depois uma nova árvore nasce ao lado da esquecida. Células de largura r/√2 têm diagonal r, então só cabe uma. A ordem da lista muda como a floresta cresce, mas as distâncias continuam corretas. Todas as 30 tentativas são checadas.",
+    "practice": [
+      {
+        "question": "Com a sua distância mínima, cabem cerca de 70 cogumelos em uma clareira. Uma missão precisa de exatamente 40, espalhados por toda ela. O que você faz?",
+        "answers": [
+          "Usar uma distância maior e depois descartar o excedente",
+          "Parar o amostrador assim que ele colocar 40",
+          "Baixar k para 3 para preencher menos pontos"
+        ],
+        "why": "O amostrador cresce a partir de um ponto, então parar cedo deixa parte da clareira vazia. Uma distância maior espalha aproximadamente a quantidade certa por toda a área. Um k baixo deixa buracos irregulares e não garante contagem exata."
+      },
+      {
+        "question": "Carvalhos grandes precisam de mais espaço que mudas, mas mudas continuam nascendo coladas nos carvalhos. Sua checagem usa o raio da nova árvore. O que você muda?",
+        "answers": [
+          "Comparar cada par usando o maior raio",
+          "Comparar cada par usando o menor raio",
+          "Dimensionar as células da grade pelo maior raio"
+        ],
+        "why": "O raio pequeno da muda deixa ela entrar debaixo de um carvalho, o que usar o maior dos dois evita. Células dimensionadas para carvalhos podem conter duas mudas e lembrar apenas de uma."
+      },
+      {
+        "question": "Espalhar 500 pedras é instantâneo. Espalhar 20.000, que são 40 vezes mais, leva cerca de 1.600 vezes mais tempo. O que você muda?",
+        "answers": [
+          "Buscar vizinhos em uma grade, não na lista inteira",
+          "Baixar k de 30 para 15 para testar metade dos pontos",
+          "Pegar o ponto ativo mais antigo em vez de um aleatório"
+        ],
+        "why": "Tempo que cresce com o quadrado da quantidade significa que cada candidato está sendo checado contra todas as pedras. Um k menor corta o tempo pela metade mas mantém a curva quadrática, e a ordem de escolha não muda isso."
+      }
+    ]
+  },
+  "hint": "A mesma quantidade de árvores nos dois lados. Esquerda: cada posição é um número aleatório independente. Direita: o algoritmo de Bridson só aceita uma nova árvore a pelo menos r de qualquer outra. Árvores vermelhas ainda estão tentando posicionar vizinhas."
+}

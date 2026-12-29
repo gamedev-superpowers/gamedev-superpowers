@@ -1,0 +1,51 @@
+{
+  "source": "c4740927cc30",
+  "name": "Latência de áudio e tamanho do buffer",
+  "title": "Latência de áudio e tamanho do buffer em jogos",
+  "tagline": "Buffers pequenos respondem rápido e estalam; os grandes são seguros e atrasados",
+  "text": "Bata em um pad de bateria em um jogo de ritmo e o som precisa voltar em poucos milissegundos ou parece desconectado do seu dedo. Entre o toque e seu ouvido ficam os ==buffers de áudio==. A placa de som não pega uma amostra por vez; a cada poucos milissegundos ela pede ao mixer um bloco de amostras, o ==tamanho do buffer==, e o reproduz enquanto o próximo bloco é preparado. A 48 kHz, um buffer de 256 frames dura 5,3 ms e, com uma fila de três, um som novo espera até 16 ms antes de você ouvi-lo.\n\nBuffers menores significam menos latência, mas menos tempo para o mixer terminar cada bloco. Se o mixer atrasar uma única vez, a placa fica sem amostras e toca silêncio ou lixo: um ==underrun==, ouvido como um estalo. Na demo, a faixa superior mostra o trabalho de cada callback contra seu prazo. Reduza o buffer para 64 frames e os picos raros de escalonamento começam a estourar o prazo; aumente para 2048 e os estalos somem enquanto a batida chega 128 ms após o toque.\n\nA resposta prática tem duas metades: mantenha o pior caso da thread de áudio pequeno e previsível (sem alocações, locks ou acesso a arquivos nela), depois escolha o menor buffer que a plataforma suporta com confiabilidade. O Android, por exemplo, informa um tamanho de buffer nativo por dispositivo e sua documentação lista valores comuns de 96 a 512 frames.",
+  "sections": {
+    "When to use it": "Em qualquer jogo onde o som precisa responder ao input: jogos de ritmo e música, jogos de luta, instrumentos, shooters, UI. Também quando jogadores relatam estalos em alguns dispositivos, o que geralmente significa que o buffer é pequeno demais para o pior caso da thread de áudio.",
+    "Implementation example": "```\nperiod_ms  = frames / sample_rate * 1000      # 256 / 48000 -> 5.33 ms\nlatency_ms = buffers * period_ms              # 3 buffers   -> 16 ms\n\ndef audio_callback(out, frames):              # thread em tempo real\n    t0 = now()\n    mixer.render(out, frames)                 # sem malloc, sem locks, sem I/O\n    took  = now() - t0                        # em ms\n    worst = max(worst, took)\n    if took > period_ms * (buffers - 1): underruns += 1\n```",
+    "Common mistakes": "Diminuir o tamanho do buffer para corrigir latência enquanto a thread de áudio ainda aloca memória ou espera por um lock, causando estalos. Fixar um tamanho de buffer no código em vez de consultar o dispositivo. Medir o tempo médio do callback em vez do pior caso. Julgar o ritmo pelo tempo de frame em vez do relógio de áudio e da latência de saída do dispositivo."
+  },
+  "question": {
+    "question": "Para cortar latência, seu jogo de ritmo usa um buffer fixo de 64 frames, e agora alguns celulares Android estalam. O callback de áudio usa 20% do tempo em média, mas às vezes espera por um lock segurado pela thread do jogo. Qual é a correção certa?",
+    "answers": [
+      "Enviar mensagens por uma fila sem locks e usar o tamanho de buffer nativo do celular",
+      "Manter 64 frames e dar à thread de áudio prioridade maior que a da thread do jogo",
+      "Usar 2048 frames em todo celular para que o callback sempre tenha tempo de sobra"
+    ],
+    "why": "Um único callback atrasado basta para um estalo, então o pior caso conta e a média não. Sem o lock, o callback nunca precisa esperar, e o celular informa o tamanho de buffer que consegue sustentar. Prioridade maior não ajuda enquanto outra thread segura o lock. 2048 frames dão cerca de 43 ms por buffer a 48 kHz, tarde demais para um jogo de ritmo.",
+    "practice": [
+      {
+        "question": "Seu jogo narrativo tem ambiência e música, e nenhum som que responde a um botão. Ele usa um buffer de 64 frames, estala em notebooks antigos e drena baterias. O que você faz?",
+        "answers": [
+          "Usar um buffer bem maior, já que nada ali precisa de resposta rápida",
+          "Manter 64 frames e dar à thread de áudio a maior prioridade",
+          "Manter 64 frames e reduzir o número de sons que podem tocar ao mesmo tempo"
+        ],
+        "why": "Buffers pequenos compram resposta rápida, que esse jogo não usa, e custam prazos apertados e energia. Um buffer maior dá mais tempo a cada bloco."
+      },
+      {
+        "question": "Seu jogo de ritmo no celular julga os toques pelo relógio de frames. Em alguns aparelhos, jogadores que tocam no ritmo do que ouvem são marcados como atrasados. Qual é a correção?",
+        "answers": [
+          "Julgar pelo relógio de áudio e compensar a latência de saída",
+          "Alargar a janela de timing em um frame em todo celular que rodar o jogo",
+          "Definir um buffer de 64 frames em todo celular para o som chegar na hora"
+        ],
+        "why": "Jogadores seguem o que ouvem, que chega atrasado por um valor que varia por dispositivo. Uma janela maior esconde isso de forma desigual, e um buffer minúsculo arrisca estalos sem remover o atraso próprio do aparelho."
+      },
+      {
+        "question": "Seu jogo estala apenas na primeira vez que cada efeito sonoro toca. O callback de áudio abre e lê o arquivo quando um som é pedido pela primeira vez. O que você muda?",
+        "answers": [
+          "Carregar os sons na memória antes de a thread de áudio precisar deles",
+          "Dobrar o tamanho do buffer para que a primeira leitura tenha tempo de terminar",
+          "Iniciar cada leitura de arquivo um callback antes de o som ser necessário"
+        ],
+        "why": "Acesso a arquivo não tem pior caso confiável, então não pertence à thread de áudio. Um buffer maior ou um início antecipado ainda deixam o prazo esperando pelo disco."
+      }
+    ]
+  },
+  "hint": "O dispositivo de áudio pede ao mixer um bloco de amostras a cada período do buffer. Em cima: cada barra é um callback; sua altura é quanto o mixer levou e a linha é o prazo. Uma barra acima da linha é um underrun, ouvido como um estalo. Embaixo: uma batida de bateria; a distância entre o toque e o som é a latência que os buffers adicionam. Buffers pequenos respondem rápido e estalam; os grandes são seguros e atrasados."
+}

@@ -1,0 +1,33 @@
+{
+  "source": "2ffdb81685cf",
+  "name": "路径追踪",
+  "title": "路径追踪详解：从噪点到画面",
+  "tagline": "随机路径不断平均，直到噪点消失",
+  "text": "每个像素只跑一条随机光路，得到的画面就像沙尘暴。有些路径找到了灯，对应的像素太亮；另一些没找到，对应的像素全黑。没有一个像素是对的，但把许多这样的画面取平均，结果却是对的。\n\n==路径追踪器==（path tracer）从相机发射一条光线进入房间，在每个表面随机选一个方向，把沿途找到的光累加起来。每次结果都要除以选到这条路径的概率，这样稀有的路径权重就更大。软阴影和被红墙染红的地板都自然出自这同一个循环，不需要为它们单独写特效。在演示中把反弹次数设为零，地板上的溢色和阴影里的颜色就会立刻消失。\n\n代价是噪点，而且它消退得很慢。要把噪点减半，你需要四倍的独立路径。因此主要工作都花在挑选更好的路径上。==重要性采样==（importance sampling）会在更可能来光的方向上多选路径，比如直接朝向灯的方向。演示的 Analysis 视图将它与纯随机方向做了对比。实时游戏大约只负担得起每像素一条路径，剩下的交给降噪器。",
+  "sections": {
+    "When to use it": "用作校准光栅化光照的真值参考、用于拍照模式，以及搭配强力降噪器的高端 PC “全光追”模式。不适合主机的主模式或 VR，除非场景极小。",
+    "Implementation example": "```\n# 漫反射表面、面光源，以及仅由反弹光线采样的天空。\n# 两个 PDF 均以立体角为单位，光源 PDF 包含光源选择概率。\nfor each pixel:\n    ray = cameraRay(pixel, jitter)\n    throughput = 1\n    L = 0\n    for bounce in range(maxBounces + 1):\n        hit = trace(ray)\n        if !hit:\n            L += throughput * sky(ray.dir)\n            break\n        if hit.isEmitter:\n            w = 1 if bounce == 0 else power(previousPdf, lightPdf(previous, hit))\n            L += throughput * emittedTowardCameraPath(hit, ray) * w\n            break\n        if bounce == maxBounces: break\n        light, pL = sampleLight(hit)\n        if pL > 0 and visible(hit, light):\n            pB = brdfPdf(hit, light.dir)\n            cosine = max(0, dot(hit.n, light.dir))\n            L += throughput * brdf(hit, light.dir) * light.radiance * cosine * power(pL, pB) / pL\n        dir, pB = sampleBRDF(hit)\n        if pB <= 0: break\n        throughput *= brdf(hit, dir) * max(0, dot(hit.n, dir)) / pB\n        if bounce >= 2:\n            p = clamp(maxChannel(throughput), 0.05, 0.95)\n            if rand() >= p: break\n            throughput /= p\n        previous, previousPdf = hit, pB\n        ray = spawnOffsetRay(hit, dir)\n    accum[pixel] += L\n    count[pixel] += 1\n```",
+    "Common mistakes": "均匀半球采样，把绝大多数光线浪费在暗的方向上。在有一轮太阳和 500 盏暗灯的场景里均匀选灯。稀有高能量路径产生萤火虫噪点，被降噪器抹成色块。相机或光源变化时忘记重置累积。把未降噪的 1 spp 路径追踪拿去和光栅化比，然后断定它行不通。"
+  },
+  "question": {
+    "question": "你在每次反弹时都加了一条瞄准天花板灯的光线，结果房间变亮了两倍。碰巧打中灯的光线依然在累加它的全部亮度。怎么修？",
+    "answers": [
+      "按各自找到这盏灯的概率，对两种命中分别加权",
+      "保持这两种命中不变，多平均一倍的帧数",
+      "把每条过亮的路径限制在墙面的平均亮度以内"
+    ],
+    "why": "两种方法找到的是同一束光，所以它被算了两次。多重重要性采样会给两者分配权重，且权重之和为 1。多平均几帧只会收敛到同一个错误值，而强行限幅会切掉本该存在的光。",
+    "practice": [
+      {
+        "question": "一张每像素 16 采样的路径追踪图片，噪点比你想要的还是多了一倍。噪点随采样数的平方根下降。你需要每像素多少采样？",
+        "answers": [
+          "64，因为噪点减半需要 4 倍采样",
+          "32，因为两倍采样就能让噪点减半",
+          "256，因为采样数必须平方"
+        ],
+        "why": "4 的平方根是 2，所以 16 × 4 = 64 次采样才能让噪点减半。升到 32 只去掉约 30% 的噪点，而 256 会把噪点降到四分之一。这就是实时路径追踪必须依赖更好采样和降噪器的原因。"
+      }
+    ]
+  },
+  "hint": "房间里有一盏明亮的小灯和一块长条柔光板。条带显示的是地板上测得的光照。四倍采样能让噪点减半。"
+}

@@ -1,0 +1,78 @@
+{
+  "source": "c939454f564c",
+  "name": "Particionamento espacial",
+  "title": "Particionamento espacial: grades, hashes e quadtrees",
+  "tagline": "Compare apenas coisas que estão próximas entre si",
+  "text": "Um jogo com duzentos vaga-lumes roda bem. Com dois mil fica lento, porque cada vaga-lume verifica todos os outros para ver quem está perto. Isso dá 19.900 pares para 200 vaga-lumes e quase 2 milhões para 2.000. Quase todos estão longe uns dos outros.\n\nO ==particionamento espacial== organiza os objetos por onde eles estão, para que cada um seja comparado apenas com os que estão por perto. O tipo mais simples é uma ==grade espacial==: divida o campo em células e anote quais vaga-lumes estão em cada uma. Um vaga-lume então verifica sua própria célula e as oito ao redor. Ele não perde ninguém, desde que uma célula seja pelo menos tão larga quanto a distância que ele busca.\n\nAponte para um vaga-lume na demo. As linhas mostram todos com quem ele é comparado: o campo inteiro na imagem de cima, nove células na de baixo. Com 200 objetos, o total cai de 19.900 verificações para cerca de 2.100.\n\nAs coisas se movem, então a grade precisa ser preenchida de novo a cada passo. Para 1.000 objetos, isso levou 0,012 ms em um PC desktop. O tamanho da célula exige mais cuidado: células grandes acumulam objetos demais, e células pequenas significam mais células para visitar. Quando todo o enxame voa para dentro de uma única célula, a grade não consegue ajudar.",
+  "sections": {
+    "When to use it": "Use uma grade quando os objetos são muitos, de tamanho semelhante e se movem bastante, como balas ou uma multidão. Use uma quadtree ou uma árvore de volumes delimitadores quando os tamanhos variam muito ou o mundo tem grandes áreas vazias. Abaixo de cerca de 50 objetos, comparar todos os pares costuma ser tão rápido quanto. Motores de física já fazem isso para seus próprios colliders.",
+    "Implementation example": "```\ngrid.clear()\nfor o in objects: grid.at(floor(o.position / CELL)).add(o)\n\nfor o in objects:\n    for cell in grid.around(o, 1):  // células 3 x 3\n        for other in cell:\n            if o.id < other.id and touching(o, other): report(o, other)\n```",
+    "Common mistakes": "Fazer células menores que os objetos, fazendo com que um par em contato fique a duas células de distância e seja ignorado. Fazê-las tão grandes que tudo compartilha uma célula, trazendo de volta a versão lenta. Alocar novas listas para cada célula a cada frame. Arredondar em direção a zero, o que funde as células nos dois lados da origem; use floor para posições negativas."
+  },
+  "family": {
+    "intro": "Todo índice espacial responde à mesma consulta (quais objetos estão perto deste ponto ou caixa?) com uma troca diferente entre velocidade de reconstrução, layout de memória e suporte a tamanhos mistos de objetos.",
+    "rows": [
+      {
+        "name": "Força bruta (todos os pares)",
+        "when": "Linha de base",
+        "idea": "Verifica cada objeto contra todos os outros em um loop aninhado: N(N−1)/2 testes.",
+        "cost": "O(N²)",
+        "good": "zero configuração, mais rápido para algumas dezenas de objetos, amigável ao cache",
+        "bad": "explode quadraticamente conforme a contagem de entidades cresce"
+      },
+      {
+        "name": "Grade uniforme / hash espacial",
+        "when": "Anos 1980 →",
+        "idea": "Divide o espaço em células de tamanho fixo (ou faz hash das coordenadas das células em uma tabela) e verifica apenas a vizinhança 3×3.",
+        "cost": "O(1) inserção e consulta",
+        "good": "muito rápido para balas, partículas e multidões de tamanho uniforme; reconstrução completa barata a cada frame",
+        "bad": "o ajuste do tamanho da célula quebra quando objetos gigantes e minúsculos se misturam"
+      },
+      {
+        "name": "Sweep and prune (SAP)",
+        "when": "1995, I-COLLIDE",
+        "idea": "Mantém listas ordenadas de extremos mín/máx de AABB ao longo de X, Y, Z; aproveita a coerência entre frames com insertion sort.",
+        "cost": "O(N) coerente, O(N²) pior caso",
+        "good": "lida bem com tamanhos mistos; broad phase clássica de física",
+        "bad": "degrada se muitos objetos se aglomeram em um eixo ou se teleportam"
+      },
+      {
+        "name": "Quadtree / Octree",
+        "when": "1974 →",
+        "idea": "Divide o espaço recursivamente em 4 (2D) ou 8 (3D) filhos iguais sempre que a densidade de objetos excede um limite.",
+        "cost": "O(log N) consulta",
+        "good": "adapta-se naturalmente a mundos abertos esparsos com cidades densas",
+        "bad": "objetos que cruzam planos de divisão ficam no alto da árvore; perseguir ponteiros prejudica o cache"
+      },
+      {
+        "name": "BVH dinâmica (hierarquia de volumes delimitadores)",
+        "when": "Anos 2000 → (Box2D, Bullet, RT)",
+        "idea": "Árvore binária de caixas delimitadoras ajustadas aos objetos; reajusta ou rebalanceia incrementalmente conforme os objetos se movem.",
+        "cost": "O(log N) consulta e raycast",
+        "good": "lida com tamanhos arbitrários, suporta tanto broad phase de colisão quanto raycast rápido",
+        "bad": "mais complexa de construir e manter do que uma grade"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um sensor alcança 10 m. Depois de reduzir as células de 10 m para 2 m, ele deixa de detectar itens próximos. O que a consulta deve cobrir?",
+    "answers": [
+      "Todas as células tocadas pelos limites do sensor, seguidas de um teste de distância",
+      "Apenas as oito células vizinhas, seguidas de um teste de distância mais longo",
+      "Cada quinta célula ao longo de cada eixo, seguida de um teste de limites"
+    ],
+    "why": "Um raio de 10 m pode se estender por cinco células pequenas a partir do centro. Candidatos pulados pela grade nunca chegam ao teste fino.",
+    "practice": [
+      {
+        "question": "Sua batalha cresce de 50 soldados para 500. O campo cresce junto, então eles ficam tão espaçados quanto antes. Como cresce o número de pares a verificar?",
+        "answers": [
+          "Cerca de 100 vezes sem grade, e cerca de 10 vezes com uma",
+          "Cerca de 10 vezes nos dois casos, como o número de soldados",
+          "Cerca de 100 vezes sem grade, e nada com uma"
+        ],
+        "why": "50 soldados geram 1.225 pares e 500 geram 124.750. Com uma grade, cada soldado é comparado apenas com os poucos por perto, então dez vezes mais soldados custam cerca de dez vezes mais trabalho. Se todos se aglomerarem em poucas células, a grade para de ajudar."
+      }
+    ]
+  },
+  "hint": "Mova o ponteiro sobre uma imagem para escolher um vaga-lume. As linhas mostram com quais outros ele precisa ser comparado."
+}

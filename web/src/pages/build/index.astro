@@ -1,9 +1,15 @@
 ---
 import DemoPreview from '../../components/DemoPreview.astro';
 import Base from '../../layouts/Base.astro';
-import { buildLevelTone, buildPreviewSlug, builds, getBuild, teachers } from '../../lib/builds';
+import { buildLevelTone, buildPreviewSlug, builds } from '../../lib/builds';
+import { fill } from '../../lib/fill';
 import { findDemoScripts } from '../../lib/handbook';
 import { buildPageUrl } from '../../lib/site';
+import { buildsIn, getBuildIn, pageLanguage, teachersIn } from '../../lib/translations';
+
+const { language, t } = pageLanguage(Astro.url.pathname);
+const localizedBuilds = buildsIn(language);
+const localizedTeachers = teachersIn(language);
 
 const levelCounts = {
   all: builds.length,
@@ -12,45 +18,55 @@ const levelCounts = {
   advanced: builds.filter((b) => b.level.toLowerCase() === 'advanced').length,
 };
 
-const buildItems = builds.map((build, index) => {
+const buildItems = localizedBuilds.map((build, index) => {
   const previewSlug = buildPreviewSlug(build);
   const scripts = previewSlug ? findDemoScripts(previewSlug) : undefined;
-  const tone = buildLevelTone(build.level);
+  const englishLevel = builds.find((b) => b.slug === build.slug)!.level;
+  const tone = buildLevelTone(englishLevel);
   return {
     build,
+    englishLevel: englishLevel.toLowerCase(),
     index,
     tone,
     previewSlug,
     scripts,
-    prereqNames: (build.prereqs ?? []).map((slug) => getBuild(slug)?.name ?? slug),
+    prereqNames: (build.prereqs ?? []).map((slug) => getBuildIn(language, slug)?.name ?? slug),
   };
 });
 ---
 
 <Base
-  title="Build it: learn game technology by building it from scratch | GameDev Superpowers"
-  description={`${builds.length} from-scratch projects in learning order, from a game loop to a raycaster, a software rasterizer, a physics engine and 3D on hardware that should not run it. Every step has a check and the best sources.`}
+  title={t.build.title}
+  description={fill(t.build.description, { count: localizedBuilds.length })}
 >
   <section class="container page" data-builds-page>
     <header>
-      <h1 class="page-title">Build it <em>from scratch.</em></h1>
-      <p class="lead">{builds.length} projects in learning order. Most come with a small file to start from, and every step ends in a check that tells you it works.</p>
+      <h1 class="page-title" set:html={t.build.heading} />
+      <p class="lead">{fill(t.build.lead, { count: localizedBuilds.length })}</p>
     </header>
 
-    <div class="builds-toolbar" role="region" aria-label="Filter projects">
-      <div class="pill-group" role="group" aria-label="Filter by difficulty">
-        <button type="button" data-build-filter="all" aria-pressed="true">All projects ({levelCounts.all})</button>
-        <button type="button" data-build-filter="beginner" data-tone="intro" aria-pressed="false">Beginner ({levelCounts.beginner})</button>
-        <button type="button" data-build-filter="intermediate" data-tone="core" aria-pressed="false">Intermediate ({levelCounts.intermediate})</button>
-        <button type="button" data-build-filter="advanced" data-tone="deep" aria-pressed="false">Advanced ({levelCounts.advanced})</button>
+    <div class="builds-toolbar" role="region" aria-label={t.build.filterRegion}>
+      <div class="pill-group" role="group" aria-label={t.build.filterDifficulty}>
+        <button type="button" data-build-filter="all" aria-pressed="true">{fill(t.build.allProjects, { count: levelCounts.all })}</button>
+        <button type="button" data-build-filter="beginner" data-tone="intro" aria-pressed="false">{t.build.beginner} ({levelCounts.beginner})</button>
+        <button type="button" data-build-filter="intermediate" data-tone="core" aria-pressed="false">{t.build.intermediate} ({levelCounts.intermediate})</button>
+        <button type="button" data-build-filter="advanced" data-tone="deep" aria-pressed="false">{t.build.advanced} ({levelCounts.advanced})</button>
       </div>
-      <p class="count" role="status" data-build-count>{builds.length} projects</p>
+      <p
+        class="count"
+        role="status"
+        data-build-count
+        data-count-all={t.build.countProjects}
+        data-count-filtered={t.build.countFiltered}
+      >
+        {fill(t.build.countProjects, { count: localizedBuilds.length })}
+      </p>
     </div>
 
     <ol class="builds-grid">
       {
-        buildItems.map(({ build, index, tone, previewSlug, scripts, prereqNames }) => (
-          <li class="build-card" data-build-item data-level={build.level.toLowerCase()} data-tone={tone}>
+        buildItems.map(({ build, englishLevel, index, tone, previewSlug, scripts, prereqNames }) => (
+          <li class="build-card" data-build-item data-level={englishLevel} data-tone={tone}>
             <a href={buildPageUrl(build.slug)}>
               {scripts && previewSlug && (
                 <span class="build-card-media" aria-hidden="true">
@@ -59,7 +75,7 @@ const buildItems = builds.map((build, index) => {
               )}
               <span class="build-card-body">
                 <span class="build-card-top">
-                  <span class="build-num">Project {String(index + 1).padStart(2, '0')}</span>
+                  <span class="build-num">{fill(t.build.projectNum, { num: String(index + 1).padStart(2, '0') })}</span>
                   <span class="level" data-level={tone}>
                     <span class="level-steps" aria-hidden="true">
                       <i />
@@ -72,11 +88,11 @@ const buildItems = builds.map((build, index) => {
                 <strong class="build-title">{build.name}</strong>
                 <span class="build-tagline">{build.tagline}</span>
                 {prereqNames.length > 0 && (
-                  <span class="build-prereq">Builds on: {prereqNames.join(' · ')}</span>
+                  <span class="build-prereq">{fill(t.build.buildsOn, { names: prereqNames.join(' · ') })}</span>
                 )}
                 <span class="build-card-foot">
-                  <span class="build-meta">{build.time} · {build.steps.length} steps</span>
-                  <span class="build-cta">Start build →</span>
+                  <span class="build-meta">{fill(t.build.stepsMeta, { time: build.time, count: build.steps.length })}</span>
+                  <span class="build-cta">{t.build.startBuild}</span>
                 </span>
               </span>
             </a>
@@ -86,17 +102,17 @@ const buildItems = builds.map((build, index) => {
     </ol>
 
     {
-      teachers.length > 0 && (
+      localizedTeachers.length > 0 && (
         <section class="teachers" aria-labelledby="teachers-title">
           <div class="teachers-head">
-            <p class="kicker">Further craft</p>
-            <h2 id="teachers-title">People who teach by building</h2>
+            <p class="kicker">{t.build.teachersKicker}</p>
+            <h2 id="teachers-title">{t.build.teachersHeading}</h2>
             <p class="lead">
-              The engineers, authors, and video series these guides draw from—every one builds real systems in public and shows the trade-offs.
+              {t.build.teachersLead}
             </p>
           </div>
           <ul class="teachers-grid">
-            {teachers.map((teacher) => (
+            {localizedTeachers.map((teacher) => (
               <li>
                 <a class="teacher-card" href={teacher.url} target="_blank" rel="noopener noreferrer">
                   <span class="teacher-top">
@@ -104,7 +120,7 @@ const buildItems = builds.map((build, index) => {
                     <span class="ext-arrow" aria-hidden="true">↗</span>
                   </span>
                   <p>{teacher.what}</p>
-                  <ul class="chips" aria-label="Best for">
+                  <ul class="chips" aria-label={t.build.bestFor}>
                     {teacher.best_for.split(',').map((topic) => (
                       <li>{topic.trim()}</li>
                     ))}
@@ -137,7 +153,12 @@ const buildItems = builds.map((build, index) => {
         card.hidden = !show;
         if (show) visible++;
       }
-      countEl.textContent = target === 'all' ? `${cards.length} projects` : `${visible} of ${cards.length} projects`;
+      const allTpl = countEl.dataset.countAll ?? '{count} projects';
+      const filteredTpl = countEl.dataset.countFiltered ?? '{visible} of {total} projects';
+      countEl.textContent =
+        target === 'all'
+          ? allTpl.replace('{count}', String(cards.length))
+          : filteredTpl.replace('{visible}', String(visible)).replace('{total}', String(cards.length));
     });
   });
 </script>

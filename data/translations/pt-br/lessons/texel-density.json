@@ -1,0 +1,51 @@
+{
+  "source": "68945b628363",
+  "name": "Texel density",
+  "title": "O que é texel density e como mantê-la uniforme",
+  "tagline": "A mesma quantidade de pixels de textura por metro em toda superfície",
+  "text": "Passe por uma caixa supernítida e depois por uma parede ao lado toda borrada, e a cena parece amadora mesmo que ambas as texturas sejam bem pintadas. Elas só têm ==texel density== diferente: quantos pixels de textura caem em cada metro de superfície. Uma textura de 512 pixels numa caixa de meio metro dá 1024 px/m; a mesma textura numa parede de 4 m dá 128.\n\nEquipes escolhem uma meta e dimensionam todo layout UV para ela. A documentação da Crytek, por exemplo, mira a maioria dos assets em cerca de 512 texels por metro. A demo mostra quatro props primeiro com o mesmo tamanho de textura cada um, depois cada um ajustado para uma única meta: a nitidez se iguala, e a memória vai para onde há mais área de superfície.\n\nO número é um orçamento, não uma lei. Densidade maior custa memória e banda de streaming (uma textura 2048² com mips ocupa cerca de 21 MB sem compressão), então projetos usam uma densidade para o que o jogador vê de perto e outra menor para superfícies distantes ou enormes, conferindo tudo com uma ==textura quadriculada== cujos quadrados devem ter o mesmo tamanho em todo lugar.",
+  "sections": {
+    "When to use it": "Em todo projeto 3D com mais do que um punhado de assets texturizados, desde o primeiro prop. Importa mais onde props ficam lado a lado (interiores, cenários montados com kits) e em plataformas com pouca memória.",
+    "Implementation example": "```\ndef texel_density(mesh, tex_size):\n    world_area = sum(tri.world_area for tri in mesh.tris)\n    uv_area    = sum(tri.uv_area for tri in mesh.tris)     # espaço 0..1\n    return tex_size * sqrt(uv_area / world_area)          # px por metro\n\ndef texture_size_for(mesh, target):\n    need = target * sqrt(mesh.world_area / mesh.uv_area)\n    return 2 ** ceil(log2(need))\n```",
+    "Common mistakes": "Dar o mesmo tamanho de textura a todo prop, sem importar o tamanho dele. Escalar uma mesh na fase depois que as UVs ficaram prontas, mudando a densidade em silêncio. Gastar densidade em superfícies que o jogador nunca vê de perto (telhados, partes de baixo). Medir densidade ignorando os níveis de mip, que decidem o que realmente é amostrado na distância de jogo."
+  },
+  "question": {
+    "question": "Todo prop do seu jogo tem uma textura 1024 × 1024. A lanterna pequena está nítida, o portão de 6 m ao lado está borrado e as texturas consomem memória demais. O que resolve os dois problemas?",
+    "answers": [
+      "Escolher um número de pixels por metro e dimensionar cada textura para o seu prop",
+      "Dar uma textura 2048 × 2048 para todo prop, para o portão ficar mais nítido",
+      "Ativar filtragem anisotrópica 16× no portão para recuperar o detalhe"
+    ],
+    "why": "Com texturas iguais, a lanterna pequena recebe mais pixels por metro do que precisa e o portão recebe poucos. Uma meta única leva a memória para onde existe superfície. Texturas 2048 × 2048 usam quatro vezes mais memória. Filtragem ajuda em ângulos rasos, mas não cria pixels que não existem.",
+    "practice": [
+      {
+        "question": "Sua meta para paredes é 256 px/m. Um painel quadrado de 4 m usa a textura inteira exatamente uma vez. Qual tamanho de textura você dá a ele?",
+        "answers": [
+          "1024², que coloca 256 pixels em cada metro",
+          "2048², que compensa os 16 m² que ele cobre",
+          "512², já que paredes são grandes e precisam de menos"
+        ],
+        "why": "A densidade conta pixels ao longo de um metro: 4 m × 256 dá 1024. 2048² entrega o dobro da meta e custa quatro vezes mais memória, e 512² entrega só 128 px/m."
+      },
+      {
+        "question": "Um barril foi texturizado exatamente na sua meta de densidade. Um level designer escalou o barril para três vezes o tamanho para fazer um tanque, e agora ele parece borrado perto do resto. O que você faz?",
+        "answers": [
+          "Cria uma versão tanque com UVs e texturas dimensionadas para a nova superfície",
+          "Aumenta a filtragem anisotrópica no material do barril até ficar nítido",
+          "Recria os mipmaps do barril com um filtro que preserva mais nitidez"
+        ],
+        "why": "Escalar uma mesh espalha os mesmos pixels de textura por mais metros, um terço por metro neste caso. Filtragem e ajustes de mip não adicionam detalhe que a textura não tem nesse tamanho."
+      },
+      {
+        "question": "Sua cidade estourou o orçamento de textura. As vitrines perto do jogador estão no limite da nitidez, e todos os telhados têm a mesma densidade, embora o jogador só veja telhados de longe, lá de baixo. Onde você corta?",
+        "answers": [
+          "Dá aos telhados uma meta de densidade menor e deixa a rua como está",
+          "Reduz pela metade todas as texturas da cidade para manter a densidade igual em tudo",
+          "Remove os mipmaps e mantém uma única densidade em toda superfície da cidade"
+        ],
+        "why": "A memória deve ir para onde o jogador olha de perto, então superfícies distantes podem ter uma meta menor. Cortar tudo pela metade borra as vitrines, e texturas sem mips cintilam à distância."
+      }
+    ]
+  },
+  "hint": "Quatro props, cada um com uma textura quadriculada cujos quadrados têm 32 pixels de textura de lado. Em cima: todo prop recebeu a mesma textura 512 × 512, sem importar o tamanho, então a caixa fica nítida e a parede borrada. Embaixo: cada textura é dimensionada para dar a todo prop a meta de pixels por metro, e os quadrados combinam."
+}

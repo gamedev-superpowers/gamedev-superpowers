@@ -1,0 +1,42 @@
+{
+  "source": "2df479a8a59b",
+  "name": "Raios e feixes",
+  "title": "Como criar efeitos de raios e feixes em jogos",
+  "tagline": "Quebre em vários tamanhos, dispare repetidas vezes e ilumine o ambiente",
+  "text": "Desenhe uma linha brilhante da varinha até o goblin e ela parece um ponteiro laser. Dê a ela um único zigue-zague aleatório e ela parece uma cerca quebrada.\n\nO visual de ==raio== vem de zigue-zagues em vários tamanhos ao mesmo tempo. Pegue a linha reta e empurre o meio dela para o lado por um valor aleatório. Faça o mesmo com cada metade usando metade do deslocamento, e continue. Cinco rodadas geram 32 segmentos: poucas dobras grandes cobertas por pequenas quebras. Isso é ==deslocamento de ponto médio==, e o blog de desenvolvimento do jogo Procyon constrói seus raios assim. ==Ramificações== são segmentos extras que se separam em uma dobra, mais curtos e menos brilhantes, para que apenas o tronco pareça atingir o alvo.\n\nA segunda metade é o tempo. Um raio parado é só um desenho. A receita de Procyon mantém dois raios vivos, substitui um a cada dez frames a 60 fps, deixa cada um esmaecer e desloca levemente seus pontos a cada frame.\n\nA largura também importa, porque uma tira plana vista de perfil desaparece. Você pode girar cada segmento na direção da câmera. Ou fazer como Quake III faz em sua arma de raios: desenhar quatro tiras planas ao longo da mesma linha, cada uma girada 45 graus em relação à anterior.\n\nO que vende o efeito é o que o raio faz ao mundo. Quake III adiciona uma luz azulada enquanto a arma dispara, com um raio que varia aleatoriamente em até um décimo, e coloca um brilho onde o feixe acerta algo. O custo são os clarões. Um novo raio a cada dez frames significa seis disparos por segundo, e a diretriz do Xbox alerta acima de cerca de três clarões por segundo cobrindo um quinto da tela. Um raio fino cobre pouco, mas a luz dele nas paredes cobre muito, então mantenha essa luz quase estável. Um raio tem pouca geometria. Brilhos largos empilhados uns sobre os outros e uma luz real por raio são o que realmente custa caro.",
+  "sections": {
+    "When to use it": "Gere raios quando as pontas se movem ou não são conhecidas de antemão: chain lightning, uma bobina de Tesla, um vínculo entre dois jogadores. Para um único relâmpago fixo em uma cutscene, um flipbook pintado dá mais controle ao artista. Um laser ou feixe de cura não precisa de nenhuma quebra, apenas largura, uma textura deslizando e boas extremidades.",
+    "Implementation example": "```\ndef bolt(a, b, push, rounds = 5):\n    parts = [(a, b, 1.0)]                      # início, fim, brilho\n    for r in 1..rounds:\n        next = []\n        for (p, q, bright) in parts:\n            side = normalize(cross(q - p, to_camera))\n            m = (p + q) / 2 + side * random(-push, push)\n            next += [(p, m, bright), (m, q, bright)]\n            if r <= 3 and random() < 0.3:       # cerca de duas ramificações no tronco\n                tip = m + rotate((m - p) * 0.7, about = to_camera, degrees = random(-30, 30))\n                next += [(m, tip, bright * 0.5)]\n        parts = next\n        push = push / 2\n    return parts\n\n# 5 rodadas, 0.15, 0.3 e 10 frames a 60 fps são bons valores iniciais\nevery 10 frames: old, new = new, bolt(wand, target, push = 0.15 * distance(wand, target)); f = 0\nevery frame:     f += 1 / 10;  desloque levemente os pontos\n                 desenhe new em 1 - f / 2 e old em 0.5 - f / 2, aditivo, virado para a câmera\n```",
+    "Common mistakes": "Uma única quebra em um só tamanho. Uma forma totalmente nova a cada frame, que parece ruído. Ramificações tão brilhantes quanto o tronco. Sprites de brilho se sobrepondo nas junções e aparecendo como um colar de pontos brilhantes. Um raio que não ilumina nada nem deixa marca. Um feixe que atravessa uma parede porque ninguém traçou onde ele deveria terminar.",
+    "Practice": "Desenhe o raio com rodadas de deslocamento que você possa adicionar uma de cada vez. Encontre a rodada após a qual ninguém consegue ver diferença no tamanho da sua tela e pare ali."
+  },
+  "question": {
+    "question": "Seu chain lightning reconstrói o zigue-zague a cada frame renderizado. Os jogadores chamam o efeito de estática de TV. O que você muda?",
+    "answers": [
+      "Manter cada forma por vários frames, fazer cross-fade para a próxima e apenas deslocar levemente os pontos entre elas",
+      "Adicionar mais rodadas de deslocamento para que a forma de cada frame tenha detalhes mais finos",
+      "Reduzir o brilho do raio inteiro para que as mudanças entre frames chamem menos atenção"
+    ],
+    "why": "O olho precisa de uma forma por tempo suficiente para percebê-la. Manter e fazer cross-fade preserva a energia nervosa. Mais detalhes mudam ainda mais a cada frame, e um raio fraco continua sendo estática, só que menos visível.",
+    "practice": [
+      {
+        "question": "O feixe de um chefe feito com uma única tira plana parece grosso de lado e desaparece quando o chefe mira no jogador. O que resolve melhor?",
+        "answers": [
+          "Orientar a tira a partir da direção da câmera e adicionar um sprite redondo de brilho em cada extremidade",
+          "Deixar a tira plana várias vezes mais larga para que uma lasca dela permaneça na tela",
+          "Girar um pouco o chefe inteiro para que o feixe não fique apontado diretamente para a câmera"
+        ],
+        "why": "Uma tira voltada para a câmera mantém sua largura, e os sprites nas pontas cobrem o caso em que você olha diretamente pelo eixo do feixe. Uma tira mais larga vista de perfil continua sendo uma linha, e girar o chefe estraga o ataque."
+      },
+      {
+        "question": "Uma armadilha de Tesla fica boa no editor, mas na fase escura parece colada por cima da imagem. O que você adiciona primeiro?",
+        "answers": [
+          "Uma luz suave nas paredes e no chão, além de um pequeno brilho e uma marca onde cada arco atinge",
+          "O dobro de ramificações, para que os arcos cubram mais do chão escuro ao redor",
+          "Um bloom mais forte nos arcos, para que o brilho se espalhe por toda a tela"
+        ],
+        "why": "Um efeito pertence a um lugar quando o lugar responde a ele. Ramificações adicionam formas sem resposta do ambiente, e o bloom espalha um halo na tela sem iluminar o chão ou as paredes."
+      }
+    ]
+  }
+}

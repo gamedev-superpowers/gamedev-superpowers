@@ -1,0 +1,51 @@
+{
+  "source": "746cd19dac47",
+  "name": "Diagramas de Voronoi e ruído de Worley",
+  "title": "Diagramas de Voronoi e ruído de Worley",
+  "tagline": "divida o espaço pelo ponto mais próximo, para regiões, rachaduras e células",
+  "text": "Países em um mapa de estratégia, rachaduras em lama seca, escamas de um lagarto, as pedras de um muro: tudo parece espaço dividido em regiões ao redor de centros espalhados. Desenhar isso à mão é lento, e ruído comum não faz bordas limpas.\n\nUm ==diagrama de Voronoi== atribui cada ponto do espaço ao seu ==sítio== mais próximo. Espalhe alguns sítios e cada pixel assume a cor do mais perto. As bordas surgem exatamente onde dois sítios estão à mesma distância, e cada região é convexa. Steven Worley transformou essas mesmas distâncias em textura em 1996: o ==ruído de Worley== retorna F1 (a distância até o sítio mais próximo) e F2 (até o segundo mais próximo). F1 parece bolhas; F2 − F1 fica perto de zero apenas nas bordas, o que gera rachaduras, paralelepípedos e paredes celulares.\n\nChecar todos os sítios para cada pixel custa N testes por pixel. O atalho habitual é um sítio por quadrado da grade, deslocado aleatoriamente dentro dele (a versão original de Worley sorteava um número aleatório de sítios por quadrado). O sítio mais próximo fica então no quadrado do pixel ou em um dos seus 8 vizinhos, com pouquíssimos erros por milhão, então uma busca 2D custa 9 testes de distância não importa quantos sítios existam. O preço é que cada quadrado contém exatamente um sítio, deixando o padrão mais regular que o acaso puro, o que costuma ser o que você quer.",
+  "sections": {
+    "When to use it": "Use regiões de Voronoi para províncias de mapas, layouts de biomas, vidro estilhaçado e padrões de fratura para destruição, e esferas de influência. Use Worley F1 para bolhas, espuma e volume de nuvens, e F2 − F1 para rachaduras, paralelepípedos, couro e paredes celulares. Para bordas geométricas exatas (para construir meshes ou grafos), calcule o diagrama real com o algoritmo de Fortune ou uma triangulação de Delaunay em vez de buscas por pixel.",
+    "Implementation example": "```\nfunction worley(x, y, seed):\n    cx = floor(x); cy = floor(y); f1 = INF; f2 = INF; id = none\n    for j in -1..1: for i in -1..1:\n        c = (cx + i, cy + j)\n        s = c + JITTER * hash2(c, seed)   // sítio dentro da célula c\n        d = distance((x, y), s)\n        if d < f1: f2 = f1; f1 = d; id = c\n        elif d < f2: f2 = d\n    return f1, f2, id     // bordas: f2 - f1 perto de 0\n```",
+    "Common mistakes": "Testar todos os sítios por força bruta por pixel em um shader, o que funciona para 10 sítios e vira apresentação de slides com 1.000. Buscar apenas na célula do próprio pixel, cortando regiões nas linhas da grade. Buscar apenas 3×3 quando o jitter pode passar de uma célula, perdendo o sítio mais próximo; mantenha jitter ≤ 1. Usar F2 − F1 sem um pequeno limiar ou suavização, deixando as bordas serrilhadas. Esperar que a textura repita sem emendas sem aplicar wrap no hash da célula pelo período."
+  },
+  "question": {
+    "question": "Um shader de paralelepípedos busca o sítio mais próximo nos 9 quadrados da grade ao redor de cada pixel. Você aumenta o jitter para 1,4 para deixar as pedras menos regulares. Agora algumas pedras aparecem cortadas em linha reta na grade. Por quê?",
+    "answers": [
+      "Um sítio agora pode sair do seu quadrado, então a busca às vezes perde o mais próximo",
+      "F2 − F1 só funciona até jitter 1, e acima disso as bordas ficam retas",
+      "F2 − F1 sempre deixa cortes retos, e paralelepípedos devem usar só F1"
+    ],
+    "why": "Nove quadrados só bastam enquanto cada sítio fica dentro do próprio quadrado. Com 1,4, o sítio mais próximo pode pertencer a um quadrado a dois passos de distância, que nunca é verificado. O pixel então escolhe o sítio errado e a pedra termina na linha da grade. Busque em 5 × 5 quadrados ou volte o jitter para 1. F2 − F1 é a escolha certa para os vãos entre pedras em qualquer jitter.",
+    "practice": [
+      {
+        "question": "Você quer rachaduras finas para uma textura de lama seca, mas seu shader de Worley mostra manchas redondas suaves. O que você deve pintar de escuro?",
+        "answers": [
+          "Pixels onde F2 menos F1 está perto de zero",
+          "Pixels onde F1 sozinho está perto de zero",
+          "Pixels onde F1 está acima de um limiar alto"
+        ],
+        "why": "F2 e F1 são iguais exatamente na borda entre duas células. Um F1 pequeno marca pontos nos sítios, e um grande marca áreas irregulares longe de qualquer sítio."
+      },
+      {
+        "question": "Seu mapa de estratégia precisa de contornos poligonais exatos para as províncias e uma lista de quais fazem fronteira. Os sítios nunca se movem. Como você obtém isso?",
+        "answers": [
+          "Calcular o diagrama real uma vez a partir dos sítios",
+          "Traçar as bordas em uma imagem de F2 menos F1",
+          "Comparar os ids de célula de pixels vizinhos"
+        ],
+        "why": "Uma imagem gera contornos serrilhados e pode perder uma fronteira menor que um pixel. Construir o diagrama, por exemplo via triangulação de Delaunay, fornece as arestas e os vizinhos com exatidão."
+      },
+      {
+        "question": "Sua textura de paralelepípedos usa jitter de 0,8 e busca em 3 por 3 células. Aparece uma costura onde a textura se repete. O que você muda?",
+        "answers": [
+          "Aplicar wrap nas coordenadas da célula antes de fazer o hash",
+          "Buscar em 5 por 5 células ao redor de cada pixel",
+          "Alargar o limiar de F2 menos F1 nas bordas"
+        ],
+        "why": "As células além da borda direita precisam receber os mesmos sítios que as da borda esquerda, o que o wrap das coordenadas pelo período resolve. Uma busca maior ou bordas mais suaves deixam os dois lados diferentes."
+      }
+    ]
+  },
+  "hint": "Um sítio por quadrado da grade, deslocado aleatoriamente. Esquerda: cada pixel assume a cor do sítio mais próximo (regiões de Voronoi). Direita: as mesmas distâncias usadas como textura (ruído de Worley). As linhas mostram o sítio mais próximo (vermelho) e o segundo mais próximo (azul)."
+}

@@ -1,0 +1,116 @@
+{
+  "source": "1d8f9506195e",
+  "title": "Como o Quake aprendeu o que você podia ver antes de olhar",
+  "tldr": {
+    "problem": "Num nível 3D grande a maioria das paredes está escondida, e desenhá-las mesmo assim fazia a ==taxa de quadros oscilar muito== conforme você se movia.",
+    "trick": "Descubra com antecedência ==quais partes do nível podem se ver==, e em tempo de execução só consulte a lista.",
+    "price": "Os níveis levavam ==de 10 a 30 minutos para processar==, e as listas ainda incluíam paredes que nenhum jogador conseguiria ver.",
+    "steal": "Quando um cálculo é lento no pior caso, pergunte se é possível ==fazê-lo antes de o jogo rodar==."
+  },
+  "facts": [
+    [
+      "Equipe",
+      "Carmack, com o Abrash",
+      "John Carmack já tinha um protótipo de motor quando Michael Abrash chegou, em março de 1995."
+    ],
+    [
+      "Tamanho do nível",
+      "cerca de 10.000 polígonos",
+      "Era cerca de três vezes mais do que um nível comparável de DOOM."
+    ],
+    [
+      "Memória",
+      "cerca de 20 KB de visibilidade",
+      "A lista de um nível de bom tamanho começava em vários megabytes antes de ser comprimida."
+    ],
+    [
+      "Tempo de build",
+      "10 a 30 minutos",
+      "É o tempo de um nível do Quake em um computador com quatro processadores Alpha."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Dez paredes atrás de cada pixel",
+      "text": [
+        "O Quake deixa você olhar para cima, para baixo e através de salas empilhadas em salas. O nível é guardado como uma ==árvore BSP==, um espaço cortado vez após outra por paredes, o que torna fácil desenhar do mais distante para o mais próximo. É o jeito do pintor: pinte tudo, e as paredes mais próximas cobrem as mais distantes. [[abrash]]",
+        "Nas piores vistas de um nível grande, os pixels podiam ser pintados 10 vezes ou mais. Pior ainda, um corredor silencioso e uma visão longa custavam quantidades muito diferentes. [[abrash]]"
+      ],
+      "number": [
+        "10×",
+        "de overdraw numa visão ruim"
+      ]
+    },
+    {
+      "title": "Uma segunda árvore para a tela",
+      "text": [
+        "O primeiro projeto do Carmack desenhava do mais próximo ao mais distante e mantinha uma ==árvore de feixes==: cunhas de visão a partir do seu olho, marcadas como cheias ou vazias. Quando todas as cunhas estivessem cheias, o desenho podia parar. [[abrash]]",
+        "Isso não limitava o pior caso. De alguns pontos dava para ver até o céu, então cada polígono ainda precisava ser testado, e pela parte de cima de um nível a taxa de quadros caía a passo de tartaruga. [[abrash]]"
+      ]
+    },
+    {
+      "title": "Uma ideia nova toda semana",
+      "text": [
+        "O Carmack entrava com outra ideia que tinha ficado acordado pensando. Algumas foram programadas, outras só discutidas. Raios lançados em uma grade: paredes pequenas escapavam entre eles. Um bit por pixel marcando o que foi desenhado: complexo e lento. ==Portais==, que só enxergam pelas aberturas: muito recorte. [[abrash]]",
+        "Depois uma semana foi gasta lendo a visibilidade direto da árvore do nível. Deu uma resposta limpa para um mapa plano no estilo DOOM, e continuava falhando em 3D completo. [[abrash]]"
+      ]
+    },
+    {
+      "title": "Segunda-feira, 3h30 da manhã",
+      "text": [
+        "Deitado na cama, o Carmack pensou em guardar, para cada pequena sala da árvore, chamada de folha, uma lista de ==todas as folhas visíveis a partir dela==. O jogo acharia a sua folha e desenharia só essa lista. Este é o conjunto potencialmente visível, ou PVS. [[abrash]]",
+        "Um bit por folha, com as longas sequências de zeros espremidas, mais uma árvore feita com menos folhas e com o exterior do nível removido, levaram o total a cerca de 20 KB. [[abrash]] [[post]]"
+      ],
+      "number": [
+        "20 KB",
+        "para um nível de bom tamanho"
+      ]
+    },
+    {
+      "title": "Uma boa lista ainda é longa demais",
+      "text": [
+        "A lista responde por qualquer lugar da sua folha, não pelo ponto onde você está, então inclui demais. O overdraw ficava tipicamente em torno de 50%, e em alguns pontos reais a lista tinha ==cinco vezes mais polígonos do que os visíveis==. A taxa de quadros caía ali. [[abrash]] [[spans]]",
+        "Por isso a última etapa também mudou. Em vez de pintar por cima, o Quake ordenou as arestas na tela e desenhou só o pedaço mais próximo de cada linha, sem desenhar nenhum pixel duas vezes. [[spans]]"
+      ],
+      "number": [
+        "5×",
+        "polígonos demais em pontos quentes"
+      ]
+    },
+    {
+      "title": "Os designers pagam",
+      "text": [
+        "As respostas são calculadas por uma ferramenta, e um nível precisa ser ==selado== para ela: uma casca sólida em volta de cada lugar onde o jogador pode ir. [[post]]",
+        "O processamento levava de 10 a 30 minutos por nível, e no Quake 2 até uma hora, com a iluminação incluída. Até o Carmack, que gosta de passar trabalho para as ferramentas, achou que o Quake pode ter levado isso tão longe que atrapalhava a criação de níveis. [[post]]"
+      ],
+      "number": [
+        "10–30 min",
+        "para processar um nível"
+      ]
+    }
+  ],
+  "copy": [
+    "Julgue um renderizador pela sua pior vista, não pela média.",
+    "Pré-calcule a visibilidade das partes do mundo que nunca se movem.",
+    "Reduza os dados mudando a forma como são construídos, como com menos folhas e sem faces externas, antes de ajustar o código.",
+    "Continue testando projetos diferentes para o mesmo problema, em vez de polir o primeiro."
+  ],
+  "avoid": [
+    "Paredes abrem, se movem ou quebram durante a partida. Uma lista calculada antes conhece só o mundo com que foi construída.",
+    "Seus níveis são bem abertos ao ar livre. Quando quase tudo vê quase tudo, a lista elimina pouco.",
+    "Os designers precisam testar uma mudança em segundos. Um pré-processamento longo custa iterações."
+  ],
+  "sources": {
+    "abrash": "A busca, da árvore de feixes até o PVS, contada enquanto acontecia, com os becos sem saída.",
+    "spans": "Por que o PVS não bastou e como os spans ordenados terminaram o trabalho.",
+    "post": "O que o pré-processamento custava para as pessoas que construíam os níveis."
+  },
+  "tried": [
+    "No último mês antes do lançamento, o Carmack reconstruiu a visibilidade em um fim de semana, com passagens armazenadas entre aberturas. Acelerou as melhores vistas e desacelerou as piores, então o Quake manteve a sua lista.",
+    "Listas de spans, faixas horizontais de um polígono, recortadas umas contra as outras, removiam o overdraw, mas custavam muita aritmética. As arestas ordenadas que foram lançadas ao lado do PVS vieram depois.",
+    "O Carmack também estudou um conjunto exatamente visível, uma lista sem nada a mais. Quando o Abrash escreveu sobre isso, a matemática ainda não funcionava em nenhuma velocidade razoável."
+  ],
+  "quotes": [
+    "Seria melhor fazer uma média de 15 fps 100% do tempo, mesmo que a velocidade média de desenho seja só a metade disso."
+  ]
+}

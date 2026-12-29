@@ -1,0 +1,43 @@
+{
+  "source": "071c51a69997",
+  "name": "Vertex Block Descent",
+  "title": "Vertex Block Descent (VBD) explicado",
+  "tagline": "mova um vértice por vez, descendo na energia",
+  "text": "Solte uma bola mole com um quarto de milhão de vértices e peça um frame inteiro em poucos milissegundos. Nenhum solver vai terminar de convergir. O que importa é como a resposta inacabada se parece e se ela explode ou não.\n\nO ==Euler implícito== pode ser escrito como uma busca: as posições no fim do passo são as que tornam um único número o menor possível, somando o custo de se afastar de onde o momento e a gravidade levariam cada vértice com a energia elástica da mesh. O ==Vertex Block Descent== desce esse morro um vértice por vez. Com os vizinhos parados, um vértice tem três incógnitas, então resolve um sistema 3 por 3 e se move. Isso é um passo de Newton.\n\nVértices sem nenhum elemento em comum podem se mover juntos, então a mesh é ==colorida== por vértices. Isso exige muito menos cores do que colorir restrições: um exemplo no artigo usa 8 cores onde os elementos precisavam de 76, e menos cores significa menos vezes em que as threads da GPU precisam esperar umas pelas outras.\n\nNo teste dos autores, uma bola de 230.000 vértices levou 0,031 s por frame, enquanto o XPBD com as mesmas configurações levou 0,32 s, em uma RTX 4090. O método aguenta uma razão de massa de 2.000 para 1, mas converge mal quando as rigidezes diferem por um fator de 10.000, e seus contatos são molas de penalidade, então sempre sobra alguma sobreposição. O ==AVBD== foi publicado em 2025 para lidar com rigidez e restrições rígidas.",
+  "sections": {
+    "When to use it": "Meshes deformáveis grandes, tecidos ou sistemas de partículas na GPU onde o passo é grande, o orçamento é fixo e manter a estabilidade importa mais do que convergência exata. Para algumas cordas ou um estandarte, dinâmica baseada em posição dá menos trabalho. Para pilhas rígidas e juntas, use o solver da engine ou olhe para o AVBD: o VBD puro não garante restrições rígidas.",
+    "Implementation example": "```\n// um subpasso de duração h. a = gravidade e outras acelerações externas\ny = x + h*v + h*h*a                        // onde cada vértice iria sozinho\nat = dot((v - v_prev)/h, a/|a|)            // quanto ele realmente acelerou\ns  = clamp(at/|a|, 0, 1)\nstart = x; x = start + h*v + h*h*s*a       // chute inicial adaptativo\nfor each iteration:\n    for each color, in parallel over its vertices i:\n        f = -m_i/h^2 * (x_i - y_i)\n        H =  m_i/h^2 * I3\n        for each element j using vertex i:\n            f -= dE_j/dx_i;   K = d2E_j/dx_i2;   H += K\n            H += (kd/h)*K;    f -= (kd/h)*K*(x_i - start_i)   // amortecimento\n        if |det H| > eps: x_new_i = x_i + inverse(H)*f\n        else:             x_new_i = x_i\n    copy x_new back, then next color\nv = (x - start)/h\n```",
+    "Common mistakes": "Começar cada passo a partir de y quando corpos estão apoiados uns nos outros, o que já os inicia um dentro do outro. Reaproveitar uma coloração de elementos de um solver baseado em posição, quando o necessário é a coloração de vértices. Acelerar vértices em colisão com Chebyshev, o que passa do ponto. Chamá-lo de incondicionalmente estável e pular os testes: o artigo relata estabilidade nos experimentos sem busca de linha, usando um único passo de Newton que por si só não garante energia menor.",
+    "Check the friction sign": "O artigo escreve a força de colisão em um vértice com um multiplicador com sinal. Levado ao pé da letra, o sinal inverte duas vezes entre os dois lados de um contato, e um lado é empurrado na própria direção de deslizamento. Use a magnitude da força normal, verifique que o atrito em cada lado se opõe ao deslizamento daquele lado em relação ao outro e some a H o negativo da derivada da força, que não pode ter autovalores negativos."
+  },
+  "question": {
+    "question": "Uma corrente VBD de molas macias ligadas por algumas molas 10.000 vezes mais rígidas estica demais com 100 iterações. Por quê?",
+    "answers": [
+      "Grandes razões de rigidez convergem devagar quando cada vértice é resolvido sozinho",
+      "Grandes razões de massa convergem devagar quando cada vértice é resolvido por conta própria",
+      "Passos de tempo grandes fazem a energia implícita perder o mínimo para molas rígidas"
+    ],
+    "why": "O artigo mostra exatamente essa falha para razões de rigidez, enquanto razões de massa são bem tratadas. Reduza a razão, adicione subpassos ou use um método aumentado.",
+    "practice": [
+      {
+        "question": "Blocos moles apoiados no chão afundam nele no início de cada passo quando você chuta x = y. Qual é o chute melhor?",
+        "answers": [
+          "Somar só a parcela de gravidade que o vértice realmente acelerou no último passo",
+          "Começar da posição anterior para todo vértice, mesmo se estiver caindo",
+          "Somar a gravidade duas vezes para que as molas de contato carreguem na primeira passada"
+        ],
+        "why": "Um vértice parado não acelerou, então começa onde estava. Um que está caindo acelerou, então começa onde a gravidade o leva."
+      },
+      {
+        "question": "Você adiciona colisões encontradas durante o jogo e não quer recolorir. O que mantém o loop paralelo livre de condições de corrida?",
+        "answers": [
+          "Escrever cada cor em um segundo buffer e copiar de volta depois da passada",
+          "Travar os dois vértices de um contato enquanto qualquer um deles é resolvido",
+          "Pular a força de contato sempre que os dois vértices tiverem a mesma cor"
+        ],
+        "why": "Os leitores veem as últimas posições dos vizinhos da mesma cor, o que é um passo local de Jacobi. O artigo constata que esses pares são raros."
+      }
+    ]
+  },
+  "hint": "Arraste a prensa amarela para baixo sobre o urso, ou puxe uma orelha. Depois abra “Slow motion, inside”: os pontos acendem cor por cor, e cada um vai para onde a energia é menor enquanto os pontos em volta ficam parados. “Move all points at once” pula a espera, e você vai ver por que as cores existem."
+}

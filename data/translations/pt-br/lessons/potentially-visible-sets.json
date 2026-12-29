@@ -1,0 +1,33 @@
+{
+  "source": "dd63c10eadbc",
+  "name": "Potentially visible sets (PVS)",
+  "title": "Potentially visible sets (PVS) explicados",
+  "tagline": "descubra offline quais salas podem ver quais e pule o resto com uma consulta",
+  "text": "Quake precisava rodar em um Pentium de 1996, e suas fases eram labirintos de salas. De qualquer sala, você só consegue ver algumas das outras, e esse fato nunca muda — então por que calcular isso de novo a cada frame?\n\nUm ==potentially visible set (PVS)== lista, para cada região de uma fase, todas as outras regiões que podem ser visíveis de qualquer ponto dentro dela. Ele é calculado offline: divida a fase em células (folhas BSP em Quake), encontre as aberturas entre elas, os ==portais==, e teste se uma linha de visão pode atravessar uma cadeia de portais (Teller e Séquin, 1991). Em tempo de execução, a engine encontra a célula da câmera e desenha apenas as células da sua lista, com um teste de bit para cada uma. Quake armazenava cada lista como um vetor de bits comprimido por run-length; a Source compila essas listas com o VVIS; os precomputed visibility volumes da Unreal e o antigo baked occlusion culling da Unity seguem a mesma ideia.\n\nO conjunto é ==conservador== (pode incluir células que na verdade estão ocultas) e estático: ele não sabe nada sobre portas, paredes móveis ou qualquer coisa colocada após o bake, e uma pequena fresta na fase pode vazar visibilidade por toda parte. O occlusion culling em tempo de execução lida com cenas dinâmicas, por isso muitas engines usam os dois.",
+  "sections": {
+    "When to use it": "Fases internas ou estáticas com muitos oclusores onde a CPU ou a GPU não suportam consultas de oclusão em tempo de execução: mobile, VR standalone, consoles antigos, shooters de corredor. Evite em mundos abertos, fases procedurais ou destrutíveis e cenas onde a maioria dos oclusores se move.",
+    "Implementation example": "```\n// Offline. Assuma que toda porta móvel pode abrir.\nfor src in cells:\n    visible[src] = {src}\n    flood(src, src, allSightlinesFrom(src), {src})\n\nflood(src, cell, lines, path):\n    for portal in cell.portals:\n        if portal.to in path: continue\n        nextLines = conservativeClip(lines, portal)\n        if provenEmpty(nextLines): continue\n        visible[src].add(portal.to)\n        flood(src, portal.to, nextLines, path union {portal.to})\n\n// Em tempo de execução. Inclua toda célula tocada pelos limites atuais.\nc = cellAt(camera.pos)\nfor obj in objects:\n    cells = overlappingCells(obj.bounds)\n    if c is missing or cells.empty or intersects(visible[c], cells):\n        if inFrustum(obj): draw(obj)\n```",
+    "Common mistakes": "Deixar o bake “enxergar” através de frestas e buracos minúsculos na geometria da fase, fazendo áreas inteiras permanecerem visíveis. Células pequenas demais, o que explode o tempo de bake e a memória, ou grandes demais, o que torna o conjunto inútil. Esquecer que a câmera pode não estar em nenhuma célula (noclip, cutscenes, espectador) e não desenhar nada. Tratar o PVS como exato e usá-lo para linha de visão de gameplay. Não refazer o bake após mover paredes, fazendo a geometria aparecer tarde demais."
+  },
+  "question": {
+    "question": "Após o bake de PVS de um bunker, o jogo desenha o mapa inteiro a partir de uma sala fechada, que tem uma fresta de 2 cm entre duas paredes. E quando um testador voa para fora do mapa com um cheat, tudo desaparece. Por quê?",
+    "answers": [
+      "Pela fresta a sala enxerga o resto, e fora do mapa nenhuma célula tem lista",
+      "O bake exige paredes em ângulos retos, e a fresta mostra que duas delas estão inclinadas",
+      "A fresta deixa a lista de salas longa demais para armazenar, então o jogo lê uma lista corrompida"
+    ],
+    "why": "O bake segue toda linha de visão possível, mesmo através de uma fresta de 2 cm, e coloca todas as salas atrás dela na lista. Uma câmera fora do mapa não está em nenhuma célula, então não há lista para ler, e o jogo deveria desenhar tudo nesse caso. Paredes podem ficar em qualquer ângulo, e uma lista longa não é problema para armazenar.",
+    "practice": [
+      {
+        "question": "Por que uma linha de PVS pré-calculada é descrita como “conservadora” e por que ela tem dificuldade com paredes destrutíveis?",
+        "answers": [
+          "Ela pode manter células ocultas (nunca descartando as visíveis), e bits estáticos não se adaptam a novas aberturas",
+          "Ela descarta células limítrofes para garantir poucos draws e refaz o bake na CPU sempre que paredes quebram",
+          "Ela armazena profundidade por pixel por célula, então abrir um buraco invalida apenas pixels vizinhos"
+        ],
+        "why": "Um vazamento de visibilidade quebra o visual imediatamente, então o PVS prefere pecar pelo excesso e manter células limítrofes. Portas dinâmicas ou paredes quebráveis podem passar pelo bake como abertas, com testes opcionais em tempo de execução para portas fechadas."
+      }
+    ]
+  },
+  "hint": "A câmera percorre 33 salas. Caixas verdes são visíveis, vermelhas são desenhadas à toa e cinzas são puladas. Salas mais claras são as que estão na lista da sala atual."
+}

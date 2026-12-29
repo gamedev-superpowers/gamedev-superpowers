@@ -1,0 +1,42 @@
+{
+  "source": "d2485819fda8",
+  "name": "Cascatas de radiância",
+  "title": "Cascatas de radiância explicadas",
+  "tagline": "ilumine cada pixel a partir de muitas lâmpadas pequenas com poucos raios, deixando cada raio olhar apenas uma faixa de distância",
+  "text": "Fique em uma sala escura com três lâmpadas e pergunte a cada pixel quanta luz ele consegue ver. A resposta por força bruta é disparar raios em todas as direções e contar os que alcançam uma lâmpada. Uma lâmpada de largura w à distância D cobre um ângulo de cerca de w / D, então raios vizinhos precisam estar mais próximos do que isso ou passam direto por ela. Lâmpadas distantes e pequenas exigem muitos raios, e cada pixel precisa deles. A imagem da esquerda na demo mostra a falha: 16 raios por pixel acertam uma lâmpada em poucas direções e erram na seguinte, então a imagem se quebra em raios radiais.\n\nO artigo por trás de ==cascatas de radiância== pergunta onde o detalhe é realmente necessário. Pegue a borda suave de uma sombra, a penumbra. Para resolvê-la à distância D do que a projeta, um probe precisa ficar mais perto dos vizinhos do que cerca de D, e suas direções precisam ser mais finas do que cerca de 1 / D. O artigo chama isso de ==condição de penumbra==. A luz de perto, portanto, precisa de probes bem próximos uns dos outros que olham em poucas direções, e a luz de longe precisa de probes espaçados que olham em muitas direções. Uma cascata é uma grade de probes que armazenam um ==intervalo de radiância==: a luz que chega de uma faixa de distâncias em vez do infinito. A cascata 0 cobre a primeira faixa no espaçamento mais fino. Na variante que a demo usa, cada cascata seguinte tem probes com o dobro da distância entre si, quatro vezes mais direções e uma faixa quatro vezes mais longa, e o artigo observa que isso dá a todas as cascatas o mesmo armazenamento. Os comprimentos das faixas são escolha minha: eles mantêm a lacuna entre raios vizinhos no início de cada faixa quase igual. Os probes são um quarto em quantidade e os raios quatro vezes mais, então cada cascata dispara o mesmo número de raios.\n\nAs faixas se encaixam. A luz ao longo de um trecho longo é a luz da primeira parte mais o que essa parte deixa passar multiplicado pela luz do restante, então as cascatas se fundem de cima para baixo. Um raio em uma cascata que acerta uma lâmpada mantém a cor da lâmpada, um que acerta uma parede para, e um que passa direto lê a mesma direção na cascata seguinte, misturando os quatro probes mais próximos e tirando a média das quatro direções mais estreitas dentro do seu ângulo. Com quatro cascatas, a demo dispara 57 mil raios e cada pixel termina com 256 direções. Disparar 256 raios de cada pixel custaria 918 mil. Contra uma referência de 720 raios, o erro cai de cerca de 33 por cento para cerca de 12 por cento com a mesma contagem de raios. Aumente demais o alcance da cascata 0 e a estrutura falha: quatro raios curtos não conseguem cobri-lo, e em 6 células as cascatas não são melhores do que o leque simples.",
+  "sections": {
+    "When to use it": "Use quando muitas luzes pequenas ou distantes precisam iluminar cada pixel e você quer um custo que não muda com a cena: iluminação 2D dinâmica ou iluminação global em screen-space. O artigo relata sua implementação 2D, Radiant 2D, rodando em cerca de 30 ms em uma GTX 3060 qualquer que seja a cena, e cita Path of Exile 2 como o uso prático mais bem-sucedido, que percorre seus intervalos apenas em dados de screen-space. Pule quando poucas luzes com shadow maps já ficam boas. Pule também quando a luz rebatida precisa vir de geometria que não está na tela: o artigo diz que não está claro como calcular intervalos em world-space de forma tão barata, e ray tracing por hardware custaria cerca de dez vezes mais. Espere ajustar o espaçamento, a contagem de ângulos e o alcance da cascata 0, o que o artigo diz exigir alguns testes.",
+    "Implementation example": "```\n// flatland, G x G pixels, N cascatas, L0 = alcance da cascata 0 em pixels\nfor c in N-1 .. 0:                         // cascata do topo primeiro\n    spacing = 2^c            dirs = 4^(c+1)\n    start   = L0 * (4^c - 1) / 3\n    end     = (c == N-1) ? scene end : L0 * (4^(c+1) - 1) / 3\n    for each probe p (spacing apart), each direction d in 0 .. dirs-1:\n        hit = march(p, d, start, end)\n        if hit is a lamp:  I[c][p][d] = lamp colour\n        elif hit is a wall: I[c][p][d] = 0\n        elif c == N-1:      I[c][p][d] = 0\n        else: I[c][p][d] = blend over the 4 nearest probes q of cascade c+1\n                           of average(I[c+1][q][4d .. 4d+3])\n\npixel = average(I[0][pixel][0 .. 3])\n```\nA demo executa exatamente isso em uma grade de 64 por 56, fundindo com uma interpolação bilinear. Passe o mouse sobre a imagem da direita para ver os anéis onde cada cascata passa o bastão para a próxima, depois arraste uma lâmpada e observe o valor do erro se estabilizar quando a referência é reconstruída.",
+    "Common mistakes": "Fazer a cascata 0 ir longe demais: poucos raios não conseguem cobrir uma faixa longa, e a condição de penumbra falha. Deixar faixas se sobreporem ou deixarem lacunas: cada faixa precisa começar onde a anterior terminou, ou a luz é contada duas vezes ou perdida. Esquecer que a cascata do topo vai até o fim da cena, deixando seus raios curtos demais. Ler as direções erradas ao fundir: a direção d da cascata c cobre as direções 4d a 4d + 3 da cascata c + 1. Mudar o espaçamento dos probes sem mudar as direções, o que quebra a contagem igual de raios por cascata. Julgar no olho: compare com uma referência de força bruta, como a demo faz."
+  },
+  "question": {
+    "question": "A luz chega a uma sala vinda de uma lâmpada pequena e distante. Quais probes captam essa luz com menos raios?",
+    "answers": [
+      "Probes distantes entre si, cada um olhando em muitas direções",
+      "Probes próximos entre si, cada um olhando em muitas direções",
+      "Probes distantes entre si, cada um olhando em poucas direções"
+    ],
+    "why": "Uma lâmpada pequena e distante cobre um ângulo estreito, então poucas direções podem errá-la. Sua luz muda pouco de um ponto ao outro, então os probes podem ficar bem espaçados. Colocá-los perto uns dos outros só adiciona raios. Para luz de perto, é o oposto.",
+    "practice": [
+      {
+        "question": "A cascata 0 dispara 4 raios de cada um dos 3.584 probes. A cascata 2 tem probes a 4 pixels de distância e 64 direções cada. Quantos raios a cascata 2 dispara?",
+        "answers": [
+          "14.336, o mesmo que a cascata 0",
+          "57.344, quatro vezes mais",
+          "3.584, um quarto disso"
+        ],
+        "why": "Probes quatro vezes mais afastados em cada direção deixam um dezesseis avos da quantidade, 224. Cada um dispara 64 raios, o que dá 14.336. Os probes dividem por quatro por cascata e as direções multiplicam por quatro, então o produto não muda."
+      },
+      {
+        "question": "Um raio na cascata 1 chega ao fim da sua faixa sem acertar nada. O que ele retorna?",
+        "answers": [
+          "O que a cascata 2 vê naquela direção, lido dos probes próximos",
+          "Zero, porque nada foi atingido na sua faixa",
+          "A cor da lâmpada mais próxima, já que ele precisa ver algo"
+        ],
+        "why": "Um erro significa que a faixa deixa tudo passar, então a luz ao longo do trecho maior é o restante do trecho, que a próxima cascata armazena. Zero descartaria tudo além da faixa."
+      }
+    ]
+  },
+  "hint": "Três lâmpadas e algumas paredes em uma grade 64 x 56. Cada pixel mostra a fração de direções que veem uma lâmpada, então perto de uma lâmpada fica claro e na sombra de uma parede fica escuro. Esquerda: cada pixel dispara um leque de raios até o fim da cena, usando o mesmo número de raios que as cascatas. Direita: a cascata 0 dispara 4 raios curtos de cada pixel, a cascata 1 dispara 16 raios de probes a dois pixels de distância por uma faixa mais longa, e assim por diante, cada cascata com quatro vezes os ângulos sobre quatro vezes a distância. Um raio que erra lê a próxima cascata. O erro compara cada imagem com 720 raios por pixel em cada quarto pixel. Teste um alcance longo na cascata 0: quatro raios não conseguem mais cobri-lo, a condição de penumbra falha e a imagem da direita fica pior do que a da esquerda."
+}

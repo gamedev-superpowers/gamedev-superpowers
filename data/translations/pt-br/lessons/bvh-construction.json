@@ -1,0 +1,50 @@
+{
+  "source": "c03455d152fa",
+  "name": "Construindo uma BVH com custos de área de superfície",
+  "title": "Como construir uma BVH: a heurística de área de superfície",
+  "tagline": "Troque tempo de construção por menos testes de raio",
+  "text": "Um raio passa longe da multidão, mas entra em uma caixa filha e testa metade da cena. Dividir na mediana manteve as contagens iguais, mas uma caixa abrange o pátio vazio. A ==heurística de área de superfície== (SAH) estima o custo de travessia a partir das áreas de superfície dos filhos e das contagens de primitivas. O ==SAH em bins== de Wald testa um punhado de fronteiras em vez de ordenar toda divisão possível.\n\nPara uma divisão, a estimativa é C = C_trav + (A_L/A)·N_L·C_isect + (A_R/A)·N_R·C_isect. As razões de área estimam com que frequência um raio que acerta o pai também acerta cada filho. Cada filho custa mais quando cobre uma área maior ou contém mais triângulos. O binning coloca centróides em um número fixo de baldes. Testar as fronteiras exige trabalho proporcional à contagem de primitivas naquele nó. Construir a árvore repete isso em cada nível.\n\nPara geometria em movimento, o ==refitting== mantém a árvore e recalcula os limites das folhas para cima. As caixas podem encolher ou crescer. Se elas se sobrepuserem demais, reconstruir pode economizar tempo nos raios seguintes. Karras mostra como construir uma árvore em paralelo usando códigos de Morton. APIs de hardware permitem expressar preferência por construção rápida ou traçado rápido sem prometer um algoritmo específico.",
+  "sections": {
+    "Implementation example": "Arraste o raio pela abertura. Compare contagens iguais com uma divisão escolhida a partir de bins. Observe ambas as caixas filhas e a contagem real de testes de primitivas. Um custo estimado menor ainda pode perder em um raio específico.",
+    "Common mistakes": "Centróides escolhem bins, mas as áreas de superfície precisam envolver primitivas inteiras. Centróides coincidentes precisam de uma folha ou de um fallback forçado para um limite rígido de folha. Para geometria deformável, compare o custo de refit mais tempo de traçado com reconstruções periódicas."
+  },
+  "question": {
+    "question": "Uma árvore em bins às vezes deixa escapar triângulos longos que cruzam uma divisão mesmo com a atribuição de centróides correta. O que as caixas devem envolver?",
+    "answers": [
+      "Os limites completos de cada primitiva atribuída ao filho",
+      "O intervalo de posições dos centróides atribuídos àquele filho",
+      "Apenas a porção de cada triângulo dentro do seu bin de centróide"
+    ],
+    "why": "Um centróide direciona a primitiva inteira para um filho. Um raio pode acertar a ponta dela bem fora do intervalo dos centróides.",
+    "practice": [
+      {
+        "question": "A BVH da sua multidão passa por refit a cada frame. Conforme os corredores se espalham de um pelotão fechado pela pista, o custo de raios sobe, enquanto o tempo de refit continua estável. O que você faz?",
+        "answers": [
+          "Reconstrói a árvore de vez em quando, para que o agrupamento volte a acompanhar o pelotão",
+          "Faz refit duas vezes por frame, para que as caixas sigam os corredores mais de perto",
+          "Permite mais corredores por folha, para que haja menos nós para fazer refit"
+        ],
+        "why": "O refitting mantém quem está agrupado com quem, então caixas com corredores que se afastaram crescem e se sobrepõem. Um segundo refit gera as mesmas caixas, e folhas maiores não corrigem o agrupamento."
+      },
+      {
+        "question": "Uma explosão gera uma mesh de estilhaços visível por poucos frames e que recebe apenas alguns raios de sombra. A construção da BVH dela aparece como um pico. Para que lado você tende?",
+        "answers": [
+          "Uma construção rápida, aceitando que cada raio faça alguns testes a mais",
+          "Uma construção em bins com mais bins, para que cada divisão seja melhor",
+          "Uma busca completa de cada plano de divisão, executada uma vez quando ela surge"
+        ],
+        "why": "Uma árvore melhor só paga seu tempo de construção quando raios suficientes a utilizam. Esses estilhaços somem antes, então ambas as buscas mais finas gastam tempo que nunca é recuperado."
+      },
+      {
+        "question": "Seu construtor trava com recursão infinita em uma mesh onde um artista empilhou centenas de quads de decal ao redor exatamente do mesmo centro. O que o construtor deve fazer em um nó assim?",
+        "answers": [
+          "Criar uma folha, ou dividir a lista por índice se as folhas tiverem limite de tamanho",
+          "Testar mais bins em cada eixo, até que os centros caiam em dois lados",
+          "Envolver apenas os centros, para que as caixas filhas encolham e se separem"
+        ],
+        "why": "Centróides idênticos caem no mesmo bin não importa quantos bins existam, então um lado fica sempre vazio. Caixas apenas ao redor dos centros deixariam de envolver os quads."
+      }
+    ]
+  },
+  "hint": "Todos os cubos têm profundidade dez. Cada faixa testa o mesmo raio contra as duas caixas filhas e depois contra todos os cubos nas caixas atingidas. Um erro pula um grupo inteiro. A estimativa pondera a contagem de cada filho pela sua fração da área de superfície do pai. A contagem real depende do raio."
+}

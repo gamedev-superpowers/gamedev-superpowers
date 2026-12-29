@@ -1,0 +1,42 @@
+{
+  "source": "ab440e6c5a31",
+  "name": "Arquitetura de UI",
+  "title": "Arquitetura de UI em jogos: mantenha o jogo alheio à tela",
+  "tagline": "O jogo guarda os fatos, a tela os lê e um único lugar decide quem tem o foco",
+  "text": "Você apaga a barra de vida antiga para testar uma nova, e o jogo não compila mais. O código de dano chamava a barra. O veneno, a poção de cura e o tutorial também.\n\nInverta a seta. O jogo guarda o ==estado== (vida, munição, lista de itens) e nunca menciona uma tela. A ==view== lê esse estado e escuta por mudanças. Um valor de vida avisa que mudou, a barra se redesenha e o código de dano nem sabe se há alguém olhando. Agora você pode refazer o visual do HUD, rodar um combate sem tela nenhuma ou mostrar o mesmo número em dois lugares.\n\nEscutar também poupa trabalho. Os bindings de atributos da Unreal pedem o valor de novo a cada frame, e a Epic recomenda atualizar por eventos. No sistema de UI mais antigo da Unity, mudar um elemento faz todo o ==canvas== em que ele está ser recalculado. Então mantenha os números que mudam separados dos painéis que ficam parados.\n\nMenus precisam de um dono. Guarde as telas abertas em uma ==pilha==: a do topo recebe os botões, e a pilha lembra qual controle focar quando ela fecha. Se cada tela puxar o foco para si, duas vão brigar.\n\nListas longas precisam de um truque. Um inventário de 500 itens mostra dez linhas, então crie cerca de uma dúzia e reutilize-as conforme o jogador rola. A Unity chama isso de ==virtualização==. O detalhe é que uma linha não é mais um item: seleção e foco precisam ficar guardados nos dados, e cada preenchimento precisa definir todos os ícones e cores.\n\nIsso custa código extra, e um jogo pequeno pode redesenhar todo o HUD a partir do estado em uma função a cada frame. Isso também escala. Em Portal Knights, a Keen Games reescreveu uma UI de middleware que era lenta em celulares, não tinha versão para Switch e havia sido cancelada. A nova era ==modo imediato== em C++: descreve a interface do zero a partir dos dados do jogo a cada frame. Os slides da Keen apontaram a UI antiga entre 50 e 60 ms por frame em celulares Android intermediários e a nova em 4 ms, sem dizer como foi medido. O código também saiu de ActionScript para C++, então o ganho não é só do modo imediato.",
+  "sections": {
+    "When to use it": "Quando o mesmo valor aparece em mais de um lugar, quando menus se empilham, quando telas mudam muito ou quando o jogo precisa rodar sem elas, como em um servidor dedicado ou em um teste. Um jogo com pontuação e botão de reiniciar pode atualizar dois textos diretamente e não perde nada. Painéis de debug e ferramentas costumam ser mais rápidos de escrever em modo imediato.",
+    "Implementation example": "```\n// código do jogo: nenhuma menção a qualquer tela\nclass Health:  value = 100;  max = 100;  signal changed\n    damage(n):  value = max(0, value - n);  changed.emit()\n\n// view: inscreve enquanto visível, cancela quando escondida\nclass HealthBar:\n    onShow():   health.changed.connect(refresh);  refresh()\n    onHide():   health.changed.disconnect(refresh)\n    refresh():  bar.fill = health.value / health.max      // 70 de 100: 0.7\n\n// a pilha é o único lugar que move o foco\nopen(screen):  if stack: stack.top.savedFocus = focused.id\n               stack.push(screen);  focus(screen.first)\nclose():       stack.pop()\n               if stack: focus(stack.top.find(stack.top.savedFocus) or stack.top.first)\n\n// lista longa: 500 itens, 10 visíveis, 12 linhas de 60 px\nonScroll(offset):                                         // offset 1230\n    first = floor(offset / 60)                            // item 20\n    for i, row in enumerate(rows):                        // i = 0..11\n        k = first + i\n        row.visible = k < len(items)\n        if row.visible:  row.y = k * 60 - offset;  row.bind(items[k], selected = items[k].id == selectedId)\n```",
+    "Practice": "Apague o seu HUD da cena e rode o jogo. Cada erro que aparecer é código de jogo que conhece a tela. Corrija um de cada vez fazendo o jogo anunciar a mudança e o HUD escutar.",
+    "Common mistakes": "Código de gameplay que chama um widget pelo nome. Uma cópia da vida guardada no widget, que dessincroniza da real. Inscrever ao abrir e nunca cancelar, fazendo uma tela fechada continuar reagindo. Não mostrar nada até o primeiro evento de mudança. Reconstruir texto todo frame quando o número não mudou. Um único canvas para tudo. Uma linha de lista que mantém o brilho do item anterior. Foco salvo como objeto de linha que agora mostra outro item. Telas que chamam umas às outras diretamente."
+  },
+  "question": {
+    "question": "Seu código de combate chama hud.setHealth() em seis lugares. O designer agora quer a vida no HUD, acima da cabeça do personagem e na tela de pausa. O que você faz?",
+    "answers": [
+      "Faz a vida anunciar suas mudanças e deixa cada um dos três escutar",
+      "Adiciona as duas novas chamadas ao lado de cada uma das seis que já existem",
+      "Deixa os três lerem a vida a partir do HUD, que já guarda o valor"
+    ],
+    "why": "Com um evento de mudança, o código de combate continua igual quando surgir um quarto visor. Dezoito chamadas vão dessincronizar, e um HUD que guarda a verdade precisa existir para o jogo funcionar.",
+    "practice": [
+      {
+        "question": "Depois de rolar um inventário longo, alguns itens que você nunca escolheu mostram a moldura dourada de “equipado”. As linhas são reutilizadas. O que está errado?",
+        "answers": [
+          "A moldura é desenhada para itens equipados e não é limpa para os demais",
+          "A lista deveria criar uma linha nova para cada item que aparece",
+          "A velocidade de rolagem é alta demais para as linhas acompanharem"
+        ],
+        "why": "Uma linha reutilizada guarda o que o item anterior deixou, então o binding precisa definir a moldura nos dois casos. Linhas novas trazem de volta o custo que o pool removeu, e a velocidade não muda nada."
+      },
+      {
+        "question": "Um popup de confirmação fecha sobre a sua loja, e o gamepad não faz nada até você mexer no mouse. O que você muda?",
+        "answers": [
+          "Faz a pilha de telas salvar o foco ao abrir e restaurar ao fechar",
+          "Foca o primeiro botão da loja toda vez que qualquer popup fecha",
+          "Deixa o popup procurar a loja e focar um dos botões dela ao fechar"
+        ],
+        "why": "Um único dono devolve o jogador para onde ele estava. Pular para o primeiro botão faz perder o lugar, e um popup que conhece a loja não pode ser usado sobre outra tela."
+      }
+    ]
+  }
+}

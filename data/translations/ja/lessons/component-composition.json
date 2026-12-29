@@ -1,0 +1,33 @@
+{
+  "source": "998c11afd122",
+  "name": "継承よりコンポーネント合成",
+  "title": "ゲームコードにおける継承より合成",
+  "tagline": "深いクラスツリーではなく、小さな部品の組み合わせでオブジェクトを作る",
+  "text": "クラスツリーから始めます。GameObject、次に Actor、Character、Enemy、FlyingEnemy。見た目は整っていますが、デザイナーが「壊せる木箱」を求めた瞬間に崩れます。木箱はキャラクターではないため、体力コードを Crate にコピーします。次に空飛ぶアイテム、次に体力のある扉。新しいアイデアのたびに 2 つの枝にまたがり、同じ能力が二度書かれます。\n\n==合成（Composition）== は問いを「このオブジェクトは何か？」から「何ができるか？」へ反転させます。オブジェクトは単なる入れ物であり、振る舞いは取り付けた ==コンポーネント==（Renderer、Collider、Health、Flies、AIController）から生まれます。各コンポーネントは 1 つの役割だけを持ち、小さなインターフェースやメッセージで兄弟コンポーネントとやり取りします。壊せる木箱は Renderer、Collider、Health を持つ箱であり、空飛ぶ敵はそこに Flies を足すだけです。デザイナーはコードを書かずに部品を組み合わせて新しいオブジェクトを作れます。Scott Bilas は 2002 年に Dungeon Siege をこの方式で構築し、Mick West は 2007 年に Neversoft の Tony Hawk シリーズをこれへ移行した話を書き、Unity の GameObject、Unreal の Actor コンポーネント、Godot のノードツリーはいずれもこの系譜にあります。\n\n代償は間接参照です。コンポーネントは兄弟を探す必要があり（開始時に一度だけ取得し、毎フレーム探さないこと）、コンポーネントの更新順序も管理対象になります。合成は ECS ではありません。ここでのコンポーネントは自身のメソッドを持ち、オブジェクトの中に住んでいます。",
+  "sections": {
+    "When to use it": "Unity、Unreal、Godot のゲームプレイオブジェクトではデフォルトの選択肢です。継承は将来も混ざる必要がない純粋な「is-a」関係だけに留め、浅く保ってください。似たエンティティを非常に大量に扱うなら ECS へ移ります。",
+    "Implementation example": "```\nclass Entity:\n    components = []\n    def get<T>(): return first c in components where c is T\n\nclass Health(Component):\n    hp, maxHp\n    onDied = Event()\n    def damage(n):\n        if hp <= 0: return          // すでに死亡：死亡処理は一度だけ\n        hp -= n\n        if hp <= 0: onDied.raise()\n\n// 壊せる木箱と敵は基底クラスを共有せずに Health を共有する\ncrate = Entity(Mesh, Collider, Health, LootDropper)\nenemy = Entity(Mesh, Collider, Health, NavAgent, AIBrain)\n\nclass LootDropper(Component):\n    def start(): owner.get<Health>().onDied += drop\n```",
+    "Common mistakes": "何でもこなす神コンポーネント（3,000 行の PlayerController など）。キャッシュせずに毎フレーム GetComponent やツリー検索を呼ぶ。同じオブジェクト上のコンポーネント間に隠れた順序依存がある。コンポーネントの基底クラスで再びクラス階層を作ってしまう。別のコンポーネントの private フィールドに直接手を伸ばす密結合。細かすぎるコンポーネントを大量に作り、節約できる量よりオーバーヘッドと配線コストが大きくなる。"
+  },
+  "question": {
+    "question": "体力と爆発のコードがクラスツリーの奥深くにあります（Actor → LivingActor → FlyingLivingActor → ExplodingBoss）。今度、樽を爆発させたくなりましたが、樽は LivingActor ではありません。コードをコピーせずに済ませる方法はどれですか？",
+    "answers": [
+      "Health、Explosive、Flight をどのオブジェクトにも付けられるコンポーネントにする",
+      "樽を FlyingLivingActor の下に置き、飛行機能だけオフにする",
+      "プロップ用に独自の Health クラスを持つ別のクラスツリーを作る"
+    ],
+    "why": "そうすれば樽は Health と Explosive だけを持ち、ボスも同じコードを使えます。ツリーではオブジェクトは 1 つの枝に属し、上位のすべてを継承します。別のツリーを作るのは避けたかったコピーそのものです。",
+    "practice": [
+      {
+        "question": "1 つの PlayerController スクリプトが 3,200 行に膨れ上がりました。入力、物理、インベントリ、サウンド、セーブをすべて扱い、何か直すたびに別の場所が壊れます。どう分割しますか？",
+        "answers": [
+          "1 つ 1 つの役割を持つコンポーネントに分け、小さなインターフェースやイベントで連携させる",
+          "すべての private フィールドを共有したまま、同じ長さの 4 ファイルに分ける",
+          "1 つのグローバルヘルパークラスへ移し、スクリプト自体は 200 行だけにする"
+        ],
+        "why": "問題はあらゆる部分が他のあらゆる部分を変更できてしまう点にあります。小さなインターフェースを持つコンポーネントに分ければそれが断ち切れ、個別にテストもできます。ほかの 2 案はコードを移すだけで結合を残したままです。"
+      }
+    ]
+  },
+  "hint": "1 つの能力を選び、両方の図でその配置をたどってみてください。"
+}

@@ -1,0 +1,113 @@
+{
+  "source": "bdfd25fd4212",
+  "title": "Como a Halo Infinite encaixa um frame em muitas máquinas",
+  "tldr": {
+    "problem": "O motor antigo ==presumia um console a 60 fps==, a ponto de saber qual núcleo fazia cada parte do trabalho.",
+    "trick": "==A física mantém um passo fixo de 60 Hz==, o resto acompanha a tela, e os jobs se espalham por todos os núcleos disponíveis.",
+    "price": "Desenhar entre dois ticks de física ==soma pelo menos 16,67 ms== de latência de input, para o que esses ticks movem.",
+    "steal": "Separe os sistemas entre ==os que precisam rodar em taxa fixa== e os que podem levar qualquer tempo de frame, e passe para o segundo grupo tudo o que puder."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "343 Industries",
+      "A equipe que fez o Halo 4 e o Halo 5, refazendo o motor do Halo 5."
+    ],
+    [
+      "Alvos",
+      "Xbox One até PC",
+      "Xbox One a 30 fps, Series X a 60 com um modo de 120, e PC em qualquer taxa."
+    ],
+    [
+      "Passo da física",
+      "16,66 ms",
+      "Sessenta ticks por segundo em todo cliente, qualquer que seja a taxa de quadros."
+    ],
+    [
+      "Núcleos",
+      "4 a 20 lógicos",
+      "Exemplos de Giannetti de processadores de PC que o agendamento antigo, feito à mão, não conseguia encaixar."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Dois tipos de tempo",
+      "text": [
+        "No Halo 5 um tick do jogo sempre durava 16,66 ms, e um frame atrasado rodava dois para recuperar o tempo. Isso não dava movimento suave a 120 ou 144 fps. [[talk]]",
+        "A Infinite mantém esse ==passo fixo para a física== e para a sandbox em rede, que precisa se comportar igual em todo lugar para o netcode. O que não influencia a simulação, como os efeitos visuais, agora usa o tempo real desde o último frame. A 40 fps, por exemplo, um frame roda um tick ou dois, alternando. [[talk]]"
+      ],
+      "number": [
+        "16,66 ms",
+        "o passo fixo"
+      ]
+    },
+    {
+      "title": "Desenhe entre os ticks",
+      "text": [
+        "A 120 fps, só um em cada dois frames tem um tick novo de física. Então todo frame mistura ==os dois ticks finalizados mais recentes==, para posições e poses dos objetos, e os objetos parados são pulados. [[talk]]",
+        "As rotações são misturadas de forma linear, porque as amostras vizinhas ficam tão próximas que a equipe não precisou da precisão do blend esférico, mais caro. A equipe escolheu não adivinhar o futuro, o que cortaria a latência, mas pode errar e depois precisa se corrigir. [[talk]]"
+      ],
+      "number": [
+        "16,67 ms",
+        "menor latência adicionada"
+      ]
+    },
+    {
+      "title": "Encaixe dois ticks em um Xbox One",
+      "text": [
+        "Um frame de 30 fps precisa de dois ticks de física, e o processador do Xbox One é lento pelos padrões de hoje. [[talk]]",
+        "Então a equipe ==tirou os sistemas pesados de dentro do tick==: scripts de design, boa parte da lógica de IA, várias atualizações do jogador, áudio, luzes e efeitos. Eles passam a rodar uma vez por frame, em vez de duas. O que precisou ficar, porque a simulação de rede depende disso, foi enxugado até dois ticks caberem mesmo nas cenas mais pesadas. [[talk]]"
+      ]
+    },
+    {
+      "title": "Declare o trabalho e deixe-o se organizar",
+      "text": [
+        "O agendamento antigo colocava cada sistema em uma thread escolhida, em um momento escolhido, para preencher as lacunas de ociosidade do Xbox One. Ninguém conseguia saber pelo código o que precisava terminar antes de quê, e os engenheiros novos simplesmente jogavam tudo na thread principal. [[talk]]",
+        "Agora os engenheiros ==listam os jobs e do que cada um depende==, e o sistema roda cada um em qualquer worker livre. O código com threads antigo se encontra com os jobs em pontos de sincronização. O renderizador perdeu a própria thread por completo. [[talk]]",
+        "Antes do lançamento, Giannetti escreveu que o threading foi refeito para ser eficiente em todas as plataformas, enquanto o antigo só chegava ao ápice no Xbox One. [[update]]"
+      ]
+    },
+    {
+      "title": "Maneiras diferentes para console e PC",
+      "text": [
+        "Em console o hardware pertence ao jogo, então um worker ocioso ==gira por cerca de 200 microssegundos== caso apareça outro job. Isso é mais barato do que dormir e acordar. [[talk]]",
+        "O PC é compartilhado. Lá o jogo não prende nenhuma thread a um núcleo, devolve o núcleo rapidamente e cria um worker por núcleo lógico menos um, até nove. Acima de nove, o custo do agendador deles piorava o desempenho. [[talk]]"
+      ],
+      "number": [
+        "200 µs",
+        "de giro no console"
+      ]
+    },
+    {
+      "title": "Como é um frame no Xbox One",
+      "text": [
+        "O frame lê o controle, monta o grafo de jobs e começa o trabalho que roda uma vez por frame, como IA e menus. Depois vêm os dois ticks, mais trabalho de uma vez por frame, e uma cópia do estado do jogo para o renderizador. Enquanto isso, ==os jobs de desenho do frame anterior== e o áudio dividem os mesmos workers. [[talk]]",
+        "Quando a simulação termina cedo, um temporizador de software preciso, chamado metrônomo, segura o próximo frame, então o input é lido em intervalos regulares. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Mantenha um passo fixo para o que precisa ser repetível, e tire os sistemas cosméticos de dentro dele.",
+    "Misture os dois últimos ticks na hora de desenhar, e processe só os objetos que se movem.",
+    "Escreva as dependências dos jobs em um lugar só por sistema, para que um novato consiga ler.",
+    "Gire brevemente em hardware dedicado, e ceda rápido em um computador compartilhado."
+  ],
+  "avoid": [
+    "O jogo sai para uma máquina fixa, em uma taxa de quadros fixa. O modelo mais simples do Halo 5 funcionava ali.",
+    "Cada milissegundo de atraso de input conta. A interpolação troca latência por movimento suave.",
+    "A simulação enche a CPU acima de 60 fps. Frames com e sem tick então custam bem diferente."
+  ],
+  "sources": {
+    "talk": "O frame do motor em cada plataforma, percorrido em um profiler, com arrependimentos honestos.",
+    "update": "Antes do lançamento, Giannetti explica em um parágrafo por que o threading foi refeito."
+  },
+  "tried": [
+    "O agendamento do Halo 5, ajustado à mão para o Xbox One. Foi lançado, mas não se encaixava em outros processadores e virou um pesadelo de manutenção conforme sistemas eram adicionados.",
+    "Multithreading simultâneo no Series X, duas threads por núcleo em um clock um pouco menor. Testaram e lançaram sem ele, pelo menos até a data da palestra.",
+    "Os jobs podiam declarar o que roda antes de quê, mas não quais dados compartilham. Condições de corrida apareceram no desenvolvimento e foram corrigidas com mais regras de ordem.",
+    "Mover os sistemas para o tempo de frame real confundiu os engenheiros no começo. Giannetti diz que deveriam ter explicado melhor ao estúdio."
+  ],
+  "quotes": [
+    "A Halo Infinite agora não tem thread de render nenhuma. São só jobs."
+  ]
+}

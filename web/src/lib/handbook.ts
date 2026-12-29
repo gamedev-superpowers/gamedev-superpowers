@@ -229,10 +229,49 @@ export interface LessonTranslation {
   hint?: string;
 }
 
+export interface CaseTranslation {
+  takeaway: string;
+  title?: string;
+  searchTitle?: string;
+  problem?: string;
+  tradeoff?: string;
+}
+
+export interface CaseStoryTranslation {
+  title: string;
+  searchTitle?: string;
+  tldr: { problem: string; trick: string; price: string; steal: string };
+  facts: [label: string, value: string, detail: string][];
+  steps: { title: string; text: string[]; number?: [big: string, unit: string] }[];
+  tried?: string[];
+  copy: string[];
+  avoid: string[];
+  quotes?: string[];
+  sources?: Record<string, string>;
+}
+
+export interface LaunchTranslation {
+  genre: string;
+  title: string;
+  searchTitle?: string;
+  strategy: string;
+  takeaway: string;
+  wishlists: { total: string; when: string; events?: (string | null)[] };
+  setup: [label: string, value: string | null, detail?: string][];
+  tldr: { play: string; payoff: string; catch: string; steal: string };
+  story: { title: string; when?: string; gain?: [big: string, unit: string]; watch?: string[]; text: string[] }[];
+  channels: { name: string; did: string; brought: string }[];
+  misses: string[];
+  luck: string[];
+  copy: string[];
+  quotes?: string[];
+  sources?: Record<string, string>;
+}
+
 export interface Translation {
   interface: unknown;
   lessons: Record<string, LessonTranslation>;
-  cases: Record<string, string>;
+  cases: Record<string, string | CaseTranslation>;
   chapters: Record<string, string>;
   /** The name and the line of each path by its id, and the names of the shelves by their English name. */
   paths: Record<string, [name: string, pitch: string] | string>;
@@ -240,6 +279,69 @@ export interface Translation {
   daily: Record<string, { about: string; by: string; secrets: string[] }>;
   techniques: Record<string, string>;
   games: Record<string, string>;
+  stages?: {
+    stages?: Record<string, [name: string, pitch: string]>;
+    chapterDescriptions?: Record<string, string>;
+    pathDetails?: Record<string, { description: string; terms?: string[] }>;
+  };
+  roadmap?: { title: string; items: { title: string; text: string }[] }[];
+  symptoms?: Record<string, { name: string; question: string; check: string }>;
+  builds?: {
+    teachers?: Record<string, { what: string; best_for: string }>;
+    builds?: Record<
+      string,
+      {
+        name: string;
+        tagline: string;
+        level: string;
+        time: string;
+        why: string;
+        result: string;
+        starter?: { note: string; plain: string };
+        steps: { title: string; do: string; check: string; sources?: string[] }[];
+        stretch?: string[];
+      }
+    >;
+  };
+  art?: {
+    topics?: Record<string, string>;
+    fixes?: Record<string, { name: string; steps: { title: string; text: string }[] }>;
+    flaws?: { name: string; area: string; causes: { cause: string; check: string; fix: string }[] }[];
+    paintings?: Record<string, { title: string; year: string; ask: string; text: string; steal: string }>;
+    plan?: { name: string; exercise: string; check: string }[];
+    processes?: Record<string, { name: string; text: string; time: string; steps: { title: string; text: string }[] }>;
+    words?: Record<string, { term?: string; text: string }>;
+  };
+  books?: Record<string, string>;
+  people?: Record<string, { role: string; bio: string }>;
+  consoles?: {
+    shelves?: Record<string, [name: string, summary: string]>;
+    items?: Record<
+      string,
+      {
+        tagline: string;
+        text: string;
+        alsoCalled?: string;
+        price?: string;
+        discontinued?: string;
+        soldNote?: string;
+        photoCaption?: string;
+        specs?: Partial<Record<keyof ConsoleRecord['specs'], string>>;
+        models?: Record<string, string>;
+        controller?: string;
+        games?: string[];
+        limits?: {
+          around: string[];
+          memory: { at: string; holds: string }[];
+          bus: string;
+          tools: string;
+          claims: string;
+        };
+      }
+    >;
+  };
+  caseStories?: Record<string, CaseStoryTranslation>;
+  launches?: Record<string, LaunchTranslation>;
 }
 
 export interface CaseStudy {
@@ -381,13 +483,45 @@ interface Handbook {
   books: BookRow[];
   people: PersonRecord[];
   consoles: ConsoleRecord[];
-  translations: Record<string, Translation>;
+  languages?: string[];
+  translations?: Record<string, Translation>;
 }
 
 const wishlisted = ({ wishlists: { total } }: Launch) =>
   parseFloat(total.replace(/[^\d.]/g, '')) * (total.includes('million') ? 1_000_000 : 1);
 
 const data = JSON.parse(readFileSync(resolve('src/generated/handbook.json'), 'utf8')) as Handbook;
+
+const translationCache = new Map<string, Translation>();
+const availableLanguages = new Set(data.languages ?? Object.keys(data.translations ?? {}));
+
+// Load each language's compiled JSON lazily so Astro workers only parse the languages they actually render.
+export const translations: Record<string, Translation> = new Proxy({} as Record<string, Translation>, {
+  get(_target, prop) {
+    if (typeof prop !== 'string' || !availableLanguages.has(prop)) return undefined;
+    let cached = translationCache.get(prop);
+    if (!cached) {
+      const file = resolve(`src/generated/translations-${prop}.json`);
+      cached = existsSync(file)
+        ? (JSON.parse(readFileSync(file, 'utf8')) as Translation)
+        : data.translations?.[prop];
+      if (cached) translationCache.set(prop, cached);
+    }
+    return cached;
+  },
+  has(_target, prop) {
+    return typeof prop === 'string' && availableLanguages.has(prop);
+  },
+  ownKeys() {
+    return [...availableLanguages];
+  },
+  getOwnPropertyDescriptor(_target, prop) {
+    if (typeof prop === 'string' && availableLanguages.has(prop)) {
+      return { enumerable: true, configurable: true, value: translations[prop] };
+    }
+    return undefined;
+  },
+});
 
 export const lessons = data.concepts;
 export const cases = data.cases;
@@ -400,7 +534,6 @@ export const canonicalSources = data.sources;
 export const canonicalBooks = data.books;
 export const peopleRecords = data.people;
 export const consoles = data.consoles;
-export const translations = data.translations;
 
 const lessonsBySlug = new Map(lessons.map((lesson) => [lesson.slug, lesson]));
 

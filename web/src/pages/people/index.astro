@@ -1,43 +1,47 @@
 ---
 import StudioCover from '../../components/StudioCover.astro';
 import Base from '../../layouts/Base.astro';
-import { DISCIPLINE_META, peopleProfiles } from '../../lib/people';
+import { fill } from '../../lib/fill';
+import { DISCIPLINE_META } from '../../lib/people';
 import type { PersonDiscipline } from '../../lib/handbook';
 import { personPageUrl } from '../../lib/site';
+import { pageLanguage, peopleIn } from '../../lib/translations';
+
+const { language, t } = pageLanguage(Astro.url.pathname);
+const people = peopleIn(language);
 
 const disciplines = (Object.keys(DISCIPLINE_META) as PersonDiscipline[])
   .map((id) => ({
     id,
-    label: DISCIPLINE_META[id].label,
+    label: t.people.disciplines[id],
     tone: DISCIPLINE_META[id].tone,
-    count: peopleProfiles.filter((person) => person.discipline === id).length,
+    count: people.filter((person) => person.discipline === id).length,
   }))
   .filter((d) => d.count > 0);
-
 ---
 
 <Base
-  title="People: game designers, artists, engineers & researchers | GameDev Superpowers"
-  description={`Explore ${peopleProfiles.length} game designers, writers, artists, composers, producers, programmers and researchers—with their talks, books, papers, shipped case studies and linked lessons.`}
+  title={t.people.title}
+  description={fill(t.people.description, { count: people.length })}
 >
   <section class="container page" data-people-page>
     <StudioCover art="people">
-      <h1>Meet the <em>makers.</em></h1>
-      <p class="lead">Follow a designer, engineer or artist from their first-hand accounts to the techniques they used.</p>
+      <h1 set:html={t.people.heading} />
+      <p class="lead">{t.people.lead}</p>
     </StudioCover>
 
     <div class="controls">
       <input
         class="search-input"
         type="search"
-        aria-label="Filter practitioners"
-        placeholder="Search by name, game, book, or topic…"
+        aria-label={t.people.filterLabel}
+        placeholder={t.people.searchPlaceholder}
         autocomplete="off"
         data-people-search
       />
-      <div class="pills" role="group" aria-label="Filter by discipline">
+      <div class="pills" role="group" aria-label={t.people.filterDiscipline}>
         <button type="button" class="pill" data-discipline="all" aria-pressed="true">
-          All <small>{peopleProfiles.length}</small>
+          {t.people.all} <small>{people.length}</small>
         </button>
         {
           disciplines.map((disc) => (
@@ -47,12 +51,14 @@ const disciplines = (Object.keys(DISCIPLINE_META) as PersonDiscipline[])
           ))
         }
       </div>
-      <p class="count" role="status" data-people-count>{peopleProfiles.length} of {peopleProfiles.length} practitioners</p>
+      <p class="count" role="status" data-people-count data-count-tpl={t.people.count}>
+        {fill(t.people.count, { visible: people.length, total: people.length })}
+      </p>
     </div>
 
     <ul class="people-grid" data-people-grid>
       {
-        peopleProfiles.map((person) => {
+        people.map((person) => {
           const search = [person.name, person.role, person.knownFor, person.disciplineLabel, person.bio]
             .join(' ')
             .toLowerCase();
@@ -62,8 +68,7 @@ const disciplines = (Object.keys(DISCIPLINE_META) as PersonDiscipline[])
                 <span class="card-top">
                   <span class="card-discipline">{person.disciplineLabel}</span>
                   <span class="card-stats">
-                    {person.totalWorks} {person.totalWorks === 1 ? 'work' : 'works'} · {person.lessons.length}{' '}
-                    {person.lessons.length === 1 ? 'lesson' : 'lessons'}
+                    {fill(t.people.stats, { works: person.totalWorks, lessons: person.lessons.length })}
                   </span>
                 </span>
                 <span class="card-id">
@@ -82,11 +87,13 @@ const disciplines = (Object.keys(DISCIPLINE_META) as PersonDiscipline[])
       }
     </ul>
 
-    <p class="empty" data-people-empty hidden>No practitioners matched that filter. Try clearing your search or switching disciplines.</p>
+    <p class="empty" data-people-empty hidden>{t.people.empty}</p>
   </section>
 </Base>
 
 <script>
+  import { fill } from '../../lib/fill';
+
   const root = document.querySelector<HTMLElement>('[data-people-page]');
   if (root) {
     const input = root.querySelector<HTMLInputElement>('[data-people-search]')!;
@@ -94,6 +101,7 @@ const disciplines = (Object.keys(DISCIPLINE_META) as PersonDiscipline[])
     const cards = [...root.querySelectorAll<HTMLElement>('[data-person-card]')];
     const count = root.querySelector<HTMLElement>('[data-people-count]')!;
     const empty = root.querySelector<HTMLElement>('[data-people-empty]')!;
+    const countTpl = count.dataset.countTpl ?? '{visible} of {total}';
 
     let activeDiscipline = 'all';
 
@@ -107,7 +115,7 @@ const disciplines = (Object.keys(DISCIPLINE_META) as PersonDiscipline[])
         card.hidden = !show;
         if (show) visible++;
       }
-      count.textContent = `${visible} of ${cards.length} practitioners`;
+      count.textContent = fill(countTpl, { visible, total: cards.length });
       empty.hidden = visible > 0;
     };
 

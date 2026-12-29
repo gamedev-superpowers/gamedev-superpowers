@@ -1,0 +1,50 @@
+{
+  "source": "72a0b57355cd",
+  "name": "ReSTIR para muitas luzes",
+  "title": "ReSTIR explicado: ray tracing com muitas luzes",
+  "tagline": "Reutilize amostras de luz promissoras sem contá-las duas vezes",
+  "text": "Um beco de neon tem centenas de lâmpadas, e o jogo pode pagar um raio de sombra por pixel. Uma lâmpada escolhida ao acaso geralmente é fraca demais ou distante demais para importar, então a imagem fica cheia de ruído.\n\nVocê pode estimar quão brilhante uma lâmpada seria se nada estivesse no caminho, e isso não gasta nenhum raio. Então sorteie um punhado de lâmpadas e use a estimativa como peso: quanto mais brilhante uma lâmpada, mais vezes ela vence. Um ==reservatório== guarda uma vencedora em vez da lista inteira, junto com a soma de todos os pesos e o número de lâmpadas que viu. O único raio de sombra vai então para a vencedora.\n\nO ==ReSTIR== compartilha esses registros: cada pixel também considera a vencedora que teve no último frame e as vencedoras dos seus vizinhos. Cada uma dessas vencedoras representa muitos sorteios, então a escolha melhora enquanto cada pixel continua enviando um único raio. Desligue a reutilização no tempo na demo, e a imagem da direita volta a ficar granulada.\n\nA reutilização exige cuidado. Um pixel precisa contar quantos sorteios uma vencedora representa, ou a imagem fica clara demais. Uma lâmpada que estava visível no último frame pode estar escondida agora, então precisa ser testada novamente. E vizinhos que compartilham vencedoras também compartilham erros, que um denoiser acha mais difícil remover.",
+  "sections": {
+    "Implementation example": "Arraste a lâmpada mais brilhante pelo chão. Compare uma luz amostrada uniformemente com seleção ponderada e reutilização temporal. Ambos os painéis gastam um teste de visibilidade por pixel. Aumente a contagem de candidatos e observe o ruído perto da área mais brilhante.",
+    "Common mistakes": "Uma vencedora retida representa muitos sorteios. Contá-la uma vez mantendo seu peso inteiro clareia o frame. Reutilizar uma decisão antiga de sombra também pode deixar luz atrás de bloqueadores em movimento. Compare a média temporal com iluminação direta exaustiva antes de adicionar um denoiser."
+  },
+  "question": {
+    "question": "Nada se move na cena, mas a imagem fica mais clara quando você sorteia o dobro de lâmpadas candidatas por pixel. Como o peso final da vencedora deve ser calculado?",
+    "answers": [
+      "Soma de todos os pesos / (número de candidatos × brilho da vencedora)",
+      "Soma de todos os pesos / brilho da vencedora, para qualquer número de sorteios",
+      "Brilho da vencedora / número de lâmpadas que podem ser vistas dali"
+    ],
+    "why": "Cada candidato soma ao total, então o dobro deles o deixa cerca de duas vezes maior. Dividir pelo número deles transforma de volta em uma média. Sem isso, a imagem clareia a cada candidato extra. Quantas lâmpadas estão visíveis é desconhecido, porque apenas um raio de sombra é enviado.",
+    "practice": [
+      {
+        "question": "Com a reutilização no tempo ligada, uma porta deslizante se fecha entre uma lâmpada e o chão, mas o chão atrás dela continua iluminado por um tempo. O que você verifica?",
+        "answers": [
+          "Se a vencedora reutilizada recebe um novo teste de visibilidade neste frame",
+          "Se a vencedora reutilizada é contada com todos os sorteios por trás dela",
+          "Se cada pixel sorteia lâmpadas candidatas novas suficientes por frame"
+        ],
+        "why": "Uma lâmpada que estava visível no último frame pode estar escondida agora, e reutilizar a resposta antiga mantém a luz dela. A contagem de sorteios afeta o brilho, e mais candidatos não testam se a porta está no caminho."
+      },
+      {
+        "question": "Seu beco com ReSTIR parece limpo até um personagem passar correndo. Um rastro granulado aparece onde a parede atrás dele entra em vista. Onde você gasta amostras extras?",
+        "answers": [
+          "Na reutilização de vizinhos nos pixels que acabaram de perder o histórico",
+          "Na reutilização de vizinhos em todos os pixels, na mesma quantidade fixa",
+          "Em novos candidatos nos pixels que mantiveram o histórico"
+        ],
+        "why": "Pixels recém-descobertos não têm nada do último frame para aproveitar, então seus vizinhos precisam compensar. Os pixels que mantiveram o histórico já estavam limpos, então trabalho gasto neles traz pouco ganho."
+      },
+      {
+        "question": "Sua masmorra nunca tem mais de três tochas afetando um pixel após o culling, e raios de sombra para todas as três cabem no orçamento. Um colega quer adicionar ReSTIR. O que você faz?",
+        "answers": [
+          "Traça todas as três e soma tudo, sem reservatórios",
+          "Usa reservatórios no tempo, enviando um raio para a tocha vencedora",
+          "Usa reservatórios entre vizinhos, para suavizar a escolha da tocha"
+        ],
+        "why": "Uma soma exata de uma lista curta não tem ruído de amostragem e nada para validar. Escolher uma tocha traz ruído, mais reutilização que precisa ser verificada e passar por denoiser, para economizar raios que você já pode pagar."
+      }
+    ]
+  },
+  "hint": "Um teste de visibilidade por pixel em cada visão. O poste vertical bloqueia alguns caminhos. Cada amostra retida representa um fluxo de propostas."
+}

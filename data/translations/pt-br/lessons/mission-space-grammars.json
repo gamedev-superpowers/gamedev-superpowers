@@ -1,0 +1,42 @@
+{
+  "source": "e67314872917",
+  "name": "Gramáticas de missão e espaço",
+  "title": "Masmorras de chave e fechadura: gramáticas de missão e espaço",
+  "tagline": "escreva a missão como um grafo primeiro e depois cresça salas para caber nele",
+  "text": "Um gerador de salas pode te dar quarenta salas sem nenhum motivo para visitar qualquer uma delas. Uma boa masmorra de ação-aventura tem um plano: aprenda o bumerangue, ache a chave, abra o atalho, enfrente o chefe. Joris Dormans separa as duas coisas. A ==missão== é o grafo de tarefas e do que cada uma depende. O ==espaço== são as salas e corredores. Uma mesma missão cabe em muitos mapas, então gere a missão primeiro e depois construa um mapa que a comporte.\n\nAmbas são feitas com ==gramáticas==, que são regras de localizar e substituir. Uma ==gramática de grafos== encontra um pequeno padrão de nós e o troca por um maior. Um “obstáculo” abstrato vira uma fechadura, com sua chave colocada antes na rota; depois, uma fechadura vira um fosso de lava e a chave vira uma poção. Um segundo conjunto de regras, uma gramática de formas no artigo de Dormans de 2010, transforma cada tarefa em planta baixa e lembra qual tarefa gerou qual sala, para que uma chave nunca acabe atrás da própria porta.\n\nO roguelike Unexplored, de Dormans, começa cada andar numa grade pequena com um grande laço da entrada ao objetivo, oferecendo dois arcos para trabalhar: um curto e vigiado e um longo e seguro, ou uma porta trancada num arco e sua chave no fim do outro. Ele tem 24 desses tipos de ciclo. Chaves mantêm um vínculo com suas fechaduras enquanto as regras movem tudo de lugar, e quando um jogador trava, o jogo pode usar esses vínculos para descobrir o porquê.\n\nO custo é autoria. A análise de Boris the Brave conta cerca de 5.000 regras de substituição em cada um dos dois geradores do jogo. Uma gramática só sabe o que você escreveu nela, uma regra ruim aparece como um mapa estranho vários passos depois, e transformar um grafo abstrato em tiles caminháveis é a parte difícil.",
+  "sections": {
+    "When to use it": "Use quando uma fase precisar de intenção: chaves e fechaduras, atalhos, ensinar uma ferramenta antes de testá-la, um clímax. Combina com jogos de ação-aventura e roguelikes em que os jogadores devem sentir uma rota planejada num mapa novo a cada vez. Compensa quando você tem vários tipos de obstáculo para combinar. Para poucas masmorras feitas à mão, desenhe o grafo de missão no papel e monte manualmente. Quando tudo o que você precisa são salas conectadas, uma árvore ou um escavador dá muito menos trabalho. Quando as salas já são desenhadas à mão, um caminho garantido por templates entrega boa parte da segurança sem gramática.",
+    "Implementation example": "```\ngraph = entrance -> obstacle -> obstacle -> goal\n\nrules (each rewrites one obstacle node, and is tried by weight):\n  lock_and_key:  A -> obstacle -> B\n                 becomes  A -> fork -> lock -> B\n                          fork -> obstacle -> key(lock)     // ramo sem saída\n  two_ways:      A -> obstacle -> B\n                 becomes  A -> fight -> B  and  A -> long_way -> B\n  lengthen:      A -> obstacle -> B\n                 becomes  A -> obstacle -> obstacle -> B\n\nwhile nodes < target and attempts < limit:\n    node = rng.pick(obstacle nodes)\n    rule = rng.weighted(rules that match node and keep depth <= maxDepth)\n    apply(rule, node)\nresolve every remaining obstacle into fight, trap or puzzle, by depth\nassert solvable(graph)        // percorre o grafo coletando chaves\nlayout = embed(graph, grid)   // uma sala por nó, arestas entre vizinhos\nif layout fails: start again with seed + 1\n```",
+    "Common mistakes": "Gerar o mapa primeiro e esconder chaves nele depois, o que perde a ordem dos eventos. Regras que movem uma fechadura sem a chave, então guarde o par como um vínculo que toda regra preserva. Deixar a etapa de layout adicionar um corredor entre duas salas que a missão mantém separadas, o que pula metade da fase. Recursão sem limite, fazendo uma seed em mil nunca parar de crescer. Assumir que qualquer grafo cabe numa grade: um nó com cinco vizinhos não tem para onde ir numa malha quadrada. Usar apenas árvores de salas, fazendo todo beco sem saída exigir volta a pé. Testar olhando imagens em vez de resolver milhares de seeds."
+  },
+  "question": {
+    "question": "Seu gerador de masmorras constrói salas primeiro e depois espalha chaves e portas trancadas nelas. Cerca de uma seed em quarenta não pode ser concluída. Qual é a mudança mais sólida?",
+    "answers": [
+      "Decidir a ordem de chaves e fechaduras como um grafo primeiro e depois construir salas que a preservem",
+      "Rodar um flood-fill que abre uma porta trancada aleatória sempre que a saída for inalcançável",
+      "Colocar cada chave na sala mais próxima da entrada para que ela sempre seja encontrada cedo"
+    ],
+    "why": "Construir a partir da missão garante a ordem por construção, e uma checagem final confirma isso. Abrir uma porta aleatória esconde a falha e pode apagar o quebra-cabeça. Chaves na entrada são alcançáveis, mas transformam as fechaduras em mera formalidade.",
+    "practice": [
+      {
+        "question": "O grafo de missão é solucionável em toda seed, mas testadores chegam ao chefe em um minuto em alguns mapas. Qual é a causa provável?",
+        "answers": [
+          "A etapa de layout ligou duas salas próximas que o grafo não conecta",
+          "Os pesos das regras fazem a regra de chave e fechadura disparar demais nessas seeds",
+          "A meta de tamanho é contada em nós de missão, enquanto jogadores a medem em salas"
+        ],
+        "why": "Uma conexão que existe no mapa mas não na missão pula tudo o que está no meio. Verifique as arestas do mapa contra o grafo. Mais fechaduras atrasariam os jogadores, e contar nós afeta o tamanho médio, não gera uma corrida repentina de um minuto."
+      },
+      {
+        "question": "Um designer quer que cada masmorra ensine o gancho antes de testá-lo. Onde isso deve ficar?",
+        "answers": [
+          "Numa regra de missão que sempre coloca um uso seguro da ferramenta antes de qualquer uso difícil",
+          "Nos templates de sala, desenhando um alvo de treino a cada terceira sala do conjunto",
+          "Na curva de dificuldade, enfraquecendo inimigos perto da entrada de cada masmorra"
+        ],
+        "why": "Ensinar é uma questão de ordem, que é o que o grafo de missão controla, então uma regra garante isso em toda seed. Alvos espalhados por template podem aparecer depois do teste ou nem aparecer. Inimigos mais fracos não ensinam a ferramenta."
+      }
+    ]
+  },
+  "hint": "O grafo acima cresce primeiro, uma regra por vez. Depois cada nó vira uma sala abaixo e o robô a percorre. Mude a forma como ele é construído para ver uma masmorra quebrar."
+}

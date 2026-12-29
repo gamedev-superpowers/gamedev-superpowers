@@ -1,0 +1,34 @@
+{
+  "source": "c355a8453cec",
+  "name": "Draw calls",
+  "title": "O que são draw calls? Batching e instancing",
+  "tagline": "Pedidos menores em quantidade e maiores em volume para a GPU",
+  "text": "Encha um pátio com 400 caixotes e a taxa de frames despenca, mesmo que cada caixote tenha doze triângulos e a GPU mal esteja trabalhando. A parte lenta não é desenhar; é pedir.\n\nAntes de a GPU desenhar qualquer coisa, a CPU precisa dizer o quê: esta mesh, com este material, neste lugar. Cada um desses pedidos é uma ==draw call==, e cada uma custa tempo de CPU na engine e no driver, seja o objeto um caixote ou uma catedral. Sem batching, 400 caixotes significam pelo menos 400 pedidos, e ainda mais quando as sombras os desenham de novo. O ==instancing== envia apenas um: este caixote, nestes 400 lugares, com um buffer de posições e cores. A GPU desenha exatamente os mesmos triângulos; a CPU prepara muito menos pedidos.\n\nO instancing só funciona para objetos que compartilham a mesma mesh e o mesmo ==material==, então o trabalho real é reduzir materiais únicos: uma tonalidade levemente diferente por caixote deve ser um valor por instância, não um novo material. Props estáticos pequenos que compartilham um material também podem ser mesclados em uma única mesh. Na demo, as duas vilas são idênticas, e o contador de chamadas mostra a diferença.",
+  "sections": {
+    "When to use it": "Use quando o lado da CPU na renderização está lento: florestas, multidões, projéteis, prédios modulares. Olhe uma captura de frame antes de começar. Se a GPU é o lado lento por causa de pixels ou triângulos, menos chamadas não mudam nada.",
+    "Animated crowds": "O Animated Crowd Rendering de Bryan Dudash armazena matrizes de animação em uma textura. As instâncias compartilham a mesh e o material, mas escolhem seu próprio clipe e tempo. Mantenha as ações originais, transições, tonalidade por instância e poses compatíveis no passe de sombras. Faça o orçamento separado de bytes de textura, uploads de instância e draw calls por passe. Se o update continuar lento, conte as checagens de pares próximos antes de trocar o renderizador.",
+    "Implementation example": "```\ngroups = mapWithEmptyLists()\nfor o in visible:\n    groups[o.mesh, o.material].append((o.transform, o.tint))\n\nfor (mesh, material), list in groups:\n    for batch in chunks(list, instanceLimit):\n        buffer.write(batch)\n        drawInstanced(mesh, material, count: batch.size)\n```",
+    "Common mistakes": "Mesclar uma cidade inteira em uma única mesh, fazendo tudo ser desenhado mesmo quando você vê apenas uma porta. Mudar uma cor pelo material, o que cria uma cópia e quebra o agrupamento. Fazer upload das transforms de milhares de objetos estáticos todo frame. Seguir conselhos sobre um número fixo e seguro de chamadas; isso depende da plataforma, da API e do que muda entre uma chamada e outra."
+  },
+  "question": {
+    "question": "Uma floresta tem 4.000 pinheiros idênticos, e a CPU envia 4.000 draw calls para eles. Cada árvore tem sua própria cópia do material, só para dar à casca uma tonalidade levemente diferente. O que reduz o número de chamadas para apenas algumas?",
+    "answers": [
+      "Um único material para todas as árvores, com a posição e a tonalidade de cada uma em uma lista lida pela GPU",
+      "Uma árvore mais simples com 200 triângulos em vez de 800, ainda com um material por árvore",
+      "Um teste na GPU que descarta toda árvore que estiver fora da tela"
+    ],
+    "why": "Árvores que compartilham uma mesh e um material podem ser desenhadas muitas de uma vez, e a GPU lê a posição e a tonalidade de cada árvore na lista. Isso é instancing. Árvores mais simples ainda precisam de 4.000 chamadas. E quando a GPU descarta uma árvore, a CPU já pagou pela chamada dela.",
+    "practice": [
+      {
+        "question": "Para economizar draw calls, alguém mescla 500 props pequenos espalhados por um mapa de 2 km em uma única mesh grande. O jogo fica mais lento. Por quê?",
+        "answers": [
+          "Alguma parte da mesh está sempre visível, então todos os 500 props são desenhados o tempo todo",
+          "Uma mesh tão grande não cabe em uma única draw call, então ela é dividida em muitas de novo",
+          "Todos os 500 props agora compartilham uma textura, que a GPU precisa recarregar todo frame"
+        ],
+        "why": "A engine só pula uma mesh quando ela está inteira fora da tela. Esta tem a largura do mapa, então isso nunca acontece, e a GPU trabalha em centenas de props que você não vê. Mescle apenas props próximos entre si. Uma mesh continua sendo uma chamada, por maior que seja, e a textura permanece carregada."
+      }
+    ]
+  },
+  "hint": "Os mesmos caixotes desenhados de duas formas. As chamadas vêm deste frame. O tempo de CPU é uma média móvel do tempo de submissão do renderizador."
+}

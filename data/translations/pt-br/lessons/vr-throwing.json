@@ -1,0 +1,60 @@
+{
+  "source": "abb3a8276ddc",
+  "name": "Arremesso em VR",
+  "title": "Como fazer o arremesso parecer certo em VR",
+  "tagline": "Escolha a velocidade que o jogador quis, não a velocidade do último frame.",
+  "text": "Você balança o braço, abre os dedos e a moeda cai nos seus pés. O próximo arremesso parece igual e voa por cima do muro. Em um headset, o braço do jogador faz o trabalho, mas o jogo ainda precisa escolher um número: a ==velocidade de soltura==, a rapidez e a direção com que o objeto sai.\n\nA escolha óbvia é a velocidade da mão no último frame. Duas coisas estragam isso. O rastreamento tem um pouco de ruído, e a diferença entre duas posições próximas amplia esse ruído. E o gatilho atrasa: um dedo precisa de tempo para abrir, e até lá a mão já passou do seu ponto mais rápido e está virando para baixo. Na demo, o gatilho abre 30 ms atrasado, e a maioria das moedas da linha de cima cai curta.\n\nMuitos toolkits fazem a média dos últimos frames. Isso acalma o ruído, mas a média também inclui o início lento do movimento, então o arremesso sai fraco. Ative **Multiplicar a média por 1,5**, que é o padrão da Unity. As moedas voam mais longe e ainda erram, porque a média também tem a direção errada.\n\nA terceira linha olha para trás em busca do ==momento mais rápido== e ajusta uma linha reta por cinco posições ali. A linha suaviza o ruído, e olhar para trás perdoa o dedo atrasado. Agora coloque o atraso em 0. O último frame se sai quase tão bem quanto o resto: o truque corrige solturas atrasadas, e em uma soltura adiantada ainda não há um momento mais rápido para encontrar.",
+  "sections": {
+    "When to use it": "Use sempre que o jogador arremessar algo movendo uma mão ou controle rastreado e esperar acertar onde mira. Um jogo onde objetos são apenas pegos e largados pode manter o padrão do toolkit. Se arremessar for a ação principal, ajuste com jogadores e adicione uma leve ajuda de mira em direção ao alvo. Um arco, estilingue ou arma tira sua velocidade da corda ou da arma, então nada disso se aplica.",
+    "Implementation example": "```\n// todo frame enquanto o objeto é segurado; guarde cerca de 0,3 s\nhistory.push(time, grip.position)                  // espaço de rastreamento, pose do controle, não do objeto\n\n// ao soltar\nbest = 0\nfor each run of 5 samples in a row that ends in the last 0.09 s:\n    v = slope of the line through the run          // mínimos quadrados, um por eixo\n    if length(v) > length(best): best = v\nnow = slope of the line through the last 4 samples\nif length(now) < 0.35 * length(best): best = now    // a mão parou: largou, não arremessou\n\nobject.setDynamic()                                // primeiro, senão a engine ignora a velocidade\nobject.velocity = rig.rotation * best + rig.velocity\nobject.angularVelocity = rig.rotation * spin       // média das mesmas 5 amostras\n```",
+    "Common mistakes": "Medir o objeto em vez do controle: um objeto segurado a 30 cm da mão ganha 3 m/s de um pulso girando a 10 radianos por segundo. Definir a velocidade enquanto o corpo ainda é cinemático. Usar a velocidade rastreada como velocidade de mundo, fazendo arremessos irem para o lado errado após um snap turn. Contar frames em vez de milissegundos, fazendo o arremesso parecer diferente em 72 e 120 Hz. Esconder uma média fraca atrás de um multiplicador. Esquecer a checagem de mão parada, fazendo um objeto pousado após um movimento rápido sair voando. Deixar o objeto colidir com a mão que o solta."
+  },
+  "question": {
+    "question": "Os arremessos no seu jogo em VR são consistentes, mas sempre curtos demais. O código de soltura faz a média da velocidade da mão nos últimos 0,25 s. Qual é a melhor primeira mudança?",
+    "answers": [
+      "Ler menos amostras e mais rápidas: olhar para trás em busca do momento mais rápido e usar só os frames em volta dele",
+      "Multiplicar a velocidade de soltura até um arremesso médio alcançar a distância alvo",
+      "Fazer a média por um tempo maior, para que mais do movimento conte para o arremesso"
+    ],
+    "why": "Um arremesso dura poucos décimos de segundo, então 0,25 s inclui seu início lento. Um multiplicador corrige a distância para um tipo de arremesso, mas a média também aponta para uma direção mais antiga. Uma janela maior adiciona ainda mais da parte lenta.",
+    "practice": [
+      {
+        "question": "Um jogador segura um martelo cujo centro fica a 40 cm do controle. O pulso gira a 8 radianos por segundo enquanto o controle em si mal se move. Você pega a velocidade de soltura do centro do martelo. O que acontece?",
+        "answers": [
+          "Ele sai a cerca de 3,2 m/s, embora a mão quase não tenha se movido",
+          "Ele cai reto para baixo, porque o controle está quase parado",
+          "Ele sai a cerca de 20 m/s, porque a velocidade cresce com a taxa de giro dividida pela distância"
+        ],
+        "why": "Um ponto a distância r do centro de um giro se move à velocidade angular vezes r: 8 × 0,4 = 3,2 m/s. A mão sente o peso do controle, então o jogador não espera essa velocidade."
+      },
+      {
+        "question": "Seu código faz a média dos últimos 5 frames. Ele foi ajustado em 72 Hz e agora roda em 120 Hz. O que mudou?",
+        "answers": [
+          "A janela encolheu de cerca de 69 ms para 42 ms, então pega uma parte diferente do movimento",
+          "Nada, porque cinco amostras carregam a mesma quantidade de ruído em qualquer taxa",
+          "A janela cresceu, então os arremessos saem mais lentos do que antes"
+        ],
+        "why": "5 / 72 dá 69 ms e 5 / 120 dá 42 ms. O mesmo movimento agora gera outra velocidade e direção. Guarde os tempos e defina a janela em milissegundos."
+      },
+      {
+        "question": "Com o método do momento mais rápido, jogadores reclamam que um copo colocado rapidamente na mesa sai disparado. Qual mudança corrige isso sem enfraquecer arremessos reais?",
+        "answers": [
+          "Se a mão estiver muito mais lenta na soltura do que no momento mais rápido, usar a velocidade atual",
+          "Diminuir a velocidade máxima de todo objeto arremessado",
+          "Encurtar o ajuste de linha de cinco frames para dois"
+        ],
+        "why": "Olhar para trás encontra o movimento rápido em direção à mesa. Em uma soltura real a mão ainda está rápida; ao pousar algo ela quase parou. Comparar as duas velocidades diferencia os casos."
+      },
+      {
+        "question": "Os arremessos funcionam bem até o jogador fazer um snap turn de 90 graus. Depois disso tudo voa para o lado. O que está errado?",
+        "answers": [
+          "A velocidade está no espaço de rastreamento e nunca foi rotacionada pelo rig",
+          "O snap turn limpou o histórico, então sobrou apenas uma amostra",
+          "O controle perde o rastreamento por um momento durante cada giro"
+        ],
+        "why": "Velocidades rastreadas são expressas em relação ao espaço de jogo. O giro do rig existe apenas no jogo, então sua rotação precisa ser aplicada antes de a velocidade ir para um corpo no espaço do mundo."
+      }
+    ]
+  },
+  "hint": "As três linhas recebem o mesmo movimento. Os pontos brilhantes são as posições que cada uma lê, e os traços no chão são seus 24 arremessos. Coloque o atraso em 0 e o último frame se sai tão bem quanto os outros."
+}

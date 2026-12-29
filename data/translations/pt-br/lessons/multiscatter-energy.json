@@ -1,0 +1,42 @@
+{
+  "source": "e617da7527c8",
+  "name": "Compensação de energia por espalhamento múltiplo",
+  "title": "Compensação de energia por espalhamento múltiplo (Kulla-Conty)",
+  "tagline": "devolva a um metal áspero a luz que ele perde, com um lobo extra montado a partir de uma tabela pequena",
+  "text": "Deixe um metal mais áspero e ele fica mais escuro. Coloque um espelho áspero perfeito em uma sala branca uniforme e ele deveria igualar o brilho da sala, porque qualquer direção que ele refletir mostra o mesmo branco. Um modelo de microfacetas de um único rebote não consegue isso. Ele acompanha a luz saindo de uma pequena faceta e descarta qualquer caminho que bateria em uma segunda faceta antes de escapar. Esses modelos nunca criam energia, mas também não ==preservam energia==. A palestra da Imageworks relata que um metal idealizado sem Fresnel perde perto de 60% da luz incidente com roughness 1, e na demo um espelho neutro com roughness 0,85 devolve apenas cerca de 56% da sala.\n\nPara corrigir isso, primeiro meça a perda. O ==albedo direcional== E(μ) é a fração de luz que o modelo devolve para uma direção de visão com cosseno μ, obtida integrando a BRDF multiplicada pelo cosseno sobre todas as direções de luz. A parte que falta é 1 − E(μ). Kulla e Conty adicionam um segundo lobo cujo formato é o produto (1 − E(μ_o)) (1 − E(μ_i)), dividido por π (1 − E_avg), onde E_avg é a média ponderada pelo cosseno de E. O próprio albedo desse lobo resulta exatamente em 1 − E(μ_o), a quantidade faltante, porque o divisor cancela a integral sobre as direções de luz. O lobo é o produto de um termo de visão por um termo de luz, então uma tabela de 32 por 32 de E em função de roughness e cosseno, mais uma tabela de 32 entradas de E_avg, é tudo de que ele precisa. O gráfico inferior na demo mostra o resultado: a área adicionada se empilha sobre a curva de um rebote e o total fica plano em 1.\n\nUm metal não é um espelho perfeito, então cada rebote extra também perde um pouco de luz por Fresnel. A palestra trata a luz de espalhamento múltiplo como difusa e soma uma série geométrica do ==Fresnel médio== F_avg, o que gera um multiplicador para o lobo. Um apêndice depois corrige isso para F_avg² E_avg / (1 − F_avg (1 − E_avg)) após comparar com a referência estocástica de Eric Heitz. A primeira versão ficava clara demais e lavava a cor. Desligue o fator na demo e o metal quente fica pálido, como se estivesse empoeirado. A anisotropia não ganha tabela própria: a palestra reutiliza a tabela indexada por roughness e relata cerca de 95% de preservação de energia no pior caso.",
+  "sections": {
+    "When to use it": "Use quando metais ásperos, ou qualquer lobo especular áspero, renderizarem mais escuros do que os polidos em um teste de forno branco, e você puder bancar duas consultas compartilhadas entre as luzes em um ponto de sombreamento e uma terceira para cada direção incidente. Isso acerta a dependência angular e a cor de metais tingidos, algo que um único fator de escala não faz. Se você não puder pagar pelas consultas, o reescalonamento mais barato da lição de microfacetas multiplica o lobo existente usando uma única consulta. Pule isso para tecido, cabelo e pele, que usam outros lobos, e para visuais estilizados em que uma rampa é mais fácil de direcionar. Em um dielétrico o efeito é pequeno porque F0 é baixo, então importa principalmente para metais e especular áspero e forte.",
+    "Implementation example": "```\n// Offline, com o D e o V exatos que o seu shader usa e Fresnel = 1\nE[r][mu] = integral over all lights of D * V * mu_i          // 32 x 32: roughness x cosseno\nEavg[r]  = 2 * integral of E[r][mu] * mu dmu                 // 32 entradas\n\n// Runtime, por luz. rough é o roughness perceptual.\nvec3  Favg = f0 + (1.0 - f0) / 21.0;                         // 2 * integral de Schlick F * mu dmu\nfloat Eo   = texture(E_lut,    vec2(NoV, rough)).r;\nfloat Ei   = texture(E_lut,    vec2(NoL, rough)).r;\nfloat Ea   = texture(Eavg_lut, rough).r;\nvec3  Fms  = Favg * Favg * Ea / (1.0 - Favg * (1.0 - Ea));   // forma do apêndice\nvec3  fms  = Fms * (1.0 - Eo) * (1.0 - Ei) / (PI * max(1.0 - Ea, 1e-4));\nvec3  spec = (D * V * F + fms) * NoL;\n```",
+    "Common mistakes": "Gerar a tabela E com uma distribuição ou termo de visibilidade diferente do usado no shader, fazendo o lobo adicionado devolver mais ou menos do que falta. Deixar o fator de Fresnel desligado, o que deixa metais tingidos pálidos e claros demais. Usar a primeira versão do fator dos slides sem conferir contra uma referência, já que o apêndice afirma que ela fica clara demais. Esperar que um metal tingido chegue a 100% no forno branco: há absorção real ali, então o alvo é a curva de um rebote mais o lobo, não a sala. Uma tabela grosseira demais perto de ângulos rasantes com roughness baixo, onde E muda mais rápido: confira se a refletância integrada do lobo bate com 1 − E em vários ângulos. Montar uma tabela separada para cada eixo anisotrópico: a palestra reutiliza uma única tabela indexada por roughness."
+  },
+  "question": {
+    "question": "Um espelho áspero que não deveria perder luz devolve apenas 0,62 da luz da sala em um certo ângulo de visão. Quanto o lobo adicionado deve devolver nesse ângulo?",
+    "answers": [
+      "0,38, a parte que está faltando",
+      "0,62 novamente, totalizando 1,24",
+      "Depende apenas do controle deslizante de roughness"
+    ],
+    "why": "E é a parcela que um único rebote devolve, aqui 0,62. O lobo é construído para devolver 1 − E, assim ambos somam 1 e o espelho iguala a sala. Um total de 1,24 criaria luz do nada. O roughness sozinho não basta, porque E também muda com o ângulo de visão.",
+    "practice": [
+      {
+        "question": "A fórmula do lobo adicionado é dividida por π (1 − E_avg). Para que serve esse divisor?",
+        "answers": [
+          "Ele faz o lobo devolver exatamente a parte faltante, 1 − E, em todo ângulo de visão",
+          "Ele converte o roughness em alpha antes de ler a tabela",
+          "Ele deixa o lobo mais brilhante quando você olha rente à superfície"
+        ],
+        "why": "Some (1 − E) sobre todas as direções de luz, ponderadas pelo cosseno, e você obtém π (1 − E_avg). Dividir por isso deixa 1 − E para o ângulo de visão, que é a luz que faltava. Alpha não faz parte dessa fórmula. O formato do lobo vem dos seus dois fatores, 1 − E para a visão e 1 − E para a luz."
+      },
+      {
+        "question": "Depois de adicionar o lobo com Fresnel = 1, um metal áspero parecido com ouro fica pálido e claro demais. O que está faltando?",
+        "answers": [
+          "Um fator baseado no Fresnel médio, já que a luz que rebate duas vezes também perde um pouco por Fresnel em cada rebote",
+          "Uma tabela E maior, porque cor pálida significa tabela grosseira demais",
+          "Um roughness maior, porque cor pálida significa pouco espalhamento"
+        ],
+        "why": "O lobo com Fresnel = 1 assume um espelho perfeito. O fator de Fresnel tinge e atenua a luz extra, que é de onde a saturação perdida volta."
+      }
+    ]
+  },
+  "hint": "Uma esfera metálica fica dentro de uma sala branca uniforme, então uma superfície sem perdas teria exatamente o mesmo brilho da sala e desapareceria. Disco esquerdo: apenas um rebote em microfacetas GGX. Disco direito: a mesma superfície somada ao lobo extra construído a partir da energia faltante. Embaixo à esquerda: para cada ângulo de visão, a refletância de um rebote E, a luz que o lobo extra adiciona e a soma dos dois. Embaixo à direita: o formato desse lobo adicionado, que puxa luz das direções onde o espalhamento simples mais perde. Teste primeiro o espelho neutro: o disco direito deve sumir na sala. Depois troque para o metal tingido e mude o fator de Fresnel."
+}

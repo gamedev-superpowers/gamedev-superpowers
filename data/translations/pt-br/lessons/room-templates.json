@@ -1,0 +1,52 @@
+{
+  "source": "1de55216be0d",
+  "name": "Templates de sala (estilo Spelunky)",
+  "title": "Como Spelunky gera fases: templates de sala",
+  "tagline": "trace primeiro um caminho garantido, depois preencha cada sala com templates feitos à mão",
+  "text": "Geradores de cavernas baseados em ruído parecem naturais, mas em algumas seeds a saída fica trancada atrás de rocha sólida, e um jogador de plataforma não consegue cavar. Uma fase impossível de terminar é pior do que uma fase sem graça.\n\nSpelunky, de Derek Yu (2008, refeito em 2012), divide o problema em dois. Primeiro, um ==caminho crítico== é percorrido em uma grade 4 × 4 de salas: comece em uma sala aleatória da linha de cima, mova-se para a esquerda ou direita ao acaso e às vezes desça uma linha, até o percurso sair pela linha de baixo. Cada sala recebe um tipo conforme o caminho passa por ela: 1 tem saídas à esquerda e à direita, 2 também abre para baixo, 3 também abre para cima, uma sala que o caminho atravessa direto na vertical abre dos dois lados, e 0 é uma sala lateral fora do caminho. Segundo, cada sala é preenchida com um ==template de sala==: um layout de 10 × 8 tiles desenhado à mão por um designer para aquele tipo, com alguns tiles marcados como “sólido metade das vezes” e alguns espaços que viram blocos aleatórios de obstáculos.\n\nComo todo template de um tipo mantém abertas as saídas exigidas, o caminho é ==garantido por construção==: sem flood fill, sem sortear de novo. A aleatoriedade ainda mantém cada run nova, porque os templates se misturam e seus tiles aleatórios variam. O custo é que o formato da fase fica limitado ao que a grade e os templates permitem; jogadores aprendem o ritmo 4 × 4 depois de algumas dezenas de runs.",
+  "sections": {
+    "When to use it": "Use em jogos de plataforma e roguelikes de visão lateral onde a travessia precisa ser garantida e as salas precisam de momentos desenhados (uma armadilha, um altar, uma loja). A ideia se generaliza: gere primeiro a estrutura que garante jogabilidade (um caminho, um grafo de chaves e fechaduras) e depois preencha com peças autorais. Para masmorras top-down com formatos livres de sala, use BSP ou geração baseada em grafos; para coerência no nível de tiles, use wave function collapse.",
+    "Implementation example": "```\nfunction walkPath(rng):\n    types = 4x4 of 0; x = rng.int(4); y = 0; types[y][x] = 1; path = [(x,y)]\n    dir = rng.pick(-1, 1)\n    loop:\n        if rng() < 0.8 and 0 <= x + dir < 4: x += dir; types[y][x] = max(types[y][x], 1)\n        else:\n            if y == 3: break                      // sala de saída\n            types[y][x] = 4 if types[y][x] == 3 else 2   // 4: entrou por cima, saiu por baixo\n            y += 1; types[y][x] = 3; dir = rng.pick(-1, 1)\n        path.append((x, y))\n    return types, path\n\nfor each room: tpl = rng.pick(TEMPLATES[types[ry][rx]]); stamp(tpl, rng)\n```",
+    "Common mistakes": "Deixar um template bloquear uma saída prometida pelo seu tipo, o que quebra a garantia em toda fase que o sorteia; teste todos os templates automaticamente. Sortear tiles aleatórios “talvez sólidos” exatamente nas posições de saída. Esquecer a sala em que se entra por cima e sai por baixo: ela precisa de abertura no chão e no teto (tipo 4 aqui; Spelunky chama de 2 e abre o topo quando a sala acima também é 2). Poucos templates por tipo, fazendo salas se repetirem na mesma fase. Esquecer as salas laterais (tipo 0), que é onde loot opcional e segredos transformam a fase em mais do que um corredor.",
+    "Why it matters today": "A divisão “estrutura primeiro, peças autorais depois” é como a maioria dos roguelites modernos mantém fases aleatórias justas: Dead Cells, Enter the Gungeon e The Binding of Isaac geram um grafo ou caminho e depois o preenchem com salas desenhadas."
+  },
+  "question": {
+    "question": "Seu gerador percorre um caminho em uma grade de salas e preenche cada sala com um template. Em cerca de uma fase a cada 300 não há passagem para a linha de baixo. Onde você olha primeiro?",
+    "answers": [
+      "Nos templates com saída para cima ou para baixo, procurando um em que tiles possam bloqueá-la",
+      "Na grade 4 × 4, que pode ser pequena demais para um caminho chegar ao fundo",
+      "No gerador aleatório, que pode começar a se repetir depois de 300 fases"
+    ],
+    "why": "O caminho só é garantido se cada template mantiver as saídas prometidas pelo seu tipo. Uma falha tão rara aponta para um template pouco sorteado ou para um tile aleatório que às vezes cai na abertura. Teste cada template isoladamente. O percurso sempre continua até cruzar a linha de baixo, qualquer que seja o tamanho da grade. Geradores aleatórios só se repetem depois de muito mais de 300 fases.",
+    "practice": [
+      {
+        "question": "Na sua fase estilo Spelunky, o caminho crítico entra em uma sala por cima e depois desce pelo chão dela. Qual template serve ali?",
+        "answers": [
+          "Um que seja aberto nos quatro lados",
+          "Um aberto à esquerda, à direita e embaixo, para a descida",
+          "Um aberto à esquerda, à direita e em cima, para a chegada"
+        ],
+        "why": "O jogador entra pelo teto e sai pelo chão, então ambos precisam estar abertos. Qualquer sala aberta em apenas três lados corta a rota em um dos dois."
+      },
+      {
+        "question": "Um novo template de loja tem uma única porta no lado esquerdo. Quais salas da grade 4 por 4 podem usá-lo com segurança?",
+        "answers": [
+          "Salas laterais que o caminho crítico não percorre",
+          "Salas do caminho marcadas para saídas à esquerda e à direita",
+          "A sala de saída no fim do caminho"
+        ],
+        "why": "Uma sala no caminho promete aberturas de que o percurso pode precisar, ao menos à esquerda e à direita em um tipo numerado. A saída pode ser alcançada por outro lado, então só uma sala lateral não promete nada."
+      },
+      {
+        "question": "Alguns tiles dos seus templates são sólidos metade das vezes. Você quer um teste unitário que prove que nenhum sorteio bloqueia uma saída. Como ele deve tratar esses tiles?",
+        "answers": [
+          "Checar as saídas com todos eles definidos como sólidos",
+          "Checar as saídas com todos eles deixados vazios",
+          "Sortear aleatoriamente uma vez e checar esse layout"
+        ],
+        "why": "Todos sólidos é o pior caso: uma passagem que fica aberta assim continua aberta em qualquer sorteio. Todos vazios é o melhor caso, e um único sorteio testa só um entre muitos layouts."
+      }
+    ]
+  },
+  "hint": "Direita: trace primeiro um caminho de salas da linha de cima até a de baixo, depois preencha cada sala com templates que têm saídas onde o caminho precisa. Esquerda: as mesmas 4 por 4 salas preenchidas com tiles aleatórios. A mancha azul se espalha da entrada pelo ar livre."
+}

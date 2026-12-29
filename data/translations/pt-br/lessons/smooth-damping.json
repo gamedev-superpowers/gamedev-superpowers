@@ -1,0 +1,43 @@
+{
+  "source": "1a783c51a0d4",
+  "name": "Suavização exponencial",
+  "title": "Seguimento suave em jogos: lerp smoothing e meia-vida",
+  "tagline": "Persiga algo em movimento com suavidade e tenha o mesmo resultado em qualquer tela",
+  "text": "Sua câmera segue o herói com uma linha: a cada frame, avance um décimo do caminho. Na sua máquina fica macio e no ponto. Um amigo joga em uma tela de 144 Hz e diz que a câmera está colada no herói.\n\nImagine a distância entre eles como uma barra e puxe o herói para longe. Cada frame corta um décimo do que sobra. Os primeiros cortes são grandes e os últimos minúsculos, então a câmera desacelera sozinha na chegada e não ultrapassa um alvo parado. Isso se chama ==lerp smoothing==. A pegadinha é que ele conta frames. Depois de um segundo, um jogo a 30 fps ainda tem 4% da distância. Um jogo a 60 fps tem 0,2%, e a 144 não sobra nada visível.\n\nFaça outra pergunta: quanto tempo deve levar para fechar metade da distância? Esse tempo é a ==meia-vida== (half-life). Dê 0,1 segundo e uma distância de 100 pixels vira 50 após um décimo de segundo, 25 após dois, 12,5 após três. A fração a manter após qualquer frame é 2 elevado a menos o tempo do frame dividido pela meia-vida, e qualquer taxa de frame chega ao mesmo lugar.\n\nO preço é ficar um pouco atrás. Um herói correndo a 600 pixels por segundo fica cerca de 80 pixels à frente dessa câmera. A câmera também salta para a velocidade máxima no instante em que o alvo salta. Uma ==mola criticamente amortecida== lembra sua própria velocidade, então parte devagar e, a partir do repouso, acomoda-se sem quicar. O SmoothDamp da Unity funciona assim.\n\nA intensidade pode mudar durante o jogo. Em Mushroom 11, onde você guia uma gosma que cresce, Itay Keren deixou a câmera firme quando a gosma se move rápido e preguiçosa quando você a apara com cuidado.",
+  "sections": {
+    "When to use it": "Use para qualquer coisa que persiga um valor em constante mudança: uma câmera de seguimento, uma barra de vida que esvazia após um golpe, a mira de uma torre, um rótulo de nome, uma correção de jogador em rede. A versão simples de meia-vida basta quando uma partida súbita não incomoda. Use uma mola criticamente amortecida quando o início precisar ser suave. Para um movimento com início, fim e duração conhecidos, use uma curva de easing. Deixe o input direto em paz, porque atraso no mouse ou em uma carta arrastada parece jogo lento.",
+    "Implementation example": "```\n// halfLife: segundos para fechar metade da distância\nfunction damp(x, target, halfLife, dt):\n    keep = 2 ^ (-dt / halfLife)\n    return target + (x - target) * keep\n\n// todo frame, depois que o herói se moveu\ncamera.x = damp(camera.x, hero.x, 0.1, dt)\n\n// distância de 100, halfLife 0.1\n// um frame de 0.1 s:      keep = 0.5            -> sobram 50\n// dois frames de 0.05 s:  keep = 0.707, duas vezes -> sobram 50\n```",
+    "Common mistakes": "Usar lerp(x, target, 0.1) todo frame. Escrever lerp(x, target, speed * dt), que funciona perto de valores pequenos mas passa do alvo quando speed * dt passa de 1, a menos que o lerp faça clamp. Ler o smoothTime do SmoothDamp como tempo de chegada: com 0,3, cerca de 40% da distância ainda está lá depois de 0,3 segundo. Compartilhar uma variável de velocidade entre dois seguidores. Seguir antes de o alvo se mover naquele frame. Suavizar ângulos como números comuns, fazendo a mira dar a volta longa. Suavizar um valor que já está suavizado, somando um segundo atraso.",
+    "Practice": "Coloque dois pontos na tela perseguindo o mouse: um com lerp(x, mouse, 0.1) e outro com damp(x, mouse, 0.11, dt). A 60 fps eles andam quase juntos. Troque para 30 fps e depois para 120 e dê um toque rápido no mouse. Um ponto muda de personalidade e o outro não."
+  },
+  "question": {
+    "question": "Sua câmera de seguimento usa lerp(cam, hero, 0.1) a cada frame e fica boa a 60 fps. O que mantém essa sensação em qualquer tela?",
+    "answers": [
+      "Manter 0,9 elevado a 60 vezes dt da distância a cada frame",
+      "Multiplicar a fração por dt, movendo 0,1 vezes dt por frame",
+      "Baixar a fração para 0,043, que combina com uma tela de 144 Hz"
+    ],
+    "why": "A primeira opção deixa a mesma fração da distância após qualquer intervalo de tempo. Uma fração de 0,1 vezes dt é minúscula, cerca de 0,0007 por frame a 144 fps, então a câmera se arrasta. Uma nova constante só transfere o problema para a próxima tela.",
+    "practice": [
+      {
+        "question": "Você definiu o smoothTime do SmoothDamp como 0,5 para um portão fechar em meio segundo, mas ele ainda está visivelmente aberto nesse momento. O que atende ao objetivo?",
+        "answers": [
+          "Usar uma curva temporizada de aberto para fechado em 0,5 segundo",
+          "Aumentar maxSpeed para o portão cobrir a distância mais cedo",
+          "Definir smoothTime como 0,25, metade do tempo desejado"
+        ],
+        "why": "Um movimento com fim e duração conhecidos é tarefa para easing, que chega exatamente na hora. smoothTime não é tempo de chegada: com 0,25 cerca de 9% da abertura ainda resta após meio segundo. maxSpeed só limita a velocidade máxima."
+      },
+      {
+        "question": "Uma câmera suavizada com meia-vida de 0,2 s deixa um carro rápido sair da tela. O que você mudaria primeiro?",
+        "answers": [
+          "Encurtar a meia-vida, ou apontar a câmera à frente do carro",
+          "Trocar para uma mola criticamente amortecida para uma saída mais suave",
+          "Fazer a meia-vida crescer com a velocidade, para dar espaço a carros rápidos"
+        ],
+        "why": "O atraso cresce com a velocidade vezes a meia-vida, então encurte-a ou compense olhando adiante. Uma mola também fica atrás de um alvo em movimento, e sua saída suave a atrasa ainda mais na largada. Uma meia-vida maior deixa o carro ainda mais à frente."
+      }
+    ]
+  },
+  "hint": "Corra pelo cenário e pare. Em cima, as três luzes se separam, porque cada uma dá seu passo uma vez por frame. Embaixo, elas ficam juntas e formam luz branca. Depois mude a velocidade com que as luzes seguem."
+}

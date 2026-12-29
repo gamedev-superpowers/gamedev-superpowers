@@ -1,0 +1,101 @@
+{
+  "source": "ba42b135ad39",
+  "title": "Como a Far Cry 5 criou rios que correm morro abaixo",
+  "tldr": {
+    "problem": "Montana precisava de ==rios rápidos em declive e muitas cachoeiras==, o que água plana com um normal map em movimento não consegue mostrar.",
+    "trick": "Os artistas desenham a água como splines, e o renderer constrói a superfície ondulada ==na tela, pixel por pixel==, movida por flow maps pré-calculados.",
+    "price": "Deixar a água escrever profundidade significou ==dois depth buffers== no motor e uma longa lista de bugs.",
+    "steal": "==Pré-calcule o fluxo de todo o mundo== e dê aos artistas tipos de água em vez de um seletor de cor."
+  },
+  "facts": [
+    [
+      "Orçamento",
+      "2 ms",
+      "O tempo de GPU reservado para a água. Com async compute caiu para cerca de 1,34 ms, quando o frame tem folgas. Nenhuma máquina é citada."
+    ],
+    [
+      "Cachoeiras",
+      "50 ou mais",
+      "Estimativa de Grujic de quantas Montana tem, que jogos anteriores tinham feito à mão."
+    ],
+    [
+      "Equipe",
+      "Ubisoft Toronto e AMD",
+      "Um líder de equipe 3D e um engenheiro da AMD que ajudou a acelerar os shaders apresentaram a palestra."
+    ],
+    [
+      "Lançado",
+      "2018",
+      "A palestra foi dada pouco antes de o jogo sair."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Água plana não serviria",
+      "text": [
+        "Você se aproxima de um rio de Montana e ele corre morro abaixo. Um normal map pode imitar ondulações, mas não uma superfície inclinada e em movimento, e corredeiras em água plana ficam com aparência errada. [[talk]]",
+        "As ferramentas antigas também atrapalhavam. Um lago podia significar ligar a água em 20 ou 30 setores, e toda mudança no terreno quebrava as junções feitas à mão nas cachoeiras. [[talk]]"
+      ]
+    },
+    {
+      "title": "Desenhe uma linha, ganhe um rio",
+      "text": [
+        "Agora o artista marca pontos para um lago, ou desenha uma spline para um rio e define sua largura e profundidade. A ferramenta, feita em Houdini, ==remodela o terreno por baixo== e adiciona pedras, musgo e terra. [[talk]]",
+        "As mesmas ferramentas de mundo entregam um mapa de água, para que as plantas saibam onde ficam as margens. Os artistas de level quase sempre modelavam o chão e depois assentavam o rio nele. [[world]]"
+      ]
+    },
+    {
+      "title": "Triângulos só onde você olha",
+      "text": [
+        "Os artistas entregam uma malha bem grosseira. O renderer identifica quais tiles de tela de 32 pixels contêm água e desenha uma ==lâmina finamente dividida em cada um==. [[talk]]",
+        "Cada vértice lê a profundidade da própria água para encontrar seu lugar no mundo, e depois é empurrado por ruído e respingos. Os respingos são carimbados por partículas, então um helicóptero consegue agitar um lago. [[talk]]"
+      ],
+      "number": [
+        "600",
+        "corpos de água na tela em algumas cenas pesadas"
+      ]
+    },
+    {
+      "title": "Água que contorna pedras",
+      "text": [
+        "Um ==flow map== guarda para qual lado a água se move em cada ponto. O de todo o mundo é pré-calculado offline por um flood fill, guiado nas quinas por um mapa de distâncias até margens e pedras. [[talk]]",
+        "As mesmas distâncias posicionam a espuma ao longo das margens e das pedras. A textura de espuma é amostrada duas vezes, fora de fase, então nunca pulsa de forma visível. [[talk]]"
+      ]
+    },
+    {
+      "title": "Escolha uma água, não uma cor",
+      "text": [
+        "Os artistas escolhem de uma tabela de tipos de água, ou criam um. Cada um define ==quanto vermelho, verde e azul a água espalha== e o quão turva ela é. [[talk]]",
+        "A partir desses números, o mesmo shader gera riachos cristalinos, rios barrentos, oceano e lagoas de enxofre, com os materiais se misturando onde duas águas se encontram. [[talk]]"
+      ]
+    },
+    {
+      "title": "O custo de escrever profundidade",
+      "text": [
+        "Essa água escreve a própria profundidade, então cada efeito posterior precisa escolher entre profundidade com água e profundidade sem água. Grujic avisa que você está ==se preparando para muitos bugs==. [[talk]]",
+        "Os screen space reflections também tiveram uma surpresa: a vara de pescar deixava uma linha tremeluzente sobre a água, corrigida com uma passagem extra. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Peça a uma função do motor a altura e o fluxo da água, e use-a tanto para a física quanto para o rendering.",
+    "Pré-calcule o fluxo a partir da costa, offline, e reaproveite o mesmo mapa de distâncias para a espuma.",
+    "Descreva a água pela forma como ela espalha a luz, e deixe os artistas escolherem em uma tabela.",
+    "Filtre a rugosidade da superfície pela distância, ou o brilho dela vai cintilar."
+  ],
+  "avoid": [
+    "Só lagos e lagoas calmos. Um plano liso com normal maps rolando resolve.",
+    "Um motor em que muitos efeitos já leem um mesmo depth buffer. Escrever água nele afeta todos eles.",
+    "Um jogo no mar. Este sistema foi feito para rios, lagos e quedas do interior, e ondas abertas exigem outro método."
+  ],
+  "sources": {
+    "talk": "Ferramentas, tessellation, fluxo e iluminação, com uma longa lista do que deu errado.",
+    "world": "O outro lado da ferramenta de água: como ela alimenta as plantas e como os artistas de level a usaram de fato."
+  },
+  "tried": [
+    "Os artistas pintavam os normal maps da água. Eles se repetiam demais, então a forma agora vem de ruído em camadas.",
+    "Onde dois corpos de água se tocavam na tela, a malha podia se esticar para longe. Uma passagem de compute encontra essas junções e reduz o deslocamento ali.",
+    "O ruído distante ainda funciona em espaço de tela, e a equipe planejava movê-lo para o espaço do mundo.",
+    "A ferramenta de água também podia escavar leitos de rio sozinha, e quase nenhum artista de level usou isso."
+  ]
+}

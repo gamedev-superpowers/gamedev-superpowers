@@ -1,0 +1,42 @@
+{
+  "source": "79f2f1ee4dd2",
+  "name": "Nuvens de voxels: Nubis³",
+  "title": "Nubis³: as nuvens de voxels de Horizon",
+  "tagline": "construa a nuvem em uma grade 3D grosseira e invente o detalhe fino enquanto o raio passa",
+  "text": "Voe com uma montaria para dentro de uma nuvem feita a partir de um mapa plano de cobertura e um perfil de altura. Do chão, ela era convincente. Por dentro, não há caverna, arco nem saliência, porque um mapa e um perfil não conseguem dizer que uma nuvem tem um buraco na lateral.\n\nUma ==nuvem de voxels== armazena a forma em três dimensões. O Nubis³ da Guerrilla, apresentado na SIGGRAPH 2023 para a expansão aérea de Horizon Forbidden West, gerou nuvens com uma simulação de fluidos, editou e combinou essas formas e as armazenou em uma grade de 512 × 512 × 64 voxels, cerca de 16,8 MB com compressão de blocos. Isso é grosseiro demais para parecer uma nuvem de perto. Por isso, a grade guarda apenas um ==perfil dimensional== (quão fundo dentro da nuvem você está), um tipo de detalhe e uma escala de densidade, enquanto um ruído repetível esculpe os fios e volumes arredondados durante o ray march. A palestra chama isso de up-rezzing e coloca sua precisão em meio metro.\n\nPercorrer um volume grande em passos pequenos é o outro problema. Um ==campo de distância com sinal== comprimido informa a que distância está a nuvem mais próxima, então o raio salta pelo céu vazio e só desacelera perto da matéria. A iluminação, que antes era amostrada em direção ao sol a cada passo, é parcialmente pré-calculada em uma grade de voxels e atualizada a cada 8 frames.\n\nAinda assim, o custo é alto. Os slides da palestra colocam o ray march das nuvens entre 2,2 e 4 ms, e as nuvens precisam ser modeladas e armazenadas, enquanto uma camada de ruído pede pouco mais do que um mapa pintado.",
+  "sections": {
+    "When to use it": "Use quando a câmera voa por dentro ou ao redor das nuvens, ou quando uma missão exige uma nuvem com formato específico, e a plataforma pode gastar alguns milissegundos com isso. Para nuvens vistas apenas do chão, o método de perfil vertical da lição de nuvens volumétricas consome muito menos memória e dispensa modelagem.",
+    "Implementation example": "```\n// um passo do ray march\nd = sdf(p)                                  // distância até a nuvem mais próxima, negativa por dentro\nif d < 0:\n    data    = voxels(p)                     // profile, detailType, densityScale\n    n       = tilingNoise(p - wind, mipByDistance)\n    shape   = composite(n, data.profile, data.detailType)   // de fios a volumes arredondados\n    density = valueErosion(data.profile, shape) * data.densityScale\n    integrate(density, lightFromVoxelGrid(p))\nadaptive = max(1.0, sqrt(distance(camera, p)) * 0.08)\nt += max(d, adaptive) + jitter\n```",
+    "Common mistakes": "Armazenar a densidade final em alta resolução, o que estoura a memória muito antes de parecer nítido. Comprimir demais o campo de distância a ponto de os passos ultrapassarem a superfície e gerarem artefatos, ou de menos a ponto de os raios se arrastarem. Amostrar o mip mais fino do ruído em qualquer distância. Fazer ray march em direção ao sol com passos finos em cada amostra. Aplicar o mesmo jitter nas amostras distantes e nas próximas, o que faz nuvens ao longe ferverem."
+  },
+  "question": {
+    "question": "Sua nuvem de voxels parece lisa e borrada quando o jogador voa perto. A memória já está perto do limite. Qual é a melhor primeira mudança?",
+    "answers": [
+      "Esculpir detalhes com um ruído repetível durante o march, guiado pelo perfil armazenado na grade",
+      "Dobrar a grade em cada eixo e usar um formato de bloco mais agressivo para manter a memória parecida",
+      "Encurtar o passo do raio em toda parte, para que cada voxel seja lido muito mais vezes ao longo do raio de visão"
+    ],
+    "why": "A grade grosseira não consegue guardar fios finos, e o ruído os adiciona em qualquer distância por uma textura fixa pequena. Dobrar cada eixo multiplica os voxels por oito, mais do que uma troca de formato economiza. Passos menores apenas reamostram os mesmos dados borrados.",
+    "practice": [
+      {
+        "question": "A visualização de contagem de passos mostra os raios gastando a maior parte do tempo entre as nuvens. Qual mudança ataca isso diretamente?",
+        "answers": [
+          "Avançar pela distância até a nuvem mais próxima usando um campo de distância armazenado, com um passo mínimo",
+          "Reduzir a resolução de renderização do passe distante, para que menos raios cruzem a parte vazia do céu",
+          "Parar cada raio assim que sua transmitância chegar perto de zero, para não gastar tempo atrás de nuvens densas"
+        ],
+        "why": "O desperdício está no espaço vazio. Um campo de distância diz quanto um raio pode saltar. Reduzir a resolução diminui o número de raios, mas não os passos por raio, e a terminação antecipada só ajuda atrás de nuvens densas."
+      },
+      {
+        "question": "Depois de comprimir mais o campo de distância, bordas finas das nuvens passam a mostrar buracos e faixas. O que aconteceu?",
+        "answers": [
+          "A perda de precisão superestima algumas distâncias, fazendo os raios saltarem por cima de matéria que está lá",
+          "O campo comprimido é lido em um mip mais grosseiro que o ruído, fazendo as bordas deixarem de alinhar",
+          "O menor uso de memória libera mais largura de banda, então o march agora coleta mais amostras do que antes"
+        ],
+        "why": "Um passo baseado em uma distância grande demais pula formas finas. Subestimar distâncias apenas custaria mais passos, o que desperdiça tempo, mas não abre buracos."
+      }
+    ]
+  },
+  "hint": "Pressione na imagem para pilotar o avião você mesmo e aponte para onde ele deve ir. Solte e ele volta para o gato. Voe sob a barriga e depois direto para dentro do gato: o avião abre um túnel na grade armazenada, e o sol encontra caminho para entrar. Mapa plano guarda apenas uma altura por coluna, então o espaço sob a barriga se preenche. Sem ruído mostra o que a grade realmente guarda. Mostrar passos colore cada raio conforme quantas vezes ele precisou consultar, e Pular ar vazio faz a diferença."
+}

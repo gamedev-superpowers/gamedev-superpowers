@@ -1,0 +1,70 @@
+{
+  "source": "bdbd18b940f4",
+  "name": "Colapso da função de onda",
+  "title": "Colapso da função de onda explicado",
+  "tagline": "preencha uma grade célula por célula para que cada vizinho se encaixe",
+  "text": "Você tem trinta tiles: grama, costa, estrada, rio e regras de quais bordas podem se tocar. Escolha tiles ao acaso e o mapa fica cheio de estradas entrando na água e costas terminando no nada. Você precisa que todas as emendas batam, e precisa disso sem escrever à mão um gerador para cada tileset.\n\nO ==colapso da função de onda== (WFC) trata o mapa como um quebra-cabeça. Cada célula começa podendo ser qualquer tile. Escolha a célula com menos opções restantes (a menor ==entropia==), sorteie um de seus tiles por peso e risque todo tile vizinho que não se encaixa mais. Esses cortes se espalham para fora (==propagação==) e reduzem as opções de outras células. Repita até cada célula ter um único tile. Maxim Gumin publicou o método em 2016, partindo da síntese de modelos de Paul Merrell; Oskar Stålberg o usou para as ilhas de Bad North. O modelo simples de tiles recebe regras explícitas de adjacência, e o modelo com sobreposição aprende essas regras a partir de uma pequena imagem de exemplo.\n\nO custo: o WFC só garante que vizinhos se encaixem. Uma célula pode acabar sem nenhuma opção (uma contradição), então você reinicia com outra seed ou volta atrás, e a frequência disso depende do tileset: no nosso teste, um conjunto de estrada e rio falhou em 8% dos mapas de 20 por 20, e adicionar um único tile de ponte zerou as falhas. Ele também não sabe nada global, como se uma estrada liga o portão ao castelo; posicione essas células antes ou verifique depois.",
+  "sections": {
+    "When to use it": "Use quando você tiver um kit de tiles ou módulos e quiser muitos layouts com cara de montados à mão: cidades, fachadas de prédios, salas, pistas, dioramas de ilhas, preenchimento de texturas. Funciona melhor quando as regras são locais, ou seja, o que pode encostar no quê. Não use quando a fase precisar de estrutura global, como uma rota garantida, um chefe na sala mais distante ou uma curva de dificuldade, porque o WFC só checa vizinhos. Construa esse esqueleto primeiro com um grafo, divisão BSP ou caminho traçado, fixe esses tiles no lugar e deixe o WFC vestir o resto. Se você só precisa de bordas que se alinhem com os tiles já colocados, uma tabela de autotile por bitmask basta.",
+    "Implementation example": "```\nfunction solve(seed):\n    cells[x][y] = ALL_TILES          // começa limpo a cada tentativa: bitmask dos tiles ainda possíveis\n    rng = Random(seed)\n    loop:\n        c = undecided cell with fewest options (ties: rng)\n        if none: return cells        // cada célula tem exatamente um tile\n        cells[c] = { rng.weightedPick(cells[c], weight) }\n        if not propagate(c): return FAIL   // uma contradição\nfunction propagate(start):\n    queue = [start]\n    while queue:\n        a = queue.pop()\n        for each direction d, b = neighbor(a, d):\n            allowed = union of compatible[t][d] for t in cells[a]\n            narrowed = cells[b] & allowed\n            if narrowed == 0: return false\n            if narrowed != cells[b]:\n                cells[b] = narrowed; queue.push(b)\n    return true\nfor seed in seeds: if solve(seed) != FAIL: break\n```",
+    "Common mistakes": "Escrever cada regra de adjacência em apenas uma direção, fazendo um tile poder ficar à esquerda de outro enquanto o outro não pode ficar à direita dele; adicione as duas direções e teste se a tabela é simétrica. Tratar uma contradição como bug, quando ela é normal em conjuntos de regras com restrições de longo alcance; limite os reinícios, meça com que frequência acontecem e procure o tile faltante que resolveria o encaixe. Dar o mesmo peso a todos os tiles, o que transforma o resultado em ruído, já que a frequência dos tiles é o que dá cara de design. Varrer a grade inteira atrás da menor entropia a cada passo, o que fica lento em mapas grandes; mantenha uma fila de prioridade ou trabalhe em chunks. Usar a função aleatória global da engine para desempates, fazendo a mesma seed gerar mapas diferentes. Incluir um tile que não tem parceiro válido em um dos lados, o que faz toda execução falhar; valide cada tile antes de gerar."
+  },
+  "family": {
+    "intro": "Solucionadores de restrições para mundos em tiles, do ancestral acadêmico às versões feitas para jogos.",
+    "rows": [
+      {
+        "name": "Síntese de modelos",
+        "when": "2007",
+        "idea": "Preenche um modelo 3D a partir de um exemplo, um bloco por vez, usando regras de adjacência aprendidas do exemplo.",
+        "cost": "Rápido em blocos pequenos",
+        "good": "Escala para modelos grandes porque cada bloco é resolvido isoladamente",
+        "bad": "Ordem de preenchimento fixa; contradições são resolvidas refazendo um bloco"
+      },
+      {
+        "name": "WFC simples em tiles",
+        "when": "2016",
+        "idea": "Você lista os tiles e quais podem se tocar. Sempre escolha a célula com menor entropia, colapse-a e propague.",
+        "cost": "Barato por passo",
+        "good": "Controle total pelo tileset; o modelo que a maioria dos jogos usa",
+        "bad": "Apenas regras locais; você precisa escrever os dados de adjacência"
+      },
+      {
+        "name": "WFC com sobreposição",
+        "when": "2016",
+        "idea": "Recorta uma imagem de exemplo em padrões N por N e permite que dois padrões se toquem se concordarem onde se sobrepõem.",
+        "cost": "Mais pesado: muito mais padrões",
+        "good": "Nenhuma regra para escrever; funciona a partir de uma única imagem",
+        "bad": "Difícil de direcionar; pode copiar o exemplo de perto demais"
+      },
+      {
+        "name": "WFC com restrições globais",
+        "when": "2020",
+        "idea": "Adiciona tiles fixos e uma restrição de caminho que obriga os tiles escolhidos a formar uma única região conectada.",
+        "cost": "Checagens extras após cada passo",
+        "good": "Entrega a rota garantida que o WFC puro não consegue",
+        "bad": "Mais falhas, mais reinícios"
+      }
+    ]
+  },
+  "question": {
+    "question": "O colapso da função de onda está na metade de um mapa 32 × 32 e uma célula não tem mais nenhum tile que se encaixe. O que isso significa e o que você faz?",
+    "answers": [
+      "As escolhas até agora se contradizem, então desfaça algumas ou comece de novo",
+      "A célula tem menos opções, então ela é a próxima a receber um tile",
+      "A célula precisa de um tile que encaixe em qualquer lugar, então coloque grama ali e continue"
+    ],
+    "why": "O WFC preenche uma célula por vez e não consegue prever que duas escolhas vão entrar em conflito depois, então isso acontece mesmo com um conjunto de regras correto. Volte alguns passos, limpe uma área pequena ou reinicie com uma nova seed. A próxima célula é a que tem menos opções restantes, e esta não tem nenhuma para escolher. Grama quebraria a regra de que vizinhos precisam se encaixar.",
+    "practice": [
+      {
+        "question": "Na sua masmorra com WFC, todo tile se encaixa nos vizinhos. Ainda assim, em 45% das fases não há como chegar à sala do chefe. Por quê?",
+        "answers": [
+          "O WFC só checa vizinhos, então uma rota precisa ser fixada antes ou testada depois",
+          "O solucionador desiste cedo demais, então precisa de um limite maior para voltar atrás",
+          "O tileset tem becos sem saída, e sem eles todas as salas estariam conectadas"
+        ],
+        "why": "Tiles que se encaixam não dizem nada sobre o mapa como um todo. Coloque uma rota do início ao chefe primeiro e deixe o WFC preencher o resto, ou faça flood-fill em cada mapa pronto e rejeite os ruins. O solucionador conseguiu terminar esses mapas, então um limite maior não muda nada. Mesmo sem becos sem saída, corredores ainda podem formar um anel que nunca encontra a sala do chefe."
+      }
+    ]
+  },
+  "hint": "Cada ponto é um tile possível. Escolha um quadrado com menos pontos e depois descarte todo vizinho cuja costa quebraria na emenda."
+}

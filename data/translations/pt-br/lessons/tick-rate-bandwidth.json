@@ -1,0 +1,51 @@
+{
+  "source": "b315b91f6a64",
+  "name": "Tick rate e orçamentos de banda",
+  "title": "O que é tick rate? Ticks do servidor e largura de banda",
+  "tagline": "Cada snapshot extra por segundo custa bytes para cada jogador",
+  "text": "Jogadores discutem sobre ==tick rate== porque conseguem sentir a diferença: em um servidor de 20 Hz, o inimigo em que você atira é desenhado a partir de snapshots mais antigos do que em um de 128 Hz. O tick rate é quantas vezes por segundo o servidor simula o jogo e, normalmente, com que frequência envia um ==snapshot== do mundo para cada cliente. Os clientes então mostram os jogadores remotos um pouco no passado, interpolando entre os dois últimos snapshots, de modo que uma taxa menor significa ver os inimigos mais atrás de onde realmente estão. Os jogos em Source da Valve rodam a 66 ticks em Counter-Strike: Source e Team Fortress 2 e mostram jogadores remotos cerca de 100 ms no passado por padrão; Overwatch passou de 21 para 63 atualizações por segundo no PC em 2016, e VALORANT roda em servidores de 128 ticks.\n\nA conta vem em largura de banda e CPU. Cada snapshot carrega todos os jogadores relevantes, então o tráfego por cliente cresce com o tick rate multiplicado pelo número de jogadores, e o servidor paga esse custo uma vez por cliente. A demo faz as contas: 16 jogadores a 30 Hz geram um fluxo modesto, enquanto 100 jogadores a 128 Hz estouram qualquer ==orçamento de banda== razoável. É por isso que jogos grandes reduzem a taxa para jogadores distantes, enviam apenas o que mudou e escolhem 20–30 Hz de propósito.",
+  "sections": {
+    "When to use it": "Ao planejar custos de servidor e número de jogadores, quando jogadores reclamam de “hit registration ruim” ou de “inimigos atrás de onde estão”, e antes de portar o jogo para plataformas com limites de banda mais rígidos.",
+    "Implementation example": "```\nUDP_IP_HEADERS = 28\ndef per_client_kbps(rate_hz, relevant, bytes_each, game_header=12):\n    return rate_hz * (UDP_IP_HEADERS + game_header + relevant * bytes_each) * 8 / 1000\n\nper_client_kbps(30, 16, 20)    # ~86 kbit/s\nper_client_kbps(128, 99, 20)   # ~2 Mbit/s: precisa de gerenciamento de interesse e deltas\ninterp_delay = 2 / rate_hz      # dois snapshots de margem de segurança\n```",
+    "Common mistakes": "Aumentar o tick rate para consertar o “netcode” quando o problema real é atraso de interpolação, perda de pacotes ou lag compensation. Esquecer os cabeçalhos dos pacotes, que dominam em taxas altas com poucos jogadores. Enviar todas as entidades na taxa máxima independentemente da distância. Medir a largura de banda em rede local (LAN) em vez de conexões móveis e residenciais congestionadas."
+  },
+  "question": {
+    "question": "Um shooter de 64 jogadores a 60 Hz envia todos os jogadores para cada cliente e precisa de cerca de 2,5 Mbit/s por cliente, o que é demais para muitas conexões residenciais. Qual é o melhor primeiro passo?",
+    "answers": [
+      "Enviar jogadores próximos a cada tick, os distantes com menos frequência e aplicar compressão delta no restante",
+      "Reduzir o tick rate pela metade, para 30 Hz, para todos os jogadores e objetos da partida",
+      "Migrar para TCP para que o sistema operacional agrupe os pacotes pequenos em pacotes maiores"
+    ],
+    "why": "A largura de banda escala com taxa × entidades relevantes × bytes; gerenciamento de interesse e deltas cortam os dois últimos sem deixar o jogo com sensação de atraso. Reduzir o tick pela metade dobra o atraso de interpolação para todos, e o TCP economiza apenas bytes de cabeçalho enquanto adiciona travamentos por head-of-line blocking sempre que um pacote se perde.",
+    "practice": [
+      {
+        "question": "Sua arena de quatro jogadores envia snapshots a 128 Hz: 40 bytes de cabeçalhos e 10 bytes para cada um dos quatro jogadores. Ela precisa usar menos banda. Qual mudança economiza mais?",
+        "answers": [
+          "Enviar snapshots a 64 Hz em vez de 128",
+          "Quantizar cada jogador de 10 bytes para 5",
+          "Enviar apenas os dois jogadores mais próximos de cada cliente"
+        ],
+        "why": "Os cabeçalhos representam metade de cada pacote de 80 bytes e são pagos em todo envio, então reduzir a taxa pela metade corta o tráfego pela metade. Cada uma das outras duas opções economiza apenas 20 bytes de 80."
+      },
+      {
+        "question": "No seu shooter a 30 Hz, inimigos se movendo lateralmente são desenhados bem atrás da posição no servidor. Os clientes usam um atraso de interpolação fixo de 100 ms em conexões com pouco jitter. O que você tenta primeiro?",
+        "answers": [
+          "Reduzir o atraso para cerca de dois intervalos de envio mais o jitter",
+          "Aumentar a taxa de envio para 60 Hz e manter o atraso em 100 ms",
+          "Dar ao lag compensation uma janela maior para retroceder no servidor"
+        ],
+        "why": "O atraso fixo mantém os inimigos 100 ms no passado, enquanto dois intervalos de 33 ms precisam de cerca de 67 ms. Uma taxa maior com o mesmo atraso muda pouco, e o lag compensation julga acertos sem alterar onde você vê o inimigo."
+      },
+      {
+        "question": "Você aumentou o servidor para 128 ticks e cada frame agora leva 11 ms. O profiler mostra que a maior parte do tempo vai para animar todos os personagens, algo de que apenas alguns disparos precisam. O que você muda?",
+        "answers": [
+          "Animar a cada poucos ticks e interpolar poses salvas quando um disparo retroceder o estado",
+          "Aplicar compressão delta nos snapshots para que cada tick tenha menos bytes para enviar",
+          "Enviar jogadores distantes com menos frequência e continuar animando como agora"
+        ],
+        "why": "Um tick a 128 Hz tem menos de 8 ms, e a animação é o que está ocupando esse tempo. Snapshots menores ou menos frequentes economizam tráfego de rede, mas mantêm todos os personagens sendo animados a cada tick."
+      }
+    ]
+  },
+  "hint": "Acima: um inimigo se move de um lado para o outro. O contorno suave é onde o servidor o vê agora; o sólido é o que você vê, interpolado entre snapshots de dois ticks no passado, a margem de segurança usual contra pacotes atrasados. Os pontos são os snapshots que chegaram. Abaixo: os bytes necessários para enviar todos os jogadores a todos os clientes nessa taxa, em cinco taxas diferentes. O branco marca o orçamento e o azul-petróleo marca os cabeçalhos dos pacotes."
+}

@@ -1,0 +1,106 @@
+{
+  "source": "a80f2a684d1c",
+  "name": "Reflexos",
+  "title": "Reflexos em jogos: probes, planares, SSR e raios",
+  "tagline": "reaproveite a tela, uma imagem guardada ou raios, e saiba onde cada um falha",
+  "text": "Um lago mostra as árvores da margem oposta de cabeça para baixo. Incline a câmera em direção à água, e as copas saem do topo da imagem. Em muitos jogos, elas somem do lago no mesmo instante.\n\nUm ==reflexo em screen-space== é construído a partir da imagem que o jogo acabou de desenhar. Para cada pixel de água, o shader segue a direção refletida passo a passo até encontrar uma superfície e copia a cor que acha lá. Ele só consegue mostrar o que a imagem mostra. Tudo o que está fora do quadro ou atrás de algo mais próximo desaparece.\n\nEssas lacunas precisam de uma segunda fonte. Um ==reflection probe== é uma imagem do entorno em todas as direções, capturada de um ponto com antecedência. Ele não tem lacunas, mas mostra um momento anterior de uma posição um pouco errada. Para um lago plano ou um espelho, você pode desenhar a cena inteira uma segunda vez pelo lado espelhado, o que é exato e custa o dobro do desenho. O ray tracing encontra o que a tela não mostra, em hardware que suporta isso.\n\nNa demo, o lago superior reaproveita a tela e o inferior desenha a cena duas vezes. A porcentagem indica quanto da água encontra seu reflexo na tela.",
+  "sections": {
+    "When to use it": "Probes sempre, como fallback. SSR para pisos molhados, água e superfícies polidas vistas em ângulos rasantes em jogos em primeira ou terceira pessoa. Reflexos por ray tracing para espelhos, vidro e conteúdo fora da tela em PC e consoles com suporte a RT.",
+    "Implementation example": "```\n// SSR com um probe local. Ambas as amostras usam a mesma exposição linear.\nincidentVS = normalize(posVS)  // câmera em perspectiva na origem do view-space\nrVS = reflect(incidentVS, normalVS)\nrWS = viewToWorldRotation * rVS\nprobe = sampleCube(boxProject(posWS, rWS, probeBox), mipFromRoughness(roughness))\nhit, uv, conf = marchDepthBuffer(posVS, rVS, MAX_STEPS, THICKNESS)\nspec = probe\nif hit:\n    conf *= edgeFade(uv) * (1 - saturate(dot(rVS, -incidentVS) * 4))\n    spec = lerp(probe, sceneColor(uv), saturate(conf))\n```",
+    "Common mistakes": "SSR sem fallback, deixando buracos pretos onde os raios falham. Corte seco na borda da tela em vez de um fade. Usar um único cube map global do céu em ambientes fechados, fazendo interiores brilharem. Probes capturados com exposição errada ou antes da iluminação final. Traçar reflexos por ray tracing em toda superfície áspera onde um probe teria a mesma aparência."
+  },
+  "brain": {
+    "fact": "As pessoas julgam o brilho e a claridade de uma superfície com confiança mesmo sem contexto, desde que a iluminação refletida tenha estatísticas realistas, como fontes de luz intensas e bordas. O julgamento piorou quando o ambiente não parecia luz do mundo real, mesmo com a superfície inalterada.",
+    "caveat": "Isso mostra que estatísticas plausíveis do ambiente importam mais do que objetos reconhecíveis no reflexo; não mede a tolerância a artefatos de SSR em movimento."
+  },
+  "family": {
+    "intro": "Métodos de reflexo trocam exatidão por custo; jogos lançados empilham vários e fazem fallback de um para o próximo.",
+    "rows": [
+      {
+        "name": "Mapas de ambiente / cube maps",
+        "when": "1976",
+        "idea": "Consulta uma imagem pré-renderizada do entorno pela direção refletida.",
+        "cost": "muito baixo",
+        "good": "barato, estável, funciona em superfícies ásperas com mips pré-filtrados",
+        "bad": "assume que o ambiente está infinitamente longe: reflexos deslizam e não se alinham"
+      },
+      {
+        "name": "Probes com correção de paralaxe",
+        "when": "2012",
+        "idea": "Intersecta o raio refletido com uma caixa proxy ao redor do probe antes da consulta, para que o reflexo se alinhe com a sala.",
+        "cost": "baixo",
+        "good": "interiores convincentes a partir de probes com bake",
+        "bad": "só é correto para salas em formato de caixa; conteúdo estático"
+      },
+      {
+        "name": "Reflexos planares",
+        "when": "anos 1990 →",
+        "idea": "Renderiza a cena uma segunda vez a partir de uma câmera espelhada no plano.",
+        "cost": "alto (uma segunda renderização da cena)",
+        "good": "exato para uma superfície plana como água ou um espelho",
+        "bad": "um plano por renderização extra; dobra as draw calls"
+      },
+      {
+        "name": "Screen-space reflections",
+        "when": "2011 →",
+        "idea": "Avança o raio refletido pelo depth buffer e reaproveita a cor onde ele acerta.",
+        "cost": "médio",
+        "good": "reflexos dinâmicos e corretos no contato para o que está na tela",
+        "bad": "tudo o que está fora da tela ou escondido desaparece; precisa de fallback em probe"
+      },
+      {
+        "name": "Hi-Z screen-space reflections",
+        "when": "2014",
+        "idea": "Constrói uma hierarquia de profundidades mais próximas (mínimo para profundidade convencional, máximo para profundidade invertida). O raio dá passos longos pelo espaço vazio e desce para mips mais finos só perto de uma superfície. O capítulo também faz cone-tracing na pirâmide de cor para desfoque brilhante.",
+        "cost": "médio; a construção dos mips mais menos amostras por raio do que uma marcha linear",
+        "good": "raios longos continuam viáveis, e superfícies ásperas ganham reflexos mais borrados com a distância",
+        "bad": "mesmas lacunas de screen-space do SSR comum; o traçador rápido e o cone tracer querem padrões de passo diferentes"
+      },
+      {
+        "name": "Stochastic SSR",
+        "when": "2015, Frostbite",
+        "idea": "Faz amostragem por importância de reflexos ásperos com poucos raios por pixel, reaproveita raios dos vizinhos e filtra ao longo do tempo.",
+        "cost": "médio",
+        "good": "reflexos brilhantes que acompanham o roughness do material",
+        "bad": "limites de screen-space permanecem; ruído temporal"
+      },
+      {
+        "name": "Reflexos por ray tracing",
+        "when": "2018 →",
+        "idea": "Traça raios de reflexo contra o BVH, sombreia os acertos e aplica denoiser; frequentemente híbrido com SSR primeiro.",
+        "cost": "alto",
+        "good": "objetos fora da tela e escondidos refletem corretamente",
+        "bad": "sombrear os pontos de acerto é caro; precisa de materiais simplificados e denoiser"
+      },
+      {
+        "name": "SSR híbrido com fallback em ray tracing",
+        "when": "2018 →",
+        "idea": "Tenta traços na tela primeiro. Em caso de falha, o Lumen pode traçar distance fields ou usar raios em hardware. Um renderizador mais simples pode cair para capturas locais.",
+        "cost": "alto, porém adaptativo; raios caros apenas onde os traços na tela falham",
+        "good": "superfícies fora da tela e escondidas aparecem, e o detalhe na tela continua nítido",
+        "bad": "emendas visíveis onde os traçadores divergem; exige hardware de ray tracing ou distance fields, além de denoiser e ajuste"
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma poça perde um prédio quando a câmera corta o telhado dele. Mais passos de raio não têm efeito. O que cobre a região ausente?",
+    "answers": [
+      "Misturar os traços de tela que falharam com uma captura local ou vista espelhada",
+      "Aumentar a espessura de profundidade permitida na tela até um raio acertar",
+      "Aumentar a nitidez da cor refletida antes de traçar mais longe na tela"
+    ],
+    "why": "Uma busca mais longa não consegue recuperar cor fora da tela. Use outra fonte e faça fade perto da borda da tela.",
+    "practice": [
+      {
+        "question": "O saguão de um hotel tem piso brilhante e um reflection probe. Conforme você anda, as paredes refletidas deslizam pelo piso em vez de ficarem sob as reais. O que corrige isso?",
+        "answers": [
+          "Fazer cada reflexo terminar em uma caixa do tamanho da sala",
+          "Aumentar a imagem do probe de 256 para 1024 pixels por lado",
+          "Deixar o piso mais áspero, de 0,1 para 0,5, para borrar as paredes"
+        ],
+        "why": "Um probe comum trata sua imagem como infinitamente distante, então o reflexo ignora onde você está. A projeção em caixa encontra o ponto onde o raio refletido atinge uma caixa ao redor da sala e consulta essa direção. Mais pixels deixam a imagem errada mais nítida, e um piso áspero só a esconde."
+      }
+    ]
+  },
+  "hint": "Incline a câmera para baixo para perder as copas das árvores. A porcentagem é quanto da água encontra seu reflexo na tela."
+}

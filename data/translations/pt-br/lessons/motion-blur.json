@@ -1,0 +1,52 @@
+{
+  "source": "f6b8780ca673",
+  "name": "Motion blur",
+  "title": "Motion blur em jogos: câmera vs por objeto",
+  "tagline": "borre cada pixel ao longo do seu movimento, passando da própria borda do objeto",
+  "text": "Gire a câmera rápido a 30 fps e o mundo pisca em saltos: cópias nítidas de cada árvore pulam pela tela com espaços entre elas. Uma câmera de cinema esconde quase tudo isso, porque seu obturador fica aberto durante parte do frame e tudo o que se move vira um rastro. Esse rastro é o ==motion blur==, e em taxas de quadros baixas é o que faz o movimento parecer fluido.\n\nJogos reconstroem isso a partir de um ==velocity buffer==: ao lado da cor, cada pixel guarda quantos pixels se moveu desde o último frame, calculado pelas transformações da câmera e dos objetos neste frame e no anterior. O ==ângulo do obturador== define quanto desse movimento vira desfoque: 180 graus, o padrão do cinema, borra ao longo de metade do frame.\n\nA versão óbvia — borrar cada pixel ao longo da sua própria velocidade — borra um ventilador girando só dentro do seu próprio contorno. O fundo ao redor está parado, então o desfoque para na silhueta como um adesivo. O filtro de reconstrução de McGuire e colegas (I3D 2012) resolveu isso: encontre a maior velocidade em cada tile de, digamos, 16 por 16 pixels e seus vizinhos, colete ao longo dela e deixe a profundidade decidir se um primeiro plano em movimento cobre o fundo ou o contrário. Jimenez refinou isso para Call of Duty (2014). O custo são dois passes pequenos de tile mais 10 a 30 amostras por pixel em movimento, e ele é pulado onde nada se move.",
+  "sections": {
+    "When to use it": "Use motion blur de câmera e de objeto em jogos rodando a 30 fps ou menos e em jogos de corrida, onde a velocidade precisa aparecer na tela. Use blur por objeto para coisas girando rápido (rodas, hélices, golpes de espada). Reduza ou desligue a 120 fps ou mais, onde a tela já mostra movimento fluido, e em shooters competitivos.",
+    "Implementation example": "```\n// reconstrução (McGuire et al. 2012), por pixel X\n// v = metade do movimento enquanto o obturador está aberto, em pixels: 0.5 * motion * shutterAngle / 360\n// cone(d, s) = clamp(1 - d / s, 0, 1)    cylinder(d, s) = 1 - smoothstep(0.95 * s, 1.05 * s, d)\n// inFront(a, b) = clamp(1 + (b - a) / softZ, 0, 1), profundidades positivas, softZ até 0.1 m\nvec2 vN = neighborMax(X);                 // maior movimento perto deste pixel\nif (length(vN) < 0.5) return color(X);\nfloat w = 1.0 / max(length(v(X)), 1.0); vec3 sum = color(X) * w;\nfor (int i = 0; i < N; i++) {\n  float t = mix(-1.0, 1.0, (i + jitter + 1.0) / (N + 1.0));\n  vec2 Y = X + vN * t; float d = length(Y - X);\n  float f = inFront(z(Y), z(X)), b = inFront(z(X), z(Y));\n  float a = f * cone(d, len(v(Y))) + b * cone(d, len(v(X)))\n          + cylinder(d, len(v(Y))) * cylinder(d, len(v(X))) * 2.0;\n  sum += a * color(Y); w += a;\n}\nreturn sum / w;\n```",
+    "Common mistakes": "Borrar apenas ao longo da própria velocidade de cada pixel, fazendo objetos em movimento nunca borrarem sobre o fundo. Calcular velocidade só pela câmera, deixando personagens animados nítidos. Esquecer o skinning do frame anterior, fazendo o personagem inteiro borrar apenas pelo movimento da raiz. Borrar a arma em primeira pessoa e a HUD. Não limitar o comprimento, fazendo um corte de câmera gerar um borrão em tela cheia por um frame: resete as matrizes anteriores em cortes.",
+    "Common myths": "“Motion blur esconde taxa de quadros baixa.” Ele esconde o efeito estroboscópico, não a latência de input: um jogo a 30 fps com blur ainda responde em passos de 33 ms. Ele faz o movimento parecer mais fluido, o que é outra coisa."
+  },
+  "question": {
+    "question": "Um carro passa disparado pela câmera e sua pintura fica borrada, mas o desfoque para no contorno dele, como se o carro fosse um adesivo. O shader borra cada pixel ao longo do seu próprio movimento. Qual é a correção padrão?",
+    "answers": [
+      "Borrar ao longo do maior movimento por perto e deixar a profundidade decidir o que cobre o quê",
+      "Pegar o dobro de amostras por pixel, para que os rastros passem além do carro",
+      "Escrever o movimento do carro no depth buffer, para que seu contorno cresça"
+    ],
+    "why": "A pista ao lado do carro não se move, então seus pixels não têm movimento e ficam nítidos. Com o maior movimento dos tiles ao redor, um pixel da pista também olha ao longo do trajeto do carro e pega a cor dele. A profundidade garante que o carro cubra a pista. Mais amostras deixam os rastros mais suaves, mas eles continuam terminando no contorno. O depth buffer guarda só distância.",
+    "practice": [
+      {
+        "question": "Seu herói corre pela tela. Torso, punhos e pés borram todos pela mesma quantidade, como um recorte de papelão deslizando. Onde está a falha?",
+        "answers": [
+          "A velocidade vem do movimento do objeto, sem as poses dos ossos do frame anterior",
+          "Os tiles são pequenos demais, então os membros rápidos não conseguem se espalhar no fundo",
+          "A coleta pega poucas amostras, então os rastros mais longos dos membros se perdem"
+        ],
+        "why": "Cada membro se move diferente da raiz, e só as posições com skinning do frame anterior sabem disso. Tamanho do tile e número de amostras trabalham sobre as velocidades recebidas, que aqui são todas iguais."
+      },
+      {
+        "question": "Toda vez que a câmera de replay corta para um novo ângulo, um frame vira um borrão em tela cheia. Fora isso, o blur do gameplay está como você quer. Qual é a correção?",
+        "answers": [
+          "Em um corte, definir as matrizes anteriores iguais às atuais",
+          "Diminuir o ângulo do obturador, para que todo rastro fique mais curto",
+          "Limitar mais o comprimento do blur, para que nenhum rastro fique longo"
+        ],
+        "why": "Depois de um corte, a câmera do frame anterior faz cada pixel parecer ter voado pela tela inteira. Encurtar ou limitar enfraquece o blur que você gosta e ainda deixa um borrão naquele frame."
+      },
+      {
+        "question": "Para testar seu filtro, você desliza uma barra de lado 40 pixels por frame sobre um fundo parado, com obturador de 180 graus. Quanto além de cada borda da barra o desfoque deve alcançar?",
+        "answers": [
+          "Cerca de 10 pixels",
+          "Cerca de 20 pixels",
+          "Cerca de 40 pixels"
+        ],
+        "why": "Um obturador de 180 graus fica aberto por metade do frame, então o rastro tem 20 pixels de comprimento. As amostras vão para os dois lados a partir do pixel, o que coloca metade disso, 10 pixels, além de cada borda."
+      }
+    ]
+  },
+  "hint": "A câmera faz pan e a cruz gira. Cada frame escreve um velocity buffer (quantos pixels cada pixel se moveu desde o último frame) ao lado da cor. Esquerda: borre cada pixel ao longo da sua própria velocidade. A cruz girando borra dentro do seu contorno, mas o desfoque para seco na silhueta, porque os pixels de fundo ao redor não estão se movendo. Direita: filtro de reconstrução de McGuire. Ele pega a maior velocidade em cada tile 8 x 8 e seus vizinhos, depois coleta ao longo dela, com testes de profundidade decidindo quem cobre quem. Agora a cruz borra sobre o fundo como faria um obturador real."
+}

@@ -1,0 +1,42 @@
+{
+  "source": "416fda856e04",
+  "name": "Compressão neural de texturas",
+  "title": "Compressão neural de texturas explicada",
+  "tagline": "comprima os mapas de um material juntos e deixe uma rede minúscula desempacotar um texel por vez",
+  "text": "Uma rocha tem mapa de cor, normal map, roughness, metalness e oclusão, todos descrevendo as mesmas rachaduras. A compressão em blocos armazena cada um por conta própria, então a rachadura é paga várias vezes, com um número fixo de bits por texel.\n\nA ==compressão neural de texturas== armazena todo o conjunto como uma coisa só: algumas grades de baixa resolução com características aprendidas, os ==latentes==, e uma rede neural muito pequena treinada apenas para aquele material. Para obter um texel, o shader amostra os latentes naquele ponto e executa a rede, que retorna todos os canais de uma vez. Ela mantém o ==acesso aleatório==, a propriedade que permite à GPU ler um texel em qualquer lugar sem descompactar o arquivo. Vaidyanathan e coautores mostraram texturas de 4096 pixels ocupando menos memória que o mesmo conjunto comprimido em blocos em 1024.\n\nA conta chega em três lugares. A compressão é treinamento: de 1 a 15 minutos para um conjunto 4K de 9 canais em uma RTX 4090 no artigo deles. A decodificação custa tempo de shader: de 1,15 a 1,92 ms para uma tela 4K inteira na mesma placa, contra 0,49 ms para BC7 filtrado comum. E o decodificador retorna texels sem filtro, então a filtragem precisa ser reconstruída, geralmente com filtragem estocástica.\n\nUm caminho mais suave evita a maior parte disso. O SDK da NVIDIA pode decodificar no carregamento e transformar o resultado de volta em texturas comuns comprimidas em blocos. Você economiza espaço em disco e download, mas não memória de vídeo.",
+  "sections": {
+    "When to use it": "Considere-a quando o jogo estiver limitado pelo tamanho das texturas em disco ou na memória e os materiais tiverem muitos canais correlacionados. Decodifique no carregamento para amplo suporte de hardware e zero custo de shader; decodifique na amostragem apenas em GPUs recentes com folga no passe de material, e só quando faltar memória de vídeo. Ela ajuda pouco em uma única textura de cor, em canais que não se alinham entre si ou em superfícies sempre vistas de longe, onde os mips extras mais nítidos nunca são lidos. Trate-a como tecnologia jovem: o SDK da NVIDIA está em beta e marca seu caminho de aceleração Direct3D 12 como não pronto para produção.",
+    "Implementation example": "```\n// inferência na amostragem, um material\nTexel decode(vec2 uv, int mip):\n    f0 = load(latentGridHigh, uv, level(mip))   // características aprendidas\n    f1 = sample(latentGridLow, uv, level(mip))\n    x  = concat(f0, f1, positionalEncoding(uv), mip)\n    return mlp(materialWeights, x)              // todos os canais de uma vez\n\n// filtragem: decodifique apenas um texel, escolhido pelos pesos do filtro\nvec2 p = stochasticTexel(uv, footprint, blueNoise)\nTexel t = decode(p, mip)                        // TAA ou upscaler faz a média\n```",
+    "Common mistakes": "Comprimir um conjunto cujos mapas estão desalinhados, ou onde um canal tem banding que os outros não têm: a representação compartilhada vaza e altera as cores. Esperar que o modo de decodificação no carregamento reduza a memória de vídeo, quando ele termina nos mesmos dados comprimidos em blocos. Filtrar decodificando oito texels, o que o artigo mediu como oito vezes mais lento. Perder a filtragem anisotrópica sem um plano. Manter a opacidade no mesmo conjunto quando um passe de profundidade precisa apenas dela, já que todos os canais são decodificados juntos."
+  },
+  "question": {
+    "question": "O download de um estúdio está grande demais, mas a memória de vídeo está folgada e o orçamento do frame está cheio. Qual forma de adotar a compressão neural de texturas se encaixa?",
+    "answers": [
+      "Distribuir os conjuntos comprimidos e decodificá-los em formatos de bloco quando o nível carrega",
+      "Distribuir os conjuntos comprimidos e decodificá-los no shader de material a cada amostra",
+      "Distribuir formatos de bloco e adicionar uma rede que aumenta a nitidez dos mips mais baixos em tempo de execução"
+    ],
+    "why": "A transcodificação no carregamento reduz o que é armazenado e baixado e deixa shaders e tempo de frame intactos. Decodificar por amostra gasta tempo de shader para economizar uma memória que não está faltando.",
+    "practice": [
+      {
+        "question": "Um material de rocha comprimido mostra detalhes do normal map impressos fracamente na sua roughness. O que você verifica primeiro?",
+        "answers": [
+          "Se os mapas de origem estão alinhados e na mesma resolução",
+          "Se o passe de material roda com filtragem anisotrópica ativada",
+          "Se os latentes foram quantizados para menos bits que os pesos da rede"
+        ],
+        "why": "O artigo lista canais desalinhados como causa de vazamento de características entre texturas, já que o método se apoia na estrutura compartilhada pelos canais."
+      },
+      {
+        "question": "Uma equipe quer usá-la em um conjunto de ícones de UI independentes para economizar memória. Qual é o conselho sensato?",
+        "answers": [
+          "Manter formatos comuns, já que imagens de cor única ganham pouco e adicionam custo de decodificação",
+          "Usar, já que uma contagem maior de canais pode ser simulada empilhando ícones sem relação",
+          "Usar na menor taxa de bits, já que ícones são pequenos e decodificam rápido"
+        ],
+        "why": "O ganho vem de canais correlacionados de um mesmo material. Ícones sem relação não compartilham nada, e os casos de falha do artigo são justamente detalhes finos e nítidos em baixas taxas de bits."
+      }
+    ]
+  },
+  "hint": "Todos os três guardam cor, normal, roughness, metal e oclusão. Os dois últimos custam os mesmos bytes. Compare as linhas douradas finas e as rachaduras, depois mostre o erro. Abaixo, a rede real decodifica o texel marcado a partir de suas grades aprendidas."
+}

@@ -1,0 +1,117 @@
+{
+  "source": "346972bba031",
+  "title": "Como a Horizon Forbidden West deixou de esperar pela sua física",
+  "tldr": {
+    "problem": "O mundo da física ficava atrás de uma trava, então as threads do jogo ==formavam fila==, e adicionar tiles carregados travava os frames de 5 a 10 ms.",
+    "trick": "O motor Jolt de Rouwe deixa as threads ==consultar e alterar o mundo ao mesmo tempo==, com uma árvore que só aumenta as suas caixas entre as reconstruções.",
+    "price": "A árvore ==piora conforme as coisas se movem== até ser reconstruída, e os próprios corpos ainda precisam de travas.",
+    "steal": "Faça atualizações que sejam ==seguras mesmo quando um pouco desatualizadas==, e depois faça a limpeza uma vez por frame, num ponto que você escolhe."
+  },
+  "facts": [
+    [
+      "Console",
+      "PS4 e PS5",
+      "O PS5 tem muito mais núcleos, o que piorou muito a espera."
+    ],
+    [
+      "Mundo",
+      "Cerca de 20.000 corpos",
+      "Em dezenas de cenas roteirizadas e 28 tiles carregados ao mesmo tempo."
+    ],
+    [
+      "Tempo",
+      "Desde 2014",
+      "Rouwe começou o motor nas horas vagas, e em maio de 2021 ele cobria o que o jogo usava."
+    ],
+    [
+      "Licença",
+      "MIT, código aberto",
+      "O motor está no GitHub, então você pode ler cada parte dele."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Threads esperando na fila",
+      "text": [
+        "Os motores de física da época conseguiam simular milhares de objetos entre núcleos, mas ==só uma thread por vez podia tocá-los== a partir do código do jogo. A Guerrilla encontrou a física entre as suas piores fontes de espera por travas. [[slides]]",
+        "As entidades atualizam em paralelo, então o raio de uma flecha e a checagem de visão de um robô batem na mesma trava. Adicionar um tile reconstruía a árvore sob uma trava total. [[slides]]"
+      ],
+      "number": [
+        "5–10 ms",
+        "de travamento ao adicionar objetos"
+      ]
+    },
+    {
+      "title": "Uma árvore que só cresce",
+      "text": [
+        "A broad phase é o primeiro teste rápido de quais pares podem se tocar. A do Jolt é uma ==quad tree==, quatro filhos por nó, então uma instrução do processador testa os quatro de uma vez. [[slides]]",
+        "Um corpo em movimento apenas alarga as caixas acima dele, usando operações atômicas. Uma consulta em andamento nunca pode perder uma colisão, embora a árvore vá ficando frouxa aos poucos e seja reconstruída. [[slides]]"
+      ]
+    },
+    {
+      "title": "Adicione um tile de uma vez",
+      "text": [
+        "A thread de carregamento constrói primeiro uma pequena árvore para o tile ou a cena inteira. A thread principal então ==pendura esse ramo na raiz== numa só etapa atômica. Remover um corpo leva cerca de 0,5 µs no PS4. [[slides]]",
+        "O preço é uma regra: adicionar corpos um a um é muito ruim, porque a árvore vira uma cadeia longa. A documentação pública diz para usar a adição em lote sempre que puder. [[docs]]"
+      ],
+      "number": [
+        "0,5 µs",
+        "para remover um corpo no PS4"
+      ]
+    },
+    {
+      "title": "Ilhas sem estado compartilhado",
+      "text": [
+        "Corpos que se tocam formam uma ==ilha==, que um único job resolve. Montar as ilhas rodava em um núcleo enquanto os outros esperavam. [[slides]]",
+        "O Jolt liga os corpos enquanto os contatos são encontrados, em muitas threads, cada uma apontando para o menor número que conhece. Dois laços curtos então formam as ilhas. Manter os corpos alheios aos contatos significa nenhuma trava. [[slides]]"
+      ],
+      "number": [
+        "80%",
+        "menos tempo de ilhas em thread única"
+      ]
+    },
+    {
+      "title": "Onde mais núcleos deixam de ajudar",
+      "text": [
+        "Depois da mudança nas travas, o trabalho de fato se espalha. Cada ilha é um job próprio, e a busca por contatos roda em paralelo. Num teste numa máquina de 32 núcleos, a atualização de física inteira ==escala bem até cerca de 16 threads==. [[slides]]",
+        "Além disso, o barramento de memória não acompanha, porque os testes de colisão pulam por toda a memória. [[slides]]"
+      ],
+      "number": [
+        "16",
+        "threads antes de estabilizar"
+      ]
+    },
+    {
+      "title": "O que a troca trouxe",
+      "text": [
+        "O jogo passou de física a 30 Hz para ==dois passos de 60 Hz== e ainda gastou menos tempo. A memória da física caiu 25%. [[slides]]",
+        "Um chefe, uma longa serpente, tinha chegado acima de 20 ms. Depois da troca, a média dela caiu de 3,3 para 2,1 ms, com pico de 10. [[slides]]"
+      ],
+      "number": [
+        "21 → 10 ms",
+        "pior pico num chefe"
+      ]
+    }
+  ],
+  "copy": [
+    "Agrupe todos os objetos de um chunk carregado e insira-os como um só grupo.",
+    "Deixe quem escreve só alargar os limites, para que quem lê nunca esteja errado, e aperte-os depois.",
+    "Mantenha árvores separadas para o que nunca se move e para o que se move."
+  ],
+  "avoid": [
+    "A thread do seu jogo é a única que toca na física. Uma trava global então custa quase nada.",
+    "Você adiciona corpos um por um o dia inteiro. A árvore do Jolt se degrada numa cadeia, a menos que você a reconstrua."
+  ],
+  "sources": {
+    "slides": "Os slides com as notas do palestrante, para que cada diagrama venha com a sua explicação.",
+    "docs": "Como usar a partir das suas próprias threads, com a regra da adição em lote."
+  },
+  "tried": [
+    "Manter as ilhas do último frame e dividi-las ou uni-las foi rejeitado: mover um corpo poderia significar atualizar muitos outros, o que traz as travas de volta.",
+    "Preencher por inundação a partir da lista de contatos de cada corpo, como faz o Box2D, também foi rejeitado. Isso prende os corpos uns aos outros e não pode ser dividido entre núcleos.",
+    "Remover de uma vez o ramo inteiro de um tile foi deixado de fora, porque as reconstruções misturam os corpos dele com os de outros."
+  ],
+  "quotes": [
+    "Em maio do ano passado, ele tinha chegado a um ponto em que implementava tudo o que a Horizon usava."
+  ]
+}

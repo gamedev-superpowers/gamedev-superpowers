@@ -1,0 +1,96 @@
+{
+  "source": "65f7a99564b3",
+  "title": "Como The Witness cortou seus lightmaps para um quarto no iOS",
+  "tldr": {
+    "problem": "A luz suave da ilha é assada em texturas, e a versão de PC ==não cabia na memória== que a equipe tinha no iOS.",
+    "trick": "Eles ==mudaram a compressão, reduziram a resolução== e empacotaram mais apertado, e depois guardaram a luz ==nos vértices== de props pequenos e repetidos.",
+    "price": "O bake por vértice ==expôs amostras de luz ruins== que estavam escondidas, e os artistas gastaram tempo limpando a geometria.",
+    "steal": "Para malhas minúsculas copiadas muitas vezes, experimente fazer o bake da luz ==por vértice em vez de por texel=="
+  },
+  "facts": [
+    [
+      "Máquina",
+      "Aparelhos iOS com Metal",
+      "Exigir Metal significava que todo aparelho suportado conseguia ler texturas ETC2."
+    ],
+    [
+      "Memória",
+      "234 MB para 60 MB",
+      "Lightmaps no ponto mais caro do jogo, PC contra iOS."
+    ],
+    [
+      "Pacote",
+      "1781 MB para 304 MB",
+      "Os arquivos de lightmap no pacote que é enviado, PC contra iOS."
+    ],
+    [
+      "Bake",
+      "10 a 20% das amostras",
+      "O que o baker calculava por completo em malhas típicas, segundo descrito durante o desenvolvimento."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Luz pintada em texturas",
+      "text": [
+        "Ande sob as árvores caídas em The Witness e a sombra tem tom laranja. Essa luz suave refletida não é calculada enquanto você joga. Ela é calculada antes e guardada em ==lightmaps==, texturas envolvidas sobre o mundo. [[compression]] [[param]]",
+        "Para calculá-la, o Ignacio Castaño fez a própria engine do jogo desenhar o que um ponto de uma superfície vê, em cinco vistas que formam meio cubo. Fazer isso para cada ponto não seria prático. Em malhas típicas, o baker desenha de 10 a 20% deles e preenche o resto. [[hemi]] [[caching]]"
+      ]
+    },
+    {
+      "title": "Um formato de compressão que o iOS lê",
+      "text": [
+        "No PC, os lightmaps usavam DXT5 com RGBM, um jeito de guardar valores claros armazenando um multiplicador no canal alfa. O iOS não tem DXT5. [[ios]]",
+        "O formato usual do iOS, PVR, exigiria várias leituras de textura. ==ETC2 guarda cor e alfa em blocos separados==, então o mesmo truque se manteve. A qualidade fica um pouco menor, e o Castaño diz que mal dá para notar. [[ios]]"
+      ]
+    },
+    {
+      "title": "Metade da resolução não é um quarto da memória",
+      "text": [
+        "O tamanho agora era o mesmo do PC, e eles queriam menos. O movimento óbvio era baixar a resolução. Ajudou, mas cada vez menos. [[ios]]",
+        "Cada superfície se desdobra em retalhos que precisam de uma folga entre eles na textura, e ==retalhos menores desperdiçam mais==. Num exemplo, um quarto da área só reduziu à metade o número de texels, os pixels de uma textura. Então eles também empacotaram os retalhos mais apertado. [[ios]] [[param]]"
+      ],
+      "number": [
+        "1/2",
+        "dos texels, para 1/4 da área"
+      ]
+    },
+    {
+      "title": "Seixos mantêm a luz nos cantos",
+      "text": [
+        "A maior ajuda foi pular a textura para alguns objetos e guardar a luz nos vértices, os cantos dos triângulos. Os valores são resolvidos em conjunto por ==mínimos quadrados==, para que a mistura em cada triângulo fique o mais próxima possível das amostras feitas nele. [[ios]]",
+        "No jogo de PC, a equipe tinha decidido contra a luz nos vértices. Ela revela os triângulos, e o estilo simples da ilha não tem detalhe movimentado para escondê-los. Em seixos e pedrinhas, malhas minúsculas postas repetidas vezes, funcionou especialmente bem. [[param]] [[ios]]"
+      ]
+    },
+    {
+      "title": "Erros escondidos vêm à luz",
+      "text": [
+        "Uma amostra tirada de dentro de uma parede é lixo. O baker a identifica contando quanto do que ela vê são ==as costas de polígonos==, e a substitui pelos vizinhos. [[ios]]",
+        "Muitas malhas não estavam fechadas direito, então o teste era tolerante e algumas amostras ruins passaram. Em texturas, elas ficavam sobretudo sob o chão, onde ninguém olha. Numa solução por vértices, vazavam para cantos visíveis. Um teste mais rigoroso causou novos artefatos que os artistas precisaram limpar. O Castaño ainda achou o resultado digno do esforço. [[ios]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Meça a memória dos lightmaps no seu pior ponto, não na média.",
+    "Faça o bake por vértice para malhas pequenas usadas muitas vezes, e por texel para o resto.",
+    "Confira se as malhas estão fechadas antes de uma solução que espalha uma amostra por um triângulo."
+  ],
+  "avoid": [
+    "Paredes grandes e planas com poucos vértices. A luz de vértice não consegue mostrar uma borda de sombra entre eles.",
+    "Suas luzes se movem em tempo de execução. Os dois tipos de bake guardam uma só configuração de iluminação.",
+    "Malhas cheias de buracos e sobreposições que ninguém consegue limpar."
+  ],
+  "sources": {
+    "ios": "O port inteiro em poucos minutos, com os números antes e depois.",
+    "compression": "Como os lightmaps do PC ficaram pequenos primeiro: cada formato testado, com os erros medidos.",
+    "param": "O que os lightmaps guardam e como as superfícies são desdobradas, publicado primeiro no blog de The Witness.",
+    "hemi": "Como o baker reaproveita o renderizador do jogo, e os problemas que encontrou.",
+    "caching": "Como o baker se safa com uma fração das amostras."
+  },
+  "tried": [
+    "No início do desenvolvimento, os lightmaps guardavam números de ponto flutuante de 16 bits. Ficavam excelentes e ocupavam memória demais. Um formato de 10 bits era menor e deixava degraus visíveis na luz suave.",
+    "Um modo de compressão planar parecia ideal para luz suave, e o Castaño escreveu um compressor para ele. O modo de bloco antigo ainda venceu quase em todo lugar: só 4% dos blocos usaram planar.",
+    "Para ver metade do entorno em menos vistas, o Castaño tentou projeções curvas. Elas dobravam a cena até abrirem vãos entre objetos, então o baker ficou com o meio cubo.",
+    "O Castaño escreveu a ferramenta que desdobra as malhas, e chamou de o maior erro até agora não ter olhado com mais atenção para as que já existiam."
+  ]
+}

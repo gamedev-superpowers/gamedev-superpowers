@@ -1,0 +1,70 @@
+{
+  "source": "a3e1c836de2c",
+  "name": "Clear coat, sheen, anisotropia e filme fino",
+  "title": "Clear coat, sheen e anisotropia em PBR",
+  "tagline": "lobos especulares extras para pintura automotiva, veludo, metal escovado e bolhas de sabão",
+  "text": "Incline uma mesa envernizada e você vê dois reflexos ao mesmo tempo. A janela aparece nítida no verniz, e por baixo dele a madeira tem um brilho largo e suave. Um material com um único roughness não consegue mostrar os dois.\n\nEntão o shader calcula dois reflexos e os junta. Cada um é chamado de ==lobo==, pelo formato que aparece quando você desenha quanta luz sai em cada direção. O verniz é um ==clear coat==, uma camada fina e lisa com seu próprio roughness. Ele reflete cerca de 4% da luz quando você olha de frente, e muito mais quando olha rente à superfície. Veludo, metal escovado e bolhas de sabão têm lobos próprios, e “Preview” na demo mostra cada um por vez.\n\nLobos não podem simplesmente ser somados. A luz que o verniz reflete nunca chega à madeira, e a luz que volta da madeira precisa atravessar o verniz de novo. Desligue “Attenuate both coat crossings” e o número acima passa de 100%. O material agora emite mais luz do que recebe e fica claro demais em qualquer cena.\n\nCada lobo é trabalho extra em cada pixel, para cada luz. Um material só deve ter os que você realmente vê no objeto real.",
+  "sections": {
+    "When to use it": "Adicione um lobo apenas quando o material realmente tiver aquela camada. Clear coat serve para pintura automotiva, madeira laqueada, fibra de carbono e props envernizados. Sheen serve para veludo, feltro, penugem e objetos empoeirados ou felpudos. Anisotropia serve para metal escovado, CDs e discos, e seda ou cetim. Iridescência serve para bolhas de sabão, óleo na água, carapaças de besouro e metal temperado ao calor. Cada lobo custa ALU, consultas de textura e muitas vezes espaço no G-buffer, então ative-os por material via variante ou flag, nunca globalmente. Não adicione clear coat só para parecer molhado: um roughness menor e um albedo mais escuro dão a mesma leitura por muito menos. Não use anisotropia como cabelo real; use um modelo de fios como o sombreamento baseado em Marschner. Não use sheen para tecidos rígidos como couro, que o lobo padrão já resolve. Para iridescência estilizada, uma rampa de cor indexada por N dot V é mais barata e fácil de direcionar artisticamente do que um filme físico.",
+    "Implementation example": "```\n// lobos de cima para baixo; aproxima uma camada fina sem refração nem inter-reflexão\nvec3 color = baseDiffuse + baseSpecular;          // da lição de microfacetas\nif (sheenColor != vec3(0)) {                      // sheen fica sobre a base, sob o coat\n  float e = sheenAlbedoLut(NoV, sheenRoughness);   // tabela 2D, gerada uma vez\n  color = color * (1.0 - max3(sheenColor) * e)\n        + sheenColor * D_Charlie(sheenRoughness, NoH) * V_Charlie(NoV, NoL);\n}\nif (clearCoat > 0.0) {                            // coat por cima, normal própria opcional\n  float ac = sq(max(coatRoughness, 0.045));\n  float Fin  = 0.04 + 0.96 * pow(1.0 - NoLc, 5.0);\n  float Fout = 0.04 + 0.96 * pow(1.0 - NoVc, 5.0);\n  float Fh   = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);\n  float Frc = D_GGX(NoHc, ac) * Fh / max(4.0 * LoH * LoH, 1e-6);\n  vec3 coated = color * (1.0 - Fin) * (1.0 - Fout) + vec3(Frc);\n  color = mix(color, coated, clearCoat);  // cobertura fracionária\n}\n// GGX anisotrópico (convenção glTF: o brilho estica ao longo da tangente)\nfloat at = mix(alpha, 1.0, anisotropy * anisotropy), ab = alpha;\nfloat d = sq(ToH / at) + sq(BoH / ab) + sq(NoH);\nfloat D = 1.0 / (PI * at * ab * d * d);\n// iridescência: substitua a resposta Fresnel por uma avaliação de filme fino de (thickness, filmIor, VoH);\n// Belcour-Barla avalia analiticamente; ou pré-calcule uma tabela (thickness, cosTheta)\n```",
+    "Common mistakes": "Somar lobos sem escalar a base: a superfície com coat fica mais brilhante que a base nua e falha no teste do forno branco acima de 1. Esquecer que o coat muda o F0 da base: a luz que entra por um coat de 1,5 vê um salto menor de índice, então o especular da base deve ser recalculado (o Filament faz isso) ou fica forte demais sob o coat. Anisotropia sem um espaço tangente estável: uma base rotacionada pode girar o brilho através de uma costura de UV. Uma inversão de sinal sozinha deixa um eixo GGX simétrico inalterado. O glTF exige um espaço tangente definido e recomenda normais e tangentes explícitas; lembre também que a direção é o sentido em que o brilho estica, com os sulcos correndo perpendiculares a ela. Sheen sem escalonamento de albedo, ou com roughness perto de 0: adiciona energia em tecido branco e colapsa em um anel fino e brilhante. Avaliar interferência de filme fino em três comprimentos de onda para R, G e B, o que gera aliasing em cores erradas e banding; use o tratamento de Belcour-Barla ou uma tabela. Deixar todas as camadas ligadas em toda variante de shader, o que multiplica permutações e, no Substrate da Unreal, empurra materiais além do orçamento por pixel (80 bytes por padrão) e força simplificação."
+  },
+  "family": {
+    "intro": "Formas de combinar um coat com a camada abaixo dele, da mais simples para a mais completa.",
+    "rows": [
+      {
+        "name": "Somar os lobos",
+        "when": "qualquer época",
+        "idea": "Somar os lobos da base e do coat sem nenhum escalonamento.",
+        "cost": "Grátis.",
+        "good": "Trivial, e uma boa escolha artística quando só o visual importa.",
+        "bad": "Cria energia: a superfície com coat fica mais brilhante do que a nua. A documentação da Unreal chama esse operador de fisicamente implausível."
+      },
+      {
+        "name": "Escalonamento de albedo",
+        "when": "2001 em diante",
+        "idea": "Escalar a base por (1 - E_coat), a refletância direcional do coat, geralmente vinda de uma pequena tabela.",
+        "cost": "Uma consulta ou um Fresnel em forma fechada por lobo.",
+        "good": "Conserva energia e passa no teste do forno; usado por Standard Surface, glTF e OpenPBR.",
+        "bad": "Ignora luz rebatendo entre coat e base e absorção dentro do coat."
+      },
+      {
+        "name": "Escalonamento de albedo com base corrigida",
+        "when": "2018",
+        "idea": "Como acima, e recalcular o F0 da base através do IOR 1,5 do coat para que a interface sob o coat não fique reflexiva demais.",
+        "cost": "Algumas operações extras de ALU para o remapeamento de F0.",
+        "good": "Combina com o modo como um dielétrico com coat escurece e perde contraste.",
+        "bad": "Deixa de fora o aumento de aspereza da base vista através do coat, algo que o Filament nota que ignora."
+      },
+      {
+        "name": "Slabs e operadores de camada (Substrate)",
+        "when": "2022-",
+        "idea": "Descrever a matéria como slabs, empilhá-las com Vertical Layer, misturá-las com Horizontal Blend e deixar o renderizador avaliar os closures.",
+        "cost": "Memória por pixel (80 bytes por padrão) e closures extras por material.",
+        "good": "Pilhas arbitrárias como verniz sobre tinta colorida sobre metal, com conservação de energia embutida.",
+        "bad": "Pode custar mais do que um modelo de sombreamento fixo, e pilhas complexas podem ser simplificadas em runtime."
+      }
+    ]
+  },
+  "question": {
+    "question": "Em ângulos rasantes a esfera envernizada devolve mais luz do que o ambiente branco ao redor. Qual teste de camada é o mais revelador?",
+    "answers": [
+      "Atenuar a base na entrada e na saída através do coat",
+      "Deixar o coat mais nítido mantendo a base inteira por baixo",
+      "Tingir o reflexo inteiro pelo mapa de roughness em tons de cinza"
+    ],
+    "why": "A reflexão Fresnel rasante deixa menos luz para a camada inferior. Estreitar um brilho normalizado muda sua distribuição sem pagar esse custo de energia.",
+    "practice": [
+      {
+        "question": "Um balcão de aço escovado mostra um ponto branco redondo sob a lâmpada. No aço escovado real, o brilho é uma faixa longa atravessando as marcas da escova. De que o material precisa?",
+        "answers": [
+          "Um brilho com dois roughnesses, um ao longo das marcas da escova e outro atravessando-as",
+          "Um único roughness de 0,8 e uma textura de cor esticada 4 vezes",
+          "Um filme fino de 400 nm que siga a direção das marcas da escova"
+        ],
+        "why": "Os sulcos finos espalham luz mais transversalmente do que ao longo deles, então o brilho precisa de seu próprio roughness em cada direção. Isso é um lobo anisotrópico. Um único roughness alto gera um brilho grande e redondo, e esticar a cor não muda o reflexo. Um filme fino adiciona cores de arco-íris."
+      }
+    ]
+  },
+  "hint": "Visualize um efeito no esmalte azul-petróleo ou combine as camadas marcadas. Observe o reflexo nítido do coat, a borda rosa de fibras, a faixa giratória e as cores de filme. Desligue a atenuação e veja o coat liso somado à base branca devolver mais de 100%."
+}

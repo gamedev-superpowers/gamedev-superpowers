@@ -1,0 +1,42 @@
+{
+  "source": "f0a6f0331c5f",
+  "name": "Hologramas e glitches",
+  "title": "Shader de holograma: scan lines, flicker e glitch",
+  "tagline": "Quebre uma imagem de propósito, do jeito que um sinal fraco faria",
+  "text": "Um oficial está sobre a mesa de briefing, azul e translúcido. Algo atinge a nave e, por um instante, os ombros dele deslizam para o lado. Ninguém precisa dizer a você que aquilo é uma transmissão, nem que ela está com problemas.\n\nO holograma calmo é feito de poucas camadas baratas. Ele soma sua luz ao que está atrás, deixando a parede aparecer. Um ==rim==, brilho que cresce onde a superfície se vira para longe de você, devolve a forma. Finas ==scan lines== sobem pelo corpo, e um leve ==flicker== evita que pareça vidro.\n\nO ==glitch== é o que dá errado com uma imagem em trânsito. Linhas deslizam para o lado. Blocos quadrados mostram o pedaço errado. Vermelho, verde e azul se separam. O KinoGlitch, projeto open-source de Keijiro Takahashi, trata isso como duas famílias: falhas analógicas que movem linhas e cor, e danos digitais que quebram blocos.\n\nA Creative Assembly foi direto à fonte em Alien: Isolation. A equipe gravou menus e telas de carregamento em fita VHS, reproduziu em televisões de tubo antigas, esmagou os cabos, segurou ímãs perto da tela e gravou a bagunça. Dino Ignacio, da Visceral Games, falando sobre Dead Space, alerta que uma interface feita para parecer quebrada pode facilmente parecer mal feita.\n\nO custo é a leitura. Camadas translúcidas se acumulam, um rosto carregado perde a expressão e um fundo claro engole luz aditiva. Flicker e listras também podem desencadear convulsões. Mantenha o brilho quase constante, mantenha linhas fortes pequenas na tela e deixe o glitch mover pixels, nunca piscá-los.",
+  "sections": {
+    "When to use it": "Para qualquer coisa que seja a imagem de algo: uma mensagem gravada, um interlocutor remoto, uma prévia de construção, um inimigo camuflado ou hackeado, um feed de câmera. Uma rajada de glitch também comunica que uma máquina sofreu dano. Evite onde o jogador precisa ler um rosto ou um número rapidamente, ou mantenha essas partes limpas. Um escudo que precisa mostrar onde foi atingido é outro efeito: veja escudos de energia.",
+    "Implementation example": "```\n# aditivo, sem iluminação, sem gravação de profundidade. h = altura no modelo em metros\nrim     = (1 - saturate(dot(normal, to_camera))) ^ 3\nwave    = 0.5 + 0.5 * cos(2 * pi * (h * 40 - time * 2))   # 40 linhas por metro\nper_px  = fwidth(h * 40)                     # linhas dentro de um pixel da tela\nlines   = mix(wave, 0.5, saturate(per_px * 4 - 1))   # achata antes de cintilar\nshade   = 1 - depth * (1 - lines)            # depth 0.1, 0.25 se pequeno na tela\nflicker = 1 + 0.03 * smooth_noise(time * 8)  # ruído de -1 a 1: 6% no total\ncolor   = tint * (0.35 + rim) * shade * flicker\n\n# glitch, no vertex shader de cada passe: 8 frames a 60 fps, com 1 s ou mais de intervalo\nr     = random(floor(h * 12), burst_id * 2 + floor(burst_age * 15))\n                                                  # faixas de 8 cm, dois padrões por rajada\nshift = r < 0.2 ? (r - 0.1) * 0.4 : 0             # 1 faixa em 5, até 4 cm\nposition += camera_right * shift * burst          # burst é 1 durante o glitch\n```",
+    "Common mistakes": "O braço distante e o interior da boca aparecendo através do rosto: desenhe a profundidade primeiro, sem cor, e depois a luz. Luz aditiva na frente de neve ou céu, onde não há mais nada para clarear. Linhas mais finas que alguns pixels, que rastejam e cintilam. Linhas presas ao mundo, fazendo uma figura andando deslizar por elas quando deveriam acompanhar o corpo. Glitch o tempo inteiro, até parecer uma textura ou um bug real. Usar piscadas de brilho como glitch. Deslocar uma mesh grosseira por faixas e obter uma dobra suave onde você queria um corte seco.",
+    "Practice": "Pegue um personagem e adicione as quatro camadas calmas uma de cada vez, tirando um screenshot após cada uma. Depois faça um glitch apenas com linhas deslocadas, em brilho total, e veja quão pouco você precisa até ele funcionar."
+  },
+  "question": {
+    "question": "Seu guia holográfico fica ótimo no laboratório escuro, mas no pátio nevado os jogadores não conseguem vê-lo. O que você muda?",
+    "answers": [
+      "Faz blend dele sobre a cena ou coloca um fundo escuro atrás dele em lugares claros",
+      "Aumenta o brilho e o bloom até ele se destacar contra a neve branca",
+      "Escurece as scan lines para a figura ganhar mais contraste contra a neve"
+    ],
+    "why": "Luz aditiva só consegue clarear, e a neve não tem mais margem. Mais brilho transforma a figura em um borrão branco, e linhas mais escuras retiram parte da pouca luz que ela adiciona.",
+    "practice": [
+      {
+        "question": "O holograma de um oficial de rádio tem uma fala longa em uma conexão ruim. Como mostrar a conexão ruim sem prejudicar a fala?",
+        "answers": [
+          "Rajadas curtas de linhas deslocadas em momentos-chave, com a figura calma no meio",
+          "Linhas deslocadas durante toda a fala em uma força baixa e constante",
+          "Uma figura que pisca apagando e acendendo a cada poucos frames quando a voz falha"
+        ],
+        "why": "Rajadas funcionam como eventos e mantêm o rosto legível. Uma ondulação constante logo parece textura e atrapalha o rosto o tempo todo. Piscar rápido é flashing, o que pode fazer mal a alguns jogadores."
+      },
+      {
+        "question": "Do outro lado da sala, as linhas finas do seu holograma rastejam e cintilam quando a câmera se move. O que resolve isso?",
+        "answers": [
+          "Suavizar as linhas para um tom uniforme quando o espaçamento se aproxima de poucos pixels",
+          "Rolar as linhas bem mais rápido, para que o rastejamento fique mais difícil de notar",
+          "Deixar cada linha mais fina, para que cubra menos de cada pixel que atravessa"
+        ],
+        "why": "Linhas perto do tamanho de um pixel não podem ser desenhadas de forma estável, então substitua-as pela média. Rolar mais rápido e afinar as linhas fazem os pixels mudarem ainda mais."
+      }
+    ]
+  }
+}

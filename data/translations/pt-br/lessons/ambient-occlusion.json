@@ -1,0 +1,130 @@
+{
+  "source": "d8d0f6f034af",
+  "name": "Oclusão ambiente",
+  "title": "O que é oclusão ambiente em jogos? Do SSAO ao GTAO",
+  "tagline": "escurecendo os cantos que a luz não alcança",
+  "text": "Um caixote está apoiado no chão e mesmo assim parece flutuar. O que falta é a linha fina e escura onde os dois se encontram. Pouca luz chega ali, porque o caixote bloqueia muitas das direções de onde ela poderia vir.\n\n==Oclusão ambiente== é um número para cada pixel: quanto da luz ao redor está bloqueado por algo próximo. O jogo escurece a luz suave do ambiente nessa proporção. Ele deixa a luz do sol e das lâmpadas em paz, porque essas já têm sombras próprias.\n\nO jeito exato é disparar raios a partir de cada ponto e contar quantos atingem algo. A maioria dos jogos estima em vez disso. Eles acabaram de desenhar a cena, então sabem para cada pixel a que distância está a superfície. Um shader lê essa profundidade de alguns vizinhos e verifica se eles sobem acima do ponto. Um efeito que trabalha a partir da imagem pronta é chamado de ==screen-space==. Um método desse tipo, o GTAO, leva 0,5 ms em um PS4 a 1080p quando roda em meia resolução.\n\nA estimativa só conhece o que está na tela. Observe o caixote na demo deslizar além da linha marcada como Borda da tela. Na imagem superior, o canto escuro some mesmo com o caixote ainda lá. Na inferior, que testa a cena real, ele permanece.",
+  "sections": {
+    "When to use it": "Quase todo jogo 3D com iluminação ambiente ou por probes se beneficia. Faça bake de AO em texturas ou lightmaps para detalhes estáticos. Use SSAO/GTAO para objetos dinâmicos e contato. Use AO por ray tracing apenas quando você já tiver ray tracing no frame e os artefatos de screen-space estiverem visíveis.",
+    "Implementation example": "```\n// Visibilidade GTAO, simplificada. Ângulos têm sinal a partir do raio de visão em direção ao olho.\nvisibility = 0\nfor s in range(SLICES):\n    dir = rotate(sliceDir(s), noise(pixel, frame))\n    projected = projectNormalIntoSlice(normal, dir, view)\n    if length(projected) == 0: continue\n    n = signedAngleInSlice(view, projected)\n    lo = max(-horizonAngle(-dir, radius), n - PI/2)\n    hi = min( horizonAngle(+dir, radius), n + PI/2)\n    arc(h) = 0.25 * (-cos(2*h - n) + cos(n) + 2*h*sin(n))\n    visibility += length(projected) * (arc(lo) + arc(hi))\nvisibility = saturate(visibility / SLICES)\nindirectDiffuse *= multiBounce(visibility, albedo)\n```",
+    "Common mistakes": "Aplicar AO na iluminação direta, deixando áreas ensolaradas com manchas sujas. Usar um raio em pixels em vez de unidades do mundo, fazendo o mesmo raio em pixels cobrir mais do mundo conforme a câmera se afasta. Halos escuros ao redor de personagens contra fundos distantes por falta de falloff de profundidade. Ignorar que o SSAO desaparece quando o oclusor sai da borda da tela. Empilhar AO com bake, SSAO e RTAO na mesma superfície e obter cantos duplamente escuros."
+  },
+  "brain": {
+    "fact": "Sob iluminação difusa, como um céu nublado, as pessoas julgam profundidade em parte com a regra de “escuro significa fundo”: em experimentos, julgamentos de profundidade em superfícies renderizadas se correlacionaram com julgamentos de brilho das mesmas imagens. Escurecer vincos e cavidades, que é o que a AO faz, alimenta diretamente essa pista.",
+    "caveat": "Os observadores se saíram melhor do que a regra “escuro significa fundo” sozinha prevê, então também usam outras pistas; o estudo usou terreno renderizado, não cenas de jogos."
+  },
+  "family": {
+    "intro": "Métodos de AO do bake ao ray tracing, mais os termos derivados de AO (bent normals, specular occlusion, micro-shadowing) que impedem áreas ocluídas de brilhar.",
+    "rows": [
+      {
+        "name": "AO com bake",
+        "when": "1998 →",
+        "idea": "Calculada offline traçando raios, armazenada em lightmaps ou em um canal de textura de cada asset.",
+        "cost": "armazenamento e amostragem de textura",
+        "good": "estável, sem ruído de amostragem de um frame para o outro",
+        "bad": "um asset mantém seus vincos com bake ao se mover, mas falta o contato com novos vizinhos"
+      },
+      {
+        "name": "Bent normals",
+        "when": "2002 →",
+        "idea": "Armazena a direção média não ocluída ao lado do valor de oclusão e a usa no lugar da normal da superfície ao consultar luz difusa do céu ou de probes.",
+        "cost": "baixo; um vetor extra vindo do bake ou do passe de AO",
+        "good": "a luz ambiente assume a cor do céu aberto, não do lado ocluído, e vaza menos",
+        "bad": "apenas para luz ambiente, nunca luz direta; precisa armazenar ou gerar o dado extra; misturar com normal maps exige cuidado"
+      },
+      {
+        "name": "SSAO",
+        "when": "2007, Crytek",
+        "idea": "Para cada pixel, testa um punhado de pontos aleatórios em uma esfera ao redor dele contra o depth buffer; a fração atrás da profundidade é a oclusão.",
+        "cost": "baixo",
+        "good": "qualquer cena, sem pré-computação",
+        "bad": "auto-oclusão cinza em paredes planas, halos escuros ao redor de objetos, só enxerga o que está na tela"
+      },
+      {
+        "name": "HBAO / HBAO+",
+        "when": "2008, NVIDIA",
+        "idea": "Avança pelo depth buffer em várias direções para encontrar o ângulo de horizonte em cada uma; o céu acima dos horizontes está aberto.",
+        "cost": "médio",
+        "good": "muito menos artefatos do que amostragem esférica, sombras de contato mais nítidas",
+        "bad": "ainda em screen-space; HBAO+ troca parte da qualidade por velocidade com amostragem intercalada"
+      },
+      {
+        "name": "SAO (scalable AO)",
+        "when": "2012, NVIDIA",
+        "idea": "Obscurância no estilo Alchemy que lê um depth buffer com mipmaps, de modo que raios largos custam o mesmo que pequenos.",
+        "cost": "baixo–médio",
+        "good": "raio grande com custo fixo",
+        "bad": "uma aproximação de obscurância, não uma integral ponderada fisicamente"
+      },
+      {
+        "name": "Specular occlusion",
+        "when": "2014, Frostbite",
+        "idea": "Transforma o valor de AO em uma oclusão especular que também depende do roughness e do ângulo de visão, e multiplica a luz do reflection probe por ela. AO simples é larga demais para um lóbulo brilhante.",
+        "cost": "algumas operações no shader de iluminação; nenhum passe extra",
+        "good": "impede que reflection probes brilhem dentro de fendas, usando a AO que você já tem",
+        "bad": "um ajuste empírico, não físico; em superfícies muito lisas, SSR ou reflexos por ray tracing são uma resposta melhor"
+      },
+      {
+        "name": "GTAO",
+        "when": "2016, Activision",
+        "idea": "Baseado em horizonte, mas a integral interna é resolvida analiticamente e ponderada por cosseno, batendo com uma referência de ray tracing; distribuído ao longo de frames com filtragem temporal e espacial. Adiciona ajuste de múltiplos rebotes e specular occlusion.",
+        "cost": "médio",
+        "good": "próximo da referência exata, estável, o padrão atual em muitas engines",
+        "bad": "screen-space: oclusores fora da tela ou escondidos continuam faltando"
+      },
+      {
+        "name": "Micro-shadowing",
+        "when": "2016, Naughty Dog",
+        "idea": "Trata o valor de AO com bake como um ângulo de cone. Quando a luz chega mais baixa que a borda desse cone, atenua suavemente a luz direta, principalmente perto do terminador de luz.",
+        "cost": "algumas operações no shader de material ou iluminação",
+        "good": "preenche pequenas fendas que a mesh low-poly e o normal map não conseguem sombrear, deixando a luz direta menos chapada",
+        "bad": "aproximado: AO mais uma normal não são dados suficientes, como os próprios autores dizem; exige mapas de AO consistentes"
+      },
+      {
+        "name": "XeGTAO",
+        "when": "2021, Intel",
+        "idea": "Uma implementação open-source e documentada de GTAO com bent normals e denoiser, pronta para integrar em uma engine.",
+        "cost": "médio",
+        "good": "código de referência legível com notas de ajuste",
+        "bad": "mesmos limites de screen-space do GTAO"
+      },
+      {
+        "name": "Distance-field AO",
+        "when": "2014, Unreal Engine 4",
+        "idea": "Faz cone-tracing em signed distance fields pré-computados das meshes em vez do depth buffer, para que oclusores atrás da câmera ainda contem.",
+        "cost": "médio",
+        "good": "enxerga geometria fora da tela, oclusão suave em grande escala",
+        "bad": "apenas meshes estáticas e rígidas; detalhes pequenos se perdem na resolução do distance field"
+      },
+      {
+        "name": "AO por ray tracing",
+        "when": "2018 →",
+        "idea": "Raios curtos contra o BVH da cena, um ou alguns por pixel, seguidos de um denoiser.",
+        "cost": "alto",
+        "good": "correto para geometria fora da tela e escondida, incluindo objetos em movimento",
+        "bad": "precisa de hardware de RT e denoiser; ruído e ghosting se houver poucas amostras"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um corrimão perto da câmera tem um contorno escuro na parede clara bem atrás dele. O contorno some quando você desliga a oclusão ambiente em screen-space. O que você deve corrigir?",
+    "answers": [
+      "Ignorar vizinhos cuja profundidade fique fora do raio do efeito",
+      "Usar um raio maior em pixels, igual em qualquer distância",
+      "Escurecer a luz solar direta na mesma proporção que o restante"
+    ],
+    "why": "O corrimão e a parede são vizinhos na tela, mas estão a metros de distância na cena, então o corrimão não pode escurecer a parede. Compare profundidades antes de contar um vizinho. Um raio maior em pixels deixa o contorno mais largo, e a luz solar direta já tem suas próprias sombras.",
+    "practice": [
+      {
+        "question": "A oclusão ambiente escurece cantos. Por que ela deve escurecer apenas a luz ambiente e rebatida ali, deixando a luz solar direta em paz?",
+        "answers": [
+          "O shadow map já decide onde o sol chega",
+          "A luz do sol é tão forte que ninguém veria o escurecimento",
+          "O shadow map já contém a oclusão ambiente"
+        ],
+        "why": "A oclusão ambiente estima quanta luz vinda de todas as direções é bloqueada por superfícies próximas. A luz do sol vem de uma direção e pode incidir direto no canto, onde o escurecimento aparece como uma mancha cinza. Um shadow map só sabe o que bloqueia o sol, então não contém a oclusão."
+      }
+    ]
+  },
+  "hint": "Compare o piso ao redor do caixote e da coluna de pedra. Métodos de tela só enxergam suas alturas dentro da área marcada. Raios da cena testam os dois sólidos mesmo além da borda. O probe faz a média de 25 pixels."
+}

@@ -1,0 +1,123 @@
+{
+  "source": "c5b7723f41b8",
+  "title": "Como a Titanfall 2 sabe quais texturas você pode ver daqui",
+  "tldr": {
+    "problem": "Jogadores viram, caem e são ejetados rápido, e a 60 Hz a Respawn ==não queria acrescentar trabalho== a uma CPU, GPU ou thread de renderização já ocupadas.",
+    "trick": "Antes de o jogo sair, uma ferramenta ==olha ao redor a partir dos lugares onde você poderia estar== e registra quantos pixels cada textura cobre.",
+    "price": "Enquanto a ferramenta não tinha rodado, ==coisas novas ficavam borradas==, e placas de alto contraste ficavam ruins em orçamentos pequenos de memória.",
+    "steal": "Ordene as texturas por ==pixels de tela ganhos por texel carregado==, e não só por estarem visíveis ou não."
+  },
+  "facts": [
+    [
+      "Motor",
+      "Source modificado",
+      "Uma versão do motor da Valve que a Respawn bifurcou por volta de 2010 e mudou muito."
+    ],
+    [
+      "Meta",
+      "Mais detalhe, mais armas",
+      "Ambientes mais nítidos e muito mais armas, equipamentos e opções de Titan do que antes."
+    ],
+    [
+      "Taxa de quadros",
+      "60 Hz",
+      "O streaming precisava acrescentar o mínimo possível à CPU, à GPU e à thread de renderização."
+    ],
+    [
+      "Memória",
+      "928 MB nos consoles",
+      "O orçamento fixo de streaming, somado a cerca de 400 MB sempre carregados: níveis de mip pequenos, efeitos e arte de interface."
+    ],
+    [
+      "Custo",
+      "menos de 1 ms",
+      "Em uma cena movimentada típica, cerca de metade vai para somar o que os registros da fase dizem e metade para ordenar a lista."
+    ],
+    [
+      "Tempo",
+      "cerca de 10 meses",
+      "O trabalho de streaming, dentro de um jogo que estava em desenvolvimento havia dois anos."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Liberte os artistas primeiro",
+      "text": [
+        "Uma textura é guardada com cópias menores de si mesma, chamadas níveis de mip. Na Titanfall 2, ==qualquer coisa abaixo de 64 KB fica carregada==, e os níveis maiores são acrescentados e descartados um de cada vez. [[talk]]",
+        "Isso permitiu que os artistas acrescentassem quantos níveis quisessem. Um PC topo de linha vê a arte em 4K, e um fraco simplesmente nunca a carrega. Os artistas não receberam uma densidade de texel fixa nem um conjunto de regras de mapeamento a seguir. [[talk]]"
+      ],
+      "number": [
+        "64 KB",
+        "e níveis menores ficam sempre carregados"
+      ]
+    },
+    {
+      "title": "Conte pixels, não só avistamentos",
+      "text": [
+        "Imagine uma passagem de pedra com uma parede de tijolos atrás. As duas estão visíveis, mas a pedra ao seu redor ocupa muito mais da tela, então ela deve nitidificar primeiro. [[talk]]",
+        "Para cada material, o jogo guarda ==quantos pixels cada nível de mip cobriria==, ajustado à sua tela e ao campo de visão. Dividir pelo número de texels do nível dá o valor pela memória. Isso também impede que uma pintura cortada em quatro texturas pequenas fure a fila. [[talk]]"
+      ]
+    },
+    {
+      "title": "Olhe ao redor antes do jogador",
+      "text": [
+        "Uma ferramenta offline corta cada mapa em colunas de 16 pés quadrados. Ela coloca sondas, até 8 por coluna, acima das superfícies em que um jogador poderia ficar, além de pontos que os designers acrescentam. [[talk]]",
+        "De cada sonda, uma placa de vídeo renderiza as seis direções do mundo estático, contando pixels por material e nível de mip. A coluna guarda as maiores contagens entre as sondas, e ==só os 512 registros mais importantes== vão para o disco. [[talk]]"
+      ],
+      "number": [
+        "512",
+        "registros guardados por coluna"
+      ]
+    },
+    {
+      "title": "Uma lista curta de tarefas a cada quadro",
+      "text": [
+        "Em jogo, o jogo lê a coluna do jogador no disco e acrescenta os modelos em movimento. Para eles não projeta triângulos. Na carga, ele soma áreas de triângulo pelo nível de mip de que precisam, e depois reduz isso pela distância. [[talk]]",
+        "Então ordena. Os níveis faltantes mais úteis são carregados e ==os níveis carregados menos úteis são descartados==, numa taxa limitada para que a placa de vídeo não fique sobrecarregada. [[talk]]"
+      ],
+      "number": [
+        "menos de 1 ms",
+        "em uma cena movimentada típica"
+      ]
+    },
+    {
+      "title": "Armas furam a fila",
+      "text": [
+        "Os artistas, diz a Barb, realmente não ficavam felizes quando uma arma ou a cabine de um Titan estava só meio carregada. Então esses modelos em primeira pessoa ==recebem um reforço que quase sempre os carrega por completo== quando visíveis. Isso quebra a regra de que os artistas não podem gastar a memória de outras texturas. [[talk]]",
+        "A missão de viagem no tempo, Effect and Cause, não precisou de nada especial: ela move você para cima e para baixo, e uma coluna cobre os dois tempos. Uma fase de navios gigantes em movimento precisou de um gancho para que a câmera pudesse ser mapeada de volta à posição do navio durante o bake. [[talk]]"
+      ]
+    },
+    {
+      "title": "Mostre o que ele decidiu",
+      "text": [
+        "Uma visão de depuração pinta cada pixel pelo seu estado: o melhor nível carregado está em uso, um mais nítido está carregado do que o necessário, ou a tela quer mais do que tem. [[talk]]",
+        "Quando um material não carregava, eles podiam ficar ali, copiar as coordenadas para a ferramenta offline e obter ==uma imagem por material== mostrando onde ele foi visto e onde ficou escondido. Uma posição ruim de sonda ficou visível. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Pré-calcule o que pode ser visto de cada área, para que o tempo de jogo só consulte e ordene.",
+    "Mantenha os menores níveis de mip sempre carregados, e faça streaming dos grandes um de cada vez.",
+    "Entregue uma visão de depuração que colora cada pixel conforme ele recebeu o detalhe que queria.",
+    "Faça o bake falhar em voz alta, para que uma ferramenta que parou há uma semana seja notada."
+  ],
+  "avoid": [
+    "O mundo é construído ou alterado durante o jogo. Uma ferramenta que olha ao redor com antecedência não tem o que olhar.",
+    "Tudo cabe na memória de uma vez. Carregue tudo e pule o sistema inteiro.",
+    "As fases mudam muitas vezes por dia e você não tem uma máquina para reconstruir os dados."
+  ],
+  "sources": {
+    "talk": "O sistema inteiro em meia hora, com as visões de depuração, o bake e o que ainda parecia ruim.",
+    "vault": "As metas em um parágrafo: mais detalhe, mais armas, pouca CPU ou GPU sobrando."
+  },
+  "searchTitle": "Streaming de texturas da Titanfall 2",
+  "tried": [
+    "Redimensionar texturas por uma cópia gravável pela CPU custava tempo imprevisível do driver. Mudaram para carregar em memória comum e criar a textura a partir dela, uma cópia extra que roda melhor.",
+    "Projetar modelos em movimento a partir de várias rotações rendia pouco e causava bugs: um modelo que girava depressa podia ficar sem streaming. Ficaram com a área de triângulo simples.",
+    "Tentaram deixar jogadores de console jogarem enquanto o jogo ainda estava sendo instalado. Isso exigia banda demais do leitor óptico, e abandonaram.",
+    "Sem como pedir um modelo com antecedência, às vezes escondiam um atrás de uma parede para que as texturas estivessem prontas quando outro aparecesse na frente do jogador."
+  ],
+  "quotes": [
+    "como a maioria das compressões: se você percebe que ela está acontecendo, na prática ela não está funcionando"
+  ]
+}

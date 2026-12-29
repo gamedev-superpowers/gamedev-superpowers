@@ -6,6 +6,7 @@ import LessonMore from '../../components/LessonMore.astro';
 import LessonText from '../../components/LessonText.astro';
 import LevelBadge from '../../components/LevelBadge.astro';
 import Base from '../../layouts/Base.astro';
+import { fill } from '../../lib/fill';
 import {
   chapterOf,
   courseNeighbours,
@@ -18,59 +19,74 @@ import {
   posterUrl,
   searchDescription,
 } from '../../lib/handbook';
-import { areas } from '../../lib/learn';
+import { areasIn } from '../../lib/learn';
 import { lessonContent } from '../../lib/lesson-steps';
 import { renderInline } from '../../lib/markdown';
-import { handbookPageUrl, lessonPageUrl } from '../../lib/site';
+import {
+  chapterTitleIn,
+  handbookAddress,
+  hintOf,
+  lessonAddress,
+  lessonIn,
+  lessonsIn,
+  pageLanguage,
+} from '../../lib/translations';
 import '../../styles/demo.css';
 import '../../styles/handbook.css';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return lessons.map((lesson) => ({ params: { slug: lesson.slug } }));
 }
 
-const lesson = lessons.find(({ slug }) => slug === Astro.params.slug)!;
+const { language, t } = pageLanguage(Astro.url.pathname);
+const lesson = lessonIn(language, Astro.params.slug!)!;
 const chapter = chapterOf(lesson)!;
-const { previous, next } = courseNeighbours(lesson);
+const chapterTitle = chapterTitleIn(language, chapter.id);
+const lessonIndex = chapter.lessons.findIndex(({ slug }) => slug === lesson.slug);
+const { previous, next } = courseNeighbours(lesson, lessonsIn(language));
 const demo = findDemoScripts(lesson.slug);
 const { steps, guide } = lessonContent(lesson);
-const { hint, watch } = demoText(lesson.slug);
+const hint = hintOf(lesson);
+const { watch } = demoText(lesson.slug);
 const poster = posterUrl(lesson.slug);
 const still = poster && `--poster: url(${poster}); --poster-shape: ${await posterShape(lesson.slug)}`;
 const sections = steps
   .filter(({ act }) => act !== 'check' && act !== 'done')
-  .map((step) => (step.kind === 'try' && watch ? { ...step, title: 'Watch it' } : step));
+  .map((step) => (step.kind === 'try' && watch ? { ...step, title: t.handbook.watchIt } : step));
 const nextChapter = next && chapterOf(next)!;
-const { place } = areas.flatMap((area) => area.chapters).find(({ id }) => id === chapter.id)!;
+const { place } = areasIn(language).flatMap((area) => area.chapters).find(({ id }) => id === chapter.id)!;
+const pageUrl = (slug: string) => handbookAddress(language, slug);
 ---
 
 <Base
-  title={`${lesson.name} | The handbook | GameDev Superpowers`}
+  title={fill(t.handbook.articleTitle, { name: lesson.name })}
   description={searchDescription(`${lesson.tagline}. ${lesson.text}`)}
   type="article"
-  canonicalPath={lessonPageUrl(lesson.slug)}
+  canonicalPath={lessonAddress(language, lesson.slug)}
   reading
 >
   <div class="side-layout" data-handbook data-slug={lesson.slug}>
     <HandbookNav lesson={lesson} />
     <div class="side-bar">
-      <button type="button" popovertarget="handbook-nav">Chapters</button>
-      <span>{chapter.title}</span>
-      <button type="button" popovertarget="handbook-toc">On this page</button>
+      <button type="button" popovertarget="handbook-nav">{t.handbook.chapters}</button>
+      <span>{chapterTitle}</span>
+      <button type="button" popovertarget="handbook-toc">{t.handbook.onThisPage}</button>
     </div>
 
     <article class="handbook-page" aria-labelledby="page-title">
       <header class="page-opening">
-        <canvas class="scene" data-world-theme={place} data-world-seed={chapter.lessons.indexOf(lesson) + 2} data-world-hero="right" aria-hidden="true"></canvas>
+        <canvas class="scene" data-world-theme={place} data-world-seed={lessonIndex + 2} data-world-hero="right" aria-hidden="true"></canvas>
         <div class="page-top">
-          <p>{chapter.title} · {chapter.lessons.indexOf(lesson) + 1} of {chapter.lessons.length}</p>
+          <p>{fill(t.handbook.position, { chapter: chapterTitle, at: lessonIndex + 1, total: chapter.lessons.length })}</p>
           <LessonModes slug={lesson.slug} mode="read" />
         </div>
         <h1 id="page-title">{lesson.name}</h1>
         <p class="page-tagline" set:html={renderInline(lesson.tagline.charAt(0).toUpperCase() + lesson.tagline.slice(1))} />
         <p class="page-meta">
           <LevelBadge level={lessonLevel(lesson)} />
-          <span>{lessonMinutes(lesson)} min</span>
+          <span>{fill(t.lesson.minutes, { count: lessonMinutes(lesson) })}</span>
         </p>
       </header>
 
@@ -90,21 +106,21 @@ const { place } = areas.flatMap((area) => area.chapters).find(({ id }) => id ===
       ))}
 
       <footer data-page-end>
-        <LessonMore lesson={lesson} pageUrl={handbookPageUrl} />
+        <LessonMore lesson={lesson} pageUrl={pageUrl} />
         <p class="page-practise">
-          <span>Want to see if it stuck?</span>
-          <a class="btn btn-secondary" href={`${lessonPageUrl(lesson.slug)}#recall`}>Test yourself in the lesson</a>
+          <span>{t.handbook.testPrompt}</span>
+          <a class="btn btn-secondary" href={`${lessonAddress(language, lesson.slug)}#recall`}>{t.handbook.testYourself}</a>
         </p>
-        <nav class="page-turn" aria-label="Previous and next lesson">
+        <nav class="page-turn" aria-label={t.handbook.turnLabel}>
           {previous && (
-            <a href={handbookPageUrl(previous.slug)} rel="prev" data-previous>
-              <small>← Previous</small>
+            <a href={handbookAddress(language, previous.slug)} rel="prev" data-previous>
+              <small>{t.handbook.previous}</small>
               <strong>{previous.name}</strong>
             </a>
           )}
           {next && (
-            <a href={handbookPageUrl(next.slug)} rel="next" data-next>
-              <small>{nextChapter === chapter ? 'Next' : `Next chapter: ${nextChapter!.title}`} →</small>
+            <a href={handbookAddress(language, next.slug)} rel="next" data-next>
+              <small>{nextChapter!.id === chapter.id ? t.handbook.next : fill(t.handbook.nextChapter, { title: chapterTitleIn(language, nextChapter!.id) })} →</small>
               <strong>{next.name}</strong>
               <span set:html={renderInline(next.tagline)} />
             </a>
@@ -114,19 +130,19 @@ const { place } = areas.flatMap((area) => area.chapters).find(({ id }) => id ===
     </article>
 
     <aside class="handbook-toc" id="handbook-toc" popover data-toc>
-      <nav aria-label="On this page">
+      <nav aria-label={t.handbook.onThisPage}>
         <p class="nav-title">
-          <span>On this page</span>
-          <button type="button" class="panel-close" popovertarget="handbook-toc" popovertargetaction="hide">Close</button>
+          <span>{t.handbook.onThisPage}</span>
+          <button type="button" class="panel-close" popovertarget="handbook-toc" popovertargetaction="hide">{t.handbook.close}</button>
         </p>
-        <progress class="nav-progress" data-read-meter value="0" max="1" aria-label="How far you have read" />
+        <progress class="nav-progress" data-read-meter value="0" max="1" aria-label={t.handbook.readMeter} />
         <ol>
           {sections.map((step) => <li><a href={'#' + step.id}>{step.title}</a></li>)}
         </ol>
       </nav>
       {next && (
-        <a class="toc-next" href={handbookPageUrl(next.slug)}>
-          <small>Up next</small>
+        <a class="toc-next" href={handbookAddress(language, next.slug)}>
+          <small>{t.handbook.upNext}</small>
           <strong>{next.name}</strong>
         </a>
       )}

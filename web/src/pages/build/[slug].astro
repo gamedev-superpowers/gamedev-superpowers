@@ -2,25 +2,31 @@
 import DemoPreview from '../../components/DemoPreview.astro';
 import ReportMistake from '../../components/ReportMistake.astro';
 import Base from '../../layouts/Base.astro';
-import { buildPreviewSlug, builds, getBuild, readStarter } from '../../lib/builds';
-import { findDemoScripts, getLesson } from '../../lib/handbook';
+import { buildPreviewSlug, builds, readStarter } from '../../lib/builds';
+import { fill } from '../../lib/fill';
+import { findDemoScripts } from '../../lib/handbook';
 import { renderCodeBlock, renderInline } from '../../lib/markdown';
 import { buildPageUrl, lessonPageUrl, url } from '../../lib/site';
+import { buildsIn, getBuildIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return builds.map((build) => ({ params: { slug: build.slug } }));
 }
 
-const build = getBuild(Astro.params.slug!)!;
+const { language, t } = pageLanguage(Astro.url.pathname);
+const localizedBuilds = buildsIn(language);
+const build = getBuildIn(language, Astro.params.slug!);
 const { starter } = build;
-const position = builds.indexOf(build);
-const previous = builds[position - 1];
-const next = builds[position + 1];
+const position = localizedBuilds.findIndex((b) => b.slug === build.slug);
+const previous = localizedBuilds[position - 1];
+const next = localizedBuilds[position + 1];
 const slides = [
-  { id: 'overview', title: 'Overview', number: '◇' },
-  ...(starter ? [{ id: 'starter', title: 'Starter file', number: '↳' }] : []),
+  { id: 'overview', title: t.build.overview, number: '◇' },
+  ...(starter ? [{ id: 'starter', title: t.build.starterFile, number: '↳' }] : []),
   ...build.steps.map((step, i) => ({ id: 'step-' + (i + 1), title: step.title, number: String(i + 1).padStart(2, '0') })),
-  { id: 'finish', title: 'Review', number: '◎' },
+  { id: 'finish', title: t.build.review, number: '◎' },
 ];
 const previewSlug = buildPreviewSlug(build);
 const previewScripts = previewSlug ? findDemoScripts(previewSlug) : undefined;
@@ -36,48 +42,60 @@ const schema = {
 ---
 
 <Base
-  title={`${build.name.startsWith('Capstone') ? build.name : `Build ${build.name.replace(/^an? /i, 'a ')} from scratch`} | GameDev Superpowers`}
+  title={fill(t.build.detailTitle, { name: build.name })}
   description={`${build.tagline.charAt(0).toUpperCase() + build.tagline.slice(1)}. ${build.why}`}
   type="article"
   schema={schema}
 >
-  <article class="container build" data-build-slug={build.slug}>
+  <article
+    class="container build"
+    data-build-slug={build.slug}
+    data-get-started={t.build.getStarted}
+    data-review-project={t.build.reviewProject}
+    data-step-btn={t.build.stepBtn}
+    data-done-label={t.build.done}
+    data-mark-done-label={t.build.markDone}
+    data-review-unchecked={t.build.reviewUnchecked}
+    data-all-checked={t.build.allChecked}
+  >
     <header>
-      <p class="kicker"><a href={url('build/')}>Build it</a> / Project {String(position + 1).padStart(2, '0')} · {build.level} · {build.time}</p>
+      <p class="kicker">
+        <a href={url('build/')}>{t.site.build}</a> / {fill(t.build.projectNum, { num: String(position + 1).padStart(2, '0') })} · {build.level} · {build.time}
+      </p>
       <h1>{build.name}</h1>
     </header>
     <div class="workshop">
       <aside>
         <div class="completion">
-          <span data-step-count>0 of {build.steps.length} steps checked</span>
-          <progress class="meter" data-step-meter max={build.steps.length} value="0">Build progress</progress>
+          <span data-step-count data-template={t.build.stepsChecked}>{fill(t.build.stepsChecked, { done: 0, total: build.steps.length })}</span>
+          <progress class="meter" data-step-meter max={build.steps.length} value="0">{t.build.buildProgress}</progress>
         </div>
-        <nav aria-label="Project outline">
+        <nav aria-label={t.build.outlineLabel}>
           {slides.map(({id, title, number}) => (
             <a href={'#' + id} data-slide-link={id}><span>{number}</span>{title}</a>
           ))}
         </nav>
-        <select aria-label="Jump to a project step" data-jump>
+        <select aria-label={t.build.jumpStep} data-jump>
           {slides.map(({id, title, number}) => <option value={id}>{number} · {title}</option>)}
         </select>
       </aside>
       <div class="deck">
         <section id="overview" data-slide tabindex="-1">
-          <p class="kicker">Project brief</p>
-          <h2>What you’ll build</h2>
+          <p class="kicker">{t.build.briefKicker}</p>
+          <h2>{t.build.whatBuild}</h2>
           <p class="task">{build.result}</p>
           {previewScripts && previewSlug && (
             <figure>
               <DemoPreview slug={previewSlug} />
-              <figcaption><a href={lessonPageUrl(previewSlug)}>Explore {getLesson(previewSlug).name} →</a></figcaption>
+              <figcaption><a href={lessonPageUrl(previewSlug)}>{fill(t.build.exploreLesson, { name: lessonOrFallback(language, previewSlug).name })}</a></figcaption>
             </figure>
           )}
           <p>{build.why}</p>
-          {build.prereqs?.length ? <div class="links">Build first {build.prereqs.map(slug => <a href={buildPageUrl(slug)}>{getBuild(slug)?.name ?? slug}</a>)}</div> : null}
+          {build.prereqs?.length ? <div class="links">{t.build.buildFirst} {build.prereqs.map(slug => <a href={buildPageUrl(slug)}>{getBuildIn(language, slug)?.name ?? slug}</a>)}</div> : null}
         </section>
         {starter && (
           <section id="starter" data-slide tabindex="-1">
-            <p class="kicker">Project files</p>
+            <p class="kicker">{t.build.filesKicker}</p>
             <h2>{starter.file}</h2>
             <p set:html={renderInline(starter.note)} />
             <div set:html={renderCodeBlock(readStarter(starter.file), starter.file.split('.').pop(), starter.plain)} />
@@ -88,24 +106,24 @@ const schema = {
           const related = step.lessons?.filter(slug => slug !== demo);
           return (
             <section id={'step-' + (index + 1)} data-slide data-step-index={index} tabindex="-1">
-              <p class="kicker">Step {index + 1} / {build.steps.length}</p>
+              <p class="kicker">{fill(t.build.stepOf, { at: index + 1, total: build.steps.length })}</p>
               <h2>{step.title}</h2>
               <p class="task">{step.do}</p>
               {demo && (
                 <figure>
                   <DemoPreview slug={demo} />
-                  <figcaption><a href={lessonPageUrl(demo) + '#simulation'}>Try {getLesson(demo).name} →</a></figcaption>
+                  <figcaption><a href={lessonPageUrl(demo) + '#simulation'}>{fill(t.build.tryLesson, { name: lessonOrFallback(language, demo).name })}</a></figcaption>
                 </figure>
               )}
               <div class="check">
-                <h3>Check your work</h3>
+                <h3>{t.build.checkWork}</h3>
                 <p>{step.check}</p>
-                <button type="button" data-step-toggle={index} aria-pressed="false"><span data-toggle-label>Mark done</span></button>
+                <button type="button" data-step-toggle={index} aria-pressed="false"><span data-toggle-label>{t.build.markDone}</span></button>
               </div>
-              {related?.length ? <div class="links">{related.map(slug => <a href={lessonPageUrl(slug)}>{getLesson(slug).name} →</a>)}</div> : null}
+              {related?.length ? <div class="links">{related.map(slug => <a href={lessonPageUrl(slug)}>{lessonOrFallback(language, slug).name} →</a>)}</div> : null}
               {step.sources?.length ? (
                 <details>
-                  <summary>Further reading ({step.sources.length})</summary>
+                  <summary>{fill(t.build.furtherReading, { count: step.sources.length })}</summary>
                   {step.sources.map(source => <div>
                     <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} ↗</a>
                     <span> {[source.by, source.year].filter(Boolean).join(', ')}</span>
@@ -117,19 +135,19 @@ const schema = {
           );
         })}
         <section id="finish" data-slide tabindex="-1">
-          <p class="kicker">Project review</p>
-          <h2>Test the finished build</h2>
+          <p class="kicker">{t.build.reviewKicker}</p>
+          <h2>{t.build.testFinished}</h2>
           <p>{build.result}</p>
-          <a data-unfinished href="#step-1">Review unchecked steps →</a>
-          {build.stretch?.length ? <><h3>Bonus challenges</h3><ul>{build.stretch.map(idea => <li>{idea}</li>)}</ul></> : null}
+          <a data-unfinished href="#step-1">{t.build.reviewUnchecked}</a>
+          {build.stretch?.length ? <><h3>{t.build.bonusChallenges}</h3><ul>{build.stretch.map(idea => <li>{idea}</li>)}</ul></> : null}
           <div class="links">
             {previous && <a href={buildPageUrl(previous.slug)}>← {previous.name}</a>}
             {next && <a href={buildPageUrl(next.slug)}>{next.name} →</a>}
           </div>
         </section>
-        <nav class="pager" aria-label="Change slide" hidden>
-          <a data-back>← Back</a>
-          <a data-next>Next →</a>
+        <nav class="pager" aria-label={t.build.changeSlide} hidden>
+          <a data-back>{t.build.back}</a>
+          <a data-next>{t.build.next}</a>
         </nav>
       </div>
     </div>
@@ -168,7 +186,12 @@ const schema = {
     if (!next.hidden) {
       const id = slides[index + 1].id;
       next.href = '#' + id;
-      next.textContent = id === 'starter' ? 'Get started →' : id === 'finish' ? 'Review project →' : 'Step ' + id.slice(5) + ' →';
+      next.textContent =
+        id === 'starter'
+          ? (root.dataset.getStarted ?? 'Get started →')
+          : id === 'finish'
+            ? (root.dataset.reviewProject ?? 'Review project →')
+            : (root.dataset.stepBtn ?? 'Step {num} →').replace('{num}', id.slice(5));
     }
     if (focus) {
       active.focus({preventScroll: true});
@@ -222,12 +245,17 @@ const schema = {
       const isDone = done.has(idx);
       btn.setAttribute('aria-pressed', String(isDone));
       const label = btn.querySelector('[data-toggle-label]');
-      if (label) label.textContent = isDone ? 'Done' : 'Mark done';
+      if (label) label.textContent = isDone ? (root.dataset.doneLabel ?? 'Done') : (root.dataset.markDoneLabel ?? 'Mark done');
     });
     const first = stepItems.find(item => !done.has(Number(item.dataset.stepIndex)));
     review.href = first ? '#' + first.id : '#overview';
-    review.textContent = first ? 'Review unchecked steps →' : 'All steps checked ✓ · Back to overview';
-    if (countEl) countEl.textContent = `${done.size} of ${stepItems.length} steps checked`;
+    review.textContent = first
+      ? (root.dataset.reviewUnchecked ?? 'Review unchecked steps →')
+      : (root.dataset.allChecked ?? 'All steps checked ✓ · Back to overview');
+    if (countEl) {
+      const tpl = countEl.dataset.template ?? '{done} of {total} steps checked';
+      countEl.textContent = tpl.replace('{done}', String(done.size)).replace('{total}', String(stepItems.length));
+    }
     if (meterEl) meterEl.value = done.size;
   };
 

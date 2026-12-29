@@ -1,0 +1,43 @@
+{
+  "source": "3e0215129dfe",
+  "name": "GPUs baseadas em tiles: o que carregar e armazenar",
+  "title": "GPUs baseadas em tiles: load e store no mobile",
+  "tagline": "No celular, diga o que cada passe precisa ler e manter, ou pague por telas inteiras que ninguém olha.",
+  "text": "Sua cena roda bem no desktop e, em um celular ou headset standalone, perde milissegundos antes de desenhar qualquer coisa interessante. Muitas vezes a GPU está copiando uma tela inteira para dentro de si no início de um passe e escrevendo de volta um depth buffer que nada jamais vai ler.\n\nUma GPU mobile geralmente trabalha em ==tiles==. Ela primeiro descobre quais triângulos tocam cada pequeno quadrado da tela e depois finaliza um quadrado por vez em uma pequena memória ao lado dos núcleos de shader. A Mali da Arm usa tiles de 16 × 16 pixels. Blending e testes de profundidade acontecem nessa memória, então são baratos. Só a viagem de ida e volta à memória principal custa energia e tempo.\n\nVocê controla essa viagem para cada attachment — as imagens de cor, profundidade e stencil nas quais um passe desenha. A ==load action== diz o que buscar antes do passe: o conteúdo antigo, uma cor de limpeza ou nada. A ==store action== diz o que escrever depois dele: manter ou jogar fora. A profundidade normalmente termina como jogar fora. Uma configuração esquecida parece correta na tela e só aparece em um profiler.\n\nA mesma regra molda o ==MSAA==. As amostras extras podem ser calculadas em média na memória do tile e apenas os pixels finais escritos fora. Se você resolver em uma etapa separada, cada amostra vai para a memória e volta. Dividir um passe em dois tem o mesmo efeito, por isso passes extras em tela cheia doem muito mais aqui do que em uma placa desktop.",
+  "sections": {
+    "Implementation example": "A Meta mostra um perfil de um eye buffer de 1216 × 1344 que carrega e armazena o que não precisa. Carregar cor e profundidade leva cerca de 1,5 ms de uma superfície de 10,6 ms, e armazenar profundidade e stencil outros 0,9 ms. Limpe ou invalide no início, descarte a profundidade no final, e essas linhas encolhem.",
+    "When to use it": "Verifique as ações de load e store em qualquer jogo que rode em celulares, headsets standalone ou outro hardware baseado em tiles, e novamente sempre que adicionar uma câmera, render texture ou passe de pós-processamento.",
+    "Why it matters today": "No desktop, costuma-se pular o clear para economizar trabalho. Em um tiler, um clear ou invalidate é o que avisa o driver para não buscar a imagem antiga, então esse hábito precisa ser invertido.",
+    "Common mistakes": "Deixar a profundidade configurada para store porque é o padrão. Resolver MSAA como um passe próprio. Copiar a tela no meio do frame para um efeito, o que força um store e um load. Manter uma imagem transiente como uma alocação real na memória."
+  },
+  "question": {
+    "question": "O passe principal de um jogo mobile carrega a profundidade no início e a armazena no final. Nenhum outro passe lê a profundidade. O que você configura?",
+    "answers": [
+      "Limpar no load e não armazenar no final",
+      "Carregar como antes e armazenar na metade do tamanho",
+      "Limpar no load e armazenar para o próximo frame"
+    ],
+    "why": "A profundidade antiga nunca é necessária e a nova nunca é lida, então nenhuma das duas viagens à memória é necessária.",
+    "practice": [
+      {
+        "question": "Ligar 4x MSAA em um celular custa muito mais do que o esperado. A captura mostra um resolve depois do passe. O que você muda?",
+        "answers": [
+          "Resolver dentro do passe e descartar as imagens de amostra",
+          "Baixar para 2x e manter o resolve onde está agora",
+          "Mover o resolve para depois dos passes de pós-processamento"
+        ],
+        "why": "Amostras que ficam na memória do tile são baratas. Escrever todas elas fora e ler de volta é o que pesa."
+      },
+      {
+        "question": "Um efeito de distorção copia a tela na metade do frame. Fica ótimo no desktop e lento em um headset. Por quê?",
+        "answers": [
+          "O passe é quebrado, então os tiles são armazenados e depois carregados novamente",
+          "A cópia faz o shading de cada pixel da tela duas vezes no buffer de cada olho",
+          "O headset ordena os triângulos novamente após cada cópia"
+        ],
+        "why": "Um tiler só consegue manter uma imagem local enquanto o mesmo passe continua. Lê-la em outro lugar a obriga a passar pela memória principal."
+      }
+    ]
+  },
+  "hint": "Vire as quatro chaves sob a máquina e observe o tráfego. Três das quatro viagens podem sumir e a tartaruga continua igual. Depois mantenha apenas a profundidade e veja o que sobra. Pressione um tile da imagem para enviá-lo devagar: as torres mostram seus pixels, e as mais altas estão mais perto de você."
+}

@@ -1,0 +1,78 @@
+{
+  "source": "85f944cf2f51",
+  "name": "Integração numérica",
+  "title": "Integração de Verlet vs Euler: integradores de física em jogos",
+  "tagline": "Veja a ordem de atualização mudar a energia de uma mola",
+  "text": "Um carrinho em uma mola, sem motor e sem atrito, deveria oscilar para frente e para trás na mesma amplitude para sempre. Escreva o código mais óbvio para isso e cada oscilação fica um pouco maior, até o carrinho sair voando do trilho.\n\nA simulação avança em passos pequenos, com duas linhas de código em cada um. Uma deixa a mola mudar a velocidade do carrinho, e a outra usa essa velocidade para mover o carrinho. Mover primeiro, com a velocidade antiga, chama-se ==Euler explícito==. Essa velocidade já está desatualizada, e o pequeno erro adiciona energia a cada passo. Pegue uma mola que oscila uma vez por segundo, a 60 passos por segundo. Depois de dez segundos, sua energia é cerca de 695 vezes o que era.\n\nAgora troque as duas linhas. Mudar a velocidade primeiro e depois mover com a nova é o ==Euler semi-implícito==, e a maioria das engines de física usa isso. Os erros quase se cancelam a cada oscilação. Na demo, ele controla o carrinho de baixo. Reduza a taxa da física e o carrinho de cima escapa mais cedo, enquanto o de baixo fica perto das suas marcas.\n\nA troca não custa nada, mas tem um limite. Quando uma mola é tão rígida que uma oscilação completa leva apenas cerca de três passos, a ordem melhor também explode. Aí você precisa de passos mais curtos ou de uma mola mais macia.",
+  "sections": {
+    "When to use it": "Olhe para o integrador quando algo ganha energia: uma mola que oscila mais alto a cada ciclo, uma órbita que espirala para fora, um pêndulo que nunca se acomoda ou uma junta rígida que explode quando o passo fica maior. Escreva seu próprio passo para cordas, tecidos, cabelo e brinquedos de órbita (Euler semi-implícito ou Verlet), para projéteis com fórmula fechada e para simulações determinísticas em que você precisa controlar cada operação. Não substitua o integrador dentro de uma engine de física para corrigir tremedeira ou tunneling. Isso vem dos contatos e do tamanho do passo, e RK4 não vai curar.",
+    "Implementation example": "```\n// Euler semi-implícito: o passo que a maioria das engines usa\nfunction step(b, dt) {\n  b.v += (b.force / b.mass + gravity) * dt;   // velocidade primeiro\n  b.x += b.v * dt;                            // depois move com a NOVA velocidade\n}\n// Euler explícito troca essas duas linhas e ganha energia a cada passo\n\n// velocity Verlet: uma chamada de força por passo, segunda ordem\nx += v * dt + 0.5 * a * dt * dt;\naNew = force(x) / mass;\nv += 0.5 * (a + aNew) * dt;  a = aNew;\n\n// o teste: energia total de uma mola sem amortecimento\nE = 0.5 * m * v * v + 0.5 * k * x * x;\n// semi-implícito a 60 Hz: oscila cerca de 5%, termina dentro de 1% após 10 oscilações completas\n// Euler explícito a 60 Hz: termina perto de 700x o início\n```",
+    "Common mistakes": "Atualizar a posição antes da velocidade, o que é Euler explícito e adiciona energia silenciosamente. Usar delta time variável, fazendo o mesmo input gerar movimento diferente em máquinas diferentes e uma mola fixa ultrapassar seu limite de estabilidade em um frame lento. Recorrer ao RK4 por ser mais preciso e descobrir que ele perde energia em passos longos e custa quatro avaliações de força por corpo. Julgar a energia por um único instante, quando a energia do Euler semi-implícito oscila dentro de cada ciclo e precisa ser comparada ao longo de ciclos inteiros. Adicionar amortecimento para esconder uma explosão em vez de reduzir a rigidez ou o passo. Misturar o estado apenas de posição de uma partícula Verlet com código que escreve velocidades, fazendo os dois discordarem."
+  },
+  "family": {
+    "intro": "Os métodos abaixo, do mais antigo ao mais recente. Todos leem as mesmas forças; eles diferem no que fazem com elas.",
+    "rows": [
+      {
+        "name": "Euler explícito (forward)",
+        "when": "1768",
+        "idea": "Move com a velocidade antiga e depois atualiza a velocidade.",
+        "cost": "1 avaliação de força por passo",
+        "good": "O código mais simples possível.",
+        "bad": "Adiciona energia a cada passo; instável para molas em qualquer tamanho de passo."
+      },
+      {
+        "name": "Verlet / velocity Verlet",
+        "when": "1967",
+        "idea": "Deriva a velocidade das duas últimas posições, ou faz a média da aceleração antiga com a nova.",
+        "cost": "1 avaliação de força por passo",
+        "good": "Segunda ordem, simplético, e restrições viram projeções de posição.",
+        "bad": "A velocidade é implícita, então atrito e amortecimento baseados em velocidade exigem cuidado."
+      },
+      {
+        "name": "Euler semi-implícito (simplético)",
+        "when": "Anos 1950",
+        "idea": "Atualiza a velocidade primeiro e depois move com a nova velocidade.",
+        "cost": "1 avaliação de força por passo",
+        "good": "A energia oscila, mas não cresce; é o padrão das engines de jogos.",
+        "bad": "Primeira ordem, então órbitas e oscilações saem de fase aos poucos."
+      },
+      {
+        "name": "Runge-Kutta 4 (RK4)",
+        "when": "1901",
+        "idea": "Amostra as forças quatro vezes ao longo do passo e as combina.",
+        "cost": "4 avaliações de força por passo",
+        "good": "Muito preciso em passos pequenos com movimento suave.",
+        "bad": "Perde energia lentamente, custa quatro vezes mais e não combina bem com contatos."
+      },
+      {
+        "name": "Euler implícito (backward)",
+        "when": "Anos 1990 em gráficos",
+        "idea": "Resolve o estado no fim do passo usando forças avaliadas lá.",
+        "cost": "uma resolução linear por passo",
+        "good": "Estável em qualquer passo, ideal para tecidos muito rígidos.",
+        "bad": "Amortece demais o movimento e precisa de um solver, por isso é raro em engines de corpos rígidos."
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma mola ganha energia a 60 Hz sem força externa nem amortecimento. A posição usa a velocidade antiga. Qual experimento isola a ordem de atualização?",
+    "answers": [
+      "Avançar a velocidade primeiro no mesmo passo e traçar a energia por vários períodos",
+      "Adicionar arrasto até a mola voltar à amplitude original após um período",
+      "Mudar a constante da mola e dobrar o passo enquanto traça a velocidade máxima"
+    ],
+    "why": "Trocar as duas atualizações muda apenas o integrador. Amortecimento pode esconder o ganho de energia e um passo diferente muda a estabilidade.",
+    "practice": [
+      {
+        "question": "Uma mola de suspensão rígida explode a 60 Hz, embora o código use Euler semi-implícito. Sua frequência angular é 150 rad/s, cerca de 24 oscilações por segundo. O que está errado?",
+        "answers": [
+          "O passo é longo demais: 150 / 60 = 2,5, e o método só se mantém abaixo de 2",
+          "O método explode com toda mola que não tem arrasto do ar",
+          "A mola é rígida demais para floats normais e precisa de precisão dupla"
+        ],
+        "why": "O Euler semi-implícito só é estável enquanto a frequência angular vezes o passo fica abaixo de 2, o que dá cerca de três passos por oscilação. Passos mais curtos ou uma mola mais macia resolvem. Uma mola mais macia não precisa de arrasto para ficar estável, e números mais exatos não mudam o limite."
+      }
+    ]
+  },
+  "hint": "Sem motor, sem atrito. O carrinho deve ficar entre as duas marcas. O traço registra o deslocamento na mesma escala em ambas as faixas."
+}

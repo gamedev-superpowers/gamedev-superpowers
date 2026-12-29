@@ -1,0 +1,41 @@
+{
+  "source": "5f9220d1305b",
+  "name": "Colisão em tiles",
+  "title": "Colisão em mapa de tiles: um eixo por vez, sem enroscar",
+  "tagline": "Consulte só os tiles no seu caminho, um eixo por vez",
+  "text": "Seu herói corre por um chão plano e trava do nada. Não há nada ali. Ou você pula para baixo e para a direita na quina de um único bloco, e em um build pousa em cima enquanto no próximo bate na lateral. Os dois bugs vêm de como o jogo pergunta ao mapa o que é sólido.\n\nUm mapa de tiles é uma grade, então perguntar é barato. Divida uma borda da sua caixa pelo tamanho do tile e você tem sua coluna ou linha. Só os tiles que a caixa cobriria precisam ser olhados, não importa o tamanho da fase. Depois ==mova um eixo por vez==. Dê o passo lateral e pare no primeiro tile sólido. Em seguida dê o passo para cima ou para baixo e faça o mesmo. Empurre na diagonal contra uma parede e você desliza por ela, porque só a metade bloqueada do movimento se perde.\n\nA ordem é uma regra do seu jogo. Naquele bloco isolado, mover de lado primeiro faz você pousar em cima, e cair primeiro joga você contra a lateral. Escolha uma e mantenha. O guia de jogos de plataforma de Rodrigo Monteiro recomenda ir de lado primeiro se você pretende adicionar rampas.\n\nGuarde a posição em pixels inteiros e mantenha a fração que sobrou em um ==resto==, como fazem Celeste e TowerFall. A 0,4 pixel por passo a caixa espera e depois anda um. Encostar na parede passa a significar encostar exatamente nela.\n\nSe em vez disso você der a cada tile seu próprio collider em uma engine de física, uma caixa deslizando pode tropeçar na emenda entre dois tiles de chão. Erin Catto, criador do Box2D, chama isso de ==colisões fantasma==. O laço acima nunca as encontra, já que um chão em que você só encosta não se sobrepõe a você. O preço de escrever por conta própria é que rampas, chãos móveis e cada canto agora são responsabilidade sua.",
+  "sections": {
+    "When to use it": "Use seu próprio laço de tiles quando a fase for uma grade e o personagem precisar de movimento exato e repetível: plataformas, aventuras top-down, jogos de quebra-cabeça. Quando objetos precisam girar, empilhar ou quicar uns nos outros, use uma engine de física e una os tiles do chão em formas mais longas.",
+    "Implementation example": "```\nT = 16                                  // tamanho do tile em pixels\nfunction blocked(x, y, w, h):\n    for ty in floor(y / T) .. floor((y + h - 1) / T):\n        for tx in floor(x / T) .. floor((x + w - 1) / T):\n            if solid(tx, ty): return true\n    return false\n\nfunction moveAxis(body, axis, amount):   // chame para x, depois para y\n    body.rest[axis] += amount\n    pixels = round(body.rest[axis])\n    body.rest[axis] -= pixels\n    repeat abs(pixels) times:\n        next = copy of body.pos; next[axis] += sign(pixels)\n        if blocked(next.x, next.y, body.w, body.h):\n            body.speed[axis] = 0; body.rest[axis] = 0; return\n        body.pos = next\n```",
+    "Common mistakes": "Testar a linha em y + h em vez de y + h - 1, fazendo uma caixa apoiada no chão contar como dentro dele e não conseguir andar. Testar só os quatro cantos de uma caixa mais alta que um tile, deixando um único tile espetar no meio dela. Mover mais de um tile em um único salto sem checar os tiles intermediários. Mover os dois eixos primeiro e depois empurrar para fora pelo lado mais próximo, o que escolhe o lado errado nas quinas. Arredondar posições negativas em direção a zero; use floor."
+  },
+  "question": {
+    "question": "Sua caixa desliza por um chão feito com um collider por tile e às vezes trava em uma emenda. O que você tenta primeiro?",
+    "answers": [
+      "Unir os tiles do chão em formas mais longas para eliminar as bordas internas",
+      "Aumentar a taxa de física para a caixa afundar um pouco menos no chão",
+      "Zerar o atrito do chão para a caixa escorregar pela emenda"
+    ],
+    "why": "A caixa tropeça na lateral do próximo tile, então a correção é remover essa lateral. Uma taxa maior ainda deixa alguma sobreposição, e atrito não tem nada a ver com bater em uma borda.",
+    "practice": [
+      {
+        "question": "Empurrar na diagonal contra uma parede para o jogador por completo. O código move os dois eixos e desfaz o movimento se algo se sobrepõe. O que você muda?",
+        "answers": [
+          "Mover e testar x, depois mover e testar y, mantendo a parte que estiver livre",
+          "Desfazer apenas metade do movimento e tentar de novo até a caixa ficar livre",
+          "Deixar a caixa de colisão da parede um pouco mais fina que a arte desenhada ali"
+        ],
+        "why": "Testar cada eixo separado descarta só a metade bloqueada. Dividir o movimento ao meio ainda aponta para a parede, e uma parede mais fina só desloca o problema alguns pixels."
+      },
+      {
+        "question": "As posições são em pixels inteiros e um caixote lento anda 0,4 pixel por passo. Ele nunca se move. O que corrige isso?",
+        "answers": [
+          "Somar cada passo a um resto guardado e mover quando arredondar para um pixel",
+          "Arredondar todo passo para cima para um pixel inteiro antes de testar nos tiles",
+          "Multiplicar todas as velocidades por três para que cada passo chegue a pelo menos um pixel"
+        ],
+        "why": "O resto guarda o que o arredondamento jogaria fora. Arredondar para cima faz o caixote andar 2,5 vezes mais rápido do que deveria, e escalar velocidades muda o jogo para esconder um problema de aritmética."
+      }
+    ]
+  }
+}

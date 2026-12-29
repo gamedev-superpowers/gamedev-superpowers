@@ -1,0 +1,42 @@
+{
+  "source": "fb1d266a0de3",
+  "name": "Neve e lama deformáveis",
+  "title": "Neve deformável: pegadas e rastros",
+  "tagline": "guarde uma pequena imagem do que afundou no chão e deixe a neve ler isso",
+  "text": "Seu herói anda na neve fresca e não deixa nada para trás. Decals de pegadas ajudam por alguns passos, depois se repetem, e não sabem nada sobre uma capa arrastada, um corpo jogado no chão ou uma caixa que deslizou. Você precisaria de um decal para cada parte capaz de tocar o chão.\n\nA resposta comum é parar de pensar em pegadas e registrar o ==deslocamento== em uma textura. Coloque uma câmera de projeção ortográfica sob a neve, olhando para cima, e deixe que ela veja apenas o que pode afundar nela. O que ela desenha é somado a um ==mapa de altura de rastros== mantido de frame em frame. O shader de neve lê esse mapa para afundar a superfície, expor o que há por baixo e inclinar a iluminação. Neve nova caindo é uma subtração por atualização, que preenche os rastros devagar de volta.\n\nA WB Games Montreal lançou isso nos telhados de Batman: Arkham Origins. No PS3 e Xbox 360 o mesh da neve permaneceu plano e ==relief mapping== no pixel shader simulou a profundidade, para que uma luta ou um anjo na neve aparecesse sem triângulos extras. A equipe relatou menos de 1 ms de tempo de GPU para atualizar o mapa de altura e cerca de 2 MB de memória. A versão de PC usou tessellation para mover vértices reais, fazendo as sombras acompanharem os rastros.\n\nO custo está na cobertura e no detalhe. Um mapa de tamanho fixo cobre uma área fixa, então rastros longe do jogador se perdem a menos que você os salve. Afundar geometria real exige vértices onde o rastro está, o que significa tessellation ou um trecho denso que acompanha o jogador. Lama e areia usam o mesmo mapa, com outro material e preenchimento mais lento, ou nenhum.",
+  "sections": {
+    "When to use it": "Use quando personagens, veículos ou objetos passam tempo em uma superfície macia vista de perto pela câmera, e o rastro diz algo: por onde um inimigo passou, onde o jogador esteve. Use decals quando só botas tocam o chão e as marcas podem ser iguais, e apenas um normal map quando a câmera está longe. Um jogo que guarda os rastros do mundo inteiro para sempre precisa de outro design com tiles salvos.",
+    "Implementation example": "```\n// trail[n] = profundidade da neve pressionada, 0..1, uma textura ao redor do jogador\ncapture = renderPressers(orthoCameraBelowSnow)      // profundidade de cada objeto sob a superfície\nfor texel:\n    wp      = worldPosition(texel)\n    old     = sample(trailPrevious, wp) if wasInsideLastFrame(wp) else 0\n    fresh   = blur4(capture, texel)\n    trail   = max(old - refillPerSecond * dt, fresh)\n\n// vertex ou pixel shader da neve\nd        = sample(trail, worldPosition.xz)\nheight  -= d * snowDepth\nalbedo   = lerp(freshSnow, packedSnow, d)\nnormal   = normalFromHeightDifferences(trail, texelSize)\n```",
+    "Common mistakes": "Olhar de cima para baixo, fazendo um tronco largo ou uma esfera imprimir todo o contorno mesmo quando só uma pequena parte encosta. Mover a área de captura sem deslocar o rastro guardado, fazendo cada marca deslizar junto com o jogador. Limpar o mapa a cada frame, o que deixa marcas apenas sob os objetos que estão ali agora. Afundar um mesh com poucos vértices, transformando rastros em triângulos serrilhados. Deixar as normais planas, fazendo o afundamento desaparecer sob sol baixo. Gameplay que depende do rastro lendo o mapa de volta da GPU a cada frame e causando stall."
+  },
+  "question": {
+    "question": "Os rastros na neve funcionam, mas uma criatura grande deitada perto do jogador deixa uma marca muito mais larga do que a parte dela que toca a neve. O que você muda primeiro?",
+    "answers": [
+      "Capturar de baixo da superfície e guardar só o que está abaixo dela, para partes suspensas não aparecerem",
+      "Aumentar a resolução do mapa de rastros para o contorno da criatura ter mais texels",
+      "Borrar mais a máscara capturada para as bordas grandes demais da marca sumirem suavemente"
+    ],
+    "why": "Uma visão de cima vê o contorno mais largo do objeto, quer aquela parte toque o chão ou não. Uma visão de baixo da neve vê apenas as partes que afundam nela. Mais texels desenham a forma errada com mais nitidez, e o desfoque a deixa ainda mais larga.",
+    "practice": [
+      {
+        "question": "Os rastros ficam limpos até o jogador correr, e então toda marca antiga desliza pelo chão na direção do movimento. A câmera de captura acompanha o jogador. Qual é a falha provável?",
+        "answers": [
+          "O mapa guardado não é deslocado pelo quanto a janela se moveu, então texels antigos agora representam lugares novos",
+          "A taxa de preenchimento é aplicada por frame, então marcas antigas somem de forma desigual enquanto o jogador corre",
+          "A câmera de captura renderiza depois da neve, então o rastro é desenhado um frame atrás do jogador"
+        ],
+        "why": "Um texel guarda um ponto no chão. Quando a janela se move, o mapa anterior precisa ser amostrado na mesma posição de mundo, ou deslocado em texels inteiros. Um frame de atraso ou preenchimento desigual não faz marcas antigas viajarem."
+      },
+      {
+        "question": "O mapa de rastros parece detalhado e correto na sua visualização de debug. Mas com o sol alto no céu, a neve no jogo parece plana. O que tem mais chance de revelar os rastros?",
+        "answers": [
+          "Calcular as normais a partir do mapa de rastros e deixar a neve compactada um pouco mais escura",
+          "Dobrar o número de vértices para cada rastro ter um contorno mais suave de perto",
+          "Atualizar o mapa de rastros duas vezes mais rápido para não perder passos rápidos"
+        ],
+        "why": "O mapa está certo, então o problema é a iluminação. Sob sol alto, um rastro raso não projeta sombra. Você só consegue vê-lo quando suas inclinações são iluminadas de forma diferente, que é o que as normais fazem, ou quando a neve compactada tem outra cor. Mais vértices com as mesmas normais planas continuam parecendo planos."
+      }
+    ]
+  },
+  "hint": "Toque na neve para jogar a bola, ou segure e arraste para desenhar com ela. O cachorro segue. A imagem laranja é o que a câmera sob o chão vê neste momento: só as partes que estão dentro da neve. A imagem azul é o mapa: tudo o que foi pressionado até agora, menos um pouco de neve nova. Teste a câmera de cima e olhe as marcas: orelhas e rabo deixam rastros mesmo sem nunca tocar a neve. Depois limpe o mapa a cada frame, ou faça nevar forte. As opções abaixo mudam o tamanho do mapa e as duas coisas que tornam uma marca fácil de ver."
+}

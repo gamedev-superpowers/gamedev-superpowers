@@ -1,37 +1,39 @@
 ---
 import '../../styles/art-library.css';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
 import { artAnchor } from '../../lib/art';
-import { getLesson } from '../../lib/handbook';
+import { fill } from '../../lib/fill';
 import { lessonUrl } from '../../lib/site';
+import { artDataIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
 
-interface Word {
-  term: string;
-  text: string;
-  lesson: string;
-}
-const words: Word[] = JSON.parse(readFileSync(resolve('../data/art/words.json'), 'utf8'));
+const {
+  language,
+  t: { art: t },
+} = pageLanguage(Astro.url.pathname);
+const { words } = artDataIn(language);
 ---
 
-<Base
-  title="Art words for game developers, in plain language | GameDev Superpowers"
-  description="Value, chroma, gamut, tangent, notan, kerning: the words artists use, each explained in one or two plain sentences with a lesson that shows it."
->
-  <section class="container art-library" data-words>
+<Base title={t.wordsTitle} description={t.wordsDesc}>
+  <section
+    class="container art-library"
+    data-words
+    data-quiz-me={t.quizMe}
+    data-show-all={t.showAllMeanings}
+    data-words-count={t.wordsCount}
+    data-no-matches={t.noWordMatches}
+  >
     <header class="page-head">
       <ArtTabs current="words" />
-      <h1>Words for what you see</h1>
-      <p class="lead">A thing with a name is easier to notice the next time, and easier to ask for.</p>
+      <h1>{t.wordsHeading}</h1>
+      <p class="lead">{t.wordsLead}</p>
     </header>
 
     <div>
       <div class="word-bar">
-        <input type="search" aria-label="Search words" placeholder="Search, for example soft or shadow" autocomplete="off" data-word-search />
-        <button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" data-word-quiz>Quiz me</button>
-        <p class="muted" role="status" data-word-count>{words.length} words</p>
+        <input type="search" aria-label={t.searchWords} placeholder={t.searchPlaceholder} autocomplete="off" data-word-search />
+        <button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" data-word-quiz>{t.quizMe}</button>
+        <p class="muted" role="status" data-word-count>{fill(t.wordsCount, { count: words.length })}</p>
       </div>
 
       <dl class="words" data-word-list>
@@ -40,9 +42,9 @@ const words: Word[] = JSON.parse(readFileSync(resolve('../data/art/words.json'),
             <div data-word id={artAnchor(word.term)} data-search={`${word.term} ${word.text}`.toLowerCase()}>
               <dt>{word.term}</dt>
               <dd>
-                <button type="button" class="link-quiet" data-reveal hidden>Show the meaning<span class="visually-hidden"> of {word.term}</span></button>
+                <button type="button" class="link-quiet" data-reveal hidden>{t.showMeaning}<span class="visually-hidden"> ({word.term})</span></button>
                 <span data-meaning>{word.text}</span>
-                <a class="link-primary" href={lessonUrl(word.lesson)} data-meaning>{getLesson(word.lesson).name}</a>
+                <a class="link-primary" href={lessonUrl(word.lesson)} data-meaning>{lessonOrFallback(language, word.lesson).name}</a>
               </dd>
             </div>
           ))
@@ -59,6 +61,10 @@ const words: Word[] = JSON.parse(readFileSync(resolve('../data/art/words.json'),
   const count = root.querySelector<HTMLElement>('[data-word-count]')!;
   const list = root.querySelector<HTMLElement>('[data-word-list]')!;
   const items = [...list.querySelectorAll<HTMLElement>('[data-word]')];
+  const quizMe = root.dataset.quizMe ?? 'Quiz me';
+  const showAll = root.dataset.showAll ?? 'Show all meanings';
+  const wordsCount = root.dataset.wordsCount ?? '{count} words';
+  const noMatches = root.dataset.noMatches ?? 'No word matches. Try a shorter one.';
   let quizzing = false;
 
   const filter = () => {
@@ -68,7 +74,7 @@ const words: Word[] = JSON.parse(readFileSync(resolve('../data/art/words.json'),
       item.hidden = !terms.every((term) => item.dataset.search!.includes(term));
       if (!item.hidden) shown++;
     }
-    count.textContent = shown ? `${shown} ${shown === 1 ? 'word' : 'words'}` : 'No word matches. Try a shorter one.';
+    count.textContent = shown ? wordsCount.replace('{count}', String(shown)) : noMatches;
   };
   const reveal = (item: HTMLElement, open: boolean) => {
     item.querySelectorAll<HTMLElement>('[data-meaning]').forEach((part) => (part.hidden = !open));
@@ -79,7 +85,7 @@ const words: Word[] = JSON.parse(readFileSync(resolve('../data/art/words.json'),
   quiz.addEventListener('click', () => {
     quizzing = !quizzing;
     quiz.setAttribute('aria-pressed', String(quizzing));
-    quiz.textContent = quizzing ? 'Show all meanings' : 'Quiz me';
+    quiz.textContent = quizzing ? showAll : quizMe;
     const order = quizzing
       ? items.map((item) => [Math.random(), item] as const).sort((a, b) => a[0] - b[0]).map(([, item]) => item)
       : items;

@@ -1,0 +1,41 @@
+{
+  "source": "f3aaf1a71392",
+  "name": "Armas em primeira pessoa",
+  "title": "Viewmodels em FPS: FOV da arma, recorte na parede, sway e bob",
+  "tagline": "A arma na sua tela é um objeto de cena com regras próprias de câmera",
+  "text": "Você encosta em uma parede e seu rifle entra nela pelo cano, como se o reboco fosse névoa. Ou você abre o campo de visão para enxergar mais, e a arma se estica virando um bastão comprido segurado por mãos gigantes.\n\nOs braços e a arma que você vê em primeira pessoa são chamados de ==viewmodel==, e costumam ser desenhados com seu próprio ==campo de visão==. Assim o mundo pode abrir enquanto a arma mantém a forma que o animador deu a ela. Em Destiny, os designers mudavam o valor do mundo o tempo todo enquanto braços e armas ficavam travados no deles, para que os animadores não precisassem refazer conteúdo pronto. A Valve escolheu 54 graus para as mãos em Team Fortress 2, perto de uma câmera de 35 mm, porque era o que parecia mais natural.\n\nPara manter a arma fora das paredes, desenhe-a de modo que o mundo não possa ficar na frente dela. Um caminho é um passe separado. Outro é encolhê-la em direção ao seu olho, o que parece igual dali. A Unreal faz o segundo, e sua arma encolhida não projeta sombra no mundo, então um corpo em tamanho real precisa projetá-la.\n\nDepois ela precisa se mover: uma leve flutuação parado, um ==bob== a cada passo, um ==sway== que acompanha atrasado quando você gira, um afundamento ao aterrissar. Mantenha tudo isso longe do meio da tela, que David Helsby da Bungie chama de corredor de combate, porque é ali que estão seus inimigos.\n\nA imagem e o tiro são coisas separadas. Quake III começa o tiro logo à frente do seu olho, não no cano que você vê, para que a mira diga a verdade. O preço é um traçante que precisa sair do cano e ainda assim chegar onde uma linha invisível saída do seu rosto bateu.",
+  "sections": {
+    "When to use it": "Qualquer jogo em primeira pessoa em que o jogador segura algo: armas, espadas, tochas, um mapa. Em VR as mãos são objetos reais no mundo, então nenhum desses truques se aplica. Uma câmera em terceira pessoa não precisa de um segundo campo de visão. Se o seu jogo tem mãos que encostam em paredes ou um corpo que você vê ao olhar para baixo, essas partes precisam continuar no espaço do mundo.",
+    "Implementation example": "```\n// depois que a câmera se moveu neste frame\nlag = normalize(lag + (forward - lag) * min(1, rate * dt))\noffset  = to_camera(lag - forward) * sway    // eixos do mundo para a câmera\noffset  = clamp_length(offset, max_sway)     // acompanha atrasado no giro\noffset += bob(distance_walked)               // ligado aos passos, não ao tempo\ngun = camera.transform * (hip_offset + offset)\n\n// o tiro começa no olho\nhit = raycast(camera.position, shot_direction)\n\n// o cano foi desenhado com outra lente: ajuste para a câmera do mundo\nm = camera_space(muzzle)\nk = tan(world_fov / 2) / tan(gun_fov / 2)\nm.x *= k; m.y *= k\ndraw_tracer(from = world_space(m), to = hit.point)\n// mundo 72, arma 54, ambos medidos no mesmo eixo:\n// k = 0.727 / 0.510 = 1.43\n// nossos valores iniciais de referência: rate 5, sway 0.05 m, max_sway 0.03 m\n// girando a 90 graus por segundo, a arma fica cerca de 1.5 cm atrás\n```",
+    "Common mistakes": "Um único campo de visão para mundo e arma. Empurrar o near plane quase para zero para evitar recorte. Uma segunda câmera que ignora luzes e sombras do mundo, fazendo a arma brilhar em uma sala escura. Sway ou bob que movem a mira. Sway calculado em eixos do mundo e somado em eixos da câmera, apontando para o lado errado quando você olha para outra direção. Clarão do disparo posicionado com a lente errada, flutuando ao lado do cano. Projétil nascendo na boca visível do cano do outro lado de uma parede. Nenhuma opção para desligar bob e sway."
+  },
+  "question": {
+    "question": "Sua arma some dentro das paredes sempre que o jogador fica perto. Um colega propõe colocar o near clip plane em 1 milímetro. O que você faz em vez disso?",
+    "answers": [
+      "Desenhar a arma em seu próprio passe, ou encolhida em direção à câmera",
+      "Alargar a colisão do jogador até nenhum cano conseguir alcançar uma parede",
+      "Encurtar cada modelo de arma até nenhum passar para fora do jogador"
+    ],
+    "why": "O near plane não tira o cano da parede, e um valor minúsculo custa precisão de profundidade. Um corpo mais largo muda onde o jogador consegue andar, e modelos curtos alteram toda arma para esconder um problema de renderização.",
+    "practice": [
+      {
+        "question": "Com um campo de visão do mundo de 110 graus, jogadores dizem que o rifle parece um bastão comprido. O que você muda?",
+        "answers": [
+          "Dar à arma seu próprio campo de visão que permanece onde foi enquadrado",
+          "Reduzir a escala do modelo da arma no comprimento conforme o FOV aumenta",
+          "Baixar para 80 o maior campo de visão permitido no menu de configurações"
+        ],
+        "why": "O esticamento vem da lente, então a arma precisa da própria. Escalar o modelo distorce de outras formas, e um limite menor tira uma opção de conforto."
+      },
+      {
+        "question": "Tiros perto de uma quina acertam a parede mesmo com a mira mostrando linha livre. Os tiros saem do cano da arma. O que você muda?",
+        "answers": [
+          "Lançar o tiro a partir da câmera e desenhar o traçante saindo do cano",
+          "Mover o cano para o meio da tela enquanto o jogador mira",
+          "Encolher a colisão das quinas das paredes para as balas passarem raspando"
+        ],
+        "why": "A mira é uma promessa feita a partir do olho. Mover o cano diminui a diferença sem fechá-la, e mexer na colisão das paredes quebra a cobertura para todo mundo."
+      }
+    ]
+  }
+}

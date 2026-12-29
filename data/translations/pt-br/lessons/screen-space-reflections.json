@@ -1,0 +1,52 @@
+{
+  "source": "76217ba303e2",
+  "name": "Reflexos em screen space",
+  "title": "Reflexos em screen space (SSR) e seus limites",
+  "tagline": "reflita o que já está na tela marchando raios pelo depth buffer",
+  "text": "Caminhe por uma rua molhada à noite e os letreiros de neon devem brilhar nas poças. Um cube map capturado uma única vez não consegue fazer isso, porque não sabe onde estão os letreiros nem que um carro acabou de passar. ==Reflexos em screen space== usam algo que sabe: o frame que você acabou de renderizar.\n\nPara cada pixel reflexivo, o shader reflete o raio de visão na normal da superfície e caminha ao longo dele pelo ==depth buffer==, passo a passo. Quando o raio passa logo atrás de uma profundidade armazenada, ele acertou algo, e a cor daquele pixel é o reflexo. McGuire e Mara (JCGT 2014) mostraram como dar passos em screen space para que cada passo avance exatamente um pixel, e o SSR estocástico da Frostbite (SIGGRAPH 2015) adicionou superfícies ásperas traçando raios com jitter e reutilizando acertos entre vizinhos.\n\nA fraqueza está no nome. Um raio que sai da tela, ou alcança algo escondido atrás de um pilar ou virado para longe da câmera, não encontra nada, e o shader precisa recorrer a uma ==reflection probe==. Olhe para baixo no chão e os reflexos de qualquer coisa acima do topo da tela somem. Jogos fazem fade-out do SSR perto das bordas da tela para que a troca seja gradual. O custo é um ray march por pixel reflexivo, normalmente em meia resolução com 32 a 64 passos.",
+  "sections": {
+    "When to use it": "Use SSR para ruas molhadas, pisos polidos, água calma e carros brilhantes, onde reflexos de objetos dinâmicos próximos vendem a cena. Combine com reflection probes ou reflexos por ray tracing para o que está fora da tela. Pule em materiais majoritariamente ásperos, em jogos top-down onde os raios refletidos saem da tela quase imediatamente, e em hardware modesto.",
+    "Implementation example": "```\n// ponto de partida: STEPS 48, stride 0.2 m, THICKNESS 0.4 m. Isso alcança 13 m\n// THICKNESS precisa ser maior que o passo mais longo, senão raios atravessam superfícies\nvec3 P = viewPos(uv), R = reflect(normalize(P), N);     // view space, z cresce para longe da câmera\nfloat t = 0.05;\nfor (int i = 0; i < STEPS; i++) {\n  vec3 X = P + R * t;\n  vec2 q = project(X);                         // para uv de tela\n  if (any(lessThan(q, vec2(0))) || any(greaterThan(q, vec2(1)))) break;\n  float sceneZ = linearDepth(q);\n  if (X.z > sceneZ && X.z - sceneZ < THICKNESS) { hitUV = q; hit = true; break; }\n  t += stride * (1.0 + t * 0.06);              // passos mais longos longe\n}\nvec2  e = min(hitUV, 1.0 - hitUV);\nfloat fade = hit ? smoothstep(0.0, 0.12, min(e.x, e.y)) : 0.0;\nvec3  refl = mix(probe(R), color(hitUV), fade);  // nunca preto em caso de erro\n```",
+    "Common mistakes": "Retornar preto quando o raio erra, deixando buracos nos reflexos; sempre faça fallback para uma probe. Sem fade nas bordas, fazendo os reflexos sumirem de repente no limite da tela. Thickness grande demais, fazendo raios acertarem objetos finos atrás dos quais passaram e esticando reflexos em rastros. Marchar em resolução total com 128 passos em todo pixel, incluindo os ásperos que não precisam de reflexo nítido. Usar como única fonte de reflexo em uma cena vista de cima.",
+    "Why it matters today": "O SSR continua sendo o jeito barato de refletir coisas que se movem, onde quer que ray tracing não caiba. A Unity adicionou SSR ao URP na versão 6.7. Na Unreal, os reflexos do Lumen o substituem quando estão ligados. Alguns jogos combinam os dois e traçam raios só para os pixels em que o SSR falhou."
+  },
+  "question": {
+    "question": "Um piso de mármore polido reflete os lustres de um salão com SSR, e na altura dos olhos fica ótimo. Quando o jogador olha para baixo para o piso, os reflexos somem. Por quê?",
+    "answers": [
+      "Os lustres não estão mais na tela, então os raios não encontram nada para acertar",
+      "O mármore fica áspero demais para o SSR quando a câmera olha de cima",
+      "Os lustres brilham por conta própria, e o SSR só encontra objetos iluminados"
+    ],
+    "why": "O SSR procura reflexos na imagem que o jogo já desenhou. Quando a câmera aponta para baixo, os lustres acima dela ficam fora dessa imagem, então os raios saem da tela e o shader recorre a uma probe. É por isso que jogos usam SSR junto com probes ou ray tracing. O mármore e os lustres são os mesmos da altura dos olhos, onde o SSR funcionou.",
+    "practice": [
+      {
+        "question": "No seu telhado molhado, antenas finas aparecem nas poças como longos rastros borrados, muito maiores que as antenas. Sua thickness está bem acima do comprimento do passo. O que você ajusta?",
+        "answers": [
+          "Diminuir a thickness, mantendo-a logo acima do passo mais longo",
+          "Aumentar o número de passos, para que os raios viajem mais longe depois delas",
+          "Alargar o fade de borda, para que os rastros se dissolvam mais cedo"
+        ],
+        "why": "Uma thickness generosa conta como acerto raios que passam bem atrás de um objeto fino. Mais distância não muda esse teste, e o fade de borda só afeta os limites da tela."
+      },
+      {
+        "question": "Seu march usa passos de 0,2 m. Para curar rastros, um colega cortou a thickness para 0,05 m, e agora os reflexos no chão de paredes sólidas estão cheios de buracos. Por quê?",
+        "answers": [
+          "Um passo pode pular da frente da parede para além da thickness",
+          "Os raios agora param mais cedo, então muitos terminam antes de chegar à parede",
+          "Os raios agora acertam o chão de onde partem, antes de chegar à parede"
+        ],
+        "why": "Um acerto precisa de uma amostra que caia atrás da superfície por menos que a thickness. Com passos quatro vezes maiores que essa janela, muitos raios a pulam. O alcance deles é o mesmo de antes, e uma janela mais fina torna um falso acerto no chão menos provável."
+      },
+      {
+        "question": "Uma fase de estúdio de dança tem uma grande parede de espelho plano, e os jogadores precisam ver o rosto da dançarina nele enquanto a câmera acompanha por trás. O que você usa?",
+        "answers": [
+          "Um reflexo planar, que desenha a sala novamente da visão espelhada",
+          "Reflexos em screen space com muito mais passos e march em resolução total",
+          "Reflexos em screen space apoiados por uma probe capturada na frente do espelho"
+        ],
+        "why": "A câmera nunca desenha o rosto da dançarina, então nenhum march pela tela consegue encontrá-lo. Uma probe capturada uma vez não mostra a dançarina em movimento."
+      }
+    ]
+  },
+  "hint": "O chão é um espelho. À esquerda da linha: reflexos em screen space. Para cada pixel do chão, um raio caminha pelo depth buffer na direção refletida e, quando passa atrás de algo, pega a cor daquele pixel. À direita da linha: o mesmo reflexo traçado contra a cena real. O SSR só consegue refletir o que está na tela, então os lados distantes das esferas, qualquer coisa acima da borda superior e qualquer coisa escondida atrás de um pilar recorrem à probe do céu. Troque para a máscara de acertos: verde achou acerto, vermelho fez fallback."
+}

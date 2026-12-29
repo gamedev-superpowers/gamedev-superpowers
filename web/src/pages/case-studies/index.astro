@@ -3,25 +3,28 @@ import CaseKinds from '../../components/CaseKinds.astro';
 import CaseShelf from '../../components/CaseShelf.astro';
 import StudioCover from '../../components/StudioCover.astro';
 import Base from '../../layouts/Base.astro';
+import { fill } from '../../lib/fill';
 import {
-  cases,
   caseTitle,
   chapterOf,
   findDemoScripts,
-  getLesson,
   stageTone,
   stages,
 } from '../../lib/handbook';
+import { casesAllIn, lessonOrFallback, pageLanguage, stageIn } from '../../lib/translations';
+
+const { language, t } = pageLanguage(Astro.url.pathname);
+const allCases = casesAllIn(language);
 
 // The ones told in full come first.
-const sorted = [...cases].sort((a, b) => Number(!!b.story) - Number(!!a.story) || a.game.localeCompare(b.game));
+const sorted = [...allCases].sort((a, b) => Number(!!b.story) - Number(!!a.story) || a.game.localeCompare(b.game));
 
 const items = sorted.map((study) => {
-  const lessons = study.concepts.map(getLesson);
+  const lessons = study.concepts.map((slug) => lessonOrFallback(language, slug));
   const primary = lessons[0];
   const primaryChapter = primary ? chapterOf(primary) : undefined;
   const stageNumber = primaryChapter?.stage ?? 1;
-  const stageName = primaryChapter?.stageName ?? stages[0].name;
+  const stageName = stageIn(language, primaryChapter?.stageName ?? stages[0].name, '').name;
   const search = [
     study.game,
     study.studio ?? '',
@@ -39,7 +42,7 @@ const items = sorted.map((study) => {
   const demos = study.story?.steps.filter((step) => step.lesson && findDemoScripts(step.lesson)).length;
   return {
     study,
-    note: demos ? `${demos} ${demos === 1 ? 'demo' : 'demos'} to play` : undefined,
+    note: demos ? (demos === 1 ? t.cases.demoToPlay : fill(t.cases.demosToPlay, { count: demos })) : undefined,
     stageNumber,
     data: { 'data-case-item': '', 'data-stage-num': String(stageNumber), 'data-search': search },
   };
@@ -50,40 +53,43 @@ const stageFilters = stages
   .map((stage, index) => {
     const number = index + 1;
     const count = items.filter((item) => item.stageNumber === number).length;
-    return { number, tone: stageTone(number), name: stage.name, count };
+    return { number, tone: stageTone(number), name: stageIn(language, stage.name, stage.pitch).name, count };
   })
   .filter((stage) => stage.count > 0);
 ---
 
 <Base
-  title="Game development case studies from shipped games | GameDev Superpowers"
-  description={`${cases.length} GDC talks and postmortems from games like ${sorted
-    .slice(0, 4)
-    .map((study) => study.game)
-    .join(', ')}, each summarized and linked to the techniques it teaches.`}
+  title={t.cases.title}
+  description={fill(t.cases.description, {
+    count: allCases.length,
+    games: sorted
+      .slice(0, 4)
+      .map((study) => study.game)
+      .join(', '),
+  })}
 >
-  <section class="container page" data-cases-page>
+  <section class="container page" data-cases-page data-count-tpl={t.cases.count} data-count-filtered-tpl={t.cases.countFiltered}>
     <StudioCover art="cases">
-      <h1>How they <em>shipped it.</em></h1>
-      <p class="lead">Look inside a shipped game. See the problem its team faced, the solution they chose and what it cost.</p>
+      <h1 set:html={t.cases.heading} />
+      <p class="lead">{t.cases.lead}</p>
     </StudioCover>
 
     <CaseKinds />
 
-    <div class="cases-controls" role="region" aria-label="Filter case studies">
+    <div class="cases-controls" role="region" aria-label={t.cases.filterRegion}>
       <div class="controls-top">
         <div class="filter-field">
-          <label class="visually-hidden" for="cases-filter">Search case studies</label>
-          <input id="cases-filter" type="search" placeholder="Search game, studio, speaker or technique…" autocomplete="off" data-case-search />
+          <label class="visually-hidden" for="cases-filter">{t.cases.searchLabel}</label>
+          <input id="cases-filter" type="search" placeholder={t.cases.searchPlaceholder} autocomplete="off" data-case-search />
           <kbd class="key-hint" aria-hidden="true">/</kbd>
         </div>
-        <p class="count" role="status" data-case-count>{cases.length} case studies</p>
+        <p class="count" role="status" data-case-count>{fill(t.cases.count, { count: allCases.length })}</p>
       </div>
 
-      <div class="stage-pills" role="group" aria-label="Filter by stage">
+      <div class="stage-pills" role="group" aria-label={t.cases.filterStage}>
         <button type="button" data-case-stage="all" aria-pressed="true">
-          <span>All stages</span>
-          <small>{cases.length}</small>
+          <span>{t.cases.allStages}</span>
+          <small>{allCases.length}</small>
         </button>
         {
           stageFilters.map((stage) => (
@@ -98,10 +104,10 @@ const stageFilters = stages
 
     <div class="empty" data-case-empty hidden>
       <div>
-        <strong>No case studies match these filters.</strong>
-        <p class="muted small">Try clearing the search query or switching back to all stages.</p>
+        <strong>{t.cases.emptyTitle}</strong>
+        <p class="muted small">{t.cases.emptyText}</p>
       </div>
-      <button type="button" data-case-clear>Reset filters</button>
+      <button type="button" data-case-clear>{t.cases.resetFilters}</button>
     </div>
 
     <CaseShelf items={items} eager={6} />
@@ -132,7 +138,11 @@ const stageFilters = stages
     }
     const filtered = activeStage !== 'all' || terms.length > 0;
     emptyEl.hidden = visible > 0;
-    countEl.textContent = filtered ? `${visible} of ${cards.length} case studies` : `${cards.length} case studies`;
+    countEl.textContent = filtered
+      ? (root.dataset.countFilteredTpl ?? '{visible} of {total} case studies')
+          .replace('{visible}', String(visible))
+          .replace('{total}', String(cards.length))
+      : (root.dataset.countTpl ?? '{count} case studies').replace('{count}', String(cards.length));
   }
 
   stageBtns.forEach((btn) => {

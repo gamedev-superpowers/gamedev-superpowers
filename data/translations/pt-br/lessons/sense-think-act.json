@@ -1,0 +1,52 @@
+{
+  "source": "72980576f9cb",
+  "name": "Sentir, pensar, agir",
+  "title": "Fundamentos de IA em jogos: sentir, pensar, agir",
+  "tagline": "Toda IA de jogo é um loop: perceber o mundo, decidir e então se mover",
+  "text": "Um guarda que vê você através de uma parede parece trapaça. Um guarda que nunca percebe você parado na frente dele parece quebrado. Os dois bugs vêm de misturar o que o guarda sabe com o que é verdade no mundo. Jogadores julgam uma IA por quão coerentes são suas reações a partir de onde ela está.\n\nQuase toda IA de jogo roda o mesmo loop de três etapas. ==Sentir==: coletar o que esse agente consegue perceber agora, como o que está no seu cone de visão sem parede na frente ou um ruído ao alcance do ouvido. ==Pensar==: transformar esse conhecimento em uma escolha: patrulhar, investigar o último lugar onde viu você, perseguir, atacar. ==Agir==: executar a escolha ao longo dos próximos frames, andando, mirando, tocando animações. Manter as três separadas é o que torna a IA depurável. Quando o guarda faz algo estranho, dá para perguntar qual etapa falhou: ele não viu você, viu e escolheu mal, ou escolheu bem e não conseguiu andar até lá?\n\nA etapa de pensar costuma rodar mais devagar que a taxa de frames, de 2 a 10 vezes por segundo, porque decidir custa caro e humanos reagem em cerca de 200 ms de qualquer forma. Essa ==taxa de pensamento== também é um controle de design: um cérebro mais lento dá ao jogador um instante para escapar. A IA de Halo 2 mantém uma ==memória== do que viu, separada da verdade, então os guardas procuram onde você estava, não onde você está.",
+  "sections": {
+    "When to use it": "Use essa separação para toda IA que o jogador observa: guardas, inimigos, companheiros, animais, trânsito. Decida qual etapa deixar mais inteligente perguntando o que o jogador nota: percepção injusta, decisões bobas ou movimentação travada. Para multidões de centenas, mantenha sentir e pensar grossos e compartilhados (uma grade de ameaças, um flow field) e gaste tempo por agente só no agir.",
+    "Implementation example": "```\nclass Guard:\n    percepts; beliefs; decision; thinkTimer = rand(0, 1/THINK_HZ)  // escalona\n    update(dt):\n        percepts = sense(world)                // cone + linha de visão + audição\n        if percepts.player: beliefs.lastSeen = (percepts.player.pos, now)\n        thinkTimer -= dt\n        if thinkTimer <= 0:\n            thinkTimer += 1 / THINK_HZ\n            decision = think(beliefs)          // patrulhar, investigar, perseguir\n        act(decision, dt)                      // apenas steering e animação\n```",
+    "Common mistakes": "Ler a posição real do jogador no pensar ou no agir, fazendo a IA saber o que nunca percebeu e parecer trapaça. Rodar o pensar de todos os agentes no mesmo frame, causando picos no frame time; escalone os timers. Pensar em todo frame, fazendo decisões piscarem entre duas opções. Deixar o agir tomar decisões (“se bloqueado, ataque”) que contornam o pensar, até ninguém saber por que o agente fez aquilo. Não desenhar debug, transformando todo relato de bug em adivinhação.",
+    "Why it matters today": "As engines já entregam essa divisão: o AI Perception da Unreal alimenta um Blackboard que uma Behavior Tree lê, e os agentes de navegação da Unity e da Godot são a camada de agir. Saber em qual camada você está diz qual ferramenta usar."
+  },
+  "question": {
+    "question": "Um guarda persegue você e você se esconde em uma sala lateral. A etapa de sentir informa corretamente que ele não vê mais você, mas mesmo assim ele anda direto até você. Qual é o bug mais provável?",
+    "answers": [
+      "A perseguição usa sua posição real em vez do último lugar onde ele viu você",
+      "Ele pensa só 5 vezes por segundo, então continua perseguindo por um instante",
+      "O cone de visão é estreito demais, então ele perde você ao passar pela porta"
+    ],
+    "why": "A etapa de sentir funciona, logo o guarda sabe algo que nunca percebeu. A perseguição deveria ir para o último lugar onde ele viu você. Pensar 5 vezes por segundo atrasa a decisão em no máximo 0,2 segundos, e um cone estreito só faz o guarda perder você mais cedo. Nenhum dos dois diz a ele para onde você foi.",
+    "practice": [
+      {
+        "question": "Quarenta guardas pensam 5 vezes por segundo cada um, e o gráfico de frame mostra um pico 5 vezes por segundo. O que você muda?",
+        "answers": [
+          "Iniciar o timer de pensar de cada guarda com um deslocamento aleatório",
+          "Baixar a taxa de pensamento de todos os guardas para 2 Hz",
+          "Deixar todo guarda pensar em cada frame"
+        ],
+        "why": "Todos os guardas pensam no mesmo frame, então distribua-os pelos frames intermediários. Uma taxa menor mantém os picos, só mais raros, e pensar em todo frame multiplica o trabalho."
+      },
+      {
+        "question": "Um guarda em patrulha começa a bater em um caixote no caminho. A visualização de debug mostra a decisão “patrol” o tempo inteiro. Onde está a falha?",
+        "answers": [
+          "O código de agir tem uma regra própria para caminhos bloqueados",
+          "O código de sentir confunde o caixote com o jogador por um instante",
+          "A etapa de pensar roda raramente demais para notar o caixote"
+        ],
+        "why": "Um ataque que nenhuma decisão pediu foi escolhido abaixo do pensar. Um falso avistamento teria mudado a decisão primeiro, e um pensar lento deixaria o guarda andando."
+      },
+      {
+        "question": "Trezentos zumbis perseguem o jogador. O profiler mostra que quase todo o tempo de IA vai para cada um sentir e achar o próprio caminho. O que você muda?",
+        "answers": [
+          "Compartilhar uma grade de ameaças e um flow field",
+          "Distribuir os timers de pensar ao longo dos frames",
+          "Rodar a etapa de agir de cada um em frames alternados"
+        ],
+        "why": "Uma multidão que quer a mesma coisa pode sentir e traçar rota uma vez para todos. Escalonar suaviza picos mas mantém o custo total, e a etapa de agir não é onde o tempo está indo."
+      }
+    ]
+  },
+  "hint": "O guarda repete três etapas: sentir (o que está no cone e não atrás de uma parede), pensar (escolher um estado), agir (andar até um alvo). Ele só atualiza o que acredita em cada tick de pensar, então um cérebro lento reage atrasado. A cruz mostra onde ele acha que você está."
+}

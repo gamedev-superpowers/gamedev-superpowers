@@ -1,0 +1,42 @@
+{
+  "source": "2a8e7a0a1c88",
+  "name": "Handles estáveis",
+  "title": "Handles geracionais: referências seguras a objetos mortos",
+  "tagline": "Seu míssil ainda está perseguindo um inimigo que morreu, ou o que ocupou o lugar dele",
+  "text": "Você dispara um míssil teleguiado em um drone. O drone explode antes de o míssil chegar, um kit médico nasce no lugar e o míssil faz curva em direção ao kit médico. Ele lembrava do “objeto número 2”, e o número 2 agora tem um novo inquilino.\n\nImagine os objetos do jogo como uma fileira de armários. Um tíquete que diz apenas “armário 2” abre o que quer que esteja lá dentro hoje. Então carimbe cada armário com um contador e some um toda vez que ele for esvaziado. Seu tíquete agora diz “armário 2, terceiro dono”. Se o contador avançou, o tíquete está vencido e você não recebe nada. O número do armário é o ==índice==, o contador é a ==geração== e o par é um ==handle==.\n\nDoom 3 faz isso. Suas referências de entidade empacotam um número de slot e uma contagem de spawn em um único inteiro, e não devolvem nada quando as contagens discordam. Quake III tomou uma precaução mais branda: o servidor tenta não reutilizar um slot liberado por um segundo, para que outros jogadores não vejam uma coisa parecer se transformar em outra.\n\nAs engines têm suas próprias versões. Na Unity, um objeto destruído compara igual a null. Na Unreal, um weak pointer fica vazio quando seu objeto é destruído, enquanto um ponteiro C++ bruto fica pendente.\n\nO preço é que você precisa consultar o objeto toda vez que o usa e decidir o que fazer quando ele sumiu. O míssil deve seguir em frente, escolher um novo alvo ou se apagar?",
+  "sections": {
+    "When to use it": "Use handles quando algo lembra de um objeto que pode morrer antes: alvos, o último atacante, um dono, uma unidade selecionada, um evento enfileirado, uma mensagem de rede, um callback de timer. Eles são a escolha natural quando objetos vivem em arrays ou pools e são reutilizados. Onde sua engine já rastreia referências destruídas, use isso em vez de criar o seu. Para objetos que vivem tanto quanto a fase, uma referência simples basta.",
+    "Implementation example": "```\nhandle = { index, generation }\n\nfunction spawn(object):\n    i = free.pop()\n    slot[i].object = object\n    slot[i].alive = true\n    return { i, slot[i].generation }\n\nfunction destroy(h):\n    if get(h) == null: return       // já se foi\n    slot[h.index].alive = false\n    slot[h.index].generation += 1   // handles antigos vencem\n    free.push(h.index)\n\nfunction get(h):\n    s = slot[h.index]\n    if not s.alive or s.generation != h.generation: return null\n    return s.object\n\n// drone = {2, 0}. destrói e spawna um kit: {2, 1}\n// get(drone) -> null\n```",
+    "Common mistakes": "Guardar o ponteiro obtido na consulta e usá-lo no frame seguinte. Reciclar um objeto de pool sem incrementar sua geração, fazendo handles antigos ainda baterem. Dar tão poucos bits ao contador que ele dá a volta enquanto alguém ainda segura um handle antigo. Salvar um endereço de memória ou número de instância de runtime em disco. Checar validade só quando o alvo é escolhido pela primeira vez. Limpar alvos manualmente de cada detentor e esquecer um. Esquecer que um objeto de pool nunca é destruído, então uma checagem de null passa.",
+    "Practice": "Crie dez inimigos em um array e uma torre que guarda um índice. Destrua o alvo e gere um novo inimigo no mesmo slot, e veja a torre segui-lo. Adicione a geração e repita. Depois salve o jogo com a torre mirando e carregue."
+  },
+  "question": {
+    "question": "Sua torre guarda o número do slot do alvo. Depois que o alvo morre, a torre passa a mirar em uma caixa que nasceu naquele slot. O que corrige isso para tudo que mira?",
+    "answers": [
+      "Guardar também a geração do slot e compará-la a cada uso",
+      "Checar em cada frame se o slot guardado contém um objeto vivo",
+      "Fazer o alvo que morre limpar a torre que estava mirando nele"
+    ],
+    "why": "Só a geração diferencia o inquilino antigo do novo. A caixa está viva, então uma checagem de vida passa. Limpar manualmente funciona até surgir outro detentor e alguém esquecer.",
+    "practice": [
+      {
+        "question": "Você faz pool de projéteis e inimigos, e o timer de veneno de um inimigo acaba causando dano a um recém-nascido. O que você mudaria?",
+        "answers": [
+          "Incrementar uma geração quando o objeto voltar ao pool e checá-la",
+          "Testar o inimigo guardado contra null quando o timer disparar",
+          "Destruir inimigos de verdade para que as referências quebrem"
+        ],
+        "why": "Um objeto de pool continua existindo, então um teste de null passa. Uma geração marca cada vida separadamente. Abandonar o pool traz de volta o custo que ele foi adicionado para evitar."
+      },
+      {
+        "question": "Um esquadrão salvo precisa lembrar qual unidade cada médico está curando. O que você grava no arquivo?",
+        "answers": [
+          "Um ID persistente para a unidade, convertido em handle ao carregar",
+          "O handle da unidade como está, com seu slot e geração",
+          "A posição da unidade, escolhendo a mais próxima ao carregar"
+        ],
+        "why": "Slots e contadores podem mudar após o carregamento, a menos que a tabela inteira seja restaurada exatamente igual. A posição é ambígua quando unidades ficam juntas."
+      }
+    ]
+  }
+}

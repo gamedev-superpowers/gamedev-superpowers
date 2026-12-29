@@ -1,0 +1,94 @@
+{
+  "source": "d22ce99869d5",
+  "title": "Como Crysis ganhou sombras suaves de canto a partir da profundidade que já tinha",
+  "tldr": {
+    "problem": "Crysis queria ==luz em movimento e cenário destrutível==, então a sombra suave pré-calculada não dava conta.",
+    "trick": "Um passe em tela cheia ==compara profundidades vizinhas== e escurece os pixels que têm algo perto em volta deles.",
+    "price": "Ele só ==enxerga o que está perto e na tela==, e pode sobrecarregar o cache de texturas.",
+    "steal": "Olhe para os dados que você ==já renderiza== antes de construir um sistema para gerar dados novos."
+  },
+  "facts": [
+    [
+      "Engine",
+      "CryEngine 2",
+      "Uma engine nova, escrita para Crysis enquanto o jogo estava em desenvolvimento."
+    ],
+    [
+      "Máquina",
+      "Shader Model 2.0 a 4.0",
+      "O alvo ia desde placas de vídeo de PC mais antigas até as primeiras com DirectX 10."
+    ],
+    [
+      "Fases",
+      "até 4 × 4 km",
+      "O projeto pediu primeiro 21 por 21 km, e isso foi considerado não compensador."
+    ],
+    [
+      "Requisito",
+      "luz e sombra dinâmicas",
+      "A Crytek diz que isso descartava a maioria dos métodos que dependem de nada se mexer."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "O plano pré-calculado",
+      "text": [
+        "O primeiro plano era uma ferramenta que calcularia a luz refletida em muitas máquinas e a guardaria em texturas, até ==quatro direções de luz por ponto==. O armazenamento e o tempo de cálculo ficaram altos demais. [[notes]]",
+        "O antigo jeito de desdobrar os modelos para essas texturas também os cortava em muitos blocos pequenos, com costuras nas bordas. Eles passaram a usar o próprio layout UV do modelo. [[notes]]"
+      ]
+    },
+    {
+      "title": "Um número por ponto",
+      "text": [
+        "Depois, mantiveram só a ==oclusão ambiental (ambient occlusion)==, o quanto um ponto está fechado, como um valor por texel. Era um substituto grosseiro para a luz refletida, mas o olho perdoa a luz indireta, e funcionou muito bem. Para áreas externas enormes, não era viável. [[notes]]",
+        "Ainda precisava ser calculado antecipadamente. Os slides listam as desvantagens como pré-processamento, ser estático, resolução e memória. [[slides]]"
+      ]
+    },
+    {
+      "title": "A profundidade já estava lá",
+      "text": [
+        "A engine já escrevia a ==distância de cada pixel até a câmera== numa textura, para névoa, água e sombras. Um dos programadores sugeriu calcular uma espécie de oclusão a partir disso. [[notes]]",
+        "Para cada pixel, amostram-se pontos ao redor e testam-se esses pontos contra a imagem de profundidade. Quanto menos forem bloqueados, mais luz o pixel recebe. Todo objeto sólido é tratado do mesmo jeito, em ==tempo e memória constantes==. [[notes]]"
+      ]
+    },
+    {
+      "title": "Poucas amostras, embaralhadas",
+      "text": [
+        "Poucas amostras por pixel deixam padrões visíveis. Então pixels vizinhos usam conjuntos de amostras girados de forma diferente: os pontos são espelhados em torno de ==um plano aleatório== lido de uma textura pequena. [[notes]]",
+        "Um desfoque que respeita a profundidade então suaviza o ruído sem vazar pelas bordas dos objetos. [[slides]]"
+      ]
+    },
+    {
+      "title": "Três anos depois",
+      "text": [
+        "Com o CryEngine 3, o passe rodava em meia resolução. Uma fórmula mais nova, a obscurance volumétrica, se virava com ==apenas 4 amostras==, e quadros anteriores eram misturados para somar mais ao longo do tempo. Depois, ele era ampliado sem desfocar pelas bordas. [[later]]",
+        "A Crytek informou cerca de 1 ms nos dois consoles da época. [[later]]"
+      ],
+      "number": [
+        "~1 ms",
+        "do passe nos consoles, CryEngine 3"
+      ]
+    }
+  ],
+  "copy": [
+    "Escureça só a luz ambiente com oclusão de espaço de tela, e deixe a luz direta em paz.",
+    "Gire o conjunto de amostras por pixel e depois desfoque levando a profundidade em conta.",
+    "Exponha a força e o raio aos artistas, porque os resultados dependem das malhas."
+  ],
+  "avoid": [
+    "A cena é estática e você pode fazer bake. A oclusão pré-calculada enxerga geometria que a tela não consegue ver.",
+    "Você mira em GPUs muito fracas. Um padrão de amostras que pula pela textura custa cache misses.",
+    "Objetos distantes precisam ocluir, como uma montanha sobre um vale. Este efeito se limita a superfícies próximas."
+  ],
+  "sources": {
+    "notes": "Um engenheiro da Crytek sobre os objetivos, as tentativas pré-calculadas e a primeira oclusão de espaço de tela.",
+    "slides": "A mesma palestra em tópicos, com as desvantagens listadas lado a lado.",
+    "later": "Como o mesmo estúdio rodou o efeito nos consoles depois."
+  },
+  "searchTitle": "Crysis: como nasceu a oclusão ambiental de espaço de tela",
+  "tried": [
+    "Lightmaps que guardavam luz de quatro direções, com sombras em tempo real misturadas, foram descartados por causa do custo de armazenamento e de cálculo.",
+    "Uma mistura de dados por texel e por vértice para a luz refletida variável foi descartada porque o tempo de desenvolvimento era curto.",
+    "Aplicar o escurecimento de espaço de tela também à luz difusa e especular, além da ambiente, afastou o visual do realismo, então ficou só na ambiente."
+  ]
+}

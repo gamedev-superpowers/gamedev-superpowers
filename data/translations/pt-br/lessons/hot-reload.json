@@ -1,0 +1,78 @@
+{
+  "source": "960f67058d36",
+  "name": "Hot reload e ajuste ao vivo",
+  "title": "Hot reload e ajuste ao vivo para jogos",
+  "tagline": "altere código, shaders, dados e arte enquanto o jogo continua rodando",
+  "text": "Você muda a altura do pulo de 4,2 para 4,5. Depois recompila, abre o jogo de novo, passa pelo menu e anda de volta até a borda que estava testando. Isso leva um minuto ou mais para uma mudança que levou dois segundos para digitar e, depois da décima vez, você para de testar ajustes pequenos.\n\nO ==hot reload== faz o jogo em execução carregar a nova versão e continuar rodando. Ele existe em quatro níveis, do mais fácil ao mais difícil. Dados e assets: monitore o arquivo e leia-o de novo. Shaders: recompile e troque o pipeline no limite de um frame. Scripts: recarregue o script e mantenha os objetos. Código nativo: compile a lógica do jogo como uma biblioteca que o programa recarrega, ou aplique patches no código de máquina em execução, como fazem o Live Coding da Unreal e o Live++. Casey Muratori constrói a versão com biblioteca em um episódio de Handmade Hero: uma pequena camada de plataforma detém toda a memória do jogo e chama uma DLL do jogo; quando a DLL muda, ela é recarregada com a mesma memória. A palestra de Bret Victor *Inventing on Principle* explica o motivo: criadores precisam de uma ==conexão imediata== com o que estão fazendo.\n\nO preço é o ==estado==. Tudo o que é recarregado precisa sobreviver à substituição, então mantenha os dados separados do código, guarde-os na memória controlada pelo carregador e esteja pronto para redefinir o que não puder ser mantido. Ponteiros para código antigo, como ponteiros de função e vtables, são a causa mais comum de crash após um reload.",
+  "sections": {
+    "When to use it": "Use reload de dados e shaders desde a primeira semana; custa um dia e se paga todos os dias. Adicione reload de código quando compilar, abrir e voltar ao ponto de teste levar mais de cerca de 10 segundos e a engine ainda não oferecer isso (a Unreal tem Live Coding; Unity e Godot recarregam scripts). Pule o reload de código nativo em projetos pequenos que recompilam e abrem em poucos segundos, e nunca envie monitoramento de arquivos em uma build de lançamento; use um loop de input gravado ou uma cena de teste salva quando a parte lenta for chegar à situação, não a compilação.",
+    "Implementation example": "```\n// camada de plataforma: detém a memória e o loop, nunca é recarregada\nGameState* state = allocate_persistent(megabytes(64));\ntime_t loaded_at = mtime(\"game.dll\");\ncopy(\"game.dll\", \"game_live.dll\");               // roda uma cópia, para o compilador poder sobrescrever game.dll\nModule game = load(\"game_live.dll\");\nwhile (running) {\n  time_t t = mtime(\"game.dll\");\n  if (t != loaded_at && build_finished(\"game.dll\")) {   // o linker fechou o arquivo\n    unload(game);\n    copy(\"game.dll\", \"game_live.dll\");\n    game = load(\"game_live.dll\");                // busca update e render de novo: os endereços mudaram\n    loaded_at = t;\n    toast(\"code reloaded\");\n  }\n  poll_data_files(tuning, on_change: validate_then_apply); // mantém valores antigos se o parsing falhar\n  input = read_input();\n  game.update(state, input, dt);\n  game.render(state, renderer);\n}\n```",
+    "Common mistakes": "Guardar estado em variáveis globais ou estáticas de função dentro do módulo recarregado, fazendo com que ele se perca no reload ou aponte para código descarregado. Manter ponteiros de função, tabelas virtuais ou callbacks apontando para o módulo antigo após a troca. Ler um arquivo enquanto o editor ainda está gravando, causando crash com uma configuração pela metade em vez de manter os valores antigos. Mudar o layout de uma struct e recarregar com o estado antigo ainda na memória, o que corrompe tudo silenciosamente. Esquecer que a Unity pode entrar no modo Play sem recarregar scripts (o padrão em projetos novos desde a versão 6.6), fazendo campos estáticos e handlers de eventos estáticos manterem os valores da execução anterior. Confiar tanto no reload a ponto de bugs de inicialização a frio passarem despercebidos; reinicie do zero com regularidade, e sempre no CI."
+  },
+  "family": {
+    "intro": "Formas de alterar um jogo em execução, da mais barata e segura à mais poderosa.",
+    "rows": [
+      {
+        "name": "Reload de dados e shaders",
+        "when": "na maioria das engines",
+        "idea": "Monitore o arquivo, faça o parsing de novo, valide, aplique os valores ou reconstrua o recurso e troque-o no limite de um frame.",
+        "cost": "Um monitor de arquivos e um validador; cerca de um dia",
+        "good": "Funciona em qualquer engine, seguro porque o código não é alterado",
+        "bad": "Muda valores, não comportamento"
+      },
+      {
+        "name": "Reload de scripts",
+        "when": "nativo na Unity e na Godot",
+        "idea": "A engine recarrega scripts editados no jogo em execução e mantém os objetos.",
+        "cost": "Nativo; mantenha o estado em campos serializados ou exportados",
+        "good": "Sem ferramentas extras, mudanças de lógica sem reiniciar",
+        "bad": "Estado não serializado pode resetar ou ficar desatualizado; regras variam por engine"
+      },
+      {
+        "name": "Código do jogo em biblioteca recarregável",
+        "when": "2014",
+        "idea": "Um programa host detém a memória e chama update e render em uma biblioteca do jogo; descarregue e recarregue a biblioteca quando o arquivo mudar.",
+        "cost": "Planeje a divisão no início; o estado precisa ser dados simples",
+        "good": "Mecanismo pequeno e totalmente compreensível para código nativo",
+        "bad": "Ponteiros para a biblioteca antiga quebram; mudanças de layout exigem reinício"
+      },
+      {
+        "name": "Patch binário",
+        "when": "2018, Live++",
+        "idea": "Compile mudanças em segundo plano e aplique patches no código de máquina do executável em execução.",
+        "cost": "Licença de ferramenta ou uma engine que inclua o recurso",
+        "good": "Edite qualquer arquivo C++ sem reestruturar o jogo",
+        "bad": "Algumas mudanças (layout, construtores) exigem tratamento especial; a versão da Unreal não funciona em consoles ou mobile"
+      },
+      {
+        "name": "Gravar e repetir input em loop",
+        "when": "2014",
+        "idea": "Grave o input por alguns segundos e reproduza em loop enquanto edita, para testar cada mudança no mesmo instante.",
+        "cost": "Exige estado copiável e update determinístico",
+        "good": "Transforma uma situação difícil de alcançar em um teste de uma tecla",
+        "bad": "Quebra se o update não for determinístico"
+      }
+    ]
+  },
+  "question": {
+    "question": "Você consegue carregar novo código de combate no jogo em execução. Mas após cada reload o jogador volta ao menu inicial, sem vida e sem itens. O que precisa mudar?",
+    "answers": [
+      "Manter o estado do jogo na memória controlada pelo programa principal",
+      "Compilar o novo código sem otimizações, para que ele mantenha suas variáveis",
+      "Esperar cinco segundos após compilar, para que a memória seja carregada primeiro"
+    ],
+    "why": "Descarregar uma biblioteca de código descarta suas variáveis globais. Se o programa principal detém o estado e apenas o passa como parâmetro, o novo código continua de onde o antigo parou. Configurações de otimização não impedem que variáveis sejam descarregadas, e esperar apenas atrasa a perda.",
+    "practice": [
+      {
+        "question": "Após um reload, toda a vida e os itens continuam lá. Mas o próximo golpe trava o jogo, porque chama uma função registrada em OnHit antes do reload. O que está desatualizado?",
+        "answers": [
+          "O endereço armazenado da função, que aponta para a biblioteca antiga",
+          "O cache do processador, que ainda guarda instruções da biblioteca antiga",
+          "Os objetos na memória, que foram liberados junto com a biblioteca antiga"
+        ],
+        "why": "A nova biblioteca geralmente fica em outro endereço, então o ponteiro salvo leva a uma memória que não existe mais. Registre as funções novamente após cada reload, ou armazene um nome ou número e busque a função. O cache do processador se atualiza sozinho, e os objetos continuam lá, pois a vida e os itens sobreviveram."
+      }
+    ]
+  },
+  "hint": "O pulo antigo fica curto. As duas builds recebem a mesma edição. Salve de novo enquanto testa para ver quem precisa coletar as moedas e andar de volta."
+}

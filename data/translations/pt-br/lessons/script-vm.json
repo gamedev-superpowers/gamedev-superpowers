@@ -1,0 +1,50 @@
+{
+  "source": "6fa037bb8a10",
+  "name": "Uma pequena VM de scripts",
+  "title": "Como funciona uma VM de scripts: construa uma pequena",
+  "tagline": "pause uma patrulha em script e retome na instrução certa",
+  "text": "Um designer escreve uma patrulha: andar até o portão, esperar dois segundos, voltar, começar de novo. Se o jogo rodar isso como código comum, tudo para na espera, porque nada mais acontece até o script terminar. E uma patrulha nunca termina.\n\nEntão o jogo transforma o script em uma lista de instruções pequenas como MOVE, WAIT e JUMP, e lê essa lista uma instrução por vez. A parte do jogo que lê e executa essas instruções é uma ==máquina virtual==. Todos os guardas compartilham uma lista, e cada um mantém seu próprio ==contador de programa==, o número da próxima instrução. Em um WAIT, o guarda para de ler e devolve o controle. Muitos frames depois ele continua do mesmo ponto.\n\nNa demo, cada bloco é uma instrução, e o contornado é o próximo. A patrulha de cima tem um erro que vai e volta: o último salto aponta para si mesmo. Toque para ligar ou desligar. Um loop assim travaria o jogo se ninguém contasse. Um ==orçamento de instruções== deixa cada guarda rodar só 4 instruções por tick, então o de cima não sai do lugar e o de baixo continua andando.\n\nO orçamento conta instruções e não diz nada sobre tempo. Uma instrução que pede um caminho pelo mapa pode custar mais do que milhares de instruções simples, então limite essas chamadas separadamente.",
+  "sections": {
+    "When to use it": "Use uma máquina de scripts quando designers ou jogadores escrevem comportamentos que precisam pausar e retomar, quando um script novo não deve exigir recompilar o jogo ou quando um script quebrado não pode travar tudo. Se programadores escrevem todo o comportamento, corrotinas na própria linguagem da engine fazem o mesmo com ferramentas melhores. Para uma linguagem completa, embuta Lua antes de projetar uma; escrever a sua compensa para um conjunto pequeno de comandos como move, wait, say e jump.",
+    "Implementation example": "```\npatrol = [ MOVE a, WAIT 1.0, MOVE b, WAIT 2.0, JUMP 0 ]     // um programa, compartilhado por todo guarda\n\ntick(guard, dt):\n    guard.wait -= dt\n    if guard.wait > 0: return\n    guard.wait = 0\n    repeat BUDGET times:                    // 100 basta para uma patrulha\n        op, arg = program[guard.pc]\n        if op == END: return\n        guard.pc += 1                       // avance antes, senão o guarda retomado espera de novo\n        if op == MOVE: guard.goTo(arg)\n        if op == JUMP: guard.pc = arg\n        if op == WAIT: guard.wait = arg; return     // cede até um tick futuro\n    warn(\"budget used up at\", guard.pc)     // continua daqui no próximo tick\n```\nCada guarda tem só o próprio `pc` e `wait`. Um script que salta para si mesmo queima seus 100 passos, devolve o controle e os outros guardas seguem andando.",
+    "Common mistakes": "Ceder controle é escalonamento, não isolamento. Valide opcodes, alvos de salto e capacidades do host antes de executar dados não confiáveis."
+  },
+  "question": {
+    "question": "Um script salta para si mesmo e nunca executa WAIT. Como outros atores ainda conseguem rodar neste tick?",
+    "answers": [
+      "Contando cada instrução despachada e cedendo no limite por ator",
+      "Limitando só o número de instruções WAIT executadas por tick",
+      "Zerando o contador de programa quando o próximo frame de render começa"
+    ],
+    "why": "O frame de render não consegue começar enquanto o loop segura o controle. Contar saltos além de ações limita o despacho mesmo sem um wait.",
+    "practice": [
+      {
+        "question": "Um guarda sozinho chega em WAIT 2.0 no portão e fica ali para sempre. O timer zera, volta para 2 e zera de novo. O que está errado?",
+        "answers": [
+          "WAIT retorna antes de o contador de programa avançar",
+          "O orçamento acaba antes de o guarda passar do WAIT",
+          "Timer e contador ficam no programa compartilhado entre guardas"
+        ],
+        "why": "O guarda retomado lê o mesmo WAIT e inicia um novo timer. Um orçamento esgotado não reiniciaria o timer, e armazenamento compartilhado não afeta um guarda sozinho."
+      },
+      {
+        "question": "Trinta scripts de guardas pedem um caminho no mesmo tick. Todos ficam bem abaixo de 100 instruções, mas o frame dá pico. O que você muda?",
+        "answers": [
+          "Dá às buscas de caminho um limite próprio e enfileira o resto",
+          "Baixa o limite de cada guarda de 100 instruções para 20",
+          "Termina cada script com um WAIT da mesma duração"
+        ],
+        "why": "Uma busca de caminho pode custar mais que milhares de instruções, e a contagem de instruções não vê isso. Esses scripts já são curtos, e esperas iguais mantêm sincronizados guardas que começaram juntos."
+      },
+      {
+        "question": "Jogadores podem compartilhar scripts de guardas no seu editor de fases. Um arquivo baixado trava o jogo ao saltar para a linha 500 de um programa de 12 linhas. Como se proteger desses arquivos?",
+        "answers": [
+          "Verificar cada opcode, alvo e argumento ao carregar",
+          "Confiar no orçamento de instruções para conter scripts ruins",
+          "Rodar cada download uma vez e manter se nada falhar"
+        ],
+        "why": "O orçamento conta passos e não faz nada contra endereço inválido ou tipo errado. Um teste de execução só passa pelos caminhos que calhou de seguir, enquanto verificar antes de rodar analisa cada instrução."
+      }
+    ]
+  }
+}

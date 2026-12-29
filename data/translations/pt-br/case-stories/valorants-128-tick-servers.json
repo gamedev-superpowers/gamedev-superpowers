@@ -1,0 +1,117 @@
+{
+  "source": "403f7af8e1c3",
+  "title": "Como VALORANT levou um frame do servidor de 50 ms para menos de 2",
+  "tldr": {
+    "problem": "Um jogador segurando um canto podia ser atingido ==antes de ter tempo de reagir==, e ticks de servidor mais rápidos custavam muito caro em hospedagem.",
+    "trick": "Dar a cada sistema do servidor ==a sua própria fatia de 2,34 ms==, medi-la e cortar o que passar do limite.",
+    "price": "O código do jogo ficou ==mais difícil de escrever==, com eventos colocados à mão onde o motor antes sincronizava as variáveis sozinho.",
+    "steal": "Marque o código do servidor por sistema e ==faça o gráfico do custo de cada um== desde cedo, para que uma regressão se identifique."
+  },
+  "facts": [
+    [
+      "Partida",
+      "5 contra 5",
+      "Um servidor simula dez jogadores, e o jogo é um shooter tático em que a maioria das armas pode matar com um tiro."
+    ],
+    [
+      "Motor",
+      "Unreal Engine 4",
+      "As mudanças na replicação partem do sistema embutido do motor."
+    ],
+    [
+      "Orçamento do servidor",
+      "2,34 ms por frame",
+      "Cabe três jogos em um núcleo e deixa um décimo para o sistema operacional."
+    ],
+    [
+      "Hosts",
+      "36 núcleos cada",
+      "Nessa densidade, uma máquina precisa carregar 108 jogos, ou 1.080 jogadores."
+    ],
+    [
+      "Ponto de partida",
+      "50 ms por frame",
+      "No início, o servidor levava mais de vinte vezes o seu orçamento."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Por que 128 ticks",
+      "text": [
+        "Um atacante que dá a volta numa quina enxerga o defensor antes de ser enxergado, porque o movimento do atacante precisa atravessar a internet primeiro. Isso é a ==vantagem de quem empurra== (peeker's advantage). No exemplo trabalhado da Riot, ela dava ao atacante cerca de 141 ms a mais para reagir do que ao defensor. [[netcode]]",
+        "Servidores que processam 128 ticks por segundo, rotas mais curtas, 35 ms de ping e um cliente a 60 fps tiram cerca de 40 ms disso. Em testes cegos, jogadores fortes percebiam mudanças de cerca de 10 ms. [[netcode]]"
+      ],
+      "number": [
+        "40 ms",
+        "da vantagem inicial do atacante"
+      ]
+    },
+    {
+      "title": "Um orçamento que ninguém conseguia cumprir",
+      "text": [
+        "Um tick nessa taxa tem 7,8125 ms, mas um jogo pode não ter todo ele: isso exigiria um núcleo inteiro de CPU por partida. A Riot queria mais de três jogos por núcleo, e oferecia 128 ticks aos jogadores de graça. [[perf]]",
+        "Dividido, com um décimo reservado para o sistema, sobravam ==2,34 ms por frame==. O build que eles mediram precisava de 50. [[perf]]"
+      ],
+      "number": [
+        "2,34 ms",
+        "por frame do servidor"
+      ]
+    },
+    {
+      "title": "Cada linha pertence a um balde",
+      "text": [
+        "Os programadores marcavam o código do jogo com uma categoria, como animação, movimento ou replicação, para que o servidor em execução dissesse para onde ia o seu tempo. Os líderes técnicos então davam a cada sistema um orçamento, e as equipes trabalhavam no seu em paralelo. [[perf]]",
+        "Como os números foram coletados o tempo todo, um salto no custo apontava para uma faixa curta de mudanças, em vez de semanas de histórico. [[perf]]"
+      ]
+    },
+    {
+      "title": "Pare de perguntar, comece a avisar",
+      "text": [
+        "O Unreal pode marcar uma variável como replicada e mantê-la em sincronia para você. Para isso, verifica cada uma dessas variáveis a cada frame, para cada um dos 10 clientes, tenha ela mudado ou não. [[perf]]",
+        "Para muitas delas, a Riot enviou uma ==chamada de procedimento remoto==, uma mensagem disparada só quando algo acontece. Randall relata ganhos de 100 a 10.000 vezes. A armadilha é um jogador que reconecta e perdeu a mensagem. [[perf]]"
+      ],
+      "number": [
+        "100x a 10.000x",
+        "mais rápido, em muitos casos"
+      ]
+    },
+    {
+      "title": "Anime um frame em cada quatro",
+      "text": [
+        "Para julgar um tiro, o servidor precisa posar os corpos como o atirador os viu, e mantém um histórico de posições e poses para voltar no tempo. Posar a cada frame era caro. [[perf]]",
+        "Os testes mostraram que um a cada quatro frames bastava, ==misturando entre as poses salvas== quando o retorno no tempo cai na lacuna. Isso cortou o custo da animação em 75%. Durante a fase de compra, quando ninguém pode ser atingido, o servidor não anima nada. [[perf]]",
+        "O retorno no tempo também tem um limite, então um jogador com 500 ms não consegue matar você meio segundo depois de você ter se escondido. [[netcode]]"
+      ],
+      "number": [
+        "75%",
+        "de custo de animação a menos"
+      ]
+    },
+    {
+      "title": "A máquina fazia parte do código",
+      "text": [
+        "Um servidor sozinho rodava um frame em 1,5 ms. Com 168 no mesmo host, levava cerca de 5,7, porque brigavam pelo cache compartilhado do processador. Migrar para chips Xeon mais novos valeu cerca de 30%, e ajustes no Linux somaram alguns por cento cada. [[perf]]",
+        "Perto do lançamento, um host de teste travava muito mais do que os outros. A cada 5 segundos, as ferramentas de deploy nele iniciavam 72 processos que tiravam os jogos dos seus núcleos. Limitá-las a algumas threads resolveu. [[perf]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Calcule o orçamento do frame a partir da conta de hospedagem antes de otimizar qualquer coisa.",
+    "Envie uma mensagem a cada mudança para estados que raramente mudam, e planeje o que um jogador que reconecta vai receber.",
+    "Pule trabalho que as regras tornam inútil, como animar jogadores que ainda não podem ser atingidos.",
+    "Faça testes de carga com uma máquina cheia e com as mesmas ferramentas de deploy da produção."
+  ],
+  "avoid": [
+    "O seu modo é lento ou cooperativo. Um servidor que processa ticks bem menos vezes pode parecer igual e custar muito menos.",
+    "O estado muda o tempo todo e quem entra tarde importa. Estado replicado se corrige sozinho, e mensagens avulsas não.",
+    "Poses decidem acertos até o pixel e se movem muito rápido. Misturar entre amostras esparsas pode não captar o que o jogador viu."
+  ],
+  "sources": {
+    "perf": "Como o orçamento do servidor foi definido e cumprido, do código ao sistema operacional.",
+    "netcode": "Por que a taxa de ticks importava, com a vantagem de quem empurra calculada em milissegundos."
+  },
+  "tried": [
+    "Desligar o hyperthreading deixou os builds iniciais 25% mais rápidos. Depois que o código do servidor e os hosts mudaram, religá-lo valeu 25% também.",
+    "O Linux mantinha um servidor de jogo em espera no seu núcleo ocupado por até meio milissegundo antes de movê-lo. Ajustar essa espera para 0 deu mais 4%."
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "source": "624285a836cc",
+  "name": "Céu e espalhamento atmosférico",
+  "title": "Espalhamento atmosférico: por que o céu é azul",
+  "tagline": "um céu que fica azul ao meio-dia e vermelho ao entardecer porque é simulado",
+  "text": "Um skybox pintado não acompanha o dia: o sol se move e o céu continua sendo a mesma imagem. Um céu que fica azul profundo ao meio-dia, pálido perto do horizonte e vermelho-alaranjado no pôr do sol, a partir dos mesmos poucos números, é uma simulação de ar iluminado.\n\nA luz solar que entra na atmosfera é desviada para os lados pelas moléculas de ar. Esse ==espalhamento de Rayleigh== é muito mais forte para comprimentos de onda curtos (cerca de um sobre o comprimento de onda à quarta potência), então o azul é espalhado cerca de quatro a seis vezes mais que o vermelho e chega até você de todas as direções. No pôr do sol, a luz atravessa muito mais ar, o azul já foi espalhado para fora do feixe e sobram laranja e vermelho. Neblina e poeira causam ==espalhamento de Mie==, quase neutro em cor e fortemente voltado para a frente, o que cria o halo branco ao redor do sol. A densidade cai exponencialmente com a altura: uma altura de escala de cerca de 8 km para moléculas e 1,2 km para neblina.\n\nRenderizar isso significa marchar ao longo de cada raio de visão, perguntando em cada amostra quanta luz solar sobrevive até ali e somando o que espalha na sua direção: uma marcha dentro de outra marcha, lenta demais por pixel. Em vez disso, engines pré-calculam pequenas ==tabelas de consulta==. Bruneton e Neyret (2008) armazenam espalhamento múltiplo em grandes tabelas 4D; o método de 2020 de Sébastien Hillaire, usado no Sky Atmosphere da Unreal, usa quatro texturas pequenas, custa cerca de 0,3 ms em uma GPU de PC e permite alterar o planeta em runtime.",
+  "sections": {
+    "When to use it": "Use quando a hora do dia muda, o jogador vê o horizonte ao amanhecer ou entardecer, ou a câmera pode sair do chão (espaço, montanhas, voo), porque um céu pintado à mão não acompanha o sol. Também entrega perspectiva aérea de graça: montanhas distantes somem em uma névoa azul convincente. Não use para hora do dia fixa, visual estilizado ou jogo mobile com céu estático: um skybox pintado, um HDRI ou um gradiente de cor ligado à altura do sol é mais barato e mais fácil de dirigir artisticamente. Seja qual for a escolha, ilumine o mundo com a mesma cor de sol e luz de céu, ou o céu e a cena não vão combinar. Se precisar de nuvens, trate-as como um sistema separado iluminado pela atmosfera.",
+    "Implementation example": "```\n// espalhamento simples, por raio de visão (unidades: km)\nconst vec3 betaR = vec3(5.802, 13.558, 33.1) * 1e-3;  // por km\nconst float betaM = 3.996e-3, extM = 4.44e-3;\nconst float Hr = 8.0, Hm = 1.2, Rg = 6360.0, Ra = 6460.0;\nvec3 sky(vec3 ro, vec3 rd, vec3 sun) {          // ro está acima do solo, em km do centro do planeta\n  vec2 hit = raySphere(ro, rd, Ra);              // entrada/saída ao longo do raio\n  vec2 gnd = raySphere(ro, rd, Rg);\n  if (gnd.x > 0.0) hit.y = gnd.x;                // olhando para baixo: para no solo\n  float len = hit.y / 16.0, t = 0.0;\n  vec3 sumR = vec3(0), sumM = vec3(0);\n  float odR = 0.0, odM = 0.0;                    // profundidade óptica a partir da câmera\n  for (int i = 0; i < 16; i++) {\n    vec3 p = ro + rd * (t + 0.5 * len);\n    float h = length(p) - Rg;\n    float dR = exp(-h / Hr) * len, dM = exp(-h / Hm) * len;\n    odR += dR; odM += dM;\n    vec2 od = lightDepth(p, sun);                // 8 amostras em direção ao sol; enorme se o planeta bloquear\n    vec3 tau = betaR * (odR + od.x) + extM * (odM + od.y);\n    vec3 att = exp(-tau);\n    sumR += att * dR; sumM += att * dM;\n    t += len;\n  }\n  float mu = dot(rd, sun);\n  return sunLux * (sumR * betaR * phaseR(mu) + sumM * betaM * phaseM(mu, 0.8));\n}\n```",
+    "Common mistakes": "Misturar unidades, como raio do planeta em km com coeficientes de espalhamento por metro, o que gera um céu branco ou preto. Marchar apenas da câmera até o solo e esquecer que raios podem sair da atmosfera, cortando o horizonte. Poucas amostras perto do horizonte, onde o caminho pelo ar é mais longo, causando banding ou uma linha dura. Pular tone mapping e exposição: o céu é HDR, com o sol milhares de vezes mais brilhante que o azul ao redor. Ignorar o ozônio, que mantém o crepúsculo azul em vez de cinza. Iluminar a cena com uma cor de sol diferente da que o céu mostra."
+  },
+  "family": {
+    "intro": "Renderizadores de céu diferem em quanto do espalhamento resolvem em runtime e quanto guardam em texturas, do mais antigo em diante.",
+    "rows": [
+      {
+        "name": "Espalhamento simples",
+        "when": "1993",
+        "idea": "Marcha cada raio de visão, atenua a luz solar até cada amostra com a profundidade óptica e espalha uma vez para o olho.",
+        "cost": "Lento por pixel a menos que a profundidade óptica seja tabelada.",
+        "good": "Simples, gera céu azul, pôr do sol vermelho e perspectiva aérea.",
+        "bad": "Sem espalhamento múltiplo, então ar na sombra e crepúsculo profundo ficam escuros demais."
+      },
+      {
+        "name": "Tabelas de espalhamento pré-calculadas",
+        "when": "2008",
+        "idea": "Pré-calcula espalhamento simples e múltiplo em texturas 2D e 4D; em runtime, uma ou duas consultas dão a cor do céu.",
+        "cost": "Barato por frame; o pré-cálculo é lento e fixa a atmosfera.",
+        "good": "Crepúsculo correto, espalhamento múltiplo, perspectiva aérea de qualquer altitude.",
+        "bad": "Mudar a atmosfera exige rodar de novo um pré-cálculo pesado."
+      },
+      {
+        "name": "Pequenas texturas de consulta em runtime",
+        "when": "2020",
+        "idea": "Reconstrói quatro texturas pequenas a cada frame: transmitância, uma aproximação isotrópica de espalhamento múltiplo, uma textura lat-long da vista do céu e um volume de perspectiva aérea.",
+        "cost": "Cerca de 0,3 ms em uma GPU de PC no artigo.",
+        "good": "Parâmetros podem mudar em runtime, escala de mobile a high-end, funciona do chão ao espaço.",
+        "bad": "O espalhamento múltiplo é uma aproximação; a textura da vista do céu exige cuidado perto do horizonte."
+      },
+      {
+        "name": "Volume de perspectiva aérea",
+        "when": "2020",
+        "idea": "Uma pequena textura 3D alinhada à câmera guarda luz espalhada e transmitância (32 × 32 células de tela e 32 fatias de profundidade ao longo de 32 km por padrão). Objetos opacos e partículas a consultam por profundidade em vez de marchar a atmosfera.",
+        "cost": "mínimo; um volume de baixa resolução por frame e uma única consulta por pixel",
+        "good": "objetos distantes recebem a cor de névoa e atenuação certas, vindas da mesma atmosfera do céu",
+        "bad": "fatias de profundidade grossas e alcance fixo; névoa local e espalhamento de feixes de luz não fazem parte disso"
+      }
+    ]
+  },
+  "question": {
+    "question": "Seu céu simulado fica azul ao meio-dia e laranja no pôr do sol, como deveria. Mas o sol não tem nenhum halo brilhante ao redor. O que provavelmente está errado?",
+    "answers": [
+      "A neblina espalha a luz igualmente em todas as direções em vez de principalmente para a frente",
+      "O ar espalha o vermelho mais forte que o azul, o que cancela o halo",
+      "A atmosfera tem apenas 100 km de altura, então é fina demais para coletar luz solar"
+    ],
+    "why": "O halo é espalhamento de Mie: a neblina envia a maior parte da luz para a frente, ficando mais brilhante ao redor do sol. O número g na sua função de fase define isso. Em 0 a luz vai para todo lado, e valores em torno de 0,76 a 0,85 criam o halo. Se o vermelho fosse mais espalhado que o azul, o céu não seria azul ao meio-dia. E 100 km é uma altura normal para uma atmosfera.",
+    "practice": [
+      {
+        "question": "Um shader de céu dá 32 passos ao longo de cada raio de visão. Engines fazem isso apenas para uma pequena tabela de 192 x 108 direções em cada frame, e cada pixel lê sua cor dessa tabela. Por que isso funciona?",
+        "answers": [
+          "O céu muda devagar de uma direção para a próxima, então poucos raios bastam",
+          "Um pixel shader não tem precisão suficiente para somar os dois tipos de espalhamento",
+          "A tabela também guarda as nuvens e as sombras das montanhas sem custo extra"
+        ],
+        "why": "Uma tela 4K tem 8,3 milhões de pixels, e vizinhos têm quase a mesma cor de céu. A tabela tem cerca de 20.700 entradas, 400 vezes menos, e uma leitura suave esconde a diferença. Ela é preenchida de novo a cada frame, acompanhando a hora do dia. Um pixel shader tem precisão suficiente, só é lento, e nuvens são um sistema separado."
+      }
+    ]
+  },
+  "hint": "Observe a luz solar direta chegando à margem. O azul espalha mais forte que o vermelho. Perto do horizonte, a luz atravessa muito mais ar, então quase nenhum azul chega diretamente a você. Desligue a animação de pôr do sol para ajustar a altura do sol."
+}

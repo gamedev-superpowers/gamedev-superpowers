@@ -8,6 +8,7 @@ import {
   type SourceLessonLink,
   type SourceRow,
 } from './handbook';
+import { chapterTitleIn, lessonOrFallback } from './translations';
 
 export type { BookLessonLink, BookRow, SourceLessonLink, SourceRow };
 
@@ -95,12 +96,20 @@ export const countFormats = (rows: SourceRow[]) =>
   Object.fromEntries(FORMATS.map(({ id }) => [id, rows.filter((row) => formatOf(row) === id).length])) as Record<FormatId, number>;
 
 /** Every source on one line each, for searching in the browser. */
-export function buildSourcesPayload() {
-  const chapterOfLesson = new Map(courseChapters.flatMap((chapter) => chapter.lessons.map(({ slug }) => [slug, chapter.title])));
+export function buildSourcesPayload(language = 'en') {
+  const chapterOfLesson = new Map(
+    courseChapters.flatMap((chapter) => chapter.lessons.map(({ slug }) => [slug, chapterTitleIn(language, chapter.id)])),
+  );
   const lessons = courseChapters.flatMap((chapter) => chapter.lessons);
   return {
     lessons: Object.fromEntries(
-      lessons.map(({ slug, name, terms = [] }) => [slug, { name, search: [chapterOfLesson.get(slug), ...terms].join(' ').toLowerCase() }]),
+      lessons.map(({ slug, name, terms = [] }) => {
+        const localized = lessonOrFallback(language, slug);
+        return [
+          slug,
+          { name: localized.name, search: [name, chapterOfLesson.get(slug), ...terms].join(' ').toLowerCase() },
+        ];
+      }),
     ),
     rows: sourceRows.map((row) => ({
       key: row.key,

@@ -1,0 +1,33 @@
+{
+  "source": "40bd89c19875",
+  "name": "Overdraw",
+  "title": "O que é overdraw e por que transparência pesa",
+  "tagline": "Pintando o mesmo pixel de novo e de novo",
+  "text": "Uma fogueira roda a 60 fps até o jogador entrar na fumaça, e então a taxa de frames cai pela metade. Nada novo apareceu; os mesmos tufos só passaram a cobrir uma parte maior da tela.\n\nObjetos sólidos escondem o que está atrás deles, e a GPU pode pular as partes ocultas com o teste de profundidade. A fumaça não esconde nada: cada tufo transparente é misturado por cima dos que estão atrás, então vinte tufos empilhados significam que um pixel é sombreado vinte vezes. Isso é ==overdraw==, e seu custo cresce conforme a área da tela que a pilha cobre, motivo pelo qual entrar na nuvem é o pior caso. Os cantos aparentemente vazios de cada sprite custam tanto quanto o centro.\n\nVocê encontra o problema com a ==visualização de overdraw== da engine, um mapa de calor como o da demo, onde o branco indica oito camadas ou mais. Você resolve usando menos tufos com mais detalhe pintado em cada um, recortando as meshes dos sprites bem perto da forma visível, esmaecendo partículas perto da câmera e desenhando fumaça pesada em ==meia resolução== para depois misturá-la de volta.",
+  "sections": {
+    "When to use it": "Procure por overdraw quando a taxa de frames cai ao entrar em fumaça, grama ou fogo, ou quando um menu com muitos painéis sobrepostos fica lento no celular. Reduzir a resolução é um teste rápido: se o jogo acelerar muito, o problema está nos pixels.",
+    "Implementation example": "```\nshaded = 0\nfor sprite in transparentSprites:\n    shaded += pixelsCovered(sprite)  // cantos vazios também contam\noverdraw = shaded / screenPixels  // estima a cobertura antes da rejeição de profundidade\n\nhalfRes.clear()\ndrawSmoke(halfRes, depthTest: downsample(depth), depthWrite: false)\nblend(screen, upscale(halfRes, guide: depth))\n```",
+    "Common mistakes": "Reduzir a contagem de partículas enquanto deixa cada uma maior. Achar que um pixel totalmente transparente sai de graça; o shader dele geralmente já rodou. Usar folhas recortadas em planos grandes, com mais ar do que folha. Contar apenas draw calls, quando uma única chamada pode pintar a tela inteira cinquenta vezes. Misturar a fumaça em meia resolução de volta sem profundidade, deixando um halo ao redor dos objetos."
+  },
+  "question": {
+    "question": "Um jogo de tiro roda a 60 fps. Quando o jogador entra na fumaça de uma fogueira, feita de 30 tufos translúcidos, a taxa cai para 18 fps. Por que ficar lá dentro é muito pior?",
+    "answers": [
+      "Cada tufo agora cobre a tela inteira, então cada pixel é pintado 30 vezes",
+      "Cada tufo agora precisa de uma draw call própria, então a CPU envia 30 vezes mais chamadas",
+      "Cada tufo agora mostra mais detalhes, então a GPU precisa carregar uma imagem maior para ele"
+    ],
+    "why": "A fumaça não esconde nada atrás dela, então a GPU pinta todos os 30 tufos, um sobre o outro. Uma tela 1440p tem 3,7 milhões de pixels, o que dá mais de 110 milhões de pixels pintados por frame. De longe, os tufos cobrem apenas uma pequena parte da tela. O número de draw calls não depende da distância, e a imagem é carregada apenas uma vez.",
+    "practice": [
+      {
+        "question": "Um jogo desenha seus objetos sólidos de perto para longe e, depois, seus objetos translúcidos de longe para perto. Por que ele usa duas ordens diferentes?",
+        "answers": [
+          "Uma parede próxima economiza os pixels atrás dela, enquanto a fumaça precisa ser misturada de trás para frente",
+          "Uma parede distante desenhada por último cobriria as próximas, enquanto a fumaça não cobre nada em qualquer ordem",
+          "Uma parede próxima tem mais triângulos e vem primeiro, enquanto a fumaça tem poucos demais para importar"
+        ],
+        "why": "Depois que uma parede próxima é desenhada, o teste de profundidade pula todos os pixels escondidos atrás dela, economizando esse trabalho. Uma camada translúcida é misturada com a cor que já está lá, então a mais distante precisa vir primeiro. Paredes ficam corretas em qualquer ordem, porque o teste de profundidade as ordena; desenhar de perto para longe só as torna mais baratas."
+      }
+    ]
+  },
+  "hint": "À direita, azul escuro significa que o pixel foi pintado uma vez, verde duas, amarelo quatro, vermelho seis e branco oito ou mais. Recorte os tufos para eliminar os cantos invisíveis."
+}

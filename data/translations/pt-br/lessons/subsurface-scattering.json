@@ -1,0 +1,97 @@
+{
+  "source": "105c45923dee",
+  "name": "Espalhamento subsuperficial e translucidez",
+  "title": "Subsurface scattering: pele, cera e folhas",
+  "tagline": "luz que entra aqui e sai ali adiante",
+  "text": "Coloque a mão na frente de uma lâmpada forte e as bordas dos dedos brilham em vermelho. A luz entra na pele, se espalha por dentro e sai um pouco mais adiante. Em um jogo em que toda luz rebate direto na superfície, um rosto parece plástico pintado.\n\nEsse espalhamento se chama ==subsurface scattering==. Em uma configuração comum para pele, a luz vermelha percorre 0,75 mm, a verde 0,32 mm e a azul 0,2 mm. É por isso que a borda de uma sombra no rosto fica suave e avermelhada. Seguir cada raio levaria tempo demais. Os jogos desenham a luz no rosto normalmente e depois aplicam um blur nela, mais forte no vermelho do que no resto.\n\nUm blur não consegue levar luz através de uma orelha até o outro lado. Para isso existe a ==transmissão==, uma segunda etapa que adiciona luz onde o corpo é fino e a lâmpada está atrás dele. Arraste a lâmpada para um lado da imagem e compare as orelhas nas duas metades.\n\nDois erros são fáceis de cometer, e a demo tem um botão para cada um. Se o brilho especular também receber blur, o rosto parece cera. Se o blur ignorar a profundidade, a luz vermelha vaza para fora da borda da cabeça. O blur também roda para cada pixel de pele, então um close custa mais caro.",
+  "sections": {
+    "When to use it": "Use subsurface real para pele de personagens vistos de perto e para cera, mármore, jade, velas, leite e frutas. Ajuste a técnica à distância: wrap lighting ou translucidez rápida bastam para folhas, grama, personagens de fundo e orelhas; SSS em screen space é para rostos que ocupam boa parte da tela. Pule o blur quando o raio cair abaixo de cerca de 1 pixel, como faz o HDRP da Unity (sem filtro para kernels sub-pixel, 21 amostras para médios e 55 nos demais casos). Não ligue na cena inteira, em superfícies transparentes (o blur atua no buffer difuso opaco) nem em personagens estilizados, onde uma rampa de sombra colorida é mais barata e fácil de dirigir. Se um material só precisa parecer macio, wrap lighting não custa nada e costuma funcionar bem.",
+    "Implementation example": "```\n// um dos dois passes separáveis; rode em x, depois em y, apenas no buffer DIFUSO\nvec3 sssBlur(vec2 uv, vec2 dir, float depth, vec3 scatterCm) {\n  float radius = max3(scatterCm) * worldUnitsPerCm;\n  float radiusPx = focalLengthPx * radius / depth;       // o kernel encolhe com a distância\n  if (radiusPx < 1.0) return texture(diffuse, uv).rgb;\n  vec3 sum = texture(diffuse, uv).rgb * centerW, wsum = centerW;\n  for (int i = 0; i < N; i++) {                               // N = 7..11, taps pré-calculados do perfil\n    vec2 o = uv + dir * kernelOffset[i] * radiusPx * texelSize;\n    if (!inside(o) || profileID(o) != profileID(uv)) continue;\n    float k = saturate(1.0 - abs(linearDepth(o) - depth) / radius);\n    vec3 w = kernelWeight[i].rgb * k;                         // peso por canal, 0 ao cruzar uma borda\n    sum += texture(diffuse, o).rgb * w; wsum += w;\n  }\n  return sum / wsum;                                          // renormaliza: o blur não pode alterar a energia\n}\n// final = blurredDiffuse + specular + transmission\n// transmissão em partes finas, segundo a palestra de Frostbite 2 (L e V apontam para fora da superfície)\nvec3 H = normalize(L + N * 0.2);                               // distorção\nfloat t = pow(saturate(dot(V, -H)), 4.0) * 1.0;                // potência, escala\nvec3 trans = albedo * lightColor * atten * t * thinness;       // thinness: 1 onde é fino\n```",
+    "With an artist’s eye": "Você vê isso em três lugares. No ==terminador==, onde as bordas da sombra ficam quentes e suaves. Em ==partes finas iluminadas por trás==, como orelhas, pétalas e folhas, que ficam mais claras e saturadas do que pela frente. E dentro de ==pequenas fendas==, onde o escuro é vermelho-escuro em vez de preto.\n\nPintores usam o terminador quente há séculos: uma linha fina de laranja-avermelhado saturado entre a luz e a sombra em um rosto. Tire isso e a pele parece madeira pintada. Exagere e as pessoas parecem velas. Uma faixa suave e quente já basta.",
+    "Practice": "Encontre uma folha. Fotografe-a iluminada pela frente e depois por trás. Compare matiz, valor e croma dos dois verdes.\n\nDiga em voz alta: “A borda da sombra na bochecha fica alaranjada antes de escurecer. É isso que a faz parecer carne.”",
+    "Common mistakes": "Aplicar blur também na iluminação especular, deixando a pele fosca e com cara de cera; aplique blur só no difuso e some o especular nítido de volta. Ignorar a profundidade no filtro, o que cria halos: uma parede clara ou o pescoço vaza para a orelha ou o maxilar, então os pesos precisam cair onde a profundidade linear salta. Medir o kernel em pixels em vez de unidades de mundo, fazendo o brilho mudar com o zoom; mantenha a distância de espalhamento em centímetros ou metros e escale pela profundidade. Espalhamento demais: pele precisa de milímetros, sobretudo no vermelho, e um raio igual para todos os canais parece cera ou jade; reserve distâncias grandes para cera, jade e mármore. Aplicar todo o albedo antes do blur, o que borra sardas e poros; aplique depois do blur ou divida como faz o modo Pre- and Post-Scatter da Unity. Criar o mapa de espessura invertido: o mapa da Frostbite é branco onde a luz passa fácil, o Thickness Map da Unity é espessura real, e trocar a convenção gera orelhas pretas e torsos brilhantes. Sombras cinzentas na pele. Deixar a figura inteira vermelha em vez de apenas a transição e as partes finas."
+  },
+  "family": {
+    "intro": "Formas de simular subsurface scattering, da mais antiga para a mais recente. Várias delas se somam: wrap lighting ou blur de perfil para reflectância, um truque de espessura para transmissão.",
+    "rows": [
+      {
+        "name": "Wrap lighting",
+        "when": "2004",
+        "idea": "Deixar o difuso continuar além do terminador: max(0, (N.L + w) / (1 + w)), opcionalmente com um desvio para o vermelho em uma tabela.",
+        "cost": "Uma soma e uma divisão extras, sem passe adicional.",
+        "good": "Gratuito, e suaviza a iluminação bem o bastante para folhagem e personagens de fundo.",
+        "bad": "Sem blur real e sem transmissão; o visual é o mesmo em qualquer distância."
+      },
+      {
+        "name": "Difusão em texture space",
+        "when": "2007",
+        "idea": "Abrir o modelo em espaço de textura, aplicar blur na iluminação ali com a soma de seis gaussianas e ler de volta no shading.",
+        "cost": "Vários passes de blur em resolução total por personagem mais render targets extras.",
+        "good": "Pele em nível de referência para personagens principais e etapa de transmitância via shadow map.",
+        "bad": "Exige UVs únicas limpas e correção de estiramento; o custo escala com o número de personagens, não com o tamanho na tela."
+      },
+      {
+        "name": "Pele pré-integrada",
+        "when": "2011",
+        "idea": "Pré-borrar a resposta difusa em uma tabela indexada por N.L e curvatura, usando normais curvadas por canal para pequenos relevos.",
+        "cost": "Uma consulta 2D e uma estimativa de curvatura a partir de derivadas.",
+        "good": "Sem passe nem buffer extra, ideal para renderizadores forward, mobile e VR.",
+        "bad": "Aplica blur apenas ao longo dos gradientes de luz, não sobre detalhes de textura, e a estimativa de curvatura pode ter ruído."
+      },
+      {
+        "name": "Translucidez rápida",
+        "when": "2011",
+        "idea": "Iluminar a parte de trás de um objeto fino usando um mapa de espessura local pré-assado e um termo de visão contra vetor de luz desviado.",
+        "cost": "Cerca de 13 operações ALU por luz e uma leitura de espessura.",
+        "good": "Barato o bastante para usar em tudo; ótimo para folhas, orelhas e cera.",
+        "bad": "Cuida apenas da transmissão, e o mapa de espessura é assado por mesh em vez de calculado."
+      },
+      {
+        "name": "SSS separável em screen space",
+        "when": "2015",
+        "idea": "Aproximar o perfil de espalhamento 2D com um kernel separável: dois blurs 1D na iluminação difusa da imagem.",
+        "cost": "Dois passes, cerca de sete amostras por pixel, abaixo de 0,5 ms segundo o artigo.",
+        "good": "Encaixa em pipelines deferred ou forward+ como pós-processamento com um único kernel para todos os pixels.",
+        "bad": "Screen space: não faz transmissão sozinho e gera halos em bordas de profundidade sem pesos sensíveis à profundidade."
+      },
+      {
+        "name": "Difusão normalizada de Burley (screen space)",
+        "when": "2018",
+        "idea": "Usar o perfil de difusão normalizado de um parâmetro com kernel rotacionado por pixel via importance sampling e pesos bilaterais.",
+        "cost": "21 ou 55 amostras conforme a área na tela, em um compute shader (21 no PS4).",
+        "good": "Uma distância de espalhamento por canal, mantém a cor base como albedo e cobre transmissão fina e espessa.",
+        "bad": "Mais amostras que o kernel separável, e o ruído da rotação por pixel pede TAA (a documentação da Unreal diz que Burley exige TAA)."
+      }
+    ]
+  },
+  "question": {
+    "question": "Depois de adicionar um passe de difusão de pele, pelos da sobrancelha vazam para as bochechas e brilhos nítidos desaparecem. O que o passe deveria filtrar?",
+    "answers": [
+      "A luz difusa da pele dentro dos limites de profundidade e máscara correspondentes",
+      "A cor final iluminada do rosto dentro dos limites do personagem na tela",
+      "Os brilhos especulares entre pixels com normais parecidas"
+    ],
+    "why": "Reflexos curtos na superfície devem continuar nítidos. Uma máscara de pele e a rejeição por profundidade mantêm pixels sem relação fora do kernel de difusão.",
+    "practice": [
+      {
+        "question": "O sol ilumina a orelha de um personagem. Uma parede de pedra escura está 4 metros atrás da cabeça, e um brilho rosado da orelha se espalha sobre ela. Como manter o brilho na pele e o rosto suave?",
+        "answers": [
+          "Ignorar amostras do blur que estejam em uma profundidade muito diferente ou que não sejam pele",
+          "Reduzir o blur para 1 pixel em tudo, para que ele não saia da orelha",
+          "Desenhar as paredes de pedra por último, para que cubram o brilho"
+        ],
+        "why": "O blur trabalha na imagem plana, onde a orelha e a parede estão lado a lado. A profundidade avisa que elas estão a 4 metros de distância. Um blur de 1 pixel também tira a suavidade do resto do rosto. A ordem de desenho não ajuda, porque o blur roda depois que todos os objetos sólidos já foram desenhados."
+      },
+      {
+        "question": "Um retrato parece uma estátua pintada. Valores e proporções estão certos. O que provavelmente está faltando?",
+        "answers": [
+          "Uma transição quente e saturada entre luz e sombra",
+          "Um brilho mais nítido no nariz",
+          "Sombras mais escuras"
+        ],
+        "why": "A pele espalha a luz, então a borda fica quente e avermelhada. Uma transição neutra é lida como um material opaco e duro."
+      }
+    ]
+  },
+  "hint": "A lâmpada passa atrás das orelhas perto de cada borda. A pele fina transmite luz vermelha. O espalhamento difunde a luz difusa mais longe no vermelho do que no azul. Desative a checagem de profundidade para vazar vermelho além da silhueta, ou aplique blur no brilho para ver um acabamento de cera."
+}

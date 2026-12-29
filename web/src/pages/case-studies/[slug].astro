@@ -9,6 +9,7 @@ import DemoPreview from '../../components/DemoPreview.astro';
 import ReportMistake from '../../components/ReportMistake.astro';
 import Base from '../../layouts/Base.astro';
 import '../../styles/study.css';
+import { fill } from '../../lib/fill';
 import {
   caseSlug,
   caseTitle,
@@ -16,8 +17,6 @@ import {
   chapterOf,
   findDemoScripts,
   firstSentences,
-  getConsole,
-  getLesson,
   isDeepDive,
   lessonLevel,
   lessonSection,
@@ -27,6 +26,9 @@ import {
 } from '../../lib/handbook';
 import { renderInline } from '../../lib/markdown';
 import { casePageUrl, consolePageUrl, lessonPageUrl, url } from '../../lib/site';
+import { caseIn, chapterTitleIn, getConsoleIn, lessonOrFallback, pageLanguage, stageIn } from '../../lib/translations';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   const slugs = new Set<string>();
@@ -38,26 +40,31 @@ export function getStaticPaths() {
   });
 }
 
-const sortedCases = [...cases].sort((a, b) => a.game.localeCompare(b.game) || a.title.localeCompare(b.title));
-const study = sortedCases.find((item) => caseSlug(item) === Astro.params.slug)!;
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
+const sortedEnglish = [...cases].sort((a, b) => a.game.localeCompare(b.game) || a.title.localeCompare(b.title));
+const englishStudy = sortedEnglish.find((item) => caseSlug(item) === Astro.params.slug)!;
+const study = caseIn(language, englishStudy);
 const { story } = study;
-const currentIndex = sortedCases.indexOf(study);
-const previous = sortedCases[currentIndex - 1];
-const next = sortedCases[currentIndex + 1];
+const currentIndex = sortedEnglish.indexOf(englishStudy);
+const englishPrevious = sortedEnglish[currentIndex - 1];
+const englishNext = sortedEnglish[currentIndex + 1];
+const previous = englishPrevious ? caseIn(language, englishPrevious) : undefined;
+const next = englishNext ? caseIn(language, englishNext) : undefined;
 
-const machine = study.console ? getConsole(study.console) : undefined;
+const machine = study.console ? getConsoleIn(language, study.console) : undefined;
 
 const engineLabels: Record<string, string> = { unity: 'Unity', unreal: 'Unreal Engine', godot: 'Godot' };
 
 // A step of the story already links to its lesson.
 const shown = new Set(story?.steps.map((step) => step.lesson ?? step.read));
 const techniques = study.concepts.filter((slug) => !shown.has(slug)).map((slug) => {
-  const lesson = getLesson(slug);
+  const lesson = lessonOrFallback(language, slug);
   const chapter = chapterOf(lesson);
   const whenToUse = lessonSection(lesson, 'When to use it');
   return {
     lesson,
     chapter,
+    chapterTitle: chapter ? chapterTitleIn(language, chapter.id) : undefined,
     tone: stageTone(chapter?.stage ?? 1),
     level: lessonLevel(lesson),
     deep: isDeepDive(lesson.slug),
@@ -71,17 +78,17 @@ const symptoms = techniques
   .flatMap(({ lesson, tone }) => lesson.symptoms.slice(0, 2).map((text) => ({ text, lesson, tone })))
   .slice(0, 6);
 
-const primaryChapter = chapterOf(getLesson(study.concepts[0]));
+const primaryChapter = chapterOf(lessonOrFallback(language, study.concepts[0]));
 const primaryStage = primaryChapter?.stage ?? 1;
-const primaryStageName = primaryChapter?.stageName ?? stages[0].name;
+const primaryStageName = stageIn(language, primaryChapter?.stageName ?? stages[0].name, '').name;
 const primaryTone = stageTone(primaryStage);
 
-const related = sortedCases
-  .filter((item) => item !== study && item.concepts.some((slug) => study.concepts.includes(slug)))
+const related = sortedEnglish
+  .filter((item) => item !== englishStudy && item.concepts.some((slug) => study.concepts.includes(slug)))
   .slice(0, 6)
   .map((item) => {
-    const shared = item.concepts.filter((slug) => study.concepts.includes(slug)).map((slug) => getLesson(slug).name);
-    return { study: item, note: shared.join(' · ') };
+    const shared = item.concepts.filter((slug) => study.concepts.includes(slug)).map((slug) => lessonOrFallback(language, slug).name);
+    return { study: caseIn(language, item), note: shared.join(' · ') };
   });
 
 const schema = {
@@ -92,7 +99,7 @@ const schema = {
   url: new URL(Astro.url.pathname, Astro.site).href,
   about: { '@type': 'VideoGame', name: study.game },
   citation: (story?.sources ?? [study]).map((source) => ({ '@type': 'CreativeWork', name: source.title, author: source.by, url: source.url })),
-  inLanguage: 'en',
+  inLanguage: tag,
 };
 // Each fact once: a speaker who is also the studio, or a venue that already names the year, is not repeated.
 // A story names its speakers and years in the list of sources.
@@ -105,26 +112,26 @@ const bylinePills = [
 <Base title={`${story ? story.searchTitle ?? story.title : study.searchTitle ?? (study.title.includes(study.game) ? study.title : `${study.game}: ${study.title}`)} | GameDev Superpowers`} description={study.takeaway} type="article" schema={schema}>
   <article class:list={['container study', { told: story }]} data-case-detail data-stage={primaryTone}>
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href={url('case-studies/')}>Case studies</a>
+      <a href={url('case-studies/')}>{t.site.caseStudies}</a>
       <span aria-hidden="true">/</span>
       <span>{study.game}</span>
-      <span class="crumb-pos">{String(currentIndex + 1).padStart(2, '0')} / {sortedCases.length}</span>
+      <span class="crumb-pos">{String(currentIndex + 1).padStart(2, '0')} / {sortedEnglish.length}</span>
     </nav>
 
     <header class="study-hero" style={study.cartridge && `--art: url(${url(`covers/${study.cartridge.cover}.webp`)})`}>
       <div class="study-hero-body">
-        <p class="kicker">{story ? study.game : `How ${study.game} did it`}</p>
+        <p class="kicker">{story ? study.game : fill(t.cases.howGameDid, { game: study.game })}</p>
         <h1 class="page-title">{caseTitle(study)}</h1>
-        <ul class="byline-pills" aria-label="Source details">
+        <ul class="byline-pills" aria-label={t.cases.sourceDetails}>
           {bylinePills.map((pill) => <li>{pill}</li>)}
         </ul>
         <div class="hero-actions">
-          {story && <Button href="#story">How it works ↓</Button>}
-          <Button href={study.url} target="_blank" variant={story ? 'secondary' : 'primary'}>Watch or read the original ↗</Button>
+          {story && <Button href="#story">{t.cases.howItWorksCta}</Button>}
+          <Button href={study.url} target="_blank" variant={story ? 'secondary' : 'primary'}>{t.cases.originalLink}</Button>
           {machine && (
             <a class="machine" href={consolePageUrl(machine.slug)}>
               <span class="machine-photo"><ConsolePhoto item={machine} widths={[320]} sizes="5rem" eager /></span>
-              <span><small>The machine</small>{machine.name}</span>
+              <span><small>{t.cases.theMachine}</small>{machine.name}</span>
             </a>
           )}
         </div>
@@ -132,25 +139,25 @@ const bylinePills = [
       <Cartridge study={study} eager spin />
     </header>
 
-    {story ? <CaseStory story={story} slug={caseSlug(study)} /> : (
+    {story ? <CaseStory story={story} slug={caseSlug(englishStudy)} /> : (
       <Fragment>
-        <section class="breakdown" aria-label="Engineering breakdown">
+        <section class="breakdown" aria-label={t.cases.breakdownLabel}>
           {
             study.problem && (
               <div class="breakdown-card">
-                <p class="kicker">The problem</p>
+                <p class="kicker">{t.cases.theProblem}</p>
                 <p class="breakdown-body">{study.problem}</p>
               </div>
             )
           }
           <div class="breakdown-card breakdown-highlight">
-            <p class="kicker">What they built</p>
+            <p class="kicker">{t.cases.whatBuilt}</p>
             <p class="breakdown-body">{study.takeaway}</p>
           </div>
           {
             study.tradeoff && (
               <div class="breakdown-card">
-                <p class="kicker">The trade-off</p>
+                <p class="kicker">{t.cases.theTradeoff}</p>
                 <p class="breakdown-body">{study.tradeoff}</p>
               </div>
             )
@@ -161,8 +168,7 @@ const bylinePills = [
           symptoms.length > 0 && (
             <section class="symptoms-strip" aria-labelledby="symptoms-title">
               <div class="strip-head">
-                <p class="kicker">When to study this</p>
-                <h2 id="symptoms-title">Real bugs and problems this talk solves</h2>
+                <h2 id="symptoms-title">{t.cases.symptomsHeading}</h2>
               </div>
               <ul class="symptom-list">
                 {symptoms.map(({ text, lesson, tone }) => (
@@ -184,12 +190,11 @@ const bylinePills = [
     {techniques.length > 0 && (
       <section class="section-block" aria-labelledby="techniques-title">
         <div class="section-block-head">
-          <p class="kicker">Interactive lessons</p>
-          <h2 id="techniques-title">{story ? 'Also in this game' : `The techniques behind it (${techniques.length})`}</h2>
+          <h2 id="techniques-title">{t.cases.techniquesHeading}</h2>
         </div>
         <ul class="tech-grid">
           {
-            techniques.map(({ lesson, chapter, tone, level, deep, minutes, scripts, whenToUse }) => (
+            techniques.map(({ lesson, chapterTitle, tone, level, deep, minutes, scripts, whenToUse }) => (
               <li class="tech-card" data-stage={tone}>
                 <div class="tech-surface">
                   {scripts && (
@@ -198,7 +203,7 @@ const bylinePills = [
                     </a>
                   )}
                   <div class="tech-body">
-                    {chapter && <span class="tech-chapter">{chapter.title}</span>}
+                    {chapterTitle && <span class="tech-chapter">{chapterTitle}</span>}
                     <h3>
                       <a href={lessonPageUrl(lesson.slug)}>{lesson.name}</a>
                     </h3>
@@ -206,16 +211,16 @@ const bylinePills = [
                     <p class="tech-excerpt" set:html={renderInline(firstSentences(lesson.text, 2))} />
                     {whenToUse && (
                       <p class="tech-when">
-                        <strong>Use it when:</strong> <span set:html={renderInline(whenToUse)} />
+                        <strong>{t.lesson.whenToUse}:</strong> <span set:html={renderInline(whenToUse)} />
                       </p>
                     )}
                     <div class="tech-foot">
                       <LevelBadge level={level} />
-                      {deep && <span class="tag tag-deep">Deep dive</span>}
-                      <span class="tech-time">{minutes} min</span>
+                      {deep && <span class="tag tag-deep">{t.lesson.deepDive}</span>}
+                      <span class="tech-time">{fill(t.lesson.minutes, { count: minutes })}</span>
                       <div class="tech-links">
-                        <a class="tech-go" href={lessonPageUrl(lesson.slug)}>Read lesson →</a>
-                        <a class="tech-study" href={`${lessonPageUrl(lesson.slug)}#prove`}>Quiz yourself</a>
+                        <a class="tech-go" href={lessonPageUrl(lesson.slug)}>{t.home.openLesson} →</a>
+                        <a class="tech-study" href={`${lessonPageUrl(lesson.slug)}#prove`}>{t.lesson.check}</a>
                       </div>
                     </div>
                   </div>
@@ -231,8 +236,7 @@ const bylinePills = [
       related.length > 0 && (
         <section class="section-block" aria-labelledby="related-title">
           <div class="section-block-head">
-            <p class="kicker">Keep exploring</p>
-            <h2 id="related-title">Other shipped games using these techniques</h2>
+            <h2 id="related-title">{t.cases.relatedHeading}</h2>
           </div>
           <CaseShelf items={related} />
         </section>
@@ -241,19 +245,19 @@ const bylinePills = [
 
     <ReportMistake name={`${study.game}: ${study.title}`} />
 
-    <nav class="pager" aria-label="More case studies">
+    <nav class="pager" aria-label={t.cases.relatedHeading}>
       {
-        previous && (
-          <a class="pager-card" href={casePageUrl(caseSlug(previous))}>
-            <span class="pager-label">← Previous · {previous.game}</span>
+        previous && englishPrevious && (
+          <a class="pager-card" href={casePageUrl(caseSlug(englishPrevious))}>
+            <span class="pager-label">{t.cases.previous} · {previous.game}</span>
             <strong>{caseTitle(previous)}</strong>
           </a>
         )
       }
       {
-        next && (
-          <a class="pager-card next" href={casePageUrl(caseSlug(next))}>
-            <span class="pager-label">Next · {next.game} →</span>
+        next && englishNext && (
+          <a class="pager-card next" href={casePageUrl(caseSlug(englishNext))}>
+            <span class="pager-label">{next.game} · {t.cases.next}</span>
             <strong>{caseTitle(next)}</strong>
           </a>
         )

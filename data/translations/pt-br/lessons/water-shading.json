@@ -1,0 +1,78 @@
+{
+  "source": "07e136486190",
+  "name": "Shading de água: profundidade, refração, espuma e cáusticas",
+  "title": "Shader de água: profundidade, refração, espuma e cáusticas",
+  "tagline": "tinja pela quantidade de água que a luz atravessou, entorte o que está atrás e deixe a margem decidir onde vai a espuma",
+  "text": "A maioria das águas ruins em jogos é uma placa azul lisa com brilho por cima: você não vê a areia na margem, o meio fundo tem a mesma cor do raso e um poste na frente da água aparece borrado sobre ela.\n\nQuase todas as pistas visuais vêm de um único número: quanta água a luz atravessou. Leia a profundidade da cena atrás da superfície, subtraia a profundidade da própria superfície e você tem a ==espessura de água== em metros. Passe isso para a ==absorção de Beer-Lambert== por canal de cor, exp(−absorção × espessura), com o vermelho sendo absorvido muito mais rápido que o azul, e a água rasa fica clara enquanto a funda vira azul-esverdeada. A refração desloca a posição na tela de onde você lê a cena usando a normal da onda; se esse deslocamento cair em algo na frente da água, descarte-o, ou objetos em primeiro plano vão vazar para dentro. ==Fresnel== mistura reflexão e refração: cerca de 2% de reflexão olhando direto para baixo, quase tudo em ângulos rasantes. A espuma vai onde a espessura é pequena (margens, pedras, cascos), e cáusticas são um padrão em rolagem projetado no fundo.\n\nO shading é barato; o custo está no encanamento. A água precisa ler uma cópia da cor da cena opaca e o depth buffer gerados antes dela ser desenhada, o que força uma cópia ou divisão no render pass, e tudo que for transparente desenhado antes dela não aparecerá através dela.",
+  "sections": {
+    "When to use it": "Use em águas onde você consegue enxergar para dentro: lagos, margens, rios, baías rasas, piscinas. A leitura de profundidade é o que faz a margem suavizar, o fundo ganhar cor e a espuma abraçar as pedras. Não leia profundidade e cor da cena para oceano aberto profundo visto de longe, onde nada embaixo é visível: uma cor baseada no ângulo de visão, no sol e em uma máscara de crista de onda basta, e foi assim que Sea of Thieves misturou suas cores profundas e subsuperficiais. Em mobile e VR standalone, pule a cópia de cor e a refração: um alfa suavizado por profundidade, ou um gradiente assado em cores de vértice, entrega a margem sem uma cópia de tela inteira. Para água turva (pântano, lava, lama), use um material opaco sem refração alguma.",
+    "Implementation example": "```\n// água transparente, desenhada após o passe opaco; _SceneDepth / _SceneColor foram capturados antes dela\nfloat4 WaterFrag(Frag i) {\n  float3 N = WaveNormal(i);                                  // espaço do mundo\n  float3 V = normalize(_CameraPos - i.worldPos);\n  float surfZ = i.eyeDepth;                                  // profundidade linear de câmera deste fragmento\n  float2 uv = i.screenUV;\n  float2 uvR = uv + N.xz * 0.05 / max(surfZ, 1.0);            // leitura refratada, atenua com a distância\n  float sceneZ = LinearEyeDepth(SampleDepth(uvR));\n  if (sceneZ < surfZ) {                                      // amostra está na frente da água\n    uvR = uv;  sceneZ = LinearEyeDepth(SampleDepth(uv));     // correção de profundidade: sem vazamento de primeiro plano\n  }\n  float thickness = (sceneZ - surfZ) / max(i.viewDirVS.z, 0.2);   // ao longo do raio, não do eixo da câmera\n  float3 T = exp(-float3(0.4, 0.08, 0.03) * thickness);      // Beer-Lambert por canal, 1/m\n  float3 below = SampleColor(uvR) * T + _DeepColor * (1.0 - T) * _SunAmbient;\n  float F = 0.02 + 0.98 * pow(1.0 - saturate(dot(N, V)), 5.0);   // Schlick, F0 para IOR 1.33\n  float3 refl = SampleReflection(reflect(-V, N));            // probe, planar ou SSR\n  float foam = saturate(1.0 - thickness / 0.4) * Noise(i.worldPos.xz * 0.5 + _Time * 0.05);\n  return float4(lerp(below, refl, F) + foam * _FoamColor, 1.0);\n}\n// cáusticas: em superfícies opacas sob a água, em seu próprio passe ou projetor\n// c = Tex(worldXZ * 0.2 + t * 0.03) * Tex(worldXZ * 0.27 - t * 0.04) * 4;   // min() ou produto de duas camadas\n// c *= sunShadow * exp(-0.15 * (waterY - worldY)) * step(worldY, waterY);\n```",
+    "Common mistakes": "Ler profundidade e cor no lugar errado. Na URP, o nó Scene Depth retorna 0,5 se a textura de profundidade estiver desligada e pode não funcionar em uma superfície Opaque; o nó Scene Color lê a textura opaca, uma cópia feita antes dos transparentes, então a água não enxerga outros transparentes atrás dela. Torne a água um material Transparent e ative ambas as texturas. Deixar a leitura refratada cair em um objeto em primeiro plano, fazendo as pernas do jogador ou o casco de um barco borrarem sobre a água; compare a profundidade da cena na UV deslocada com a profundidade da superfície e volte para a UV reta. Espuma por diferença de profundidade que fica fina em paredes íngremes, porque a diferença de profundidade no espaço da câmera encolhe conforme a superfície fica vertical; a água toon do Roystan escala o limiar com a normal da superfície. Medir espessura ao longo do eixo da câmera em vez de ao longo do raio, fazendo a água tingir menos nas bordas da tela; divida pelo componente frontal do raio de visão. Ordenação de transparência: a água não escreve profundidade, então partículas, vidro e outros materiais refrativos desenhados perto dela podem estourar ou sumir (água do HDRP atrás de um objeto refrativo com depth prepass desaparece). Coloque a água em sua própria fila e evite empilhar materiais refrativos. Cáusticas pintadas em tudo: mascare-as para superfícies abaixo da linha d’água, atenue com a profundidade e leve a sombra do sol em conta."
+  },
+  "family": {
+    "intro": "Formas de tornar uma superfície de água transparente, da mais barata em diante.",
+    "rows": [
+      {
+        "name": "Superfície com alpha blend",
+        "when": "clássico",
+        "idea": "Desenha a água como uma superfície semitransparente tingida.",
+        "cost": "Um draw transparente.",
+        "good": "Funciona em qualquer hardware.",
+        "bad": "A mesma cor em qualquer profundidade; sem refração; a margem é uma linha dura."
+      },
+      {
+        "name": "Mistura tingida por profundidade",
+        "when": "clássico",
+        "idea": "Lê a profundidade da cena, subtrai a profundidade da superfície e suaviza e tinge pela espessura como se fosse névoa.",
+        "cost": "Uma leitura de profundidade; precisa da textura de profundidade.",
+        "good": "Margens suavizam, água funda escurece, a espuma pode seguir o mesmo valor.",
+        "bad": "Nada entorta; armadilhas de ordenação com outros transparentes."
+      },
+      {
+        "name": "Refração com textura opaca",
+        "when": "clássico",
+        "idea": "Também lê uma cópia da cor da cena opaca em uma UV deslocada pela normal da onda, com checagem de profundidade de primeiro plano.",
+        "cost": "Uma cópia de cor do frame mais uma leitura.",
+        "good": "Visão distorcida convincente do fundo e da margem.",
+        "bad": "Não enxerga outros transparentes atrás da água; precisa da checagem de profundidade."
+      },
+      {
+        "name": "Passe de água em camada única",
+        "when": "2019",
+        "idea": "Renderiza a água como material opaco em seu próprio passe após a iluminação, com espalhamento e absorção a partir da profundidade e da cor iluminada abaixo.",
+        "cost": "Um passe extra; cor e profundidade reduzidas opcionais para refração.",
+        "good": "Absorção e espalhamento fisicamente baseados, SSR e sombras na água.",
+        "bad": "Apenas uma camada; mobile usa um fallback mais simples."
+      },
+      {
+        "name": "Volume subaquático",
+        "when": "2022",
+        "idea": "Desenha a visão de baixo como efeito de tela inteira: uma fórmula analítica de absorção ou o buffer de névoa volumétrica quando ativo.",
+        "cost": "Um passe de tela inteira enquanto a câmera estiver submersa.",
+        "good": "Linha d’água sem emenda; feixes de luz sob a superfície com névoa volumétrica ativa.",
+        "bad": "Precisa de limites de volume para águas finitas; algumas limitações com meshes customizadas."
+      }
+    ]
+  },
+  "question": {
+    "question": "Seu shader de água entorta o que está abaixo da superfície: ele lê a imagem da cena um pouco para o lado. Agora um poste na frente do lago aparece borrado sobre a água. O que impede isso?",
+    "answers": [
+      "Se o ponto lido estiver mais perto que a água, ler o ponto logo atrás em vez dele",
+      "Se qualquer objeto estiver perto, reduzir a distorção a zero em volta da caixa que o envolve",
+      "Se o poste for desenhado mais uma vez após a água, ele cobre os pixels do borrão"
+    ],
+    "why": "O ponto deslocado pode cair em algo que está na frente da água, como o poste. A profundidade entrega isso: ela é menor que a profundidade da água. Atenuar perto de qualquer objeto também corta a distorção em volta de pedras submersas, onde você a quer. O borrão fica ao lado do poste, então desenhá-lo de novo não o cobre.",
+    "practice": [
+      {
+        "question": "Seu lago parece uma folha de plástico azul, com uma linha dura onde encontra a praia. Qual mudança faz a margem parecer real?",
+        "answers": [
+          "Deixar a profundidade da água abaixo de cada pixel decidir cor, suavização e espuma",
+          "Tornar a água azul sólido e bem lisa, com roughness de 0,05",
+          "Dividir a superfície em 200.000 triângulos, para que ela acompanhe a areia"
+        ],
+        "why": "Subtraia a profundidade da superfície da profundidade do fundo do lago e você sabe quanta água a luz atravessou. Água fina fica clara e ganha espuma, fazendo a linha dura sumir. Em água funda, a luz vermelha é absorvida primeiro e a cor vira azul-esverdeada. Uma cor sólida esconde o fundo e mantém a linha, e mais triângulos não dizem ao shader quão fundo é o lago."
+      }
+    ]
+  },
+  "hint": "As duas metades usam a mesma cena: um passe opaco com cor e profundidade abaixo da superfície, seguido por um passe de água. A da esquerda tinge tudo igual e refrata sem olhar a profundidade, então os postes do píer borram na água. A da direita lê o depth buffer: a cor atenua por canal com a profundidade (vermelho primeiro), a refração ignora amostras na frente da água, a espuma contorna a margem e Fresnel adiciona reflexo do céu em ângulos rasantes."
+}

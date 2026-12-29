@@ -1,0 +1,33 @@
+{
+  "source": "c36c4fabc0c6",
+  "name": "Engasgos de compilação de shaders",
+  "title": "Stutter de compilação de shaders: PSOs e pré-cache",
+  "tagline": "compile durante o carregamento, não durante a explosão",
+  "text": "Na primeira vez que um chefe lança seu feitiço de fogo, o jogo congela por um décimo de segundo. Na segunda vez, roda liso. Depois de uma atualização de driver, o congelamento volta. No PC, essa é uma das reclamações mais comuns sobre jogos modernos.\n\nAPIs gráficas modernas precisam de um ==pipeline state object (PSO)== compilado — os shaders mais o estado de blend, depth e layout de vértices — antes que qualquer coisa possa ser desenhada. Se essa combinação nunca foi compilada naquela máquina, o driver compila na hora, o que leva de alguns a centenas de milissegundos na primeira vez que aquele efeito, material ou inimigo aparece. A solução é saber quais pipelines o jogo usa e compilá-los cedo: durante o carregamento, a partir de um ==PSO cache== gravado em playtests e distribuído com o jogo, ou em segundo plano desenhando um fallback mais simples enquanto isso.\n\nConsoles distribuem pipelines pré-compilados para uma única GPU conhecida, então esse é um problema principalmente de PC, e ele cresce com o número de ==permutações== de material. O PSO precaching da Unreal, o shader warm-up da Unity e os ubershaders do Godot 4 são as ferramentas das engines; os ubershaders do emulador Dolphin mostraram a ideia do fallback em 2017.",
+  "sections": {
+    "When to use it": "Qualquer jogo de PC ou console em DirectX 12, Vulkan ou Metal, e Android: na primeira vez que um material, efeito ou layout de vértices é desenhado, pode travar por dezenas a centenas de milissegundos. Consoles evitam a maior parte disso com compilação offline; o PC, não.",
+    "Implementation example": "```\nonLoad():\n    warmCompatibleFallbacks()\n    for desc in recordedStatesForCurrentSettings: requestOnce(desc)\n    waitForCriticalPipelines()\n\nonDraw(desc):\n    entry = requestOnce(desc)  // consulta ou enfileira uma vez\n    if entry.ready: drawWith(entry.pipeline)\n    else: drawWith(readyFallbackFor(desc))\n```",
+    "Common mistakes": "Testar apenas em máquinas de dev cujo cache de driver já está aquecido, fazendo os engasgos nunca aparecerem. Permutações de material demais, de modo que o cache nunca cobre todas. Compilar o cache na main thread durante o gameplay. Esquecer efeitos que só aparecem no final do jogo. Limpar o cache de shaders a cada patch sem recompilar durante o carregamento."
+  },
+  "question": {
+    "question": "Na primeira vez que um chefe lança um feitiço de fogo, o jogo congela por 120 ms e, depois disso, roda a 120 fps, mesmo após reiniciar. Então o jogador atualiza o driver da GPU e o congelamento volta. O que causou isso?",
+    "answers": [
+      "O driver compilou os shaders do feitiço no primeiro uso, e a atualização apagou o cache",
+      "A textura 2K do feitiço não tem mipmaps, então sua primeira ida à GPU demora demais",
+      "O shader do feitiço contém um if, então seu primeiro frame é calculado na CPU"
+    ],
+    "why": "Antes que a GPU possa desenhar algo novo, o driver precisa compilar seus shaders junto com as configurações de desenho: um pipeline state. Ele guarda os shaders compilados em disco, mas um driver novo precisa começar do zero. Por isso, grave os pipelines que seu jogo usa e compile-os durante o carregamento. Uma textura lenta seria lenta após todo reinício, e shaders não migram para a CPU.",
+    "practice": [
+      {
+        "question": "Por que pré-compilar bytecode de shader (DXIL/SPIR-V) no carregamento ainda não basta para evitar engasgos de pipeline em DX12 e Vulkan?",
+        "answers": [
+          "Os drivers compilam PSOs completos combinando código de shader com formatos de RT, MSAA, blend e estados de vértice",
+          "Caches de bytecode são ignorados em GPUs desktop sempre que filas de async compute estão ativas",
+          "DX12 e Vulkan descartam bytecode de shader pré-carregado após 30 segundos se não for vinculado a um draw"
+        ],
+        "why": "O código de máquina final do shader na GPU depende do estado exato do pipeline (modos de blend, formatos de profundidade, layout de entrada). Você precisa coletar e aquecer as combinações reais de estado de PSO vistas no gameplay."
+      }
+    ]
+  },
+  "hint": "Ambas as linhas reproduzem os mesmos 12 segundos. O gráfico mostra quanto tempo cada frame leva."
+}

@@ -1,0 +1,94 @@
+{
+  "source": "6c29e24bdaaf",
+  "name": "Tone mapping e exposição",
+  "title": "Tone mapping: ACES, AgX e Reinhard comparados",
+  "tagline": "comprima uma faixa enorme de luz no que uma tela consegue mostrar",
+  "text": "Saia de uma caverna escura para a luz do dia em um jogo e duas coisas podem dar errado. Se a imagem apenas cortar os valores, o céu vira uma folha branca chapada e um fogo laranja vivo vira amarelo e depois branco. Se esmagar tudo por igual, a imagem inteira fica cinza e sem vida. A iluminação produz valores de 0 a milhares, a tela mostra de 0 a 1, e a curva entre eles decide a cara de cada frame.\n\nEssa curva é o ==tone mapper==, e ela roda depois da ==exposição==. A exposição é um multiplicador que escolhe qual brilho vira cinza médio (0,18 em luz linear); a autoexposição mede o frame, de preferência com um histograma que ignora os poucos por cento mais escuros e mais claros, e suaviza até o alvo ao longo de um ou dois segundos, como um olho se adaptando. A curva então dobra os valores altos em direção ao branco em vez de cortá-los. Reinhard, x / (1 + x), nunca corta, mas acinzenta a imagem. Curvas fílmicas como a de John Hable em Uncharted 2 adicionam um pé para pretos ricos, um meio reto e um ombro suave. A aproximação ACES virou escolha comum pelo contraste marcante.\n\nCurvas aplicadas por canal, como ACES, têm um custo visível: cores muito brilhantes e saturadas mudam de matiz, então uma lâmpada laranja vira amarela e uma placa azul desliza para ciano. Curvas mais novas reduzem isso. Khronos PBR Neutral escala os três canais pelo mais brilhante e deixa cores comuns quase intocadas. O ==AgX== (Blender 4.0, Godot 4.4, Unity 6.7) mistura um pouco os canais antes da curva, então cores fortes desbotam para branco com menos desvio. O shader em si tem poucas instruções; o custo real é que todo artista julga todo asset através dele, então escolha cedo e não troque tarde.",
+  "sections": {
+    "When to use it": "Todo jogo que renderiza em HDR precisa de um tone mapper, mesmo que seja só o padrão da engine. Escolha a curva pelo visual que você quer: uma curva fílmica ou estilo ACES para contraste e clima cinematográfico; uma curva neutra (Khronos PBR Neutral) quando as cores precisam permanecer fiéis à arte, como em jogos estilizados, visualizadores de produto e customização de personagem; e AgX quando luzes coloridas intensas precisarem ir para o branco sem trocar de matiz. Adicione autoexposição quando a faixa da cena for grande, como dia e noite, interiores e exteriores, ou uma caverna escura ao lado do sol, e mantenha exposição fixa quando o brilho da imagem fizer parte da legibilidade, como em jogos competitivos e visuais estilizados chapados. Não use tone mapping para consertar intensidades de luz erradas; primeiro deixe as luzes fisicamente coerentes, depois ajuste a exposição e então escolha a curva.",
+    "Implementation example": "```\n// todas as entradas estão em HDR linear, já multiplicadas pela exposição\nvec3 reinhard(vec3 x) { return x / (1.0 + x); }\nvec3 hableCurve(vec3 x) {\n  const float A = .15, B = .50, C = .10, D = .20, E = .02, F = .30;\n  return ((x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F)) - E / F;\n}\nvec3 hable(vec3 x) { return hableCurve(2.0 * x) / hableCurve(vec3(11.2)); }\nvec3 aces(vec3 x) {                       // aproximação de Narkowicz por canal: cores fortes mudam de matiz\n  const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;\n  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);\n}\n// autoexposição (uma vez por frame, na GPU ou via readback pequeno)\nfloat target = 0.18 / clamp(avgLuminance, minLum, maxLum);\nadapted += (target - adapted) * (1.0 - exp(-dt * 1.5));\nvec3 color = hdr * adapted;               // exposição\ncolor = aces(color);                      // curva\nout = linearToSrgb(color);                // codificação por último\n```",
+    "Common mistakes": "Fazer tone mapping e depois codificar gamma duas vezes, ou aplicar tone mapping em um buffer que já está em sRGB. Tirar a média do frame inteiro incluindo o céu e uma luz forte, fazendo a exposição despencar quando o sol entra em quadro; use um histograma ou média ponderada no centro e limite a faixa. Adaptar na mesma velocidade nas duas direções sem pensar; muitos jogos adaptam mais rápido para cenas claras do que para escuras. Criar uma LUT de gradação de cor com um tone mapper e depois trocar para outro. Esperar que uma curva salve luzes 10 vezes fortes demais; corrija as unidades. Deixar azuis e laranjas saturados mudarem de matiz e chamar isso de estilo de arte."
+  },
+  "family": {
+    "intro": "Curvas comuns, da mais antiga à mais nova, seguidas pelos estágios de exposição que as alimentam.",
+    "rows": [
+      {
+        "name": "Reinhard",
+        "when": "2002",
+        "idea": "x / (1 + x) em cada canal ou na luminância; nunca corta.",
+        "cost": "Uma divisão.",
+        "good": "Trivial, transição suave nos realces.",
+        "bad": "Contraste chapado e cor acinzentada, e o ponto branco nunca chega exatamente a 1."
+      },
+      {
+        "name": "Hable fílmica (Uncharted 2)",
+        "when": "2010",
+        "idea": "Uma curva racional com pé, meio linear e ombro, normalizada por um ponto branco.",
+        "cost": "Algumas multiplicações por canal.",
+        "good": "Escuros mais profundos e um ombro agradável nos realces; entregue em um jogo AAA.",
+        "bad": "Seis constantes para ajustar no olho; desvio de matiz por canal."
+      },
+      {
+        "name": "Aproximação ACES",
+        "when": "2016",
+        "idea": "Uma curva de cinco constantes ajustada à transformação de renderização e saída de referência do ACES.",
+        "cost": "Algumas multiplicações por canal.",
+        "good": "Contrastada, cinematográfica e disponível em todo lugar.",
+        "bad": "Desvio de matiz em cores saturadas brilhantes; versões só em luminância supersaturam."
+      },
+      {
+        "name": "AgX",
+        "when": "2023",
+        "idea": "Uma transformação de exibição que opera em gama ampla com sigmoide e mantém o matiz mais fiel conforme as cores vão para o branco.",
+        "cost": "Uma matriz, uma curva e uma matriz; ou uma LUT pequena.",
+        "good": "Cores brilhantes desbotam para branco com pouco desvio de matiz; padrão no Blender, opção no Godot e no URP.",
+        "bad": "Menos saturação e contraste que o ACES, a menos que você adicione um look."
+      },
+      {
+        "name": "Khronos PBR Neutral",
+        "when": "2024",
+        "idea": "Subtrai um pequeno deslocamento, comprime apenas valores acima de um ponto inicial e dessatura levemente.",
+        "cost": "Poucas operações.",
+        "good": "Mantém as cores-base quase exatas, preservando cores de produto e estilizadas.",
+        "bad": "Menos cinematográfica; a compressão de realces é simples."
+      },
+      {
+        "name": "Adaptação ocular (autoexposição por histograma)",
+        "when": "Anos 2010 →",
+        "idea": "Monta um histograma de log-luminância do frame em um compute pass (64 faixas na Unreal), ignora as fatias mais escuras e mais claras, tira a média do resto e move a exposição até esse alvo ao longo do tempo.",
+        "cost": "baixo; um compute pass e um buffer minúsculo",
+        "good": "resistente a pequenas luzes fortes e cantos escuros que enganam uma média simples; limites e velocidades são fáceis de expor aos artistas",
+        "bad": "faz a média do frame inteiro, então áreas pequenas importantes podem ficar escuras ou claras demais; adaptação lenta parece atraso"
+      },
+      {
+        "name": "Exposição local",
+        "when": "2016 →",
+        "idea": "Deixa a exposição variar ao longo da imagem em vez de usar um único valor: levanta regiões escuras e segura as claras, guiada por um mapa de luminância borrado. A Local Exposure da Unreal adiciona controles de realces e sombras para artistas em cima da exposição global.",
+        "cost": "baixo a médio; um mapa de luminância borrado e um passe em tela cheia",
+        "good": "um quarto escuro e uma janela clara continuam legíveis no mesmo frame, sem uma curva chapada",
+        "bad": "halos em torno de bordas fortes e visual chapado de “foto HDR” se exagerar; mais um ajuste para manter alinhado à direção de arte"
+      }
+    ]
+  },
+  "question": {
+    "question": "Sua cidade noturna parecia certa até um designer dobrar o brilho das placas de neon. Agora as laranjas parecem branco-amareladas e as azuis parecem ciano, na mesma exposição. Qual é a causa mais provável?",
+    "answers": [
+      "A curva comprime vermelho, verde e azul separadamente, o que desloca o matiz de cores brilhantes",
+      "A exposição é aplicada depois da curva, então as placas são cortadas antes de ela poder ajudar",
+      "A imagem é convertida para sRGB duas vezes, alterando o equilíbrio entre laranja e azul"
+    ],
+    "why": "Uma curva como ACES comprime mais o canal mais forte. No laranja brilhante, o vermelho é segurado enquanto o verde alcança, então a placa vira amarela e depois branca. Khronos PBR Neutral escala os três canais juntos, e o AgX os mistura antes da curva, então ambos desviam muito menos. Os outros erros apareceriam na imagem inteira, e ela estava certa antes.",
+    "practice": [
+      {
+        "question": "Uma placa de neon azul tem a cor (0.0, 0.2, 12.0). Depois da curva de Reinhard, x / (1 + x) em cada canal, ela fica pálida e mais perto do ciano. Por quê?",
+        "answers": [
+          "A curva comprime o azul forte muito mais do que o verde fraco",
+          "A curva corta o azul em 1,0 e deixa o vermelho e o verde mais fortes",
+          "A conversão para sRGB adiciona vermelho e verde quando o azul passa de 10,0"
+        ],
+        "why": "12,0 vira 0,92, enquanto 0,2 cai só para 0,17. O azul era 60 vezes mais forte que o verde e agora é menos de 6 vezes mais forte, então a cor caminha para o ciano. Uma curva que escala os três canais juntos, como Khronos PBR Neutral, mantém o matiz. Reinhard nunca chega a 1,0 nem aumenta nenhum valor, e o sRGB trata cada canal separadamente."
+      }
+    ]
+  },
+  "hint": "Observe o sol passar atrás da moldura da janela. Os quatro cômodos recebem a mesma luz. Cada quadrado abaixo do cômodo é duas vezes mais brilhante que o anterior, de 1/32 até 16. O contador lê a saída real de 8 bits. Abaixe a exposição até as colinas voltarem e depois veja o que aconteceu com o cômodo."
+}

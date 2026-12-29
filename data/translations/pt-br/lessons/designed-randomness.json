@@ -1,0 +1,52 @@
+{
+  "source": "477f11bc37be",
+  "name": "Aleatoriedade projetada",
+  "title": "Shuffle bags e aleatoriedade projetada em jogos",
+  "tagline": "uma seed escolhe entre peças que você projetou, não entre tiles crus",
+  "text": "Jogue um dado para cada coluna de um jogo de plataforma e a primeira fase parece boa. A terceira tem um buraco de duas telas de largura e uma moeda presa dentro de uma parede. Jogadores não perdoam isso: uma fase injusta e eles deixam de confiar no gerador. Aleatoriedade pura dá variedade, mas nada nela promete que o resultado seja jogável ou divertido.\n\nA solução é subir o dado de nível. Em vez de sortear cada tile, você sorteia entre ==chunks feitos à mão==: uma escada curta, um vão que você sabe ser pulável, uma borda com uma moeda. Um designer testou cada chunk, e todos começam e terminam na mesma altura, então qualquer sequência é jogável. Uma ==shuffle bag== (colocar todos os chunks em uma sacola, sortear sem reposição, reencher quando esvaziar) impede a mesma peça de sair cinco vezes seguidas, e algumas regras (nunca dois chunks difíceis seguidos, sempre um descanso depois de um vão) moldam o ritmo. Spelunky, Dead Cells e Hades funcionam assim: a aleatoriedade escolhe e organiza, o designer cria as peças.\n\nTudo começa de uma ==seed==: um número que alimenta um gerador pseudoaleatório, então a mesma seed sempre monta a mesma fase. É isso que permite reproduzir um bug que um jogador relatou, compartilhar um desafio diário e salvar um mundo de 300 salas como um único inteiro. O custo é produção: uma biblioteca de chunks precisa de dezenas de peças antes que os jogadores parem de reconhecê-las, e cada mecânica nova exige chunks novos.",
+  "sections": {
+    "When to use it": "Use sempre que um gerador precisar criar algo que os jogadores vão julgar como justo: fases de plataforma e roguelike, listas de encontros, tabelas de loot, cadeias de missões. Use aleatoriedade pura por elemento só onde qualquer valor serve, como tufos de grama, formas de nuvens ou a cor de uma pedrinha. Use uma seed fixa sempre que precisar reproduzir um resultado: relatos de bug, desafios diários, replays, mundos multiplayer que precisam bater em toda máquina.",
+    "Implementation example": "```\nfunction buildLevel(worldSeed, index):\n    for attempt in 0..49:\n        rng = Rng(hash(worldSeed, index, attempt))     // um gerador por tentativa\n        bag = []; level = [START]; lastHard = false\n        while width(level) < TARGET:\n            c = last chunk in bag that is not (hard and lastHard)   // regra de ritmo\n            if none: bag = shuffle(CHUNKS, rng) + bag; continue    // reenche; mantém o que sobrou\n            bag.remove(c); level.append(c); lastHard = c.hard\n        level.append(GOAL)\n        if reachable(level, JUMP_ARC): return level\n        log(\"reroll\", worldSeed, index, attempt)\n    return HAND_MADE_LEVEL\n```",
+    "Common mistakes": "Chamar a função global de aleatoriedade, fazendo qualquer outra coisa que sorteie um número (uma partícula, um som) mudar a fase e quebrar a reprodução da seed. Sortear por tile e depois remendar o resultado com casos especiais até o gerador virar uma pilha de gambiarras; suba a aleatoriedade para chunks. Usar um sorteio simples em vez de shuffle bag, fazendo o jogador ver o mesmo chunk três vezes seguidas. Nunca testar jogabilidade, fazendo uma seed em mil sair com um pulo impossível. Poucos chunks, fazendo o jogador reconhecer cada um rápido demais.",
+    "Why it matters today": "Roguelikes e roguelites estão entre os gêneros indie mais comuns, e jogadores comparam seeds online. Um gerador reproduzível e comprovadamente jogável é a diferença entre “toda run parece nova” e “esse jogo me roubou”."
+  },
+  "question": {
+    "question": "Jogadores relatam que a “seed 4471” no seu desafio diário monta uma fase diferente para pessoas diferentes, embora todos digitem a mesma seed. Qual é a causa mais provável?",
+    "answers": [
+      "Outros sistemas como partículas ou áudio puxam do mesmo PRNG compartilhado durante a geração",
+      "Geradores pseudoaleatórios padrão variam entre arquiteturas de CPU, quebrando seeds entre dispositivos",
+      "Seeds numéricas abaixo de 32 bits colidem rápido e divergem entre bibliotecas de runtime de cada SO"
+    ],
+    "why": "Uma seed só reproduz uma fase se nada mais puxar do mesmo gerador no meio do caminho. Uma explosão de partículas ou variação de som que dispare durante a geração desloca todos os números seguintes. Dê ao gerador sua própria instância de PRNG; o mesmo código gera os mesmos números em toda máquina.",
+    "practice": [
+      {
+        "question": "Seu construtor sorteia chunks de uma shuffle bag e nunca coloca dois difíceis seguidos. Em algumas seeds ele trava: o último chunk foi difícil e só restam difíceis. O que você muda?",
+        "answers": [
+          "Reenche a sacola na hora e pega um chunk fácil dela",
+          "Embaralha o que restou na sacola e sorteia mais uma vez",
+          "Aumenta o limite de tentativas de construção para cada fase"
+        ],
+        "why": "Nenhuma ordem de uma sacola só com difíceis contém um chunk permitido, então peças novas precisam entrar. O limite de tentativas nunca entra em cena, porque o loop que trava está dentro de uma única tentativa."
+      },
+      {
+        "question": "Um patch encurta o pulo do seu jogo de plataforma, e agora algumas fases geradas não podem ser concluídas. Como evitar que cheguem aos jogadores?",
+        "answers": [
+          "Testar cada fase montada com o novo pulo e sortear de novo",
+          "Adicionar uma regra que coloca um chunk plano depois de cada vão",
+          "Bloquear as seeds ruins conforme os jogadores enviam relatos"
+        ],
+        "why": "Só um teste com o arco de pulo real avalia a fase que o jogador vai receber. Um descanso depois de um vão não resolve um vão largo demais, e um relato significa que alguém já ficou preso."
+      },
+      {
+        "question": "Seu runner escolhe cada um de seus 12 chunks testados com um sorteio simples. Jogadores veem a mesma escada três vezes seguidas. O que impede isso?",
+        "answers": [
+          "Sortear chunks de uma sacola que reenche quando esvazia",
+          "Criar mais 12 chunks e manter o sorteio simples",
+          "Trocar para um gerador com período muito maior"
+        ],
+        "why": "Uma sacola entrega cada chunk uma vez antes de qualquer um voltar. Uma biblioteca maior só deixa repetições triplas mais raras, e um gerador melhor ainda sorteia o mesmo número de vez em quando."
+      }
+    ]
+  },
+  "hint": "As duas fases vêm da mesma seed. Em cima: um dado jogado para cada coluna. Embaixo: um dado jogado entre pequenos chunks feitos à mão, sorteados de uma shuffle bag. O robô corre até encontrar um pulo que não consegue fazer."
+}

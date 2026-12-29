@@ -1,0 +1,86 @@
+{
+  "source": "f7216544a8ae",
+  "name": "Movimento secundário: spring bones, tecido e cabelo",
+  "title": "Spring bones: balanço para cabelo, tecido e caudas",
+  "tagline": "cabelo, caudas e capas que atrasam, balançam e assentam",
+  "text": "Balance a cabeça e um cabelo comprido chega um instante depois. Um rabo de cavalo que gira no mesmo instante que a cabeça parece esculpido em madeira. O movimento que acompanha o movimento principal, atrasado e mais suave, é ==movimento secundário==.\n\nUm jeito simples de conseguir isso é fechar parte da distância a cada frame, por exemplo 10%. O cabelo fica para trás e depois alcança. O problema é a palavra “frame”. Um jogo a 144 fps faz isso quase cinco vezes mais vezes do que um a 30 fps, então o mesmo rabo de cavalo fica muito mais rígido lá. Compare os dois robôs na metade superior da demo.\n\nA metade inferior usa o tempo em vez disso. Com uma ==meia-vida== de 110 ms, metade da distância some após 110 ms, e metade do resto após outros 110 ms. O número de frames não importa mais, e os dois robôs se comportam igual.\n\nUm cabelo assim nunca passa do alvo ao balançar. Se ele precisar quicar, cada pedaço também tem que lembrar sua velocidade, manter o comprimento e ficar fora do corpo. Isso significa mais parâmetros para ajustar e mais trabalho em cada frame.",
+  "sections": {
+    "When to use it": "Use spring bones para coisas presas a ossos que precisam balançar: rabos de cavalo, caudas, orelhas, cachecóis, saias, ossos de capa, antenas. Use simulação de tecido para superfícies grandes que o jogador vê de perto e que se movem de forma imprevisível: capas, casacos compridos, bandeiras. Use cabelo por fios (strand hair) apenas para close-ups de personagens principais em hardware de ponta; para todo o resto, hair cards com três a cinco spring bones já funcionam como cabelo. Não simule quando o movimento é sempre o mesmo: uma bandeira numa cutscene, uma capa num loop de idle fixo ou tecido distante ao fundo podem ser assados no clipe ou em animação de vértices, o que não custa nada em runtime e nunca explode. Não simule quando uma onda senoidal no vertex shader já vende bem o vento.",
+    "Implementation example": "```\n// uma junta de spring bone, passo fixo dt, da raiz à ponta (modelo VRM de spring bone)\ninertia  = (tail - prevTail) * (1 - drag)\npull     = parentWorldRot * restLocalRot * boneAxis * stiffness * dt\nexternal = (gravityDir * gravityPower + wind) * dt\nnext     = tail + inertia + pull + external\nnext     = head + normalize(next - head) * boneLength          // mantém o comprimento\nfor c in colliders:                                              // esferas, cápsulas\n    d = distance(next, c) - c.radius - jointRadius\n    if d < 0:  next -= c.normal * d;  next = head + normalize(next - head) * boneLength\nprevTail = tail;  tail = next\nbone.rotation = fromTo(boneAxis, tail - head)\n\n// valor único independente de frame rate: meia-vida em segundos, não blend por frame\nx = lerp(x, goal, 1 - pow(2, -dt / halflife))      // não lerp(x, goal, 0.1)\n\n// passo fixo\nacc += realDt;  while acc >= 1/60: step(1/60); acc -= 1/60\n```",
+    "Common mistakes": "Escrever o atraso como lerp(x, goal, 0.1) a cada frame: a resposta fica três vezes mais lenta em segundos a 30 fps do que a 90 fps. Use uma forma exata com meia-vida em vez disso. Deixar a cadeia seguir o movimento global da cabeça, fazendo um teleporte ou corte de câmera chicotear o cabelo pela tela. Resete após teleportes e avalie a cadeia num espaço central que cancela a locomoção, como faz o nó central da especificação VRM. Pular a colisão, deixando capas e cabelos atravessarem os ombros; quatro a seis cápsulas no corpo já bastam. Confiar num slider de rigidez de PBD: o mesmo tecido parece diferente com outra contagem de iterações ou outro frame rate. Use substeps ou compliance de XPBD, e veja a lição de solucionadores de restrições. Deixar o tecido esticar. Tecido real estica cerca de 0 a 5%, então use restrições rígidas nas arestas e ajuste apenas a dobra (bending). Simular cada fio na taxa máxima a qualquer distância. Nos primeiros testes da Frostbite, simular um décimo dos fios e interpolar o resto deu cerca de 5x de ganho de desempenho, então dê alguns fios-guia para cabelos distantes ou desligue a simulação."
+  },
+  "family": {
+    "intro": "Formas de fazer objetos atrasarem e balançarem, da mais barata à mais cara.",
+    "rows": [
+      {
+        "name": "Mola amortecida num valor",
+        "when": "clássico",
+        "idea": "Puxa um valor ou osso em direção ao alvo com uma mola e um amortecedor, em forma fechada para que o tamanho do passo não importe.",
+        "cost": "algumas multiplicações por valor",
+        "good": "Follow-through mais barato; exato em qualquer dt; fácil de ajustar com meia-vida.",
+        "bad": "Um valor por vez; sem colisão e sem comportamento em cadeia."
+      },
+      {
+        "name": "Cadeia de spring bones por Verlet",
+        "when": "2001",
+        "idea": "Cada ponta se move por integração de Verlet com arrasto, puxão para a pose de repouso e gravidade, depois é travada no comprimento do osso e empurrada para fora dos colisores.",
+        "cost": "microssegundos por cadeia",
+        "good": "Cabelo, caudas e saias que balançam, passam do ponto e colidem com o corpo.",
+        "bad": "Apenas cadeias; a rigidez depende do passo a menos que ele seja fixo."
+      },
+      {
+        "name": "Tecido PBD",
+        "when": "2006",
+        "idea": "Move partículas diretamente e projeta restrições de distância e dobra, algumas passadas por passo; a velocidade vem da mudança de posição.",
+        "cost": "partículas x restrições x iterações",
+        "good": "Estável e simples; colisões são projeções.",
+        "bad": "A rigidez depende do número de iterações e do passo."
+      },
+      {
+        "name": "Tecido XPBD",
+        "when": "2016",
+        "idea": "PBD com um termo de compliance (alpha / dt ao quadrado) para que a rigidez seja um número físico.",
+        "cost": "como PBD mais um multiplicador por restrição",
+        "good": "Mesmo tecido em qualquer passo ou contagem de iterações; forças de restrição disponíveis.",
+        "bad": "Ainda precisa de substeps para grandes diferenças de massa e colisões rápidas."
+      },
+      {
+        "name": "Hair cards com ossos",
+        "when": "prática comum",
+        "idea": "Mechas de fibras como tiras 2D, com alguns spring bones ou um clipe assado para o movimento.",
+        "cost": "algumas centenas de triângulos; alguns ossos",
+        "good": "Barato e fácil de dirigir artisticamente em qualquer plataforma.",
+        "bad": "Parece plano de perto; os cards exigem trabalho manual."
+      },
+      {
+        "name": "Simulação de cabelo por fios",
+        "when": "2017 a 2019",
+        "idea": "Simula cada fio como pontos com restrições (e uma grade para atrito e volume), e renderiza os fios como geometria fina.",
+        "cost": "milissegundos: 4,7 ms de física e 4,5 ms de render para 10.000 fios longos no PS4",
+        "good": "Cabelo de cinema com colisões reais e vento.",
+        "bad": "Caro; exige LODs, fios-guia e hardware de ponta."
+      }
+    ]
+  },
+  "question": {
+    "question": "A ponta de uma capa segue um alvo parado com meia-vida de 100 ms. Após um travamento (hitch) de 200 ms, quanto da distância deve restar?",
+    "answers": [
+      "Um quarto, após dois intervalos iguais de decaimento",
+      "Metade, porque apenas uma atualização rodou",
+      "Zero, porque o travamento passou da meia-vida"
+    ],
+    "why": "Duas reduções pela metade deixam 25%. Esse seguimento exponencial é um filtro de primeira ordem, então não consegue oscilar como uma mola.",
+    "practice": [
+      {
+        "question": "Um jogador faz viagem rápida de 150 m e, por 0,3 s, a capa estica pela tela inteira. Cada ponto da capa obtém sua velocidade das duas últimas posições. Como você evita isso?",
+        "answers": [
+          "Mova cada ponto da capa junto com o jogador e zere sua velocidade",
+          "Aumente o solver de 4 para 64 passadas para puxar a capa de volta em um frame",
+          "Esconda a capa por três segundos após cada teleporte até ela acalmar"
+        ],
+        "why": "Só a gola foi movida. O resto da capa ainda está a 150 m de distância, e seus pontos parecem se mover a uma velocidade enorme. Movê-los junto elimina a distância, e resetar a última posição elimina a velocidade. Mais passadas ainda começam do lugar errado, e esconder a capa só esconde o erro."
+      }
+    ]
+  },
+  "hint": "Os dois robôs giram no mesmo instante. Compare as pontas brancas, medidas em relação ao elástico do cabelo. Desligue a colisão do ombro para deixar o cabelo atravessar o corpo."
+}

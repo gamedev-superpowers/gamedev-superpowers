@@ -1,0 +1,33 @@
+{
+  "source": "998c11afd122",
+  "name": "组合优于继承",
+  "title": "游戏代码中的组合优于继承",
+  "tagline": "用小部件拼装对象，而不是搭一棵深不见底的类继承树",
+  "text": "你先搭起了一棵类继承树：GameObject、Actor、Character、Enemy、FlyingEnemy。一开始看着挺整洁，直到策划想要一个能被打破的木箱。木箱不是角色，于是你把生命值代码复制了一份进 Crate。接着又来了会飞的拾取物、有血量的门。每个新点子都横跨两条分支，同样的能力被迫写了两遍。\n\n==组合==把问题从“这个对象是什么？”翻转为“它能做什么？”。对象本身只是一个容器，行为由挂载在上面的==组件==提供：Renderer、Collider、Health、Flies、AIController。每个组件只做一件事，通过精简的接口或消息与同级组件通信。可破坏木箱就是挂了 Renderer、Collider 和 Health 的盒子；飞行敌人只需再加一个 Flies。策划无需写代码，就能靠拼装部件创造出新对象。Scott Bilas 在 2002 年就是这样打造 Dungeon Siege 的，Mick West 在 2007 年写文章讲述了 Neversoft 把 Tony Hawk 系列迁向组件化的过程，而 Unity 的 GameObject、Unreal 的 Actor 组件和 Godot 的节点树，全都是这一思想的体现。\n\n代价是增加了一层间接寻址。组件需要找到它的同级组件（在启动时查一次并缓存，绝不要每帧去查），组件之间的更新顺序也成了需要管理的事。另外，组合不等于 ECS：在这里，组件依然自带方法，并且活在各自的对象内部。",
+  "sections": {
+    "When to use it": "在 Unity、Unreal 和 Godot 中作为玩法对象的默认方案。只在真正符合“是一个（is-a）”关系且永远不需要混搭的场景下使用继承，并且保持层级浅显。当同类实体数量极其庞大时，再转向 ECS。",
+    "Implementation example": "```\nclass Entity:\n    components = []\n    def get<T>(): return first c in components where c is T\n\nclass Health(Component):\n    hp, maxHp\n    onDied = Event()\n    def damage(n):\n        if hp <= 0: return          // 已经死亡：只触发一次死亡\n        hp -= n\n        if hp <= 0: onDied.raise()\n\n// 可破坏木箱和敌人共享 Health，无需共享基类\ncrate = Entity(Mesh, Collider, Health, LootDropper)\nenemy = Entity(Mesh, Collider, Health, NavAgent, AIBrain)\n\nclass LootDropper(Component):\n    def start(): owner.get<Health>().onDied += drop\n```",
+    "Common mistakes": "什么都干的“上帝组件”（动辄 3,000 行的 PlayerController）。每帧调用 GetComponent 或遍历节点树而不是提前缓存。同一对象上各组件之间存在隐蔽的顺序依赖。用组件基类重新搭出一棵继承树。组件之间紧耦合，直接伸手去改另一个组件的私有字段。拆分出太多过碎的小组件，接线和管理的开销比省下的还多。"
+  },
+  "question": {
+    "question": "生命值和爆炸代码深埋在你的类继承树里：Actor、LivingActor、FlyingLivingActor、ExplodingBoss。现在需要一个会爆炸的油桶，但它不是 LivingActor。怎样避免复制代码？",
+    "answers": [
+      "把 Health、Explosive 和 Flight 做成组件，任何对象都能按需挂载",
+      "把油桶挂到 FlyingLivingActor 下面，再把它的飞行功能关掉",
+      "为道具另起一棵继承树，在里面重写一套自己的 Health 类"
+    ],
+    "why": "这样油桶只需挂载 Health 和 Explosive，不多不少，Boss 也复用同一份代码。在继承树里，对象只能待在一条分支上，被迫继承上方的一切。另起一棵树就是你原本想避免的代码复制。",
+    "practice": [
+      {
+        "question": "一个 PlayerController 脚本已经膨胀到 3,200 行，包揽了输入、物理、背包、音效和存档，每次改动都会弄坏别处。该如何拆分？",
+        "answers": [
+          "拆成职责单一的组件，彼此通过精简的接口或事件通信",
+          "平均拆成四个文件，但依然共享所有私有字段",
+          "把代码挪进一个全局辅助类，让脚本本身只剩 200 行"
+        ],
+        "why": "问题的根源在于每个部分都能随意改动其他部分。用精简接口隔离的组件能斩断这种耦合，还方便逐个测试。另外两种做法只是挪了代码位置，所有纠缠依然原封不动。"
+      }
+    ]
+  },
+  "hint": "选一项能力，在两张图中对比它的分布。"
+}

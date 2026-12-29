@@ -1,0 +1,33 @@
+{
+  "source": "e113880f12b9",
+  "name": "Frustum culling",
+  "title": "Frustum culling: pule o que a câmera não consegue ver",
+  "tagline": "Não desenhe o que a câmera não consegue ver",
+  "text": "Vire-se em uma fase grande e a taxa de frames não deveria se importar com o que está atrás de você. Mas se o jogo envia todo objeto para a GPU a cada frame, a cidade às suas costas ainda custa trabalho para submeter e transformar, mesmo sem fazer shading de nenhum pixel visível.\n\nUma câmera enxerga uma pirâmide de espaço com a ponta cortada, o ==view frustum==. Qualquer coisa inteiramente fora dele não pode aparecer na tela, então nunca deveria ser enviada. O teste é barato porque nunca olha para a mesh: ele verifica uma ==esfera ou caixa delimitadora== simples em volta de cada objeto contra os seis planos do frustum. As engines fazem isso por você, geralmente com uma árvore ou grade para pular grupos inteiros de uma vez.\n\nO culling só é tão bom quanto os limites. Um chefe com skinning cuja bounding box foi tirada da pose de repouso some quando o braço erguido é a única parte na tela, e grama dobrada por um shader desaparece de repente nas bordas. Objetos que projetam sombra precisam do próprio teste contra a visão da luz, porque uma árvore atrás de você ainda pode jogar a sombra na sua frente. Na demo, a vila de cima ainda desenha todo objeto rosa fora da área amarela de visão.",
+  "sections": {
+    "When to use it": "Vem ligado por padrão nas principais engines, então seu trabalho é fornecer bons dados. Escreva o seu em renderizadores próprios, multidões instanciadas ou partículas na GPU. Ele não ajuda com objetos escondidos atrás de uma parede; isso é occlusion culling.",
+    "Implementation example": "```\nplanes = camera.sixPlanes()  // normais unitárias para dentro, distâncias escaladas com elas, mesmo espaço do centro\n\nfunction inView(center, radius):\n    for p in planes:\n        if dot(p.normal, center) + p.distance < -radius: return false\n    return true\n\ndrawList = objects.filter(o -> inView(o.bounds.center, o.bounds.radius))\n```",
+    "Common mistakes": "Consertar um personagem que some na borda da tela desligando o culling, quando os limites dele é que estão pequenos demais. Testar apenas o ponto central, o que remove objetos grandes que estão metade visíveis. Parar a IA ou os timers de objetos que não são desenhados. Mesclar props da fase inteira em uma única mesh cujos limites estão sempre visíveis."
+  },
+  "question": {
+    "question": "Um chefe é modelado encolhido no chão e se ergue até dez metros quando ataca. Quando a câmera inclina para cima e o chão sai pela parte de baixo da tela, o chefe some, mesmo com o corpo erguido preenchendo a visão. O que causou esse bug?",
+    "answers": [
+      "A bounding box dele ainda acompanha a pose encolhida, então a caixa saiu da visão enquanto o corpo erguido continuou nela",
+      "O far plane fica perto demais do chefe, então inclinar a câmera para cima empurra o corpo dele para além do plano",
+      "O backface culling remove o chefe inteiro assim que a metade inferior fica abaixo da borda da tela"
+    ],
+    "why": "O frustum culling testa a bounding box da mesh, não o corpo animado. A caixa foi feita para a pose encolhida, então quando o corpo sobe para fora dela, o chefe inteiro some assim que a caixa sai da visão. Faça a caixa cobrir todas as animações ou atualize-a pelos ossos.",
+    "practice": [
+      {
+        "question": "Você passa por uma torre de relógio cuja sombra longa atravessa o pátio. No instante em que a torre sai pela borda esquerda da tela, a sombra dela some também. Qual é o erro?",
+        "answers": [
+          "Objetos fora da tela também são pulados quando o jogo desenha as sombras",
+          "A imagem de sombra é pequena demais para comportar uma torre que fica além da tela",
+          "A bounding box da torre é pequena demais, então o jogo a descarta cedo demais"
+        ],
+        "why": "A torre está fora da tela, mas a sombra dela ainda cai dentro da visão. Quando o jogo desenha sombras, ele precisa testar cada objeto contra a visão da luz, porque a visão da câmera não diz nada sobre isso. Uma imagem de sombra maior só deixa as sombras mais nítidas. A torre realmente saiu da tela, então a caixa dela está certa."
+      }
+    ]
+  },
+  "hint": "À esquerda: o mundo visto de cima, com o cone de visão da câmera. À direita: o que essa câmera enxerga. As chamadas são contadas a partir do frame."
+}

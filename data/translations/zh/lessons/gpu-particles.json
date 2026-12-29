@@ -1,0 +1,52 @@
+{
+  "source": "a94952e5657c",
+  "name": "GPU 粒子",
+  "title": "GPU 粒子：在 Compute Shader 中模拟百万级粒子",
+  "tagline": "将一百万个粒子留在 GPU 上，永不回传",
+  "text": "CPU 粒子系统会在循环中逐个更新粒子，然后把所有位置上传到 GPU 进行绘制。只有几千个火花时这没问题，但到了一百万个就不行了：循环会吃掉大部分帧时间，而且按每个粒子 32 字节算，每帧都有 32 MB 数据要传给显卡。\n\n==GPU 粒子==把整个系统都留在 GPU 上。每个粒子的状态——位置、速度、生命周期——都保存在显存中。每帧由着色器并行更新所有粒子（每个粒子一个线程），随后的 draw call 直接读取同一块内存来摆放精灵。除了时间、风力、发射器位置这几个数值外，没有任何数据需要回传给 CPU。Lutz Latta 在 2004 年的演讲中用像素着色器里的==乒乓纹理==实现了这一点（就像这里的演示一样）；现代引擎则使用 Compute Shader 和缓冲区，通过==空闲列表==（dead list）管理可供生成的槽位，并用前缀和（scan）或计数器来压缩存活粒子。\n\n碰撞的处理方式也不同。GPU 不知道关卡的物理碰撞体，因此粒子只能与 GPU 已知的东西碰撞：==深度缓冲区==。如果粒子的新位置落在了其屏幕像素深度之后，就说明撞到了表面，法线则通过相邻像素的深度计算得出。这种方式很快且无需额外配置，但粒子无法撞到屏幕外或被遮挡的物体。必须影响玩法的效果（例如手榴弹的破片）仍需留在 CPU 上处理。",
+  "sections": {
+    "When to use it": "将 GPU 粒子用于大规模纯视觉效果：火花、雨、雪、灰尘、烟雾、魔法、成群的碎片，以及任何包含数千到数百万个粒子且不反馈到玩法中的效果。对于数量较少的效果、必须触发玩法事件的效果，或不支持 Compute Shader 的平台，请保留 CPU 粒子。",
+    "Implementation example": "```\n// 模拟：每个存活粒子一个线程（HLSL）\n[numthreads(64, 1, 1)]\nvoid Simulate(uint id : SV_DispatchThreadID) {\n  if (id >= aliveCount) return;\n  uint i = aliveIn[id]; Particle p = particles[i];\n  p.vel += (gravity + curlNoise(p.pos)) * dt;\n  float3 next = p.pos + p.vel * dt;\n  float4 clip = mul(viewProj, float4(next, 1));\n  float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;\n  float behind = linearDepth(clip) - sceneDepth(uv);\n  bool onScreen = clip.w > 0 && all(uv == saturate(uv));\n  if (onScreen && behind > 0 && behind < thickness) {  // 刚刚穿过表面\n    float3 n = normalFromDepth(uv);\n    p.vel = reflect(p.vel, n) * 0.5; next = p.pos;\n  }\n  p.pos = next; p.age += dt;\n  if (p.age > p.life) { uint d; InterlockedAdd(deadCount, 1, d); deadList[d] = i; }\n  else { uint a; InterlockedAdd(args.instanceCount, 1, a); aliveOut[a] = i; }\n  particles[i] = p;\n}\n```",
+    "Common mistakes": "把粒子数量回读到 CPU 来决定绘制多少个，这会导致管线停顿；应使用间接绘制（indirect draw）。在效果增长时重新分配缓冲区，而不是使用固定大小的内存池。即使粒子是加法混合（顺序无关），也对每个粒子系统进行排序。指望深度碰撞对屏幕外或被遮挡的几何体生效。漏掉厚度（thickness）判断，导致粒子在半空中被远在它们前方的物体反弹。使用巨大的重叠半透明四边形，此时过度绘制（overdraw）的开销远超模拟本身。",
+    "Why it matters today": "所有主流引擎都在 GPU 上模拟大规模特效：Unreal 的 Niagara GPU 发射器、Unity 的 VFX Graph 以及 Godot 的 GPUParticles3D。相同的模式（缓冲区存状态、Compute 更新、间接绘制）也驱动着 GPU 群体动画、植被交互和流体模拟。"
+  },
+  "question": {
+    "question": "一个 GPU 粒子系统每帧都会将存活粒子数回读到 CPU，以便用正确的实例数发起 draw call。画面效果正常，但帧率减半了。标准的修复方案是什么？",
+    "answers": [
+      "在 GPU 上将数量写入间接参数缓冲区，并使用 DrawIndirect 进行绘制",
+      "每四帧回读一次数量，期间按最大粒子数绘制",
+      "把模拟移回 CPU，以便在录制绘制命令前就知道数量"
+    ],
+    "why": "回读会迫使 CPU 等待 GPU 完成模拟（或者使用几帧前的过时数据），导致管线串行化。间接绘制直接从显存读取实例数，因此 CPU 完全不需要知道这个数字。",
+    "practice": [
+      {
+        "question": "游戏中的火花在细灯柱后方的空空气中发生了反弹，离灯柱本身还很远。它们使用的是深度缓冲区碰撞。缺少了什么？",
+        "answers": [
+          "一个厚度阈值，只让刚刚落到表面后方的粒子发生碰撞",
+          "更高分辨率的深度缓冲区，使灯柱边缘更精确",
+          "第二次模拟步进，防止高速火花跳过灯柱"
+        ],
+        "why": "深度缓冲区只保存最前面的表面，因此在屏幕上位于灯柱后方的任何物体看起来都像是撞进了灯柱里。更锐利的边缘或更小的时间步长都无法表达表面有多厚。"
+      },
+      {
+        "question": "每当镜头向下看、走廊屋顶离开屏幕时，庭院里的雨就会穿过屋顶落下来。雨滴使用的是深度缓冲区碰撞。你应该改什么？",
+        "answers": [
+          "改为与关卡的距离场或简单几何体进行碰撞",
+          "提高厚度阈值，让雨滴仍能撞到刚经过的屋顶",
+          "保留上一帧的深度缓冲区，对每滴雨同时测试两帧"
+        ],
+        "why": "深度缓冲区对视野之外一无所知，因此关卡需要一种在镜头转动时依然存在的表达形式。加厚表面或使用旧帧只能对最近在屏幕上的物体起作用。"
+      },
+      {
+        "question": "100,000 个存活的半透明烟雾粒子覆盖了大部分屏幕。抓帧显示模拟耗时 0.3 ms，绘制耗时 11 ms。你应该先尝试什么？",
+        "answers": [
+          "将烟雾绘制到更低分辨率的渲染目标上，然后再合成",
+          "每帧只模拟一半烟雾，两半交替更新",
+          "用前缀和剔除死亡粒子，使存活列表保持紧凑"
+        ],
+        "why": "大面积重叠的四边形会反复着色同一批像素，缩小渲染目标能直接削减填充开销。模拟开销本来就很小，而且绘制列表里也没有需要剔除的死亡粒子。"
+      }
+    ]
+  },
+  "hint": "每个粒子都是浮点纹理中的一个纹素：两个通道存位置，另外两个通道存速度。每帧由片元着色器读取上一帧的纹理并写入新纹理（每个粒子一个线程），然后一个 draw call 读取同一张纹理，为每个粒子绘制一个点。位置数据从未回到 JavaScript。粒子通过采样遮罩与灰色岩石碰撞（就像真实引擎采样深度缓冲区一样），也会与你拖动的球体碰撞。顶栏对比了在你本机上用普通 JavaScript 循环执行相同更新的耗时。"
+}

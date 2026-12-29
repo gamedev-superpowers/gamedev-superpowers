@@ -1,0 +1,52 @@
+{
+  "source": "01adce6a8072",
+  "name": "Async compute",
+  "title": "O que é async compute em jogos, e ele ajuda?",
+  "tagline": "uma segunda fila que preenche as unidades que um passe gráfico deixa ociosas, se você parear bem os trabalhos",
+  "text": "Observe um profiler de GPU durante um passe de shadow map e quase todo o chip está ocioso: desenhar profundidade é limitado pelo front end de geometria, então as unidades matemáticas ficam paradas sem ter o que fazer. Enquanto isso, um trabalho de compute pesado em matemática, como organizar luzes em tiles, espera na fila atrás dele.\n\nGPUs modernas têm mais de uma ==fila de comandos==: uma fila gráfica, uma ou mais ==filas de compute== e filas de cópia, e D3D12, Vulkan e os consoles permitem alimentá-las separadamente. O trabalho na fila de compute pode rodar ao mesmo tempo que o trabalho gráfico, nos mesmos núcleos, preenchendo as lacunas. Isso é ==async compute==. As filas não são independentes: elas compartilham núcleos, registradores, caches e barramento de memória, e você as sincroniza com ==fences== onde uma precisa do resultado da outra.\n\nPor isso, o ganho depende do pareamento. A palestra conjunta de AMD e NVIDIA na GDC 2017 dá a regra com um exemplo: um passe de sombra limitado por geometria ao lado de light culling pesado em ALU é um bom par; um G-buffer limitado por largura de banda ao lado de SSAO limitado por largura de banda é um par ruim, porque ambos disputam a mesma unidade. A sobreposição também cobra uma ==taxa de async== em disputa de cache e agendamento, então um par ruim pode deixar o frame mais lento. Ganhos típicos são de alguns por cento do frame, e você mantém um caminho não-async e mede ambos em cada hardware alvo.",
+  "sections": {
+    "When to use it": "Use em D3D12, Vulkan ou consoles quando um frame tem um trabalho de compute (light culling, simulação de partículas, construção de BVH, SSAO, histogramas) que pode rodar ao lado de um passe gráfico limitado por outra unidade. Evite em WebGL, em hardware ou drivers que serializam filas e sempre que o profiling não mostrar ganho: um passe de compute síncrono é mais simples e fácil de depurar.",
+    "Implementation example": "```\n// um frame, estilo D3D12\ngfx.Execute(shadowPasses);                // limitado por geometria\ncomp.Execute(lightCulling);               // limitado por ALU, roda junto das sombras (clustered: ainda não precisa de depth)\ncomp.Signal(fence, ++value);\ngfx.Execute(gbuffer);\ngfx.Wait(fence, value);                   // a iluminação precisa das listas de luzes\ngfx.Execute(lighting);\ngfx.Execute(post);\n// meça: tempo de frame na GPU com o trabalho em comp vs. inline em gfx\n```",
+    "Common mistakes": "Parear dois passes limitados pela mesma unidade, como G-buffer e SSAO que disputam largura de banda. Esperar pela fence cedo demais, fazendo a fila gráfica travar do mesmo jeito. Esquecer transferências de posse entre filas, o que aparece como flicker ou dados corrompidos só em um fabricante. Assumir ganho sem medir com async desligado; a taxa da disputa de cache pode deixar o frame mais lento. Trabalhos async longos que ainda estão rodando quando seu resultado já é necessário.",
+    "Why it matters today": "Jogos de console usam async compute desde a geração PS4 e Xbox One, e é assim que renderizadores modernos escondem trabalhos como construção de estruturas de aceleração de ray tracing, culling na GPU e simulação de partículas. Upscalers e geração de frames também agendam trabalho em filas separadas, então entender como filas compartilham a GPU explica muitas surpresas de desempenho."
+  },
+  "question": {
+    "question": "O SSAO lê um depth prepass e leva 2,5 ms. Você o move para a fila de async compute, onde roda ao mesmo tempo que o passe de G-buffer. O frame fica 0,3 ms mais lento. Qual é a causa mais provável?",
+    "answers": [
+      "Os dois passes precisam do barramento de memória, então um atrasa o outro",
+      "A fila de compute executa seus shaders em uma frequência de clock menor",
+      "A fila de compute não tem acesso ao cache de texturas"
+    ],
+    "why": "Rodar dois trabalhos juntos ajuda quando eles esperam por partes diferentes da GPU. SSAO e G-buffer esperam ambos por memória. Pareie o SSAO com um passe limitado por geometria, como shadow maps. As duas filas usam os mesmos núcleos e caches.",
+    "practice": [
+      {
+        "question": "Você moveu o light culling para a fila de compute ao lado do passe de sombras, mas o tempo de frame não mudou. A linha do tempo mostra a fila gráfica esperando pela fence antes de iniciar as sombras. O que você muda?",
+        "answers": [
+          "Mover a espera da fence para logo antes do passe de iluminação",
+          "Aumentar a prioridade da fila de compute para o culling terminar antes",
+          "Dividir o culling em dispatches menores para ele começar mais cedo"
+        ],
+        "why": "A espera pertence logo antes do primeiro passe que lê o resultado. Onde está agora, as sombras não conseguem rodar junto do culling, por mais rápido ou dividido que ele seja."
+      },
+      {
+        "question": "Com async ligado, tanto o passe de sombras quanto a simulação de partículas mostram tempos maiores que antes. O frame inteiro da GPU caiu de 16,4 ms para 15,6 ms. Um colega quer reverter. O que você faz?",
+        "answers": [
+          "Mantém e compara frames inteiros em cada GPU alvo",
+          "Reverte, já que dois passes mais lentos mostram disputa por unidades",
+          "Procura um pareamento em que nenhum dos passes fique mais lento"
+        ],
+        "why": "Passes que dividem o chip podem levar mais tempo individualmente enquanto o frame total encurta. O tempo do frame é o que decide, e um ganho nessa placa ainda precisa ser medido nas outras."
+      },
+      {
+        "question": "Seu jogo em Vulkan roda um passe de bloom em uma família de fila de compute separada. As fences estão corretas, mas o bloom pisca com lixo só nas placas de um fabricante. O que você verifica primeiro?",
+        "answers": [
+          "Se cada imagem é liberada por uma fila e adquirida pela outra",
+          "Se a fila de compute tem prioridade maior do que a fila gráfica",
+          "Se o trabalho de compute é curto o bastante para caber em um passe gráfico"
+        ],
+        "why": "Fences ordenam o trabalho, mas não transferem um recurso de uma família de fila para outra, e uma transferência faltando pode quebrar só em um fabricante. Prioridade não ordena trabalho, e sobreposição afeta apenas velocidade."
+      }
+    ]
+  },
+  "hint": "Um frame de um renderizador deferred: shadow maps, G-buffer, iluminação e pós-processamento na fila gráfica, mais um trabalho de compute de que a iluminação precisa. Em cima: uma fila, então o trabalho de compute roda sozinho logo antes da iluminação. Embaixo: o trabalho roda em uma segunda fila async a partir do passe que você escolher, e as faixas coloridas mostram o quanto cada unidade está ocupada (vermelho significa cheia). Light culling é pesado em matemática e se esconde quase de graça sob o passe de sombras limitado por geometria. SSAO é pesado em memória: pareie-o com o G-buffer, também limitado por memória, e ambos disputam a mesma unidade, então o frame quase não acelera e a taxa de async pode deixá-lo mais lento. O pareamento é todo o truque."
+}

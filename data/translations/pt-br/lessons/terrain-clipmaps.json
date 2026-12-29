@@ -1,0 +1,52 @@
+{
+  "source": "6512b17628b6",
+  "name": "Clipmaps de terreno",
+  "title": "Clipmaps de terreno: LOD para paisagens gigantes",
+  "tagline": "anéis aninhados da mesma grade, cada um duas vezes mais grosseiro, que seguem a câmera",
+  "text": "Um mundo aberto pode ter 16 km de extensão com uma amostra de altura a cada metro: 256 milhões de vértices se você desenhasse tudo como uma única mesh. Você não precisa disso. Uma colina a 5 km de distância ocupa poucos pixels, e uma grade de 1 metro ali desperdiça um milhão de triângulos neles.\n\nOs ==geometry clipmaps==, de Losasso e Hoppe (SIGGRAPH 2004), mantêm o terreno como um conjunto de anéis quadrados aninhados centrados na câmera. Cada anel é a mesma grade, digamos 255 por 255 vértices, com o dobro do espaçamento do anel interno. O anel mais fino cobre 255 m com espaçamento de 1 m, o seguinte cobre 510 m com 2 m, e oito anéis cobrem 32 km com menos de meio milhão de vértices. O detalhe cai com a distância automaticamente, e a contagem de vértices nunca muda.\n\nConforme a câmera se move, cada anel desliza junto, mas apenas em passos de duas de suas próprias células, para que sua borda externa sempre caia sobre vértices do anel mais grosseiro. Onde dois anéis se encontram, o anel fino tem vértices extras no meio das arestas do anel grosseiro, o que abriria fendas finas de ==T-junction==. O GPU Gems 2 (capítulo 2) fecha essas fendas misturando a altura de cada vértice fino em direção ao nível grosseiro perto da borda do anel, uma ==região de transição== com cerca de um décimo da largura do anel, fechando a emenda e evitando que os anéis deem pop visível.",
+  "sections": {
+    "When to use it": "Use clipmaps para terrenos grandes de height-field vistos do chão ou em voo baixo: mundos abertos, jogos de voo e de corrida. Use quando a câmera se move continuamente e você quer um orçamento fixo de vértices. Para mapas pequenos, alguns blocos de LOD estáticos são mais simples; para terrenos com cavernas e saliências, use meshes ou voxels.",
+    "Implementation example": "```\n// vertex shader para um nível de clipmap\nuniform vec2 levelOrigin;   // centro do anel: câmera arredondada para o múltiplo mais próximo de 2 * spacing\nuniform float spacing, n, w;\nvoid main() {\n  vec2 world = levelOrigin + gridPos * spacing;\n  float hFine = sampleHeight(world, level);\n  float hCoarse = sampleHeight(world, level + 1);     // o que o anel mais grosseiro desenha aqui\n  vec2 d = abs(world - cameraXZ) / spacing;\n  float a = clamp((max(d.x, d.y) - ((n - 1.0) * 0.5 - w - 1.0)) / w, 0.0, 1.0);\n  float h = mix(hFine, hCoarse, a);                  // a emenda casa com o anel mais grosseiro\n  gl_Position = viewProj * vec4(world.x, h, world.y, 1.0);\n}\n```",
+    "Common mistakes": "Ajustar cada anel ao seu próprio espaçamento em vez do dobro, fazendo suas bordas caírem entre vértices grosseiros e abrindo fendas. Não usar transição suave, fazendo os anéis darem pop e fendas de T-junction piscarem nas emendas. Reconstruir toda a textura de altura quando a câmera se move em vez de atualizar apenas a faixa nova. Usar clipmaps em mapas pequenos onde alguns blocos de LOD estáticos já resolveriam.",
+    "Why it matters today": "A mesma ideia de anéis aninhados move terrenos em muitas engines e plugins (o Terrain3D do Godot usa clipmaps), e clipmaps também aparecem em virtual texturing e nos virtual shadow maps da Unreal. O CDLOD, um esquema relacionado de quadtree criado por Strugar, é a alternativa comum quando o terreno precisa ser carregado por streaming em tiles."
+  },
+  "question": {
+    "question": "Um terreno com clipmaps mostra fendas finas piscando ao longo da borda de cada anel sempre que a câmera se move, mesmo com as alturas vindo do mesmo heightmap. Qual é a peça que provavelmente está faltando?",
+    "answers": [
+      "Misturar as alturas da borda do anel fino em direção ao anel grosseiro para que os vértices ímpares fiquem nas arestas grosseiras",
+      "Ajustar cada anel de clipmap independentemente ao seu próprio passo de uma célula durante o movimento da câmera",
+      "Aumentar a densidade de vértices em todos os anéis até que níveis adjacentes compartilhem a largura da célula"
+    ],
+    "why": "A borda de um anel fino tem um vértice entre cada par de vértices grosseiros. A altura real desse vértice difere da altura interpolada do triângulo grosseiro, abrindo uma fenda de T-junction. A mistura de transição move o vértice para cima da aresta grosseira. Ajustar por uma célula em vez de duas faz as bordas dos anéis desalinharem dos vértices grosseiros, o que piora o problema.",
+    "practice": [
+      {
+        "question": "Enquanto a câmera anda pelo seu terreno de clipmaps, fendas ao longo das bordas dos anéis abrem em um passo e fecham no seguinte. O centro de cada anel é arredondado para o seu próprio espaçamento de vértices. O que você muda?",
+        "answers": [
+          "Arredondar o centro de cada anel para o dobro do seu próprio espaçamento de vértices",
+          "Tornar a faixa de transição na borda de cada anel muito mais larga",
+          "Arredondar o centro de todos os anéis para o espaçamento do anel mais fino"
+        ],
+        "why": "O contorno de um anel só cai sobre os vértices do anel mais grosseiro quando ele se move duas de suas próprias células por vez. Uma faixa mais larga continua misturando em direção a uma grade com a qual a borda não está alinhada, e usar o espaçamento mais fino faz a maioria dos anéis desalinhar ainda mais vezes."
+      },
+      {
+        "question": "Seu jogo de voo tem seis anéis de 255 por 255 vértices, com 1 m no mais fino, então o terreno termina em cerca de 8 km de largura. Você precisa de cerca de 16 km, nítido de perto, com o mínimo possível de vértices extras. O que você faz?",
+        "answers": [
+          "Adicionar um sétimo anel por fora, com o dobro do espaçamento do sexto",
+          "Aumentar cada anel para 511 por 511 vértices mantendo o espaçamento",
+          "Começar o anel mais fino em 2 m, para que todos os anéis fiquem com o dobro da largura"
+        ],
+        "why": "Um anel a mais dobra a largura pelo preço de apenas um anel de vértices. Dobrar a grade custa cerca de quatro vezes mais vértices, e começar em 2 m ganha largura de graça, mas borra o chão aos seus pés."
+      },
+      {
+        "question": "Seu jogo de corrida dá travadinhas toda vez que os anéis do terreno se deslocam. O profiler mostra que cada deslocamento reamostra toda a textura de altura do anel e faz upload dela. A distância de visão precisa continuar igual. O que você muda?",
+        "answers": [
+          "Escrever apenas as faixas recém-expostas e envolver a textura em wrap",
+          "Deslocar os anéis em passos maiores, para que os uploads aconteçam com menos frequência",
+          "Armazenar as alturas em menos bits, para que cada upload mova menos dados"
+        ],
+        "why": "A maior parte do anel já estava na tela antes do deslocamento, então apenas uma faixa fina é nova. Deslocamentos mais raros ainda travam com a mesma intensidade quando acontecem, e menos bits ainda reamostram cada texel."
+      }
+    ]
+  },
+  "hint": "À esquerda: a mesh do terreno que a GPU desenha, colorida por anel. À direita: os mesmos anéis vistos de cima. Cada anel é a mesma grade de 32 × 32 vértices, cada um com o dobro da largura do anel interno, então o detalhe cai com a distância com contagem fixa de vértices. Enquanto você voa, cada anel salta duas de suas próprias células por vez, mantendo sua borda externa sobre os vértices do anel mais grosseiro. Desligue a transição e os vértices ímpares de cada borda deixam de casar com os triângulos grosseiros: fendas finas se abrem e os anéis dão pop ao se mover."
+}

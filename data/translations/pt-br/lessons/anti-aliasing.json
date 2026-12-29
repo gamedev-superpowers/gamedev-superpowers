@@ -1,0 +1,89 @@
+{
+  "source": "b8983dea7dae",
+  "name": "Anti-aliasing",
+  "title": "Anti-aliasing em jogos: MSAA, FXAA, SMAA e TAA",
+  "tagline": "bordas suaves sem borrar tudo",
+  "text": "Deslize a câmera ao longo de uma cerca e os fios dela quebram em tracinhos que rastejam conforme você se move. Cada pixel recebe a cor do que estiver no centro dele. Um fio mais fino que um pixel escorrega entre dois centros em um frame e acerta um deles no próximo. Linhas quebradas e cintilação assim se chamam aliasing, e se livrar delas é o ==anti-aliasing==.\n\nUma cura é olhar para mais pontos. O ==MSAA==, sigla de multisample anti-aliasing, testa vários lugares em cada pixel para ver quais triângulos o cobrem, mas calcula a cor uma vez só para cada triângulo. O pixel recebe a média, então um fio fino fica fraquinho em vez de sumir. Compare os fios ampliados na demo e segure a imagem para parar a câmera.\n\nQuatro amostras por pixel pedem quatro vezes a memória de cor e profundidade, uns 66 MB em vez de 17 MB a 1080p. E elas ajudam só nas bordas dos triângulos. Um relevo brilhante dentro de um deles continua cintilando.\n\nO ==anti-aliasing temporal== acalma isso também. Ele olha para um ponto um pouco diferente a cada frame e mistura os frames anteriores. Quando um frame antigo mostra a superfície errada ali, o que se move deixa um fantasma para trás.",
+  "sections": {
+    "When to use it": "Sempre escolha um método de AA de propósito. MSAA para renderizadores forward e de VR, métodos temporais para renderizadores deferred com muitos detalhes pequenos, AA de pós-processamento quando o orçamento é minúsculo.",
+    "Implementation example": "```\n// MSAA: N amostras de cobertura, 1 shading por pixel e por triângulo\ncolorTarget = createTarget(samples = 4); render(scene); resolve(colorTarget)\n// TAA: jitter + histórico\ncamera.projection = jitter(projection, halton(frameIndex))\ncurrent = render(scene)\nhistory = reproject(history, motionVectors)\noutput = lerp(clampToNeighbourhood(history, current), current, 0.1)\n```",
+    "Common mistakes": "Julgar o AA por capturas paradas. TAA sem vetores de movimento em objetos animados, que deixam fantasmas. Sharpening forte a ponto de trazer o rastejo de volta. AA de pós-processamento em texto e interface. Esperar que o MSAA conserte brilho especular cintilante ou folhagem com alpha test (use alpha to coverage)."
+  },
+  "brain": {
+    "fact": "As pessoas detectam desalinhamentos de poucos segundos de arco (hiperacuidade), bem mais finos que o espaçamento dos cones da fóvea. Os degraus de uma borda com aliasing aparecem, então, mesmo quando os pixels sozinhos são pequenos demais para ver."
+  },
+  "family": {
+    "intro": "Os métodos de anti-aliasing diferem em onde encontram o detalhe que falta: mais amostras, filtros de borda mais espertos ou frames anteriores.",
+    "rows": [
+      {
+        "name": "SSAA (supersampling)",
+        "when": "sempre disponível",
+        "idea": "Renderizar em uma resolução maior e tirar a média para baixo.",
+        "cost": "altíssimo (4× pixels para 2×2)",
+        "good": "conserta todo tipo de aliasing, é a referência",
+        "bad": "raramente cabe no orçamento"
+      },
+      {
+        "name": "MSAA",
+        "when": "hardware dos anos 1990 →",
+        "idea": "Várias amostras de cobertura por pixel nas bordas dos triângulos, com shading uma vez por pixel.",
+        "cost": "médio em renderizadores forward, alto com deferred",
+        "good": "bordas de geometria limpas e estáveis; barato em GPUs móveis baseadas em tiles (o padrão em VR)",
+        "bad": "não faz nada pelo aliasing de shader ou de textura; desajeitado com G-buffers deferred"
+      },
+      {
+        "name": "FXAA",
+        "when": "2009, NVIDIA",
+        "idea": "Um passe de pós-processamento que encontra bordas de alto contraste na imagem final e borra ao longo delas.",
+        "cost": "baixíssimo",
+        "good": "entra direto, funciona em qualquer renderizador",
+        "bad": "suaviza texturas e texto; as bordas ainda rastejam em movimento"
+      },
+      {
+        "name": "SMAA",
+        "when": "2012",
+        "idea": "Detecção morfológica de bordas que reconhece formatos de borda (padrões em L, Z, U) e mistura com áreas pré-calculadas; modos temporal e com MSAA opcionais.",
+        "cost": "baixo",
+        "good": "mais nítido que o FXAA, mantém o texto legível",
+        "bad": "modos de um frame só ainda cintilam em detalhe menor que o pixel"
+      },
+      {
+        "name": "TAA",
+        "when": "2014 →",
+        "idea": "Deslocar a câmera por uma fração de pixel a cada frame e misturar com o histórico reprojetado, limitando o histórico à vizinhança atual.",
+        "cost": "baixo",
+        "good": "dá conta do aliasing de shader e especular; é a base dos upscalers",
+        "bad": "borrão, fantasmas em pixels em movimento e recém-descobertos, precisa de vetores de movimento"
+      },
+      {
+        "name": "Upscalers de ML (DLSS, FSR, XeSS)",
+        "when": "2020 →",
+        "idea": "Acúmulo temporal em uma resolução interna menor, com uma rede treinada (DLSS, XeSS, FSR 4) ou heurísticas ajustadas à mão (FSR 2/3) decidindo que histórico manter.",
+        "cost": "baixo, e ainda economiza pela resolução interna menor",
+        "good": "anti-aliasing e upscaling em um passe só",
+        "bad": "suporte de fabricante e de hardware varia; artefatos em partículas e movimento rápido"
+      }
+    ]
+  },
+  "question": {
+    "question": "Quatro amostras de cobertura acalmam a linha do telhado, mas um normal map brilhante ainda cintila dentro dele. Para onde você olha em seguida?",
+    "answers": [
+      "Filtrar a variação das normais para dentro do roughness conforme o detalhe encolhe",
+      "Aumentar as amostras de cobertura ao longo da silhueta da malha",
+      "Subdividir o telhado mantendo a mesma taxa de shading"
+    ],
+    "why": "A cobertura pode continuar cheia enquanto o brilho muda entre amostras. Filtre o sinal dentro do triângulo.",
+    "practice": [
+      {
+        "question": "Para ter a imagem mais limpa, uma equipe liga TAA, FXAA e um upscaler temporal ao mesmo tempo. O que ela consegue?",
+        "answers": [
+          "Uma imagem mais suave, e paga pelos três passes",
+          "Fios mais nítidos, porque cada passe conserta outro problema",
+          "A mesma imagem, porque a GPU funde os passes"
+        ],
+        "why": "Cada passe borra o que o anterior deixou, e cada um leva o seu tempo. Escolha um método: muitas vezes 4× MSAA em um renderizador forward de VR, e TAA ou um upscaler com um pouco de sharpening em um deferred. Os três passes consertam quase as mesmas bordas, e a GPU não os funde."
+      }
+    ]
+  },
+  "hint": "Fios finos, uma cerca e uma caixa girando, pixels mostrados 1:1 (ampliados sem suavização em telas hi-dpi). O erro compara o detalhe dos fios com uma referência de 16 amostras a cada meio segundo. Arraste para parar o deslize."
+}

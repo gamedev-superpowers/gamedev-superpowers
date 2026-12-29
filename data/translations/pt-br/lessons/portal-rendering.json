@@ -1,0 +1,33 @@
+{
+  "source": "bdfbd0aba871",
+  "name": "Renderização por portais",
+  "title": "Renderização por portais: portas, espelhos e Portal",
+  "tagline": "olhe através de uma porta ou espelho renderizando apenas o que cabe ali",
+  "text": "Olhe através de uma porta para a sala seguinte e você vê apenas uma fatia dela: só o que cabe no batente. Um renderizador pode usar essa forma diretamente, tanto para pular o que você não consegue ver quanto para mostrar um lugar completamente diferente.\n\nPara culling, uma fase é dividida em células ligadas por ==portais== (portas, janelas). Começando na célula da câmera, o renderizador projeta cada portal na tela, encolhe a visão para esse retângulo e faz recursão para a célula seguinte apenas se sobrar algo (Luebke e Georges, 1995). Diferente de um PVS, isso roda ao vivo, então abrir uma porta simplesmente funciona. Para efeitos de visão através de superfícies, um portal é uma janela para outro lugar ou um espelho: renderize a cena novamente a partir de uma ==câmera virtual== movida através do portal e mostre-a apenas dentro do contorno do portal, com uma máscara de stencil ou uma render texture. Qualquer coisa entre a câmera virtual e o portal precisa ser cortada, e o jeito limpo é uma ==projeção oblíqua== que coloca o plano near sobre o plano do portal (Lengyel, 2005).\n\nCada portal visível desse tipo é outra renderização da cena, e um portal visto através de outro portal é mais uma novamente — por isso você pode limitar a profundidade de recursão e desenhar um fallback plano no limite.",
+  "sections": {
+    "When to use it": "Fases internas com salas e portas bem definidas (culling), e efeitos visuais ou de gameplay que precisam de uma visão real de outro espaço: espelhos, câmeras de segurança, portais, janelas mágicas. Para pisos brilhantes ou água, reflexos em screen-space ou planares costumam ser mais baratos.",
+    "Implementation example": "```\n// Portais verticais pareados, ambos os eixos +Z locais apontam para fora da porta.\n// Para cada câmera, comece na célula de entrada com um caminho novo.\nvisit(cell, cam, rect, depth, path):\n    drawCell(cell, cam, rect)\n    for p in cell.openPortals:\n        r = rect.intersect(clippedScreenBounds(p, cam))\n        if r.empty: continue\n        if p.isSeeThrough:\n            if depth >= MAX_DEPTH: drawFallback(p, r); continue\n            v = cam.clone()\n            v.world = p.dest.world * rotateY(180 degrees) * inverse(p.world) * cam.world\n            v.proj = obliqueNear(cam.baseProj, planeInView(p.dest, v))\n            with freshTargetAs(image):\n                visit(p.dest.exitCell, v, r, depth + 1, {p.dest.exitCell})\n            drawPortalSurface(p, image, r)\n        elif p.to not in path:\n            visit(p.to, cam, r, depth, path union {p.to})\n```",
+    "Common mistakes": "Fazer recorte com um user clip plane apenas em alguns shaders, fazendo objetos atrás do portal de destino vazarem para a visão. Esquecer que o plano near oblíquo prejudica a precisão de profundidade, causando z-fighting ao longe. Recursão ilimitada quando dois portais ficam de frente um para o outro. Renderizar portais minúsculos na tela com custo total. Teleportar o jogador por um portal sem transformar também a velocidade, e mostrar um flash de um frame quando a câmera cruza o plano do portal porque o plano near recorta a mesh do portal."
+  },
+  "question": {
+    "question": "Você olha por um portal mágico para outra sala. Uma caixa que está atrás do portal de saída aparece na imagem e bloqueia a visão da sala. O que corrige isso?",
+    "answers": [
+      "Inclinar o plano near da câmera virtual para que ele coincida com o portal de saída",
+      "Mover o plano near da câmera virtual 5 metros para frente, passando da caixa",
+      "Limpar o depth buffer antes de desenhar a outra sala dentro do contorno do portal"
+    ],
+    "why": "A câmera virtual fica atrás do portal de saída, com a caixa entre ela e a sala. Um plano near alinhado ao portal — uma projeção oblíqua — corta tudo até a abertura e nada depois dela. Um plano near comum fica de frente para a câmera, então em ângulo ele também corta parte da sala. A caixa é desenhada depois de limpar a profundidade, então ela volta a aparecer.",
+    "practice": [
+      {
+        "question": "Colocar dois portais de visão direta um de frente para o outro faz o tempo de frame explodir e travar a GPU sem proteção. Quais dois limites mantêm a renderização por portais sob controle?",
+        "answers": [
+          "Limitar a profundidade de recursão dos portais (ex.: 2 rebatimentos + fallback) e pular portais minúsculos na tela",
+          "Desativar shadow maps dentro das visões de portal e forçar meshes LOD 3 em toda câmera aninhada",
+          "Alternar a renderização de portais frente a frente em frames pares e ímpares usando reprojeção temporal"
+        ],
+        "why": "Todo portal visível dispara outra passagem completa da cena, e cada passagem pode revelar vários outros portais. Limitar a profundidade de recursão e podar portais minúsculos ou fora da tela mantém o pior caso previsível."
+      }
+    ]
+  },
+  "hint": "Em cima: arraste a câmera ou mire em qualquer ponto do mapa (ou ative Auto-walk). As portas estreitam o view frustum a cada frame, pulando salas atrás de portas fechadas. Embaixo: uma câmera virtual atrás de um portal de destino precisa inclinar seu plano near de recorte sobre o plano do portal — desative Oblique clip para ver a geometria atrás do portal vazar na visão."
+}

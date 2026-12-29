@@ -1,0 +1,86 @@
+{
+  "source": "77bd295ddea6",
+  "name": "Renderização orientada à GPU",
+  "title": "Renderização orientada à GPU: indirect draws explicados",
+  "tagline": "deixe a GPU decidir o que desenhar, para o custo de CPU parar de crescer com a cena",
+  "text": "Uma cena com 100.000 objetos pode ser barata para a GPU e ainda assim não bater 60 fps, porque a CPU gasta o frame inteiro decidindo o que desenhar: fazendo culling, ordenando e emitindo uma draw call por objeto. O custo de CPU cresce com a cena, não importa o quanto a GPU aguente.\n\nNa ==renderização orientada à GPU==, a CPU envia a cena uma única vez e a GPU decide. Um compute shader testa cada objeto contra a câmera e grava os sobreviventes em um buffer; um ==indirect draw== (DrawIndirect, ExecuteIndirect, multi-draw indirect) lê então seus argumentos desse buffer em vez da CPU. A oclusão vem de uma pirâmide Hi-Z, e o ==culling em duas fases== desenha o que estava visível no frame anterior, constrói a pirâmide a partir disso, depois testa todo o resto e desenha o que foi pulado por engano. Cortar meshes em clusters de 64 a 128 triângulos permite que a GPU faça culling de partes de objetos também; o Nanite leva essa ideia ao extremo.\n\nA palestra da Ubisoft sobre Assassin's Creed Unity (SIGGRAPH 2015) relatou uma a duas ordens de grandeza a menos de draw calls, mas uma economia modesta na GPU, então o ganho é principalmente em tempo de CPU. Isso custa uma grande reescrita: materiais precisam ser bindless ou agrupados em batch, e a depuração passa para compute buffers. Para alguns milhares de objetos, instancing e culling na CPU já bastam.",
+  "sections": {
+    "When to use it": "Use quando a cena tiver dezenas de milhares de instâncias ou meshes muito densas, quando o envio de draws ou o culling na CPU for o gargalo, e quando o alvo suportar compute shaders e indirect draws (D3D12, Vulkan, Metal, consoles atuais, WebGPU desktop). Pule para algumas centenas ou poucos milhares de objetos, para frames limitados pela GPU em shading ou overdraw, e para alvos fracos como OpenGL ES 3.0, WebGL2 e celulares antigos. Nesses casos, use instancing, batching e culling na CPU. Dentro da Unity ou da Unreal, ative a versão da própria engine (GPU Resident Drawer, Nanite) antes de escrever a sua.",
+    "Implementation example": "```\n// pseudocódigo. Montado uma vez: inst[i] = { sphere, meshId }. Slots fixos: mesh m é dona de visible[m*cap .. m*cap+cap)\n// 0. reset: para cada mesh m: drawArgs[m].instanceCount = 0; drawArgs[m].firstInstance = m * cap\n// 1. passo de culling, uma thread por instância, ceil(N / 64) grupos\ncull(i):\n  if i >= N: return\n  s = inst[i].sphere\n  if !insideFrustum(s): return\n  if occluded(s, hizFromLastFrame): return            // fase 1\n  m = inst[i].meshId\n  slot = atomicAdd(drawArgs[m].instanceCount, 1)\n  visible[m * cap + slot] = i\n// 2. draw: a contagem nunca passa pela CPU\nfor each mesh m: drawIndexedIndirect(drawArgs, m * stride)    // ou um único multi-draw\n// 3. fase 2: gera o Hi-Z a partir dessa profundidade, retesta instâncias puladas na fase 1 e desenha as recém-visíveis\noccluded(s, hiz):\n  r = projectToScreenRect(s)\n  level = ceil(log2(max(r.width, r.height)))          // o retângulo agora toca no máximo 2x2 texels\n  return s.nearestDepth > max(hiz.fetch2x2(r, level)) // atrás do oclusor mais distante no bloco\n```",
+    "Common mistakes": "Fazer culling apenas com a profundidade do frame anterior, fazendo objetos sumirem por um frame ao girar rápido a câmera; adicione a segunda fase ou mantenha o teste conservador. Limites (bounds) que ignoram skinning, animação ou deslocamento de vértices, fazendo o objeto desaparecer na borda da tela. Ler a contagem de visíveis de volta para a CPU para dimensionar o draw, o que traz o stall de volta; deixe a chamada indireta ler o buffer de contagem. Estado por objeto que não cabe em um buffer: indirect draws compartilham um único estado de pipeline, então agrupe por shader e use texturas bindless ou texture arrays. DOOM Eternal mantém poucos uber shaders por esse motivo. Transparência ordenada: appends atômicos geram uma ordem instável, então mantenha objetos transparentes no caminho da CPU. Rodar o passo de culling em uma cena onde quase nada fica oculto, o que vira puro overhead de GPU; a própria documentação da Unity alerta sobre isso para oclusão na GPU."
+  },
+  "family": {
+    "intro": "Etapas da mais barata à mais ambiciosa. Cada uma mantém as anteriores e move mais decisões para a GPU.",
+    "rows": [
+      {
+        "name": "Indirect draw com argumentos gravados na GPU",
+        "when": "2012-2015",
+        "idea": "Um compute preenche um buffer de argumentos de draw e uma única chamada (ExecuteIndirect, multi-draw indirect) desenha tudo.",
+        "cost": "Um passo de compute, um buffer e um estado de pipeline compartilhado por todo o batch.",
+        "good": "A CPU não toca mais em draws por objeto.",
+        "bad": "Precisa de suporte a compute e indirect, e um único estado de shader por batch."
+      },
+      {
+        "name": "Culling de objetos e clusters",
+        "when": "2015",
+        "idea": "Testa os limites da instância, depois clusters de 64 triângulos, e grava apenas os sobreviventes.",
+        "cost": "Dois passos pequenos de compute e dados de cluster por mesh.",
+        "good": "Remove de 20 a 40% dos triângulos em Assassin's Creed Unity.",
+        "bad": "As meshes precisam ser divididas em clusters offline."
+      },
+      {
+        "name": "Oclusão Hi-Z em duas fases",
+        "when": "2015",
+        "idea": "Desenha o conjunto visível do frame anterior, monta uma pirâmide de profundidade e testa o restante contra ela.",
+        "cost": "Construção da pirâmide e um segundo passo de culling, cerca de 0,06 ms para a pirâmide no Xbox One.",
+        "good": "Dispensa autoria manual de oclusores e funciona em geometria em movimento.",
+        "bad": "Cortes bruscos de câmera tornam a primeira fase ruim."
+      },
+      {
+        "name": "Culling e fusão de triângulos",
+        "when": "2016",
+        "idea": "Um pré-passo de compute descarta triângulos de costas, fora da tela, minúsculos e ocultos, gravando um index buffer compactado por estado de pipeline.",
+        "cost": "Um dispatch de compute por conjunto de geometria e recursos bindless.",
+        "good": "Cerca de 70% dos triângulos enviados removidos em DOOM Eternal, economizando até 5 ms.",
+        "bad": "Exige poucas variantes de shader."
+      },
+      {
+        "name": "Meshlets com task e mesh shaders",
+        "when": "2018",
+        "idea": "O culling de clusters entra no pipeline: um task shader faz culling de meshlets e um mesh shader emite seus triângulos.",
+        "cost": "Geometria reestruturada (64 vértices, 126 primitivas) e hardware com suporte a mesh shaders.",
+        "good": "Culling sem ida e volta extra em buffer.",
+        "bad": "Indisponível em GPUs antigas e na maioria dos celulares."
+      },
+      {
+        "name": "Geometria virtualizada (Nanite)",
+        "when": "2021",
+        "idea": "Uma hierarquia de clusters escolhe o detalhe por cluster conforme o tamanho na tela, com rasterizador por software para triângulos minúsculos e um visibility buffer.",
+        "cost": "Build offline pesado, streaming e GPU moderna.",
+        "good": "O custo acompanha os pixels na tela, não a complexidade da cena.",
+        "bad": "Limitações em materiais e deformação; não serve para toda plataforma."
+      }
+    ]
+  },
+  "question": {
+    "question": "Você moveu o culling para um compute shader com indirect draws. O tempo de frame da CPU caiu de 9 ms para 2 ms, mas o tempo de GPU quase não mudou. Há algo errado?",
+    "answers": [
+      "Não: a renderização orientada à GPU remove principalmente trabalho da CPU; a GPU continua desenhando os mesmos triângulos visíveis",
+      "Sim: o passo de compute deve estar lendo os resultados de volta para a CPU, o que esconde a economia da GPU",
+      "Sim: indirect draws não conseguem usar o depth buffer, então a GPU agora desenha tudo duas vezes"
+    ],
+    "why": "A palestra da Ubisoft na SIGGRAPH 2015 relata uma a duas ordens de grandeza a menos de draw calls, mas apenas uma economia modesta na GPU. O ganho é o tempo de CPU que deixa de crescer com a quantidade de objetos. Economias na GPU vêm depois, com culling mais fino como clusters e oclusão Hi-Z.",
+    "practice": [
+      {
+        "question": "Uma cena tem 25.000 props desenhados com instancing. A CPU ainda gasta 7 ms por frame testando quais estão visíveis e registrando draw calls. Como o culling orientado à GPU remove isso?",
+        "answers": [
+          "Um compute shader testa os props e grava os próprios argumentos de draw",
+          "A CPU junta todos os 25.000 props em uma única mesh quando a fase carrega",
+          "O vertex shader descarta props ocultos depois que a CPU os enviou"
+        ],
+        "why": "A GPU encontra os props visíveis e preenche o buffer que o indirect draw lê, então a CPU envia apenas um punhado de chamadas para qualquer quantidade de props. Uma única mesh mesclada não pode sofrer culling por partes. Com o vertex shader, a CPU ainda faz todo o trabalho."
+      }
+    ]
+  },
+  "hint": "A cada frame simulado (30 por segundo), a fase 1 testa todos os objetos contra a pirâmide Hi-Z do frame anterior. Isso é barato, mas defasado: quando a câmera gira, inimigos recém-revelados são testados contra profundidades que pertenciam a outras direções, sofrem culling e aparecem um frame atrasados (anéis rosa). A fase 2 constrói uma pirâmide nova a partir do que a fase 1 desenhou e retesta os rejeitados, recuperando-os. Os sobreviventes são empacotados em um buffer de IDs de instância, e a CPU emite um indirect draw por fase sem ler nenhuma contagem de volta."
+}

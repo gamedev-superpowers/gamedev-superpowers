@@ -1,0 +1,86 @@
+{
+  "source": "3a970f302cd6",
+  "name": "Nuvens volumétricas",
+  "title": "O que são nuvens volumétricas? Céus com raymarching",
+  "tagline": "faça raymarch em uma faixa de ruído entre duas alturas e ilumine-a como nuvem, não como fumaça",
+  "text": "Texturas planas de nuvens em um sky dome desmoronam no instante em que o sol se move ou o jogador voa: não têm espessura, nem parte inferior sombreada, nem borda prateada. Nuvens que você pode ver se formando sobre uma montanha precisam ser volumes.\n\nO renderizador avança cada raio por uma faixa de céu, digamos de 1,5 km a 4 km de altura, pergunta quão densa é a nuvem em cada passo e ilumina o que encontra. A densidade vem de ruído 3D: Horizon Zero Dawn, da Guerrilla (Schneider e Vos, SIGGRAPH 2015), usou uma textura ==Perlin-Worley== de 128³ para formas base volumosas e uma textura Worley de 32³ para erodir as bordas. Um ==mapa de clima== pinta onde há nuvens e qual tipo, e um perfil de altura por tipo coloca stratus baixas e planas, cumulus fofas, cumulonimbus altas. A iluminação tem três partes: queda ==Beer-Lambert==, exp(−densidade × distância); uma função de fase Henyey-Greenstein que clareia as nuvens em direção ao sol para a borda prateada; e um ==termo powder== que escurece bordas finas voltadas para a luz.\n\nA marcha completa custava cerca de 20 ms no PS4, tempo demais. A solução tornou o efeito viável: a cada frame, trace apenas 1 pixel de cada bloco 4×4 e pegue os outros 15 do frame anterior, movidos para onde estão agora. Isso reduziu o custo para cerca de 2 ms. O preço é que giros rápidos de câmera e nuvens mudando depressa mostram arrasto nas bordas por alguns frames.",
+  "sections": {
+    "When to use it": "Use quando as nuvens fizerem parte do mundo, não papel de parede: o sol se move, o clima muda, a câmera sobe ou voa, as nuvens precisam projetar sombra no chão ou o horizonte é um destaque. Não use para um horário fixo do dia, um céu plano ou estilizado, visões apenas do chão em mobile ou VR standalone, ou um orçamento abaixo de cerca de 1 ms. Um domo pintado ou uma camada 2D de nuvens deslizada por um flow map custa uma leitura de textura. Meshes de nuvens com alpha suave e um mapa de distorção deram a Sea of Thieves nuvens de tempestade com direção artística, silhuetas reais e sem raymarching. Se você fizer raymarch, comece em meia resolução com uma oitava de múltiplo espalhamento e gaste os milissegundos economizados em outro lugar.",
+    "Implementation example": "```\n// um raio por pixel, rodado em 1 de 16 pixels por frame; unidades em metros\nfloat4 TraceClouds(float3 ro, float3 rd, float jitter) {\n  float2 seg = RaySlab(ro, rd, 1500.0, 4000.0);          // entra / sai da camada\n  float T = 1.0; float3 L = 0; float t = seg.x;\n  float cosT = dot(rd, sunDir);\n  for (int i = 0; i < 96 && t < seg.y && T > 0.02; i++) {\n    float ds = 3.0 + 60.0 * t / 16384.0;                 // Nubis: curto perto, longo longe\n    float3 p = ro + rd * (t + jitter * ds);\n    float h = saturate((p.y - 1500.0) / 2500.0);\n    float3 w = Weather.Sample(p.xz).rgb;                 // cobertura, chuva, tipo\n    float prof = HeightGradient(w.b, h) * w.r;\n    float d = saturate(Base(p) * prof - (1.0 - prof));   // forma\n    d = saturate(d - Detail(p) * (1.0 - h) * 0.3);       // erode as bordas\n    if (d > 0.0) {\n      float od = LightDepth(p, sunDir, 6);               // 6 amostras em cone em direção ao sol\n      float beer = max(exp(-od), 0.7 * exp(-0.25 * od)); // segundo termo: múltiplo espalhamento\n      float phase = max(HG(cosT, 0.6), 0.5 * HG(cosT, 0.89));  // 0.89 = lobo estreito de borda prateada\n      float powder = lerp(1.0, 2.0 * (1.0 - exp(-2.0 * od)), saturate(1.0 - cosT));\n      float3 E = sunColor * beer * phase * powder + skyAmbient * (1.0 - 0.5 * h);\n      float a = exp(-d * 0.05 * ds);                     // extinção 0.05 / m em d = 1\n      L += T * (1.0 - a) * E;  T *= a;\n    }\n    t += ds * (d > 0.0 ? 1.0 : 2.0);                     // passos maiores no céu vazio\n  }\n  return float4(L, 1.0 - T);   // depois reprojete: history = lerp(clampedHistory, new, 1/16 ou 1)\n}\n```",
+    "Common mistakes": "Todo raio começa na mesma profundidade, fazendo os passos aparecerem como anéis no céu; desloque o início com blue noise ou jitter por frame e deixe a acumulação temporal suavizar. Usar apenas a lei de Beer, fazendo as nuvens parecerem fumaça escura com borda brilhante; adicione o segundo termo de Beer mais lento ou uma oitava de múltiplo espalhamento, um termo ambiente e o escurecimento powder que depende do ângulo de visão. Reprojetar sem limitar o histórico à vizinhança, o que deixa rastros fantasmas atrás de nuvens em movimento e giros rápidos de câmera; limite e reinicie onde o pixel reprojetado saiu da tela. Avançar a iluminação com amostras de qualidade total em todo passo; use o ruído barato (sem erosão de detalhe) para amostras de luz assim que a transmitância cair abaixo de cerca de 0,7, como Horizon fez, e pare quando estiver perto de zero. Uma faixa plana sem perspectiva aérea, fazendo as nuvens ficarem recortadas com nitidez no horizonte; esmaeça-as na cor do céu com a distância e use uma casca curva se a câmera puder voar alto. Fazer tudo em cor de baixo alcance: o sol é milhares de vezes mais brilhante que o céu, então mantenha o resultado em HDR e deixe o tone mapper cuidar da exposição."
+  },
+  "family": {
+    "intro": "Formas de colocar nuvens no céu, da mais barata para a mais cara.",
+    "rows": [
+      {
+        "name": "Sky dome ou textura de camada de nuvens",
+        "when": "clássico",
+        "idea": "Pinte as nuvens em um domo ou camada 2D, deslize com o vento ou distorça com um flow map.",
+        "cost": "Uma leitura de textura por pixel de céu.",
+        "good": "Quase gratuito, totalmente dirigido por arte, ótimo em mobile e VR.",
+        "bad": "Sem profundidade, sem voar através, sem resposta ao clima ou ao sol além de um tingimento."
+      },
+      {
+        "name": "Meshes de nuvens com shading suave",
+        "when": "2018",
+        "idea": "Geometria de nuvem feita à mão com mapa de distorção para visual fofo, envolvida ao redor do jogador e afinada ou engrossada por um mapa de clima.",
+        "cost": "Draw calls comuns de mesh; sem raymarch.",
+        "good": "Silhuetas reais e paralaxe, forte direção de arte (tempestades, nuvens em forma de caveira).",
+        "bad": "As formas são autorais, então novos tipos de nuvem e climas exigem novo conteúdo."
+      },
+      {
+        "name": "Camada de ruído com raymarching",
+        "when": "2015",
+        "idea": "Faça raymarch em uma faixa com densidade Perlin-Worley, mapa de clima e gradientes de altura; iluminação Beer, fase e powder; atualização temporal.",
+        "cost": "Cerca de 20 ms ingênuo, cerca de 2 ms com atualizações temporais de 1 em 16.",
+        "good": "Cobertura, tipo e horário do dia totalmente dinâmicos; 20 MB de memória para o céu inteiro.",
+        "bad": "Precisa de reprojeção e ajuste; ghosting e ruído são o preço."
+      },
+      {
+        "name": "Nuvens com múltiplo espalhamento em atmosfera unificada",
+        "when": "2016",
+        "idea": "Trate nuvens como um meio participante, some oitavas de espalhamento, compartilhe transmitância com o céu e a névoa.",
+        "cost": "0,91 ms a 720p e 1,60 ms a 1080p no Xbox One no pior caso (visão principal em meia resolução).",
+        "good": "Conserva energia; nuvens, céu, perspectiva aérea e sombras concordam.",
+        "bad": "Única faixa de altura constante; soma de oitavas não faz bem espalhamento lateral ou traseiro."
+      },
+      {
+        "name": "Modelos de perfil vertical e envelope",
+        "when": "2022",
+        "idea": "Descreva uma nuvem por um perfil de densidade sobre a altura (céus) ou um envelope (nuvens próximas), depois adicione ruído, com tamanhos de passo baseados na distância.",
+        "cost": "Uma cena de teste foi de 4,2 ms para 1,3 ms com marcha por passo de cone e passo de distância.",
+        "good": "Céus, nuvens atravessáveis e VFX a partir de um único modelo de iluminação.",
+        "bad": "Precisa de ferramenta de autoria e disciplina para manter os perfis consistentes."
+      },
+      {
+        "name": "Nuvens de voxel",
+        "when": "2023",
+        "idea": "Modele ou faça crescer nuvens (até com simulação de fluidos) em grades de voxel, comprima e amostre durante a marcha.",
+        "cost": "Pesado em memória: compressão BC4 usa 0,5 byte por voxel.",
+        "good": "Formas 3D reais, nuvens hero que parecem diferentes de cada lado.",
+        "bad": "Dados grandes e pipeline offline; não serve para um céu procedural inteiro."
+      }
+    ]
+  },
+  "question": {
+    "question": "Suas nuvens estão boas, mas um raio para cada pixel leva 19 ms, e o frame inteiro só pode levar 16,6 ms. Como Horizon Zero Dawn baixou suas nuvens para cerca de 2 ms?",
+    "answers": [
+      "Traçar 1 pixel de cada bloco 4 × 4 e pegar os outros 15 do frame anterior",
+      "Pegar apenas 2 amostras ao longo de cada raio e esconder o ruído com um desfoque de 9 × 9 pixels",
+      "Guardar as nuvens em um cube map quando o nível carrega e girá-lo com o vento"
+    ],
+    "why": "Nuvens mudam devagar, então o último frame está quase certo assim que você o desloca pelo movimento da câmera. Um pixel em 16 significa 16 vezes menos raios por frame, e após 16 frames todo pixel foi traçado de novo. Com 2 amostras por raio você perde a maior parte da nuvem. Um cube map guardado não consegue mudar sua forma nem sua luz.",
+    "practice": [
+      {
+        "question": "Você olha em direção ao sol, passando pela borda de uma nuvem de tempestade. Essa borda deveria brilhar, mas suas nuvens ficam chapadas e cinzentas ali. O que falta na iluminação?",
+        "answers": [
+          "Uma função de fase que envia a maior parte da luz para a frente, como Henyey-Greenstein com g = 0,7",
+          "Um termo difuso mais brilhante no topo da nuvem, como em uma superfície iluminada de cima",
+          "Mistura aditiva perto do sol, no lugar da queda Beer-Lambert dentro da nuvem"
+        ],
+        "why": "Gotículas de água espalham a maior parte da luz para a frente, então uma borda fina entre você e o sol parece brilhante. Essa é a borda prateada. Renderizadores costumam combinar duas dessas funções: uma para a borda brilhante e outra para o resto da nuvem. Um termo difuso pertence a superfícies sólidas e ignora onde você está. Mistura aditiva clareia tudo perto do sol e remove as partes escuras."
+      }
+    ]
+  },
+  "hint": "Ambos os céus avançam pelo mesmo campo de nuvens em uma faixa de 1,5–4 km. O da esquerda usa apenas luz Beer-Lambert: enfumaçado, chapado, sem borda. O da direita adiciona a função de fase Henyey-Greenstein (borda prateada brilhante em direção ao sol) e o termo powder (bordas mais escuras voltadas para ele), com passos com jitter. Ligue “update 1 of 16 pixels” para ver como os jogos bancam isso."
+}

@@ -1,0 +1,79 @@
+{
+  "source": "c8ca809131d4",
+  "name": "Projéteis e balística",
+  "title": "Hitscan ou projéteis: arcos, antecipação e balas rápidas",
+  "tagline": "Decida o que viaja e depois faça chegar onde deveria",
+  "text": "Você atira em um soldado correndo e o disparo parece perfeito, então você baixa a velocidade na saída do cano para a arma parecer mais pesada. Agora todo tiro cai atrás dele, alguns atravessam uma cerca e, no multiplayer, a outra tela mostra outra coisa.\n\nExistem duas formas básicas de atirar. ==Hitscan== faz uma pergunta no instante em que o gatilho é puxado: no que essa linha encosta? Um ==projétil== é um pequeno objeto com posição e velocidade que você move a cada passo e testa pelo caminho. Hitscan é barato e exato. Um projétil pode ser visto, desviado e puxado pela gravidade, e você paga por isso a cada frame que ele fica no ar. Também dá para misturar: decidir o acerto na hora e deixar um traçante visível voar até lá depois.\n\nUm projétil rápido anda vários metros entre duas atualizações, então testar só onde ele termina atravessa paredes. Lance um raio ou uma varredura da posição antiga até a nova. Um inimigo que atira em um alvo em movimento precisa ==antecipar== o disparo: estimar onde o alvo estará quando o tiro chegar. Chris Stark, da Robot Entertainment, mostrou como Orcs Must Die resolve isso com uma equação quadrática e depois adiciona erro de propósito, porque um arqueiro que nunca erra não tem graça de enfrentar.\n\nO custo está nas bordas. Arcos complicam a mira, balas reutilizadas em pool precisam ser limpas antes de voltar e a rede precisa concordar sobre quem levou o tiro enquanto cada jogador vê um passado ligeiramente diferente.",
+  "sections": {
+    "When to use it": "Hitscan combina com rifles e combates de curta distância onde o tempo de viagem nem seria notado. Projéteis simulados combinam com qualquer coisa que o jogador deva ver, desviar ou mirar acima: flechas, foguetes, granadas, tiros de longa distância. Perigos vindos de inimigos geralmente precisam ser lentos e visíveis.",
+    "Implementation example": "```\n// um passo fixo para uma bala: varra o caminho e depois mova\nvelocity += gravity * dt\nnext = position + velocity * dt\nif cast(position, next, radius, mask) -> hit:\n    apply(hit); release(bullet)\nelse:\n    position = next\n\n// antecipar um tiro reto: menor t > 0 com |p + v*t| = s*t\n// p = target - muzzle, v = velocidade do alvo, s = velocidade da bala\na = dot(v, v) - s*s;  b = 2*dot(p, v);  c = dot(p, p)\n// trate a == 0 (linear), discriminante negativo, duas raízes\n// sem solução: mire na posição atual\n```",
+    "Common mistakes": "Mover uma bala rápida e só depois testar sobreposição. Antecipar com a velocidade de um único frame, fazendo um alvo fazendo strafe tremer a mira. Mirar nos pés do alvo porque a origem dele está lá. Atirar a partir do cano enquanto a mira está na câmera, fazendo coberturas próximas bloquearem tiros que pareciam livres. Criar um objeto sincronizado em rede para cada bala de uma arma automática."
+  },
+  "family": {
+    "intro": "Quatro formas de levar um tiro ao alvo, da mais barata à mais física.",
+    "rows": [
+      {
+        "name": "Hitscan",
+        "when": "ao puxar o gatilho",
+        "idea": "Um raio decide o acerto no instante em que o tiro é disparado.",
+        "cost": "uma consulta por tiro",
+        "good": "exato e simples de enviar pela rede",
+        "bad": "nada para ver ou desviar"
+      },
+      {
+        "name": "Hitscan com visual voando",
+        "when": "ao puxar o gatilho",
+        "idea": "Decide o acerto na hora e depois anima um traçante até o ponto.",
+        "cost": "uma consulta e um efeito visual",
+        "good": "parece uma bala sem simular uma",
+        "bad": "a imagem pode chegar depois do dano"
+      },
+      {
+        "name": "Projétil cinemático",
+        "when": "a cada passo",
+        "idea": "Você mesmo move um ponto e lança uma consulta da posição antiga até a nova.",
+        "cost": "uma consulta por bala a cada passo",
+        "good": "arcos, tempo de viagem, controle total",
+        "bad": "antecipação, pool e rede ficam por sua conta"
+      },
+      {
+        "name": "Corpo físico",
+        "when": "a cada passo",
+        "idea": "Dá ao objeto um corpo rígido e deixa a engine mover e colidir.",
+        "cost": "um corpo no solver para cada um",
+        "good": "rolar, quicar e empurrar outros objetos",
+        "bad": "atravessa paredes quando rápido, a menos que a detecção contínua esteja ligada"
+      }
+    ]
+  },
+  "question": {
+    "question": "Arqueiros inimigos sempre atiram onde o jogador está, então andar de lado desvia de toda flecha. Uma primeira correção antecipa o jogador perfeitamente e agora ninguém consegue desviar. Qual é o melhor próximo passo?",
+    "answers": [
+      "Manter a antecipação, suavizar a velocidade usada por ela e adicionar um cone de erro ajustável em cada tiro",
+      "Voltar a mirar no jogador e deixar as flechas três vezes mais rápidas para compensar",
+      "Manter a antecipação perfeita e dar ao jogador mais vida para absorver os acertos"
+    ],
+    "why": "Antecipar torna os arqueiros uma ameaça e o erro os torna vencíveis, e os dois podem ser ajustados. Flechas mais rápidas tiram a chance de desviar de outro jeito, e mais vida deixa o desvio inútil.",
+    "practice": [
+      {
+        "question": "As balas de um rifle viajam tão rápido que os jogadores não conseguem vê-las, e o jogo é single-player com combates abaixo de 30 m. O programador propõe uma simulação balística completa. O que faz sentido?",
+        "answers": [
+          "Usar um raio para o acerto e desenhar um traçante curto, guardando a simulação para armas mais lentas",
+          "Simular cada bala com um corpo rígido e detecção contínua de colisão",
+          "Simular queda e viagem por realismo e cortar o passo de física pela metade para evitar atravessamento"
+        ],
+        "why": "Tempo de viagem que ninguém percebe e queda pequena demais para ver somam trabalho sem mudar o jogo. Um raio com traçante parece igual."
+      },
+      {
+        "question": "Balas disparadas contra um corrimão às vezes passam direto por ele, principalmente em máquinas lentas. Qual mudança ataca a causa?",
+        "answers": [
+          "Lançar uma varredura da posição anterior até a nova em cada passo que a bala se move",
+          "Deixar o collider do corrimão bem mais grosso do que a mesh que os jogadores veem",
+          "Limitar a velocidade da bala em máquinas lentas para que ela ande menos entre dois frames"
+        ],
+        "why": "O erro vem de testar apenas o fim de cada movimento. Um collider grosso bloqueia tiros que parecem livres, e uma bala mais lenta em hardware fraco muda o jogo."
+      }
+    ]
+  },
+  "hint": "Pressione onde você quer arremessar. A bola leva tempo e cai no caminho, então mire à frente do pinguim e um pouco acima dele. Mostrar antecipação desenha o ponto certo para a ave perto do seu ponteiro. Aumente a velocidade e a antecipação encolhe, até o tiro ser instantâneo. Desligue Testar todo o caminho e arremesse uma bola rápida contra o gelo."
+}

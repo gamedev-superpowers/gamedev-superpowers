@@ -1,0 +1,52 @@
+{
+  "source": "f2b1f346ddeb",
+  "name": "Bots de playtest automatizados",
+  "title": "Bots de playtest: testes automatizados para jogos",
+  "tagline": "deixe bots jogarem todas as fases em todo build e relatarem o que quebrou",
+  "text": "Um designer diminui a altura do pulo em 10% para deixar as plataformas mais firmes. Duas semanas depois, um testador descobre que três fases não podem mais ser terminadas. Ninguém ligou uma coisa à outra, e o build foi para um marco assim mesmo. Com 200 fases, nenhum humano consegue jogar tudo de novo depois de cada mudança.\n\n==Testes automatizados== para jogos vêm em camadas. ==Testes unitários== conferem lógica pura (fórmulas de dano, regras de inventário) em milissegundos. ==Testes funcionais ou de gameplay== carregam um mapa pequeno de teste, roteirizam uma situação (fazer o jogador nascer acima de uma placa de pressão, apertar pular) e verificam o resultado; a equipe de Sea of Thieves, da Rare, rodava milhares desses a cada envio de código. ==Bots de playtest== vão além: um agente joga fases reais com as regras reais de movimento do jogo, usando busca (em largura, sobre os pulos), consultas em navmesh ou políticas aprendidas, e relata as fases que não consegue terminar, os lugares em que fica preso e os crashes. Rodados em todo build na integração contínua, eles transformam “alguém percebeu semanas depois” em “o build que quebrou isso está vermelho”.\n\nBots não são jogadores: eles não julgam a diversão, e um bot que conhece o mapa pode resolver o que um humano não consegue ver. O custo é tempo de engenharia e manter os testes rápidos e confiáveis; um teste instável, que falha ao acaso, logo é ignorado.",
+  "sections": {
+    "When to use it": "Use testes unitários e de gameplay assim que os sistemas tiverem regras que podem regredir (matemática de combate, progressão, dados de save). Use bots de alcance para jogos com muitas fases ou conteúdo gerado, e bots de teste de fumaça (carregar cada fase, andar por ela, procurar crashes e picos de frame) para qualquer jogo lançado. Use agentes aprendidos (aprendizado por reforço) só quando a busca roteirizada não conseguir cobrir o espaço, como em mundos abertos grandes.",
+    "Implementation example": "```\nfunction testAllLevels(build):\n    caps = build.characterSettings            // real jump height and distance\n    failures = []\n    for level in build.levels:\n        start, goal = level.start, level.goal\n        path = bfs(start, goal, neighbors = reachableJumps(level, caps))\n        if not path: failures.append((level.name, furthestReached(level)))\n    report(failures)\n    return len(failures) == 0                 // CI turns red on regressions\n```",
+    "Common mistakes": "Escrever o pulo fixo no bot em vez de ler as configurações reais do personagem, então o bot continua passando depois que o jogador já não consegue terminar. Testes que dependem da taxa de quadros ou do tempo real e falham ao acaso; rode testes de gameplay em um tick fixo. Testar só no editor, nunca em um build empacotado. Suítes noturnas longas que ninguém lê; relate só as falhas novas, com um link para o replay. Tratar os bots como substituto de playtests com humanos; eles encontram quebras, não tédio.",
+    "Why it matters today": "Jogos ao vivo lançam atualizações a cada poucas semanas para conteúdo feito ao longo de anos; testes automatizados e bots são a única forma de saber se uma atualização não quebrou uma fase antiga. As engines agora trazem frameworks de teste (Unreal Automation e Gauntlet, Unity Test Framework) que rodam sem interface na CI."
+  },
+  "question": {
+    "question": "Seu bot de alcance passou em todas as fases por meses, mas agora os jogadores dizem que duas fases não podem ser terminadas depois de um ajuste de movimento. O bot lê a altura do pulo de uma constante no próprio código. Qual é a correção?",
+    "answers": [
+      "Ler as métricas de pulo direto da configuração do personagem lançado, e não de cópias fixas no código",
+      "Aumentar a frequência do bot de noturna para horária, para que regressões de movimento apareçam bem mais cedo",
+      "Trocar os bots de alcance por execuções gravadas de input humano que combinem com o tempo dos jogadores reais"
+    ],
+    "why": "Um bot que testa a própria cópia das regras continua passando depois que as regras reais mudam. Ele precisa ler as configurações lançadas. Rodar com mais frequência não ajuda um teste que verifica a coisa errada, e as partidas gravadas quebram a cada edição de fase.",
+    "practice": [
+      {
+        "question": "Seu teste de gameplay aperta pular, espera meio segundo de tempo real e confere o pouso. Ele falha na máquina de build ocupada cerca de uma vez em cada dez. O que muda?",
+        "answers": [
+          "Avançar um número fixo de ticks do jogo",
+          "Repetir o teste até ele passar três vezes",
+          "Esperar dois segundos de tempo real antes de conferir"
+        ],
+        "why": "O tempo real cobre um número diferente de passos de simulação numa máquina lenta. Repetições e esperas maiores escondem o problema, deixam a suíte mais lenta e ensinam as pessoas a ignorar o vermelho."
+      },
+      {
+        "question": "Seu jogo tem seis fases feitas à mão, e você joga todas todo dia enquanto constrói o jogo. Um colega quer um bot de alcance. Qual é o melhor uso da semana?",
+        "answers": [
+          "Continuar jogando e testar as regras que podem regredir",
+          "Escrever o bot agora para que as fases continuem completáveis",
+          "Treinar um agente de aprendizado para explorar todas as fases"
+        ],
+        "why": "Algumas fases jogadas todo dia já pegam caminhos bloqueados, e testes baratos de regras de combate ou de save cobrem o que suas partidas podem deixar passar. Um bot de busca ou um agente treinado compensa com muitas fases, fases geradas ou espaços grandes."
+      },
+      {
+        "question": "O bot termina uma fase de quebra-cabeça em todo build, mas os testadores desistem ali porque nunca percebem a plataforma de que precisam. O que isso manda você fazer?",
+        "answers": [
+          "Observar pessoas jogando, já que o bot já conhece o mapa",
+          "Contar as mortes do bot como medida de dificuldade",
+          "Encurtar o pulo do bot até ele falhar ali também"
+        ],
+        "why": "Um bot pode usar o que uma pessoa nunca vê, então uma passagem prova só que um caminho existe. As mortes dele não dizem nada sobre perceber algo, e um pulo encurtado testaria regras que não são as do jogo."
+      }
+    ]
+  },
+  "hint": "A cada build, um bot joga as 24 fases: uma busca em largura da coluna inicial até a bandeira, usando a altura e a distância de pulo que o build dá ao jogador. Verde são as fases que ele terminou; rosa, as que não conseguiu, com uma marca onde ficou preso. Diminua o pulo e veja quais fases um designer teria de corrigir."
+}

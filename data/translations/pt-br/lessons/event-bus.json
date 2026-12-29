@@ -1,0 +1,33 @@
+{
+  "source": "a2a119d6e206",
+  "name": "Event bus e observer",
+  "title": "Padrão observer em jogos: eventos e event bus",
+  "tagline": "anuncie que algo aconteceu sem saber quem se importa",
+  "text": "Um inimigo morre. O sistema de conquistas quer saber, assim como o contador de abates, o áudio, o registro de missões e a telemetria. Se o código de morte do inimigo chamar cada um deles diretamente, ele passa a depender de seis sistemas, e adicionar um sétimo significa editar código de combate que não tem nada a ver com conquistas.\n\nO ==padrão observer== permite que o inimigo anuncie “morri” e que qualquer número de ouvintes reaja, sem que o emissor saiba quem são. As engines já trazem isso embutido: eventos em C#, UnityEvents, multicast delegates na Unreal, signals na Godot. Um ==event bus== vai um passo além: uma central compartilhada onde emissores publicam por tipo de evento e ouvintes se inscrevem por tipo, de modo que os dois lados nunca se referenciam. Áudio, UI e telemetria ficam fora do código de gameplay.\n\nO custo é que o fluxo de controle fica invisível. É difícil ver quem reage, em que ordem, e se um ouvinte dispara outro evento que volta a disparar o primeiro. Eventos imediatos rodam dentro da chamada do emissor, o que é simples, mas reentrante. Um ==evento enfileirado== é armazenado e despachado depois em um ponto conhecido do frame, o que evita reentrância e permite distribuir o trabalho, ao preço de um frame de atraso. E toda inscrição precisa ser removida quando seu dono morre, ou um reinício deixa ouvintes mortos para trás.",
+  "sections": {
+    "When to use it": "Use para notificações um-para-muitos entre sistemas que não deveriam se conhecer: UI, áudio, VFX, conquistas, telemetria, tutoriais. Não use para requisição/resposta, para lógica que precisa de ordem garantida ou para fluxo de dados intenso por frame; chame a função diretamente ou faça uma consulta.",
+    "Implementation example": "```\nbus = EventBus()\n\nstruct EnemyDied { id, position, killer }\n\n// ouvintes\nachievements.sub = bus.subscribe<EnemyDied>(onKill, owner=achievements)\naudio.sub        = bus.subscribe<EnemyDied>(playDeathSfx, owner=audio)\n\n// o emissor não sabe nada sobre os ouvintes\nbus.publishQueued(EnemyDied{e.id, e.pos, attacker})\n\n// uma vez por frame, após a atualização de gameplay\ndef bus.drain():\n    batch = queue; queue = []            // eventos disparados daqui em diante esperam o próximo frame\n    for ev in batch:\n        for h in copy(handlers[type(ev)]):  // um ouvinte pode se inscrever ou cancelar a inscrição\n            if h.owner.alive: h.fn(ev)\n```",
+    "Common mistakes": "Esquecer de cancelar a inscrição, fazendo objetos destruídos continuarem recebendo eventos (vazamentos de memória ou crashes de referência nula, muito comuns com eventos C# e lambdas). Depender da ordem dos ouvintes. Eventos que disparam outros eventos em uma longa cadeia invisível (“espaguete de eventos”) que ninguém consegue depurar. Usar nomes de eventos em string com erros de digitação que falham silenciosamente. Usar o barramento para coisas que deveriam ser uma chamada direta, escondendo dependências reais. Disparar eventos de worker threads para ouvintes na thread principal."
+  },
+  "question": {
+    "question": "Você reinicia uma fase quatro vezes. Agora cada abate toca quatro sons ao mesmo tempo, o jogo lança erros de referência nula e o uso de memória não para de crescer. O que deu errado com o event bus?",
+    "answers": [
+      "Objetos das fases antigas foram destruídos, mas nunca cancelaram a inscrição",
+      "O barramento manteve os eventos antigos porque o buffer não foi limpo",
+      "Dois ouvintes foram inscritos no mesmo evento ao mesmo tempo"
+    ],
+    "why": "O barramento sobrevive à fase e ainda mantém todos os ouvintes antigos, então cada um deles responde a cada abate. Cancele a inscrição quando um objeto for desativado ou destruído. Vários ouvintes para um mesmo evento é normal, e eventos antigos não adicionam ouvintes.",
+    "practice": [
+      {
+        "question": "Dois inimigos usam armaduras que refletem dano. Um acerta o outro, cada golpe refletido dispara OnDamageTaken de novo e o jogo trava com stack overflow. O que evita isso?",
+        "answers": [
+          "Colocar os eventos em uma fila e nunca refletir dano que já foi refletido",
+          "Permitir apenas um OnDamageTaken por frame para o jogo todo e descartar o resto",
+          "Enviar o dano refletido para uma worker thread, para que cada golpe tenha sua própria pilha"
+        ],
+        "why": "A fila impede que as chamadas se empilhem, e a marcação no dano refletido encerra a troca. Só com a fila, os dois continuariam se acertando para sempre. Um limite para o jogo todo perde golpes reais, e uma thread apenas move o loop de lugar."
+      }
+    ]
+  },
+  "hint": "O robô morre e seis sistemas precisam saber. Siga os quadrados vermelhos."
+}

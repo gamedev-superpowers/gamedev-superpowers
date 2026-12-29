@@ -2,20 +2,31 @@
 import ConsolePhoto from '../../components/ConsolePhoto.astro';
 import StudioCover from '../../components/StudioCover.astro';
 import Base from '../../layouts/Base.astro';
-import { KIND_LABEL, formatBytes, formatSold, isConsole, releaseYear, shelves } from '../../lib/consoles';
-import { consoles, type ConsoleKind, type ConsoleRecord } from '../../lib/handbook';
+import { formatBytes, isConsole, releaseYear } from '../../lib/consoles';
+import { fill } from '../../lib/fill';
+import type { ConsoleKind, ConsoleRecord } from '../../lib/handbook';
 import { consolePageUrl, url } from '../../lib/site';
+import { consoleShelvesIn, consolesIn, pageLanguage } from '../../lib/translations';
 
-const years = consoles.map(releaseYear);
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
+const items = consolesIn(language);
+const shelves = consoleShelvesIn(language);
+
+const years = items.map(releaseYear);
 // Add-ons, arcade boards and computers are listed with the consoles but not counted as one.
-const systems = consoles.filter(isConsole).length;
-const boards = consoles.filter((item) => item.kind === 'arcade').length;
-const computers = consoles.filter((item) => item.kind === 'computer').length;
-const kinds = (Object.keys(KIND_LABEL) as ConsoleKind[]).map((id) => ({
+const systems = items.filter(isConsole).length;
+const boards = items.filter((item) => item.kind === 'arcade').length;
+const computers = items.filter((item) => item.kind === 'computer').length;
+const kinds = (Object.keys(t.consoles.kinds) as ConsoleKind[]).map((id) => ({
   id,
-  label: KIND_LABEL[id],
-  count: consoles.filter((item) => item.kind === id).length,
+  label: t.consoles.kinds[id],
+  count: items.filter((item) => item.kind === id).length,
 }));
+
+const formatSoldLocalized = (millions: number) =>
+  millions < 1
+    ? Math.round(millions * 1e6).toLocaleString(tag)
+    : fill(t.consoles.soldMillion, { count: millions.toLocaleString(tag, { maximumFractionDigits: 2 }) });
 
 const filterData = (item: ConsoleRecord) => ({
   'data-console': item.slug,
@@ -24,7 +35,7 @@ const filterData = (item: ConsoleRecord) => ({
     item.name,
     item.alsoCalled,
     item.maker,
-    KIND_LABEL[item.kind],
+    t.consoles.kinds[item.kind],
     releaseYear(item),
     item.tagline,
     ...Object.values(item.specs),
@@ -36,39 +47,42 @@ const filterData = (item: ConsoleRecord) => ({
 });
 
 const columns = [
-  { id: 'name', label: 'Machine' },
-  { id: 'year', label: 'Year' },
-  { id: 'cpu', label: 'Processor', fixed: true },
-  { id: 'ram', label: 'Memory' },
-  { id: 'display', label: 'Picture', fixed: true },
-  { id: 'sold', label: 'Sold' },
+  { id: 'name', label: t.consoles.colMachine },
+  { id: 'year', label: t.consoles.colYear },
+  { id: 'cpu', label: t.consoles.colCpu, fixed: true },
+  { id: 'ram', label: t.consoles.colRam },
+  { id: 'display', label: t.consoles.colDisplay, fixed: true },
+  { id: 'sold', label: t.consoles.colSold },
 ];
 ---
 
 <Base
-  title="Game consoles, arcade boards and computers: hardware and specs | GameDev Superpowers"
-  description={`${systems} video game consoles and their add-ons, ${boards} arcade boards and ${computers} home computers, ${Math.min(...years)} to ${Math.max(...years)}: photos, release dates, hardware specs, and what each one meant for the people making its games.`}
+  title={t.consoles.title}
+  description={fill(t.consoles.description, {
+    systems,
+    boards,
+    computers,
+    from: Math.min(...years),
+    to: Math.max(...years),
+  })}
 >
   <section class="container page" data-consoles-page>
     <StudioCover art="consoles">
-      <h1>Know the <em>machine.</em></h1>
-      <p class="lead">
-        Every machine sets the rules its games are made under: console, arcade board or home computer. See what was
-        inside, when it came out, and what developers did about its limits.
-      </p>
+      <h1 set:html={t.consoles.heading} />
+      <p class="lead">{t.consoles.lead}</p>
     </StudioCover>
 
-    <div class="controls" role="region" aria-label="Filter machines">
+    <div class="controls" role="region" aria-label={t.consoles.filterRegion}>
       <input
         class="search-input"
         type="search"
-        aria-label="Search machines"
-        placeholder="Name, maker, year or chip…"
+        aria-label={t.consoles.searchLabel}
+        placeholder={t.consoles.searchPlaceholder}
         autocomplete="off"
         data-search-input
       />
-      <div class="pills" role="group" aria-label="Filter by type">
-        <button type="button" class="pill" data-kind-filter="all" aria-pressed="true">All <small>{consoles.length}</small></button>
+      <div class="pills" role="group" aria-label={t.consoles.filterType}>
+        <button type="button" class="pill" data-kind-filter="all" aria-pressed="true">{t.consoles.all} <small>{items.length}</small></button>
         {
           kinds.map(({ id, label, count }) => (
             <button type="button" class="pill" data-kind-filter={id} aria-pressed="false">
@@ -77,16 +91,18 @@ const columns = [
           ))
         }
       </div>
-      <div class="pills views" role="group" aria-label="View">
-        <button type="button" class="pill" data-view="shelf" aria-pressed="true">Shelf</button>
-        <button type="button" class="pill" data-view="table" aria-pressed="false">Compare</button>
+      <div class="pills views" role="group" aria-label={t.consoles.viewLabel}>
+        <button type="button" class="pill" data-view="shelf" aria-pressed="true">{t.consoles.shelf}</button>
+        <button type="button" class="pill" data-view="table" aria-pressed="false">{t.consoles.compare}</button>
       </div>
-      <a class="pill versus" href={url('consoles/compare/')}>Side by side →</a>
-      <a class="pill versus" href={url('consoles/one-scene/')}>One scene, every machine →</a>
-      <p class="count" role="status" data-count>{consoles.length} machines</p>
+      <a class="pill versus" href={url('consoles/compare/')}>{t.consoles.sideBySide}</a>
+      <a class="pill versus" href={url('consoles/one-scene/')}>{t.consoles.oneScene}</a>
+      <p class="count" role="status" data-count data-count-all={t.consoles.count} data-count-filtered={t.consoles.countFiltered}>
+        {fill(t.consoles.count, { count: items.length })}
+      </p>
     </div>
 
-    <p class="empty" data-empty hidden>No machine matches. Try a maker, a year or a chip such as “68000”.</p>
+    <p class="empty" data-empty hidden>{t.consoles.empty}</p>
 
     <div class="shelf" data-panel="shelf">
       {
@@ -116,7 +132,7 @@ const columns = [
       }
     </div>
 
-    <div class="table-scroll" data-panel="table" tabindex="0" role="region" aria-label="Machines compared" hidden>
+    <div class="table-scroll" data-panel="table" tabindex="0" role="region" aria-label={t.consoles.tableLabel} hidden>
       <table>
         <thead>
           <tr>
@@ -131,14 +147,14 @@ const columns = [
         </thead>
         <tbody>
           {
-            consoles.map((item) => (
+            items.map((item) => (
               <tr {...filterData(item)} data-name={item.name} data-year={releaseYear(item)} data-ram={item.ramBytes} data-sold={item.sold?.millions}>
                 <th scope="row"><a href={consolePageUrl(item.slug)}>{item.name}</a></th>
                 <td class="number">{releaseYear(item)}</td>
                 <td>{item.specs.cpu}</td>
                 <td class="number">{item.ramBytes ? formatBytes(item.ramBytes) : '–'}</td>
                 <td>{item.specs.display}</td>
-                <td class="number">{item.sold ? formatSold(item.sold.millions) : '–'}{item.sold?.note && <small>{item.sold.note}</small>}</td>
+                <td class="number">{item.sold ? formatSoldLocalized(item.sold.millions) : '–'}{item.sold?.note && <small>{item.sold.note}</small>}</td>
               </tr>
             ))
           }
@@ -147,17 +163,16 @@ const columns = [
     </div>
 
     <p class="note">
-      To see how far apart two or three machines are, <a href={url('consoles/compare/')}>put them side by side</a>, with a
-      chart of memory over time.
+      {t.consoles.noteCompareBefore} <a href={url('consoles/compare/')}>{t.consoles.noteCompareLink}</a>{t.consoles.noteCompareAfter}
     </p>
 
-    <p class="note">
-      A dash means we have no figure with a source. Sales are the maker's own number where it published one.
-    </p>
+    <p class="note">{t.consoles.noteDash}</p>
   </section>
 </Base>
 
 <script>
+  import { fill } from '../../lib/fill';
+
   const root = document.querySelector<HTMLElement>('[data-consoles-page]')!;
   const input = root.querySelector<HTMLInputElement>('[data-search-input]')!;
   const kindButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-kind-filter]')];
@@ -170,6 +185,8 @@ const columns = [
   const rows = [...body.querySelectorAll<HTMLTableRowElement>('tr')];
   const count = root.querySelector<HTMLElement>('[data-count]')!;
   const empty = root.querySelector<HTMLElement>('[data-empty]')!;
+  const countAllTpl = count.dataset.countAll ?? '{count} machines';
+  const countFilteredTpl = count.dataset.countFiltered ?? '{visible} of {total} machines';
   let kind = 'all';
 
   const filter = () => {
@@ -181,7 +198,10 @@ const columns = [
     for (const section of sections) section.hidden = !section.querySelector('li[data-console]:not([hidden])');
     const visible = cards.filter((card) => !card.hidden).length;
     empty.hidden = visible > 0;
-    count.textContent = visible === cards.length ? `${visible} machines` : `${visible} of ${cards.length} machines`;
+    count.textContent =
+      visible === cards.length
+        ? fill(countAllTpl, { count: visible })
+        : fill(countFilteredTpl, { visible, total: cards.length });
   };
 
   const press = (buttons: HTMLButtonElement[], active: HTMLButtonElement) =>

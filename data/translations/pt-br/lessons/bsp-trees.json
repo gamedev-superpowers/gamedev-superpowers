@@ -1,0 +1,33 @@
+{
+  "source": "6ac05a0b8e70",
+  "name": "Árvores BSP",
+  "title": "O que é uma árvore BSP? Como DOOM ordenava suas paredes",
+  "tagline": "divida a fase pelas próprias paredes uma vez e cada visão ganha uma ordem de desenho grátis",
+  "text": "DOOM não tinha depth buffer, a memória que diz às placas de vídeo atuais qual superfície está mais perto. Suas paredes precisavam ser desenhadas na ordem certa. Ordená-las por distância falha, porque uma parede longa pode estar mais perto que uma caixa em uma ponta e mais longe na outra. A visão superior da demo ordena desse jeito. Suas colunas rosas mostram onde uma parede distante foi pintada por cima de uma próxima.\n\nUma ==árvore BSP==, abreviação de binary space partition, faz a ordenação antes de o jogo começar. Pegue uma parede e estenda-a como uma linha pelo mapa. A linha divide a fase em duas, e qualquer parede que a cruze é cortada. Depois faça o mesmo dentro de cada metade, até não restar mais nada para dividir.\n\nAgora fique em qualquer lugar e pergunte de que lado da primeira linha você está. Uma parede do outro lado nunca pode esconder uma do seu lado, então pegue o seu lado primeiro. Pergunte de novo na linha seguinte, e as paredes saem de perto para longe. O jogo pode parar assim que a tela estiver cheia.\n\nO preço está nos cortes. Cada um transforma uma parede em duas, então linhas mal escolhidas deixam muitos pedaços extras. E uma parede que se move não cabe mais na árvore.",
+  "sections": {
+    "When to use it": "Fases internas estáticas e majoritariamente planares onde você precisa de ordem exata de visibilidade ou consultas baratas de ponto-em-região: renderizadores por software, alvos retrô ou com pouquíssima memória, editores de fases CSG e como etapa anterior ao cálculo de um PVS. Não serve para mundos abertos, geometria dinâmica ou meshes densas; use BVH, octree ou grid nesses casos.",
+    "Implementation example": "```\nbuild(segs):\n    if convex(segs): return Leaf(segs)\n    p = chooseSplitter(segs)            // minimize cortes e desbalanceamento\n    front, back = [], []\n    for s in segs:\n        side = classify(s, p)\n        if side == FRONT: front.add(s)\n        elif side == BACK: back.add(s)\n        else: f, b = split(s, p); front.add(f); back.add(b)\n    return Node(p, build(front), build(back))\n\nrender(node, cam):                     // de frente para trás\n    if node.isLeaf: drawSegs(node, clipAgainst(coveredColumns)); return\n    near, far = node.side(cam) == FRONT ? (node.front, node.back) : (node.back, node.front)\n    render(near, cam)\n    if allColumnsCovered(): return\n    if boxVisible(far.bbox, cam, coveredColumns): render(far, cam)\n```",
+    "Common mistakes": "Escolher divisores apenas pelo balanceamento, o que explode a contagem de polígonos por causa dos cortes. Tentar colocar objetos móveis na árvore em vez de uma estrutura separada. Construir a árvore na hora durante o carregamento em fases grandes e travar o jogo. Usar epsilons de float de forma inconsistente em classify, fazendo lascas caírem nos dois lados ou em nenhum, gerando frestas e vazamentos. Assumir que uma BSP elimina overdraw de graça na GPU, onde um early depth pre-pass ou occlusion culling é a solução real."
+  },
+  "question": {
+    "question": "Duas paredes longas se cruzam na planta baixa. Ordenar pelos centros corrige um lado do cruzamento e quebra o outro. O que o construtor offline deve fazer?",
+    "answers": [
+      "Dividir a parede que cruza e colocar cada pedaço na sua própria subárvore",
+      "Ordenar as paredes intactas pela distância até a ponta mais próxima",
+      "Armazenar a parede intacta no lado que contém o centro dela"
+    ],
+    "why": "Perto e longe trocam de lugar na interseção. Uma única ordem para paredes inteiras não consegue expressar essa mudança.",
+    "practice": [
+      {
+        "question": "Um construtor de BSP pontua cada parede divisora possível com splits*8 + |front - back| e escolhe a menor. Por que não simplesmente escolher a parede que divide o mapa de forma mais equilibrada?",
+        "answers": [
+          "O corte mais equilibrado pode fatiar muitas paredes em pedaços extras",
+          "Uma árvore desbalanceada retorna as paredes na ordem errada",
+          "Uma parede cortada ao meio ganha novas normais e mostra uma emenda"
+        ],
+        "why": "Cada corte deixa uma parede extra na fase para sempre. Uma árvore alguns níveis mais funda custa apenas alguns testes de lado a mais. A ordem fica correta em qualquer árvore BSP, balanceada ou não. As duas metades de uma parede cortada continuam apontando para o mesmo lado, então a iluminação não muda."
+      }
+    ]
+  },
+  "hint": "O mapa fica à esquerda, e o que a câmera vê fica à direita. Em cima: cada parede é ordenada por distância e pintada de trás para frente, então uma parede distante pode cair por cima de uma próxima na altura errada. Embaixo: a fase foi cortada em uma árvore BSP antes do jogo começar; percorrê-la de perto para longe preenche cada coluna da tela exatamente uma vez (os solidsegs de DOOM) e para assim que a tela fica cheia. Ative os passos de percurso para ver preencher parede por parede."
+}

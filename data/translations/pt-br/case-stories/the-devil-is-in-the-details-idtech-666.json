@@ -1,0 +1,113 @@
+{
+  "source": "1e3f39d3c4e6",
+  "title": "Como Doom (2016) encaixa centenas de luzes num frame de 60 fps",
+  "tldr": {
+    "problem": "A id queria 60 quadros por segundo em 1080p com ==luzes dinâmicas em todo lugar==, decals nas paredes e fumaça iluminada.",
+    "trick": "Dividir a visão em uma grade 3D, dar ==a cada caixa a sua própria lista== de luzes e decals, e desenhar com um único caminho de shader.",
+    "price": "Os shaders precisaram ser ==ajustados à mão para as GPUs dos consoles==, até o número de registradores que usam.",
+    "steal": "Ilumine fumaça e faíscas ==em um tamanho fixo e pequeno== numa imagem separada, longe da resolução da tela."
+  },
+  "facts": [
+    [
+      "Meta",
+      "60 Hz em 1080p",
+      "Foi um dos primeiros requisitos escritos."
+    ],
+    [
+      "Shaders",
+      "Cerca de 100",
+      "A equipe também mirava cerca de 350 estados de pipeline, para evitar uma enxurrada de variantes de shader."
+    ],
+    [
+      "Frame",
+      "Cerca de 6,5 ms para superfícies",
+      "O passe opaco, com cache de sombras de cerca de 3 ms e pós-processamento de cerca de 2,5 ms no detalhamento da palestra."
+    ],
+    [
+      "Ponto crítico",
+      "Cerca de 300 luzes",
+      "A cena mais movimentada mostrada também tinha cerca de 1.200 decals."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma lista para cada caixa",
+      "text": [
+        "Um renderizador forward ilumina cada superfície enquanto a desenha, então cada luz extra normalmente custa em cada pixel. Doom corta a visão em ==caixas de 16 por 8 por 24==, mais finas perto da câmera. [[talk]]",
+        "Um programador que desmontou o jogo contou 3.072 caixas, cada uma com espaço para 256 luzes e 256 decals. [[study]]",
+        "O processador calcula quais luzes, decals e sondas de reflexão alcançam cada caixa. Um pixel então percorre só a sua própria caixa, e o vidro usa as mesmas listas sem um passe extra. [[talk]]"
+      ],
+      "number": [
+        "16 × 8 × 24",
+        "caixas na visão"
+      ]
+    },
+    {
+      "title": "Decals sem draw calls",
+      "text": [
+        "Decals, as pequenas imagens que dão detalhe a paredes e objetos, são caixas que projetam a partir de ==um atlas de 8k==. Eles são aplicados enquanto a própria parede está sendo sombreada, então não somam draw calls. [[talk]]",
+        "Os artistas posicionam cada um à mão e definem até que distância ele continua visível. O limite é de 4.000 na visão, sendo que 1.000 ou menos costumam estar na tela. [[talk]]"
+      ],
+      "number": [
+        "0",
+        "draw calls para decals"
+      ]
+    },
+    {
+      "title": "Iluminar a fumaça de forma barata",
+      "text": [
+        "Iluminar cada pixel de uma nuvem de fumaça é caro, e iluminar só os cantos perde as sombras. A fumaça é suave, então a luz de cada partícula é calculada num pequeno quadrado, de ==8 a 32 pixels== de largura, dentro de um atlas. [[talk]]",
+        "A partícula continua desenhada em resolução total e lê esse quadrado com um filtro suave. O custo deixou de crescer com a tela e ficou em cerca de 0,1 ms, chegando a cerca de 1 ms no pior caso. [[talk]]"
+      ],
+      "number": [
+        "~0,1 ms",
+        "custo típico da iluminação de partículas"
+      ]
+    },
+    {
+      "title": "Vizinhos pedem as mesmas coisas",
+      "text": [
+        "Ao observar o tráfego da GPU, os programadores viram que pixels processados juntos quase sempre leem a ==mesma caixa==, ou caixas com conteúdo bem parecido. Cada um buscava os dados por conta própria. [[talk]]",
+        "Percorrer a lista em conjunto, com um atalho quando todos estão numa só caixa, levou o passe opaco do PlayStation 4 em 1080p de 8,9 ms para 6,2 ms. [[talk]]"
+      ],
+      "number": [
+        "8,9 → 6,2 ms",
+        "para o passe opaco do PS4"
+      ]
+    },
+    {
+      "title": "Comece o próximo frame cedo",
+      "text": [
+        "Os passes de sombra e profundidade quase não usam as unidades de computação da GPU. Então o pós-processamento, o anti-aliasing e a mistura da interface de um frame rodam na fila de computação ==enquanto as sombras do frame seguinte== são desenhadas. [[talk]]",
+        "Limitar quanto da GPU cada passe pode tomar economizou até 1,5 ms em algumas cenas. [[talk]]"
+      ]
+    },
+    {
+      "title": "Menos pixels quando esquenta",
+      "text": [
+        "Quando a GPU fica sobrecarregada, o jogo desenha numa parte menor da mesma imagem e deixa o ==anti-aliasing temporal== misturar amostras tiradas em tamanhos diferentes. [[talk]]",
+        "O PlayStation 4 quase sempre ficou em 100%. A versão do Xbox escalou com mais agressividade. O preço foi código de shader extra, e na época essa era a única opção no OpenGL. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Ordene luzes, decals e sondas na mesma grade 3D, para que uma única consulta atenda a todos.",
+    "Calcule efeitos suaves e borrados na resolução baixa deles e amplie-os depois.",
+    "Procure passes que deixam as unidades de computação ociosas e sobreponha trabalho nelas."
+  ],
+  "avoid": [
+    "Você tem um punhado de luzes e nenhum decal. Um renderizador forward simples é mais simples e tão rápido.",
+    "O seu motor já agrupa luzes. Construa o conteúdo para ele, e não um segundo sistema.",
+    "O custo da sua cena é limitado pela CPU, então truques de iluminação na GPU não vão mover o tempo de frame."
+  ],
+  "sources": {
+    "talk": "Os autores do renderizador, com custos por frame, tamanhos de grade e becos sem saída.",
+    "study": "Imagens de cada passe de um frame, incluindo o atlas de iluminação das partículas.",
+    "panel": "Sousa explica aos jogadores por que a fumaça é iluminada em pequenos quadrados."
+  },
+  "searchTitle": "Doom (2016): muitas luzes e decals a 60 fps",
+  "tried": [
+    "Iluminar partículas por canto perdeu detalhe, adicionar tesselação caiu mal nos consoles, e fazer isso por pixel custava caro demais.",
+    "Percorrer as listas em conjunto fica bem mais lento quando pixels vizinhos tocam muitas caixas. Por isso foi desligado no passe que ilumina as partículas."
+  ]
+}

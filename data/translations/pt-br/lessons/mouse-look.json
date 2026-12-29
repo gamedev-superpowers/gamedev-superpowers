@@ -1,0 +1,41 @@
+{
+  "source": "a3284ac4ccaa",
+  "name": "Câmera no mouse",
+  "title": "Câmera no mouse: raw input, sensibilidade e FOV em jogos",
+  "tagline": "O mouse já informa o quanto percorreu, então gire apenas por isso e nada mais",
+  "text": "Você dá um flick no mouse em direção a uma porta e para bem em cima dela. Aí começa um tiroteio, o frame rate cai, você faz o mesmo flick e passa direto. Sua mão fez o trabalho dela. O código mudou a resposta.\n\nUm mouse envia ==counts==, pequenos passos de distância desde o último relatório. Jogos em primeira pessoa giram usando esses ==raw counts==: cada um vale um ângulo fixo, multiplicado pela sua sensibilidade. Nenhum tempo de frame entra na conta. Um analógico diz o quão rápido girar, então você multiplica pelo tempo decorrido. Um mouse diz o quanto se moveu. Multiplique isso também pelo tempo de frame e dobrar o frame rate reduz seu giro pela metade.\n\nAs engines Quake e Source historicamente usavam 0,022 graus por count. Overwatch usa 0,0066, então o mesmo valor de sensibilidade gira menos de um terço. Para levar sua mira de um jogo para outro, iguale os ==centímetros por volta completa==. A câmera também precisa de um limite antes de virar de cabeça para baixo: a Source trava em 89 graus para cima ou para baixo.\n\n==Zoom== pede mais um passo. Por uma mira telescópica, o mesmo giro pequeno varre uma distância enorme na tela. A Ubisoft mudou Rainbow Six Siege para que um mesmo movimento da mão cubra a mesma distância no monitor em qualquer zoom. O preço: em um zoom forte, você precisa de muito mais mesa para dar uma volta completa.\n\n==Suavização== é a outra troca. Fazer a média do movimento deste frame com o anterior esconde tremulação e entrega seu flick meio frame atrasado, em média. A Source vem com isso desligado. E se o seu mouse reportar mais rápido do que o jogo desenha, some todos os relatórios. Depois teste um mouse rápido: no computador de teste da Godot, antes da versão 4.7.2, mover um mouse capturado de 8.000 Hz fazia um projeto pequeno de teste cair para menos de um frame por segundo.",
+  "sections": {
+    "When to use it": "Qualquer câmera que o jogador gira com o mouse: primeira pessoa, sobre o ombro, uma torre, câmera livre. Deixe o cursor visível em paz: menus e mapas de estratégia devem seguir o ponteiro do sistema, com a velocidade e a aceleração que o jogador já configurou. Analógicos reportam uma posição em vez de uma distância e precisam de outro tratamento.",
+    "Implementation example": "```\n// a cada relatório do mouse, talvez vários por frame: some, nunca sobrescreva\ncounts += event.relative\n\n// uma vez por frame, sem tempo de frame em lugar nenhum\nscale = sensitivity * 0.022                    // graus por count\nscale *= tan(fov_now / 2) / tan(fov_hip / 2)   // igual a 1 sem zoom\nyaw   = wrap(yaw - counts.x * scale, 360)\npitch = clamp(pitch - counts.y * scale, -89, 89)\ncamera.rotation = from_yaw_pitch(yaw, pitch)   // reconstrua a partir de dois números\ncounts = (0, 0)\n\n// sensibilidade 2.5 dá 0.055 graus por count: uma volta completa tem 6545 counts,\n// o que a 800 counts por polegada dá cerca de 21 cm de mesa\n// os mesmos 21 cm em um jogo com 0.0066: sensitivity 2.5 * 0.022 / 0.0066 = 8.33\n// zoom de 90 para 45 graus: scale * 0.41, não 0.5\n```",
+    "Common mistakes": "Multiplicar o movimento do mouse pelo tempo de frame. Guardar apenas o relatório mais recente do frame, fazendo uma mão rápida perder distância em frame rates baixos. Ler a posição do ponteiro, que trava na borda da tela e carrega a aceleração do sistema. Ler o mouse no passo fixo de física. Uma velocidade de giro que muda com o tamanho da janela. Um único multiplicador de sensibilidade para toda mira com zoom. Suavização ligada por padrão."
+  },
+  "question": {
+    "question": "Jogadores em computadores rápidos dizem que girar a câmera está bem mais lento do que em computadores lentos. O código faz yaw += mouse_x * sensitivity * delta_time. O que você muda?",
+    "answers": [
+      "Remover o tempo de frame da linha do mouse e ajustar a sensibilidade para baixo",
+      "Travar o jogo em 60 frames para que todo computador tenha o mesmo tempo de frame",
+      "Usar um tempo de frame médio do último segundo em vez do mais recente"
+    ],
+    "why": "Os counts já cobrem o movimento feito durante o frame. Travar o FPS só esconde o erro e adiciona atraso, e um tempo de frame médio continua diminuindo conforme o frame rate sobe.",
+    "practice": [
+      {
+        "question": "Sua mira sniper fecha a visão de 90 para 15 graus. Os testadores não conseguem manter a mira em um alvo distante, mas o tiro sem mira está ótimo. O que você tenta primeiro?",
+        "answers": [
+          "Reduzir a sensibilidade junto com o FOV, pela razão das tangentes dos semiângulos",
+          "Fazer a média do mouse por vários frames durante o zoom para firmar a mão",
+          "Baixar a sensibilidade geral até a mira conseguir segurar um alvo"
+        ],
+        "why": "A mira amplia cada giro, então o giro por count precisa encolher durante o zoom. Fazer média adiciona atraso sem remover a ampliação, e baixar o valor global estraga o tiro sem mira."
+      },
+      {
+        "question": "Um testador com um mouse de 8.000 Hz vê o frame rate despencar ao olhar em volta, mas não com um mouse de 1.000 Hz no mesmo lugar. Onde você olha primeiro?",
+        "answers": [
+          "Como os relatórios do mouse são lidos e qualquer código que rode uma vez por relatório",
+          "As draw calls do que entra em cena conforme a câmera gira",
+          "O valor de sensibilidade, já que um mouse mais rápido envia movimentos muito maiores"
+        ],
+        "why": "A carga cresce com o número de relatórios. Um problema de renderização apareceria com os dois mouses, e uma taxa de polling maior divide o mesmo movimento em pedaços menores."
+      }
+    ]
+  }
+}

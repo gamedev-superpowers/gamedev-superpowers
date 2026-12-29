@@ -1,0 +1,118 @@
+{
+  "source": "07c9187e75ef",
+  "title": "Como o Quake iluminou uma parede uma vez e a desenhou muitas vezes",
+  "tldr": {
+    "problem": "A primeira iluminação suave do Quake ==tremia e deslizava pelo chão== sempre que o jogador virava.",
+    "trick": "Ilumine primeiro a textura da parede na memória, ==guarde a cópia iluminada==, e desenhe-a como qualquer outra textura.",
+    "price": "Uma luz que muda obriga a cópia a ser ==refeita==, e as cópias precisam de memória própria.",
+    "steal": "Quando um resultado caro se mantém igual entre frames, ==guarde-o junto com tudo do que ele depende== e verifique antes de refazê-lo."
+  },
+  "facts": [
+    [
+      "Equipe",
+      "Motor do Carmack, com o Abrash ao lado",
+      "Michael Abrash passou um ano e meio no motor 3D com John Carmack."
+    ],
+    [
+      "Máquina",
+      "486 e Pentium, sem acelerador",
+      "O renderizador era por software, com laços internos escritos em assembly e ajustados ao cache do processador."
+    ],
+    [
+      "Memória",
+      "um jogo pensado para 8 MB",
+      "A primeira estimativa para o cache era de vários megabytes, demais para aquela máquina."
+    ],
+    [
+      "Orçamento",
+      "cerca de 10 ciclos por pixel",
+      "Construir e desenhar juntos bastavam para 40 quadros por segundo em 640 × 400 num Pentium/100."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Um chão que não parava quieto",
+      "text": [
+        "Numa versão inicial do Quake, girar no lugar fazia a luz do chão tremer, pior sob holofotes e nas sombras. O motor usava sombreamento suave: calculava a luz nos cantos de um polígono e misturava entre eles. Com quatro cantos, a mistura ==muda conforme a forma gira na tela==. [[abrash]]",
+        "Triângulos ficariam parados, mas não continuariam corretos, e uma luz mais fina exigiria muito mais polígonos do que a máquina conseguia desenhar. [[abrash]]"
+      ]
+    },
+    {
+      "title": "Tire a luz do desenho",
+      "text": [
+        "Um dia o Carmack chegou com uma ideia: ==fazer a iluminação e o desenho como dois trabalhos separados==. Enquanto o nível é compilado, uma ferramenta projeta a luz de lâmpadas próximas sobre uma grade grosseira em cada parede, com um valor a cada 16 texels, os pixels de uma textura. Essa grade é o light map. [[abrash]]",
+        "A 16 texels, cerca de dois pés no jogo, e com os valores filtrados, as sombras desaparecem suavemente, e a luz deixa de depender de onde estão os cantos do polígono. [[abrash]]"
+      ],
+      "number": [
+        "16 texels",
+        "entre valores do light map"
+      ]
+    },
+    {
+      "title": "Faça o bake da parede que você vai desenhar",
+      "text": [
+        "Enquanto o jogo roda, a textura da parede é ladrilhada num buffer e cada texel é escurecido ou clareado a partir dos quatro valores mais próximos da grade. O Abrash chama o resultado de ==surface==. Ela então segue para o mapeador de textura comum, que não faz iluminação nenhuma. [[abrash]]",
+        "Dois laços simples eram ==mais fáceis de deixar rápidos== do que um laço fazendo as duas coisas. Construir custava 2,25 ciclos por texel, e desenhar, 7,5 ciclos por pixel num Pentium. [[abrash]]"
+      ],
+      "number": [
+        "2,25 ciclos",
+        "para iluminar um texel"
+      ]
+    },
+    {
+      "title": "Guarde até algo mudar",
+      "text": [
+        "Uma parede que você viu um momento atrás provavelmente continua igual agora. O Quake guarda a superfície iluminada e a reaproveita, então a maioria dos quadros só paga pelo desenho. [[abrash]]",
+        "O código define o que conta como igual: nenhuma luz em movimento tocou a parede, a textura animada está no mesmo quadro, e cada um dos até ==quatro estilos de luz==, as lâmpadas que piscam e pulsam, tem o mesmo brilho. Se qualquer um for diferente, a superfície é refeita. [[code]]"
+      ],
+      "number": [
+        "4",
+        "estilos de luz verificados por superfície"
+      ]
+    },
+    {
+      "title": "Caber em 600K",
+      "text": [
+        "Cada texel iluminado é único, e uma parede distante cobre poucos pixels, mas muitos texels. Duas coisas reduziram o cache. O Quake desenha paredes sem overdraw, então ==uma parede escondida nunca chega a ser construída==. E cada superfície é construída em um de quatro níveis de mip, cópias menores para distâncias maiores. [[abrash]]",
+        "O resultado foi 600K de cache em 320 × 200, e um pouco mais de 1 MB em 640 × 480. [[abrash]]"
+      ],
+      "number": [
+        "600K",
+        "de cache de superfície em 320 × 200"
+      ]
+    },
+    {
+      "title": "Um anel que come a própria cauda",
+      "text": [
+        "O cache é um bloco único de memória com um ponteiro que se move por ele. Uma nova superfície pega o próximo trecho, descartando o que estava ali, e, ao chegar ao fim, o ponteiro ==recomeça do início==. [[code]]",
+        "Se um quadro precisa de mais do que cabe, o ponteiro volta a superfícies construídas nesse mesmo quadro. O código percebe e ativa uma flag dizendo que o cache está em thrashing. [[code]]",
+        "A demo não é o alocador do Quake: ela mostra por que entregar blocos em ordem, a partir de um buffer só, é tão barato. [[code]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Separe a parte lenta do sombreamento, que raramente muda, da parte rápida que roda para cada pixel.",
+    "Guarde junto de cada resultado em cache todas as entradas de que ele depende, e compare-as antes de reutilizar.",
+    "Dê ao cache um tamanho fixo e registre quando um quadro precisar de mais do que isso.",
+    "Construa a cópia em cache no tamanho que a tela vai mostrar, não no tamanho cheio."
+  ],
+  "avoid": [
+    "A maioria das superfícies muda de luz a cada quadro. Aí o cache custa memória e não economiza nada.",
+    "Sua GPU já lê textura e light map no mesmo shader. Guardar o produto em cache custa memória de textura por pouco ganho.",
+    "A memória é mais apertada do que a velocidade. Desenhar em duas passadas não usa cópias de superfície, ao custo de pelo menos o dobro da taxa de preenchimento."
+  ],
+  "sources": {
+    "abrash": "A decisão inteira, do sombreamento suave que falhou aos números de memória.",
+    "post": "O que aconteceu com as luzes em movimento e como o cache se comportou em um acelerador 3D.",
+    "code": "O alocador e o teste de reuso, em menos de trezentas linhas."
+  },
+  "tried": [
+    "O Carmack primeiro acrescentou um vértice sob cada holofote e cortou novos polígonos em volta dele. Os realces ficaram bons e mostraram como atrelar a luz à geometria multiplica os polígonos.",
+    "Durante semanas os dois pesaram e rejeitaram outros métodos de iluminação, todos mais lentos que o sombreamento suave, e ficaram com ele por falta de algo melhor.",
+    "Uma superfície pega seu nível de mip do canto mais próximo. Um chão de milhares de texels de comprimento seria construído fino demais até o fundo, então as superfícies foram limitadas a 256 × 256.",
+    "Por semanas não se sabia se as luzes em movimento entrariam no Quake. Aí o Carmack apostou que conseguiria fazê-las funcionar em menos de uma hora. Levou uma hora e nove minutos."
+  ],
+  "quotes": [
+    "O John chegou ao trabalho e disse: “Sabe, tenho uma ideia...”"
+  ]
+}

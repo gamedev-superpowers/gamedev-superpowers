@@ -1,0 +1,52 @@
+{
+  "source": "bf89a01afe95",
+  "name": "A pilha de pós-processamento",
+  "title": "O que é pós-processamento em jogos? Ordem dos efeitos",
+  "tagline": "a imagem depois da imagem: o que acontece com um frame entre o renderizador e a sua tela",
+  "text": "Tire uma captura de tela de um jogo moderno direto do renderizador, antes que qualquer outra coisa toque nela, e tudo parece errado: lâmpadas são manchas brancas chapadas, o céu estoura, as cores ficam apagadas e as bordas do frame parecem uma planilha. A imagem que você conhece nasce depois, em uma ==pilha de pós-processamento==: uma cadeia curta de passes em tela cheia em que cada um lê o frame pronto e escreve outro.\n\nO renderizador grava valores ==HDR==, então uma lâmpada pode ser 30 vezes mais brilhante do que papel branco. A pilha trabalha então em uma ordem que quase não muda de um jogo para outro. O bloom espalha a luz mais intensa em um brilho enquanto os valores ainda estão em HDR. A exposição e um ==tone mapper== comprimem tudo para a faixa de 0 a 1 que a tela consegue exibir. Uma gradação de cor define o clima do jogo. Toques de lente vêm em seguida, com granulação de filme entre os últimos, e a UI é desenhada por cima, intacta.\n\nA ordem importa porque cada passe só pode usar o que o anterior deixou. Bloom depois do tone mapping não encontra mais valores brilhantes, e granulação antes da gradação acaba tingida junto com o resto. Cada camada é um passe sobre todos os pixels — 2 milhões em 1080p e 8 milhões em 4K —, então a pilha custa quase o mesmo em uma cena vazia e em uma movimentada, crescendo com a resolução.",
+  "sections": {
+    "When to use it": "Use uma pilha em qualquer jogo 3D que renderize iluminação em HDR: o tone mapping sozinho já é obrigatório ali, e bloom, gradação e efeitos de lente são o jeito mais barato de criar atmosfera. Mantenha a pilha enxuta em mobile e VR standalone, onde cada passe em tela cheia consome largura de banda: faça tone map e gradação no mesmo passe e descarte o resto. Um jogo 2D chapado com cores escolhidas a dedo pode não precisar de nada além de uma gradação de cor final.",
+    "Implementation example": "```\n// um frame de uma pilha típica. Engines mantêm essa ordem e movem pequenas partes:\n// o URP escurece os cantos antes da curva; a Unreal faz a gradação com color wheels antes dela\nscene   = renderScene();               // RGBA16F, linear, valores muito acima de 1\nscene   = taa(scene, history, motion);  // anti-aliasing em HDR, antes de qualquer desfoque\nscene   = depthOfField(scene, depth);\nscene   = motionBlur(scene, motion);\nbloom   = bloomMips(scene);             // 5-6 mips à meia resolução, somados na subida\ncolor   = mix(scene, bloom, 0.15);\ncolor  *= exp2(exposureEV);\ncolor   = acesFit(color);               // agora 0..1, ainda linear\ncolor  *= vignette(uv);\ncolor   = toSRGB(color);                // uma LUT pintada sobre screenshot espera valores codificados\ncolor   = lut3D(color);                 // gradação 32^3\nscreen  = color + grain(uv, frame);\ndrawUI(screen);                         // depois da pilha, nunca através dela\n```",
+    "Common mistakes": "Rodar bloom ou exposição depois do tone mapper, quando os valores brilhantes já sumiram. Desenhar a UI antes, fazendo com que ela receba bloom, gradação e granulação. Usar um passe por efeito com um render target em resolução total a cada etapa, quando vários deles (exposição, tone map, gradação, vinheta, granulação) cabem em um único uber pass. Deixar todo efeito no máximo só porque cada um pareceu bom isoladamente.",
+    "Why it matters today": "Quase todo jogo 3D sai com essa pilha, e é nela que direção de arte encontra renderização: a mesma iluminação pode parecer um desenho ensolarado ou um filme de guerra sombrio dependendo desses últimos passes. Upscalers temporais como DLSS e FSR 2 ocupam o lugar do passe de anti-aliasing, então a maioria dos efeitos depois deles roda na resolução final de saída."
+  },
+  "question": {
+    "question": "Um designer adiciona bloom como material de pós-processamento depois do tone mapper. Agora as lâmpadas quase não brilham e paredes brancas brilham tanto quanto elas. O que deu errado?",
+    "answers": [
+      "Valores pós-tonemap ficam comprimidos em 0–1, deixando lâmpadas e paredes brancas parecidas",
+      "O bloom espera que a camada de HUD seja desenhada antes para que seu limiar exclua UI emissiva",
+      "O ombro do tone mapper é suave demais e precisa de um corte seco antes de o bloom extrair o brilho"
+    ],
+    "why": "O bloom trabalha sobre valores HDR, onde uma lâmpada em 30 e uma tinta branca em 0,8 estão bem distantes. Quando o tone mapper comprime ambos para perto de 1, o passe de bloom não consegue diferenciá-los. Mova-o para antes do tone mapping.",
+    "practice": [
+      {
+        "question": "Seu artista faz gradação de cor em uma captura de tela em um editor de fotos para que só as sombras profundas fiquem azuladas e salva como LUT de cor. Carregada logo após o tone mapper no seu shader, ela também deixa paredes e rostos nos meios-tons azulados. O que você muda?",
+        "answers": [
+          "Aplicar a LUT depois da codificação sRGB, sobre valores como os da captura de tela",
+          "Aplicar a LUT antes do tone mapper, sobre toda a faixa da cena",
+          "Aumentar o tamanho da tabela LUT para separar melhor sombras e meios-tons"
+        ],
+        "why": "O artista pintou sobre pixels codificados, e seu shader ainda guarda valores lineares: um cinza médio de 0,5 vale cerca de 0,21 ali, caindo no meio das sombras. Valores HDR ficam ainda mais distantes da captura de tela, e uma tabela maior continua sendo indexada pelos números errados."
+      },
+      {
+        "question": "Seu bloom roda antes do tone mapper, mas uma lâmpada configurada em 30 não brilha mais do que uma parede branca. Uma captura de frame mostra os passes na ordem certa. O que você verifica?",
+        "answers": [
+          "O formato do render target da cena, que pode estar em 8 bits por canal",
+          "O número de mips do bloom, que pode ser pequeno demais para espalhar o brilho",
+          "O valor de exposição, que pode estar sendo aplicado tarde demais na cadeia"
+        ],
+        "why": "Um target de 8 bits corta a lâmpada para o mesmo valor da parede no momento em que a cena é gravada. Mais mips mudam o quanto o brilho se espalha, e a exposição não consegue recuperar uma diferença que nunca foi armazenada."
+      },
+      {
+        "question": "No celular, seus cinco passes em tela cheia (bloom, tone map, gradação, vinheta, granulação) estouram o orçamento. A direção de arte quer o mesmo visual. Qual é o primeiro passo?",
+        "answers": [
+          "Unir os últimos quatro em um único shader que lê e escreve a imagem uma vez",
+          "Renderizar os últimos quatro em meia resolução e escalar cada resultado de volta",
+          "Pular os últimos quatro em frames alternados e reutilizar o resultado anterior"
+        ],
+        "why": "Esses quatro são etapas por pixel, então um único passe gera a mesma imagem sem as leituras e escritas extras em tela cheia. Meia resolução amacia a imagem inteira, e frames reutilizados ficam atrasados em relação à câmera."
+      }
+    ]
+  },
+  "hint": "O mesmo frame HDR, renderizado uma vez. À esquerda da linha você o vê como o renderizador gravou, cortado direto para a tela: as lâmpadas estouram em branco chapado e o céu clipe. À direita da linha ele passa por uma pilha de pós-processamento, em ordem: bloom nos valores HDR, exposição e curva de tom ACES, gradação de cor, vinheta e granulação de filme. Clique em uma camada na faixa para tirá-la e ver o que ela estava fazendo."
+}

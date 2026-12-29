@@ -1,0 +1,70 @@
+{
+  "source": "e239ff3d1e66",
+  "name": "Chuva, neve e clima úmido",
+  "title": "Chuva, neve e superfícies molhadas em jogos",
+  "tagline": "um único estado climático conduz partículas, respingos, poças e umidade, e para no telhado",
+  "text": "Chuva em jogos falha de formas pequenas e óbvias: gotas atravessam o telhado do celeiro onde você está, a rua continua completamente seca no meio de um temporal, ou a tempestade para e tudo seca no mesmo instante. Cada efeito funciona sozinho; eles só não conversam entre si.\n\nA solução é tratar o clima como um ==estado==, alguns números como intensidade da chuva, umidade, cobertura de neve e vento, que vários sistemas pequenos leem. As partículas de chuva vivem apenas em uma caixa que acompanha a câmera, porque chuva a 50 m de distância é invisível e custa o mesmo. Um mapa de profundidade visto de cima do mundo próximo, um ==mapa de oclusão de chuva==, responde “este ponto está sob um telhado?” tanto para as gotas quanto para os respingos e as gotículas na lente. Respingos surgem em pontos aleatórios lidos desse mapa em vez de colidir cada gota. A ==umidade== é um número próprio: sobe quando a chuva começa e cai devagar depois que ela para, escurecendo a cor difusa e aumentando o brilho, enquanto poças aparecem apenas onde um nível de água pintado passa de um limiar.\n\nFeito assim, a tempestade inteira sai barata. Em Remember Me da Dontnod, o mapa de oclusão de chuva, respingos, rastros e gotículas na lente custaram juntos cerca de 2,7 ms no PS3 e Xbox 360, e uma única tabela de chuva leve, moderada e forte ligava os ajustes de cada efeito a um único tipo de chuva, para que designers e QA pudessem raciocinar sobre isso.",
+  "sections": {
+    "When to use it": "Use em qualquer jogo externo onde chuva ou neve faz parte da atmosfera: aventuras em terceira pessoa, jogos de corrida, mundos abertos. Não construa o stack inteiro quando a câmera é fixa ou distante: um overlay de tela ou uma textura animada em um cilindro ao redor da câmera, que Lagarde mediu com custo constante independentemente da força da chuva, pode ser tudo o que você precisa, e em jogos top-down ou 2D algumas partículas 2D e um ajuste de cor resolvem. Não crie uma versão seca e uma molhada de cada asset: Far Cry 6 fez da umidade um recurso de tech art que funciona por padrão em todos os assets. E não simule fluidos para ondulações; uma textura repetida de ondulações com algumas camadas já convence.",
+    "Implementation example": "```\n// uma vez por frame, CPU\nw.rain      = approach(w.rain, target.rain, 0.5 * dt)\nw.wetness   = clamp(w.wetness + (w.rain > 0.05 ? 0.10 : -0.02) * dt, 0, 1)\nsetGlobal(\"_Rain\", w.rain); setGlobal(\"_Wetness\", w.wetness)\nrainBox.center = camera.pos + camera.forward * 10\nrainBox.rate   = 3000 * w.rain\n\n// teste de telhado compartilhado por chuva, respingos, gotículas na lente e neve\ncovered = topDepth(worldXZ) > worldY + 0.1       // há algo acima deste ponto\n\n// shader de superfície\ndiffuse *= lerp(1.0, 0.3, _Wetness)\ngloss    = min(gloss * lerp(1.0, 2.5, _Wetness), 1.0)\nwater    = saturate((_Wetness - puddleThreshold) * 4) * puddleMask   // máscara pintada\nnormal   = lerp(normal, rippleNormal(worldXZ, _Rain), water)         // ondulações só na água\nsnow     = saturate(normalWS.y * 2 - 1) * _SnowCover * (covered ? 0 : 1)\n```",
+    "Common mistakes": "Gerar chuva no mapa inteiro em vez de em uma caixa ao redor da câmera, fazendo o custo crescer com o mundo. Pular o teste de telhado, deixando chuva e neve atravessarem tetos, ou testar com um raycast de física para cada gota; um mapa de profundidade visto de cima é mais barato e também serve para gotículas na lente e neve. Ligar e desligar a umidade junto com a chuva, em vez de deixá-la subir e secar devagar com as poças atrasadas (a tabela de Lagarde enche poças mais devagar do que molha o chão). Mostrar ondulações em chão seco e em paredes: ondulações precisam de água suficiente, e faces verticais devem ser mascaradas por um peso pintado ou pela normal. Fazer a chuva de um cinza chapado: gotas são mais claras contra um fundo escuro e quase invisíveis contra um claro, e uma textura pode esconder gotas mas nunca adicionar mais do que contém, então crie-a para a intensidade máxima. Disparar relâmpagos como um clarão sem mudar as sombras; ilumine o mundo a partir da direção do raio por alguns frames."
+  },
+  "family": {
+    "intro": "Formas de desenhar chuva caindo, da mais barata à mais física.",
+    "rows": [
+      {
+        "name": "Textura de rastros em deslocamento em cone ou cilindro",
+        "when": "anos 2000",
+        "idea": "Várias camadas de uma textura de gotas pré-borrada em um mesh preso à câmera, escaladas e deslocadas em velocidades diferentes.",
+        "cost": "Constante, qualquer que seja a força da chuva (cerca de 1,7 ms no PS3 em Remember Me).",
+        "good": "Custo previsível, sem partículas para gerenciar.",
+        "bad": "Pouca profundidade, repetição visível, e precisa de teste de profundidade para esconder gotas atrás de objetos."
+      },
+      {
+        "name": "Pós-processamento de chuva em tela cheia",
+        "when": "2005",
+        "idea": "Um quad de tela com texturas projetivas em camadas a profundidades diferentes, como na demo ToyShop.",
+        "cost": "Um passe em tela cheia.",
+        "good": "Simples de adicionar como efeito de pós-processamento.",
+        "bad": "Quebra quando a câmera olha para baixo, porque as gotas caem paralelas ao chão."
+      },
+      {
+        "name": "Partículas de GPU em caixa da câmera",
+        "when": "anos 2010",
+        "idea": "Quads esticados em uma caixa que acompanha a câmera, movidos pelo vento, com colisão no depth buffer ou heightfield para respingos.",
+        "cost": "Escala com a intensidade: mais chuva significa mais partículas.",
+        "good": "Profundidade e paralaxe reais, reage ao vento.",
+        "bad": "Precisa de teste de telhado e orçamento de partículas."
+      },
+      {
+        "name": "Máquina de estados climáticos completa",
+        "when": "2022",
+        "idea": "Presets, previsão por região e um único gerenciador que conduz nuvens, neblina, chuva, umidade e relâmpagos juntos.",
+        "cost": "Principalmente produção e ajuste; cada efeito é barato sozinho.",
+        "good": "Transições climáticas coerentes em todo o visual do jogo.",
+        "bad": "Muitos sistemas interligados para polir juntos."
+      }
+    ]
+  },
+  "question": {
+    "question": "A chuva atravessa o telhado de um galpão e respinga no chão seco lá dentro. Você quer que todo telhado funcione sozinho, sem testar cada gota individualmente. O que você constrói?",
+    "answers": [
+      "Um pequeno mapa de profundidade do mundo visto de cima, que mostra o que está sob um telhado",
+      "Uma caixa invisível para cada prédio, varanda e ponte, que desliga a chuva",
+      "Um raio vindo do céu para cada novo grupo de gotas, distribuído por vários núcleos da CPU"
+    ],
+    "why": "O mapa de profundidade guarda a superfície mais alta em cada ponto, e tudo abaixo dela fica seco. Gotas, respingos, chão molhado e gotículas na lente podem ler o mesmo mapa. Remember Me usou 256 x 256 células para 20 x 20 m, a cerca de 0,3 ms no PS3. Caixas também funcionam, mas alguém precisa colocar uma em cada varanda. Raios voltam a testar as gotas, só que em grupos.",
+    "practice": [
+      {
+        "question": "Para deixar uma rua com cara de molhada, você escurece a cor dela em 40%. Sob os postes de luz ela ainda parece pedra escura e seca. O que mais precisa mudar?",
+        "answers": [
+          "A superfície fica mais lisa, com roughness de 0,05 a 0,15, e reflete os postes",
+          "A superfície fica metálica, de 0,0 até 1,0, e brilha na cor dos postes",
+          "A superfície perde a ambient occlusion, para que a chuva lave todas as sombras"
+        ],
+        "why": "A água faz duas coisas na rua. Ela penetra e escurece a cor, e forma uma película lisa por cima que reflete os postes. Roughness baixo cria essa película, e nas poças os pequenos relevos também ficam planos. Água não é metal, então metallic continua em 0,0. As sombras suaves nos cantos continuam lá quando chove."
+      }
+    ]
+  },
+  "hint": "À esquerda da linha, a chuva é uma camada por cima da imagem: atravessa o telhado, o chão fica molhado ou seco de uma vez e o relâmpago é um clarão branco. À direita, tudo lê um único estado climático e um mapa de altura do telhado: a sala fica seca, poças enchem e secam devagar, e o relâmpago projeta sombras."
+}

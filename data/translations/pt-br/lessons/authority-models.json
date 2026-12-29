@@ -1,0 +1,51 @@
+{
+  "source": "57c6cc9f7003",
+  "name": "Modelos de autoridade",
+  "title": "Autoridade do servidor vs cliente em jogos multiplayer",
+  "tagline": "Quem decide o que é verdade quando dois jogadores discordam?",
+  "text": "Dois jogadores chegam à mesma moeda quase no mesmo instante, cada um na própria tela. Quem fica com ela? Todo jogo online precisa responder a isso, e a resposta é seu ==modelo de autoridade==: qual máquina dá a palavra final para cada parte do jogo.\n\nCom ==autoridade do cliente==, a máquina de cada jogador decide por si mesma e avisa as outras. Parece instantâneo, mas na demo os dois clientes contam a moeda, e basta ligar o cheat para ver um cliente pegá-la do outro lado do mapa sem ninguém checar. Em um modelo de ==autoridade do servidor==, os clientes apenas pedem; uma única máquina (um servidor dedicado ou o host) decide e todos seguem. Existe uma moeda e um dono, e o servidor pode checar distância e cooldowns. O preço é que toda decisão leva uma ida e volta, e o primeiro pedido a chegar vence, então na demo o jogador com ping menor pode vencer mesmo tocando depois, a menos que o servidor volte no tempo para compensar.\n\nA maioria dos jogos mistura os dois: o servidor manda em tudo que importa para o placar e para trapaças (acertos, inventário, dinheiro), enquanto os clientes mandam no que só eles veem ou no que precisa parecer instantâneo (própria câmera, efeitos cosméticos), e preveem o próprio movimento enquanto o servidor confere.",
+  "sections": {
+    "When to use it": "Decida antes de escrever qualquer gameplay em rede. Jogos competitivos, jogos com trocas ou dinheiro, e qualquer coisa com mais do que alguns desconhecidos precisam de autoridade do servidor. Jogos cooperativos pequenos entre amigos podem aceitar autoridade do cliente ou do host para economizar custo de servidor.",
+    "Implementation example": "```\n# cliente: pede, não afirma\nsend(Request(kind='pickup', item=coin.id, seq=next_seq()))\n\n# servidor: valida, decide uma vez e transmite o resultado\ndef on_request(player, req):\n    coin = world[req.item]\n    if coin.owner is not None: return reject(player, req)\n    if distance(player.pos, coin.pos) > PICKUP_RANGE: return reject(player, req)\n    coin.owner = player.id\n    broadcast(StateChange(coin.id, owner=player.id))\n```",
+    "Common mistakes": "Confiar em valores vindos de clientes (dano causado, nova posição, item concedido). Dividir a autoridade de um mesmo objeto entre máquinas para que ambas escrevam nele. Tornar o servidor autoritativo sem previsão local, deixando o jogo com sensação de lag. Esquecer que em um servidor hospedado por jogador, o host tem poderes semelhantes aos de cliente sobre os outros."
+  },
+  "question": {
+    "question": "Em um looter cooperativo, cada cliente adiciona um item ao próprio inventário ao tocar nele e depois avisa os outros. Jogadores relatam itens raros duplicados quando dois pegam o loot ao mesmo tempo. Qual mudança evita isso?",
+    "answers": [
+      "Tornar o servidor autoritativo: clientes pedem a coleta e o servidor concede a um único vencedor",
+      "Enviar notificações de coleta por um RPC confiável e ordenado para que ambos os clientes vejam toda coleta",
+      "Adicionar um atraso local de 200 ms na coleta para que clientes concorrentes recebam o pedido um do outro antes"
+    ],
+    "why": "Com autoridade do cliente, as duas máquinas decidem legitimamente que pegaram o item. Só uma única autoridade decidindo uma vez elimina a corrida; entrega confiável e atrasos ainda permitem que dois clientes tomem decisões conflitantes.",
+    "practice": [
+      {
+        "question": "No seu shooter, o cliente informa cada acerto com o dano, e o servidor rejeita valores acima do máximo da arma. Trapaceiros continuam matando através de paredes a cada tiro. O que você muda?",
+        "answers": [
+          "Fazer os clientes enviarem onde miraram e deixar o servidor julgar o acerto",
+          "Baixar o teto de dano para o valor exato da arma equipada",
+          "Limitar os relatos de acerto à cadência de tiro da arma equipada"
+        ],
+        "why": "Um cliente deve enviar intenções, nunca resultados. Tetos mais rígidos e limites de taxa ainda acreditam no trapaceiro de que houve acerto."
+      },
+      {
+        "question": "Com 150 ms de ping, apertar o botão da granada não faz nada visível por um instante. Seu jogo é competitivo e o servidor cria todas as granadas. O que você muda?",
+        "answers": [
+          "Iniciar a animação de arremesso ao apertar o botão e deixar o servidor criar a granada",
+          "Deixar o cliente criar a granada ao apertar e informar ao servidor",
+          "Enviar inputs em uma taxa maior, para a granada do servidor aparecer antes"
+        ],
+        "why": "A preparação do braço esconde a ida e volta enquanto o servidor mantém a decisão. Uma granada criada pelo cliente pode ser falsificada, e enviar com mais frequência não muda os 150 ms."
+      },
+      {
+        "question": "No seu jogo cooperativo pequeno para amigos, dois jogadores puxam a mesma alavanca ao mesmo tempo, e o portão fica aberto em uma tela e fechado na outra. O orçamento é apertado, e um colega propõe servidores dedicados. O que você escolhe?",
+        "answers": [
+          "Um jogador faz o host, e só o host decide cada portão",
+          "Cada jogador decide as alavancas que puxa e avisa os outros",
+          "Servidores dedicados, já que não se pode confiar na máquina de nenhum jogador"
+        ],
+        "why": "As telas concordam assim que uma única máquina decide, e entre amigos o host resolve. Deixar cada jogador decidir mantém a corrida, e servidores dedicados custam caro para proteger contra trapaças que mal importam aqui."
+      }
+    ]
+  },
+  "hint": "Os jogadores A e B alcançam uma moeda quase no mesmo momento, cada um na própria tela. Em cima: cada cliente decide por si mesmo e avisa os outros. Embaixo: cada cliente pede, e só o servidor decide quem ficou com ela. Os pontos são mensagens, desaceleradas quatro vezes para você acompanhar. Ligue o cheat para fazer B pegar a moeda do outro lado do mapa."
+}

@@ -1,0 +1,114 @@
+{
+  "source": "bac9176625fb",
+  "title": "Como a Spellsouls faz o skinning de uma batalha de 40 unidades num celular",
+  "tldr": {
+    "problem": "No fim de uma partida, com 40 unidades na tela, o skinning no processador ==ocupava dois núcleos== e mandava malhas novas para o chip gráfico a cada frame.",
+    "trick": "==Grave o movimento dos ossos em texturas== e deixe o vertex shader posar cada unidade, guardando os ossos como dual quaternions.",
+    "price": "A escala pode exigir ==uma terceira textura==, e misturar duas animações dobra as leituras de textura.",
+    "steal": "Guarde as poses num formato que o ==filtro de textura consiga misturar por você==, e amostre-as bem abaixo da taxa de quadros."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "Nordeus",
+      "Srdja Stetic-Kozic, líder técnico de lá, apresentou a técnica na GDC 2018."
+    ],
+    [
+      "Máquinas",
+      "uma grande variedade de celulares",
+      "Precisavam de escalonamento de qualidade para chegar aos celulares mais simples, enquanto os melhores rodavam a 60 quadros por segundo."
+    ],
+    [
+      "Carga",
+      "40 unidades",
+      "O caso que os slides dão é o fim de uma partida."
+    ],
+    [
+      "Taxa de animação",
+      "15 amostras por segundo",
+      "Com dual quaternions, essa taxa baixa de amostragem ainda parecia boa para a equipe."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Quarenta lutadores, dois núcleos inteiros",
+      "text": [
+        "Uma partida vai se acumulando até 40 unidades lutarem ao mesmo tempo. O skinning, que move cada vértice para seguir os seus ossos, rodava no processador e ==levava dois núcleos inteiros==. Mandar as malhas prontas para o chip a cada frame também pesava. [[slides]]",
+        "Então as poses precisavam ir para o chip gráfico, sem enviar malhas prontas. [[slides]]"
+      ],
+      "number": [
+        "2 núcleos",
+        "gastos com skinning no fim da partida"
+      ]
+    },
+    {
+      "title": "Grave o esqueleto numa textura",
+      "text": [
+        "A Nordeus amostrou a posição, a rotação e a escala de cada osso em intervalos regulares e ==gravou tudo em texturas== com antecedência. O vertex shader, o programa que posiciona cada canto da malha, consulta a pose de que precisa. [[slides]]",
+        "O primeiro desenho nos slides guarda uma matriz em três texturas. Misturar duas poses guardadas custa então seis leituras de textura para cada osso que puxa um vértice. [[slides]]"
+      ]
+    },
+    {
+      "title": "Um número por lutador",
+      "text": [
+        "O método novo também precisava funcionar com instancing, que desenha muitas cópias de uma malha numa só chamada. Isso só compensa quando as cópias diferem muito pouco. [[slides]]",
+        "Com as poses numa textura, cada cópia precisa de ==um número para a sua animação==: o lugar na textura de onde ler. A demo mostra o que o instancing economiza, com caixas no lugar dos lutadores. [[slides]]"
+      ]
+    },
+    {
+      "title": "Troque matrizes por dual quaternions",
+      "text": [
+        "Um ==dual quaternion== empacota uma rotação e um deslocamento em oito números. As poses então cabem em duas texturas, mais uma terceira opcional para a escala, e o filtro de textura do hardware mistura as amostras vizinhas enquanto lê. A 15 amostras por segundo, o resultado ainda parecia bom para a equipe. [[slides]]",
+        "Trocar de uma animação para outra é outra história. As duas precisam ser lidas, o que dobra as leituras de textura. [[slides]]",
+        "O método vem de uma pesquisa de Kavan e outros, que também corrige as articulações que colapsam quando as matrizes são médias. [[paper]]"
+      ],
+      "number": [
+        "15 por segundo",
+        "amostras de osso guardadas na textura"
+      ]
+    },
+    {
+      "title": "A mesma matemática, 20% mais rápida",
+      "text": [
+        "Em certo ponto, uma versão simples com matrizes do skinning na GPU rodava bem mais devagar do que as poucas linhas faziam supor. Um profiler gráfico contou cerca de 250 no-ops, momentos em que o chip para e não faz nada. [[unite]]",
+        "Mexer em parte do código, ==sem mudar o que ele calcula==, reduziu esses momentos para 180 e deixou tudo 20% mais rápido. O palestrante admite não saber por quê. [[unite]]"
+      ],
+      "number": [
+        "250 para 180",
+        "paradas, depois de reordenar a mesma matemática"
+      ]
+    },
+    {
+      "title": "O celular esquenta sozinho",
+      "text": [
+        "Um teste rodou o jogo por 15 minutos. Começou em 44 quadros por segundo, ficou perto de 30 em três minutos e caiu para 16, porque ==um celular quente reduz o próprio desempenho==. [[unite]]",
+        "Então a Nordeus aquece o celular antes de medir. Para uma meta de 30, eles ajustam o jogo para chegar a 40 a 45 e depois limitam a taxa, e a energia sobrando mantém o aparelho mais frio. [[unite]]"
+      ],
+      "number": [
+        "44 a 16",
+        "quadros por segundo conforme o celular esquenta"
+      ]
+    }
+  ],
+  "copy": [
+    "Faça o profiling da maior batalha que suas regras permitem, não da batalha de abertura.",
+    "Mantenha o que difere entre as cópias em poucos números, para que uma única chamada de draw cubra muitas.",
+    "Escolha um formato de pose que o filtro de textura consiga interpolar.",
+    "Aqueça o celular antes de medir, ajuste acima da sua meta e depois limite a taxa de quadros."
+  ],
+  "avoid": [
+    "Um punhado de personagens. O skinning comum é mais simples e deixa o código ajustar os ossos livremente.",
+    "Pés ou mãos que precisam reagir ao mundo osso a osso. Poses pré-gravadas não sabem do chão.",
+    "A maioria das unidades misturando animações o tempo todo. As leituras dobradas consomem o que você economizou."
+  ],
+  "sources": {
+    "slides": "O problema do skinning e os dois layouts de textura, depois do sombreamento e das sombras.",
+    "paper": "O artigo para o qual os slides apontam, com a matemática.",
+    "unite": "O teste de calor, a história do profiler e os limites dos celulares, contados pelos dois engenheiros."
+  },
+  "tried": [
+    "O skinning no processador veio primeiro e era lento demais com um campo de batalha cheio.",
+    "Matrizes em texturas significavam três texturas, seis leituras por influência de osso e matemática extra para misturá-las. Os slides listam os três como problemas a resolver.",
+    "Antes de a equipe otimizar para calor e bateria, o jogo chegou a esgotar um celular em menos de uma hora e, uma vez, o deixou quente demais para tocar."
+  ]
+}

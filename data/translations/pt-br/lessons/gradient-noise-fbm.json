@@ -1,0 +1,51 @@
+{
+  "source": "d2f5859bb8f6",
+  "name": "Ruído de gradiente e fBm",
+  "title": "Ruído Perlin e fBm: oitavas explicadas",
+  "tagline": "colinas aleatórias suaves e depois várias oitavas delas empilhadas em terreno",
+  "text": "Preencha um heightmap com números aleatórios e você terá estática: cada pixel salta em relação ao vizinho. Aplique blur e você terá uma pasta. Terrenos, nuvens e mármore precisam de algo no meio: valores que mudam suavemente, parecem aleatórios e podem ser amostrados em qualquer ponto sem guardar uma tabela.\n\nA resposta de Ken Perlin em 1985 foi o ==ruído de gradiente==. Coloque uma direção aleatória (um gradiente) em cada canto de uma grade inteira. Para um ponto dentro de um quadrado, faça o produto escalar do gradiente de cada canto com o vetor de deslocamento até o ponto e misture os quatro valores com uma curva de fade suave. O resultado é 0 em cada canto da grade e sobe em colinas macias entre eles. O artigo de Perlin de 2002 “Improving Noise” trocou a curva de fade por 6t⁵ − 15t⁴ + 10t³ para que a segunda derivada seja contínua (sem vincos na iluminação) e usou um conjunto fixo de gradientes. O ==ruído de valor==, mais antigo, coloca alturas aleatórias nos cantos; é mais barato, mas mostra uma grade quadrada.\n\nUma camada de ruído gera colinas suaves de um único tamanho. Terreno real tem montanhas, colinas e pedras ao mesmo tempo, então você soma camadas: cada ==oitava== dobra a frequência (a lacunaridade, geralmente 2) e reduz a amplitude à metade (o ganho, geralmente 0,5). A soma é o fractal Brownian motion, ==fBm==. Cada oitava custa mais uma chamada de ruído por amostra, então 8 oitavas em um mapa 1024 × 1024 dão 8 milhões de chamadas; depois da oitava cujos detalhes são menores que um pixel, você paga à toa.",
+  "sections": {
+    "When to use it": "Use fBm de ruído de gradiente para heightmaps, nuvens, densidade de neblina, madeira e mármore, tremor de câmera, vento e qualquer parâmetro que precise variar suavemente. Use ruído simplex ou OpenSimplex em 3D e 4D, onde o custo cresce mais devagar com as dimensões e há menos artefatos de grade. Use ruído de valor apenas em efeitos baratos onde a grade não aparece. Para terrenos com cristas afiadas, dobre o ruído (1 − |n|) em ridged multifractal; para vales e rios, aplique erosão em seguida.",
+    "Implementation example": "```\nfade(t) = t*t*t*(t*(t*6 - 15) + 10)\nfunction noise(x, y):\n    X = floor(x) & 255; Y = floor(y) & 255; fx = x - floor(x); fy = y - floor(y)\n    g = (h, dx, dy) -> GRAD[h & 7] . (dx, dy)\n    a = g(p[p[X] + Y], fx, fy);     b = g(p[p[X+1] + Y], fx-1, fy)\n    c = g(p[p[X] + Y+1], fx, fy-1); d = g(p[p[X+1] + Y+1], fx-1, fy-1)\n    return lerp(lerp(a, b, fade(fx)), lerp(c, d, fade(fx)), fade(fy))\n\nfunction fbm(x, y, octaves, lac = 2, gain = 0.5):\n    sum = 0; amp = 1; freq = 1; norm = 0\n    for k in 0..octaves-1:\n        sum += amp * noise(x*freq + k*31.7, y*freq + k*17.3)\n        norm += amp; amp *= gain; freq *= lac\n    return sum / norm\n```",
+    "Common mistakes": "Esperar que o ruído preencha [−1, 1]: o ruído Perlin 2D raramente passa de ±0,7, então limiares ajustados para “metade da faixa” falham; meça a faixa real e remapeie. Amostrar em coordenadas inteiras, onde o ruído de gradiente é sempre 0. Esquecer de dividir o fBm pela soma das amplitudes, fazendo novas oitavas aumentarem o contraste. Usar lacunaridade exatamente igual a 2 sem deslocamento, alinhando as grades das oitavas e criando costuras nos eixos. Adicionar oitavas menores que um pixel, que gastam tempo e só geram aliasing. Usar o fade antigo 3t² − 2t³, que deixa vincos nas normais calculadas a partir da altura."
+  },
+  "question": {
+    "question": "Um gerador de ilhas coloca água onde o ruído está abaixo de −0,5 e montanhas onde está acima de 0,5. Ele soma 6 oitavas de ruído Perlin 2D. O mapa quase não tem água nem montanhas. Qual é a melhor correção?",
+    "answers": [
+      "Medir a faixa real dos valores e escolher os dois limites dentro dela",
+      "Usar duas oitavas em vez de seis para que elas se cancelem menos",
+      "Interpolar linearmente entre os cantos para que os picos fiquem mais altos"
+    ],
+    "why": "O ruído Perlin 2D raramente passa de cerca de ±0,7, e a média de várias oitavas fica ainda mais perto de 0, então poucos pontos chegam a ±0,5. Trace um histograma e escolha limites que deem a quantidade de água desejada. Duas oitavas perdem detalhe e ainda assim raramente chegam lá. A interpolação linear deixa vincos no terreno e não aumenta os picos.",
+    "practice": [
+      {
+        "question": "Seu terreno empilha oitavas de ruído com ganho de 0,8. Passar de 3 para 6 oitavas faz os picos ultrapassarem o limite de altura. O que você muda?",
+        "answers": [
+          "Dividir cada soma pelo total das suas amplitudes",
+          "Aumentar a lacunaridade para que as novas oitavas fiquem menores",
+          "Deslocar cada oitava para que seus picos fiquem separados"
+        ],
+        "why": "Cada oitava extra adiciona amplitude, e dividir pelo total mantém o resultado na mesma faixa. Uma lacunaridade maior muda o tamanho dos relevos, não sua altura, e deslocamentos não impõem limite."
+      },
+      {
+        "question": "Seu mapa tem uma amostra por metro, os maiores traços de ruído medem 256 m e você roda 12 oitavas que reduzem o tamanho pela metade a cada passo. A geração está lenta demais. O que você corta?",
+        "answers": [
+          "Rodar 8 oitavas, para que a menor meça 2 m",
+          "Rodar 4 oitavas, para que a menor meça 32 m",
+          "Manter todas as 12, com menos ganho nas menores"
+        ],
+        "why": "Detalhes menores que cerca de duas amostras de largura não aparecem e só viram ruído granulado, então as últimas quatro oitavas são desperdício. Parar em 32 m perde colinas visíveis, e o ganho não muda o custo."
+      },
+      {
+        "question": "Você amostra ruído de gradiente uma vez por tile, passando a coluna e a linha do tile como estão. O mapa inteiro sai perfeitamente plano. O que resolve isso?",
+        "answers": [
+          "Multiplicar as coordenadas por algo como 0,05",
+          "Multiplicar o resultado por uma escala de altura bem maior",
+          "Embaralhar a tabela de permutação com outra seed"
+        ],
+        "why": "O ruído de gradiente é zero em todos os cantos da grade, e números inteiros sempre caem nos cantos. Uma escala maior ou outra seed continuam dando zero ali."
+      }
+    ]
+  },
+  "hint": "Esquerda: um heightmap feito somando oitavas de ruído. Direita: uma linha desse mapa dividida em suas oitavas. Cada oitava tem o dobro da frequência e menos altura que a anterior."
+}

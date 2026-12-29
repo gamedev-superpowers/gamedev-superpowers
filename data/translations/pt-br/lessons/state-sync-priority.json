@@ -1,0 +1,42 @@
+{
+  "source": "6a85cc37f7b1",
+  "name": "Sincronização de estado com acumulador de prioridade",
+  "title": "Sincronização de estado com acumulador de prioridade",
+  "tagline": "Envie o que importa mais sem deixar o resto passar fome",
+  "text": "Novecentas caixas com física, um servidor a 30 Hz e 96 kbit/s para um jogador. Depois dos cabeçalhos de pacote, sobra espaço para cerca de trinta atualizações de 12 bytes por tick, então a maioria das caixas precisa esperar. Ordenar pela prioridade atual e enviar as trinta maiores parece justo, mas não é: enquanto trinta caixas no campo de visão ou sendo empurradas preencherem o pacote, o restante nunca é escolhido. Um cliente que não recebe notícias de uma caixa há dez segundos continua extrapolando sua última posição e velocidade, e sua cópia deriva metros em relação ao servidor.\n\nA demo de ==sincronização de estado== de Glenn Fiedler bateu na mesma parede com 901 cubos, 64 atualizações por pacote e um orçamento de 256 kbit/s. A resposta dele é um ==acumulador de prioridade==: a cada tick, some a prioridade atual de cada objeto ao saldo acumulado desse próprio objeto, ordene pelo saldo em vez do valor do momento, envie os maiores saldos que couberem e zere o saldo apenas quando a atualização realmente entrar no pacote. Um objeto que fica de fora vai acumulando crédito até superar um mais movimentado; um objeto movimentado gasta seu saldo quando ganha um espaço. No longo prazo, cada objeto recebe atualizações proporcionalmente à sua prioridade, transformando a ==inanição== em uma espera limitada.\n\nO preço é um float por objeto por conexão e uma ordenação a cada tick, além de decidir o que significa prioridade: o jogador, algo sendo tocado, distância para a visão ou tempo desde a última atualização. Os pesos do próprio Fiedler são 1.000.000 para o cubo do jogador, 100 para caixas em interação e 1 para caixas paradas. A demo abaixo usa a mesma regra com 10 para robôs dentro do seu círculo de visão e 1 fora dele: 36 bytes de cabeçalhos e 12 bytes por atualização a 30 Hz, com 72 robôs dividindo um link de 96 kbit/s.",
+  "sections": {
+    "When to use it": "Use na sincronização de estado quando um cliente tem mais objetos em movimento do que cabem no pacote na taxa de tick desejada, especialmente quando a importância muda com a visão, distância ou interação. Execute o gerenciamento de interesse primeiro para que o saldo cubra apenas objetos em que esse cliente está inscrito. Não use em lockstep determinístico ou rollback, que trocam inputs em vez de estado; se todos os objetos relevantes já cabem em todo pacote, atualizações simples, atualizações sob mudança ou snapshots com compressão delta são mais simples.",
+    "Implementation example": "```\nTICK_HZ = 30\nHEADER = 36        # UDP/IPv4 (28 bytes) + sequência e contagem (8 bytes)\nRECORD = 12        # id (2) + x, y, vx, vy (4 x 2) + flags (2)\n\nbank = [0.0] * len(objects)\n\ndef send_packet(budget_kbps, view, interacting):\n    room = budget_kbps * 1000 // 8 // TICK_HZ - HEADER\n    packet = [hero_record()]           # o jogador sempre é incluído\n    room -= RECORD\n    for i, obj in enumerate(objects):\n        obj.weight = 10.0 if view(obj) or interacting(obj) else 1.0\n        bank[i] += obj.weight          # acumula todo objeto, enviado ou não\n    for i in sorted(range(len(objects)), key=lambda i: (-bank[i], i)):\n        if room < RECORD:\n            break                      # pule e continue se os registros tiverem tamanho variável\n        packet.append(record(i, objects[i]))\n        room -= RECORD\n        bank[i] = 0.0                  # só objetos realmente enviados são zerados\n    return packet\n```",
+    "Common mistakes": "Ordenar pela prioridade atual em vez do saldo acumulado, fazendo os mesmos objetos movimentados vencerem todo tick enquanto o resto passa fome. Zerar o saldo de objetos que não couberam no pacote; o crédito guardado é exatamente o que garante a vez deles depois. Baixar um objeto para prioridade ociosa no instante em que ele para ou muda de estado, antes que uma atualização com esse novo estado seja confirmada, deixando o cliente extrapolando o movimento antigo. Acumular objetos antes de o gerenciamento de interesse filtrar o conjunto relevante do cliente. Tratar os pesos como taxas de envio; apenas a proporção entre eles importa, então 10 contra 1 dá cerca de dez vezes mais espaço de atualização, não dez atualizações por segundo. Parar na primeira atualização de tamanho variável que não cabe em vez de pulá-la e tentar a próxima."
+  },
+  "question": {
+    "question": "Um servidor de sincronização de estado a 30 Hz mantém um saldo de prioridade float por caixa e comporta 40 atualizações em cada pacote. A cada tick ele soma a prioridade de cada caixa ao seu saldo, ordena pelo saldo, envia as 40 primeiras e então zera o saldo de todas as caixas. Testes mostram que as mesmas caixas de baixa prioridade ainda ficam segundos sem atualização. Qual é o bug?",
+    "answers": [
+      "Zerar todos os saldos joga fora o crédito das caixas que não couberam; zere apenas os saldos das caixas cuja atualização foi gravada",
+      "Somar a prioridade antes de ordenar em vez de depois deixa o saldo um tick atrasado, então caixas empatadas sempre ficam na mesma ordem",
+      "Ordenar pelo saldo em vez da prioridade atual favorece caixas que ficaram paradas tempo demais e atrasa as caixas movimentadas"
+    ],
+    "why": "As caixas que não foram enviadas mantêm seu valor de saldo justamente para subir ao topo da próxima ordenação. Limpar todos os saldos zera também quem ficou de fora, então o próximo tick começa na mesma ordem e as mesmas caixas perdem de novo. A regra de Fiedler é zerar o acumulador apenas para os objetos serializados no pacote.",
+    "practice": [
+      {
+        "question": "Um servidor envia 30 pacotes por segundo, cada um com espaço para 40 robôs. 30 robôs estão no campo de visão e têm prioridade 10, e os outros 90 têm prioridade 1. Com um acumulador de prioridade, com que frequência um desses 90 é atualizado?",
+        "answers": [
+          "Cerca de uma vez a cada 0,3 s, porque sobram 10 vagas para 90 robôs",
+          "Nunca, porque os robôs no campo de visão sempre têm um número maior",
+          "Cerca de uma vez a cada 0,1 s, porque 40 vagas alcançam 120 robôs em 3 pacotes"
+        ],
+        "why": "Um robô é enviado no máximo uma vez por pacote, então os 30 no campo de visão ocupam 30 vagas. As outras 10 vão para os robôs que esperaram mais tempo: 90 / 10 = 9 pacotes, ou 0,3 s a 30 pacotes por segundo. Os números deles se acumulam enquanto esperam, então nenhum fica de fora para sempre. Dividir as 40 vagas igualmente ignoraria as prioridades."
+      },
+      {
+        "question": "Robôs no campo de visão têm prioridade 10 e os outros têm 1. Um desenvolvedor muda isso para 100 e 10, para que os outros sejam atualizados com mais frequência. O que acontece?",
+        "answers": [
+          "Nada, porque apenas a proporção entre as duas prioridades conta",
+          "Os outros são atualizados dez vezes mais, porque 1 virou 10",
+          "Os robôs no campo de visão são atualizados dez vezes mais, e os outros continuam iguais"
+        ],
+        "why": "O número de cada robô agora cresce dez vezes mais rápido, então a ordem em que eles são escolhidos permanece a mesma, assim como a fatia de cada um. O pacote também não ganhou mais espaço. Para atualizar os outros com mais frequência, mude a proporção."
+      }
+    ]
+  },
+  "hint": "Os mesmos 72 robôs e o mesmo link, com duas formas de preencher cada pacote a 30 Hz. O herói que você controla é sempre enviado; robôs dentro do círculo de visão têm prioridade 10, o restante tem prioridade 1. À esquerda: todo tick envia a maior prioridade atual, então robôs de prioridade menor podem esperar para sempre. À direita: todo robô acumula sua prioridade a cada tick e os maiores saldos ficam com as vagas; um robô enviado volta a zero. Robôs sólidos são a verdade do servidor; contornos mostram onde cada cliente os desenha, extrapolando a partir da última atualização recebida. As barras contam o tempo desde a última notícia daquele robô: barra cheia equivale a 1,5 s, e um robô com mais de 1 s conta como desatualizado."
+}

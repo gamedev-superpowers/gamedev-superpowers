@@ -1,0 +1,33 @@
+{
+  "source": "b9f2a810c75f",
+  "name": "实时光线追踪",
+  "title": "游戏中的实时光线追踪是如何工作的",
+  "tagline": "发射光线很便宜，着色很昂贵",
+  "text": "镜子应该映出站在你身后的守卫。摄像机看不到他，所以任何复用已渲染画面的技巧都找不到他。==光线追踪==直接询问场景本身：它从镜面沿反射方向射出一条线，寻找它击中的第一个物体。朝光源射出一条线，则能判断中途有没有遮挡物，从而得到阴影。\n\n让每条光线去测试每一个三角形太慢了。于是三角形被装进包围盒里，包围盒又装进更大的包围盒里。一条没打中包围盒的光线，可以直接跳过里面的所有内容。这种盒中套盒的树状结构叫做 ==BVH==，即层次包围盒（bounding volume hierarchy）。在演示中，面对 300 个三角形，上方图片每条光线需要做 300 次测试，下方图片只需约 25 次。当三角形达到 4,000 个时，则是 4,000 次对比约 30 次。\n\n这棵树占用内存，而且必须跟随所有移动物体一起更新。行走的守卫每帧都会改变形状，所以在发射第一条光线前，必须先更新他的包围盒。找到交点只是工作的一部分，因为游戏还要计算那个点的颜色。因此游戏每像素只发射少量光线。柔光阴影和四面八方的环境光因此会显得充满噪点，需要滤波器来平滑。",
+  "sections": {
+    "When to use it": "用于屏幕空间方法容易出错的效果：面光源的柔光阴影、屏幕外反射、动态 GI。在没有 RT 核心的硬件、一体机 VR 和移动端上应跳过它，当烘焙光照已经足够好时也没必要用。",
+    "Implementation example": "```\n// 三角形场景的内联阴影查询，HLSL 风格伪代码\nfloat3 origin = offsetRayOrigin(worldPos, geometricNormal, lightSample);\nfloat3 delta = lightSample - origin;\nRayDesc ray = { origin, 0.0, normalize(delta), length(delta) - endpointBias };\nRayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;\nq.TraceRayInline(sceneTLAS, RAY_FLAG_NONE, 0xFF, ray);\nwhile (q.Proceed()) {\n    if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE && !alphaTestFails(q))\n        q.CommitNonOpaqueTriangleHit();\n}\nvisibility = (q.CommittedStatus() == COMMITTED_NOTHING) ? 1.0 : 0.0;\n```",
+    "Common mistakes": "每帧重建所有 BLAS，而不是重拟合（refit）或复用。把所有几何体都标成非不透明，导致每次命中都要跑 any-hit 着色器。在粗糙表面上追踪全分辨率反射并做完整材质着色。没有光线起点偏移，导致自相交噪斑（acne）。只测追踪耗时，却忽略了开销可能同样可观的 BVH 构建和降噪器。"
+  },
+  "question": {
+    "question": "镜子里挥动的手臂停留在上一帧的姿势。静态物体和角色根节点都移动正常。漏掉了哪项更新？",
+    "answers": [
+      "在蒙皮网格变形后刷新其加速结构数据",
+      "每次摄像机移动后增加反射光线的长度",
+      "只更新角色根节点的实例变换矩阵"
+    ],
+    "why": "刚体变换只会移动整个网格。网格内部的三角形和包围盒也必须跟随变形后的顶点一起更新。",
+    "practice": [
+      {
+        "question": "一个场景里有一块巨大的地板和几千个微小道具。你可以按三角形数量均分到两个包围盒，或者使用表面积启发式（SAH）。为什么用 SAH 光线跑得更快？",
+        "answers": [
+          "光线更常击中大包围盒，因此 SAH 会避免把大量三角形塞进大盒子里",
+          "SAH 在每个盒子里放一样多的三角形，所以所有光线耗时相同",
+          "按数量均分无法分开位于同一平面内的三角形"
+        ],
+        "why": "进入包围盒的光线必须测试里面的内容。SAH 用“表面积 × 三角形数量”来估算包围盒开销，并挑选代价最低的划分方式。如果只按数量均分，一半的道具可能会和地板共处一个大盒子里，几乎每条光线都会闯进这个盒子。两种方法都能切分平坦的地板。"
+      }
+    ]
+  },
+  "hint": "每条短线都是从侧面看到的三角形。带颜色的是那条亮色光线必须测试的三角形。"
+}

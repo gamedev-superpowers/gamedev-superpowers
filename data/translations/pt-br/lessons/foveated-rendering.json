@@ -1,0 +1,36 @@
+{
+  "source": "47624b067f83",
+  "name": "Foveated rendering",
+  "title": "O que é foveated rendering? Fixo vs rastreamento ocular",
+  "tagline": "detalhe máximo só onde você olha",
+  "text": "O olho vê com nitidez apenas em poucos graus ao redor do ponto para onde olha, a ==fóvea==, e as lentes borram as bordas da visão do headset de qualquer jeito. ==Foveated rendering== faz o shading do centro em taxa total e da periferia em taxa menor, para que a GPU gaste tempo onde aparece. Na demo, acompanhe o ponteiro: detalhe máximo onde você olha custa cerca de um terço do trabalho de fazer o shading de cada pixel em taxa total.\n\n==Foveação fixa== assume que você olha reto para frente e está disponível em quase todo headset standalone. ==Foveação por rastreamento ocular== (PSVR2, Quest Pro, Apple Vision Pro, Varjo) move a região nítida com o olhar e pode reduzir a periferia muito mais. Feita de forma agressiva demais, as bordas cintilam e ficam blocadas quando você olha de lado, então ela é ajustada por jogo, e texto e UI ficam fora dos anéis de baixa taxa.",
+  "sections": {
+    "When to use it": "Em todo headset standalone (foveação fixa é barata e quase gratuita em qualidade) e em headsets com rastreamento ocular para grandes economias de GPU. Menos útil quando o gargalo está na CPU ou no estágio de vértices: foveação só reduz o pixel shading.",
+    "Implementation example": "```\n// taxa de shading por tile, recalculada todo frame a partir do olhar (ou do centro da lente quando fixa)\nfor tile in screenTiles:\n    angle = angleBetween(tile.centerDirection, gazeDirection)\n    tile.rate = angle < 8deg ? 1x1 : angle < 20deg ? 2x2 : 4x4    // algumas GPUs param em 2x2\ngpu.setShadingRateImage(tiles)          // VRS / fragment density map / API de foveação do fabricante\n```",
+    "Common mistakes": "Colocar no nível mais alto e nunca olhar para a periferia no headset. Colocar detalhes finos de alto contraste (texto, fios) na periferia, onde cintilam. Esperar ganhos em um frame limitado por CPU ou por vértices. Esquecer que passes de pós-processamento em resolução total podem anular a economia."
+  },
+  "brain": {
+    "fact": "A acuidade visual é máxima na fóvea e o menor detalhe distinguível cresce de forma aproximadamente linear com a excentricidade, de modo que a 20° do ponto de olhar ele é várias vezes mais grosseiro do que no centro. Renderizar a periferia em resolução menor gasta menos pixels onde o olho não consegue distingui-los."
+  },
+  "question": {
+    "question": "Um headset standalone desenha 2064 × 2208 pixels por olho, e a GPU passa a maior parte do tempo fazendo o shading deles. O jogo cai para 68 frames por segundo. Como o foveated rendering economiza tempo?",
+    "answers": [
+      "Ele faz o shading de cada pixel no meio e de um por bloco de 2 × 2 ou 4 × 4 fora dele",
+      "Ele desenha apenas 45 frames por segundo e gira frames antigos para preencher as lacunas",
+      "Ele usa modelos mais simples fora do meio e faz o shading de cada pixel como antes"
+    ],
+    "why": "Você vê com nitidez apenas em poucos graus ao redor do ponto para onde olha. Em um bloco de 2 × 2, a GPU faz o shading de um pixel em quatro, e em um bloco de 4 × 4, um em dezesseis. É aí que o tempo é economizado. Preencher lacunas com frames antigos é reprojeção. Modelos mais simples economizam trabalho em vértices, e aqui o problema são os pixels.",
+    "practice": [
+      {
+        "question": "Foveação fixa forte economiza 3 ms de tempo de GPU. Mas quando jogadores olham de relance para um painel no canto, sem girar a cabeça, o texto fica blocado. Por que o rastreamento ocular resolve isso?",
+        "answers": [
+          "A área nítida acompanha os olhos e não fica mais presa ao meio da lente",
+          "Todos os pixels voltam a ter shading em taxa total assim que há texto na visão",
+          "O painel é movido para o meio da lente enquanto o jogador olha para ele"
+        ],
+        "why": "A foveação fixa assume que você olha reto para frente, então uma olhada para o lado cai na área grosseira. Com rastreamento ocular, a área nítida se move para o ponto onde você olha, e os blocos grosseiros ficam na borda da sua visão. Taxa total na imagem inteira custaria os 3 ms de volta. Um painel que se movesse com cada olhada seria impossível de ler."
+      }
+    ]
+  },
+  "hint": "Mova o ponteiro sobre a imagem de baixo para olhar ao redor. Fora dos círculos, uma cor preenche um bloco de 2×2 e depois de 4×4 pixels."
+}

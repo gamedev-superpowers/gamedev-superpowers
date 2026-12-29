@@ -1,0 +1,123 @@
+{
+  "source": "96b996087467",
+  "title": "Como Metro Exodus obtém a luz refletida a partir de muito poucos raios",
+  "tldr": {
+    "problem": "Saia de um quarto escuro em Metro Exodus e a ==luz do sol deveria quicar em tudo==, mas os poucos raios que um PC aguentava davam uma imagem muito ruidosa.",
+    "trick": "Traçar um quique, ==reaproveitar quadros anteriores==, e depois filtrar duas vezes, desfocando menos onde o sinal já está calmo.",
+    "price": "Numa RTX 2080 em 1440p, cerca de ==20 por cento a mais de tempo de quadro== no High e 30 no Ultra, além de um denoiser que uma pequena mudança podia estragar.",
+    "steal": "==Acumule ao longo do tempo antes de desfocar==, para que cada quadro precise de menos amostras e deixe menos ghosting."
+  },
+  "facts": [
+    [
+      "Máquina",
+      "PC com placa RTX",
+      "Os tempos da palestra são de uma RTX 2080 em 2560 por 1440."
+    ],
+    [
+      "Configurações",
+      "High e Ultra",
+      "O High traça em padrão de tabuleiro, com cerca de metade da resolução do Ultra."
+    ],
+    [
+      "Custo",
+      "cerca de 1,6 ms para denoise",
+      "O filtro só para a luz refletida, no High. Traçar os raios leva de 1 a 3 ms."
+    ],
+    [
+      "Trabalho",
+      "cerca de um mês-pessoa",
+      "Para a primeira versão das etapas de ray tracing dentro da engine existente."
+    ],
+    [
+      "Estabilidade",
+      "estável só no fim de 2018",
+      "Quando a técnica se firmou, o conteúdo já estava quase todo travado."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Um raio substitui um monte de truques",
+      "text": [
+        "Os Metro anteriores se passavam em túneis de trem. Exodus sai para fora, então a 4A decidiu traçar o que a luz do sol faz depois que ela toca o chão. No antes e depois de uma cena feito pela NVIDIA, uma bola de borracha vermelha pega luz do piso. [[nvidia]]",
+        "Os truques comuns adicionam luz às sombras com um conjunto de ferramentas e tiram luz dos cantos com outro. ==Um raio traçado responde aos dois==: quanta luz volta e a que distância está a superfície mais próxima. [[studio]] [[slides]]",
+        "As sombras de canto calculadas a partir da tela alcançam cerca de 1 metro. Os raios alcançam 50 metros, então o mesmo método serve para lápis numa mesa e para um navio. A equipe parou no primeiro quique, já que um segundo rende pouco pelo custo. [[slides]]"
+      ],
+      "number": [
+        "50 m",
+        "por raio, contra 1 m das sombras de canto da tela"
+      ]
+    },
+    {
+      "title": "Teste a tela primeiro",
+      "text": [
+        "Antes de disparar um raio de verdade, um compute shader percorre o mesmo raio pelo ==depth buffer==, a imagem de quão longe está cada pixel. Um raio de hardware só sai quando essa busca não acha nada, por exemplo porque a parede que ele deveria atingir está fora da visão. O ganho de velocidade é pequeno. [[slides]]",
+        "A tela também tem coisas que a cena de raios não tem. Formas recortadas de uma textura, como folhas e cercas costumam ser, ficam de fora da cena sempre que possível, e a passagem pela tela traz de volta a maioria delas. [[slides]]"
+      ]
+    },
+    {
+      "title": "Uma cópia mais magra do mundo para os raios",
+      "text": [
+        "Os raios precisam da própria árvore de caixas em volta dos triângulos, e as cenas de Metro são pesadas. Desenhar 20 milhões de triângulos só para a sombra do sol já era um peso, então já existiam malhas mais simples para isso. Os raios usam essas também. [[slides]]",
+        "Essas cópias são ==cerca de 4 vezes menores==. A memória caiu de cerca de 4 GB para 1 GB, algumas cenas foram traçadas 30 por cento mais rápido, e a equipe não viu quase nenhuma diferença. Objetos animados esperam a vez: a cada quadro, são atualizados os 16 mais urgentes e 4 escolhidos ao acaso. [[slides]]"
+      ],
+      "number": [
+        "4x",
+        "malhas menores para os raios"
+      ]
+    },
+    {
+      "title": "Quadros antigos primeiro, desfoque depois",
+      "text": [
+        "Um raio que chega à luz pode ser um pixel brilhante no meio de milhares de escuros. Por isso, o resultado de cada quadro é ==misturado com o histórico antes de qualquer desfoque==. O histórico é descartado onde o ponto saiu da tela ou ficou escondido. [[interview]] [[slides]]",
+        "Depois vêm dois desfoques. O primeiro é largo e ignora para que lado as superfícies apontam. O segundo é mais estreito e leva isso em conta. O alcance deles muda com a distância, e diminui onde a luz já se assentou e nos cantos escuros. Cada um mistura de volta parte da entrada ruidosa para manter os detalhes pequenos. [[slides]]"
+      ],
+      "number": [
+        "6 m, depois 3 m",
+        "alcance base dos dois desfoques"
+      ]
+    },
+    {
+      "title": "De que cor foi o raio?",
+      "text": [
+        "A luz refletida assume a cor do ponto onde o raio cai. Isso aparece mais onde as coisas quase se tocam, e ali a passagem pela tela lê a cor real. Para o resto, a equipe guarda ==uma cor média para cada objeto==: um quique reunido de todas as direções borra os detalhes de qualquer forma. [[slides]]",
+        "Metais quebravam isso, já que a cor pura deles é quase preta. Uma fórmula curta que conta o que eles refletem resolveu. Objetos com shaders complexos ou folhas de textura compartilhadas precisaram de mais: uma ferramenta desenha essa mistura exata de seis direções, faz a média e a guarda numa tabela. A tabela saiu no primeiro hotfix. [[slides]]"
+      ]
+    },
+    {
+      "title": "As fases tinham sido iluminadas para o visual antigo",
+      "text": [
+        "Lâmpadas também podiam quicar, quase de graça. Isso conflitava com a luz colocada à mão e ==quebrava o stealth==. A técnica só se firmou no fim de 2018, com o jogo quase pronto, então só o sol, a lua e o céu quicam. [[slides]]",
+        "O jogo também precisava ficar bom duas vezes. Com ray tracing desligado, lâmpadas escondidas simulam o sol quicando dentro de uma sala. Com ele ligado, o sol faz isso sozinho. Então a equipe tirou os truques de novo e, em casos extremos, mudou a versão comum para combinar. Os slides não prometem que a luz traçada é melhor, só que ela é crível. [[interview]] [[slides]]"
+      ],
+      "number": [
+        "0,2 ms",
+        "para deixar cada lâmpada quicar, numa RTX 2080 Ti"
+      ]
+    }
+  ],
+  "copy": [
+    "Misture primeiro com o histórico reprojetado e só depois filtre o que sobrou.",
+    "Calcule o padrão de desfoque uma vez por quadro, não por pixel. Os slides avisam que por pixel é de 2 a 5 vezes mais lento.",
+    "Mantenha uma cópia simplificada das malhas pesadas para os raios.",
+    "Decida cedo quais luzes podem quicar, antes que os artistas ajustem as fases em volta do visual antigo."
+  ],
+  "avoid": [
+    "Seus níveis e luzes nunca se mexem. Luz pré-calculada custa menos e não tem ruído.",
+    "O alvo não tem hardware de ray tracing. Esses custos foram medidos em placas RTX.",
+    "Stealth ou quebra-cabeças dependem de escuridão definida à mão, e você adiciona o quique tarde demais."
+  ],
+  "sources": {
+    "slides": "O pipeline, as configurações do denoiser, os becos sem saída e a tabela de tempos.",
+    "interview": "A lista curta de conselhos de denoising dos desenvolvedores, e em que o High e o Ultra diferem.",
+    "studio": "A página do próprio estúdio, de antes do lançamento, sobre os truques antigos e por que os raios os substituem.",
+    "nvidia": "A mesma cena com o tracing desligado e ligado, e o que observar nela."
+  },
+  "tried": [
+    "Um único desfoque funcionava mal ou custava caro. Pequenos remendos em cima de pequenos remendos transformaram o filtro no que os slides chamam de criatura de Frankenstein.",
+    "Tentaram reduzir a luz armazenada de 96 bits por pixel para 64 e não conseguiram, principalmente porque o denoiser se apoia na própria saída anterior e precisa da precisão.",
+    "A versão traçada ainda saiu com luz adicionada à mão em alguns pontos raros, para cobrir um bug ou um caso que os raios ainda não suportavam. A 4A pretendia corrigir isso com patches."
+  ],
+  "quotes": [
+    "Amizade é muito frágil: uma pequena mudança pode arruinar completamente a IQ"
+  ]
+}

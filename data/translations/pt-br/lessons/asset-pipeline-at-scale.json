@@ -1,0 +1,42 @@
+{
+  "source": "13042097bab1",
+  "name": "Ferramentas de conteúdo em escala",
+  "title": "Pipelines de assets em escala: caches e dependências",
+  "tagline": "Quando centenas de pessoas alimentam um único build, o pipeline precisa dizer o que fez e por quê",
+  "text": "Um projeto pequeno pode reconstruir tudo na hora do almoço. Com centenas de pessoas adicionando conteúdo todos os dias, um único vínculo descuidado entre dois assets pode fazer milhares de outros serem reconstruídos, e uma mesh quebrada pode ficar debaixo do chão por um ano antes que alguém perceba. A lição sobre pipelines de assets cobre cooking, hashes de conteúdo e caches. Esta é sobre o que dá errado quando o volume e a equipe crescem.\n\nO primeiro problema é o ==grafo de dependências==: o que precisa ser reconstruído quando algo muda. A Bungie construiu o pipeline de Destiny em torno de um, usado por centenas de criadores de conteúdo, e o relato de seu diretor de engenharia insiste no custo de deixar qualquer coisa depender de qualquer coisa: vínculos de aparência inofensiva, assets reunidos em uma única coleção que precisa ser reconstruída por inteiro e mudanças que marcam muito mais trabalho como obsoleto do que deveriam. Para Destiny 2, a equipe chegou a flexibilizar as regras usuais desse tipo de grafo para acelerar a iteração local.\n\nO segundo é o desperdício entre pessoas. Um resultado derivado que uma máquina já produziu não deveria ser feito de novo na próxima, então as equipes compartilham um ==cache==: o derived data cache da Unreal ou o Unity Accelerator.\n\nO terceiro é sequer saber o que há no build. Para The Witcher 3, com cerca de 500.000 entidades posicionadas, um script gravava as propriedades de tudo em um banco de dados que qualquer pessoa podia consultar. Ele encontrou uma luz que projetava sombra com 4.000 m de diâmetro, no subsolo, e mais de 200 meshes com 2.000 triângulos e sem LOD. As ocorrências apareciam como pontos no mapa, e uma execução semanal traçava o burndown.",
+  "sections": {
+    "When to use it": "Use isso quando esperar por builds ou importações começar a aparecer na forma como as pessoas trabalham, quando mais do que um punhado de pessoas adicionar conteúdo ou quando você não conseguir dizer qual asset deixou uma fase lenta. Um relatório de conteúdo sobre o build é barato e útil até para uma equipe pequena. Um grafo de dependências próprio, um serviço de cache compartilhado ou ferramentas de branch não são: aproveite primeiro o que a engine oferece.",
+    "Implementation example": "```\n// após cada build noturno: uma linha por asset e por objeto posicionado\nfor obj in built_world:\n    db.insert(build, obj.asset, obj.map, obj.position, obj.triangles,\n              obj.lods, obj.texture_bytes, obj.shadow_radius, obj.owner)\n\n// regras acordadas pela equipe, executadas como consultas\nSELECT asset, map, position FROM objects\n WHERE triangles > 2000 AND lods = 0;\nSELECT * FROM objects WHERE shadow_radius > 100;\n\n// e para o grafo, a partir do log de build\nfor step in rebuilt:\n    log(step.asset, step.seconds, because = step.changed_input)\n// uma mudança que reconstrói muito mais do que tocou é uma dependência a cortar\n```",
+    "Common mistakes": "Deixar um único arquivo compartilhado, atlas ou coleção virar entrada da maior parte do jogo. Adicionar uma dependência por conveniência sem nunca perguntar o que ela vai invalidar. Fazer cache por nome de arquivo ou horário entre máquinas. Checar orçamentos só na exportação, o que deixa passar o que está errado depois que os assets são posicionados. Relatórios que não citam asset, local nem responsável. Construir um pipeline engenhoso que só quem o escreveu entende."
+  },
+  "question": {
+    "question": "Salvar um ícone pequeno agora reconstrói dois mil assets. O cache funciona e as máquinas são rápidas. O que você investiga?",
+    "answers": [
+      "Quais entradas esses assets declaram, para encontrar o arquivo compartilhado alimentado pelo ícone",
+      "Quantas máquinas de build existem, para dividir as duas mil tarefas entre elas",
+      "Se o cache é grande o suficiente, para que menos saídas sejam descartadas"
+    ],
+    "why": "O problema é a quantidade de trabalho marcada como obsoleta, não a velocidade para fazê-lo. Algum atlas, lista ou tabela compartilhada amarra tudo ao ícone.",
+    "practice": [
+      {
+        "question": "As verificações de exportação passam, mas uma área do mundo aberto roda mal. Qual ferramenta encontra a causa?",
+        "answers": [
+          "Uma tabela de tudo que está posicionado no build, consultada por custo e posição",
+          "Um limite de triângulos mais rígido na exportação, aplicado a toda mesh nova daqui em diante",
+          "Um playtest mais longo nessa área, com testadores relatando onde engasga"
+        ],
+        "why": "O custo vem do que está posicionado junto e de como está posicionado, algo que a exportação nunca vê. Os testadores dizem onde, e a tabela diz quais objetos."
+      },
+      {
+        "question": "Uma equipe de cinco pessoas quer um servidor próprio de cache compartilhado porque as importações parecem lentas. O que fazer primeiro?",
+        "answers": [
+          "Ativar o cache compartilhado da própria engine e medir acertos e tempos novamente",
+          "Projetar o servidor em torno de hashes de conteúdo para que ele cresça com a equipe",
+          "Pedir que todos trabalhem em pastas separadas para importar menos assets"
+        ],
+        "why": "As engines já vêm com cache de equipe. Medir isso custa uma tarde; um servidor próprio é um segundo produto para manter."
+      }
+    ]
+  },
+  "hint": "Etapas rosas estão obsoletas, verdes foram construídas e azuis vieram do cache. Coloque tudo em uma única coleção, ou pare de compartilhar o cache, e conte o que é construído."
+}

@@ -1,0 +1,78 @@
+{
+  "source": "e7f31da70b29",
+  "name": "Flow maps",
+  "title": "Flow maps: água que segue uma direção",
+  "tagline": "deslize uma textura ao longo de um campo vetorial pintado, com duas cópias defasadas escondendo o reset",
+  "text": "Role uma textura de água por um rio e a água desliza em uma única direção atravessando as pedras, como se o rio fosse um tapete rolante. A água de verdade contorna pedras, acelera em estreitamentos e forma redemoinhos em poços.\n\nUm ==flow map== é uma textura cujos pixels armazenam uma direção em vez de uma cor. O shader a lê em cada ponto e desliza a textura de detalhe nessa direção, fazendo a água contornar obstáculos. Deslizar para sempre estica a textura em riscos, então você desliza por um trecho curto e volta ao início. Para esconder o salto, faça duas amostras com a segunda cópia ==meio ciclo atrás== e faça crossfade com uma onda triangular; cada cópia chega a zero exatamente quando reseta. Adicione um offset de ruído por pixel ao tempo para que a superfície inteira não pulse em sincronia, e dê um pequeno salto nas UVs a cada ciclo para que o mesmo padrão não continue passando pela mesma pedra.\n\nÉ barato: a versão da Valve em Left 4 Dead 2 e Portal 2 (Alex Vlachos, SIGGRAPH 2010) custou 2 leituras extras de textura e 21 instruções a mais do que dois normal maps rolando. O mapa em si tem baixa resolução, cerca de 4 texels por metro naqueles jogos, e é produzido com ferramentas próprias. A Valve também mediu que, nas fases de pântano, os jogadores erraram o caminho 17% menos vezes, porque a água mostrava para onde o rio corria.",
+  "sections": {
+    "When to use it": "Use onde a direção do movimento importa e varia: rios contornando pedras, riachos, poços sob cachoeiras, lava, lama, óleo, camadas de nuvens à deriva (o Cloud Layer do HDRP aceita um flowmap), campos de energia. A Valve também usou como dica de gameplay, porque os jogadores seguem a correnteza. Não use em mar aberto, onde a superfície precisa de geometria real de ondas (veja ondas oceânicas), nem em uma corrente uniforme, onde rolagem simples basta. Um flow map é assado (baked), então não reage a um barco ou ao jogador: para esteiras, use simulação dinâmica ou render-to-texture de perturbações. Se objetos flutuam na água, leia os mesmos dados no código de gameplay, como fazem os current maps da Unity e a velocidade de rio da Unreal, ou a superfície e o barco vão discordar.",
+    "Implementation example": "```\n// retorna xy = UV, z = peso; uma chamada por fase\nfloat3 FlowUVW(float2 uv, float2 flow, float time, float phase, float2 jump, float offset) {\n  float t = time + phase;\n  float progress = frac(t);                        // 0..1 dentro do ciclo desta camada\n  float cycle = floor(t);                          // muda a cada reset\n  float3 r;\n  r.xy = uv - flow * (progress + offset) + phase + jump * cycle;   // desliza contra o fluxo\n  r.z  = 1.0 - abs(1.0 - 2.0 * progress);          // triângulo: 0 no reset, 1 na metade\n  return r;\n}\nfloat3 FlowNormal(float2 uv) {\n  float4 fm   = FlowMap.Sample(linearClamp, uv);   // não-sRGB; rg direção, a ruído\n  float2 flow = (fm.rg * 2.0 - 1.0) * _FlowStrength;\n  float  time = _Time * _FlowSpeed + fm.a;         // ruído quebra a pulsação\n  float3 a = FlowUVW(uv * _Tiling, flow, time, 0.0, _Jump, 0.0);\n  float3 b = FlowUVW(uv * _Tiling, flow, time, 0.5, _Jump, 0.0);\n  float3 n = UnpackNormal(Ripples.Sample(repeatSampler, a.xy)) * a.z\n           + UnpackNormal(Ripples.Sample(repeatSampler, b.xy)) * b.z;\n  n.xy *= saturate(length(flow) * 4.0);            // água lenta fica com superfície mais calma\n  return normalize(n);\n}\n```",
+    "Common mistakes": "Importar o flow map como sRGB ou com compressão em bloco agressiva: a direção é dado, então precisa ser linear, e os blocos do DXT1 viram blocos visíveis na distorção; use um formato sem compressão ou de alta qualidade. Esquecer de decodificar × 2 - 1, fazendo todas as direções apontarem para cima e para a direita e a água deslizar para um único lado. Um reset visível: os dois pesos não somam 1, o offset de fase não é exatamente meio ciclo, ou você misturou normais desempacotadas sem renormalizar. Registre wA + wB em tempos aleatórios e confira se permanece em 1. Força alta demais, fazendo a textura borrar em riscos. Mantenha a maior distorção perto de um terço de um tile; se precisar de fluxo mais rápido, aumente a velocidade ou reduza o tiling. Sem ruído e sem salto: todos os pixels resetam no mesmo frame, o que aparece como uma pulsação, e o mesmo padrão se repete em todo ponto. Coloque ruído no canal alfa do mapa e um pequeno salto por ciclo. Um flow map grosseiro demais ou com emenda onde dois tiles se encontram, fazendo a direção dar degraus nas bordas dos texels; pinte ou gere com 4 texels por metro ou mais, e deixe a velocidade cair para zero nas margens."
+  },
+  "family": {
+    "intro": "Formas de fazer uma superfície parecer em movimento, da mais simples em diante.",
+    "rows": [
+      {
+        "name": "Rolagem de UVs",
+        "when": "clássico",
+        "idea": "Soma o tempo à UV, em uma única direção para toda a superfície.",
+        "cost": "Grátis.",
+        "good": "Serve bem para uma corrente uniforme ou esteira.",
+        "bad": "Move-se como uma folha rígida; ignora pedras e curvas; o tile se repete."
+      },
+      {
+        "name": "Flow map de camada única",
+        "when": "1995",
+        "idea": "Desloca a UV pelo vetor de fluxo multiplicado por um valor de progresso que se repete.",
+        "cost": "Uma leitura para o mapa e uma para a textura.",
+        "good": "A direção varia pela superfície.",
+        "bad": "Salto visível a cada reset; a textura borra conforme a distorção cresce."
+      },
+      {
+        "name": "Flow map de duas fases",
+        "when": "2010",
+        "idea": "Mistura duas camadas separadas por meio ciclo com peso em onda triangular; adiciona ruído ao tempo e offsets por ciclo.",
+        "cost": "Duas leituras extras e cerca de 21 instruções em relação a rolar dois normal maps.",
+        "good": "Sem reset visível; a água contorna obstáculos; rodava no custo de Xbox 360 e PCs modestos.",
+        "bad": "Pulsação e repetição se não adicionar o ruído e o salto; distorção limitada a cerca de um terço de um tile."
+      },
+      {
+        "name": "Fluxo com salto, offset e mapas de derivadas",
+        "when": "2018",
+        "idea": "Adiciona salto de UV por ciclo, controles de força e offset de fluxo, e relevo a partir de mapas de derivadas de altura.",
+        "cost": "As mesmas duas fases; mapas de derivadas substituem normal maps.",
+        "good": "Tempo de loop aparente maior, visual ajustável, boa filtragem de relevo.",
+        "bad": "Mais parâmetros para ajustar; código de tutorial de Unity, não um recurso nativo de engine."
+      },
+      {
+        "name": "Current maps de engine e velocidade por spline",
+        "when": "2022",
+        "idea": "A engine controla o campo vetorial e o usa na superfície, em objetos flutuantes e em efeitos.",
+        "cost": "Parte do custo da simulação de água da engine.",
+        "good": "Os mesmos dados movem a água e os barcos.",
+        "bad": "Específico de cada engine; a corrente do HDRP não para e tem velocidade constante."
+      }
+    ]
+  },
+  "question": {
+    "question": "Um shader de rio desliza sua textura ao longo de um flow map com uv - flow * frac(time / 2). A água contorna as pedras, mas a cada 2 segundos ela salta de volta ao início. O que esconde esse salto?",
+    "answers": [
+      "Misturar duas cópias separadas por meio ciclo, para que cada uma fique invisível quando saltar",
+      "Parar após meio ciclo e deixar as pequenas ondulações mostrarem o movimento dali em diante",
+      "Deixar o deslizamento 100 vezes mais lento, para que o salto ocorra apenas a cada poucos minutos"
+    ],
+    "why": "O salto precisa continuar existindo, porque uma textura que desliza para sempre se estica em riscos. Quando uma cópia salta, seu peso é 0, e você vê apenas a outra, que está no meio do deslizamento. Se o deslizamento parar após meio ciclo, o rio fica parado metade do tempo. Se for 100 vezes mais lento, o rio parece congelado.",
+    "practice": [
+      {
+        "question": "Seu rio agora mistura duas cópias da textura. Mas o rio inteiro fica um pouco borrado e volta a ficar nítido no mesmo instante em todo lugar. O que quebra isso?",
+        "answers": [
+          "Adicionar ruído suave ao tempo, para que cada ponto esteja em uma parte diferente do ciclo",
+          "Rodar o ciclo 10 vezes mais rápido, para que ninguém tenha tempo de ver o momento borrado",
+          "Trocar de uma cópia para a outra em um único frame e remover a mistura"
+        ],
+        "why": "Na metade do ciclo as duas cópias ficam misturadas 50/50, e dois padrões misturados têm menos contraste, deixando a água suave. Com ruído no tempo, isso acontece em momentos diferentes em lugares diferentes, e você não vê mais uma pulsação. Um ciclo 10 vezes mais rápido faz o rio piscar. Uma troca seca traz de volta o salto que a mistura escondia."
+      }
+    ]
+  },
+  "hint": "As setas amarelas mostram a corrente amostrada. No reset, a camada que sai tem peso zero. Experimente mais de um terço de tile de deslocamento para esticar as ondulações em volta das pedras."
+}

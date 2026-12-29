@@ -1,0 +1,43 @@
+{
+  "source": "6c26ec78cdd9",
+  "name": "Corpos rígidos em XPBD",
+  "title": "Corpos rígidos em XPBD: contatos e juntas",
+  "tagline": "corrija posições e rotações e depois leia a velocidade de volta",
+  "text": "Role uma bolinha de gude por um arame curvo rápido o bastante para fazer um quarto de volta em um frame. Um solver de velocidade congela cada contato como um plano reto durante toda a resolução, então a bolinha sai do arame e só é pega tarde demais. Um ==solver posicional== recalcula a normal antes de cada correção e acompanha a curva.\n\nCada subpasso faz quatro coisas: prevê para onde cada corpo vai, corrige as restrições movendo e ==rotacionando== os corpos diretamente, define a velocidade pela distância que eles realmente se moveram e depois faz uma passada de velocidade para quique e atrito dinâmico. Müller e colegas constroem contatos e juntas a partir de duas operações, uma correção posicional e uma angular.\n\nUm empurrão em um ponto longe do centro precisa se dividir entre translação e rotação. A ==massa inversa generalizada== faz isso: um sobre a massa, mais um termo que mede o quão fácil é girar o corpo em torno daquele braço de alavanca. A ==compliance== dá às juntas uma maciez em metros por newton, e o multiplicador pode ser lido de volta como a força na junta.\n\nO método é compacto e aguenta grandes razões de massa quando dividido em subpassos: o artigo move rodas de carro a partir de um braço de servo 760 vezes mais leve. Ele exige muitos passos pequenos, os autores recomendam precisão dupla para eles e apontam o tremor em pilhas altas como um problema em aberto. Catto achou difícil acertar o atrito na versão do Solver2D.",
+  "sections": {
+    "When to use it": "Na sua própria simulação em que corpos rígidos precisam se acoplar fortemente com cordas, tecidos ou partes moles que já usam dinâmica baseada em posição, ou onde contatos deslizam sobre formas curvas em alta velocidade. Para um jogo comum em Unity, Unreal ou Godot, use a engine nativa.",
+    "Implementation example": "```\n// por subpasso h, uma passada. q = orientação, I = tensor de inércia, w = velocidade angular\npredict:  xp = x;  v += h*f/m;  x += h*v\n          qp = q;  w += h*inv(I)*(torque - cross(w, I*w))\n          q += 0.5*h*quat(w, 0)*q;  normalize(q)\ncorrect two points r1, r2 (dos centros, em world space) pelo vetor C de comprimento c:\n          n = C/c\n          g1 = 1/m1 + dot(cross(r1,n), inv(I1)*cross(r1,n));  igual para g2\n          dl = (-c - alpha/h^2 * lambda) / (g1 + g2 + alpha/h^2);  lambda += dl\n          p = dl*n\n          x1 += p/m1;  x2 -= p/m2\n          q1 += 0.5*quat(inv(I1)*cross(r1,p), 0)*q1\n          q2 -= 0.5*quat(inv(I2)*cross(r2,p), 0)*q2\nvelocity: v = (x - xp)/h;  dq = q*inverse(qp);  w = 2*dq.xyz/h;  if dq.w < 0: w = -w\n```",
+    "Check signs and units": "Duas linhas do artigo, na cópia do site do autor, não passam em um teste unitário. A correção acima move o corpo 1 contra C, então C precisa ser o erro do corpo 1 em relação ao corpo 2, como acontece nos contatos. A seção de juntas define o deslocamento como r2 menos r1 e o erro da dobradiça como a1 cross a2, o que empurra os corpos ainda mais para fora de linha: use r1 menos r2 e a2 cross a1. E a mudança de atrito dinâmico, h vezes o coeficiente vezes a força normal, é um impulso: multiplique-a por g1 + g2 antes de limitá-la à velocidade de deslizamento, ou uma caixa de 10 kg para dez vezes antes de uma caixa de 1 kg.",
+    "Common mistakes": "Condicionar o atrito estático ao multiplicador tangencial guardado, que é zero na primeira passada, fazendo todo corpo deslizante parar seco: teste o multiplicador que a correção produziria, comparando magnitudes com o coeficiente de atrito vezes o normal. Aplicar restituição a velocidades minúsculas, fazendo corpos parados vibrarem: o artigo desliga isso abaixo do dobro da velocidade que a gravidade adiciona em um subpasso. Manter a velocidade posicional após um impacto, que é apenas a profundidade de penetração dividida por h. Ler velocidade a partir de posições grandes no mundo em precisão simples."
+  },
+  "question": {
+    "question": "No seu solver XPBD, uma caixa de 10 kg desliza um décimo da distância de uma caixa de 1 kg no mesmo chão. Onde você procura o erro?",
+    "answers": [
+      "Na mudança de velocidade do atrito, que precisa da massa inversa generalizada",
+      "No teste de atrito estático, que precisa da força normal do passo anterior",
+      "Na contagem de subpassos, que precisa crescer com a massa do corpo deslizante"
+    ],
+    "why": "O impulso de atrito cresce com a massa e a mudança de velocidade é esse impulso vezes a massa inversa, então a distância de deslizamento não deve depender da massa.",
+    "practice": [
+      {
+        "question": "Dois corpos ligados em um ponto se afastam cada vez mais rápido a cada passo, embora cada correção tenha o tamanho certo. Qual é a falha provável?",
+        "answers": [
+          "O vetor de erro aponta do corpo 1 para o corpo 2 em vez do contrário",
+          "A compliance é zero, então o multiplicador não tem com o que amortecer",
+          "O quatérnion é renormalizado com frequência demais, o que desfaz cada rotação"
+        ],
+        "why": "A atualização move o corpo 1 contra o vetor de erro. Um erro invertido faz cada correção aumentar a folga."
+      },
+      {
+        "question": "Uma escultura de mármore funciona bem, mas uma pilha de caixas parada no mesmo solver vai se desmontando aos poucos com tremores. O que condiz com os limites do método?",
+        "answers": [
+          "Amortecimento ou um solver de velocidade para pilhas, já que normais atualizadas podem fazê-las tremer",
+          "Menos subpassos para toda a cena, para que a pilha receba menos movimento",
+          "Apenas um corte maior de restituição, já que o quique é a única fonte de energia"
+        ],
+        "why": "Os autores listam a estabilidade de pilhas sob direções de restrição atualizadas como um problema em aberto. Teste pilhas cedo."
+      }
+    ]
+  },
+  "hint": "Nada aqui toca uma animação: um motor gira uma manivela, e 108 juntas e a areia fazem o resto. Dê uma baleia para ele carregar, depois tire subpassos e veja as juntas se soltarem. Puxe qualquer haste com o ponteiro. A cor de uma haste mostra a força nas juntas dela. Desligue “Joints also turn parts” para ver por que um puxão longe do meio precisa girar um corpo além de deslocá-lo."
+}

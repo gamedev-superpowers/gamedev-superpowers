@@ -1,0 +1,78 @@
+{
+  "source": "20d292876f00",
+  "name": "Ondas oceânicas: Gerstner e FFT",
+  "title": "Ondas oceânicas em jogos: Gerstner vs FFT",
+  "tagline": "some algumas ondas trocoidais afiadas, ou rode uma FFT inversa em um espectro de vento para um mar real",
+  "text": "Some algumas ondas senoidais em um plano grande e você obtém colinas verdes suaves, não um mar. Ondas reais de vento têm cristas afiadas e cavados largos e planos, e do convés de um navio o mar nunca se repete.\n\nUma ==onda de Gerstner== copia o que a água faz: perto da superfície a água se move em círculos, então cada vértice sobe e desce e também vai para frente e para trás ao longo da onda, aglomerando-se sob a crista. Um número define o formato: a inclinação k·A é 0 para uma senoide, cerca de 1 para uma cúspide pontuda e, acima de 1, a crista faz um laço sobre si mesma. Some de 4 a 16 ondas e você tem um oceano analítico barato que a CPU também pode avaliar para flutuar barcos. O ==oceano FFT== de Jerry Tessendorf (curso da SIGGRAPH, 2001) segue a rota estatística usada em filmes e jogos desde então: escolha um vento, construa um espectro aleatório de amplitudes de onda (Phillips ou JONSWAP), avance cada componente com a relação de dispersão em águas profundas ω = √(g·k) e rode uma ==FFT inversa== para obter as alturas. FFTs extras dão inclinações e um deslocamento horizontal para cristas picadas; onde seu jacobiano cai abaixo de zero, a crista dobra sobre si mesma e a espuma vai ali.\n\nUma grade FFT de 128 a 512 por lado se repete sem emendas, e a repetição aparece do ar, então jogos empilham vários tamanhos de patch (cascatas), como fazem Atlas e Sea of Thieves. O custo é um punhado de FFTs 2D por cascata por frame na GPU, além da leitura de volta na CPU ou da matemática duplicada para qualquer coisa que precise flutuar.",
+  "sections": {
+    "When to use it": "Use Gerstner para água estilizada, mobile, lagos e baías, e em qualquer lugar onde o gameplay precise de alturas exatas na CPU (barcos, flutuabilidade, física em rede), porque a fórmula é analítica. Use um oceano FFT quando o estado do mar for em si um recurso: tempestades, vento que muda de calmo a agitado, um horizonte cheio de ondulação ou visual fotográfico. Não construa nenhum dos dois para um lago pequeno, uma poça ou um rio: normal maps deslizando, ou flow maps para rios, ficam iguais nessa escala e não custam quase nada. Se você só vê algumas ondas da praia, quatro ondas de Gerstner mais um normal map bastam. Se sua engine já traz um sistema de água (HDRP Water, o plugin Unreal Water), comece por lá e substitua apenas por um recurso que falte.",
+    "Implementation example": "```\n// Gerstner: posição no mundo de um ponto da superfície que começou em xz0 (unidades: metros, segundos)\nfloat3 Gerstner(float2 xz0, float t, out float3 N, out float J) {\n  float3 p = float3(xz0.x, 0, xz0.y);\n  N = float3(0, 1, 0);  float jxx = 1, jzz = 1, jxz = 0;\n  for (int i = 0; i < WAVES; i++) {\n    float k  = 6.2831853 / wave[i].length;\n    float w  = sqrt(9.81 * k);                       // dispersão em águas profundas\n    float2 d = wave[i].dir;                          // vetor unitário\n    float A  = wave[i].amp;\n    float Q  = wave[i].steep / (k * A * WAVES);      // inclinação 0..1 dividida entre todas as ondas\n    float ph = k * dot(d, xz0) - w * t + wave[i].phase;\n    p.xz += Q * A * d * cos(ph);                     // puxa em direção à crista\n    p.y  += A * sin(ph);\n    N.xz -= d * (k * A * cos(ph));\n    N.y  -= Q * k * A * sin(ph);\n    jxx -= Q * k * A * d.x * d.x * sin(ph);  jzz -= Q * k * A * d.y * d.y * sin(ph);\n    jxz -= Q * k * A * d.x * d.y * sin(ph);\n  }\n  N = normalize(N);  J = jxx * jzz - jxz * jxz;      // 1 = plano, perto de 0 = crista prestes a dobrar: espuma abaixo de ~0.3\n  return p;\n}\n// Esboço FFT, por cascata (tamanho do patch Lp, N x N):\n//  uma vez: h0(k) = (gauss() + i*gauss()) * sqrt(Spectrum(k, wind) / 2)      k = 2*pi*(n, m) / Lp\n//  frame:   h(k,t) = h0(k)*e^{i w t} + conj(h0(-k))*e^{-i w t},  w = sqrt(g*|k|)\n//           FFT inversa de h, i*kx*h, i*kz*h          -> altura, inclinações\n//           FFT inversa de -i*kx/|k|*h, -i*kz/|k|*h   -> deslocamento D (escale por l, cerca de -1 com e^{+ikx})\n//           FFT inversa de kx*kx/|k|*h, kz*kz/|k|*h, kx*kz/|k|*h -> dDx/dx, dDz/dz, dDx/dz\n//           J = (1 + l*dDx/dx)*(1 + l*dDz/dz) - (l*dDx/dz)^2 ; foam += J < 0.2 ; foam *= decay\n```",
+    "Common mistakes": "Somar inclinação sem limite, fazendo as cristas formarem laços e as normais inverterem; mantenha a soma de Q·k·A abaixo de 1 e imprima o valor. Ler a altura para um barco em (x, z) avaliando a onda em (x, z), quando o ponto da superfície que termina ali começou em outro lugar: o deslocamento horizontal exige invertê-lo (algumas iterações de ponto fixo) ou o barco flutua ao lado da onda. Usar o sinal errado para o choppiness em um oceano FFT, fazendo os cavados ficarem afiados e as cristas arredondadas; o sinal depende da sua convenção de FFT, então olhe um perfil e inverta. Deixar o tiling aparecer: um único patch se repete a cada poucas centenas de metros e a espuma deixa isso óbvio, então adicione cascatas com tamanhos que não sejam múltiplos entre si. Comprimentos de onda espaçados igualmente e direções quase iguais, o que cria um padrão moiré visível; use razões como 0,7, fases aleatórias e espalhe as direções ao redor do vento. Calcular normais a partir da mesh deslocada por diferenças finitas com uma grade grosseira, fazendo a iluminação estalar quando o LOD muda; use a normal analítica ou as inclinações da FFT, e esmaeça as ondas pequenas com a distância."
+  },
+  "family": {
+    "intro": "Formas de mover uma superfície de água, da mais barata para a mais cara.",
+    "rows": [
+      {
+        "name": "Normal maps deslizando",
+        "when": "clássico",
+        "idea": "Mantenha a mesh plana e deslize um ou dois normal maps sobre ela em direções diferentes.",
+        "cost": "Uma ou duas leituras de textura.",
+        "good": "Funciona em todo lugar; ideal para lagos pequenos, poças e mar distante.",
+        "bad": "A silhueta fica plana; sem ondas grandes; o tiling aparece."
+      },
+      {
+        "name": "Soma de senoides",
+        "when": "2004",
+        "idea": "Some um punhado de ondas senoidais no vertex shader e tire a normal de suas derivadas.",
+        "cost": "Alguns sin e cos por vértice por onda.",
+        "good": "Barato, analítico, legível na CPU.",
+        "bad": "Cristas arredondadas; parece marola de lago em escala de tempestade."
+      },
+      {
+        "name": "Ondas de Gerstner",
+        "when": "2004",
+        "idea": "Mova cada ponto em círculo: para cima e para baixo mais em direção à crista, com controle de inclinação; some de 4 a 16.",
+        "cost": "A mesma soma mais um termo horizontal; precisa de uma mesh subdividida ou tesselada.",
+        "good": "Cristas afiadas, normais analíticas e teste de espuma, flutuabilidade exata; modelo padrão do Unreal Water.",
+        "bad": "Ajustado à mão e regular; forma laços se a inclinação somar acima de 1."
+      },
+      {
+        "name": "Oceano FFT",
+        "when": "2001",
+        "idea": "Gere um espectro aleatório de ondas a partir do vento e rode uma FFT inversa a cada frame para altura, inclinação e deslocamento picado.",
+        "cost": "Várias FFTs 2D inversas por frame (altura, inclinações, deslocamento); grades de 128 a 512 por lado são típicas.",
+        "good": "Vento e estado do mar dirigem o visual; variedade natural; espuma por jacobiano.",
+        "bad": "Repete em tiles; precisa de compute; ler alturas de volta na CPU é trabalhoso."
+      },
+      {
+        "name": "FFT em cascata com espectros empíricos",
+        "when": "2015",
+        "idea": "Some vários patches FFT de tamanhos diferentes, usando espectros JONSWAP ou TMA com dispersão direcional.",
+        "cost": "Um conjunto FFT por cascata; um controle de taxa de atualização pode rodar as cascatas abaixo do frame rate.",
+        "good": "Sem tiling visível à distância; de calmo a tempestade a partir de vento, pista e profundidade.",
+        "bad": "Mais memória e ajuste; as cascatas precisam ser dimensionadas para que suas ondas não interfiram."
+      }
+    ]
+  },
+  "question": {
+    "question": "Um oceano move seus pontos para cima e para baixo com uma soma de ondas senoidais, y = A * sin(kx - wt). Parece colinas verdes suaves em vez de ondas ao vento. O que uma onda de Gerstner adiciona?",
+    "answers": [
+      "Ela também move os pontos para o lado em direção à crista, deixando as cristas afiadas e os cavados largos",
+      "Ela adiciona espuma que desliza sobre as cristas com o vento, fazendo ondas redondas parecerem agitadas",
+      "Ela transforma o seno em dente de serra, deixando um lado de cada onda mais íngreme que o outro"
+    ],
+    "why": "A água perto da superfície se move em círculos, então um ponto vai para frente e para trás além de subir e descer. Os pontos se juntam sob a crista e se espalham no cavado, com o mesmo número de vértices. Espuma cobre uma forma redonda sem mudá-la. Um dente de serra inclina para um lado, enquanto ambos os lados de uma onda de Gerstner são igualmente íngremes.",
+    "practice": [
+      {
+        "question": "Seu barco pergunta à fórmula de Gerstner a altura da água em sua própria posição (x, z). Na tela ele flutua 1,5 m ao lado da crista e corta ondas íngremes. Por quê?",
+        "answers": [
+          "A fórmula também move pontos para o lado, então a água em (x, z) começou em outro lugar",
+          "A GPU calcula com o dobro de dígitos da CPU, então as duas vão se afastando",
+          "O seno da GPU difere do seno da CPU além de 100 m do centro"
+        ],
+        "why": "A fórmula G(x, z) dá a altura do ponto que começou em (x, z), e esse ponto se moveu para o lado desde então. Encontre o ponto que termina sob o barco: chute um, veja onde ele cai, corrija o chute e repita 2 ou 3 vezes. Então leia sua altura. Diferenças em dígitos ou no seno são muito menores que 1,5 m."
+      }
+    ]
+  },
+  "hint": "Em cima: três ondas de Gerstner. Cada ponto da água se move em círculo, então as cristas afiam e os cavados achatam; a linha pontilhada são as mesmas ondas como senoides simples. Empurre a inclinação além de 1 e o jacobiano fica negativo: a crista dobra em um laço. Embaixo: um oceano FFT de Tessendorf 64 × 64 ao vivo. Um único patch repetido mostra emendas; cascatas de tamanhos diferentes quebram o padrão. A espuma marca onde a superfície comprime (jacobiano abaixo de cerca de 0,4)."
+}

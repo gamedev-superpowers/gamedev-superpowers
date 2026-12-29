@@ -1,0 +1,97 @@
+{
+  "source": "61e3e593c2c0",
+  "title": "Como o servidor do Fortnite parou de perguntar sobre cada objeto",
+  "tldr": {
+    "problem": "Com ==100 jogadores e cerca de 50.000 objetos replicados==, perguntar a cada objeto sobre cada conexão sobrecarrega o processador do servidor.",
+    "trick": "Mantenha ==listas que duram entre frames== e são compartilhadas entre os jogadores, como uma lista por quadrado do mapa.",
+    "price": "O código do jogo precisa ==avisar o sistema quando as coisas mudam==, e alguém precisa escrever regras para os casos especiais.",
+    "steal": "Faça uma ==triagem grosseira e barata primeiro==, para que as checagens exatas de distância e prioridade rodem numa lista curta."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "Epic Games",
+      "A Epic criou o plugin Replication Graph para o seu battle royale e o distribui com a Unreal Engine."
+    ],
+    [
+      "Jogadores",
+      "100 por partida",
+      "Cada jogo começa com essa quantidade de jogadores conectados."
+    ],
+    [
+      "Objetos",
+      "cerca de 50.000",
+      "São os atores do mapa que o servidor pode precisar enviar."
+    ],
+    [
+      "Lançado",
+      "Unreal Engine 4.20",
+      "A transmissão ao vivo apresenta isso como uma das principais otimizações de servidor feitas para o jogo."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Veja por que perguntar a cada objeto falha",
+      "text": [
+        "No método mais antigo da Unreal, cada objeto responde por si mesmo, por meio de funções que dizem se um jogador deve recebê-lo e com que urgência. O servidor não tem como saber quando as respostas vão mudar, então precisa ==perguntar de novo e de novo==. [[live]]",
+        "O custo cresce com as conexões e os objetos juntos. Atualizar com menos frequência ou em turnos economizaria tempo de processador, mas cada jogador veria dados mais antigos. [[docs]]"
+      ],
+      "number": [
+        "50.000",
+        "atores, para 100 conexões"
+      ]
+    },
+    {
+      "title": "Mantenha as listas entre os frames",
+      "text": [
+        "O sistema novo é um grafo de ==nós==. Para cada conexão, o servidor pede ao grafo as listas de objetos a enviar. Um nó pode manter uma lista pronta, montá-la sob demanda ou usar uma que o código do jogo mantém. [[live]]",
+        "Como as listas persistem, boa parte do trabalho é ==compartilhada entre jogadores e frames==. Estados de jogador, objetos de time e coisas que importam a um único dono ganham nós próprios, já que ordená-los por lugar não faz sentido. [[live]]",
+        "O blog da Epic mostra a organização geral do grafo que o Fortnite usa, e diz que o código passou por testes pesados no jogo em produção. [[blog]]"
+      ]
+    },
+    {
+      "title": "Registre cada objeto em toda célula que ele alcança",
+      "text": [
+        "A maioria dos objetos só importa por perto, então o mapa é cortado numa ==grade plana== com uma lista por célula. Um objeto não é registrado só onde está: um baú entra em toda célula que o seu alcance visível toca. [[live]]",
+        "Assim, um jogador só lê a lista da célula em que está, sem medir a distância até cada objeto da ilha. [[live]]"
+      ]
+    },
+    {
+      "title": "Meça a distância na lista curta",
+      "text": [
+        "Estar na lista não quer dizer ser enviado. A grade é uma ==primeira passada grosseira==, como as que os motores de física fazem, e ainda vêm uma checagem de distância e uma ordenação por prioridade. [[live]]",
+        "O ponto é onde a checagem roda. Em um lugar qualquer, cerca de ==45.000 objetos ficam bem longe==, e medir cada um deles para 100 conexões a cada frame somaria muito. O engenheiro estima que a grade deixa alguns por cento para olhar. [[live]]"
+      ],
+      "number": [
+        "45.000",
+        "objetos normalmente longe de um ponto qualquer"
+      ]
+    },
+    {
+      "title": "Trate de forma diferente o que está parado e o que tem dono",
+      "text": [
+        "Cada célula separa objetos que ==nunca se mexem==, os que costumam se mexer e os que podem adormecer. Uma arma largada pode rolar morro abaixo, depois assenta e deixa de precisar de checagens de posição. [[live]]",
+        "O personagem do próprio jogador, o inventário e a arma atual não precisam de lista guardada: o servidor pode ==procurá-los pela conexão== na hora de reunir os dados. No lobby, onde todos ficam juntos, as taxas de atualização são reduzidas e depois restauradas. [[live]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Mantenha as listas de relevância vivas entre os frames e compartilhe-as entre os jogadores.",
+    "Registre um objeto em toda célula da grade que o alcance cruza, e depois confira a distância exata.",
+    "Imprima o grafo e o que cada conexão puxou dele, e depois encolha essa lista."
+  ],
+  "avoid": [
+    "O jogo é pequeno. O engenheiro da Epic chama isso de trabalho avançado, para cerca de 100 jogadores e uma quantidade enorme de objetos.",
+    "Todo mundo precisa saber de quase tudo, como numa arena pequena. Uma grade não filtraria nada.",
+    "O projeto é feito só em Blueprint. Os nós são escritos em C++, e o engenheiro não usaria isso ali."
+  ],
+  "sources": {
+    "live": "Os engenheiros da Epic percorrem o código e o grafo próprio do Fortnite.",
+    "blog": "A versão curta, com uma imagem da organização geral do grafo do Fortnite.",
+    "docs": "A referência, com a escala de uma partida e como ativar o sistema."
+  },
+  "tried": [
+    "A Epic usou um octree, uma árvore de caixas aninhadas, para ordenar os objetos por lugar. Ele tinha desvantagens, e uma grade simples o substituiu.",
+    "O código antigo perguntava, para cada objeto e cada jogador, se esse jogador tinha carregada a parte do mapa do objeto. Com 30 partes ou mais, isso virou um gargalo. Agora cada parte tem a própria lista, que é pulada inteira."
+  ]
+}

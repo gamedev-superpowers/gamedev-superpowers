@@ -1,0 +1,52 @@
+{
+  "source": "08d3936d17b9",
+  "name": "Hi-Z occlusion culling",
+  "title": "Hi-Z occlusion culling na GPU",
+  "tagline": "uma pirâmide das profundidades mais distantes responde “isso está oculto?” em quatro leituras",
+  "text": "Fique em uma rua de cidade e a maioria dos prédios da fase está atrás dos que estão na sua frente, mas o frustum culling ainda envia todos eles para a GPU. Você quer pular objetos que estão ocultos, e quer saber disso antes de desenhá-los, para milhares de objetos, a cada frame.\n\nA resposta, de Greene, Kass e Miller (SIGGRAPH 1993), é uma ==pirâmide Hi-Z==. Pegue o depth buffer e construa uma cadeia de mips onde cada texel guarda a profundidade mais distante dos quatro abaixo dele. Um texel no nível 5 diz então: tudo neste quadrado de 32 por 32 pixels está pelo menos tão perto quanto isso. Para testar um objeto, projete sua bounding box na tela, escolha o nível em que a caixa cobre no máximo 2 por 2 texels e leia esses ==quatro texels==. Se o ponto mais próximo do objeto estiver mais longe do que todos os quatro, nada dele pode aparecer, e ele é descartado. Cada teste custa quatro leituras, quer o objeto cubra 10 pixels ou 10.000.\n\nO teste é ==conservador==: um texel grosso que cobre uma fresta em uma parede guarda a profundidade do céu atrás dela, então um objeto escondido atrás dessa parede pode sobreviver. Isso só custa um draw desperdiçado, nunca um objeto sumindo. Engines orientadas à GPU rodam isso em um compute shader contra a profundidade do frame anterior e depois retestam os rejeitados contra a do frame atual (two-phase culling), para que objetos nunca apareçam com atraso.",
+  "sections": {
+    "When to use it": "Use Hi-Z culling em cenas com muita oclusão: cidades, interiores, florestas, terrenos com colinas e em renderizadores orientados à GPU com milhares de instâncias. Seu valor é baixo em cenas abertas e planas onde pouca coisa esconde outra, e em cenas pequenas onde a passagem de culling custa mais do que os draws que remove.",
+    "Implementation example": "```\n// Profundidade projetada convencional, far = 1. Preencha a base até potências de dois com profundidade far.\nif crossesNearPlane(obj.bounds): appendDraw(obj); return\nrect, zNear = clippedPixelBoundsAndNearestProjectedDepth(obj.bounds)\nlod = clamp(ceil(log2(max(1, rect.width, rect.height))), 0, lastMip)\nlo = clampToMip(floor(rect.min / exp2(lod)), lod)\nhi = clampToMip(floor(rect.max / exp2(lod)), lod)\nd = maxOfFourTexelFetches(hiz, lod, lo, (lo.x,hi.y), (hi.x,lo.y), hi)\nif zNear <= d: appendDraw(obj)\n```",
+    "Common mistakes": "Construir a pirâmide com min em vez de max (ou o contrário com reversed Z), o que descarta objetos visíveis. Escolher um nível de mip fino demais, onde a caixa cobre mais de 2 por 2 texels, e ler apenas quatro deles. Tamanhos de profundidade que não são potência de dois, onde a última linha ou coluna é perdida na pirâmide. Usar apenas a profundidade do frame anterior, fazendo objetos revelados por um giro rápido de câmera aparecerem um frame atrasados. Ler os resultados de visibilidade de volta para a CPU, o que trava o pipeline ou gera dois frames de atraso.",
+    "Why it matters today": "O Hi-Z culling é o teste de oclusão dentro de quase todo renderizador orientado à GPU, incluindo o cluster culling do Nanite e o pipeline de Assassin's Creed Unity. Ele não precisa de nada além do depth buffer que você já tem, então também funciona onde a visibilidade pré-calculada não pode, como mundos dinâmicos e procedurais."
+  },
+  "question": {
+    "question": "Uma parede esconde um prédio inteiro, e bem ao lado desse ponto há uma porta aberta na parede. O teste Hi-Z lê quatro texels no mip 6 e mantém o prédio. Isso é um bug?",
+    "answers": [
+      "Não: um texel também cobre a porta, então ele guarda a profundidade distante atrás dela",
+      "Sim: cada texel deveria guardar a profundidade mais próxima, para que uma porta não conte",
+      "Sim: para um objeto grande o teste deveria ler cada pixel no mip 0 em vez disso"
+    ],
+    "why": "Um texel no mip 6 cobre 64 x 64 pixels e guarda a profundidade mais distante entre eles. Com a porta dentro desse quadrado, o teste não consegue provar que o prédio está oculto, então ele é desenhado. Um draw desperdiçado é o preço. Se os texels guardassem a profundidade mais próxima, objetos visíveis seriam removidos. Ler cada pixel tornaria objetos grandes lentos de testar.",
+    "practice": [
+      {
+        "question": "Você migra sua engine para reversed Z, onde near é 1 e far é 0. Agora sua passagem de Hi-Z esconde caixas que estão totalmente visíveis, embora você tenha invertido a comparação final. O que mais precisa mudar?",
+        "answers": [
+          "Construir cada nível com o mínimo dos quatro texels abaixo dele",
+          "Escolher um nível mais grosso, para que cada teste cubra uma área maior",
+          "Preencher a base da pirâmide com 1 onde ela passa da tela"
+        ],
+        "why": "Cada texel precisa guardar a profundidade mais distante, que em reversed Z é o menor número. Um máximo agora guarda o mais próximo, então qualquer coisa atrás de um único pixel próximo é descartada, e preencher com 1 preencheria com a profundidade mais próxima."
+      },
+      {
+        "question": "Você testa objetos apenas contra a pirâmide de profundidade do frame anterior. Quando o jogador gira rápido, portas e props aparecem um frame atrasados. O que você adiciona?",
+        "answers": [
+          "Um segundo teste dos objetos rejeitados contra a profundidade do frame atual",
+          "Bounding boxes maiores, para que mais objetos passem no primeiro teste",
+          "Uma leitura de volta para a CPU dos resultados, para corrigir a lista antes de desenhar"
+        ],
+        "why": "Depois que os primeiros sobreviventes são desenhados, uma pirâmide nova mostra quais objetos rejeitados agora estão visíveis, e eles são desenhados no mesmo frame. Caixas maiores não cobrem um giro rápido, e um readback trava ou chega ainda mais tarde."
+      },
+      {
+        "question": "O retângulo na tela de um objeto tem 48 por 20 pixels. Seu shader escolhe o nível 5 da pirâmide pelo lado menor e lê os quatro texels dos cantos, e alguns objetos visíveis somem. Qual é a correção?",
+        "answers": [
+          "Escolher o nível pelo lado de 48 pixels, o que dá nível 6",
+          "Escolher o nível pela área do retângulo, como um lado de quadrado",
+          "Ficar no nível 5 e aproximar um pouco a profundidade do objeto"
+        ],
+        "why": "Um texel de 32 pixels é mais estreito que o retângulo, então ele pode abranger três colunas e as leituras dos cantos pulam a do meio. A área dá cerca de 31 pixels e o mesmo nível, e um ajuste na profundidade não lê os texels que faltaram."
+      }
+    ]
+  },
+  "hint": "Esquerda: a tela, com 64 x 32 texels de profundidade. Os prédios gravam profundidade (mais escuro é mais longe). Cada caixa é um objeto a testar. Direita: a pirâmide Hi-Z, onde cada texel guarda a profundidade mais distante dos quatro abaixo dele. Para cada caixa, o teste escolhe o nível em que a caixa cobre no máximo 2 x 2 texels e compara sua profundidade mais próxima com esses quatro: se a caixa estiver atrás de todos eles, está oculta. Caixas laranjas estão ocultas, mas foram mantidas mesmo assim: o texel grosso também cobriu uma fresta na parede. Esse é o preço de ler 4 texels em vez de centenas."
+}

@@ -60,7 +60,11 @@ SITE_SEARCHES = {
     "how to make an fps": ("Paths", "Make a shooter"),
 }
 # A search on the page of another language, and the address the first result leads to.
-OTHER_SEARCHES = {"pt-br": ("como fazer easing", "/pt-br/lessons/easing/"), "zh": ("缓动", "/zh/lessons/easing/")}
+OTHER_SEARCHES = {
+    "pt-br": ("como fazer easing", "/pt-br/lessons/easing/"),
+    "zh": ("缓动", "/zh/lessons/easing/"),
+    "ja": ("イージング", "/ja/lessons/easing/"),
+}
 
 # The picture scripts, on a gray frame with a white square and on the same frame without it.
 PICTURES = {

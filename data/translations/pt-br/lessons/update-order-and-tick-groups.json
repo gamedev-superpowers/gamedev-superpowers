@@ -1,0 +1,33 @@
+{
+  "source": "7988494fc105",
+  "name": "Ordem de atualização e tick groups",
+  "title": "Ordem de execução de scripts e tick groups",
+  "tagline": "quem roda primeiro em cada frame decide se algo fica um frame atrasado",
+  "text": "Seu jogo roda travado a 120 frames por segundo e, ainda assim, a espada na mão do herói fica visivelmente atrás da mão quando ele vira. Nada está lento. A espada simplesmente leu a posição da mão antes de a animação movê-la, então ela está sempre desenhando onde a mão estava um frame atrás.\n\nA cada frame a engine atualiza muitos objetos, e a ==ordem de atualização== decide o que cada um vê. As engines oferecem ==fases== para isso: input, passos fixos de física, gameplay, animação e IK, um late update para coisas presas a outras coisas, câmera e depois renderização. A Unity tem Update, FixedUpdate e LateUpdate, além de Script Execution Order; a Unreal tem ==tick groups== (PrePhysics, DuringPhysics, PostPhysics, PostUpdateWork) e pré-requisitos de tick entre atores; a Godot tem _process e _physics_process com prioridades. A regra é que os dados fluem em uma só direção: input, simulação, animação, anexos, câmera, render.\n\nO custo é que a ordem é uma decisão de design que você precisa tomar de propósito e continuar mantendo. Todo novo sistema precisa de uma fase e, às vezes, de uma dependência explícita de outro sistema, e uma dependência na direção errada traz o atraso de um frame de volta na hora. Uma visão de debug que lista os sistemas na ordem em que rodaram vale mais do que qualquer regra.",
+  "sections": {
+    "When to use it": "Sempre, mas importa mais para câmeras, anexos, personagens com IK, objetos guiados por física e qualquer coisa que leia o transform de outro objeto. Decida cedo; desembaraçar isso depois é doloroso.",
+    "Implementation example": "```\nphases = [Input, PreSim, Fixed, Sim, Anim, PostAnim, Camera, UI]\n\ndef frame(dt):\n    run(Input)\n    run(PreSim, dt)\n    acc += dt\n    while acc >= FIXED: run(Fixed, FIXED); acc -= FIXED\n    run(Sim, dt)\n    run(Anim, dt)        // poses e IK\n    run(PostAnim, dt)    // armas encaixam na pose final da mão\n    run(Camera, dt)      // segue o transform final do jogador\n    run(UI, dt)\n    render(alpha = acc / FIXED)\n\ndef run(phase, dt):\n    for s in topoSort(systems[phase], by=dependsOn): s.update(dt)\n```",
+    "Common mistakes": "Câmeras no Update em vez de depois do movimento e da animação, causando tremulação. Depender da ordem em que objetos por acaso são criados ou carregados, que muda entre editor e build. Ler resultados da física na mesma fase em que são escritos. Milhares de pequenas chamadas de Update por objeto com alto custo por chamada. Usar script execution order ou pré-requisitos de tick como curativo em centenas de scripts em vez de corrigir o fluxo de dados. Misturar movimento dependente da taxa de frames no passo fixo de física ou o contrário."
+  },
+  "question": {
+    "question": "Seu jogo roda a 120 fps constantes. A espada na mão do jogador está sempre um frame atrás da mão, e você percebe quando o personagem vira. Qual é a causa?",
+    "answers": [
+      "A espada é posicionada antes de a animação mover a mão",
+      "O esqueleto da mão é atualizado apenas 60 vezes por segundo",
+      "Um objeto filho recebe a posição do pai com um frame de atraso"
+    ],
+    "why": "A espada lê a posição da mão cedo demais e pega a do frame anterior. Atualize-a em um grupo posterior, depois da animação. O esqueleto é animado em todo frame, e as engines propagam a posição do pai no mesmo frame.",
+    "practice": [
+      {
+        "question": "Uma caixa de física se move no FixedUpdate a 50 Hz. A câmera se move no Update a 144 Hz. A caixa dá trancos enquanto todo o resto parece suave. O que corrige isso?",
+        "answers": [
+          "Desenhar a caixa interpolada entre suas duas últimas posições de física",
+          "Mover a câmera no FixedUpdate também, a 50 Hz",
+          "Rodar a física no Update, usando a duração de cada frame"
+        ],
+        "why": "A caixa ganha uma nova posição 50 vezes por segundo, então em uma tela de 144 Hz algumas posições ficam por dois frames e outras por três. Interpolar entre as duas últimas preenche as lacunas. Uma câmera a 50 Hz faz tudo dar trancos, e física com passos variáveis dá resultados variáveis."
+      }
+    ]
+  },
+  "hint": "Um robô balança uma espada. A imagem pequena amplia a mão."
+}

@@ -1,0 +1,51 @@
+{
+  "source": "061527480e5c",
+  "name": "Mistura de CRT e vídeo composto",
+  "title": "Como TVs CRT misturavam dithering: vídeo composto explicado",
+  "tagline": "Artistas desenhavam para o borrão da televisão, não para pixels nítidos",
+  "text": "Jogue um jogo antigo de Mega Drive em uma tela moderna nítida e a cachoeira na frente da colina vira uma grade de listras brancas duras. Em uma televisão dos anos 1990 ligada por cabo de ==vídeo composto==, as mesmas listras borravam até virar uma cortina translúcida de água. O console não tinha transparência naquela camada; os artistas desenhavam colunas alternadas e deixavam a TV misturá-las. Muitos jogos daquela época usavam essa ==mistura por dither== de propósito, e alguns desenvolvedores contaram em entrevistas que conferiam a arte em televisões reais justamente por isso.\n\nA demo mostra a cena duas vezes: nítida, do jeito que um emulador desenha, e através de um modelo simples de sinal composto que borra detalhes na horizontal. As listras caem para poucos por cento de contraste e a cachoeira fica translúcida. É por isso que ==shaders de CRT== existem: para restaurar o visual para o qual a arte foi feita.\n\nA lição para jogos novos em estilo retrô é escolher seu modelo de exibição antes de desenhar. Se você projeta para um filtro CRT, transparência com dither e gradientes suaves funcionam; se projeta para pixels nítidos, eles parecem ruído.",
+  "sections": {
+    "When to use it": "Ao fazer jogos em estilo retrô, portar ou emular jogos antigos ou remasterizar arte feita para televisões. Escolha de propósito; misturar arte feita para os dois modelos no mesmo jogo fica inconsistente.",
+    "Implementation example": "```\n// fragment shader: borrão horizontal barato estilo composto + scanlines\nvec3 c = vec3(0.0); float norm = 0.0;\nfloat sigma = 1.0;                                       // largura do borrão em pixels de origem\nfor (int k = -2; k <= 2; k++) {\n    float w = exp(-float(k*k) / (2.0 * sigma * sigma));\n    c += w * texture(src, uv + vec2(float(k) / srcSize.x, 0.0)).rgb;\n    norm += w;\n}\nc /= norm;\nc *= mix(1.0, 0.75, step(0.5, fract(uv.y * srcSize.y)));   // scanline escura\n```",
+    "Common mistakes": "Borrar os dois eixos, o que empasta a arte em vez de imitar uma tela de scanlines. Entregar só o modo filtrado, que alguns jogadores detestam. Usar transparência em listras ou xadrez em um jogo de pixels nítidos e chamar isso de retrô. Aplicar o filtro na resolução de saída em vez de relativo aos pixels de origem, fazendo o borrão mudar com o tamanho da janela."
+  },
+  "question": {
+    "question": "No seu remaster de um jogo antigo, todo personagem fica em cima de um pequeno tabuleiro de xadrez. Em televisões antigas os mesmos pixels pareciam uma sombra suave e translúcida. O que aconteceu, e o que você faz?",
+    "answers": [
+      "A TV borrava o padrão. Adicione esse borrão ou desenhe uma sombra transparente",
+      "O console misturava os pixels sozinho. Corrija o emulador, que deixa isso de fora",
+      "O tamanho da janela entorta o padrão. Escale a imagem apenas por números inteiros"
+    ],
+    "why": "Os artistas desenhavam um padrão e deixavam o cabo e a tela misturarem. Um monitor moderno mostra cada pixel como foi desenhado. O console em si não misturava nada, então não há nada para corrigir no emulador. Escalar por números inteiros só deixa o tabuleiro de xadrez mais limpo.",
+    "practice": [
+      {
+        "question": "Seu shader de CRT borra na horizontal com um sigma gaussiano de 0,5 pixel de origem, e uma cachoeira listrada ainda parece listrada. O que você tenta primeiro?",
+        "answers": [
+          "Subir sigma para cerca de 1 pixel de origem e medir as listras de novo",
+          "Escurecer as scanlines até as listras ficarem mais difíceis de distinguir",
+          "Manter sigma em 0,5 e adicionar o mesmo borrão na direção vertical"
+        ],
+        "why": "Meio pixel de borrão deixa colunas alternadas bem visíveis. Scanlines e borrão vertical atuam entre linhas, então nenhum dos dois mistura as colunas que formam as listras."
+      },
+      {
+        "question": "Seu filtro deixa uma cachoeira listrada translúcida na janela pequena em que você desenvolve. Com a janela quatro vezes maior, as listras voltam. Qual é o bug provável?",
+        "answers": [
+          "A largura do borrão está contada em pixels de tela em vez de pixels de origem",
+          "As scanlines estão escuras demais para esconder as listras em uma janela tão grande",
+          "A textura de origem usa amostragem nearest quando deveria ser bilinear"
+        ],
+        "why": "Um borrão medido na saída cobre menos de cada pixel de origem conforme a janela cresce. Scanlines não misturam colunas, e a amostragem bilinear suaviza as bordas, mas mantém as listras."
+      },
+      {
+        "question": "Seu novo jogo retrô deixa fantasmas translúcidos desenhando uma coluna sim, outra não, e o filtro CRT mistura as falhas. Os jogadores precisam poder desligar o filtro. O que eles devem ver então?",
+        "answers": [
+          "Fantasmas desenhados com alpha blending real enquanto o filtro estiver desligado",
+          "Fantasmas desenhados em xadrez, que uma tela nítida mistura melhor",
+          "O filtro religado automaticamente em qualquer sala que contenha um fantasma"
+        ],
+        "why": "Sem o borrão, qualquer padrão liga-desliga aparece como padrão, então o modo nítido precisa de transparência real. Forçar o filtro de volta passa por cima da escolha do jogador."
+      }
+    ]
+  },
+  "hint": "Uma cachoeira desenhada como colunas de um pixel de branco e pedra, e uma sombra em xadrez. Esquerda: pixels quadrados nítidos, como um emulador ou cabo RGB mostra. Direita: os mesmos pixels por um sinal borrado, como um cabo composto alimentava uma TV dos anos 1990. Aumente o borrão e as listras se fundem em água translúcida."
+}

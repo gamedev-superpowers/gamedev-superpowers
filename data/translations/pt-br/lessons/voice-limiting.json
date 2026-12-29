@@ -1,0 +1,34 @@
+{
+  "source": "1ad4bd64da8f",
+  "name": "Limite de vozes e prioridade",
+  "title": "Limite de vozes: prioridades e vozes virtuais",
+  "tagline": "cinquenta explosões, oito que você consegue ouvir",
+  "text": "Uma engine de áudio só consegue mixar um número limitado de sons ao mesmo tempo (a Unity começa com 32), e muito antes desse limite a mixagem vira lama. Quarenta inimigos atirando, cápsulas tilintando e destroços caindo podem enterrar o único som de que o jogador precisa: o chefe preparando o ataque. O ==gerenciamento de vozes== decide quais sons realmente tocam. Cada som recebe uma ==prioridade== e um limite de instâncias por evento (no máximo três do mesmo tiro), e quando o orçamento enche, a voz mais baixa ou menos importante é roubada ou tornada ==virtual==: ela mantém posição e tempo sem usar canal do mixer, e volta se ficar importante de novo.\n\nA demo mostra 28 sons disputando atenção contra uma mixagem limitada em que o aviso consegue passar. Uma ideia mais recente é a mixagem baseada em volume percebido: o áudio HDR da DICE em Battlefield escolhe uma janela de volume para que os sons mais altos do momento definam o que é audível, e os mais baixos saiam de cena até a batalha acalmar.",
+  "sections": {
+    "When to use it": "Em qualquer jogo que possa disparar muitos sons ao mesmo tempo: shooters, RTS, hordas, cenas com muita física e impactos de partículas. Mesmo jogos pequenos precisam de limite de instâncias em passos, impactos e cliques de UI.",
+    "Before raising the DSP buffer": "Quando o som estala ou distorce durante uma onda grande ou explosão, inspecione quem chama o áudio no gameplay e o gerenciador de áudio antes de mexer no buffer de DSP. Aumentar o buffer de DSP adiciona latência e só ajuda em underruns da thread de áudio. Se um único evento mata dezenas de inimigos em um frame e cada um dispara uma cópia no volume máximo do mesmo clipe, as cópias somadas estouram a escala máxima e extrapolam o limite de vozes reais. Corrija isso primeiro com um limite de instâncias por clipe, um cooldown curto ou um som combinado (opcionalmente escalando volume ou pitch), e deixe o buffer de DSP quieto a menos que o profiling mostre underruns.",
+    "Implementation example": "```\nonPlay(event, pos):\n    if count(event.instances) >= event.maxInstances: steal(event.instances.oldest or quietest)\n    v = Voice(event, pos, priority = event.priority * audibility(pos))\n    if realVoices.count < budget: start(v)\n    else:\n        weakest = realVoices.minBy(priorityTimesVolume)\n        if v.score > weakest.score: virtualise(weakest); start(v) else: makeVirtual(v)\na cada frame: promover vozes virtuais que ficaram mais altas que a voz real mais fraca\n```",
+    "Common mistakes": "Não ter limite de instâncias, fazendo vinte passos sobrepostos gerarem fase e clipagem. Parar vozes em vez de virtualizá-las, fazendo loops recomeçarem do zero quando você volta. Roubar os próprios sons de feedback do jogador. Ranquear só por prioridade ignorando a distância. Testar a contagem de vozes em uma cena vazia."
+  },
+  "question": {
+    "question": "Seu jogo pode tocar 32 sons ao mesmo tempo. Em uma luta com 40 inimigos, cápsulas caindo ocupam todas as 32, e o jogador perde o som que avisa do ataque do chefe. Como o jogo deve escolher?",
+    "answers": [
+      "Limitar cada tipo de som, ranquear por importância e tornar virtuais os de menor pontuação",
+      "Sempre parar o som mais antigo para que os eventos mais novos da luta sejam ouvidos",
+      "Aumentar o limite para 256 sons para que as cápsulas e o chefe tenham lugar"
+    ],
+    "why": "Com limite para cápsulas e prioridade alta para o aviso, o aviso sempre tem vaga. Um som virtual mantém posição e tempo sem ser mixado e pode voltar depois. Se o som mais antigo precisar sair, novas cápsulas expulsam o aviso. Com 256 sons ao mesmo tempo, o aviso se afoga no ruído e a CPU tem mais trabalho para mixar.",
+    "practice": [
+      {
+        "question": "Uma escopeta acerta uma parede de aço com 12 balins no mesmo frame. O jogo toca o mesmo tinido 12 vezes de uma vez, e o som sai áspero e distorcido. O que evita isso?",
+        "answers": [
+          "Tocar um único tinido para toda a rajada, um pouco mais alto, e nenhum outro por 30 a 60 ms",
+          "Tocar 6 tinidos na esquerda e 6 na direita para os alto-falantes dividirem a carga",
+          "Abaixar a gravação para -30 dB para que 12 cópias juntas continuem baixas o suficiente"
+        ],
+        "why": "Doze sons iguais no mesmo instante somam 12 vezes o nível — cerca de 22 dB a mais — e isso passa do que a saída suporta. Um som com pitch levemente diferente a cada vez mantém o impacto forte. Seis cópias por alto-falante ainda são 6 vezes o nível. Em -30 dB, um único impacto mal seria ouvido."
+      }
+    ]
+  },
+  "hint": "Cada estouro é um som. Cantos esmaecidos marcam sons que o jogo acompanha, mas não toca. Você ainda consegue ler o que o robô diz?"
+}

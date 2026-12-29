@@ -1,0 +1,41 @@
+{
+  "source": "d000af250657",
+  "name": "Transparência e ordem de desenho",
+  "title": "Ordenação de transparência, escrita de profundidade e recortes alpha",
+  "tagline": "vidro, fumaça e folhas precisam ser desenhados na ordem certa",
+  "text": "Você coloca uma placa de vidro na frente de uma nuvem de fumaça, gira a câmera alguns graus e a fumaça salta para a frente do vidro. Nada se moveu. A ordem em que os dois foram desenhados é que mudou.\n\nObjetos sólidos não se importam com a ordem. O ==depth buffer== lembra qual superfície está mais próxima em cada pixel e descarta tudo que fica atrás dela. Uma superfície transparente quebra esse acordo, porque sua cor é misturada com o que já está na tela. Vidro vermelho sobre vidro azul não dá a mesma cor que azul sobre vermelho, então o mais distante precisa ser desenhado primeiro. Isso é ==ordenação de trás para frente==, e também é o motivo pelo qual materiais transparentes costumam ler o depth buffer sem escrever nele: uma placa que escrevesse sua profundidade esconderia tudo que fosse desenhado depois e atrás dela.\n\nEngines ordenam objetos inteiros, por um único ponto cada. Uma janela comprida, um rio ou dois planos cruzados de fumaça podem estar mais próximos que outro objeto em uma ponta e mais distantes na outra, então nenhuma ordem de objetos está certa. O caminho comum de Call of Duty depende de números de ordenação definidos à mão para efeitos, materiais e meshes, além de ordenação na CPU. Black Ops 4 também testou um método exato que guarda várias camadas por pixel; os slides da Activision colocaram seu custo em mais de 2,5 vezes o caminho comum, com cerca de 530 MB de buffers em 4K.\n\nA solução mais barata é não misturar. Uma folha ou uma cerca de arame ou está lá ou não está, então o ==alpha testing== (também chamado de cutout ou masked) descarta os pixels vazios e deixa o resto escrever profundidade como qualquer sólido. O preço são bordas duras que rastejam e árvores que ficam peladas à distância porque níveis de mip menores fazem a média do alpha até sumir. Ignacio Castaño descreveu tanto o problema quanto a solução ao construir a folhagem de The Witness.",
+  "sections": {
+    "When to use it": "Use materiais opacos sempre que puder, cutout para folhas, cercas e cards de cabelo, e blending apenas para o que realmente deixa luz passar: vidro, fumaça, água, fantasmas. Transparência independente de ordem (OIT) justifica seu custo quando muitas coisas transparentes se sobrepõem e se movem, como efeitos intensos vistos através de janelas. Para poucas placas e nuvens, prioridades de ordenação e dividir uma mesh em duas são mais baratos e ficam exatos.",
+    "Implementation example": "```\ndraw(opaque, depthWrite: true)            // da frente para trás\ndraw(cutout, depthWrite: true)            // descarta se alpha < cutoff\nfor t in sortByViewDepth(blended):        // mais distante primeiro\n    draw(t, depthTest: true, depthWrite: false,\n         blend: src.rgb + dst.rgb * (1 - src.a))   // pré-multiplicado\n```",
+    "Common mistakes": "Marcar um modelo inteiro como transparente porque uma parte dele é vidro, arrastando as partes sólidas para o problema de ordenação. Ligar a escrita de profundidade em um material com blending para parar a cintilação, o que cria buracos onde uma camada esconde outra. Avaliar a folhagem apenas de perto e nunca do outro lado da fase, onde os cutouts afinam."
+  },
+  "question": {
+    "question": "Uma estufa tem paredes de vidro com plantas dentro e partículas de vapor. Conforme o jogador passa, o vapor salta de trás do vidro para a frente dele. O que você tenta primeiro?",
+    "answers": [
+      "Dar ao vapor uma prioridade de ordenação menor que a do vidro ao redor, para que seja sempre desenhado antes das placas",
+      "Ligar a escrita de profundidade para o vidro, para que as placas escondam qualquer partícula de vapor desenhada depois delas",
+      "Aumentar a quantidade de partículas e encolher cada sprite, para que o salto se espalhe em nuvens menores"
+    ],
+    "why": "O vapor está sempre dentro do vidro, então você conhece a ordem certa e pode declará-la. Escrita de profundidade no vidro apagaria o vapor atrás dele, e mais sprites ordenam tão mal quanto e custam mais.",
+    "practice": [
+      {
+        "question": "Cercas parecem nítidas de perto, mas se dissolvem em buracos do outro lado do pátio. O material usa alpha test em 0,5 com mipmaps comuns. O que corrige a causa?",
+        "answers": [
+          "Reconstruir os mips para que cada um mantenha a mesma proporção de texels acima do corte que a imagem em tamanho real",
+          "Trocar a cerca para alpha blending com ordenação, para que arames distantes sumam suavemente em vez de desaparecer",
+          "Deixar a textura mais nítida com um mip bias negativo, para que o sampler nunca alcance os níveis de mip menores"
+        ],
+        "why": "Fazer a média do alpha deixa menos texels acima do corte em cada nível menor. Preservar a cobertura corrige isso na textura. Blending traz erros de ordenação, e um bias negativo troca o afinamento por cintilação."
+      },
+      {
+        "question": "Uma cena de batalha tem centenas de efeitos sobrepostos de fumaça, fogo e magia, e ordenar os emissores deixa saltos visíveis. A equipe considera weighted blended OIT. O que eles devem testar antes de se comprometer?",
+        "answers": [
+          "Seus efeitos mais densos, brilhantes e opacos, onde uma mistura aproximada se afasta mais da ordenada",
+          "Apenas a contagem de draw calls, já que remover a ordenação na CPU é onde o método economiza tempo",
+          "Se toda a geometria opaca pode ser desenhada da frente para trás, do que o método depende para funcionar"
+        ],
+        "why": "O weighted blending substitui ordem por pesos, então é mais fraco com grandes diferenças de brilho e alta opacidade. Esses são os efeitos que precisam ser comparados com uma renderização ordenada."
+      }
+    ]
+  }
+}

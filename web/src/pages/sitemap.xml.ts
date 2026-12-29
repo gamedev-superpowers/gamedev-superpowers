@@ -46,11 +46,13 @@ const entry = (address: string, path: string, site: URL) => {
   return `  <url><loc>${new URL(address, site).href}</loc>${links.join('')}</url>`;
 };
 
+const indexed = new Set(pages);
+
 export const GET = ({ site }: { site: URL }) =>
   new Response(
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${[
       ...pages.map((page) => entry(page, page, site)),
-      ...translatedPages.map(({ language, path }) => entry(`${language}/${path}`, path, site)),
+      ...translatedPages.filter(({ path }) => indexed.has(path)).map(({ language, path }) => entry(`${language}/${path}`, path, site)),
     ]
       .join('\n')}\n</urlset>\n`,
     { headers: { 'Content-Type': 'application/xml' } },

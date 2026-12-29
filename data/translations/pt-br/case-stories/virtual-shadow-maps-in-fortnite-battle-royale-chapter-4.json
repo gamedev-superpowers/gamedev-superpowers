@@ -1,0 +1,108 @@
+{
+  "source": "fb0a24f0678d",
+  "title": "Por que a Fortnite desistiu de guardar em cache as sombras do sol",
+  "tldr": {
+    "problem": "As sombras distantes na Fortnite estavam ==borradas==, e o jogador muitas vezes via onde uma técnica de sombra passava para a seguinte.",
+    "trick": "Um método, ==virtual shadow maps sobre a geometria Nanite==, substituiu toda a mistura, dos pés do jogador até o horizonte.",
+    "price": "As sombras do sol são ==redesenhadas sem cache==, com cerca de metade da meta de resolução das demos anteriores da Epic.",
+    "steal": "Reserve orçamento para o frame em que ==seu cache não economiza nada==, se o seu jogo não conseguir evitar esses frames."
+  },
+  "facts": [
+    [
+      "Motor",
+      "Unreal Engine 5",
+      "Os autores são dois engenheiros de rendering que trabalham principalmente com as sombras do motor."
+    ],
+    [
+      "Alvo",
+      "60 fps",
+      "Para atingir isso, a equipe reduziu a resolução das sombras do sol."
+    ],
+    [
+      "Malhas das árvores",
+      "300.000+ polígonos",
+      "No início, a equipe duvidou que árvores tão densas coubessem no orçamento de sombras."
+    ],
+    [
+      "Ray tracing",
+      "descartado para sombras",
+      "A Fortnite deforma e anima tanto que reconstruir as estruturas de ray tracing ficava lento demais."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Quatro técnicas para um sol",
+      "text": [
+        "Você começa uma partida lá no alto do céu e depois pousa na grama. As sombras do sol precisam se sustentar nas duas escalas. [[epic]]",
+        "A Fortnite mais antiga usava várias cascatas de shadow map perto de você, depois sombras de distance field e uma cascata distante. O jogador tinha um mapa próprio, com sombras de contato em espaço de tela por cima. As sombras distantes continuavam ==borradas, e as transições apareciam==. [[epic]]"
+      ]
+    },
+    {
+      "title": "Um mapa gigante, quase vazio",
+      "text": [
+        "Um virtual shadow map finge ter 16.384 pixels de lado. Ele é dividido em páginas de 128 por 128, e só as páginas que ==os pixels da tela vão ler== são renderizadas. [[docs]]",
+        "Para o sol existe uma pilha delas, centrada na câmera, e cada uma cobre o dobro do raio da anterior. Uma página renderizada fica guardada para os frames seguintes até que algo a invalide. [[docs]]"
+      ],
+      "number": [
+        "128 × 128",
+        "texels em uma página"
+      ]
+    },
+    {
+      "title": "O sol nunca para",
+      "text": [
+        "Uma página em cache continua válida só enquanto nada dentro dela se mexe. As árvores da Fortnite balançam. A equipe fez menos delas estragarem páginas e depois tentou ==racionar os redesenhos==, o que deixou artefatos nas bordas das páginas. [[epic]]",
+        "O sol era o problema maior. O horário do dia da Fortnite fica girando o sol, e qualquer movimento de uma luz estraga todas as páginas dela. Reaproveitar as páginas do frame anterior não economizou o suficiente. [[epic]]",
+        "Olhar para cima, para uma árvore, era lento de desenhar e deixava quase nada para reaproveitar. Então desistiram do cache para o sol e cortaram a meta de resolução quase pela metade. [[epic]]"
+      ],
+      "number": [
+        "1/2",
+        "da meta de resolução das demos anteriores"
+      ]
+    },
+    {
+      "title": "Tudo Nanite",
+      "text": [
+        "Sem cache, a velocidade bruta de desenho importa mais. O Nanite, o sistema da Unreal que escolhe o detalhe dos triângulos para combinar com os pixels, desenha nessas páginas muito melhor do que malhas comuns. [[epic]]",
+        "A equipe escreveu um debug em texto que mostra os nomes dos objetos comuns que cobrem mais páginas. O próprio chão era um grande vilão, então ==adicionaram suporte Nanite ao landscape==. Os modelos dos jogadores ficaram comuns, por serem poucos e pequenos. [[epic]]"
+      ]
+    },
+    {
+      "title": "Árvores com um substituto",
+      "text": [
+        "Cada árvore carregava uma cópia escondida e mais simples que projeta a sombra. Mesmo essa cópia tinha, tipicamente, mais de 60.000 triângulos, porque uma versão mais magra deixava a copa com aparência chapada. [[epic]]",
+        "Testes depois do lançamento sugeriram que os substitutos pouco ajudam. O Nanite desenha árvores distantes com a mesma densidade de qualquer forma, então eles ==só importam de perto==. Os autores acreditam que os feitos à mão não são mais necessários. [[epic]]"
+      ]
+    },
+    {
+      "title": "As luzes ganham bordas reais",
+      "text": [
+        "Lâmpadas e outras luzes locais saíram na frente. As novas sombras levam em conta o tamanho de cada luz, então a borda fica nítida onde um objeto toca o chão e ==mais suave mais longe==. [[epic]]",
+        "O método antigo ignorava essa configuração de tamanho. Agora que ela contava, a equipe precisou revisar muitas luzes do jogo e dar a elas tamanhos sensatos. [[epic]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Teste o custo das sombras com as árvores e o sol em movimento, não em uma cena parada.",
+    "Imprima os nomes dos objetos que cobrem mais páginas de sombra antes de otimizar qualquer coisa.",
+    "Corte o que se anima longe, onde ninguém consegue ver o movimento."
+  ],
+  "avoid": [
+    "Seu motor ou sua plataforma não tem geometria no estilo Nanite. A documentação da Epic diz que um projeto assim provavelmente não se encaixa bem.",
+    "Sua cena é quase parada e iluminada por um sol que raramente se move. Manter o cache pode valer muito mais para você do que valeu para a Fortnite.",
+    "Você mira celulares ou um visual simples. Cascatas comuns não precisam de contabilidade de páginas."
+  ],
+  "sources": {
+    "epic": "O que os engenheiros de sombras mudaram, o que falhou e o que cortariam hoje.",
+    "docs": "Como funcionam páginas, clipmaps e o cache, e como ver o que os invalida."
+  },
+  "tried": [
+    "Reprojetar as páginas em cache do frame anterior: uma página nova só pode ser reconstruída se todas as páginas de onde ela veio existirem, e esses mapas estão cheios de buracos.",
+    "Desenhar a grama nova nos shadow maps. Os artistas queriam definir o quão escuras são as sombras da grama, então ela ficou com as sombras de contato em espaço de tela, que também custam menos.",
+    "A água não escreve no depth buffer que decide quais páginas desenhar, então a superfície dela podia ficar sem sombras nítidas. A correção foi uma passagem extra de profundidade para a água.",
+    "As normais das folhas eram puxadas para uma forma de esfera, para suavizar o sombreado, e isso produziu saltos bruscos sob as sombras mais nítidas. As folhas ganharam um modo de sombra próprio."
+  ],
+  "quotes": [
+    "As trocas envolvidas nessa decisão serão diferentes para outros jogos."
+  ]
+}

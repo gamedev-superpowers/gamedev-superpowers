@@ -1,0 +1,51 @@
+{
+  "source": "65150e3595b7",
+  "name": "IA de utilidade",
+  "title": "IA de utilidade: pontue cada ação e escolha a melhor",
+  "tagline": "pontue cada ação de 0 a 1 com curvas de resposta e escolha a melhor",
+  "text": "Seu NPC sobrevivente deve comer quando está com fome, dormir quando está cansado, fugir quando há um monstro por perto e trabalhar no resto do tempo. Com `if`s, você escreve “se perigo > 0,7 fuja, senão se fome > 0,6 coma…” e logo a ordem dos `if`s vira o design de verdade, e cada nova necessidade exige reordenar tudo. Pior: um NPC com fome e cansado perto de um monstro fraco faz o que o primeiro ramo mandar, não o que faz sentido.\n\nA ==IA de utilidade== pontua cada ação e escolhe a maior. Cada ação multiplica algumas ==considerações==. Uma consideração lê uma entrada (fome, distância até a comida, perigo) e a mapeia para 0–1 por meio de uma ==curva de resposta==: linear, quadrática ou uma logística em formato de S que fica baixa e depois sobe rápido. “Comer” pode ser fome (quadrática) × comida por perto (distância inversa) × não estar em perigo. Como o resultado é multiplicado, qualquer consideração em 0 veta a ação. The Sims funciona assim: suas necessidades de fome, sono e diversão passam por curvas de resposta. Dave Mark e Kevin Dill apresentaram o método na GDC 2010.\n\nAs pontuações mudam suavemente, então sem cuidado a IA fica hesitando entre duas ações com notas parecidas. Dê à ação atual um pequeno ==bônus de momento== (cerca de 10%) e reavalie poucas vezes por segundo, não a cada frame. O custo é o ajuste: curvas são fáceis de ler uma por vez, mas suas combinações surpreendem, então você precisa de uma visualização de debug que mostre cada pontuação.",
+  "sections": {
+    "When to use it": "Use quando um agente equilibra muitas necessidades ou opções concorrentes: simuladores de vida baseados em necessidades, companheiros escolhendo o que fazer em seguida, escolha de alvo, arma ou ponto de cobertura, e IA de estratégia decidindo o que construir. Combine com outras estruturas: uma behavior tree ou HFSM para o modo, e utilidade para escolher dentro dele. Evite em sequências roteirizadas que precisam acontecer em ordem fixa.",
+    "Implementation example": "```\nlogistic(x, k=10, mid=0.5) = 1 / (1 + exp(-k * (x - mid)))\nEAT   = Action([Consider(hunger, quad(2)), Consider(foodDist, inverse), Consider(danger, 1 - logistic)])\nFLEE  = Action([Consider(danger, logistic(k=12, mid=0.6))])\n\nfunction score(action, npc):\n    s = 1\n    for c in action.considerations: s *= clamp(c.curve(c.input(npc)), 0, 1)\n    n = len(action.considerations); s += (1 - s) * (1 - 1/n) * s   // compensação\n    if action == npc.current: s *= 1.1                             // momento\n    return s\n\nnpc.current = argmax(ACTIONS, score)   // 4 vezes por segundo\n```",
+    "Common mistakes": "Entradas não normalizadas (distância em metros, vida em pontos) enviadas direto para as curvas, fazendo uma consideração dominar. Somar pontuações em vez de multiplicar, permitindo que uma ação com uma consideração zerada ainda vença. Ações com mais considerações sempre pontuando menos porque mais fatores abaixo de 1 são multiplicados; aplique o fator de compensação. Falta de momento, fazendo o NPC alternar entre comer e dormir a cada tick. Ajustar editando números às cegas, sem ver as pontuações ao longo do tempo."
+  },
+  "question": {
+    "question": "Um NPC pontua suas ações quatro vezes por segundo. Comer e Descansar pontuam cerca de 0,55, e ambas as notas estão corretas, mas o NPC fica alternando entre elas. Qual é a correção usual?",
+    "answers": [
+      "Dar à ação que já está em execução um pequeno bônus, cerca de 10%",
+      "Somar as considerações para que as duas pontuações se afastem",
+      "Pontuar as ações a cada frame para que a escolha estabilize mais cedo"
+    ],
+    "why": "Duas pontuações próximas que oscilam um pouco vão continuar ultrapassando uma à outra. Com um bônus de momento, o NPC só troca quando outra ação é claramente melhor. Um tempo mínimo para cada ação também ajuda. Somar não separa as pontuações e deixa uma ação vencer mesmo quando uma consideração é zero. Pontuar a cada frame dá ao NPC mais chances de trocar.",
+    "practice": [
+      {
+        "question": "Atacar multiplica seis considerações e Esperar tem uma. Atacar raramente vence, mesmo com todas as seis perto de 0,9. Qualquer zero ainda deve bloqueá-lo. O que você muda?",
+        "answers": [
+          "Compensar o número de considerações",
+          "Fazer a média das seis em vez de multiplicá-las",
+          "Dar a Atacar um bônus de momento maior"
+        ],
+        "why": "Seis valores de 0,9 multiplicados dão cerca de 0,53, então um fator de compensação volta a elevar listas longas. Uma média deixa um zero passar, e momento só ajuda uma ação que já está em execução."
+      },
+      {
+        "question": "“Ir até a comida” deve preferir comida próxima, mas comida a 5 m e a 200 m pontuam igual. A distância entra na curva em metros. O que você muda?",
+        "answers": [
+          "Escalar a distância para 0 a 1 antes da curva",
+          "Somar a distância à pontuação como último passo",
+          "Pontuar as ações com mais frequência do que agora"
+        ],
+        "why": "A curva espera valores de 0 a 1, então qualquer coisa acima de 1 m é lida como o mesmo valor. Somar metros brutos dominaria todos os outros fatores e favoreceria comida distante, e pontuar com mais frequência só repete o erro."
+      },
+      {
+        "question": "Destrancar, abrir, atravessar, fechar: cada uma é uma ação de utilidade, e seu NPC às vezes as faz fora de ordem. A ordem precisa se manter. O que você muda?",
+        "answers": [
+          "Colocá-las em uma única sequência que a utilidade escolhe inteira",
+          "Ajustar as curvas para que as quatro pontuações caiam em ordem",
+          "Aumentar o momento para que cada passo leve ao próximo"
+        ],
+        "why": "Uma ordem fixa pertence a um script ou sequência, com a utilidade decidindo apenas quando iniciá-la. Pontuações ajustadas mudam conforme as entradas variam, e o momento mantém o passo atual em vez de avançar."
+      }
+    ]
+  },
+  "hint": "Cada ação multiplica algumas considerações. Uma consideração transforma uma entrada (fome, cansaço, perigo, distância) em 0–1 por meio de uma curva de resposta. A maior pontuação vence, reavaliada quatro vezes por segundo."
+}

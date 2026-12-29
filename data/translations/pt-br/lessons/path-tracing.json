@@ -1,0 +1,33 @@
+{
+  "source": "2ffdb81685cf",
+  "name": "Path tracing",
+  "title": "Path tracing explicado: do ruído à imagem",
+  "tagline": "caminhos aleatórios, tirados em média até o ruído sumir",
+  "text": "Um caminho de luz aleatório por pixel gera uma imagem que parece uma tempestade de areia. Alguns caminhos encontraram a lâmpada, e seus pixels ficam claros demais. Outros erraram, e os deles ficam pretos. Nenhum pixel está certo, e ainda assim a média de muitas imagens dessas está.\n\nUm ==path tracer== segue um raio da câmera para dentro da sala, escolhe uma direção aleatória em cada superfície e soma a luz que encontra pelo caminho. Cada resultado é dividido pela probabilidade de ter escolhido aquele caminho, então caminhos raros contam mais. Sombras suaves e um chão tingido por uma parede vermelha saem desse único loop, sem nenhum efeito extra para nenhum dos dois. Na demo, coloque os rebotes em zero e a cor no chão e nas sombras desaparece.\n\nO preço é o ruído, e ele vai embora devagar. Para reduzi-lo à metade, você precisa de quatro vezes mais caminhos independentes. Então o trabalho vai para escolher caminhos melhores. ==Importance sampling== escolhe mais caminhos de onde provavelmente vem muita luz, por exemplo direto na direção de uma lâmpada. A visão Analysis da demo compara isso com direções aleatórias. Jogos em tempo real conseguem pagar cerca de um caminho por pixel e deixam o resto para um denoiser.",
+  "sections": {
+    "When to use it": "Como referência de verdade absoluta para ajustar iluminação raster, para modos foto e para modos “full RT” de PC topo de linha com um denoiser forte. Não para o modo principal de consoles ou VR, a menos que a cena seja minúscula.",
+    "Implementation example": "```\n# Superfícies difusas, emissores de área e um céu amostrado apenas por raios de rebote.\n# Ambas as PDFs são por ângulo sólido e a PDF da luz inclui a probabilidade de seleção.\nfor each pixel:\n    ray = cameraRay(pixel, jitter)\n    throughput = 1\n    L = 0\n    for bounce in range(maxBounces + 1):\n        hit = trace(ray)\n        if !hit:\n            L += throughput * sky(ray.dir)\n            break\n        if hit.isEmitter:\n            w = 1 if bounce == 0 else power(previousPdf, lightPdf(previous, hit))\n            L += throughput * emittedTowardCameraPath(hit, ray) * w\n            break\n        if bounce == maxBounces: break\n        light, pL = sampleLight(hit)\n        if pL > 0 and visible(hit, light):\n            pB = brdfPdf(hit, light.dir)\n            cosine = max(0, dot(hit.n, light.dir))\n            L += throughput * brdf(hit, light.dir) * light.radiance * cosine * power(pL, pB) / pL\n        dir, pB = sampleBRDF(hit)\n        if pB <= 0: break\n        throughput *= brdf(hit, dir) * max(0, dot(hit.n, dir)) / pB\n        if bounce >= 2:\n            p = clamp(maxChannel(throughput), 0.05, 0.95)\n            if rand() >= p: break\n            throughput /= p\n        previous, previousPdf = hit, pB\n        ray = spawnOffsetRay(hit, dir)\n    accum[pixel] += L\n    count[pixel] += 1\n```",
+    "Common mistakes": "Amostragem uniforme de hemisfério, que desperdiça a maior parte dos raios em direções escuras. Escolher luzes uniformemente em cenas com um sol e 500 lâmpadas fracas. Fireflies de caminhos raros de alta energia que o denoiser borra em manchas. Esquecer de resetar a acumulação quando a câmera ou as luzes mudam. Comparar um path tracer de 1 spp com raster sem denoiser e concluir que não funciona."
+  },
+  "question": {
+    "question": "Você adiciona um raio apontado para a lâmpada do teto a cada rebote, e a sala fica com o dobro do brilho. Raios que acertam a lâmpada por acaso ainda somam toda a luz dela. Como você corrige isso?",
+    "answers": [
+      "Pondera os dois tipos de acerto pela probabilidade de cada um encontrar a lâmpada",
+      "Tira a média do dobro de frames com os mesmos dois tipos de acerto",
+      "Limita cada caminho brilhante ao brilho médio da parede"
+    ],
+    "why": "Ambos os métodos encontram a mesma luz, então ela é contada duas vezes. Multiple importance sampling dá uma fatia a cada um, e as fatias somam um. Mais frames apenas convergem para o mesmo valor errado, e um limite corta luz que deveria estar lá.",
+    "practice": [
+      {
+        "question": "Uma imagem em path tracing com 16 amostras por pixel tem o dobro do ruído que você quer. O ruído cai com a raiz quadrada do número de amostras. De quantas amostras por pixel você precisa?",
+        "answers": [
+          "64, porque metade do ruído exige 4 vezes as amostras",
+          "32, porque o dobro de amostras dá metade do ruído",
+          "256, porque o número de amostras precisa ser elevado ao quadrado"
+        ],
+        "why": "A raiz quadrada de 4 é 2, então 16 × 4 = 64 amostras reduzem o ruído pela metade. Ir para 32 remove apenas cerca de 30% dele, e 256 o cortaria para um quarto. É por isso que path tracers em tempo real dependem de amostragem melhor e de um denoiser."
+      }
+    ]
+  },
+  "hint": "Uma sala com uma lâmpada pequena e brilhante e um painel longo e suave. A faixa é a luz medida no chão. Quatro vezes as amostras corta o ruído pela metade."
+}

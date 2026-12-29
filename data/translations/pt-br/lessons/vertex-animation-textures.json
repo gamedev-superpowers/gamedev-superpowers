@@ -1,0 +1,42 @@
+{
+  "source": "75aef857652d",
+  "name": "Texturas de animação de vértices",
+  "title": "Vertex animation textures (VAT) explicadas",
+  "tagline": "Asse o movimento em uma imagem e deixe o vertex shader reproduzi-lo",
+  "text": "Uma torre de pedra se parte em centenas de pedaços, eles rolam e se acomodam, e a taxa de frames nem se mexe. Nenhuma física rodou. Cada quique foi simulado muito antes e salvo em uma textura.\n\nA ideia de uma ==textura de animação de vértices== é uma planilha. Cada coluna é um vértice da mesh e cada linha é um frame do movimento. A cor de uma célula guarda a posição daquele vértice. O ==vertex shader==, o pequeno programa que posiciona cada vértice na tela, consulta sua própria coluna e a linha do tempo atual. Para a CPU, a mesh está parada.\n\nPor isso ela também serve para multidões. Stoyan Dimitrov, da Space Ape Games, mediu um Galaxy S8 caindo abaixo de 30 frames por segundo após 441 robôs animados. Cada um custava uma draw call, uma atualização de animador e 43 juntas. Com os clipes de andar, correr e atirar assados em uma textura, o artigo deles relata 4.900 em uma única draw call.\n\nObjetos macios, como tecido, mantêm os mesmos vértices em todos os frames. Destroços podem guardar uma posição e uma rotação por pedaço, o que ocupa bem menos espaço. Líquido que muda de forma o tempo todo precisa de uma pilha de triângulos reserva que o shader move para o lugar e colapsa quando não estão em uso.\n\nO preço é que o movimento está fechado. Ele não pode esbarrar no jogador, cair em uma rampa nova ou reagir a nada que o bake não viu. As texturas também exigem cuidado. Compressão comum de imagem as estraga e, com apenas 8 bits por canal, um movimento lento pode apresentar ==jitter== visível quando a câmera se aproxima.",
+  "sections": {
+    "When to use it": "Para movimentos caros de calcular e sempre iguais: desabamentos, bandeiras de tecido, respingos, gosma, criaturas feitas de simulação e grandes multidões de personagens simples. Para poucos personagens de perto que misturam muitas animações ou apoiam os pés no chão, mantenha animação esquelética. Para uma grande multidão com muitos clipes longos, guardar transformações de ossos na textura e fazer skinning na GPU usa muito menos memória do que guardar cada vértice. Para peças que o jogador pode empurrar, use corpos físicos reais, ou troque para eles quando o bake terminar.",
+    "Implementation example": "```\n# bake: coluna = vértice, linha = frame, valor = deslocamento da pose de repouso, em 0..1\ntex[v, f] = (position[f][v] - rest[v] - lo) / (hi - lo)\n\n# vertex shader, 30 frames por segundo assados, filtragem point, sem mipmaps\nf  = clamp(age * 30, 0, frames - 1)        # age 1.25 s -> 37.5\na  = floor(f)                              # 37\nb  = min(a + 1, frames - 1)                # 38\nu  = (vertex_id + 0.5) / vertex_count      # centro da coluna deste vértice\n                                           # (ou guarde u em um canal de UV extra)\npa = textureLod(positions, vec2(u, (a + 0.5) / frames), 0).rgb\npb = textureLod(positions, vec2(u, (b + 0.5) / frames), 0).rgb\nposition = rest + mix(pa, pb, f - a) * (hi - lo) + lo\nnormal   = normalize(mix(na, nb, f - a) * 2 - 1)   # na, nb: mesma leitura, textura de normais\n\n# posições: 1.000 vértices x 30 frames x 8 bytes (RGBA, float de 16 bits)\n# = 240 KB por segundo, e as normais entram por cima\n```",
+    "Common mistakes": "Importar as texturas como imagens de cor, com sRGB ou compressão em blocos ligada. Amostrar na borda entre dois texels, fazendo um vértice pegar emprestada a posição do vizinho. Confiar no índice do vértice depois que um importador dividiu ou reordenou os vértices. Ler as linhas pela ponta errada, fazendo o clipe rodar ao contrário. Deixar a filtragem bilinear misturar o último frame de um clipe com o primeiro do seguinte: repita o frame final como padding ou misture as linhas você mesmo. Manter a bounding box da pose de repouso, fazendo o objeto sumir enquanto parte dele ainda está na tela. Atualizar posições e esquecer as normais, deixando a iluminação congelada na primeira pose. Mudar a velocidade de reprodução multiplicando o relógio global, o que faz a animação pular; avance um tempo por objeto.",
+    "Practice": "Asse uma grade de 16 por 16 ondulando por dois segundos em uma textura pequena à mão ou por script. Reproduza, depois mude a textura para 8 bits e amplie os limites para 20 metros. Observe as partes lentas."
+  },
+  "question": {
+    "question": "Uma bandeira assada ondula bem na sua cena de teste, mas na fase final suas dobras lentas tremem. A versão da fase tem uma bounding box muito maior. O que você verifica?",
+    "answers": [
+      "Se cada canal tem bits suficientes para o intervalo que agora precisa cobrir",
+      "Se o shader amostra linhas suficientes para cada frame exibido",
+      "Se a mesh tem vértices suficientes para descrever as dobras com suavidade"
+    ],
+    "why": "As posições são guardadas como degraus ao longo dos limites, então uma caixa maior significa degraus mais grosseiros. Mais linhas suavizariam o tempo e mais vértices suavizariam a forma, mas nenhum dos dois deixa uma posição salva mais precisa.",
+    "practice": [
+      {
+        "question": "Seus destroços assados parecem certos até receberem luz: as faces continuam sombreadas como se a parede ainda estivesse de pé. O que está faltando?",
+        "answers": [
+          "Normais animadas, lidas de uma textura ou empacotadas junto às posições",
+          "Uma bounding box maior, para a iluminação alcançar as peças que se moveram",
+          "Mais frames no bake, para a luz ter tempo de acompanhar o movimento"
+        ],
+        "why": "O shader moveu as posições e manteve as normais originais. Os limites só decidem culling, e mais frames de posição não giram uma normal."
+      },
+      {
+        "question": "Você quer 2.000 soldados com vinte clipes cada em um celular intermediário, e as texturas por vértice ficaram grandes demais. O que você tenta?",
+        "answers": [
+          "Guardar transformações de ossos na textura e fazer skinning de cada soldado na GPU",
+          "Cortar cada clipe para poucos frames e deixar a filtragem preencher as lacunas",
+          "Dar a todos os soldados um único clipe compartilhado e variar apenas o tempo inicial"
+        ],
+        "why": "Um esqueleto tem muito menos ossos do que a mesh tem vértices, então sua animação é bem menor. Clipes muito curtos perdem o movimento, e um único clipe abre mão da variedade que você pediu."
+      }
+    ]
+  }
+}

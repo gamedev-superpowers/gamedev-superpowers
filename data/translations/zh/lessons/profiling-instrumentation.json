@@ -1,0 +1,33 @@
+{
+  "source": "4a7d265d7583",
+  "name": "性能分析与埋点",
+  "title": "如何给游戏做性能分析：标记与抓帧",
+  "tagline": "先测量，再给测出来的东西命名",
+  "text": "你花了两天把 AI 优化得更快，结果游戏帧率纹丝不动。AI 从来就不是瓶颈，只是因为没测量过，没人告诉你这件事。\n\n==性能分析（Profiling）==是指在动手改任何代码之前，先测出帧时间和内存究竟花在了哪里。==埋点（Instrumentation）==是在自己的代码里加上带名字的计时作用域和计数器，让它和引擎自身的工作一起显示在分析器里。没有埋点，好几个系统都会藏在一个巨大的“Tick”色块里。Unreal Insights、Unity Profiler 和 Tracy 都能在线程时间轴上展示作用域，Godot 内置的 Profiler 则能拆解脚本函数耗时。\n\n关键在于遵守顺序：在目标硬件上用接近发布版的构建、关闭 VSync，沿着可复现的路线采样。先找出瓶颈在哪个线程——游戏线程、渲染线程还是 GPU（见 CPU-bound 或 GPU-bound）。再针对那一条线深挖，盯住==最差帧==和 99 百分位，而不是平均值，因为玩家感受到的是卡顿。把计时作用域留在代码里；分析器只有让下一个人也看得懂才有用。",
+  "sections": {
+    "When to use it": "任何时候，在优化任何东西之前都要用，并在 CI 或每日构建的目标硬件上持续跑。尤其适用于找不到明显原因的卡顿，或者需要验证某项“优化”是否真的有效时。",
+    "Implementation example": "```\n// Unreal。在文件作用域声明一次计数器。\nTRACE_DECLARE_INT_COUNTER(AI_ActiveAgents, TEXT(\"AI/ActiveAgents\"));\n\nvoid AISystem::Tick(float dt) {\n    TRACE_CPUPROFILER_EVENT_SCOPE(AI_Tick);\n    TRACE_COUNTER_SET(AI_ActiveAgents, Agents.Num());\n    {\n        TRACE_CPUPROFILER_EVENT_SCOPE(AI_Perception);\n        UpdatePerception(dt);\n    }\n    {\n        TRACE_CPUPROFILER_EVENT_SCOPE(AI_Repath);\n        UpdatePendingPaths();\n    }\n}\n```",
+    "Common mistakes": "在编辑器里测性能，编辑器自身的开销会把游戏真实耗时淹没。开着 VSync 测，导致每帧看起来都是 16.7 ms。只看平均帧时间而漏掉卡顿尖峰。去优化你“怀疑”的系统，而不是采样结果显示的系统。埋点过细，导致标记本身成了性能开销。"
+  },
+  "question": {
+    "question": "你忙活了两天，把 AI 代码的 CPU 耗时砍掉了 4 ms，但游戏依然卡在 45 fps（每帧 22.2 ms）。分析器显示 CPU 耗时 11 ms，GPU 耗时 22 ms。哪里出了问题？",
+    "answers": [
+      "GPU 耗时更长并决定了帧率，所以 CPU 变快没有任何影响",
+      "分析器把 AI 代码排除在外，所以省下的 4 ms 不会体现在帧时间里",
+      "CPU 耗时必须降到 GPU 的一半以下，帧率才会开始上升"
+    ],
+    "why": "CPU 和 GPU 并行工作，一帧的耗时取决于较慢的那一端。这里瓶颈是 22 ms 的 GPU。动手优化前要先确认哪一端更慢。那 4 ms 确实省下来了，只是省在了原本就有富余的一端；也不存在什么“必须低于 GPU 一半”的规则。",
+    "practice": [
+      {
+        "question": "你想知道游戏一帧到底花多少时间。为什么要在目标机器上测打包后的构建并关闭 VSync，而不是直接在编辑器里测？",
+        "answers": [
+          "编辑器会引入额外开销，而 VSync 会把帧时间向上取整",
+          "编辑器是用 CPU 渲染游戏的，所以测不出任何 GPU 信息",
+          "打包后的构建在单线程上运行，所以计时结果更容易读懂"
+        ],
+        "why": "编辑器还要绘制自己的界面并运行玩家永远不会遇到的检查。开着 VSync 时每帧都要等屏幕刷新，60 Hz 屏幕上只能看到 16.7 ms 或 33.3 ms，根本看不出改动是否有效。编辑器同样使用 GPU，打包构建也和之前一样使用多线程。"
+      }
+    ]
+  },
+  "hint": "同一个游戏测两次。每隔几秒就会出现一帧卡顿。编辑器构建和 VSync 都会掩盖真实数字，不妨都试试。"
+}

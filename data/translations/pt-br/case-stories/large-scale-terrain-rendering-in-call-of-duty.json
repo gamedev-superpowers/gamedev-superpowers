@@ -1,0 +1,104 @@
+{
+  "source": "005e41199970",
+  "title": "Como Call of Duty pinta um terreno enorme com um material por ponto",
+  "tldr": {
+    "problem": "Manter uma máscara para cada material do chão ==consumia memória demais==, deixava o custo do shader imprevisível e parava em 32 materiais.",
+    "trick": "Cada vértice do terreno agora guarda ==um número de material e um tom de cor==, e o chão pronto fica em cache numa textura virtual.",
+    "price": "As bordas entre materiais ficam duras, e ==esconder a repetição== pode fazer um pixel amostrar a mesma grama quatro vezes.",
+    "steal": "Gire o material por ==um ângulo aleatório escolhido a partir da posição no mundo== para quebrar as repetições visíveis."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "High Moon Studios",
+      "Um estúdio da Activision, construindo sobre uma tecnologia criada antes pela equipe de JT Hooker na Treyarch."
+    ],
+    [
+      "Plataformas",
+      "De celular a PC topo de linha",
+      "O sistema tem cinco configurações de qualidade para seu cache de texturas."
+    ],
+    [
+      "Materiais",
+      "Até 256 camadas",
+      "O método antigo de máscaras parava em 32."
+    ],
+    [
+      "Alcance",
+      "10,6 por 10,6 milhas",
+      "O que a textura virtual adaptativa consegue cobrir com 25 pixels por polegada."
+    ],
+    [
+      "Apresentado",
+      "SIGGRAPH 2023",
+      "Parte do curso Advances in Real-Time Rendering."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Um número no lugar de uma pilha de máscaras",
+      "text": [
+        "No começo, cada material do chão tinha sua própria ==máscara alfa==, uma imagem dizendo onde ele aparece. Todas precisavam ser carregadas, e nada impedia um único pixel de usar as 32. [[slides]]",
+        "A Treyarch as substituiu em Black Ops Cold War. Um mapa guarda um único byte por ponto, o ==material mais proeminente== ali, e um segundo guarda um tom de cor. Um pixel lê seus quatro pontos vizinhos e mistura o que eles indicam. [[slides]]"
+      ],
+      "number": [
+        "1 byte",
+        "por ponto, para o material"
+      ]
+    },
+    {
+      "title": "As bordas precisam de ajuda",
+      "text": [
+        "Terra encontrando areia, nesse esquema, tem uma borda dura. Até agora os artistas ==pintavam materiais de transição== à mão, o que funciona, mas custa tempo e memória de textura. [[slides]]",
+        "Na época da palestra, a equipe construía um substituto. Ele usa dois materiais e um limiar, e um ==mapa de revelação==, uma imagem de quais pontos aparecem primeiro, para fazer a transição enquanto o jogo roda. [[slides]]"
+      ]
+    },
+    {
+      "title": "Escondendo o ladrilho",
+      "text": [
+        "Espalhe a mesma grama por meio mapa e o olho encontra a repetição. Cada vértice recebe uma de ==16 rotações== calculada a partir de onde ele está, e o material é amostrado girado por esse ângulo. [[slides]]",
+        "Quatro vizinhos que todos dizem grama custavam uma amostra. Agora os ângulos costumam ser diferentes, então custa quatro. O Etienne diz que vale muito a pena. [[slides]]"
+      ],
+      "number": [
+        "16",
+        "rotações possíveis"
+      ]
+    },
+    {
+      "title": "Construa o chão uma vez, reutilize",
+      "text": [
+        "Misturar materiais a cada frame é desperdício, então os resultados são montados em ==páginas de uma textura virtual==, uma imagem enorme da qual só os quadrados necessários existem na memória. Um pequeno buffer escrito durante o desenho diz ao jogo quais páginas criar. [[slides]]",
+        "Builds de celular de baixo custo montam no máximo 4 páginas por frame, e um PC forte, 20. Se as texturas de origem não chegarem a tempo, o jogo monta uma página borrada e ==refaz depois==. [[slides]]"
+      ]
+    },
+    {
+      "title": "Estradas e marcas vão para as mesmas páginas",
+      "text": [
+        "Os materiais do chão são só a primeira camada. Carimbos planos, carimbos dobrados ao longo de uma curva e carimbos que envolvem qualquer superfície são desenhados por cima enquanto a página é montada. Os curvos ==fazem as estradas==. [[slides]]",
+        "Como tudo fica em cache, um evento grande, como um avião caído, só marca sua área como mudada, e essas páginas são montadas de novo. [[slides]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Guarde qual material está por cima, e não um peso para cada material.",
+    "Distorça as coordenadas de textura com um mapa de ruído para esconder o padrão em blocos dos materiais por ponto.",
+    "Mostre uma página borrada de imediato e refaça quando as texturas nítidas chegarem.",
+    "Avise o sistema de streaming para onde a câmera vai teleportar, para que o chão esteja pronto na chegada."
+  ],
+  "avoid": [
+    "Sua fase é pequena e usa poucos materiais de chão. Máscaras simples são mais simples.",
+    "Os jogadores precisam ver misturas suaves e de muitas direções em todo lugar. Um material por ponto exige trabalho extra em cada borda.",
+    "O chão muda a cada frame. Uma textura em cache combina com superfícies que quase sempre ficam paradas."
+  ],
+  "sources": {
+    "slides": "Todo o pipeline, seus tamanhos e o que ainda não funcionava.",
+    "course": "O resumo da palestra e a formação do palestrante."
+  },
+  "searchTitle": "Como Call of Duty pinta e ladrilha seu terreno enorme",
+  "tried": [
+    "A primeira versão mantinha uma máscara alfa por material. O uso de memória era grande e o custo do shader não podia ser previsto.",
+    "Eles esperavam manter o mapa de altura inteiro carregado de forma comprimida e nunca transmiti-lo. O streaming ainda era necessário.",
+    "Uma pequena rede neural previu alturas melhor que o melhor preditor feito à mão do tipo, mas custava caro demais.",
+    "O detalhe em escala maior para vistas distantes depende da distância da câmera, que uma textura em cache não conhece. Estimar a distância pelo nível de detalhe da página funciona em muitos lugares, mas não em todos."
+  ]
+}

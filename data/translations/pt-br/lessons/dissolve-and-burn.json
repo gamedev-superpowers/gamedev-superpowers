@@ -1,0 +1,42 @@
+{
+  "source": "07583995cbd5",
+  "name": "Dissolver e queimar",
+  "title": "Shader de dissolve: queime objetos com borda brilhante",
+  "tagline": "Uma textura de ruído diz a cada pixel quando desaparecer",
+  "text": "Inimigos derrotados precisam sair da tela. Muitos jogos afundam o corpo no chão ou reduzem a opacidade até sumir. Em God of War (2018), um corpo pode se desfazer em pedaços, mancha por mancha, soltando partículas pelo caminho.\n\nO coração de um ==dissolve== é uma única comparação. Cada pixel lê um valor de uma textura de ruído. Um limiar sobe de 0 a 1, e qualquer pixel cujo valor fique abaixo dele é descartado. O ruído funciona como um relógio que decide quando cada ponto da superfície morre. Pontos escuros somem primeiro, então pintar a textura define a ordem. Misture altura ou distância do ferimento nesse valor e a queima ganha ==direção==.\n\nOs pixels logo acima do limiar formam a ==borda em brasa==. Pinte-os mais brilhantes que branco se usar bloom e deixe uma faixa atrás deles virar carvão.\n\nUm pixel descartado não fica meio lá, então o objeto continua ==opaco==. Ele ainda escreve profundidade e não precisa de ordenação de trás para frente, como um fade exigiria. O detalhe é que todo passe que desenha o objeto precisa tomar a mesma decisão. Pule o teste no passe de sombra e um corpo desaparecido continua projetando sombra. Descartar também limita o quão cedo a GPU consegue pular pixels ocultos, então mantenha esse código fora de materiais que nunca o usam.\n\nO modo como você envia o limiar também importa. Em Kena: Bridge of Spirits, dar a cada objeto dissolvido seu próprio material dinâmico custava cerca de 30 milissegundos ao carregar algumas fases, então a Ember Lab passou a armazenar o valor no próprio objeto.\n\nRupert Renard, do Santa Monica Studio, descreveu mais um truque: emita uma partícula de um pixel um frame antes de ele sumir, e as partículas passam a parecer os fragmentos se soltando.",
+  "sections": {
+    "When to use it": "Mortes, spawns e teleportes, papel queimando, uma barreira corroída por magia. A CryEngine 2 usava dissolve para suavizar a troca entre níveis de detalhe de um modelo. Evite em coisas que precisam parecer sólidas até o fim, como uma pedra caindo, e em objetos tão pequenos na tela que ninguém vê os buracos. Uma nuvem de partículas resolve melhor esse caso. Em um combate agitado, deixe o brilho morrer rápido para que um inimigo caído não roube atenção dos que ainda estão de pé.",
+    "Implementation example": "```\n# amount: 0 inteiro, 1 sumiu. Comece com 90 frames a 60 fps (1.5 s) e edge = 0.05\nn     = texture(noise, uv * 3).r\nh     = saturate(rest_y / height)   # altura na pose de repouso, para manter quando o corpo cai\norder = mix(n, 1 - h, 0.5)          # o menor sai primeiro: cabeça antes dos pés\ncut   = amount * (1 + edge) - edge  # sem brilho em 0, nada sobra em 1\nd     = order - cut\nif d <= 0:\n    discard                         # mesmo teste nos passes de sombra e profundidade\nif d < edge:\n    x        = d / edge             # 0 no corte, 1 no lado externo\n    color    = lerp(char_color, color, smoothstep(0.5, 1, x))\n    emissive = ember_color * 4 * saturate(1 - x / 0.4)   # brasa, depois carvão, depois limpo\n```",
+    "Common mistakes": "A sombra continuar inteira enquanto o corpo desaparece. Um brilho que aparece antes do efeito começar, ou pontinhos sobrando no fim, porque a faixa do limiar ignora a largura da borda. Costuras ou estática por ruído mal mapeado ou fino demais. Um pontilhado uniforme sem direção. Bordas cintilando sem anti-aliasing. Transformar um recorte em material com alpha blending, trazendo de volta o problema de ordenação.",
+    "Practice": "Troque o ruído por um gradiente pintado por você, com algumas manchas escuras nele. Veja a queima seguir o seu pincel."
+  },
+  "question": {
+    "question": "Seu inimigo se dissolve bem, mas a silhueta escura inteira dele continua no chão até o objeto ser destruído. Qual é a correção?",
+    "answers": [
+      "Executar o mesmo teste de ruído e limiar no passe de sombra para que os buracos coincidam",
+      "Desligar a projeção de sombras nos inimigos no jogo inteiro para que o problema não apareça",
+      "Esmaecer um decal de sombra redonda durante o dissolve e esconder a sombra real"
+    ],
+    "why": "O mapa de sombra é desenhado em um passe próprio, que viu a mesh inteira. Remover sombras tira o peso do chão em todo lugar, e um decal redondo não mostra os buracos.",
+    "practice": [
+      {
+        "question": "Inimigos mortos somem com alpha blending e, através do corpo semitransparente, você vê partes dele mesmo desenhadas na ordem errada. Qual mudança resolve isso de forma barata?",
+        "answers": [
+          "Usar dissolve em vez disso: descartar pixels por ruído e manter o material opaco com profundidade",
+          "Ordenar cada inimigo inteiro contra os outros objetos transparentes por distância a cada frame",
+          "Desenhar os dois lados da mesh para que nenhuma parte interna do corpo desapareça"
+        ],
+        "why": "Um recorte escreve profundidade, então a superfície mais próxima vence pixel a pixel. Ordenar objetos não ordena triângulos dentro da mesma mesh, e desenhar ambos os lados adiciona mais superfícies na ordem errada."
+      },
+      {
+        "question": "Um chefe se dissolve a partir de pontos aleatórios ao mesmo tempo, e os jogadores não sabem onde o golpe final acertou. O que você muda?",
+        "answers": [
+          "Somar a distância a partir do ponto de impacto ao ruído para que os buracos se espalhem do ferimento",
+          "Usar uma textura de ruído muito mais fina para criar muito mais buracos pequenos no corpo",
+          "Deixar a borda brilhante bem mais larga para que cada buraco aleatório se destaque mais"
+        ],
+        "why": "A ordem é o que o limiar lê, então coloque o impacto na ordem. Um ruído mais fino transforma a queima em estática, e uma borda mais larga apenas ilumina os mesmos pontos aleatórios."
+      }
+    ]
+  }
+}

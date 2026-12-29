@@ -1,0 +1,33 @@
+{
+  "source": "648773d837f7",
+  "name": "Lightmaps (iluminação baked)",
+  "title": "Bake de lightmap: luz estática em uma textura",
+  "tagline": "pague pela luz rebatida uma vez no build e leia como textura para sempre",
+  "text": "A luz do sol entra por uma janela, atinge o piso e se espalha pelas paredes e pelo teto. Calcular onde toda essa luz vai parar leva muito mais tempo que um frame. Se o sol e as paredes nunca se movem, isso só precisa ser feito uma vez.\n\nCalcular a luz antes de lançar o jogo se chama ==baking==. Uma ferramenta recorta as superfícies da fase, organiza os pedaços lado a lado e calcula quanta luz chega a cada ponto. O resultado é um ==lightmap==: uma textura que armazena luz em vez de cor. Com o jogo rodando, cada parede multiplica sua cor pela luz encontrada ali, o que custa uma leitura de textura. A demo mostra o lightmap à esquerda e a sala que o utiliza à direita.\n\nVizinhos no lightmap raramente são vizinhos na sala. A placa de vídeo mistura pixels vizinhos ao ler uma textura, então uma parede escura pode herdar uma linha clara de um teto iluminado. Esses erros aparecem em vermelho na imagem superior. A inferior deixa uma margem ao redor de cada ilha e a preenche com a cor da borda.\n\nVocê paga com memória, com o tempo de bake e com luz que não reage. Quando o jogador empurra uma caixa para o lado, a sombra dela continua onde estava.",
+  "sections": {
+    "When to use it": "Cenas estáticas ou quase estáticas onde a qualidade da luz importa e GI em tempo real é cara demais: mobile, VR standalone, cenas estilizadas e arquitetônicas, e a maioria dos jogos anteriores à GI em tempo real. Evite em ciclos de dia e noite, fases destrutíveis ou criadas pelo usuário e mundos abertos enormes onde a memória de lightmaps e o tempo de bake explodem.",
+    "Implementation example": "```\n// offline, com luzes estáticas no bake e luzes móveis excluídas\nfor mesh in staticMeshes:\n    mesh.uv2 = unwrapNonOverlapping(mesh)\natlas, transforms = packInstances(staticMeshes, texelsPerMeter, chartPaddingForMipsAndCompression)\nfor texel in atlas.coveredTexels:\n    p, n = surfacePointAndNormal(texel)\n    texel.color = traceStaticIrradiance(p, n) / PI\natlas = denoiseWithinCharts(atlas)\ndilateBordersAndBuildPaddedMips(atlas)\n\n// shading difuso em tempo de execução, cores lineares\natlasUV = uv2 * transforms[instance].scale + transforms[instance].offset\ncolor = albedo * (sample(atlas, atlasUV) + movingLightIrradiance / PI)\n```",
+    "Common mistakes": "Reaproveitar as UVs de textura (com ilhas espelhadas ou sobrepostas) como UVs de lightmap, fazendo duas faces dividirem o mesmo texel. Pouco padding, fazendo texels escuros vazarem pelas costuras após mipmapping ou filtragem. Densidade de texels desigual, gerando sombras nítidas em uma parede e borrões na seguinte. Fazer o bake da cena, mover um objeto e lançar o jogo com sombras desatualizadas. Esquecer os light probes, deixando personagens dinâmicos com aspecto colado na fase iluminada. Atlases de lightmap que estouram o orçamento de memória no mobile."
+  },
+  "question": {
+    "question": "Uma parede distante brilha apenas quando a câmera escolhe versões menores das texturas de luz baked. Qual mudança resolve a causa?",
+    "answers": [
+      "Adicionar padding e dilatar as bordas das ilhas para a faixa de mips amostrada",
+      "Aumentar o número de rebotes indiretos sem reempacotar as ilhas",
+      "Aumentar o shadow bias direto no jogador em movimento"
+    ],
+    "why": "Um filtro mais largo pode atravessar a borda de uma ilha. Mais amostras no bake não desfazem essa mistura posterior.",
+    "practice": [
+      {
+        "question": "Uma parede de tijolos tem um normal map detalhado, mas parece chapada na sombra. Seu lightmap guarda uma única cor para cada ponto. O que precisa mudar para os tijolos aparecerem na luz rebatida?",
+        "answers": [
+          "Armazenar também a direção de onde a luz vem",
+          "Subir o lightmap de 10 para 20 texels por metro",
+          "Pintar as fendas escuras na textura de cor da parede"
+        ],
+        "why": "Um normal map funciona inclinando a superfície na direção da luz ou para longe dela. Uma única cor por ponto esquece de onde a luz veio, então a inclinação não muda nada. Um lightmap direcional guarda essa informação. Mais texels apenas deixam as sombras mais nítidas, e fendas pintadas continuam escuras até na luz direta."
+      }
+    ]
+  },
+  "hint": "A luz da sala inteira está guardada em uma imagem pequena, à esquerda. O sol se move para você ver a atualização. Pixels vermelhos têm mais de 3% de erro."
+}

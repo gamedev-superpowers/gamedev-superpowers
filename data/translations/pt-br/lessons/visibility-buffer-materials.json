@@ -1,0 +1,42 @@
+{
+  "source": "1d519ac6fa3c",
+  "name": "Resolução de materiais no visibility buffer",
+  "title": "Materiais em visibility buffer: classificar e resolver",
+  "tagline": "rodar os grafos de materiais dos artistas a partir de IDs de triângulo, um material por vez",
+  "text": "Um visibility buffer diz qual triângulo cada pixel mostra. Ele não diz como rodar os duzentos materiais que seus artistas criaram, cada um sendo um grafo compilado para seu próprio shader. Um compute pass não consegue trocar de shader por pixel.\n\nPor isso os pixels são ordenados. Na versão de John Hable, um pass conta os pixels de cada material, uma ==prefix sum== dá a cada material um intervalo em uma única lista, um segundo pass escreve as posições dos pixels nessa lista, e então cada material ganha um ==indirect dispatch== sobre seus próprios pixels e escreve um G-buffer normal. O Nanite da Unreal de 2021 chegou ao mesmo objetivo de outro jeito, transformando o ID do material em um valor de profundidade e desenhando tiles da tela por material com um teste de igualdade.\n\nO segundo problema é o borrão e o cintilamento de texturas. Um pixel shader recebe os níveis de mip de graça comparando vizinhos em um ==quad 2x2==. Aqui o vizinho pode ser outro triângulo ou outro material, então o shader calcula ==derivadas analíticas== a partir do triângulo e as carrega por cada nó que leva a uma leitura de textura.\n\nO prêmio é esse custo de quad. Triângulos pequenos fazem o hardware rodar o material várias vezes por pixel. No teste de Hable em uma RTX 3070 em 1080p, com triângulos em torno de um pixel, os passes que diferem levaram 4,34 ms contra 6,43 ms do deferred. Com triângulos enormes, o caminho de visibility foi o mais lento.",
+  "sections": {
+    "When to use it": "Use quando geometria densa faz o pass de material rodar em muitos pixels auxiliares (helper pixels), e os materiais são caros o bastante para fazer diferença. Meça o quad overdraw primeiro: com triângulos de muitos pixels e materiais simples, os passes de classificação e as leituras de vértices são custo puro. Todo vértice que chega à tela, incluindo os deformados, precisa estar em buffers que um compute shader consiga ler, e a engine precisa gerar código de derivadas para os grafos de materiais. O custo fixo pesa mais em GPUs fracas. Quem usa MSAA de hardware e GPUs mobile baseadas em tiles tem outras opções que podem servir melhor.",
+    "Implementation example": "```\n// 1. classificar\nfor each pixel: count[materialOf(visibility[pixel])] += 1\nstart = prefixSum(count)\nfor each pixel: list[start[m] + atomicAdd(written[m], 1)] = pixel\n\n// 2. resolver, um indirect dispatch por material, em seu próprio shader compilado\npixel = list[start[m] + threadIndex]\ntri   = fetchTriangle(visibility[pixel])      // índices e vértices dos buffers\nbary, dbary_dx, dbary_dy = barycentrics(tri, pixel)\nuv, duv_dx, duv_dy = interpolate(tri.uv, bary, dbary_dx, dbary_dy)\n\n// toda operação entre uv e a amostragem aplica a regra da cadeia\nuv2 = uv * tiling;   d2x = duv_dx * tiling;   d2y = duv_dy * tiling\nalbedo = tex.SampleGrad(sampler, uv2, d2x, d2y)\nwriteGBuffer(pixel, ...)\n```",
+    "Common mistakes": "Fazer a diferença entre pixels vizinhos para achar o mip, o que borra ou cintila ao longo de toda borda de triângulo. Aplicar tiling ou offset em uma coordenada de textura no grafo sem aplicar a mesma operação às suas derivadas. Uma textura que fornece a coordenada de outra textura: ela também precisa de derivadas, e custa amostragens extras. Gradientes baricêntricos errados, que parecem quase certos: a primeira função publicada por Hable tinha esse erro e foi corrigida por outros. Avaliar a técnica em uma cena de quads grandes, ou apenas em uma GPU rápida."
+  },
+  "question": {
+    "question": "Depois de mover todos os materiais para um compute pass, apenas um parece diferente. Ele distorce suas coordenadas de textura com uma textura de ruído, e agora fica nítido demais e cintila. O que está errado?",
+    "answers": [
+      "A distorção ficou de fora das derivadas, então o nível de mip está detalhado demais",
+      "A lista de pixels foi escrita sem atomics, então alguns pixels são sombreados duas vezes",
+      "O visibility buffer tem poucos bits para os IDs de triângulo dessa mesh"
+    ],
+    "why": "O shader escolhe o nível de mip pela rapidez com que a coordenada muda de um pixel para o outro. O ruído faz ela mudar mais rápido, então as derivadas precisam passar pelo mesmo passo que a coordenada. Um pixel sombreado duas vezes recebe a mesma cor duas vezes. IDs de triângulo errados rasgariam a forma da mesh, e não apenas mudariam sua textura.",
+    "practice": [
+      {
+        "question": "Um jogo tem arquitetura grande e plana, materiais curtos e um renderizador deferred. Um programador propõe um visibility buffer para acelerar o pass de materiais. O que você espera?",
+        "answers": [
+          "Pouco ganho ou perda, já que os quads já são bem aproveitados e os novos passes adicionam custo fixo",
+          "Um grande ganho, já que cada material passa a rodar exatamente uma vez por pixel em vez de quatro",
+          "Um grande ganho, já que o G-buffer desaparece e a iluminação lê os vértices diretamente"
+        ],
+        "why": "Pixels auxiliares são poucos com triângulos grandes. No teste de triângulos grandes de Hable, o caminho de visibility foi mais lento que o deferred."
+      },
+      {
+        "question": "Uma cena tem 300 materiais. O pass de materiais roda cada um na tela inteira, embora a maioria cubra apenas alguns pixels. O que você corrige primeiro?",
+        "answers": [
+          "Fazer o dispatch de cada material apenas sobre seus próprios pixels, e pular os que não têm nenhum",
+          "Juntar todos em um único shader que faz branch no ID do material de cada pixel",
+          "Ordenar todos os triângulos por material antes de desenhar o visibility buffer"
+        ],
+        "why": "Conte e ordene os pixels por material primeiro. Um indirect dispatch então pega seu tamanho dessa contagem, para que um material sem pixels custe quase nada. Em um único shader mesclado, pixels vizinhos seguem caminhos diferentes, e todo pixel reserva tantos registradores quanto o material mais caro precisa. A ordem dos triângulos não muda quantos pixels um material cobre."
+      }
+    ]
+  },
+  "hint": "Esquerda: cada pixel guarda apenas o número de um triângulo. Direita: os pixels são ordenados por material, e então cada material roda uma vez sobre sua própria lista. Aumente o detalhe dos triângulos e compare as execuções de shader. Depois pegue os mips dos vizinhos e observe as bordas."
+}

@@ -1,0 +1,70 @@
+{
+  "source": "012fce8b7f27",
+  "name": "Névoa volumétrica e feixes de luz",
+  "title": "Névoa volumétrica e feixes de luz em jogos",
+  "tagline": "deixe o próprio ar capturar a luz",
+  "text": "Um holofote em uma boate enfumaçada deve mostrar um cone de luz, o sol atravessando uma janela deve cortar feixes brilhantes e a sombra de um pilar deve esculpir uma cunha escura na neblina. A névoa de distância comum apenas esmaece superfícies em direção a uma cor; ela não consegue fazer nada disso porque nunca ilumina o ar.\n\nA ==névoa volumétrica== trata o ar como um material. Cada ponto tem uma densidade (quanta luz remove por metro), uma cor e uma ==função de fase== que diz se ele espalha a luz para a frente em sua direção, como a neblina faz ao redor do sol. O método padrão em tempo real é uma ==grade de froxels==: divide-se o frustum de visão da câmera em uma grade 3D grosseira de células, mais fina perto da câmera. Um compute shader preenche cada célula com densidade e com a luz espalhada para dentro, usando os shadow maps; um segundo passo soma as células de frente para trás, e cada superfície e partícula lê o resultado com uma única consulta de textura 3D. A palestra de Bart Wronski sobre Assassin's Creed IV (2014) usou grades em torno de 160×90×64 por cerca de 1,1 ms; a versão do Frostbite de Sébastien Hillaire (2015) usou blocos de 8×8 pixels e 64 fatias de profundidade.\n\nA grade é grosseira, então a posição da amostra sofre jitter a cada frame e é misturada com o frame anterior reprojetado, o que traz arrasto temporal quando as luzes se movem rápido. A alternativa barata, um desfoque radial a partir da luz na tela (Mitchell, GPU Gems 3), não custa quase nada, mas desaparece quando a luz sai da tela.",
+  "sections": {
+    "When to use it": "Use quando luz e sombra no ar fizerem parte do visual e as luzes puderem mudar: feixes internos por janelas, holofotes na poeira, florestas com neblina, cavernas e corredores de terror, pôr do sol sobre um vale. É a ferramenta certa quando a névoa precisa reagir a luzes e sombras dinâmicas e quando a densidade varia de lugar para lugar, como um banco de névoa local. Não use para neblina simples de distância que nunca encontra uma luz: névoa exponencial de altura é quase gratuita. Para um único feixe de luz fixo, uma mesh de cone aditiva suave ou um card bakeado é mais barato e mais fácil de dirigir artisticamente. Use o desfoque radial em screen-space apenas quando a luz estiver sempre na tela, como um sol sobre o horizonte. Em mobile e VR standalone, planeje feixes bakeados ou simulados.",
+    "Implementation example": "```\n// passo de compute: uma thread por froxel\nvec3 uvw = (vec3(id) + jitter(frame)) / vec3(gridSize);\nfloat z  = near * pow(far / near, uvw.z);            // fatias exponenciais\nvec3 wp  = reconstructWorld(uvw.xy, z);\nfloat sigma = baseDensity * exp(-heightFalloff * wp.y) + localDensity(wp);\nvec3 Ls = vec3(0);\nfor (each light) Ls += radiance(light) * shadow(light, wp) * phaseHG(dot(viewDir, lightDir), g);\nvec4 now = vec4(albedo * sigma * Ls, sigma);\nvec4 hist = textureHistory(reproject(wp));            // frame anterior\nvolume[id] = mix(hist, now, 0.1);                     // temporal\n\n// passo de integração: uma thread por coluna (x, y), avança ao longo de z\nvec3 S = vec3(0); float T = 1.0;\nfor (int s = 0; s < slices; s++) {\n  vec4 v = volume[ivec3(xy, s)];\n  float t = exp(-v.a * sliceThickness(s));\n  S += T * (v.rgb - v.rgb * t) / max(v.a, 1e-5);       // conservação de energia\n  T *= t;\n  accum[ivec3(xy, s)] = vec4(S, T);\n}\n// composição: color = color * accum.a + accum.rgb\n```",
+    "Common mistakes": "Somar a luz integrada por cima da cena sem multiplicar a cena pela transmitância, fazendo a névoa apenas clarear e nunca ocultar. Somar fatias como espalhamento vezes espessura, o que explode em densidades altas; use a integral fechada da fatia. Não usar jitter nem mistura temporal, fazendo a grade aparecer como fatias e piscar; ou usar histórico demais, deixando rastros fantasmas quando a câmera ou uma luz se move. Deixar toda luz pontual projetar sombra volumétrica, o que multiplica o custo. Uma grade grosseira demais perto da câmera, fazendo os feixes parecerem blocados diante dos olhos do jogador. Uma emenda dura onde o volume de névoa termina na sua distância máxima."
+  },
+  "family": {
+    "intro": "Formas de obter feixes de luz e névoa, da mais barata para a mais cara.",
+    "rows": [
+      {
+        "name": "Névoa exponencial de altura",
+        "when": "2006",
+        "idea": "A densidade da névoa cai exponencialmente com a altura. Integre em forma fechada ao longo de cada raio de visão, no pixel shader, sem volume e sem ray march.",
+        "cost": "algumas operações por pixel",
+        "good": "névoa de distância e de vale suave e sem ruído por quase nada; a névoa mais barata que ainda parece névoa",
+        "bad": "uma única camada global: sem densidade local, sem feixes de luz, sem sombras na névoa, sem espalhamento por luz"
+      },
+      {
+        "name": "Desfoque radial em screen-space",
+        "when": "2007",
+        "idea": "Desfoque os pixels claros e não ocluídos do céu ao longo de raios em direção à posição da luz na tela.",
+        "cost": "Um passo em tela cheia com dezenas de amostras por pixel.",
+        "good": "Barato e funciona em hardware antigo.",
+        "bad": "Precisa da luz na tela; sem densidade real nem névoa local sombreada."
+      },
+      {
+        "name": "Volume de froxels (compute)",
+        "when": "2014",
+        "idea": "Uma grade 3D no frustum de visão guarda densidade e luz espalhada; integre ao longo da profundidade e amostre a partir das superfícies.",
+        "cost": "Cerca de 1 ms nos consoles de 2013 em AC IV.",
+        "good": "Funciona para qualquer número de luzes, sombras e densidade local, totalmente dinâmico.",
+        "bad": "Grade grosseira exige jitter e filtragem temporal; memória e ajuste fino."
+      },
+      {
+        "name": "Volumes unificados baseados em física",
+        "when": "2015",
+        "idea": "Descreva todos os meios participantes (névoa, fumaça, partículas) com espalhamento, absorção e fase, e coloque-os em uma única grade de froxels.",
+        "cost": "Cerca de 0,8 a 3 ms no PS4 a 900p, dependendo do tamanho do bloco.",
+        "good": "Conserva energia, parâmetros de artista batem com os físicos, partículas e névoa compartilham iluminação.",
+        "bad": "Mais configuração; o custo escala com a resolução da grade."
+      }
+    ]
+  },
+  "question": {
+    "question": "Sua névoa de froxels está ótima, mas um holofote varrendo uma sala deixa um rastro brilhante borrado na neblina por uma fração de segundo. O que está causando isso?",
+    "answers": [
+      "A reprojeção temporal mantém 90% da névoa do frame anterior, então mudanças rápidas de luz entram devagar",
+      "As fatias de profundidade dos froxels são lineares em vez de exponenciais, então o cone é desenhado na fatia errada",
+      "A função de fase está em g = 0, o que espalha a luz igualmente e a estica em um rastro"
+    ],
+    "why": "A névoa de froxels sofre jitter por frame e é misturada com o histórico reprojetado para esconder sua grade grosseira. Quando a própria iluminação muda rápido, o histórico ainda guarda a luz antiga e desaparece ao longo de vários frames. Reduza o peso do histórico onde o espalhamento muda bruscamente, ou rejeite o histórico comparando-o ao valor do froxel atual.",
+    "practice": [
+      {
+        "question": "Sua névoa é calculada em uma grade de 160 × 90 × 64 células, e nos feixes de luz você consegue ver as fatias da grade como faixas. O que as esconde sem usar quatro vezes mais fatias?",
+        "answers": [
+          "Mover um pouco o ponto de amostra de cada célula a cada frame e misturar com frames anteriores",
+          "Armazenar a grade em números de 32 bits em vez de 16 bits, para que a profundidade seja mais exata",
+          "Deixar os shadow maps fora da névoa e esmaecer os feixes pela altura em vez disso"
+        ],
+        "why": "Cada célula coleta luz em um único ponto, então a borda de uma sombra cai sempre na mesma fatia e aparece como faixa. Com um ponto que se move, a borda cai em outra fatia a cada frame, e a mistura transforma as faixas em ruído leve. Números de 32 bits não adicionam fatias. Sem os shadow maps não sobram feixes para ver."
+      }
+    ]
+  },
+  "hint": "Ambas as visões perdem a mesma fração de luz ao longo de dez metros. Apenas o ar iluminado envia luz solar em direção à câmera. Compare passos uniformes com passos com jitter em uma contagem baixa de passos, depois ative a mistura de frames para suavizar o ruído."
+}

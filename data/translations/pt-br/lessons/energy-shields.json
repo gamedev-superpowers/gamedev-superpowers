@@ -1,0 +1,42 @@
+{
+  "source": "20925396d8cc",
+  "name": "Escudos de energia",
+  "title": "Shader de escudo de energia: borda, linha de contato e ondas de impacto",
+  "tagline": "Ilumine a borda, a linha no chão e o ponto que levou o golpe",
+  "text": "Você coloca uma bolha brilhante ao redor do personagem e o personagem some atrás dela. Diminui o brilho e é a bolha que some. A saída é iluminar apenas as partes que comunicam algo.\n\nA primeira é a borda. Compare a normal da superfície com a direção até a câmera. Olhar de frente para a superfície dá 0 e olhar rente a ela dá 1. Esse é o termo de ==Fresnel==, e elevá-lo a uma potência concentra a luz em uma ==borda== fina. O centro fica quase vazio.\n\nA segunda é o chão. Leia a profundidade da cena atrás de cada pixel do escudo e compare com a do próprio escudo. Onde as duas quase coincidem, a bolha está prestes a cortar algo, então desenhe uma ==linha de contato== brilhante. Isso ancora a cúpula no mundo.\n\nA terceira é o impacto. Guarde os últimos pontos atingidos e suas idades. Cada um desenha um anel que cresce para fora a partir do ponto e esmaece. Um escudo também tem estados. O resumo de uma palestra da Bungie de 2011 lista o que Halo: Reach exigia dos seus escudos: claros o bastante para deixar a arte do personagem visível e capazes de mostrar estados diferentes de forma óbvia. Lá, o escudo era uma casca ao redor do corpo que esmaecia onde se sobrepunha a ele. Então dê visuais próprios para impacto, escudo baixo e quebra.\n\nPor fim, a ordem de desenho. Você vê o lado distante da cúpula através do lado próximo. Se o escudo apenas soma luz (==additive blending==), a ordem não importa. Se ele também tinge ou escurece, desenhe primeiro as faces traseiras e depois as frontais. Em ambos os casos, teste contra a profundidade sem escrever nela. O custo é uma forma grande e transparente, sombreada por cima de tudo atrás dela, então vários na tela se acumulam.",
+  "sections": {
+    "When to use it": "Escudos pessoais, barreiras, superfícies de portais e a borda de uma zona de captura. Cada um precisa dizer onde começa. Uma bolha completa é a escolha errada para personagens pequenos em visão top-down lotada, onde um anel no chão cobre menos e lê mais rápido. Se uma bolha em shader destoar do seu estilo de arte, tente o que Jeremy Mitchell mostrou em Headlander: renderizar os escudos em um buffer separado e passar uma rampa de cor sobre ele.",
+    "Implementation example": "```\n# um shader em uma esfera, aditivo, ambos os lados, sem escrita de profundidade\n# valores iniciais a 60 fps: erguer 12 frames, flash de hit 2, onda 24, quebra 30\n# pos e hit.point ficam no espaço do escudo, para os anéis acompanharem o jogador\nrim     = pow(1 - abs(dot(normal, view)), 4)   # abs() lida com as faces traseiras\ngap     = scene_depth - shield_depth           # metros ao longo da visão\ncontact = 1 - saturate(gap / 0.25)             # brilha onde a distância fecha\nripple  = 0\nfor hit in last_6_hits:                        # ponto e idade em segundos\n    r       = hit.age * 4                      # raio do anel, 4 m por segundo\n    ring    = 1 - saturate(abs(distance(pos, hit.point) - r) / 0.15)\n    ripple += ring * saturate(1 - hit.age / 0.4)\noutput = color * (rim + contact + ripple)\n```",
+    "Common mistakes": "Faces traseiras acendendo por inteiro, porque a conta da borda assumiu que a normal aponta para a câmera. Escrever profundidade, fazendo faíscas e efeitos dentro da cúpula sumirem. Um padrão hexagonal tão brilhante que não dá para ler os sinais do inimigo através dele. Guardar apenas um ponto de impacto, fazendo um segundo tiro mover a primeira onda. Esperar que a linha de contato ou uma distorção de tela perceba fumaça ou vidro: a tela e a profundidade copiadas geralmente contêm apenas a cena sólida.",
+    "Practice": "Atire no seu escudo de dois lados em um intervalo de poucos frames. Os dois anéis devem aparecer, e você ainda deve conseguir ver o que o personagem está fazendo."
+  },
+  "question": {
+    "question": "Os jogadores dizem que perdem o próprio personagem de vista sempre que o escudo está ativo. O que você muda primeiro?",
+    "answers": [
+      "Iluminar a borda e a linha no chão, deixando o centro da cúpula quase transparente",
+      "Baixar a opacidade da cúpula inteira por igual até o personagem aparecer através dela",
+      "Desenhar o personagem por cima de tudo para que o escudo não possa cobri-lo"
+    ],
+    "why": "Uma borda e uma linha de contato continuam dizendo onde o escudo está. Reduzir tudo também apaga essa mensagem, e desenhar o personagem por cima quebra a profundidade dele contra paredes e inimigos.",
+    "practice": [
+      {
+        "question": "Um segundo tiro acerta enquanto a primeira onda ainda se espalha, e o primeiro anel salta para o novo ponto. O que corrige isso?",
+        "answers": [
+          "Manter uma pequena lista de pontos de impacto com suas idades e desenhar um anel para cada um",
+          "Deixar cada onda muito mais rápida para que termine antes do próximo tiro acertar",
+          "Ignorar qualquer novo impacto até a onda do anterior terminar de esmaecer"
+        ],
+        "why": "Um único ponto armazenado só descreve um impacto. Ondas rápidas demais ficam difíceis de ver, e ignorar acertos esconde do jogador que seus tiros estão conectando."
+      },
+      {
+        "question": "Sua cúpula colorida parece certa em alguns ângulos, mas partes do lado distante saltam na frente do lado próximo conforme a câmera gira. O que você testa?",
+        "answers": [
+          "Desenhar as faces traseiras em um passe e depois as frontais em um segundo passe",
+          "Ativar a escrita de profundidade no escudo para que a superfície mais próxima esconda o resto",
+          "Subir a fila de renderização do escudo inteiro para que ele desenhe depois de outros efeitos"
+        ],
+        "why": "Blending que tinge depende da ordem, e dois passes resolvem isso em uma cúpula convexa. Escrever profundidade descarta camadas conforme a ordem dos triângulos, e a fila move o objeto inteiro, não seus lados."
+      }
+    ]
+  }
+}

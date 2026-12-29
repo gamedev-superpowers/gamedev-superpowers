@@ -1,5 +1,6 @@
 import { mountLessonDemo } from './lesson-demo';
 import { doneSet, handbookPlace, onProgress } from './progress';
+import { fill, words } from './words';
 
 /** The contents of the handbook: point at a lesson and its demo runs on the monitor. */
 export function mountHandbookContents(root: HTMLElement) {
@@ -21,7 +22,7 @@ export function mountHandbookContents(root: HTMLElement) {
     name.href = tube.href = lesson.href;
     name.textContent = find('[data-phosphor-name]').textContent = lesson.textContent;
     find('[data-screen-tagline]').textContent = tagline!;
-    find('[data-phosphor-state]').textContent = scripts ? 'Loading' : 'No demo, just reading';
+    find('[data-phosphor-state]').textContent = scripts ? words.handbook.loading : words.handbook.noDemo;
 
     // The last demo stays on until there is a picture of the next one.
     const previous = [...tube.querySelectorAll('canvas')];
@@ -106,7 +107,12 @@ export function mountHandbookContents(root: HTMLElement) {
       const total = chapter.querySelectorAll('[data-lesson]').length;
       const read = chapter.querySelectorAll('[data-read]').length;
       const count = chapter.querySelector<HTMLElement>('[data-count]')!;
-      count.textContent = read === total ? '✓ Read' : read ? `${read} of ${total} read` : `${total} lessons`;
+      count.textContent =
+        read === total
+          ? words.handbook.readDone
+          : read
+            ? fill(words.handbook.readProgress, { read, total })
+            : fill(words.handbook.lessonsCount, { total });
       count.toggleAttribute('data-complete', read === total);
     });
     // The lesson left open comes first, then the next one not read yet.
@@ -114,7 +120,7 @@ export function mountHandbookContents(root: HTMLElement) {
     const next = [...lessons.slice(place), ...lessons].find((lesson) => !('read' in lesson.dataset)) ?? lessons[0];
     const start = find<HTMLAnchorElement>('[data-start]');
     start.href = next.href;
-    start.firstElementChild!.textContent = place || done.size ? 'Continue reading' : 'Start reading';
+    start.firstElementChild!.textContent = place || done.size ? words.handbook.continueReading : words.handbook.startReading;
     find('[data-start-name]').textContent = next.textContent;
     return next;
   }

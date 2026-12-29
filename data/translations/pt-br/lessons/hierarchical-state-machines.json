@@ -1,0 +1,51 @@
+{
+  "source": "ed4d06a1f582",
+  "name": "Máquinas de estados hierárquicas",
+  "title": "Máquinas de estados hierárquicas (HFSM) para IA de jogos",
+  "tagline": "Agrupe estados dentro de estados-pai para escrever transições compartilhadas uma única vez",
+  "text": "Um guarda tem seis estados: Patrol, Investigate, Chase, Attack, Flee, Stunned. Levar um golpe precisa atordoá-lo a partir de qualquer um deles, e ver o jogador precisa interromper qualquer estado calmo. Em uma máquina de estados plana, isso significa uma transição de cada estado para Stunned e de volta, e as setas se multiplicam: seis estados com duas interrupções globais já pedem cerca de vinte transições. Adicione um estado e você edita todos os outros. E depois que o atordoamento passa, para qual estado ele deve voltar? Uma máquina plana já esqueceu.\n\nUma ==máquina de estados hierárquica== (HFSM) coloca estados dentro de ==estados-pai==. Patrol e Investigate vivem dentro de Calm; Chase e Attack dentro de Combat. Uma transição escrita em um pai vale para todo filho: “viu o jogador” vai de Calm para Combat uma única vez, não de cada estado calmo. Uma interrupção como Stunned fica na raiz e lembra o filho ativo (==histórico==), então quando termina o guarda retoma exatamente o que fazia. David Harel apresentou isso em seus statecharts de 1987.\n\nO custo é um pouco mais de estrutura: entrar em um estado entra primeiro nos pais, sair sai primeiro dos filhos, e uma transição precisa ser verificada do estado ativo mais profundo para cima. Em troca, o número de transições cresce com o número de grupos, não com o quadrado dos estados.",
+  "sections": {
+    "When to use it": "Use uma HFSM quando um personagem tem modos claros (calmo, alerta, combate, morto) com alguns estados dentro de cada modo, e quando interrupções precisam voltar ao que estava acontecendo. Use também em controladores de jogador: Grounded (idle, run, crouch) versus Airborne (jump, fall, glide). Passe para uma behavior tree ou utility AI quando as escolhas dependerem de muitos fatores pontuados em vez de modos. Uma máquina plana ainda é melhor abaixo de uns cinco estados.",
+    "Implementation example": "```\nCombat = State(parent=Root, initial=Chase)\nCalm   = State(parent=Root, initial=Patrol, history=true)\nCalm.on('seePlayer', goto=Combat)\nCombat.on('lostPlayer', goto=Calm)\nRoot.on('hit', goto=Stunned, rememberLeaf=true)\nStunned.on('hit', restartTimer)            // atingido de novo: fica e preserva o estado lembrado\nStunned.on('timeout', goto=REMEMBERED)     // volta exatamente ao estado que deixou\n\nfunction dispatch(event):\n    for s in activeLeaf.pathToRoot():\n        t = s.transitionFor(event)\n        if t: change(activeLeaf, t.target); return\n```",
+    "Common mistakes": "Aninhar fundo demais: passando de três níveis ninguém sabe qual pai tratou um evento. Colocar nos filhos transições que pertencem ao pai, trazendo de volta a duplicação. Esquecer de rodar onExit em cada estado entre a folha e o ancestral comum, vazando timers ou efeitos de um filho. Reentrar em um pai pelo topo (seu filho inicial) quando você queria retomar (histórico). Deixar uma interrupção disparar enquanto já está ativa, fazendo ela lembrar a si mesma e prender o personagem para sempre. Usar a hierarquia só para reaproveitar código quando os estados não compartilham transições de verdade."
+  },
+  "question": {
+    "question": "Na máquina de estados de um guarda, Calm contém Patrol e Investigate, e Combat contém Chase e Attack. Um golpe atordoa o guarda em qualquer estado. Depois do atordoamento, todo guarda volta para Patrol, até quem estava investigando. Qual é a correção?",
+    "answers": [
+      "Lembrar o estado que o atordoamento interrompeu e voltar para ele",
+      "Tornar Investigate o estado inicial de Calm, para os guardas começarem lá",
+      "Mover Stunned para dentro de Calm, ao lado de Patrol e Investigate"
+    ],
+    "why": "Entrar em um estado-pai normalmente inicia seu primeiro filho, e em Calm esse é Patrol. Com histórico, a máquina lembra qual filho estava ativo e volta para ele. Começar em Investigate mandaria todo guarda em patrulha para o estado errado. Dentro de Calm, Stunned não conseguiria mais interromper um guarda em combate.",
+    "practice": [
+      {
+        "question": "Um segundo golpe durante o atordoamento deixa o guarda atordoado para sempre. Depois de um atordoamento, o guarda deveria voltar ao que estava fazendo. O que você muda?",
+        "answers": [
+          "Um golpe enquanto está atordoado apenas reinicia o timer",
+          "O atordoamento dura mais que o intervalo entre golpes",
+          "Um atordoamento após dois golpes termina em Calm"
+        ],
+        "why": "O segundo golpe salvou Stunned como o estado de retorno, então o guarda volta para ele para sempre. Um atordoamento mais longo salva o mesmo erro, e terminar em Calm esquece um combate."
+      },
+      {
+        "question": "Guardas reagem a um sino de alarme em Patrol, mas não em Investigate. Só guardas calmos devem reagir, e novos estados calmos virão. Onde entra a transição?",
+        "answers": [
+          "No pai Calm, uma única vez para todos os filhos",
+          "Em Patrol e em Investigate, uma cópia em cada",
+          "Na raiz, acima de Calm e de Combat"
+        ],
+        "why": "Uma transição no pai cobre todos os filhos, inclusive os adicionados depois. Cópias precisam ser lembradas a cada novo estado, e na raiz o sino atingiria guardas em Combat também."
+      },
+      {
+        "question": "Chase inicia um som de corrida na entrada e o para na saída. Quando uma transição escrita em Combat leva o guarda para Calm, o som continua tocando. O que está errado?",
+        "answers": [
+          "Sair de Combat pula a saída do filho ativo",
+          "Chase precisa de histórico para Combat poder retomá-lo",
+          "A transição pertence a Chase e não a Combat"
+        ],
+        "why": "Uma troca de estado precisa executar as saídas da folha ativa até o pai comum. Histórico só escolhe para onde voltar, e descer a transição a duplica em todo estado de Combat."
+      }
+    ]
+  },
+  "hint": "Os dois guardas recebem os mesmos eventos: um ruído, um avistamento, o jogador se aproximando, um golpe que atordoa. À esquerda há uma máquina plana; à direita os estados são agrupados em Calm e Combat e as interrupções ficam na raiz, permitindo voltar ao que estava fazendo."
+}

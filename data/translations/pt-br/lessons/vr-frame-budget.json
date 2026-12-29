@@ -1,0 +1,51 @@
+{
+  "source": "7e7b543ab9de",
+  "name": "Orçamentos de frame de VR",
+  "title": "Orçamento de frame de VR: atingindo 72, 90 ou 120 Hz",
+  "tagline": "11,1 ms a 90 Hz, dois olhos, sem desculpas",
+  "text": "Um jogo plano que cai de 60 para 50 fps parece um pouco áspero. Um jogo de VR que perde a atualização parece errado no estômago, porque o headset precisa mostrar uma imagem nova, com a pose correta, a cada atualização: 13,9 ms a 72 Hz, 11,1 ms a 90 Hz, 8,3 ms a 120 Hz. E precisa renderizar duas vistas, com resolução acima da do painel (para sobreviver à distorção das lentes), muitas vezes num chip móvel.\n\nO ==orçamento de frame== é compartilhado. A CPU gasta a sua parte com a lógica do jogo e com o envio de draw calls, que dobram se cada olho for desenhado separadamente; a GPU gasta a sua com pixels, que crescem com o quadrado da ==escala de renderização== e com o MSAA. O compositor do runtime também precisa de uma fatia. A demo modela um headset da classe móvel: aumente a resolução ou o MSAA e a barra da GPU cruza a linha do vsync, e a faixa de atualização fica metade vermelha quando o runtime começa a mostrar cópias deformadas de frames antigos.\n\nAs ferramentas para voltar ao orçamento são bem conhecidas, das palestras da Valve e da Meta: desenhe os dois olhos numa só passada, reduza a resolução de forma adaptativa quando a GPU se aproxima do limite, use ==foveated rendering== para sombrear as bordas das lentes em taxas menores, prefira MSAA 4× a efeitos de pós-processamento caros, e mantenha uma margem, porque um frame que só cabe por pouco vai perder o prazo assim que a cena ficar mais carregada.",
+  "sections": {
+    "When to use it": "Desde o primeiro protótipo de VR, no headset mais fraco do alvo. Refaça a medição sempre que adicionar um recurso com custo por pixel (sombras, transparência, efeitos de pós-processamento) ou aumentar a taxa de atualização.",
+    "Implementation example": "```\nbudget = 1000 / refresh_hz - 1.5           # ms, margem para o compositor\n\ndef adapt(gpu_ms):\n    global scale\n    if gpu_ms > 0.85 * budget: scale = max(0.7, scale - 0.05)\n    elif gpu_ms < 0.70 * budget: scale = min(1.3, scale + 0.02)\n    set_viewport_scale(scale / 1.3)          # desenha em parte de um buffer dimensionado uma vez para a escala 1.3\n```",
+    "Common mistakes": "Medir no editor ou num monitor de PC em vez de no headset. Desenhar cada olho numa passada própria num título limitado pela CPU. Usar pós-processamento de desktop (TAA, SSAO, bloom com muitas passadas) num headset móvel. Rodar exatamente no limite, sem margem. Tratar a reprojeção como estado estável aceitável."
+  },
+  "question": {
+    "question": "Um jogo para Quest roda a 90 Hz, então cada frame tem 11,1 ms. A GPU precisa de 12,4 ms, com escala de renderização 1,2 e MSAA 4×. A CPU precisa de 7 ms. Metade dos frames chega atrasada. O que você muda primeiro?",
+    "answers": [
+      "Ligue o foveation fixo e deixe a escala cair em direção a 1,0 quando o tempo estiver curto",
+      "Troque o MSAA 4× por TAA, que suaviza as bordas com menos trabalho por pixel",
+      "Mova a lógica do jogo para outras threads da CPU, para que a GPU possa começar mais cedo"
+    ],
+    "why": "A GPU está atrasada, então precisa sombrear menos pixels. Ir da escala 1,2 para 1,0 sozinho remove cerca de 30% deles, porque largura e altura diminuem. O TAA adiciona passadas sobre a imagem inteira, e em VR ele borra quando a cabeça se move. A CPU tem tempo de sobra, então torná-la mais rápida não muda nada.",
+    "practice": [
+      {
+        "question": "Seu jogo de VR autônomo a 90 Hz mostra 13 ms de tempo de CPU e 7 ms de GPU. Ele envia cada draw call uma vez por olho. O que você muda primeiro?",
+        "answers": [
+          "Desenhe os dois olhos numa passada só com multiview",
+          "Ligue o foveation fixo nas bordas das lentes",
+          "Reduza a escala de renderização das duas vistas dos olhos"
+        ],
+        "why": "A CPU está acima do orçamento, e enviar tudo duas vezes é grande parte do trabalho dela. Foveation e escala de renderização economizam trabalho de pixel numa GPU que já tem tempo sobrando."
+      },
+      {
+        "question": "Sua resolução adaptativa reduz a escala quando o tempo da GPU passa de 80% do orçamento e a aumenta abaixo de 80%. A imagem agora pulsa entre nítida e suave. O que você muda?",
+        "answers": [
+          "Suba só bem abaixo do ponto de reduzir, e espere depois das mudanças",
+          "Mude a escala em passos maiores, para chegar ao alvo mais cedo",
+          "Mantenha um limite só, e mova-o de 80% para 95% do orçamento"
+        ],
+        "why": "Os tempos da GPU chegam atrasados, e um único limite vira a cada pequena oscilação, então ele precisa de um intervalo, como 70% e 85%, e de uma espera curta. Passos maiores pulsam mais forte, e 95% não deixa margem e ainda oscila."
+      },
+      {
+        "question": "Seu jogo de VR com muito texto precisa de 8,8 ms de tempo de GPU para um frame típico no headset alvo. O marketing quer que ele rode a 120 Hz. O que você entrega?",
+        "answers": [
+          "90 Hz, com resolução adaptativa para manter nas cenas cheias",
+          "120 Hz, com o runtime reprojetando sempre que um frame estiver atrasado",
+          "120 Hz, com escala de renderização de 0,65 para reduzir o tempo da GPU"
+        ],
+        "why": "A 120 Hz um frame tem 8,3 ms antes de qualquer margem, então a reprojeção seria o estado normal. Uma escala de 0,65 deixa o texto muito difícil de ler, enquanto 90 Hz estável se sustenta."
+      }
+    ]
+  },
+  "hint": "Em cima: o tempo de CPU e de GPU de um frame contra o tempo entre duas atualizações. Embaixo: as atualizações passando em câmera lenta. Um bloco verde é um frame novo; quando um frame chega atrasado, o headset mostra o anterior de novo, deformado para a nova pose da cabeça (vermelho). O marcador acima da linha do tempo só se move quando chega um frame novo, então cada bloco vermelho é uma travada visível. Mude a taxa de atualização, a resolução e as outras configurações e veja o frame caber ou perder o prazo."
+}

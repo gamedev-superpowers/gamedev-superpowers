@@ -1,0 +1,41 @@
+{
+  "source": "83062d6ce8c1",
+  "name": "Virtual shadow maps",
+  "title": "Virtual shadow maps: páginas, clipmaps e o cache",
+  "tagline": "renderize apenas as páginas de sombra que a tela pede e mantenha-as até algo se mover",
+  "text": "Um corrimão perto da câmera quer texels de sombra milimétricos, e a torre no horizonte ainda precisa projetar sombra. Um único shadow map grande o suficiente para ambos teria 16.384 texels de lado, o que com 32 bits de profundidade dá um gigabyte para um único mapa. A maior parte dele nunca seria lida.\n\nOs ==virtual shadow maps== tratam esse mapa como um espaço de endereços. A Unreal corta seu mapa de 16k em ==páginas== de 128 por 128 texels, então um mapa é uma grade de 128 por 128 páginas. Depois do depth pass, a engine olha o que está na tela, marca as páginas que esses pixels vão amostrar, dá a cada uma um slot em um pool físico compartilhado e renderiza apenas essas. Uma tabela de páginas traduz entre os dois. Para o sol, um conjunto de ==clipmaps== centrados na câmera, cada um com seu próprio mapa de 16k e o dobro do raio do anterior, mantém o detalhe alto de perto e alcança quilômetros de distância.\n\nA segunda economia é o ==caching==: uma página renderizada no frame anterior é reutilizada até a luz se mover ou os limites de um caster mudarem sobre ela. O preço é que o custo agora depende do que muda. Uma rua estática é barata. Uma floresta ao vento pede suas páginas novamente a cada frame.\n\nFortnite esbarrou nesse limite no Capítulo 4. Seus engenheiros pararam de fazer cache das sombras do sol e cortaram aproximadamente pela metade o alvo de resolução para manter 60 fps, além de mover a maior parte da geometria para Nanite, que desenha páginas de sombra pequenas muito mais barato do que meshes comuns.",
+  "sections": {
+    "When to use it": "Use quando a engine já oferece o recurso, como a Unreal Engine 5, e sua cena tem geometria densa que cascatas borram ou quebram à distância. A Epic projetou o sistema para trabalhar junto com Nanite e diz que um projeto sem Nanite provavelmente não é um bom candidato. Mantenha cascatas em mobile, VR standalone e cenas simples: elas custam quase o mesmo a cada frame e não precisam de controle de páginas. Sombras com ray tracing são outra troca, com custo próprio para geometria animada. Escrever o seu próprio sistema significa construir tabela de páginas, feedback de requisições, pool físico, invalidação e filtragem entre bordas de páginas — portanto, orce como um sistema, não como um shader.",
+    "Implementation example": "```\n// uma vez por frame, após o depth prepass (compute na GPU)\nfor each pixel:\n    level, page = shadowPageFor(worldPos(pixel), light)   // nível pela distância ou footprint\n    requested[level][page] = true\n\nfor each requested page:\n    if page is cached and not invalidated:  keep its slot\n    else:\n        slot = pool.allocate()              // conte falhas, nunca sobrescreva uma página ativa\n        pageTable[level][page] = slot\n        renderShadowCasters(intoSlot: slot)\n\n// invalidação: um caster que se moveu suja toda página coberta pelos seus\n// limites antigos e novos, vistos da luz. Uma luz movida suja todas as suas páginas.\n\n// consulta\nslot = pageTable[level][page]               // se faltar, recue para um nível mais grosseiro\ndepth = pool[slot.origin + texelInPage]\n```",
+    "Common mistakes": "Avaliar o custo em uma cena parada: as páginas ficam em cache ali, e a conta chega com vento, multidões e luzes móveis. Deixar limites (bounds) inflados ou pequenos demais: limites inflados invalidam páginas que não mudaram, e pequenos demais causam sombras faltando. Animar folhagem distante com World Position Offset, o que força suas páginas a redesenhar mesmo quando as folhas se movem menos de um texel. Ficar sem páginas no pool e interpretar isso como um bug de filtragem. Esperar que uma configuração de bias feita para shadow maps comuns mude algo: na Unreal, o Shadow Bias por luz não afeta virtual shadow maps. Fazer profiling com os modos de visualização ligados."
+  },
+  "question": {
+    "question": "Uma fase de floresta roda bem com virtual shadow maps em um teste parado. Quando o vento começa, o tempo de profundidade de sombra sobe bruscamente. O que você tenta primeiro?",
+    "answers": [
+      "Parar a deformação pelo vento além da distância em que ela aparece, para páginas distantes ficarem em cache",
+      "Aumentar o pool físico de páginas, para que mais páginas de sombra da floresta fiquem residentes",
+      "Reduzir a contagem de raios e amostras, para cada consulta de sombra custar menos no passe de projeção"
+    ],
+    "why": "Casters que se deformam invalidam as páginas sob seus limites a cada frame, e redesenhá-las é trabalho do depth pass. Um pool maior não mantém válida uma página suja, e a contagem de raios muda o passe de projeção.",
+    "practice": [
+      {
+        "question": "Um jogo pequeno de interiores com meshes simples, sem Nanite e com três luzes quer sombras mais nítidas. O que você aconselharia?",
+        "answers": [
+          "Manter shadow maps comuns e investir esforço na resolução e no ajuste deles",
+          "Mudar para virtual shadow maps, já que um mapa virtual de 16k é mais nítido que qualquer cascata",
+          "Mudar para virtual shadow maps e desligar o cache para que os resultados sejam estáveis"
+        ],
+        "why": "A Epic diz que um projeto sem Nanite provavelmente não é um bom candidato. Três luzes em um cômodo pequeno não precisam de controle de páginas para chegar a um resultado nítido."
+      },
+      {
+        "question": "Em uma vista pesada, as sombras viram blocos corrompidos. As estatísticas mostram páginas alocadas no limite do pool. Qual é a resposta sensata?",
+        "answers": [
+          "Reduzir as páginas solicitadas ou aumentar o pool: bias de resolução, alcance das luzes ou casters",
+          "Aumentar o shadow normal bias, porque blocos desse tamanho são acne de autossombreamento",
+          "Ligar mais raios por pixel, porque o filtro está lendo poucos texels por página"
+        ],
+        "why": "A Unreal avisa que solicitar mais páginas do que o pool comporta pode corromper sombras. Bias e contagem de raios não criam as páginas que faltam."
+      }
+    ]
+  }
+}

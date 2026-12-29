@@ -1,0 +1,51 @@
+{
+  "source": "7df24eccd20d",
+  "name": "Pilha de estados do jogo",
+  "title": "Pilha de estados: menus de pausa do jeito certo",
+  "tagline": "telas em uma pilha: empilhe para abrir, desempilhe para voltar, só o topo recebe input",
+  "text": "Você abre o inventário, aperta pausa, despausa, e os inimigos começam a andar atrás da tela do inventário. Fala com um mercador de dentro do inventário, fecha o diálogo, e o jogo despausa com o inventário ainda na tela. Cada tela mantinha sua própria flag e decidia sozinha se o gameplay rodava, e as flags discordam entre si.\n\nUma ==pilha de estados== (um autômato de pilha, em Game Programming Patterns, de Nystrom) mantém as telas ativas em ordem. Abrir uma tela faz ==push==, fechar faz ==pop== e retorna exatamente à tela de baixo. Só o estado no topo recebe input. Cada estado também diz se os estados abaixo dele continuam atualizando (uma janela de chat deixa a partida rolar atrás; um menu de pausa não) e se continuam sendo desenhados (uma caixa de diálogo sobre o mundo desenha o mundo por baixo).\n\nComo a pilha é a única fonte de verdade, “o jogo está pausado?” é uma pergunta com uma só resposta. A mesma ideia organiza o jogo inteiro: inicialização, menu principal, carregamento, gameplay e resultados são estados, e carregar uma fase é uma transição com passos claros de entrada e saída. O custo é disciplina: toda tela precisa passar por push e pop, nunca alternar a visibilidade por conta própria.",
+  "sections": {
+    "When to use it": "Use uma pilha em qualquer jogo com telas aninhadas: pausa sobre o gameplay, inventário sobre o gameplay, um diálogo de confirmação sobre o inventário, e para o fluxo principal (menu, carregamento, jogo, resultados). Use uma máquina de estados plana quando as telas nunca se aninham. Mantenha UI de mundo que não para o jogo (um HUD, um minimapa) fora da pilha.",
+    "Implementation example": "```\nclass StateStack:\n    stack = []; pending = []\n    push(s): pending.append(('push', s))\n    pop():   pending.append(('pop', None))\n    frame(dt, input):\n        stack[-1].handleInput(input)                    // apenas o topo\n        for s in reversed(stack):\n            s.update(dt)\n            if s.blocksUpdate: break                   // pausa para o gameplay\n        first = max(i for i, s in enumerate(stack) if s.blocksDraw or i == 0)\n        for s in stack[first:]: s.draw()\n        for (op, s) in pending: apply(op, s)          // onExit/onEnter/onPause/onResume\n        pending = []\n```",
+    "Common mistakes": "Telas que alteram uma flag global de pausa diretamente, trazendo de volta o conflito que a pilha elimina. Modificar a pilha no meio da iteração sobre ela. Enviar input para todos os estados, fazendo apertar Esc fechar dois menus ao mesmo tempo. Esquecer o onResume, fazendo o estado de baixo não se atualizar (por exemplo, o inventário não mostra um item comprado no diálogo acima). Usar tempo real em vez de tempo de gameplay para timers do jogo, fazendo cooldowns correrem sob o menu de pausa."
+  },
+  "question": {
+    "question": "Depois de “abrir inventário, pausar, despausar”, inimigos atacam o jogador atrás da tela do inventário. Seu menu de pausa define paused = false ao fechar. Que mudança de design elimina essa classe de bug?",
+    "answers": [
+      "Manter as telas em uma pilha e rodar o gameplay só se nenhuma tela acima bloquear atualizações",
+      "Fazer o inventário escrever paused = true todo frame enquanto estiver aberto, para sobrescrever o despausar",
+      "Usar Time.timeScale para o inventário e uma flag booleana separada para o menu de pausa"
+    ],
+    "why": "Duas telas escrevendo na mesma flag global sempre vão discordar em alguma ordem. Uma pilha dá uma única resposta: o gameplay só roda se nenhum estado acima bloquear atualizações. Reescrever a flag todo frame ou dividi-la apenas esconde a condição de corrida.",
+    "practice": [
+      {
+        "question": "Uma janela de chat abre sobre sua partida online. A partida precisa continuar rodando e visível, e digitar não pode controlar o herói. Como você adiciona isso?",
+        "answers": [
+          "Empilhando-a, sem bloquear atualizações nem o desenho",
+          "Mantendo-a fora da pilha, do mesmo jeito que o HUD",
+          "Empilhando-a, bloqueando atualizações, mas não o desenho"
+        ],
+        "why": "Só o topo da pilha recebe input, então o herói ignora a digitação enquanto a partida roda e é desenhada por baixo. Fora da pilha, o herói ainda ouve as teclas, e bloquear atualizações congela a partida."
+      },
+      {
+        "question": "Seu inventário monta a lista de itens quando é empilhado. Um jogador compra uma poção em um diálogo acima, fecha o diálogo e a lista não tem a poção. O que você muda?",
+        "answers": [
+          "Reconstruir a lista quando o inventário for retomado",
+          "Deixar o inventário continuar atualizando sob o diálogo",
+          "Empilhar um novo inventário quando o diálogo fechar"
+        ],
+        "why": "Fechar o diálogo revela o inventário novamente, que é o momento certo de atualizá-lo. Continuar atualizando não reconstrói uma lista criada na entrada, e um segundo inventário deixa o antigo desatualizado por baixo."
+      },
+      {
+        "question": "Jogadores bebem uma poção, abrem o menu de pausa, esperam um minuto e voltam com a poção pronta de novo. A pilha já para as atualizações de gameplay. O que você muda?",
+        "answers": [
+          "Contar cooldowns em um tempo que só o gameplay avança",
+          "Reiniciar todos os cooldowns quando o menu de pausa fechar",
+          "Fazer o menu de pausa bloquear também o desenho abaixo dele"
+        ],
+        "why": "Um cooldown lido do relógio real continua correndo enquanto o gameplay está parado. Reiniciar pune qualquer pausa, e o que é desenhado não tem nada a ver com o tempo."
+      }
+    ]
+  },
+  "hint": "Os dois jogos recebem os mesmos eventos: abrir inventário, pausar, despausar, falar com um mercador de dentro do inventário, fechar tudo. Esquerda: cada tela mantém uma flag e decide sozinha se o gameplay roda. Direita: as telas vivem em uma pilha; só o topo recebe input, e o gameplay só roda quando está no topo."
+}

@@ -1,0 +1,78 @@
+{
+  "source": "d7690338d8b1",
+  "name": "Mapeamento triplanar",
+  "title": "Mapeamento triplanar: texturize uma mesh sem UVs",
+  "tagline": "texturize uma superfície projetando ao longo de x, y e z, sem precisar de UVs",
+  "text": "Estenda uma imagem de grama sobre uma colina vista de cima, como uma toalha de mesa, e o topo fica bom. Na encosta íngreme, poucos pixels precisam cobrir muitos metros, então a grama vira riscos verdes compridos. Normalmente um artista evita isso abrindo o modelo na imagem à mão. Ninguém pode fazer isso para uma caverna que o jogador escava.\n\nO ==mapeamento triplanar== aplica a imagem três vezes: de cima, da frente e de lado. Em cada ponto o jogo olha a ==normal da superfície==, a direção para a qual ela aponta, e mistura as três. Um topo plano usa só a projeção de cima, e uma encosta usa uma mistura. Na demo, “Debug axes” dá uma cor a cada direção, e “Sharpness” muda a largura da faixa misturada.\n\nO preço são três leituras da imagem onde uma bastava. Um material com três mapas — cor, relevo e roughness — precisa de nove leituras em cada pixel que cobre. Na faixa misturada você vê duas imagens uma através da outra, o que deixa o visual borrado.\n\nVocê também escolhe a que a imagem fica presa. Em um penhasco, prenda ao mundo. Em uma pedra que rola, prenda à pedra, ou o padrão desliza sobre a rocha enquanto ela se move.",
+  "sections": {
+    "When to use it": "Use onde não há UVs utilizáveis ou onde UVs esticariam: terrenos íngremes e penhascos, meshes de voxels e marching cubes, cavernas escavadas em tempo real, rochas procedurais ou esculpidas e detalhes alinhados ao mundo, como uma textura de terra ou tijolo contínua entre meshes separadas (a documentação da Godot mostra exatamente isso com triplanar em world space). Misturar pela normal para cima também cria neve ou musgo nos topos. Não use em meshes que têm boas UVs: custa três leituras por mapa, ignora detalhes autorais nos mapas projetados e desliza se você projetar em world space num objeto móvel. Com orçamento apertado, troque para biplanar (duas leituras) ou use uma projeção de topo e uma lateral. Para um piso plano que só aponta para cima, mapeamento planar simples custa uma leitura e fica idêntico.",
+    "Implementation example": "```\n// p: posição em world ou object space / tileSize; n: normal do vértice normalizada (não a do normal map)\n// Estes sinais servem para engine left-handed, y-up (Unity). Em right-handed (Godot, OpenGL) use s = -s.\nvec3 w = pow(abs(n), vec3(sharpness));  w /= (w.x + w.y + w.z);       // pesos de blend, somam 1\nvec3 s = vec3(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0);\nvec2 uvX = vec2(p.z * s.x,  p.y);     // aponta em x\nvec2 uvY = vec2(p.x * s.y,  p.z);     // aponta em y (cima)\nvec2 uvZ = vec2(p.x * -s.z, p.y);     // aponta em z\nvec3 albedo = texture(albedoMap, uvX).rgb * w.x\n            + texture(albedoMap, uvY).rgb * w.y\n            + texture(albedoMap, uvZ).rgb * w.z;\n// normais: amostra em tangent space -> desfaz inversão de u -> whiteout blend com a normal da superfície\nvec3 tx = unpackNormal(texture(normalMap, uvX)); tx.x *= s.x;\nvec3 ty = unpackNormal(texture(normalMap, uvY)); ty.x *= s.y;\nvec3 tz = unpackNormal(texture(normalMap, uvZ)); tz.x *= -s.z;\ntx = vec3(tx.xy + n.zy, tx.z * n.x);\nty = vec3(ty.xy + n.xz, ty.z * n.y);\ntz = vec3(tz.xy + n.xy, tz.z * n.z);\nvec3 N = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);       // faz swizzle de cada uma para world space\n// um normal map plano (0,0,1) retorna exatamente n: use isso como teste unitário\n```",
+    "Common mistakes": "Usar a normal amostrada em tangent space como se fosse normal em world space: o eixo z dela aponta ao longo do eixo de projeção, então o resultado fica quase todo azul e a iluminação erra em todas as faces; faça swizzle de cada projeção para world space. Ignorar o sinal da normal: superfícies voltadas para -x, -y ou -z mostram texto espelhado e relevos iluminados ao contrário, a menos que u e o x amostrado sejam invertidos. Copiar os sinais de uma engine com a outra orientação espelha todas as faces de uma vez. Ajustar sharpness olhando só uma face: um blend suave borra a textura numa faixa larga, um duro mostra emenda, e nenhum dos dois se resolve com mais amostras; blend ponderado por altura é o que deixa transições de rocha e terra naturais. Deixar a GPU escolher o mip depois de trocar de eixo: no mapeamento biplanar, os eixos escolhidos mudam de forma descontínua e geram linhas de um pixel, então pegue derivadas da posição antes da seleção e use textureGrad. Projetar no espaço errado: world space faz texturas deslizarem em props móveis, e para manter o tamanho de texel no mundo em um prop escalado, multiplique posições locais pela escala absoluta antes de dividir por tile size. Esquecer o baking: na Unity, um shader triplanar customizado assa albedo preto no lightmap sem um meta pass, e a repetição de um único tile numa parede grande aparece como grade, então adicione offset por projeção e variação de baixa frequência."
+  },
+  "family": {
+    "intro": "Formas de texturizar sem UVs, da mais antiga à mais recente. O custo conta leituras de textura por mapa.",
+    "rows": [
+      {
+        "name": "Blend triplanar",
+        "when": "2007",
+        "idea": "Projetar ao longo de x, y e z e misturar por abs(normal) com uma faixa apertada como (w - 0.2) * 7, limitada e normalizada.",
+        "cost": "3 leituras por mapa.",
+        "good": "Simples, sem UVs, sem esticar em nenhuma inclinação.",
+        "bad": "Três vezes mais leituras, faixa borrada onde as projeções se encontram e repetição visível em superfícies grandes."
+      },
+      {
+        "name": "Triplanar com normais whiteout",
+        "when": "2017",
+        "idea": "Fazer swizzle da normal tangente de cada projeção para world space, somar os componentes correspondentes da normal da superfície, multiplicar z e normalizar após o blend.",
+        "cost": "3 leituras por mapa e poucas operações de ALU por normal.",
+        "good": "Iluminação correta em todas as faces, e um normal map plano deixa a normal da superfície intacta.",
+        "bad": "Ainda são três leituras, e você precisa tratar sinais em faces traseiras e escala do objeto."
+      },
+      {
+        "name": "Blend guiado por altura",
+        "when": "2018",
+        "idea": "Modular os pesos de blend com a altura de cada textura, para que a parte mais alta de uma textura de rocha ou terra vença a transição.",
+        "cost": "3 leituras por mapa mais uma leitura de altura.",
+        "good": "As transições seguem o material (fendas e saliências), não um gradiente suave.",
+        "bad": "Precisa de dados de altura para cada textura e de um offset de blend ajustado; o tutorial diz que funciona melhor com offset."
+      },
+      {
+        "name": "Biplanar",
+        "when": "2020",
+        "idea": "Usar apenas as duas projeções dominantes, remapear os pesos para o blend sumir nas diagonais e passar derivadas explicitamente.",
+        "cost": "2 leituras por mapa mais alguma ALU de seleção.",
+        "good": "Um terço a menos de leituras e visual próximo ao triplanar com sharpness 8.",
+        "bad": "Mudanças abruptas nas diagonais (1,1,1), e o tratamento de derivadas é fácil de errar."
+      },
+      {
+        "name": "Triplanar estocástico de amostra única",
+        "when": "2023",
+        "idea": "Escolher uma projeção por pixel com probabilidade proporcional ao peso e fazer uma única amostra, contando com acumulação temporal para suavizar o ruído.",
+        "cost": "1 leitura por mapa mais um número aleatório por pixel.",
+        "good": "O mais barato de todos e continua correto na média.",
+        "bad": "Ruidoso em um único frame, então precisa de acumulação estilo TAA ou DLSS e uma boa fonte de ruído, como blue noise."
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma pedra com triplanar rola e o musgo fica parado no vale. Qual par de entradas faz o musgo viajar junto com ela?",
+    "answers": [
+      "Posição do objeto e normal da superfície em object space",
+      "Posição no mundo e normal da superfície em object space",
+      "Posição em view space e normal da superfície em view space"
+    ],
+    "why": "As coordenadas ancoram as amostras e a normal seleciona as projeções. Ambas precisam de um referencial preso à pedra.",
+    "practice": [
+      {
+        "question": "Por que o mapeamento triplanar deve ser reservado para penhascos íngremes e voxels sem UV em vez de ativado em todo material da cena?",
+        "answers": [
+          "Cada mapa projetado custa 3 leituras de textura (9 para albedo, normal e ORM), multiplicando o custo de banda",
+          "Shaders triplanares desativam mipmapping por hardware porque posições no mundo não têm derivadas de tela",
+          "O blend triplanar quebra o empacotamento do G-buffer deferred ao exigir alvos extras de tangente em world space"
+        ],
+        "why": "Amostrar ao longo de X, Y e Z triplica as leituras de textura por canal de superfície. Reserve o triplanar completo para trechos verticais ou otimize pulando projeções cujo peso de blend seja zero."
+      }
+    ]
+  },
+  "hint": "Uma projeção de cima estica nas faces quase verticais. O bloco da direita mistura três projeções com potências normalizadas da normal da superfície. Vermelho, verde e azul mostram os pesos de X, Y e Z. Teste um xadrez plano para ver quais métodos de normal preservam o chanfro."
+}

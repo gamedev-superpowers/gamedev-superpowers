@@ -1,0 +1,61 @@
+{
+  "source": "6ba4c776a74e",
+  "name": "Malha de área oculta e qualidade adaptativa",
+  "title": "Otimização de VR: malha de área oculta e qualidade",
+  "tagline": "Pule os pixels que nenhum olho consegue ver, e reduza o resto antes que um frame chegue atrasado.",
+  "text": "Um headset mostra uma imagem redonda, mas a GPU desenha um retângulo. A lente curva a imagem, e os cantos do retângulo de cada olho acabam onde ninguém consegue olhar. O jogo ainda paga por eles: iluminação, sombras, fumaça, tudo, 90 vezes por segundo.\n\nA ==malha de área oculta== é um anel de triângulos que cobre esses cantos. O runtime do headset a fornece. Desenhe-a primeiro, o mais perto da câmera que a profundidade permitir, e o teste de profundidade descarta tudo que estiver atrás dela antes que o pixel shader rode. No headset de 2015 da Valve, com 1512 por 1680 pixels por olho, isso reduziu em 17% os pixels a preencher. Na demo, mude a imagem para **What the lens shows**. As duas linhas ainda mostram a mesma imagem, porque a lente nunca lê o que a malha cobriu.\n\nEsse ganho é constante, e os problemas vêm em rajadas. Na demo, uma nuvem de fumaça quase dobra o trabalho de pixels em 14 frames. A ==qualidade adaptativa== mede o tempo da GPU e muda o tamanho da imagem para acompanhar. Um jogo plano pode esperar que a média se desvie. No headset, um frame atrasado é um judder que o jogador sente, então o tamanho cai quando um frame se aproxima do limite, não depois que ele já passou. Clique na demo para soltar fumaça e veja a linha amarela descer em degraus enquanto as barras ficam abaixo de 11,1 ms.\n\nA qualidade adaptativa tem um piso. Abaixo de cerca de 80% da largura e da altura normais, o texto no mundo fica difícil de ler. Suba o custo do frame para 14 ms e até a menor imagem chega atrasada. Nesse ponto, a própria cena precisa ficar mais barata.",
+  "sections": {
+    "When to use it": "Use a malha de área oculta em todo jogo de headset que desenha com um buffer de profundidade. Ela custa uma pequena malha por olho. Adicione a qualidade adaptativa quando o tempo da GPU varia com o que o jogador olha, o que acontece quase sempre no PC, onde uma build encontra muitas GPUs. Nenhuma das duas ajuda quando a CPU está atrasada: menos pixels não encurtam o código do jogo nem o envio de draw calls. Onde o sombreamento de pixels ainda é o limite e a plataforma não tem foveation, considere o radial density masking: ele pula um padrão xadrez de pequenos blocos de pixels perto da borda e os reconstrói a partir dos vizinhos. Ele economizou de 5 a 15% em Aperture Robot Repair, da Valve, e com shaders baratos a reconstrução pode custar mais do que economiza.",
+    "Implementation example": "```\n// uma vez, e de novo sempre que o runtime disser que a máscara mudou\nmask[eye] = runtime.getHiddenAreaMesh(eye)          // pode estar vazia: então não desenhe nada\n\n// todo frame, antes de qualquer outra coisa\nfor eye in eyes:\n    setViewport(eye, scale)                         // parte de um target alocado uma vez, na maior escala\n    draw(mask[eye], depth = nearest, depthWrite = on, culling = off)\n    drawScene(eye)                                  // o teste de profundidade rejeita os pixels cobertos\n\n// depois do frame: orçamento = 1000 / refreshRate\nif last > 0.90 * budget:                     desça dois níveis\nelse if last > 0.85 * budget\n     and last + growth > 0.90 * budget:      desça dois níveis\nelse if os últimos três < 0.70 * budget:     suba um nível\ndepois de qualquer mudança, espere dois frames   // esses já estão a caminho da GPU\n```",
+    "Why it matters today": "Muitos headsets agora fazem o trabalho do density masking em hardware, como foveated rendering. A máscara e o controle custam pouco e ainda se aplicam.",
+    "Common mistakes": "Desenhar a máscara depois da cena, o que esconde os cantos mas não economiza nada. Desenhar o céu ou um efeito de tela cheia com o teste de profundidade desligado, então o sombreamento cobre os cantos mesmo assim. Blur e bloom que leem os cantos pretos e trazem uma borda escura para a tela. Criar um novo render target a cada mudança de tamanho, o que causa a travada que ele deveria evitar. Guiar-se pela taxa de frames: com sincronização vertical ligada, um frame de 6 ms e um de 11 ms leem ambos 90. Contar com a reprojeção para manter a taxa de frames. Testar em um único headset e presumir que a máscara e a resolução dele valem para os outros."
+  },
+  "question": {
+    "question": "Você adiciona uma malha de área oculta a um renderizador de VR próprio. Os cantos dos dois buffers de olho ficam pretos, mas o tempo da GPU não muda. Qual é a causa mais provável?",
+    "answers": [
+      "A malha é desenhada depois da cena, então os pixels dos cantos já foram sombreados",
+      "A malha precisa de mais triângulos antes de cobrir cantos suficientes para importar",
+      "O runtime devolveu a malha de área visível, então o meio foi mascarado no lugar"
+    ],
+    "why": "A economia vem do teste de profundidade rejeitando os pixels antes que o shader deles rode. Para isso, a profundidade próxima precisa estar no buffer antes. Desenhada por último, a malha pinta por cima de um trabalho que a GPU já fez. A malha de área visível teria escurecido o meio, não os cantos.",
+    "practice": [
+      {
+        "question": "A 90 Hz, os últimos dois tempos de GPU foram 8,6 e 9,6 ms. Nenhuma mudança de tamanho aconteceu recentemente. O que o controlador de qualidade adaptativa deve fazer, usando limiares de 70, 85 e 90%?",
+        "answers": [
+          "Desça dois níveis agora, porque o próximo frame vai para cerca de 10,6 ms",
+          "Espere, porque 9,6 ms ainda está abaixo do limite de 10,0 ms",
+          "Desça um nível e verifique a média dos próximos dez frames"
+        ],
+        "why": "9,6 ms é mais de 85% de 11,1 ms (9,4). Ele cresceu 1,0 ms, então uma linha reta dá 10,6 ms no próximo, acima do limite de 10,0 ms. O novo tamanho também leva um ou dois frames para chegar à GPU, então esperar por prova significa mostrar um frame atrasado."
+      },
+      {
+        "question": "Um frame custa 12 ms na GPU. 3 ms são de mapas de sombra e trabalho de vértices, e o resto é sombreamento de pixels nos buffers dos olhos. A malha de área oculta cobre 17%. Isso basta para 90 Hz com alvo de 10 ms?",
+        "answers": [
+          "Não: ela economiza cerca de 1,5 ms e deixa 10,5 ms, então o tamanho também precisa cair",
+          "Sim: 17% de 12 ms são cerca de 2 ms, o que deixa 10 ms",
+          "Sim: a malha também remove o trabalho do mapa de sombra nos cantos"
+        ],
+        "why": "Só os 9 ms de sombreamento dos buffers dos olhos encolhem: 9 x 0,17 dá cerca de 1,5 ms. Os mapas de sombra são desenhados a partir da luz, onde a máscara da lente não significa nada. Renderizar em 0,9 da largura e da altura levaria os 7,5 ms restantes a cerca de 6,1."
+      },
+      {
+        "question": "Seu nível de qualidade sobe e desce a cada poucos frames numa cena estável. Qual mudança resolve?",
+        "answers": [
+          "Subir só depois de vários frames abaixo de uma linha bem mais baixa",
+          "Ler o timer da GPU duas vezes em cada frame e tirar a média",
+          "Subir o limite superior até o intervalo inteiro do frame"
+        ],
+        "why": "Um intervalo entre a linha para descer e a linha para subir, mais uma espera, impede o loop de correr atrás de si mesmo."
+      },
+      {
+        "question": "O radial density masking deixou mais lenta uma cena simples sem iluminação. Qual é a provável razão?",
+        "answers": [
+          "Reconstruir os pixels custa mais do que o sombreamento que foi pulado",
+          "O padrão xadrez dobra o número de draw calls enviadas",
+          "A máscara desliga a malha de área oculta para os dois olhos"
+        ],
+        "why": "Ele só compensa quando o sombreamento de pixels evitado supera o filtro. Shaders baratos deixam pouco a ser evitado."
+      }
+    ]
+  },
+  "hint": "A fumaça faz cada pixel custar mais. Mude para a visão da lente para ver que os cantos pretos nunca chegam ao olho. A linha amarela é a escala de renderização, e uma barra rosa é um frame que chegou atrasado."
+}

@@ -1,0 +1,41 @@
+{
+  "source": "9b9250ca172c",
+  "name": "Quests e objetivos",
+  "title": "Sistemas de quest: estado, rastreamento, salvamento e bugs",
+  "tagline": "O jogador não vai fazer na sua ordem",
+  "text": "A quest diz: fale com o moleiro, busque a chave, abra o porão. Um jogador encontra a chave primeiro, ou mata o moleiro, ou nunca ouve a oferta e limpa o porão mesmo assim. Uma quest escrita como uma fila de gatilhos espera para sempre por um evento que já aconteceu.\n\nA correção é tratar uma quest como ==estado== que o mundo pode alterar de qualquer lugar. Tim Cain descreve o formato que usou em vários RPGs: desconhecida, mencionada, aceita, alcançada, concluída, avançando apenas para frente, mais uma flag ==arruinada== para uma quest que não pode mais ser terminada. Diálogo, gatilhos e mortes alteram esse estado pelas mesmas chamadas. A Guerrilla construiu as quests de Horizon Zero Dawn como um grafo, onde cada passo é uma ação como obter, matar ou conversar, e terminar um abre ou fecha outros. O problema em aberto deles era dar um passo atrás: um grafo de história não tem como dizer que algo deixou de acontecer.\n\nPlanejar para o jogador se comportar mal é o trabalho maior. Os scripters da Larian para Baldur's Gate 3 trabalham a partir de uma lista que assume que pessoas podem morrer ou ser nocauteadas, itens podem ser roubados ou destruídos, diálogos podem falhar ao iniciar e quests podem ser feitas em qualquer ordem, com o objetivo de que o jogo sempre possa ser terminado. Isso custa escrita e testes que a maioria dos jogadores nunca vê.\n\nQuando dá errado, aparece tarde. Em The Outer Worlds, companheiros às vezes eram marcados como mortos enquanto vivos, o que falhava suas quests pessoais horas antes de alguém notar. Uma conversa iniciada enquanto um companheiro ainda subia uma escada acabou se revelando a causa.",
+  "sections": {
+    "When to use it": "Quando o progresso atravessa vários lugares ou sessões e o jogador precisa poder checar o que vem a seguir. Para uma fase linear, um punhado de flags e uma linha de texto bastam. Não construa um editor de quests antes de ter escrito três quests na mão e visto o que elas têm em comum.",
+    "Implementation example": "```\nquest: id, state, botched, done = set of objective ids\nobjective: id, condition(world), needs = [objective ids], optional\n\nevaluate(quest):              // em qualquer evento relevante, e após carregar\n    if quest.state == COMPLETED: return\n    for o in objectives whose needs are all in done:\n        if o.id not in done and o.condition(world):   // pergunta ao mundo,\n            done.add(o.id)                            // não “eu vi o evento?”\n    if all required objectives in done: advance(quest, ACHIEVED)\n    else if no path can still reach them: quest.botched = true\n\nadvance(quest, s): if s > quest.state: quest.state = s; notify(log, markers)\nsave: {id, state, botched, done}      // ids, nunca posições de lista\n```",
+    "Common mistakes": "Escutar apenas o evento de pegar o item, de modo que um item já na bolsa não conta. Salvar a posição em uma lista de passos, fazendo com que adicionar um passo em um patch desloque todos os jogadores. Deixar um marcador, uma linha do diário e a condição real serem editados separadamente. Falhar uma quest sem nenhuma forma de o jogador descobrir. Uma quest principal que um único personagem morto pode encerrar."
+  },
+  "question": {
+    "question": "Um jogador saqueia a chave antiga antes de conhecer a pessoa que a pede, e a quest nunca avança. Qual é a correção?",
+    "answers": [
+      "Checar o que o jogador carrega quando a quest é aceita, não apenas ao pegar o item",
+      "Remover a chave do mundo até que o jogador tenha aceito a quest dela",
+      "Dar ao jogador uma segunda cópia da chave quando ele terminar a conversa"
+    ],
+    "why": "O objetivo é um fato sobre o mundo, e já era verdadeiro. Esconder a chave bloqueia a exploração, e uma segunda cópia cobre uma quest mas deixa a regra errada.",
+    "practice": [
+      {
+        "question": "Um patch adiciona um passo no meio de uma quest, e jogadores no meio do caminho agora pulam para a parte errada. Qual design evita isso?",
+        "answers": [
+          "Salvar os ids dos objetivos concluídos e derivar o passo atual a partir deles",
+          "Salvar o número do passo atual e somar um a ele em saves de versões antigas",
+          "Resetar toda quest inacabada para o primeiro passo quando um save antigo for carregado"
+        ],
+        "why": "Um número muda de significado após uma inserção. Ids mantêm seu significado, e resetar joga fora o trabalho do jogador."
+      },
+      {
+        "question": "Seu jogo permite atacar qualquer um, e um NPC que dá uma quest no caminho principal pode morrer. O que você decide primeiro?",
+        "answers": [
+          "Se existe outra rota, se a pessoa é protegida ou se a perda é anunciada",
+          "Se a animação de morte é longa o bastante para os jogadores notarem quem era",
+          "Se recarrega o último autosave sem perguntar quando essa pessoa for morta"
+        ],
+        "why": "Cada uma é uma escolha de design com um custo. O único resultado a descartar é uma quest que espera para sempre sem avisar."
+      }
+    ]
+  }
+}

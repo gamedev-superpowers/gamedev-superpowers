@@ -1,0 +1,50 @@
+{
+  "source": "8140accb902f",
+  "name": "Inertialization",
+  "title": "Inertialization: misture animações sem crossfade",
+  "tagline": "Interrompa um gesto sem dar um tranco no pulso",
+  "text": "No meio de um golpe o jogador aperta outro botão, e a próxima animação precisa começar agora. Trocar para ela em um frame faz o braço pular. A resposta usual é um crossfade: tocar as duas animações por um momento e deslizar de uma para a outra. Enquanto isso dura, o jogo precisa calcular duas animações.\n\nA ==inertialization== precisa de apenas uma. Na troca, ela compara o braço na tela com o braço no novo clipe e anota a diferença de ângulo e de velocidade. O clipe antigo então para. O novo toca na hora, com essa diferença somada por cima. Esse ==deslocamento de pose== decai até zero ao longo de uma curva suave.\n\nClique rápido na demo para interromper um golpe com o próximo. O braço esquerdo pula toda vez. O braço direito curva o trajeto, e a barra abaixo mostra quanto da correção ainda resta.\n\nO clipe antigo, porém, se foi, junto com cada som de passo e evento que ainda precisava disparar. E o deslocamento é só aritmética. Entre duas poses muito distantes, ele pode levar o braço por lugares que nenhum animador escolheria.",
+  "sections": {
+    "When to use it": "Use quando um personagem muda de ideia com frequência: ataques que cancelam, esquivas, paradas bruscas, motion matching que salta entre frames dez vezes por segundo. Ele tira a segunda animação do custo de cada transição. Mantenha um crossfade comum quando o clipe antigo ainda tem passos ou eventos para disparar, quando duas poses precisam ficar sincronizadas, como uma caminhada virando corrida, ou quando você quer um blend longo e visível.",
+    "Implementation example": "Em um corte, o pulso antigo está em 70 graus movendo-se a 30 graus por segundo. O novo está em 20 movendo-se a 10. Comece a correção em 50 graus com derivada de 20 graus por segundo. Termine ambos em zero. Uma curva cúbica de Hermite basta para testar essas condições de contorno.\n\nUma mola amortecida faz o mesmo trabalho com um único número para ajustar. Com meia-vida de 0,1 s, cerca de 8% do deslocamento resta após 0,3 s.\n\n```\n// no corte, por junta. shown = o que estava na tela, não o clipe bruto\nx = shown.angle - next.angle            // 70 - 20 = 50\nv = shown.speed - next.speed            // 30 - 10 = 20\n\n// a cada frame\ny = 2 * ln(2) / halfLife                // meia-vida 0.1 s\nj = v + x * y\ne = exp(-y * dt)\nx = e * (x + j * dt)\nv = e * (v - j * y * dt)\nshown.angle = next.angle + x\n```",
+    "Common mistakes": "Interromper de novo a partir do clipe bruto perde a correção ainda visível. Capture a pose e a velocidade atualmente exibidas. Velocidades de entrada altas também podem causar overshoot, então zere uma velocidade que aponta para longe da nova pose ou encurte o decaimento. Ler a velocidade do clipe em vez das duas últimas poses na tela traz o salto de volta. Usar em duas poses muito distantes faz os membros flutuarem por lugares estranhos; encurte o decaimento ou use crossfade. Corrija os pés com IK depois dela, não antes."
+  },
+  "question": {
+    "question": "A primeira interrupção fica suave. A segunda vem no meio do decaimento, e o braço pula. Onde o novo deslocamento deve começar?",
+    "answers": [
+      "Na pose da tela, com a correção inacabada dentro dela",
+      "Na pose do clipe bruto, sem nenhuma correção",
+      "No primeiro frame do clipe antigo, com a velocidade que ele tinha ali"
+    ],
+    "why": "O jogador vê a pose corrigida, então o próximo blend precisa começar exatamente ali. Qualquer outro ponto inicial difere da última imagem na tela, e essa diferença é o salto.",
+    "practice": [
+      {
+        "question": "Seu clipe de recarga adiciona munição com um evento perto do fim. Jogadores esquivam um segundo antes desse evento, via inertialization, e a munição nunca chega. Ela deveria contar mesmo assim, e a esquiva precisa começar na hora. O que você muda?",
+        "answers": [
+          "Mover a lógica da munição do clipe antigo para o código do jogo",
+          "Aumentar a meia-vida para a recarga continuar tocando por mais tempo",
+          "Usar um crossfade de 0,2 s para a recarga ainda conseguir disparar eventos"
+        ],
+        "why": "Depois do corte apenas o novo clipe é avaliado, então os eventos posteriores do clipe antigo nunca disparam. A meia-vida só atenua um deslocamento, e um crossfade de 0,2 s termina muito antes da hora do evento."
+      },
+      {
+        "question": "Suas transições ainda dão saltos. Em cada corte você calcula o deslocamento e a velocidade a partir das curvas do clipe antigo e das curvas do novo clipe. O que deve substituir as curvas do clipe antigo?",
+        "answers": [
+          "As poses que realmente foram exibidas nos últimos dois frames",
+          "Os dois primeiros frames do novo clipe, tocados adiantados",
+          "A média do clipe antigo no meio segundo anterior"
+        ],
+        "why": "O que o jogador viu pode incluir IK e uma correção inacabada que o clipe antigo não tem. O deslocamento precisa partir da tela, ou o primeiro frame após o corte salta."
+      },
+      {
+        "question": "Depois de um corte rápido, uma mão passa bem do ponto da nova pose antes de voltar. A mão estava se movendo rápido, para longe de onde o novo clipe a quer. O que você muda?",
+        "answers": [
+          "Zerar a velocidade que aponta para longe, ou encurtar o decaimento",
+          "Aumentar a meia-vida para a mão voltar suavemente",
+          "Dobrar a velocidade guardada para a mão se assentar mais cedo"
+        ],
+        "why": "Essa velocidade de entrada leva o deslocamento mais longe da nova pose antes de o decaimento vencer. Um decaimento mais longo deixa ela viajar mais, e mais velocidade aumenta o overshoot."
+      }
+    ]
+  }
+}

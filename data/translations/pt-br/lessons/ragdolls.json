@@ -1,0 +1,86 @@
+{
+  "source": "f8fa309a6780",
+  "name": "Ragdolls e animação física",
+  "title": "Física de ragdoll: limites, blending e motores",
+  "tagline": "corpos que caem, reagem a empurrões e se levantam de novo",
+  "text": "Um canhão dispara dois robôs com a mesma animação. No topo do arco, a física assume. O robô na metade superior para no ar e cai reto para baixo. O de baixo continua voando e bate nos barris. Os dois tinham a mesma pose naquele instante, mas só um manteve a velocidade.\n\nUm ==ragdoll== é um corpo feito de partes sólidas separadas, presas entre si por juntas. Enquanto uma animação roda, as partes são carregadas junto. Quando o personagem é nocauteado, a animação solta, e a engine de física faz as partes caírem, baterem nas coisas e pararem. Um único ragdoll consegue cair por qualquer escada do jogo, sem ninguém precisar animar isso.\n\nCada parte precisa começar com a ==velocidade linear e angular== que tinha: quão rápido estava se movendo e quão rápido estava girando. O jogo obtém as duas comparando os dois últimos frames da animação.\n\nCada parte e cada junta é mais trabalho para a engine de física em cada passo, então um personagem usa poucas. Este robô tem 11 partes. E um ragdoll não tem vontade própria. Ele nunca estende a mão para amortecer a queda.",
+  "sections": {
+    "Why it matters today": "Em Diablo III, uma animação de morte já podia estar girando quando a física assumia. Tente acompanhar uma mão em vez do quadril. A 60 Hz, uma mão que se moveu 5 cm em um frame começa a 3 m/s. Dar a todo osso a velocidade da pélvis apagaria esse giro. Mude a demo para Joint limits em seguida. Um joelho pode dobrar para trás mesmo quando as duas âncoras se encontram perfeitamente.",
+    "When to use it": "Use um ragdoll simples para mortes, nocautes e golpes fortes, onde o corpo só precisa cair de forma plausível. Adicione o blend e um clipe de levantar quando o personagem sobrevive. Use um ragdoll motorizado (powered ragdoll) quando o corpo precisar parecer pesado contra o mundo: carregar, ser empurrado contra uma parede, escalar, party brawlers como Gang Beasts. Não use um para um recuo normal de golpe: um clipe aditivo de acerto ou um tremor procedural curto custa bem menos e não tem como dar errado. Para destroços cosméticos, envie o gatilho e o movimento inicial e deixe os clientes simularem localmente. Quando um corpo puder bloquear uma porta ou sofrer dano, dê ao servidor autoridade sobre o estado de colisão.",
+    "Implementation example": "```\n// ragdoll motorizado, uma junta, a cada passo de física\ntarget = animatedPose.localRotation[bone]\nerr    = rotationVector(target * inverse(joint.localRotation))    // eixo * ângulo\ntorque = kp * err - kd * joint.angularVelocity                    // mola + amortecedor\ntorque = clampLength(torque, maxTorque[bone]) * strength          // 0 = mole, 1 = animado\napplyTorque(child, +torque);  applyTorque(parent, -torque)\n// amortecimento crítico para uma junta com inércia efetiva I:  kd = 2 * sqrt(kp * I)\n\n// animado -> ragdoll sem salto: copie pose E velocidade\n// Amostre centros e rotações dos corpos no espaço global, incluindo root motion.\nfor body in rig:\n    prev, now = body.worldPosesFromAnimation(t - dt, t)\n    body.setPose(now)\n    body.velocity = (now.center - prev.center) / dt\n    dq = normalize(now.rotation * inverse(prev.rotation))\n    if dq.w < 0: dq = -dq     // arco mais curto, q e -q são a mesma pose\n    body.angularVelocity = rotationVector(dq) / dt\n\n// ragdoll -> levantar\nif grounded and quietFor(0.5) and canStandHere():\n    clip     = dot(chestForward, up) > 0 ? getUpFaceUp : getUpFaceDown\n    snapshot = captureRagdollPose();  root = pelvisProjectedOnGround()\n    blend(snapshot -> clip.frame0, 0.3 s)\n```",
+    "Common mistakes": "Fazer corpos conectados com massas muito diferentes. Uma mão leve num antebraço pesado, ou um tronco 20 vezes mais pesado que uma coxa, faz as juntas esticarem e tremerem, e mais iterações do solver só escondem o problema. Deixar os corpos do ragdoll livres para colidir com a própria cápsula de movimento do personagem ou com o osso pai, fazendo o corpo se ejetar ou tremer em cada junta. Ajustar eixos de junta no olho: um frame de junta girado 90 graus dá um joelho que dobra de lado, então desenhe os limites de swing e twist como visão de debug. Acionar os motores com ganho muito alto num passo longo, o que torna o próprio loop PD instável (mantenha a frequência do motor abaixo da metade da taxa de física, como diz a documentação do Jolt). Trocar para ragdoll sem copiar velocidades, fazendo um personagem correndo congelar no ar. Escolher o clipe de levantar pela direção da raiz em vez do peito, ou cortar para ele em um frame, fazendo o personagem levantar virado para o lado errado ou dar um salto brusco."
+  },
+  "family": {
+    "intro": "Formas de colocar física num personagem, da mais barata à mais ambiciosa.",
+    "rows": [
+      {
+        "name": "Ragdoll passivo",
+        "when": "2001",
+        "idea": "Para a animação e entrega cada osso à engine de física; as juntas têm limites de ângulo. Hitman construiu isso com partículas de Verlet e restrições de distância.",
+        "cost": "um corpo e uma junta por osso",
+        "good": "Cai e rola em qualquer superfície sem clipe animado à mão.",
+        "bad": "Sem controle: fica mole e não consegue levantar nem segurar uma pose."
+      },
+      {
+        "name": "Ragdoll parcial e blend",
+        "when": "prática comum",
+        "idea": "Simula apenas alguns ossos, ou faz fade da física entrando e saindo, para que um golpe empurre o tronco enquanto as pernas continuam animando.",
+        "cost": "um ragdoll passivo mais um peso de blend",
+        "good": "Reações de golpe baratas com contato real e caminho de volta para a animação.",
+        "bad": "A costura entre ossos animados e simulados precisa de ajuste."
+      },
+      {
+        "name": "Ragdoll motorizado (motores de junta)",
+        "when": "prática comum",
+        "idea": "Cada junta tem um motor com mola e amortecedor que leva o osso em direção à pose animada.",
+        "cost": "um motor por junta, algumas iterações a mais do solver",
+        "good": "O corpo segue a animação e cede ao mundo; a força é um único slider.",
+        "bad": "Rígido demais explode; mole demais cede demais. Não tem equilíbrio próprio."
+      },
+      {
+        "name": "Síntese de comportamento (Euphoria)",
+        "when": "2006",
+        "idea": "Simula o corpo com músculos e um “sistema nervoso” motor e sintetiza reações na hora em vez de tocar clipes.",
+        "cost": "middleware proprietário e um controlador por comportamento",
+        "good": "Tropeços, agarres e quedas únicos toda vez.",
+        "bad": "Difícil de dirigir artisticamente e ajustar, e de código fechado."
+      },
+      {
+        "name": "Rastreamento PD estável",
+        "when": "2011",
+        "idea": "Calcula o torque PD a partir do estado do próximo passo para que ganhos bem altos não explodam.",
+        "cost": "uma pequena resolução linear por personagem",
+        "good": "Rastreamento de pose rígido e preciso em passos de tempo normais de jogo.",
+        "bad": "Precisa de um solver de corpo articulado ou coordenadas reduzidas para aproveitar ao máximo."
+      },
+      {
+        "name": "Controladores aprendidos (DeepMimic)",
+        "when": "2018",
+        "idea": "Treina uma política com aprendizado por reforço para imitar clipes de movimento sob física, com equilíbrio e recuperação aprendidos.",
+        "cost": "horas de treino e uma rede pequena em runtime",
+        "good": "Movimento robusto e equilibrado que se recupera de empurrões e segue uma tarefa.",
+        "bad": "Ferramental pesado e pouco controle manual após o treino."
+      }
+    ]
+  },
+  "question": {
+    "question": "Um personagem correndo perde todo o movimento para frente ao ser nocauteado, mesmo com a pose batendo. Qual estado está faltando?",
+    "answers": [
+      "Velocidades lineares e angulares amostradas entre as duas últimas poses",
+      "Um fade mais longo da pose final para a pose de repouso do esqueleto",
+      "Atrito maior em cada cápsula antes de a física assumir o controle"
+    ],
+    "why": "Bater uma pose dá apenas posição. Duas amostras num intervalo conhecido estimam como cada parte estava se movendo.",
+    "practice": [
+      {
+        "question": "Um ragdoll ativo segue uma animação de caminhada. Seus braços e pernas ficam balançando para frente e para trás em torno da pose certa, como molas frouxas. O que há de errado com os motores?",
+        "answers": [
+          "A mola está forte e o amortecimento está fraco demais",
+          "O amortecimento está forte demais e empurra as juntas além da pose",
+          "Uma animação de 30 fps roda dentro de um loop de física de 60 Hz"
+        ],
+        "why": "A mola puxa cada junta de volta com tanta força que ela passa da pose, e o amortecimento fraco demora demais para pará-la. Aumente o amortecimento até o balanço acabar. O amortecimento só freia uma junta, então em excesso deixa o braço lento para reagir. Uma animação de 30 fps cria pequenos degraus no alvo, o que não mantém uma junta balançando."
+      }
+    ]
+  }
+}

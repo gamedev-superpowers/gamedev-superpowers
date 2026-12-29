@@ -1,0 +1,124 @@
+{
+  "source": "07eb7bf70631",
+  "title": "Como a Valve manteve a VR nítida a 90 frames por segundo",
+  "tldr": {
+    "problem": "Um headset pede ==duas imagens nítidas 90 vezes por segundo==, e uma cabeça em movimento faz cada serrilhado e cada brilho tremer.",
+    "trick": "Pule ==pixels que a lente nunca mostra==, comece o trabalho da GPU ==antes da atualização da tela==, e mantenha a rugosidade nos mipmaps.",
+    "price": "Começar 2 ms cedo significa adivinhar a cabeça do jogador ==2 ms mais à frente==.",
+    "steal": "Mascare ==o que a lente esconde== primeiro, porque, nos números da Valve, só isso corta 17% dos pixels sombreados."
+  },
+  "facts": [
+    [
+      "Headset",
+      "Vive Developer Edition",
+      "A palestra trata desta versão inicial: 90 Hz, 1080 × 1200 pixels por olho."
+    ],
+    [
+      "Orçamento",
+      "11,11 ms por frame",
+      "É todo o tempo entre duas atualizações a 90 Hz."
+    ],
+    [
+      "Tamanho de renderização",
+      "1512 × 1680 por olho",
+      "Cerca de 1,4 vez o painel em cada direção, para compensar a distorção da lente."
+    ],
+    [
+      "Meta",
+      "o menor mínimo possível de GPU",
+      "A Valve queria clientes, e cada degrau a menos na placa exigida significava mais clientes."
+    ],
+    [
+      "Demo",
+      "precisava de uma GTX 980",
+      "A demo de conserto da Aperture mostrada na GDC 2015 precisava dessa placa para manter a taxa de frames."
+    ],
+    [
+      "Lançamento",
+      "abril de 2016, grátis",
+      "O The Lab, com a cena de conserto, saiu cerca de um ano depois desta palestra."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Meio bilhão de pixels por segundo",
+      "text": [
+        "Dois olhos a 1512 × 1680, 90 vezes por segundo, dão 457 milhões de pixels sombreados por segundo. Vlachos comparou isso com mover um monitor 4K a 30 Hz, que precisa de 265 milhões. [[slides]]",
+        "Nenhum efeito é pequeno também. O jogador pode chegar perto de qualquer coisa dentro do espaço rastreado, então até o chão precisa de mais detalhe do que o normal. [[slides]]"
+      ],
+      "number": [
+        "457 milhões",
+        "pixels sombreados por segundo"
+      ]
+    },
+    {
+      "title": "Uma cena, dois olhos",
+      "text": [
+        "Rodar o código de desenho da CPU uma vez por olho é a força bruta, e os slides a marcam como ruim. Na época da palestra, a Valve gravava os comandos e ==os enviava duas vezes==. [[slides]]",
+        "Os slides colocam o instancing em posição mais alta: uma chamada desenha cada objeto para os dois olhos, o que corta as chamadas pela metade e reaproveita melhor o cache de dados. [[slides]]"
+      ]
+    },
+    {
+      "title": "Recorte os cantos com stencil",
+      "text": [
+        "Uma lente mostra uma área redonda de cada painel. Tudo fora desse círculo é renderizado e nunca visto. [[slides]]",
+        "Então, antes de desenhar a cena, marque esses cantos no stencil ou no depth buffer e deixe a GPU ==rejeitá-los cedo==. O SteamVR entrega a malha para isso. Por olho, a contagem cai de cerca de 2,5 milhões de pixels para cerca de 2,1 milhões. [[slides]]"
+      ],
+      "number": [
+        "17%",
+        "menos pixels para sombrear"
+      ]
+    },
+    {
+      "title": "Uma largada antecipada",
+      "text": [
+        "Chamadas de desenho enviadas depois da atualização da tela chegam tarde à GPU, e ela fica ociosa por um momento. A Valve mediu essas lacunas entre 1,5 e 2,0 ms. Ela começou a enviar ==2 ms antes da atualização== e recuperou esse tempo. [[slides]]",
+        "Um frame atrasado podia desorganizar o cronograma. A Valve adicionou uma query depois de limpar a tela e esperou por ela, para que o frame seguinte ficasse do lado certo da atualização. [[slides]]"
+      ],
+      "number": [
+        "2 ms",
+        "de vantagem antes da atualização"
+      ]
+    },
+    {
+      "title": "As bordas vêm primeiro",
+      "text": [
+        "A sua cabeça nunca fica totalmente parada, então os serrilhados se mexem o tempo todo. A Valve trata ==4x MSAA como piso== e usa 8x quando o frame permite. O MSAA pega várias amostras ao longo das bordas dos triângulos. [[slides]]",
+        "Essa escolha puxou para um forward renderer, em que o MSAA funciona sem truques. Qualquer suavização de pós-processo precisa ser comparada lado a lado com ele. [[slides]]"
+      ],
+      "number": [
+        "4x",
+        "MSAA no mínimo"
+      ]
+    },
+    {
+      "title": "Brilhos vivem nos mipmaps",
+      "text": [
+        "Reduza um normal map com relevo e as pequenas saliências se médiam numa superfície plana, que brilha bem mais nitidamente do que a real. O destaque então cintila. [[slides]]",
+        "A Valve guardou o quanto as normais variam como ==rugosidade em cada mip==, as cópias menores usadas à distância, e acrescentou por cima o mapa de brilho do artista. Para malhas densas, um segundo termo veio de quão depressa as normais dos vértices mudam pela tela. [[slides]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Desenhe a malha da área oculta antes de tudo em cada olho.",
+    "Use o MSAA como barra de qualidade, e coloque qualquer outro antisserrilhamento ao lado dele antes de aceitá-lo.",
+    "Coloque a dispersão das normais na rugosidade ao gerar os mipmaps.",
+    "Meça o tempo de GPU com queries, porque a taxa de frames de VR fica presa à atualização."
+  ],
+  "avoid": [
+    "O seu runtime já organiza os frames para você, como a maioria dos runtimes de VR atuais. Um segundo início antecipado seu brigaria com ele.",
+    "O seu renderer é deferred e construído em torno de suavização temporal. O MSAA custa caro ali, e o conselho da palestra supõe forward rendering.",
+    "O jogo está numa tela plana. Não há cantos de lente para mascarar, e a câmera pode ficar parada."
+  ],
+  "sources": {
+    "slides": "A palestra inteira, com as contagens de pixels, os diagramas de tempo e o código dos shaders.",
+    "vault": "O resumo do ano seguinte diz qual placa a demo do Robot Repair exigia em 2015.",
+    "store": "O que foi lançado um ano depois, de graça, com a cena de conserto dentro."
+  },
+  "tried": [
+    "A Valve experimentou iluminação difusa que depende da direção, para combinar com seus brilhos anisotrópicos, e considerou que não valia as instruções do shader."
+  ],
+  "quotes": [
+    "Se está no seu volume rastreado, precisa ter alta fidelidade"
+  ]
+}

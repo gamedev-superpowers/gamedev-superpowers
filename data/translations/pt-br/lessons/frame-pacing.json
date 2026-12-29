@@ -1,0 +1,49 @@
+{
+  "source": "84eb8438de10",
+  "name": "Frame pacing e modos de apresentação",
+  "title": "Frame pacing: VSync, FIFO e mailbox explicados",
+  "tagline": "Veja qual imagem pronta chega à tela",
+  "text": "Faça um pan lento com a câmera ao longo de uma parede. O contador diz 60 frames por segundo, e a imagem ainda engasga. Um contador só diz quantas imagens foram feitas. O que você vê depende de quando cada uma chega à tela, e isso se chama ==frame pacing==. Quando uma imagem fica na tela o dobro do tempo da seguinte, o movimento dá trancos.\n\nUma tela de 60 Hz pode trocar sua imagem em 60 momentos fixos por segundo, chamados refreshes, e o jogo escolhe como as imagens prontas esperam por um. Com ==FIFO==, o VSync comum, elas entram na fila e cada uma tem sua vez. Com ==mailbox== há apenas uma vaga, e uma imagem mais nova substitui a que estava esperando. O terceiro modo, imediato, não espera. A imagem então muda enquanto a tela ainda desenha a antiga, e você vê um corte atravessando-a, chamado tearing.\n\nCada modo tem um preço. Uma fila cheia significa que você vê imagens feitas há algum tempo, então seu input parece atrasado. O mailbox descarta imagens prontas, junto com o trabalho e a bateria gastos para gerá-las.\n\nNa demo, os blocos abaixo do corredor são as imagens esperando, e cada faixa mostra quão antiga é a imagem na tela. No início, a fila mostra imagens com cerca de 50 ms de idade, e o mailbox cerca de 13 ms.",
+  "sections": {
+    "Implementation example": "A 60 Hz, imagens prontas em 5, 10 e 15 ms chegam todas antes do primeiro refresh. Com espaço na fila, o FIFO mostra a imagem de 5 ms primeiro. O mailbox mostra a imagem de 15 ms e descarta duas renderizações. Nenhuma política consegue inventar uma imagem que faltou.",
+    "Common mistakes": "Confiar no tempo entre o início de dois frames. Ele pode oscilar enquanto as imagens aparecem de forma uniforme, e um jogo que se move usando esse tempo engasga mesmo a 60 fps perfeitos. Limitar a uma taxa que não divide a taxa de atualização, como 45 em uma tela de 60 Hz, fazendo algumas imagens ficarem o dobro do tempo na tela. Uma fila FIFO cheia pode travar o produtor. Tratá-la como ilimitada prevê atrasos impossíveis e esconde a contrapressão."
+  },
+  "question": {
+    "question": "Três frames terminam antes do próximo refresh. Qual política mostra o mais recente sem trocar no meio da varredura?",
+    "answers": [
+      "Substituir a imagem em espera e trocar no refresh",
+      "Enfileirar cada conclusão em uma fila FIFO",
+      "Trocar os buffers imediatamente a cada conclusão"
+    ],
+    "why": "O mailbox mantém a imagem concluída mais recente para o próximo refresh. A troca imediata pode causar tearing.",
+    "practice": [
+      {
+        "question": "Em uma tela fixa de 60 Hz, seu jogo consegue manter cerca de 45 fps, então você limitou em 45. Os movimentos de câmera trepidam. O que você deve tentar?",
+        "answers": [
+          "Limitar em 30 com VSync, para que cada imagem fique por dois refreshes",
+          "Limitar em 45 com um temporizador mais preciso, para os frames começarem por igual",
+          "Limitar em 50, que é mais próximo da taxa de atualização da tela"
+        ],
+        "why": "45 não divide 60, então algumas imagens ficam por um refresh e outras por dois, por mais exato que seja o temporizador. A 30, cada imagem recebe o mesmo tempo."
+      },
+      {
+        "question": "Uma captura mostra cada imagem ficando exatamente um refresh, mas o pan lento ainda engasga. A câmera se move pelo tempo bruto entre inícios de frame. O que você muda?",
+        "answers": [
+          "Mover pelo intervalo de refresh ou por um tempo de frame suavizado",
+          "Mudar para mailbox para que a imagem mais recente seja a exibida",
+          "Limitar a taxa de frames logo abaixo de 60 com um temporizador em software"
+        ],
+        "why": "As imagens chegam de forma uniforme, mas as distâncias entre elas não, porque o tempo medido oscila. Um modo de apresentação ou um limite não corrige o movimento."
+      },
+      {
+        "question": "Seu jogo calmo de quebra-cabeça usa mailbox em celulares. Ele renderiza muito mais imagens do que a tela mostra, e os jogadores dizem que o celular esquenta. Para o que você muda?",
+        "answers": [
+          "FIFO com VSync, para que imagens prontas não sejam descartadas",
+          "Modo imediato, para que nenhuma imagem pronta precise esperar",
+          "Mailbox com resolução menor, para que cada imagem custe menos"
+        ],
+        "why": "O mailbox substitui imagens em espera, então a GPU desenha imagens que ninguém vê. O modo imediato continua renderizando no máximo e pode dar tearing, e imagens mais baratas continuam sendo desperdiçadas."
+      }
+    ]
+  }
+}

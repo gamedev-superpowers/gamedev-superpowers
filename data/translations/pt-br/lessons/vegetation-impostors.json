@@ -1,0 +1,52 @@
+{
+  "source": "ca8d44bdc94f",
+  "name": "Impostores de vegetação",
+  "title": "Impostores de árvores: billboards octaédricos para florestas",
+  "tagline": "uma árvore fotografada de 64 direções, desenhada com dois triângulos",
+  "text": "Uma floresta de 10.000 árvores com 5.000 triângulos cada soma 50 milhões de triângulos, a maioria em árvores tão distantes que ocupam uma dúzia de pixels. A resposta clássica era um ==billboard==: uma imagem plana da árvore em um quad que gira para encarar você. Fica bom de lado, parece papelão recortado visto de cima e “nada” conforme você anda ao redor.\n\nUm ==impostor octaédrico==, popularizado por Ryan Brucks em Fortnite (2018), resolve o recorte. Renderize a árvore uma vez, offline, de várias direções distribuídas em um hemisfério, digamos 8 por 8 = 64 vistas, e empacote-as em uma única textura de ==atlas==. As direções são dispostas em um octaedro desdobrado em um quadrado, então uma direção mapeia direto para uma célula com poucas somas. Em runtime, cada árvore distante continua sendo um quad voltado para a câmera, mas o shader escolhe a célula da direção de onde você a vê e mistura as vistas mais próximas, mostrando o lado certo conforme você circula e também de cima.\n\nO custo sai dos triângulos e vai para a memória de textura: um atlas 2048 por 2048 com cor e normais ocupa cerca de 11 MB por espécie quando comprimido, e quatro vezes isso sem compressão. As árvores trocam de mesh para impostor além de uma distância definida, e um dither ou fade curto esconde a troca.",
+  "sections": {
+    "When to use it": "Use impostores para florestas, rochas e prédios distantes da câmera em mundos abertos, e para qualquer objeto repetido centenas de vezes à distância. Mantenha meshes completas perto do jogador, onde paralaxe e animação de vento aparecem. Um billboard simples basta para objetos vistos apenas de lado, como tufos de grama distantes.",
+    "Implementation example": "```\n// direção -> célula hemi-octaédrica (atlas de N x N vistas)\nvec2 octCell(vec3 v, float N) {\n  v.y = max(v.y, 0.0);\n  v /= abs(v.x) + abs(v.y) + abs(v.z);            // projeta no octaedro\n  vec2 g = vec2(v.x + v.z, v.x - v.z);             // desdobra a metade superior em um quadrado\n  return clamp((g * 0.5 + 0.5) * N - 0.5, 0.0, N - 1.001);\n}\n// fragmento: mistura as quatro células em volta da posição contínua\nvec2 b = floor(gp), f = gp - b;\nvec4 c = mix(mix(cell(b), cell(b + vec2(1, 0)), f.x),\n             mix(cell(b + vec2(0, 1)), cell(b + 1.0), f.x), f.y);\nif (c.a < 0.5) discard;\n```",
+    "Common mistakes": "Usar um billboard de vista única para árvores vistas de cima, deixando-as parecendo papelão. Leitura da célula mais próxima sem mistura, fazendo a árvore dar saltos visíveis ao orbitar. Assar sem normais, fazendo os impostores não reagirem ao sol e parecerem colados. Trocar de mesh para impostor em uma distância fixa para todas as árvores no mesmo frame, criando um anel de popping que segue o jogador. Iluminação ou cor desalinhada entre a mesh e o impostor.",
+    "Why it matters today": "Mesmo com Nanite e mesh shaders, folhagem com alpha-test é cara, então vegetação distante continua usando impostores na maioria dos jogos de mundo aberto. A Unreal já vem com o plugin Impostor Baker, o SpeedTree assa billboards para Unity e a Godot usa visibility ranges para trocar por uma mesh distante."
+  },
+  "question": {
+    "question": "Árvores distantes ficam boas ao nível do chão, mas viram placas finas quando o jogador sobrevoa a floresta. Cada árvore distante é um quad texturizado com uma vista lateral. O que corrige isso com o mesmo custo de triângulos?",
+    "answers": [
+      "Assar vistas de múltiplos ângulos em um atlas octaédrico e selecionar o frame conforme o ângulo da câmera",
+      "Ativar billboarding esférico completo no quad para que a placa da árvore sempre encare o observador",
+      "Renderizar a mesh real da árvore em um alvo off-screen de baixa resolução e compor sobre o terreno"
+    ],
+    "why": "Uma única vista lateral não tem informação sobre o topo da árvore. Um impostor octaédrico armazena vistas sobre o hemisfério, então olhar de cima seleciona uma captura de topo enquanto a geometria continua sendo um quad. Girar o quad para a câmera visto de cima apenas mostra a vista lateral deitada.",
+    "practice": [
+      {
+        "question": "Você circula um dos seus pinheiros distantes e a forma dele dá saltos a cada poucos passos. O atlas tem 8 por 8 vistas, o shader lê a célula mais próxima e a memória de textura está cheia. O que você muda?",
+        "answers": [
+          "Misturar as células mais próximas, ponderadas por onde cai a direção de visão",
+          "Assar 16 por 16 vistas no mesmo atlas, para que cada salto seja menor",
+          "Trocar para o impostor mais longe, para que a árvore ocupe menos pixels"
+        ],
+        "why": "A mistura transforma o degrau de uma vista para a outra em uma mudança gradual e não usa memória extra. Mais vistas no mesmo atlas cortam pela metade a resolução de cada célula e continuam saltando, e aumentar a distância da mesh apenas diminui os saltos."
+      },
+      {
+        "question": "Seu jogo tem ciclo de dia. Ao meio-dia a floresta distante combina com as árvores próximas, mas no pôr do sol as próximas ficam laranjas e iluminadas de lado enquanto as distantes não mudam. O que você corrige?",
+        "answers": [
+          "Armazenar normais no atlas e iluminar os impostores com o sol em tempo real",
+          "Tingir a cor do impostor com a cor do sol, acompanhando a hora do dia",
+          "Afastar a distância de troca, para desenhar menos árvores como impostores"
+        ],
+        "why": "As normais permitem que cada pixel do impostor reaja à direção do sol conforme ele se move. Um tingimento pode deixar a floresta laranja, mas não consegue iluminar apenas um lado da copa, e afastar a troca só empurra a diferença para mais longe."
+      },
+      {
+        "question": "No port em VR do seu jogo de trilha, árvores a 8 m de distância parecem imagens planas, embora ficassem boas no monitor. Os impostores assumem a partir de 6 m. O que você tenta?",
+        "answers": [
+          "Manter meshes reais até cerca de 40 m e usar impostores além disso",
+          "Assar o dobro de vistas, para que cada olho receba uma correspondência mais próxima",
+          "Dobrar a resolução do atlas, para que as folhas aguentem perto do olho"
+        ],
+        "why": "De perto os dois olhos veem a mesma imagem plana, e o cérebro percebe que não há profundidade. Mais vistas ou pixels mais nítidos ainda dão uma única imagem em um único quad, então a troca pertence a cerca de 30 a 50 m."
+      }
+    ]
+  },
+  "hint": "O atlas à direita é real: a árvore foi renderizada uma vez de 64 direções sobre uma meia-esfera e empacotada em uma grade 8 x 8 (layout hemi-octaédrico). Árvores além da distância de troca são um único quad voltado para a câmera que consulta a célula do atlas para a direção de onde você as vê. Orbite e observe a célula destacada se mover. Um billboard de vista única gira para encarar você como papelão recortado e fica plano visto de cima; misturar as quatro vistas mais próximas esconde os saltos entre células."
+}

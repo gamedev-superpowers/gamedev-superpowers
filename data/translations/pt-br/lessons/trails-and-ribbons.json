@@ -1,0 +1,42 @@
+{
+  "source": "a8c8503edad6",
+  "name": "Rastros e ribbons",
+  "title": "Rastros de espada e ribbons: arcos suaves em qualquer taxa de frames",
+  "tagline": "Uma faixa construída por onde a lâmina passou, e como evitar que pareça um hexágono",
+  "text": "Um personagem gira a espada como um moinho, tão rápido que ela vira um disco borrado. A 120 frames por segundo o rastro é redondo. A 60 vira um hexágono. Um tópico nos fóruns da Epic registra exatamente isso: o editor rodava duas vezes mais rápido que o jogo compilado, então o jogo tinha metade das posições da espada para construir o arco.\n\nUm ==rastro==, também chamado de ribbon, é uma faixa de triângulos construída a partir de onde algo esteve. A cada frame você salva a base e a ponta da lâmina, liga-as ao par anterior e descarta os pares antigos demais. Para arcos mais redondos, peça à animação a pose em vários instantes entre frames ou passe uma ==spline Catmull-Rom== pelos pontos salvos, uma curva que passa por cada um deles.\n\nA surpresa seguinte é uma textura que ==escorrega==. Se você esticar uma imagem da cabeça à cauda, ela desliza e amassa conforme a faixa muda de comprimento. Dê a cada ponto sua coordenada de textura quando ele nasce, a partir da distância percorrida até ali, e nunca mais a altere.\n\nUm rastro atrás de um foguete ou fantasma também precisa de largura voltada para a câmera. Matt Vainio, da Sucker Punch, mostrou ribbons em inFAMOUS: Second Son que usam uma única direção frontal para a faixa inteira, feita a partir da direção do movimento e da visão, o que impede que torçam.\n\nUma cópia fiel do golpe nem sempre é a melhor imagem. Masahiro Sakurai explica que a varredura real muitas vezes parece uma casca fina e quase some de lado, então animadores ajustam o movimento. Para um corte muito rápido, podem colocar uma única forma plana de corte, exibida por apenas um instante.\n\nA faixa em si é leve em vértices. O que ela custa para desenhar é principalmente a área de tela que cobre com cor misturada.",
+  "sections": {
+    "When to use it": "Use um rastro onde o trajeto importa: golpes, dashes, projéteis rápidos, marcas de derrapagem. Ele mostra alcance e direção em uma única forma. Evite em objetos lentos, onde parece um pano arrastado atrás. Quando o rastro diz aos jogadores até onde um ataque acerta, ele precisa bater com a hitbox. Em primeira pessoa, um rastro longo de golpe cobre a visão, então mantenha-o fino e curto.",
+    "Implementation example": "```\n# um ponto: base, tip, born (tempo), u (coordenada de textura)\n# 1/240 s, 1.5 m e 0.2 s são valores iniciais\nwhen the swing starts:\n    clear points;  u = 0;  t = now;  last_tip = blade_pose_at(now).tip\n\nwhile the swing is active, each frame:\n    while t <= now:                              # 4 amostras por frame a 60 fps, 8 a 30\n        base, tip = blade_pose_at(t)\n        u += distance(tip, last_tip) / 1.5       # uma textura a cada 1.5 m, fixa no nascimento\n        points.append(base, tip, t, u)\n        last_tip = tip\n        t += 1 / 240\n\nevery frame, remove points older than 0.2        # 12 frames a 60 fps\n\nfor p in points:\n    age  = (now - p.born) / 0.2                  # 0 novo, 1 sumiu\n    edge = lerp(p.base, p.tip, age)              # cauda afina até o arco externo\n    a    = (1 - age) * (1 - age)\n    emit(edge, uv(p.u, 0), a)\n    emit(p.tip, uv(p.u, 1), a)                   # desenha como triangle strip\n```",
+    "Common mistakes": "Um ponto por frame renderizado, fazendo o arco mudar com a taxa de frames. Uma textura esticada ao comprimento atual, que fica rastejando. Um rastro que desaparece em um frame quando o golpe acaba em vez de recolher. Cada ponto escolhendo a própria orientação, o que belisca e torce a faixa. Um rastro que vai mais longe do que o acerto alcança. Um teleporte ou troca de arma que desenha uma linha cruzando a fase porque os pontos antigos nunca foram limpos.",
+    "Practice": "Trave o jogo em 30 frames por segundo e dê um golpe. Cada trecho reto no arco é uma amostra que está faltando."
+  },
+  "question": {
+    "question": "O arco da sua espada fica suave no desktop a 144 Hz e feito de trechos retos no portátil a 30 fps. O que você muda?",
+    "answers": [
+      "Amostrar a pose da lâmina várias vezes entre frames e adicionar esses pontos à faixa",
+      "Manter cada ponto vivo pelo dobro do tempo para que a faixa tenha mais pontos ao mesmo tempo",
+      "Aumentar a distância mínima de vértices do rastro para filtrar os pontos serrilhados"
+    ],
+    "why": "As posições entre frames nunca foram registradas. Uma vida mais longa mantém os mesmos pontos espaçados por mais tempo, e uma distância mínima maior descarta ainda mais deles.",
+    "practice": [
+      {
+        "question": "A textura de chama em um rastro de dash rasteja e amassa conforme o personagem acelera e para. Qual é a correção?",
+        "answers": [
+          "Dar a cada ponto uma coordenada de textura pela distância percorrida e mantê-la por toda a vida",
+          "Esticar uma cópia da textura da cabeça até a cauda novamente a cada frame",
+          "Fazer o scroll da textura bem mais rápido para que o deslizamento fique mais difícil de notar no dash"
+        ],
+        "why": "Uma coordenada fixa no nascimento fica parada enquanto as pontas se movem. Esticar para o comprimento atual é o que causa o rastejamento, e o scroll só adiciona movimento por cima."
+      },
+      {
+        "question": "Um rastro de golpe fica ótimo nos testes de visão lateral, mas um corte vertical visto em primeira pessoa quase não mostra nada. O que você tenta primeiro?",
+        "answers": [
+          "Inclinar o golpe na animação para que a câmera veja parte do lado plano da faixa",
+          "Alargar o rastro e aumentar a duração para que parte dele ainda fique na tela",
+          "Girar cada ponto na direção da câmera para que a faixa da lâmina não fique de perfil"
+        ],
+        "why": "A faixa é a superfície varrida pela lâmina, então vista de perfil vira uma linha. Mudar o trajeto em alguns graus a mostra. Mais largura no mesmo plano continua de perfil, e girar pontos para a câmera descola o rastro da espada."
+      }
+    ]
+  }
+}

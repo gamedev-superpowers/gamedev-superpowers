@@ -1,0 +1,129 @@
+{
+  "source": "f14ed9bccf13",
+  "title": "Como Teardown destrói qualquer coisa sem nenhuma parede de malha",
+  "tldr": {
+    "problem": "As superfícies não sabem o que há dentro delas, então ==cortar malhas== em tempo real é difícil e costuma ser simulado com peças preparadas.",
+    "trick": "Cada objeto é ==a sua própria pequena grade de voxels==, desenhada e colidida diretamente a partir desses dados.",
+    "price": "Uma engine feita sob medida, ==nenhuma luz refletida== no renderizador original, e uma casa pode ficar em pé sobre um único voxel.",
+    "steal": "Mantenha uma segunda cópia do mundo, ==de um bit por voxel==, que só responde se um raio está bloqueado."
+  },
+  "facts": [
+    [
+      "Equipe",
+      "2 desenvolvedores principais",
+      "Dennis Gustafsson e Emil Bengtsson, com contratados, como contado em novembro de 2020."
+    ],
+    [
+      "Voxel",
+      "10 centímetros",
+      "Bem menor que nos jogos de voxel comuns, então uma fase guarda uma quantidade enorme deles."
+    ],
+    [
+      "Engine",
+      "Escrita do zero",
+      "Os gráficos usavam OpenGL, e um port posterior para console os levou para o Direct3D 12."
+    ],
+    [
+      "Tempo",
+      "Protótipos de 2017 a 2019",
+      "A tecnologia veio primeiro, e o jogo de assalto foi definido cerca de dois anos depois."
+    ],
+    [
+      "Lançamento",
+      "Early access, 2020",
+      "O jogo finalizado veio em 2022."
+    ],
+    [
+      "Iluminação",
+      "Sem luz refletida",
+      "O renderizador foi projetado antes de as placas de vídeo terem ray tracing por hardware, e não tem iluminação global."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Milhares de grades pequenas, não uma só",
+      "text": [
+        "Tire um pedaço de uma parede de tijolos e ele desaba, gira e cai num ângulo. No Minecraft, tudo continua alinhado a uma única grade do mundo. Já o Teardown tem ==milhares de pequenos volumes de voxels==, e cada um é quadrado só em relação a si mesmo. [[gdc]]",
+        "Uma parede, uma cadeira e um pedaço de entulho são cada um um volume que pode se mover e girar livremente. Física e renderização trabalham direto nos voxels, sem triângulos. Superfícies de água e fios de energia são as exceções. [[gdc]]"
+      ],
+      "number": [
+        "10 cm",
+        "por voxel"
+      ]
+    },
+    {
+      "title": "Desenhe uma caixa e depois entre nela",
+      "text": [
+        "Para colocar um volume na tela, a placa de vídeo rasteriza a caixa envolvente dele. Para cada pixel dessa caixa, um shader avança ao longo do raio pela grade até acertar um voxel preenchido. Essa caminhada é o ==ray marching==. [[gdc]]",
+        "O voxel atingido é um byte que aponta para uma paleta com cor e material. Quando você quebra um objeto, não há superfície para reconstruir: as peças são volumes novos e menores que mantêm a mesma paleta. [[gdc]] [[spray]]"
+      ]
+    },
+    {
+      "title": "Um mundo de sombras feito de bits",
+      "text": [
+        "As caixas resolvem o que você vê, não o que bloqueia a luz. Gustafsson estampa cada objeto numa grande textura 3D em que um voxel é ==apenas um bit==, cheio ou vazio. As sombras são traçadas por ela, e a oclusão ambiental também, o escurecimento nos cantos. Ela não conhece cores, então a imagem num espelho precisa vir da tela. [[blog]] [[gdc]]",
+        "O processador mantém a cópia atualizada e a placa de vídeo a percorre. Num protótipo de 2018, um mundo de 100 por 100 por 25 metros, com voxels de 5 centímetros, cabia em 292 MB, em vez dos dois gigabytes que um byte por voxel levaria. [[blog]] [[podcast]]",
+        "Dirigir algo enorme, como o iate, é caro porque tantos voxels precisam ser estampados de novo. [[podcast]]"
+      ],
+      "number": [
+        "292 MB",
+        "do volume de sombra do protótipo"
+      ]
+    },
+    {
+      "title": "Um spray com 255 espaços",
+      "text": [
+        "Um byte por voxel economiza memória e não deixa espaço para tinta. Cada paleta tem no máximo 255 materiais, e pintar de amarelo ou de preto queimado exige outra cor, não uma edição de pixel. [[spray]]",
+        "Então, durante o carregamento, o jogo ==preenche os espaços livres com variantes tingidas== e monta uma tabela de cada material para o seu equivalente pintado. Quando uma paleta está cheia, a cor existente mais próxima faz as vezes, e algumas nunca mudam. [[spray]]"
+      ]
+    },
+    {
+      "title": "Uma casa sobre um voxel",
+      "text": [
+        "Corte quase todo o térreo e a casa continua de pé, desde que algo ainda a conecte. O Teardown ==não simula tensão estrutural==. Gustafsson diz que ainda não sabem como fazer isso para centenas de milhões de voxels. [[podcast]]",
+        "Até descobrir o que tinha se soltado era difícil. No early access, uma casa muito grande podia ficar flutuando sem nada embaixo, porque a busca podia se estender por toda a fase. Um método mais rápido chegou alguns meses depois. [[podcast]]"
+      ]
+    },
+    {
+      "title": "Envie o corte, não os voxels",
+      "text": [
+        "Um teste em 2021 enviou dados de voxels alterados para os outros jogadores, e quebrar um objeto grande sufocava a conexão. O multiplayer acrescentado anos depois envia ==comandos como fazer um buraco aqui==, aplicados por cada máquina na mesma ordem, com o corte reescrito em matemática inteira para que os resultados coincidam. [[multi]]",
+        "Objetos em movimento usam atualizações de estado comuns. O host mantém uma fila de prioridades por jogador e fica perto de um megabit para cada um. [[multi]]"
+      ],
+      "number": [
+        "1 Mbit",
+        "por cliente, aproximadamente"
+      ]
+    }
+  ],
+  "copy": [
+    "Dê a cada objeto quebrável a sua própria grade e transformação, para que o entulho não precise de caso especial.",
+    "Separe os dados que respondem à visibilidade dos dados que guardam a cor.",
+    "Desenhe o objetivo em torno do que a tecnologia não pode proibir: o Teardown deixa você planejar livremente, e o cronômetro do alarme só começa quando o assalto começa.",
+    "Mostre um limite cedo. A primeira casa ensina que paredes não caem pelo próprio peso."
+  ],
+  "avoid": [
+    "Suas fases dependem de paredes e portas trancadas para guiar o jogador. Gustafsson diz que a maioria dos jogos não funcionaria com tudo quebrável.",
+    "Você precisa de luz refletida ou de formas curvas suaves. Este renderizador não foi feito para nenhuma das duas coisas.",
+    "Uma engine comercial já cobre o seu jogo. Nenhuma engine suportava essa técnica nativamente."
+  ],
+  "sources": {
+    "gdc": "Gustafsson explica volumes, renderização e colisão enquanto o jogo roda na tela.",
+    "podcast": "Olha para trás, para os protótipos, o tamanho do voxel e o que a engine não consegue fazer.",
+    "blog": "O volume de sombra com os seus tamanhos e custos, escrito enquanto era construído.",
+    "spray": "Como os materiais são guardados por voxel e como a tinta cabe na paleta.",
+    "design": "O que a destruição fez com o design de fases e por que o jogo é um assalto em duas fases.",
+    "multi": "Como a destruição e a física são mantidas iguais para vários jogadores.",
+    "lv": "Gustafsson compara volumes de voxels com malhas e diz o que a iluminação deixa de fora."
+  },
+  "searchTitle": "Como Teardown destrói qualquer coisa, voxel por voxel",
+  "tried": [
+    "Iluminar no espaço de tela, que só conhecia o que a câmera via, então coisas atrás da sua cabeça não projetavam uma sombra adequada. A iluminação passou para o espaço de voxels.",
+    "Um assalto limitado por suprimentos, como uma única bomba. Com destruição sem limite e tão pouco para fazer com ela, não era muito divertido.",
+    "Um jogo de direção em que a destruição era sobretudo decoração. Gustafsson queria que ela decidisse como você resolve um problema.",
+    "Fases que mudam muito quando você volta, em parte por causa do que você tinha quebrado. Gustafsson tinha imaginado bem mais disso do que o jogo tem, e cortou."
+  ],
+  "quotes": [
+    "é um daqueles jogos em que a jogabilidade foi projetada para caber na tecnologia, e não o contrário"
+  ]
+}

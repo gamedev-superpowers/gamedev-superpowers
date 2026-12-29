@@ -1,0 +1,42 @@
+{
+  "source": "c216f0a281ce",
+  "name": "Transições de tela",
+  "title": "Transições de tela: wipes, íris e dissolves",
+  "tagline": "Cubra a tela, mude o mundo atrás dela e descubra",
+  "text": "Você pisa na grama alta em Pokémon, a música dispara e formas pretas varrem a tela. Quando se abrem, você está em uma batalha. As formas compraram para o jogo um instante para trocar tudo o que estava por trás.\n\nUma transição é uma camada por cima de tudo com um único número, progress, que vai de 0 a 1. Guilherme Simões, recriando as transições de batalha de Pokémon, mostra o jeito limpo de controlá-la: pinte a ordem em uma imagem em tons de cinza, uma ==máscara==. Um pixel fica preto assim que progress passa do tom dele. O mesmo shader entrega um wipe, uma ==íris== (um círculo fechando sobre o herói), um redemoinho ou um dissolve pontilhado. Só a imagem muda.\n\nEla acontece em três tempos: ==cobrir, trocar, revelar==. O mundo muda apenas enquanto nada aparece. Se o próximo lugar não estiver pronto, a tela continua coberta.\n\nAlguns jogos colocam a cobertura dentro do próprio mundo. Zoid Kirsch, programador em Metroid Prime, explicou que o campo de força que desaparece nas portas e o ritmo em que elas se abrem ajudavam a esconder uma sala que ainda estava carregando. As portas de Dead Space eram portões do mesmo tipo. Grand Theft Auto V cobre a troca entre personagens puxando a câmera lá para o alto e mergulhando de volta.\n\nDesenhar isso custa uma única camada plana. O custo real é o tempo do jogador. Meio segundo não é nada na primeira vez e vira um incômodo na centésima. Mantenha as transições frequentes curtas, lembre qualquer botão pressionado enquanto a tela estiver coberta e garanta que um carregamento que falhe não deixe alguém encarando o preto para sempre.",
+  "sections": {
+    "When to use it": "Quando o mundo precisa mudar de um jeito que pareceria quebrado às claras: uma nova fase, uma batalha, um salto no tempo, um respawn distante. Um wipe ou íris aponta para algum lugar, então use quando houver para onde apontar. Um fade simples basta para a maioria dos menus. Pule a transição onde o jogador repete uma ação sem parar, como uma tentativa rápida após morrer. Para remover um único objeto em vez da tela inteira, veja dissolve e queima.",
+    "Implementation example": "```\n# um shader para toda forma. valores baixos da máscara são cobertos primeiro\n# r: distância do herói, 0 nele e 1 no canto mais distante, medida em pixels\nwipe  = uv.x\niris  = 1 - r\nswirl = 0.6 * (1 - r) + 0.4 * frac(angle / (2*pi) * 4 + r * 2)   # 4 braços\ndissolve = noise(uv * vec2(16, 9))                  # de 0 a 1\n# para dissolver da cena antiga para a nova, desenhe uma cópia salva do último\n# frame onde ficaria o preto: cerca de 8 MB de memória em 1080p\n\nedge  = 0.02                                        # borda suave, em níveis de cinza\nalpha = saturate((progress * (1 + edge) - mask) / edge)     # 0 limpo, 1 preto\n\n# a cada frame, com tempo que ignora pausa; limite-o, carregamentos causam frames longos\ndelta = min(unscaled_dt, 1/30) / 0.33               # 20 frames a 60 fps\ncover:  progress += delta; em 1 -> inicia o carregamento e a troca\nhold:   espera até o novo lugar carregar e desenhar um frame\nreveal: progress -= delta; em 0 -> fim\ntoques durante cover ou hold: guarde e aplique quando reveal começar\n```",
+    "Common mistakes": "Levantar a cobertura após um tempo fixo, fazendo uma máquina lenta mostrar uma fase montada pela metade. Avançar pelo tempo bruto do frame, fazendo o frame longo após o carregamento terminar a revelação em um passo só. Uma transição que trava quando o jogo é pausado. Uma íris desenhada em coordenadas de tela de 0 a 1, o que cria uma oval. Deixar inimigos agirem enquanto o jogador não enxerga. Duas transições brigando quando uma segunda é pedida. Descartar o botão pressionado logo antes de o controle voltar. Abrir uma batalha com flashes brancos, que podem desencadear convulsões: deixe a forma e o som fazerem o trabalho.",
+    "Practice": "Faça o shader acima com um gradiente como máscara. Depois pinte mais três máscaras em qualquer editor de imagens, sem mexer no código, e teste cada uma em 10, 20 e 60 frames."
+  },
+  "question": {
+    "question": "Seu fade funciona no seu computador, mas em um notebook lento a nova fase às vezes aparece se montando enquanto o preto sobe. O que você muda?",
+    "answers": [
+      "Segura a cobertura até a nova cena carregar e desenhar um frame",
+      "Deixa a cobertura mais lenta, para a fase ter mais tempo de ficar pronta",
+      "Adiciona um segundo de tela preta após a troca antes de começar a revelação"
+    ],
+    "why": "Só o carregamento sabe quando terminou. Uma espera fixa, seja como for usada, será curta demais em alguma máquina e tempo desperdiçado nas rápidas.",
+    "practice": [
+      {
+        "question": "Jogadores dizem que as portas parecem travadas: eles apertam pulo assim que a próxima sala aparece e nada acontece. O que você faz?",
+        "answers": [
+          "Guarda o toque feito durante o fade e o aplica assim que o controle volta",
+          "Deixa as duas metades do fade mais longas, para os jogadores esperarem antes de apertar",
+          "Bloqueia todos os botões até a revelação terminar e a camada sumir"
+        ],
+        "why": "O jogador apertou na hora certa para o que viu. Lembre o toque e devolva o controle cedo. Um fade mais longo piora a espera, e bloquear é justamente o que descarta o toque."
+      },
+      {
+        "question": "Um designer quer que cada batalha comece com três flashes brancos e depois um redemoinho. O que você propõe?",
+        "answers": [
+          "Tirar os flashes e deixar o redemoinho e o som anunciarem a luta",
+          "Manter os flashes e reduzir cada um para apenas alguns frames",
+          "Manter os flashes e colocar um aviso de epilepsia na abertura do jogo"
+        ],
+        "why": "Flashes rápidos em tela cheia podem desencadear convulsões. Flashes mais curtos continuam sendo flashes, e um aviso não ajuda quem não sabe que está em risco."
+      }
+    ]
+  }
+}

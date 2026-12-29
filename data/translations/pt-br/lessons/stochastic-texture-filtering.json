@@ -1,0 +1,42 @@
+{
+  "source": "c761c6016853",
+  "name": "Filtragem estocástica de texturas",
+  "title": "Filtragem estocástica de texturas explicada",
+  "tagline": "leia um texel, faça o shading e deixe os frames calcularem a média do resultado",
+  "text": "Um normal map em uma parede distante tem sua média calculada pelo sampler antes mesmo de o shader vê-lo. Muitas saliências que captavam a luz de formas diferentes viram uma única normal plana, e os brilhos que elas criavam somem. A filtragem comum mistura as ==entradas== do shading. O que você queria era a mistura das ==saídas==.\n\nA ==filtragem estocástica de texturas== se aproxima disso por meio de escolha. Um filtro bilinear são quatro texels com quatro pesos que somam um. Em vez de misturá-los, escolha um aleatoriamente usando seu peso como probabilidade e faça o shading apenas com esse texel. Na média você obtém a resposta filtrada e, como a escolha ocorre antes do shading, o que se equilibra ao longo dos pixels e frames é o resultado iluminado. Onde o shader usa um valor de textura de forma linear, como na cor difusa, nada muda. Onde não usa, como em normais e roughness, os dois diferem.\n\nUm texel por consulta também torna acessíveis coisas caras: filtros bicúbicos e gaussianos, ou texturas que a GPU não consegue filtrar sozinha. No teste de Pharr e coautores com um conjunto de texturas comprimidas por DCT em 4K numa RTX 4090, o tempo de filtragem caiu de 1,66 ms para 0,57 ms.\n\nO preço é o ==ruído==. Algo precisa fazer a média dele, geralmente anti-aliasing temporal ou um upscaler, alimentado por uma sequência de ==blue noise==. Sob forte ampliação, pixels vizinhos mostram texels diferentes e podem gerar aliasing, além de restar algum flicker e ghosting em detalhes de alto contraste.",
+  "sections": {
+    "When to use it": "Use quando os texels forem caros de ler, como em compressão neural ou outra decodificada em shader, quando quiser um filtro melhor que bilinear sem pagar 16 leituras, ou quando filtrar após o shading corrigir um erro visível. Ela exige uma resolução temporal ou muitas amostras por pixel, então combina com path tracers e renderizadores que já rodam TAA ou upscaler. Mantenha a filtragem de hardware para UI, pixel art, tabelas de consulta e texturas de dados, para passes que o resolve nunca vê, como shadow maps e cube maps, e para renderizadores forward que dependem apenas de MSAA.",
+    "Implementation example": "```\n// bilinear de uma amostra, filtrando após o shading. u é um valor\n// de blue noise por pixel e por frame em [0,1)\nvec2  p  = uv * texSize - 0.5;\nivec2 i  = ivec2(floor(p));\nvec2  f  = fract(p);\nif (u.x < f.x) i.x += 1;          // chance f.x do texel à direita\nif (u.y < f.y) i.y += 1;          // chance f.y do texel acima\n\n// cada mapa do material é lido no mesmo texel e sombreado uma vez\nvec3 albedo = texelFetch(albedoTex, wrap(i), mip).rgb;\nvec3 normal = decode(texelFetch(normalTex, wrap(i), mip).xy);\ncolor = shade(albedo, normal, ...);   // TAA ou upscaler faz a média disso\n```",
+    "Common mistakes": "Avaliar o resultado em um frame estático antes do passe temporal, ou rodar a técnica depois do passe que faria a média. Usar white noise ou um hash onde uma textura de blue noise espaço-temporal produz muito menos granulação visível. Aplicar em recortes com alpha-test, cuja cobertura passa a piscar, ou em tabelas de consulta. Esperar exatamente a mesma imagem de antes: os resultados mudam onde o shading não é linear na textura, então materiais existentes podem precisar de revisão artística. Testar apenas parado, quando a rejeição de histórico em movimento deixa o ruído exposto."
+  },
+  "question": {
+    "question": "Um renderizador muda um piso com normal map para filtragem estocástica. Após muitos frames, o brilho à distância parece diferente da filtragem por hardware. O que isso provavelmente significa?",
+    "answers": [
+      "É esperado: o shading não é linear na normal, então fazer a média dos resultados iluminados difere de iluminar uma normal média",
+      "O estimador é enviesado, então a escolha aleatória deve ser ponderada pelo valor de cada texel da normal",
+      "O histórico é curto demais, já que um filtro não enviesado de uma amostra deve convergir para o resultado do hardware"
+    ],
+    "why": "A escolha do texel não tem viés para o valor filtrado da textura, mas o shading roda antes da média. Os dois só concordam onde a textura entra no shading de forma linear.",
+    "practice": [
+      {
+        "question": "Um jogo 2D com pixel art e UI quer um redimensionamento mais nítido, e alguém propõe filtragem bicúbica estocástica. O que você diz?",
+        "answers": [
+          "Manter a amostragem de hardware e corrigir a escala, já que nada caro está sendo filtrado e o ruído apareceria na arte chapada",
+          "Adotar, já que um filtro bicúbico com uma leitura é uma melhoria gratuita em qualquer textura",
+          "Adotar com white noise, já que texturas de blue noise servem apenas para superfícies 3D"
+        ],
+        "why": "O ganho vem com resolução temporal e texturas caras ou não lineares. Arte chapada não tem nenhum dos dois e expõe a granulação claramente."
+      },
+      {
+        "question": "Você ativa a filtragem estocástica de texturas para o jogo inteiro. Agora as bordas das folhas rastejam e suas sombras fervem. O que você muda primeiro?",
+        "answers": [
+          "Voltar a usar filtragem comum para recortes e shadow maps",
+          "Usar uma textura de ruído maior com mais valores para cada folha",
+          "Aplicar nitidez na imagem ampliada para trazer as bordas de volta"
+        ],
+        "why": "Uma folha é recortada comparando seu alpha com um limite, então um texel escolhido aleatoriamente liga e desliga o pixel. Um shadow map não tem média ao longo de vários frames, então seu ruído permanece. Mais valores de ruído ou nitidez mantêm a escolha aleatória. O SDK da NVIDIA desativa a técnica para materiais com alpha-test."
+      }
+    ]
+  },
+  "hint": "A rua é a mesma nos dois lados. Misturar normais antes do shading achata as pedras distantes em um espelho. Sombrear um texel aleatório por vez mantém a rugosidade. Faça a média de 1 frame para ver o ruído bruto e depois mude o mapa apenas para cor."
+}

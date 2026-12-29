@@ -1,0 +1,33 @@
+{
+  "source": "33accffd4908",
+  "name": "ゲーム向け WebGPU",
+  "title": "ゲーム向け WebGPU：WebGL から何が増えたか",
+  "tagline": "ブラウザでコンピュート、ストレージバッファ、明示的パイプラインを使い、非対応環境にはフォールバックを用意する",
+  "text": "WebGL はブラウザに本格的な 3D をもたらしましたが、ベースは 2000 年代設計の OpenGL ES です。コンピュートシェーダーもストレージバッファもなく、グローバルなステートマシンで、呼び出しごとに CPU オーバーヘッドがかかります。モダンな手法を使いたいブラウザゲームは、無理やり擬似再現するしかありませんでした。\n\n==WebGPU== は、Vulkan、Metal、D3D12 を手本にしたブラウザのモダン API です。すべての状態を 1 つの不変オブジェクトにまとめた ==パイプライン== を事前に構築し、リソースを ==バインドグループ== にまとめ、コマンドをエンコーダへ記録して送信します。WebGL2 になかったコンピュートシェーダー、書き込み可能な大容量ストレージバッファ、インダイレクトドロー、CPU 負荷を下げるレンダーバンドル、GPU 計測用のタイムスタンプクエリが加わりました。シェーダーは WGSL で書き、エラーは非同期に届くためリスナーでの監視が必須です。\n\n代償は対応範囲です。2026 年後半時点で Chrome と Edge（113 以降）、Apple プラットフォームの Safari 26、Windows と Apple Silicon Mac の Firefox で動作しますが、Linux と Android はまだら模様です。caniuse ではユーザーの約 88% に達しています。そのため多くのゲームは WebGL2 フォールバックを残しており、three.js や Babylon.js では自動で切り替えてくれます。",
+  "sections": {
+    "When to use it": "ブラウザ上でコンピュート処理（パーティクル、カリング、シミュレーション、スキニング）、数千回のドローコール、大きなストレージバッファが必要な場合や、使用エンジンが WebGPU 出力に対応している場合に使います。2D や軽い 3D ゲーム、あらゆるスマートフォンや古い iOS で動かす必要がある作品では見送ってください。WebGL2 の方が広く届き、性能も十分です。キオスク端末や社内ツールのようにデバイスを制御できる場合を除き、WebGL2 パスは残します。Three.js や Babylon.js のようなエンジン・ライブラリを使うなら、生の WebGPU を書くのではなく WebGPU オプションを有効にしてください。",
+    "Implementation example": "```js\nif (!navigator.gpu) return startWebGL2();            // 古い Safari、Linux の Firefox、多くの Android 端末\nconst adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });\nif (!adapter) return startWebGL2();                  // API はあるが利用可能な GPU がない\nconsole.log(adapter.info.vendor, adapter.info.architecture, [...adapter.features],\n  adapter.limits.maxStorageBufferBindingSize, adapter.limits.maxComputeInvocationsPerWorkgroup);\nconst wants = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];\nconst device = await adapter.requestDevice({ requiredFeatures: wants });\ndevice.lost.then(i => console.error('device lost:', i.reason, i.message));\ndevice.addEventListener('uncapturederror', e => console.error(e.error.message));\nconst format = navigator.gpu.getPreferredCanvasFormat();\ncanvas.getContext('webgpu').configure({ device, format });\nconst module = device.createShaderModule({ code: wgsl });\nconst info = await module.getCompilationInfo();        // 行番号付きで警告やエラーをログ出力\nconst pipeline = await device.createComputePipelineAsync({\n  layout: 'auto', compute: { module, entryPoint: 'main' } });\n// 毎フレーム: encoder = device.createCommandEncoder(); pass = encoder.beginComputePass();\n//   pass.setPipeline(p); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(g); pass.end();\n//   device.queue.submit([encoder.finish()]);\n```",
+    "Common mistakes": "フォールバックなしで WebGPU を必須にすること。navigator.gpu が存在しない場合も、存在しても requestAdapter() が null を返す場合もあり、Safari 26 未満には搭載されていません。http:// の LAN アドレスでスマホ実機テストをすること。WebGPU にはセキュアコンテキスト（https または localhost）が必要で、エンジンによっては黙ってフォールバックします。フレームループ内でシェーダーモジュールやパイプラインを生成するとヒッチの原因になるため、ロード時に非同期版で作成します。インダイレクトドロー引数に多数の個別バッファを使うこと。Windows 版 Chrome のある検証では 412 個の個別バッファで検証に約 3 ms かかりましたが、1 つのバッファにまとめると約 10 マイクロ秒まで縮みました。毎フレーム mapAsync を await して結果を読み戻したり、毎フレームレンダーバンドルを作り直したりすることも避けます。バンドルは描画リストが変わらない場合にのみ有効で、読み戻しは数フレーム遅らせるのが適切です。既定の上限値やタイムスタンプを鵜呑みにしないことも大切です。既定上限は小さく（ワークグループあたり 256 インボケーション、ワークグループメモリ 16 KB）、Chrome は開発者フラグがオンでない限りタイムスタンプを 100 マイクロ秒単位に丸めます。"
+  },
+  "question": {
+    "question": "WebGPU を必要とする Web ゲームを、プレイヤーが iOS 26 未満の iPhone の Safari で開きました。何が起き、ゲーム側はどう対処すべきでしょうか？",
+    "answers": [
+      "navigator.gpu が存在しないため、起動時にチェックして WebGL2 を使う",
+      "Safari が WebGL2 経由で WebGPU を動かすため、フレームレート低下を許容する",
+      "Safari では動かないため、プレイヤーに Chrome のインストールを促す"
+    ],
+    "why": "iPhone に WebGPU が載ったのは iOS 26 からです。iOS 上のブラウザは Apple の WebKit を使うため Chrome を入れても WebGPU は追加されず、Safari が変換実行することもありません。起動時のチェックと WebGL2 版の用意でプレイヤーを迎え入れられます。",
+    "practice": [
+      {
+        "question": "Web ゲームを WebGL2 から WebGPU へ移行しました。描画負荷は下がりましたが、新しいマテリアルが視界に入るたびに 80 ms フリーズします。このフリーズを取り除く方法はどれでしょうか？",
+        "answers": [
+          "ロード中に createRenderPipelineAsync() でパイプラインを事前生成しておく",
+          "シェーダーを待機状態に保つため、毎フレームバインドグループを作り直す",
+          "シェーダーのチェックを省くため、'high-performance' な GPU を要求する"
+        ],
+        "why": "新しいパイプラインでの初回描画はシェーダーのコンパイル完了まで待機します。createRenderPipelineAsync() なら準備できたパイプラインが返るため、待ち時間をロード画面の裏に隠せます。バインドグループはシェーダーを保持しておらず、高速な GPU でもコンパイラの待ち時間は発生します。"
+      }
+    ]
+  },
+  "hint": "1 つの WebGPU スレッドが各パーティクルを更新します。描画も同じストレージバッファを直接読み取り、JavaScript へ位置をコピーしません。CPU に切り替えるとフォールバックを試せます。このデモでは JavaScript ループを 4,000 パーティクルに制限しています。パネルにはアダプタの上限値が表示されており、デモが要求した上限を超える場合があります。"
+}

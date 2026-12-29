@@ -1,0 +1,106 @@
+{
+  "source": "c2ab2acacb29",
+  "title": "Como o Rocket League deixa você acertar uma bola em movimento online",
+  "tldr": {
+    "problem": "Com a previsão comum, seu carro fica à frente da bola, então um acerto que você viu ==nunca aconteceu no servidor==.",
+    "trick": "Cada cliente ==prevê o campo inteiro==, carros e bola, depois volta no tempo e refaz tudo quando o servidor discorda.",
+    "price": "Uma correção refaz ==toda a física==, o que com 200 ms de ping significa 24 passos de uma vez.",
+    "steal": "Faça sua física ==rodar sempre do mesmo jeito a cada passo== antes de escrever a primeira linha de netcode."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "Psyonix",
+      "O Jared Cone, engenheiro líder de gameplay, fez o relato na GDC 2018."
+    ],
+    [
+      "Engine",
+      "Unreal 3 mais Bullet",
+      "O Bullet, uma engine de física open source, foi adicionado ao lado da nativa e roda a partida."
+    ],
+    [
+      "Taxa de ticks",
+      "120 Hz, fixa",
+      "Isso equivale a um passo de física de cerca de 8 ms."
+    ],
+    [
+      "Árbitro",
+      "só o servidor",
+      "A Psyonix lançou também no PC e não confiou nos clientes além dos inputs."
+    ],
+    [
+      "Atraso de input",
+      "não é opção",
+      "Os carros são rápidos demais para que um aperto de botão espere pelo servidor."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "O dobro da taxa de passos usual",
+      "text": [
+        "Afaste um pouco a bola e a mesma corrida de aproximação a manda para um lugar bem diferente. Em taxas mais lentas, o carro afunda mais na bola antes que a engine perceba, então a ==direção do acerto pula de um lado para o outro==. [[talk]]",
+        "Com 120 passos por segundo os resultados se estabilizaram, a um custo de tempo de CPU. O Cone chama isso de correção fácil e gostaria de ter resolvido a sobreposição de outra forma. [[talk]]"
+      ],
+      "number": [
+        "120 Hz",
+        "física, passo fixo"
+      ]
+    },
+    {
+      "title": "Um carro quase falso",
+      "text": [
+        "Não há câmbio nem atrito de pneu para a frente: pressione o acelerador e uma força empurra o carro. A aderência lateral vem de uma curva curta, firme em linha reta e escorregadia quando você cai de lado. [[talk]]",
+        "As forças de atrito são aplicadas ==na altura do centro de massa==, então uma direção brusca não consegue virar o carro. O balanço da suspensão é então acrescentado de volta como animação. [[talk]]"
+      ]
+    },
+    {
+      "title": "Por que não voltar no tempo com a bola",
+      "text": [
+        "Um shooter pode rebobinar o mundo até o que você viu e conceder o acerto. Aqui, um jogador com 200 ms reivindicaria um toque, e a bola ==pularia para trás para todos os outros==. Quem tem ping baixo a veria se deformar ao passar. [[talk]]",
+        "O jogo anterior do estúdio fez exatamente isso, e as pessoas ainda gostaram. O Cone diz que é uma escolha justa quando o tempo é curto, e que eles poderiam ter feito melhor. [[talk]]"
+      ]
+    },
+    {
+      "title": "Preveja a bola e todos os carros",
+      "text": [
+        "O cliente guarda seus inputs e resultados para cada passo numerado. Quando o estado do servidor para um passo chega e é diferente, ele ==move todos os carros e a bola de volta== e roda os passos de novo. Agora bola e carro ficam na mesma linha do tempo. [[talk]]",
+        "Os outros pilotos não podem ser adivinhados. O cliente reaproveita o último input deles e ==deixa ele se dissolver==, então um volante totalmente virado volta ao reto em cerca de 150 ms. [[talk]]"
+      ],
+      "number": [
+        "24 passos",
+        "refeitos com 200 ms de ping"
+      ]
+    },
+    {
+      "title": "Uma fila para inputs atrasados",
+      "text": [
+        "Um servidor não pode pausar um carro para esperar o pacote dele enquanto a bola continua rolando. Então os inputs vão para um ==buffer== e o servidor retira dele a cada passo. [[talk]]",
+        "Quando o buffer fica vazio ou cheio demais, o servidor usa 0, 1 ou 2 inputs num passo. Funciona, mas aí cliente e servidor avançam de formas diferentes. O Cone preferiria que o cliente rodasse mais rápido ou mais devagar, como faz o Overwatch. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Escolha uma engine de física cujo código-fonte você possa mudar, e corrija nela os casos de borda.",
+    "Simule só as forças de que o jogo precisa, e finja o resto na animação.",
+    "Envie os últimos dez ou tantos inputs em cada pacote, para que uma perda não custe nada.",
+    "Lance cada mudança de rede com uma chave no back end que a desligue."
+  ],
+  "avoid": [
+    "O mundo é grande ou tem muitos corpos. Refazer tudo a cada correção não cabe num frame.",
+    "Os objetos mudam de rumo por escolha do jogador e são tudo o que importa. Prevê-los costuma errar.",
+    "Seu jogo é um shooter sem física que valha a pena mencionar. Rebobinar alvos sai bem mais barato."
+  ],
+  "sources": {
+    "talk": "O engenheiro líder de gameplay sobre física, manuseio de carros e netcode, com visões lado a lado do cliente e do servidor.",
+    "gaffer": "A ideia de arredondar os dois lados do mesmo jeito, para a qual o Cone aponta os ouvintes, explicada com código."
+  },
+  "tried": [
+    "As posições das rodas definidas pelos artistas controlavam a física, então cada carro novo precisava de um longo ajuste. Depois do lançamento, a Psyonix passou a usar poucos predefinidos de física compartilhados e ignorou os visuais.",
+    "Forças extras de arremesso e de giro para endireitar um carro caído tornavam as correções imprevisíveis. Basta rolá-lo de volta para cima.",
+    "O servidor enviava estado comprimido, mas seguia a partir dos próprios números exatos, então os clientes se afastavam um pouco. Na GDC 2018 o Cone disse que um patch previsto para 3 de abril faria o servidor comprimir primeiro, e esperava menos acertos fantasmas.",
+    "Esse remédio tem um preço, como explica o artigo por trás dele: agora os dois lados simulam a partir de números arredondados, então o arredondamento precisa ser fino o bastante para não aparecer."
+  ],
+  "quotes": [
+    "Era a coisa fácil de fazer. Em retrospecto, eu gostaria que tivéssemos encontrado outra forma de lidar com essas penetrações"
+  ]
+}

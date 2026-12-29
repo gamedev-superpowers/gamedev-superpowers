@@ -1,0 +1,51 @@
+{
+  "source": "d6c0fe4d560f",
+  "name": "Compressão de snapshot e delta encoding",
+  "title": "Compressão de snapshot: delta encoding para netcode",
+  "tagline": "Envie apenas o que mudou desde o último snapshot confirmado pelo cliente",
+  "text": "Um snapshot ingênuo grava a posição e a rotação de cada objeto como floats de 32 bits: 28 bytes por objeto, cerca de 1,8 KB para 64 caixas, 30 vezes por segundo. A maior parte desses bytes repete o que o cliente já tem. A compressão de snapshot remove isso em duas etapas.\n\nPrimeiro, ==quantização==: uma posição num mundo de 64 m precisa apenas de passos suficientes para precisão de 1 mm, 16 bits por eixo em vez de 32, e uma rotação armazenada como os ==três menores== componentes de um quatérnio cabe em cerca de 29 bits. Segundo, ==delta encoding==: compare o novo snapshot com um que o cliente já confirmou, a ==baseline==, e envie um bit de “inalterado” para cada objeto que não mudou. Na demo, com 20% das caixas em movimento, um snapshot cai para cerca de um décimo do tamanho bruto.\n\nA parte sutil é a baseline. Ela precisa ser um snapshot que o cliente confirmou, porque um delta em relação a um snapshot perdido não pode ser decodificado. Sob perda de pacotes, as confirmações chegam tarde, a baseline envelhece e mais objetos contam como alterados; aumente o controle de perda e veja a linha verde subir. Os artigos de Glenn Fiedler detalham isso com números reais, e Quake 3 lançou a mesma ideia.",
+  "sections": {
+    "When to use it": "Sempre que snapshots carregarem muitas entidades cujo estado se repete com frequência: props de física em repouso, jogadores parados, portas, coletáveis. Use quando a quantização sozinha não couber mais no orçamento de banda.",
+    "Implementation example": "```\ndef encode(snapshot, baseline, w):          # w = escritor de bits\n    w.bits(baseline.seq if baseline else NO_BASE, 16)\n    for i, ent in enumerate(snapshot.entities):\n        q = quantize(ent)                    # ints: x, y, z (16 bits), quat (29 bits)\n        changed = baseline is None or q != baseline.q[i]\n        w.bit(changed)\n        if changed: w.write_fields(q)\n\n# em ack(seq): newest_acked[client] = max(newest_acked[client], seq)\n# o próximo snapshot usa sent[client][newest_acked] como baseline\n```",
+    "Common mistakes": "Fazer delta encoding contra o último snapshot enviado em vez de um confirmado, o que quebra na primeira perda de pacote. Quantizar de forma diferente na simulação do servidor e na codificação, fazendo o estado previsto no cliente derivar. Ficar sem histórico quando os acks atrasam. Comprimir antes de decidir relevância, gastando bytes com objetos de que o cliente não precisa."
+  },
+  "question": {
+    "question": "Seu servidor faz delta encoding de cada snapshot contra o anterior que enviou. Em uma conexão boa funciona, mas após qualquer pacote perdido os clientes mostram posições corrompidas até uma ressincronização completa. O que está errado?",
+    "answers": [
+      "Fazer delta encoding contra uma baseline confirmada pelo cliente, não contra o último pacote enviado",
+      "Alocar bits extras de quantização para que o arredondamento de posição pare de derivar entre deltas",
+      "Transmitir deltas de snapshot por um canal confiável e ordenado para que os pacotes cheguem intactos"
+    ],
+    "why": "Delta encoding só funciona se ambos os lados tiverem a baseline. Codificar contra o último snapshot enviado assume que ele chegou; usar o snapshot confirmado mais recente mantém cada pacote decodificável por conta própria. Um canal confiável adicionaria travamentos, e a precisão de quantização não causa a corrupção.",
+    "practice": [
+      {
+        "question": "Você envia posições com 16 bits por eixo, o que dava passos de 1 mm na sua arena de 64 m. O novo mapa tem 256 m de largura e precisa da mesma precisão. Quantos bits por eixo você usa?",
+        "answers": [
+          "18",
+          "16",
+          "24"
+        ],
+        "why": "Quatro vezes a largura exige quatro vezes mais passos, o que significa dois bits a mais. Com 16 bits os passos sobem para cerca de 4 mm, e 24 paga por uma precisão que você não pediu."
+      },
+      {
+        "question": "Seu servidor guarda os últimos 8 snapshots enviados a 30 Hz. Jogadores com 400 ms de ida e volta recebem um snapshot completo quase sempre, mesmo sem perda de pacotes. O que você muda?",
+        "answers": [
+          "Guardar um histórico maior, suficiente para cobrir o tempo de ida e volta e mais um pouco",
+          "Fazer delta contra o snapshot enviado mais recente quando o histórico acabar",
+          "Quantizar posições de forma mais grosseira para jogadores com ping alto"
+        ],
+        "why": "Oito snapshots cobrem cerca de 270 ms, então o confirmado já foi descartado quando o ack chega. Fazer delta contra um snapshot não confirmado quebra na perda, e valores mais grosseiros ainda saem completos."
+      },
+      {
+        "question": "Seu cliente prevê a física das caixas a partir dos snapshots e recebe pequenas correções o tempo todo, sem nenhuma perda. O servidor simula em floats completos e arredonda apenas ao codificar. O que você muda?",
+        "answers": [
+          "Arredondar o estado da simulação do servidor para os mesmos valores que ele envia",
+          "Enviar um snapshot completo a cada tick no lugar dos deltas",
+          "Fazer delta contra uma baseline mais antiga que certamente foi recebida"
+        ],
+        "why": "As duas máquinas começam cada previsão com números diferentes, então divergem. Snapshots completos e baselines mais antigas ainda carregam valores arredondados que o próprio servidor não usa."
+      }
+    ]
+  },
+  "hint": "Sessenta e quatro caixas num mundo de 64 m; um subconjunto diferente se move a cada rajada. A cada 33 ms o servidor grava um snapshot de todas elas. Cinza: floats de 32 bits para posição e rotação. Azul: os mesmos valores quantizados para a precisão que você escolher. Verde: apenas as caixas que mudaram desde o último snapshot confirmado pelo cliente. A perda de pacotes deixa essa baseline mais antiga, fazendo mais caixas contarem como alteradas."
+}

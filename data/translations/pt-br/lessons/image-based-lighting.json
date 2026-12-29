@@ -1,0 +1,88 @@
+{
+  "source": "4cd14618ebf7",
+  "name": "Iluminação baseada em imagem",
+  "title": "Iluminação baseada em imagem: ilumine uma cena com um céu",
+  "tagline": "ilumine uma cena a partir de uma imagem do mundo ao redor",
+  "text": "Uma bola cromada e uma bola branca estão no peitoril de uma janela. A cromada mostra o céu e o quarto. A branca não mostra imagem alguma, mas seu topo é azulado e a parte de baixo assume a cor do peitoril. Ambas são iluminadas por tudo ao redor. Em um jogo com uma única lâmpada e uma cor ambiente cinza, o cromo vira uma bola opaca com um único ponto branco.\n\nA ==iluminação baseada em imagem== usa uma imagem dos arredores em todas as direções como luz. Metal liso lê essa imagem em apenas uma direção, a refletida. Metal áspero mistura toda uma região dela, e tinta fosca mistura metade de todas as direções.\n\nSomar milhares de pixels para cada ponto na tela é lento demais, então a imagem é misturada em cópias borradas com antecedência, o que se chama ==pré-filtragem==. O jogo então escolhe a cópia que combina com a rugosidade da superfície. A luz em tinta fosca muda tão suavemente que nove números por cor podem substituir a imagem.\n\nO ponto fraco é que a imagem foi capturada em um único lugar. Em ambientes internos, um céu externo continua brilhando no metal mesmo com as venezianas fechadas. Feche-as na demo e ligue a oclusão especular, que bloqueia esse reflexo. Cômodos precisam de imagens próprias, e cada uma consome memória.",
+  "sections": {
+    "When to use it": "Use em qualquer jogo 3D fisicamente baseado (PBR): é a forma mais barata de fazer metais, vidro e pintura brilhante parecerem pertencer à cena, além de iluminar personagens e props com o céu. Use um probe distante (um cubemap do céu mais SH) em áreas externas e reflection probes locais assados (baked) em interiores, porque um sky probe está infinitamente longe e mostra o céu dentro de um armário. Não construa o pipeline completo para um visual flat-shaded, toon ou pixel-art, nem para um jogo 2D: um ambiente hemisférico de duas cores (cor do céu em cima, cor do chão embaixo) basta. Se a engine já traz Sky Light, Environment ou Reflection Probes, configure esses recursos; escreva seu próprio pré-filtro apenas para um renderizador customizado, um visualizador web ou um alvo que a engine não cobre. Não use IBL como única luz para um interior grande: adicione iluminação global (lightmaps, probe volumes ou Lumen) e oclusão especular.",
+    "Why it matters today": "Desligue as luzes diretas e mantenha a exposição fixa. Uma esfera cromada em um ambiente preto vazio fica escura. Coloque uma captura do cômodo ao redor dela e as janelas reaparecem no metal. Uma segunda captura atrás de uma porta custa memória, mas impede que a janela clara siga você para dentro de um armário.",
+    "Implementation example": "```\n// L[0..8] = coeficientes SH RGB na ordem L00, L1-1, L10, L11, L2-2, L2-1, L20, L21, L22,\n// projetados do HDRI sem o sol. O resultado é a irradiância E (divida por PI para Lambert).\nvec3 irradianceSH(vec3 n) {   // Ramamoorthi & Hanrahan 2001, eq. 13\n  const float c1 = 0.429043, c2 = 0.511664, c3 = 0.743125, c4 = 0.886227, c5 = 0.247708;\n  return c1 * L[8] * (n.x*n.x - n.y*n.y) + c3 * L[6] * n.z*n.z + c4 * L[0] - c5 * L[6]\n       + 2.0 * c1 * (L[4]*n.x*n.y + L[7]*n.x*n.z + L[5]*n.y*n.z)\n       + 2.0 * c2 * (L[3]*n.x + L[1]*n.y + L[2]*n.z);\n}\nvec3 shadeIBL(vec3 n, vec3 geometricNormal, vec3 v, vec3 albedo, vec3 f0, float rough, float ao) {\n  vec3  r   = reflect(-v, n);\n  float NoV = clamp(dot(n, v), 1e-4, 1.0);\n  vec3 diffuse = albedo / PI * max(irradianceSH(n), 0.0) * ao;       // albedo é preto para metais\n  vec3 pre     = textureLod(prefiltered, r, rough * (MIPS - 1.0)).rgb; // céu convoluído com GGX\n  vec2 dfg     = texture(dfgLut, vec2(NoV, rough)).rg;               // escala e viés do split-sum\n  float sAO    = clamp(pow(NoV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0); // Lagarde\n  float hor    = min(1.0 + dot(r, geometricNormal), 1.0); hor *= hor;               // importante com normal maps\n  return diffuse + pre * (f0 * dfg.x + dfg.y) * sAO * hor;\n}\n```",
+    "Common mistakes": "Usar uma imagem de céu de 8 bits: o sol fica armazenado como 1,0, o mesmo que uma parede branca, então não há brilhos reais e a iluminação fica chapada; use floats em .hdr ou .exr. Deixar o sol no HDRI e ainda adicionar uma luz direcional: o sol ilumina a cena duas vezes (em uma manhã clara, a tabela medida do Filament dá cerca de 100.000 lux do sol e 20.000 do céu, então o difuso sai cerca de 1,8 vez claro demais) e a cópia dentro do cubemap não projeta sombra. Pinte o céu próximo sobre o disco solar, ou faça clamp nele, e deixe a luz direcional cuidar disso. Converter um HDRI sem clamp para half floats: valores acima de 65504 viram infinito e os infinitos se espalham por todos os mips; faça clamp antes. Usar um único sky probe global em interiores, fazendo os cômodos brilharem com luz do céu; substitua por probes locais ou GI, aplique oclusão especular e aplique oclusão apenas à luz indireta. Um pré-filtro com poucas amostras ou sem amostragem de mip de origem mostra pontos brilhantes, e emendas do cubemap aparecem em superfícies ásperas; ative a filtragem sem emendas (seamless) e amostre um mip de origem borrado. Ringing em SH: um sol muito brilhante nos dados faz a reconstrução ficar negativa no lado oposto, então faça clamp da irradiância em zero, remova o sol dos dados ou aplique janelamento nos coeficientes.",
+    "Audit local lights before adding fill": "Fixe a exposição, verifique a decodificação das texturas de cor e inspecione os normal maps. No three.js, teste uma captura pré-filtrada do cômodo como scene.environment com as luzes diretas desativadas. Mantenha o render target PMREM ativo até substituí-lo e só então faça dispose dele. Conte as point lights com sombra, seis vistas de cubo por atualização e os reais shadow casters. Remova casters desnecessários apenas depois de checar se há vazamentos. Registre os bytes de textura, draw calls e frame time a partir da mesma câmera."
+  },
+  "family": {
+    "intro": "A iluminação de ambiente evoluiu de uma cor ambiente chapada para probes pré-filtrados e probe volumes. Escolha a linha mais barata que ainda combine com sua arte e seus níveis.",
+    "rows": [
+      {
+        "name": "Cor ambiente ou gradiente hemisférico",
+        "when": "clássico",
+        "idea": "Uma cor de céu para normais apontando para cima e uma cor de chão para normais apontando para baixo, misturadas por n.y.",
+        "cost": "quase grátis",
+        "good": "estável, rápido, fácil de dirigir artisticamente; bom para jogos estilizados e mobile",
+        "bad": "sem detalhe direcional e sem reflexos; tudo parece iluminado de forma uniforme"
+      },
+      {
+        "name": "Cubemap de irradiância",
+        "when": "antes de 2001",
+        "idea": "Convolua o ambiente com um lobo cosseno uma vez, armazene em um cubemap minúsculo (32x32 por face no exemplo do LearnOpenGL) e consulte pela normal.",
+        "cost": "muito baixo (um fetch)",
+        "good": "iluminação difusa suave para o ambiente capturado",
+        "bad": "textura extra e etapa de bake; um cubemap por probe"
+      },
+      {
+        "name": "Harmônicos esféricos (ordem 2)",
+        "when": "2001",
+        "idea": "Projete o ambiente em 9 coeficientes por canal e avalie um polinômio quadrático da normal.",
+        "cost": "muito baixo (27 floats, sem textura)",
+        "good": "cerca de 1 por cento de erro médio no difuso, fácil de misturar e armazenar por objeto ou por probe",
+        "bad": "apenas difuso; pode apresentar ringing e ficar negativo perto de uma fonte muito brilhante"
+      },
+      {
+        "name": "Cubemap especular pré-filtrado com tabela split-sum",
+        "when": "2013",
+        "idea": "Armazene o ambiente borrado para cada rugosidade nos mips e consulte escala e viés para F0 em uma tabela 2D.",
+        "cost": "baixo (dois fetches)",
+        "good": "reflexos brilhantes e ásperos convincentes do céu inteiro a partir de um único cubemap",
+        "bad": "assume n = v = r, então os reflexos perdem o alongamento em ângulos rasantes; correto apenas no ponto de captura"
+      },
+      {
+        "name": "Probes locais com correção de paralaxe",
+        "when": "2012",
+        "idea": "Capture um cubemap dentro de um cômodo e interseccione o raio refletido com uma caixa proxy antes da consulta; misture vizinhos por volumes de influência.",
+        "cost": "baixo a médio",
+        "good": "reflexos e luz ambiente que combinam com o cômodo em vez do céu",
+        "bad": "apenas cômodos em formato de caixa; estático a menos que seja recapturado; trabalho de posicionamento"
+      },
+      {
+        "name": "Captura dinâmica do céu",
+        "when": "2014",
+        "idea": "Renderize um céu físico em um cubemap sob demanda, converta para luminância e pré-filtre, espalhando o trabalho ao longo de vários frames.",
+        "cost": "médio",
+        "good": "luz baseada em imagem que acompanha a hora do dia e o clima",
+        "bad": "o sol precisa ser tratado separadamente; atraso de atualização e custo de pré-filtragem"
+      }
+    ]
+  },
+  "question": {
+    "question": "Você deixa uma bola de metal mais áspera. O brilho da lâmpada se espalha como deveria, mas o horizonte refletido na bola continua nítido. O que está faltando?",
+    "answers": [
+      "A rugosidade precisa escolher uma cópia mais borrada do céu",
+      "O sol precisa de um raio maior no código de iluminação",
+      "A distância até a câmera precisa escolher a cópia do céu"
+    ],
+    "why": "Uma superfície áspera reúne luz de muitas direções, então precisa de uma versão do céu borrada para a sua rugosidade. A lâmpada é calculada separadamente e já está funcionando. Uma bola perto da câmera é tão áspera quanto uma longe.",
+    "practice": [
+      {
+        "question": "Somar a luz de um céu inteiro para cada pixel é lento demais. A aproximação split-sum calcula duas texturas com antecedência, para que um reflexo custe apenas duas leituras de textura. O que elas guardam?",
+        "answers": [
+          "O céu, borrado para cada rugosidade, e uma tabela de quanto a superfície reflete",
+          "Nove números para a luz de todos os lados e uma grade 3D de reflexos",
+          "Uma imagem de profundidade da tela e uma lista de forças de reflexo para metais"
+        ],
+        "why": "A primeira textura diz o que uma superfície daquela rugosidade vê. A tabela diz com que força ela reflete, para cada rugosidade e ângulo de visão. Nove números bastam apenas para superfícies foscas, e a imagem de profundidade pertence aos reflexos em espaço de tela."
+      }
+    ]
+  },
+  "hint": "O céu acima da prateleira é um mapa de luz em movimento. O cromo lê uma única direção refletida. A tinta branca faz a média do hemisfério com nove termos de harmônicos esféricos. Borre o reflexo, conte o sol duas vezes ou feche as venezianas e procure um vazamento do céu. O medidor faz a média do RGB linear na bola cromada antes do recorte de exibição."
+}

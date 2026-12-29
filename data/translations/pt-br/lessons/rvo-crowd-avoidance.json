@@ -1,0 +1,51 @@
+{
+  "source": "ce5efa9a7a1a",
+  "name": "Desvio recíproco de colisões (RVO/ORCA)",
+  "title": "RVO e ORCA: multidões que desviam umas das outras",
+  "tagline": "cada agente escolhe uma velocidade que não pode colidir, assumindo que o outro desvia metade",
+  "text": "Vinte unidades cruzam uma praça vindas de lados opostos. Com forças de repulsão elas engarrafam no meio, empurram umas às outras e tremem. Só com pathfinding elas atravessam umas às outras porque caminhos ignoram agentes em movimento. Os jogadores veem uma multidão que se comporta como bolinhas de gude, não como pessoas.\n\nObstáculos de velocidade olham para velocidades, não posições. Para um vizinho B, o ==obstáculo de velocidade== é o conjunto de velocidades de A que colidiriam com B dentro de um ==horizonte de tempo== (digamos 2 s). Escolha uma velocidade fora dele e você está seguro, se B continuar indo. Mas B faz o mesmo, e ambos desviam, depois ambos voltam: oscilação. Obstáculos de velocidade ==recíprocos== (van den Berg, Lin e Manocha, 2008) corrigem isso fazendo cada agente assumir metade da responsabilidade. O ==ORCA== (Optimal Reciprocal Collision Avoidance, 2011) transforma cada vizinho em um semiplano de velocidades permitidas e encontra a velocidade permitida mais próxima da preferida com um pequeno programa linear, em tempo linear no número de vizinhos.\n\nEle não precisa de comunicação, apenas das posições e velocidades dos vizinhos, e garante ausência de colisões quando todos os agentes o usam e existe solução. Ele não planeja: corrige apenas o próximo passo, então combine-o com pathfinding para a rota. Cenas densas e perfeitamente simétricas podem travar em deadlock, motivo pelo qual os exemplos da biblioteca RVO2 adicionam uma pequena perturbação aleatória.",
+  "sections": {
+    "When to use it": "Use para multidões de agentes se movendo em áreas abertas: unidades de RTS, pedestres, zumbis, frotas de veículos, jogadores de esporte. Use como a camada local abaixo de um caminho de navmesh ou flow field. Para poucos agentes, separação por steering é mais simples. Para multidões muito apertadas que se empurram (shows, mosh pits), adicione física ou um modelo baseado em densidade, porque o ORCA mantém agentes afastados em vez de deixá-los se comprimir.",
+    "Implementation example": "```\nfor each agent a:\n    lines = []\n    for b in neighbors(a, radius = a.neighborDist, max = 10):\n        relPos = b.pos - a.pos; relVel = a.vel - b.vel\n        u = smallestChangeToLeaveVO(relPos, relVel, a.r + b.r, tau)   // vetor até a borda do VO\n        n = outwardNormal(u)\n        lines.append(HalfPlane(point = a.vel + u/2, normal = n))      // assume metade\n    a.newVel = closestPointInHalfPlanes(a.prefVel, lines, a.maxSpeed) // programa linear 2D\nfor each agent a: a.vel = a.newVel; a.pos += a.vel * dt\n```",
+    "Common mistakes": "Atualizar a velocidade de cada agente no lugar enquanto outros ainda a leem; calcule todas as novas velocidades e só então aplique. Um horizonte de tempo longo demais (agentes desviam de coisas distantes e ficam vagando) ou curto demais (desvios de última hora). Passar a direção do objetivo em vez do próximo canto do caminho como velocidade preferida, fazendo agentes desviarem uns dos outros para dentro de paredes. Configurações perfeitamente simétricas que entram em deadlock; adicione perturbação. Busca de vizinhos por força bruta sobre todos os agentes; use uma grade. Esperar que ele lide com paredes estáticas sem linhas de obstáculo (a RVO2 as adiciona separadamente)."
+  },
+  "question": {
+    "question": "Suas unidades de RTS usam ORCA e nunca se sobrepõem, mas em um cânion estreito elas se espremem contra as paredes e param. Cruzamentos em campo aberto funcionam. O que está faltando?",
+    "answers": [
+      "Paredes estáticas não estão no solver do ORCA, e a velocidade preferida deve mirar no próximo canto",
+      "O ORCA falha acima de dez vizinhos em espaços apertados porque semiplanos de velocidade opostos se cancelam",
+      "O horizonte de tempo de desvio precisa cair para zero dentro de cânions para que as unidades parem de prever paredes"
+    ],
+    "why": "O ORCA agente-agente não sabe nada sobre paredes. A RVO2 adiciona linhas de obstáculo separadamente, e a velocidade preferida precisa seguir um caminho contornando paredes. O ORCA escala com o número de vizinhos; um horizonte de tempo zero desativa o desvio.",
+    "practice": [
+      {
+        "question": "Seu loop do ORCA define a velocidade de cada unidade assim que ela é resolvida. Unidades no fim da lista se comportam diferente das primeiras e às vezes colidem. O que você muda?",
+        "answers": [
+          "Resolver todas as unidades primeiro e só então aplicar os resultados",
+          "Embaralhar a ordem das unidades a cada passo",
+          "Resolver as unidades mais próximas de seus objetivos antes das outras"
+        ],
+        "why": "Cada unidade espera que seus vizinhos estejam se movendo como estavam quando o passo começou. Uma lista embaralhada ou ordenada ainda deixa algumas unidades reagirem a velocidades que já mudaram."
+      },
+      {
+        "question": "Seus pedestres desviam de pessoas muito lá na frente em uma rua vazia e parecem vagar. O que você muda?",
+        "answers": [
+          "Encurtar o quanto à frente no tempo eles olham",
+          "Baixar o limite de vizinhos de 10 para 3",
+          "Dar um empurrãozinho aleatório na velocidade preferida"
+        ],
+        "why": "Um horizonte de tempo longo trata um encontro a muitos segundos de distância como urgente. Com uma pessoa longe à frente, um limite menor ainda inclui essa pessoa, e empurrões aleatórios adicionam ziguezague."
+      },
+      {
+        "question": "Seu teste manda duas fileiras espelhadas de unidades direto uma contra a outra, e elas param cara a cara para sempre. O que você muda?",
+        "answers": [
+          "Adicionar um pequeno desvio aleatório para onde elas miram",
+          "Deixá-las olhar muito mais à frente no tempo",
+          "Deixar cada unidade assumir o desvio inteiro sozinha"
+        ],
+        "why": "Em uma cena perfeitamente simétrica cada unidade resolve o mesmo problema que sua oposta, e um pequeno desvio quebra o empate. Olhar mais longe mantém o espelho, e assumir o desvio inteiro traz de volta a oscilação de um lado para o outro."
+      }
+    ]
+  },
+  "hint": "Todo robô quer o ponto exatamente do outro lado do círculo. Esquerda: cada um mira no seu objetivo e é empurrado por vizinhos que chegam perto demais. Direita: ORCA. Cada robô assume que o outro desviará metade do caminho, transforma cada vizinho em um semiplano de velocidades proibidas e escolhe a velocidade permitida mais próxima da que quer. O quadro interno mostra esses semiplanos para o robô destacado."
+}

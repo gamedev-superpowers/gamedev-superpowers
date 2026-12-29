@@ -1,0 +1,45 @@
+{
+  "source": "ce586e4271b2",
+  "name": "Mipmaps",
+  "title": "O que são mipmaps e como eles eliminam o cintilamento?",
+  "tagline": "Cópias menores para superfícies distantes",
+  "text": "Dirija por uma estrada de quadrados pretos e brancos, e o fundo dela começa a piscar. Lá longe, um único pixel cobre vários quadrados, mas só pode mostrar uma cor. O jogo consulta um ponto da estrada. Em um frame esse ponto cai num quadrado branco; no seguinte, num preto.\n\nA cor certa seria a média de todos esses quadrados, um cinza calmo. Somar tudo para cada pixel leva tempo demais, então isso é feito uma vez, antes. O jogo guarda a imagem de novo com metade do tamanho, depois um quarto, e assim por diante até chegar a um pixel. Essas cópias se chamam ==mipmaps==. Quanto mais distante a superfície, menor a cópia usada. Pinte os níveis na demo para ver onde um assume o lugar do outro.\n\nJuntas, as cópias pedem um terço a mais de memória. Elas também deixam a estrada borrada, porque você a vê de lado. Um pixel passa a cobrir uma faixa longa e estreita de estrada, e uma média quadrada é larga demais para isso. O ==anisotropic filtering== coleta várias amostras ao longo da faixa e mantém as linhas nítidas. Ative-o na demo.",
+  "sections": {
+    "When to use it": "Use para quase tudo numa cena 3D. Desligue para arte de interface, pixel art e lookup tables. Além de ficarem melhores, são mais rápidos, porque a GPU lê texturas pequenas que cabem no cache.",
+    "Implementation example": "```\nlevel = 0\nwhile image.size > 1:\n    texture.setLevel(level, image)\n    image = halve(image)  // média de cada bloco 2 x 2\n    level += 1\ntexture.setLevel(level, image)  // 1 x 1\n\n// o que a GPU faz para cada pixel\nlevel = log2(texture pixels covered by one screen pixel)\n```",
+    "Common mistakes": "Culpar os mipmaps por uma estrada borrada; ative o anisotropic filtering primeiro. Forçar níveis mais nítidos com um bias negativo, o que traz o cintilamento de volta. Usá-los em folhas e cercas sem cuidado: o recorte fica mais fino a cada nível e as árvores ficam peladas ao longe. Empacotar um atlas com folgas apertadas, fazendo vizinhos se misturarem em tamanhos pequenos."
+  },
+  "brain": {
+    "fact": "O sistema visual analisa imagens por canais sintonizados em faixas de frequência espacial, e a sensibilidade ao contraste é maior nas frequências médias. Detalhes finos demais para a tela sofrem aliasing e viram moiré e cintilamento de baixa frequência, justamente onde o olho é mais sensível. Os mipmaps removem esse detalhe antes que o aliasing aconteça."
+  },
+  "question": {
+    "question": "O quadriculado da estrada não cintila mais, mas as faixas borram de lado só em ângulos rasos. Qual mudança ataca esse ângulo?",
+    "answers": [
+      "Amostrar ao longo da área esticada com anisotropic filtering",
+      "Forçar o mip mais nítido em toda a superfície da estrada",
+      "Escolher um mip mais grosso para todas as leituras da textura da estrada"
+    ],
+    "why": "Uma área quadrada borra demais na direção estreita. Várias amostras ao longo da direção esticada preservam o detalhe útil sem trazer o cintilamento de volta.",
+    "practice": [
+      {
+        "question": "Uma cadeia completa de mips quadrados começa em 256 x 256 e vai até 1 x 1. Quantos níveis de mip existem ao todo e quanta VRAM extra a cadeia adiciona aproximadamente?",
+        "answers": [
+          "9 níveis ao todo, adicionando cerca de 33% de memória extra sobre a textura base",
+          "8 níveis ao todo, adicionando cerca de 100% de memória extra sobre a textura base",
+          "9 níveis ao todo, adicionando cerca de 10% de memória extra sobre a textura base"
+        ],
+        "why": "As larguras 256, 128, 64, 32, 16, 8, 4, 2, 1 somam 9 níveis. Cada nível tem 1/4 dos texels do anterior, e a série geométrica 1/4 + 1/16 + 1/64 + ... converge para 1/3 (~33%)."
+      },
+      {
+        "question": "Com mipmaps ligados, a estrada não pisca mais ao longe. Vista de um ângulo baixo, agora parece borrada. O que você liga primeiro?",
+        "answers": [
+          "Anisotropic filtering, em 4x ou 8x",
+          "4x MSAA, com os mipmaps da estrada desligados",
+          "Um mip bias de -2,0 para o jogo inteiro"
+        ],
+        "why": "Em ângulo baixo, um pixel cobre uma faixa longa e estreita de estrada, e o anisotropic filtering coleta várias amostras ao longo dela. MSAA suaviza apenas bordas de triângulos, então sem mipmaps o cintilamento volta. Um bias negativo escolhe níveis nítidos demais, trazendo o problema de volta também."
+      }
+    ]
+  },
+  "hint": "Um piso quadriculado renderizado na GPU enquanto a câmera avança. Observe a metade distante de cada faixa."
+}

@@ -3,43 +3,66 @@ import ConsolePhoto from '../../components/ConsolePhoto.astro';
 import MemoryChart from '../../components/MemoryChart.astro';
 import PhotoCredit from '../../components/PhotoCredit.astro';
 import Base from '../../layouts/Base.astro';
-import { KIND_LABEL, SPEC_LABEL, firstRelease, formatBytes, formatDate, formatSold, releaseYear, shelves } from '../../lib/consoles';
-import { consoles, type ConsoleRecord } from '../../lib/handbook';
+import { firstRelease, formatBytes, formatDate, releaseYear } from '../../lib/consoles';
+import { fill } from '../../lib/fill';
+import type { ConsoleRecord } from '../../lib/handbook';
 import { consolePageUrl, url } from '../../lib/site';
+import { consoleShelvesIn, consolesIn, pageLanguage } from '../../lib/translations';
+
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
+const allConsoles = consolesIn(language);
+const shelves = consoleShelvesIn(language);
 
 // What shows before a link or a choice says otherwise.
 const FIRST = ['nes', 'playstation'];
-const PICKS = ['First machine', 'Second machine', 'Third machine'];
+const PICKS = t.consoles.picks;
+
+const formatDateLocalized = (date: string) => {
+  if (language === 'en') return formatDate(date);
+  const [y, m, d] = date.split('-').map(Number);
+  if (!m) return String(y);
+  return new Intl.DateTimeFormat(tag, {
+    year: 'numeric',
+    month: 'long',
+    ...(d ? { day: 'numeric' } : {}),
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d || 1)));
+};
+
+const formatSoldLocalized = (millions: number) =>
+  millions < 1
+    ? Math.round(millions * 1e6).toLocaleString(tag)
+    : fill(t.consoles.soldMillion, { count: millions.toLocaleString(tag, { maximumFractionDigits: 2 }) });
 
 const rows: [label: string, value: (item: ConsoleRecord) => string | undefined][] = [
-  ['First release', (item) => formatDate(firstRelease(item))],
-  ['Maker', (item) => item.maker],
-  ['Type', (item) => KIND_LABEL[item.kind]],
-  ['Launch price', (item) => item.price],
-  ['Sold', (item) => item.sold && `${formatSold(item.sold.millions)}${item.sold.note ? `, ${item.sold.note}` : ''}`],
+  [t.consoles.firstRelease, (item) => formatDateLocalized(firstRelease(item))],
+  [t.consoles.maker, (item) => item.maker],
+  [t.consoles.type, (item) => t.consoles.kinds[item.kind]],
+  [t.consoles.launchPrice, (item) => item.price],
+  [t.consoles.sold, (item) => item.sold && `${formatSoldLocalized(item.sold.millions)}${item.sold.note ? `, ${item.sold.note}` : ''}`],
   // Memory has its own row above these.
-  ...(Object.keys(SPEC_LABEL) as (keyof typeof SPEC_LABEL)[]).filter((key) => key !== 'memory').map(
-    (key): (typeof rows)[number] => [SPEC_LABEL[key], (item) => item.specs[key]],
+  ...(Object.keys(t.consoles.specs) as (keyof typeof t.consoles.specs)[]).filter((key) => key !== 'memory').map(
+    (key): (typeof rows)[number] => [t.consoles.specs[key], (item) => item.specs[key]],
   ),
 ];
 
-const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug)) - Number(!FIRST.includes(b.slug)));
+const chosenFirst = [...allConsoles].sort((a, b) => Number(!FIRST.includes(a.slug)) - Number(!FIRST.includes(b.slug)));
 ---
 
 <Base
-  title="Compare game hardware side by side | GameDev Superpowers"
-  description="Put two or three consoles, arcade boards or home computers side by side: photos, release dates, processor, graphics and memory, with a chart of memory from the first cartridge machines to today."
+  title={t.consoles.compareTitle}
+  description={t.consoles.compareDesc}
 >
   <section class="container page" data-compare-page>
     <nav class="crumbs" aria-label="Breadcrumb">
-      <a href={url('consoles/')}>Consoles</a>
+      <a href={url('consoles/')}>{t.site.consoles}</a>
       <span aria-hidden="true">/</span>
-      <span>Side by side</span>
+      <span>{t.consoles.compareCrumb}</span>
     </nav>
 
     <header class="head">
-      <h1 class="page-title">Side by side</h1>
-      <p class="lead">Pick two or three machines and see how far apart their hardware is.</p>
+      <h1 class="page-title">{t.consoles.compareHeading}</h1>
+      <p class="lead">{t.consoles.compareLead}</p>
     </header>
 
     <form class="picker" data-picker>
@@ -47,7 +70,7 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
         <label>
           <span>{label}</span>
           <select data-pick>
-            <option value="">{index > 1 ? 'None' : 'Pick a machine'}</option>
+            <option value="">{index > 1 ? t.consoles.noneOption : t.consoles.pickOption}</option>
             {shelves.map((group) => (
               <optgroup label={group.name}>
                 {group.items.map((item) => (
@@ -58,11 +81,11 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
           </select>
         </label>
       ))}
-      <button type="button" class="btn btn-secondary btn-sm" data-copy>Copy link</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-copy>{t.consoles.copyLink}</button>
       <p class="copied" role="status" data-copied></p>
     </form>
 
-    <noscript><p>Choosing other machines needs JavaScript.</p></noscript>
+    <noscript><p>{t.consoles.noscriptCompare}</p></noscript>
 
     <p class="jump" role="status" data-jump></p>
 
@@ -76,8 +99,8 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
           </header>
           <dl>
             <div data-row="Memory">
-              <dt>Memory</dt>
-              <dd class="memory-value">{item.ramBytes ? formatBytes(item.ramBytes) : 'No figure'}</dd>
+              <dt>{t.consoles.specs.memory}</dt>
+              <dd class="memory-value">{item.ramBytes ? formatBytes(item.ramBytes) : t.consoles.noFigure}</dd>
               {item.specs.memory && <dd>{item.specs.memory}</dd>}
             </div>
             {rows.map(([label, value]) => (
@@ -92,7 +115,7 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
     </div>
 
     <section class="over-time" aria-labelledby="over-time">
-      <h2 id="over-time">Memory over time</h2>
+      <h2 id="over-time">{t.consoles.memoryOverTime}</h2>
       <MemoryChart />
     </section>
   </section>
@@ -100,6 +123,7 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
 
 <script>
   import { formatBytes } from '../../lib/bytes';
+  import { fill, words } from '../../scripts/words';
 
   const root = document.querySelector<HTMLElement>('[data-compare-page]')!;
   const picks = [...root.querySelectorAll<HTMLSelectElement>('[data-pick]')];
@@ -108,13 +132,14 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
   const jump = root.querySelector<HTMLElement>('[data-jump]')!;
   const copied = root.querySelector<HTMLElement>('[data-copied]')!;
   const chart = root.querySelector<HTMLElement>('[data-memory]')!;
+  const locale = document.documentElement.lang || 'en-US';
 
   const times = (ratio: number) =>
-    ratio.toLocaleString('en-US', { maximumFractionDigits: ratio < 10 ? 1 : 0 });
+    ratio.toLocaleString(locale, { maximumFractionDigits: ratio < 10 ? 1 : 0 });
 
   /** One sentence per step from the oldest chosen machine to the newest. */
   const describe = (chosen: HTMLElement[]) => {
-    if (chosen.length < 2) return 'Pick a second machine to compare.';
+    if (chosen.length < 2) return words.compare.pickSecond;
     const byYear = [...chosen].sort((a, b) => Number(a.dataset.year) - Number(b.dataset.year));
     return byYear
       .slice(1)
@@ -122,13 +147,18 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
         const earlier = byYear[index];
         const [from, to] = [Number(earlier.dataset.ram), Number(later.dataset.ram)];
         const years = Number(later.dataset.year) - Number(earlier.dataset.year);
-        const gap = years === 0 ? 'the same year' : years === 1 ? '1 year later' : `${years} years later`;
-        const [newer, older] = [later.dataset.name, earlier.dataset.name];
-        if (!from || !to) return `We have no memory figure for ${!from ? older : newer}.`;
-        if (from === to) return `${newer}, ${gap}, has as much memory as ${older}: ${formatBytes(to)}.`;
+        const gap =
+          years === 0
+            ? words.compare.sameYear
+            : years === 1
+              ? words.compare.oneYearLater
+              : fill(words.compare.yearsLater, { years });
+        const [newer, older] = [later.dataset.name ?? '', earlier.dataset.name ?? ''];
+        if (!from || !to) return fill(words.compare.noMemory, { name: !from ? older : newer });
+        if (from === to) return fill(words.compare.sameMemory, { newer, gap, older, size: formatBytes(to) });
         return to > from
-          ? `${newer}, ${gap}, has ${times(to / from)} times the memory of ${older}.`
-          : `${newer}, ${gap}, has 1/${times(from / to)} of the memory of ${older}.`;
+          ? fill(words.compare.moreMemory, { newer, gap, times: times(to / from), older })
+          : fill(words.compare.lessMemory, { newer, gap, times: times(from / to), older });
       })
       .join(' ');
   };
@@ -170,9 +200,9 @@ const chosenFirst = [...consoles].sort((a, b) => Number(!FIRST.includes(a.slug))
     history.replaceState(null, '', address);
     try {
       await navigator.clipboard.writeText(address);
-      copied.textContent = 'Link copied';
+      copied.textContent = words.site.copied;
     } catch {
-      copied.textContent = 'Copy the address from the address bar';
+      copied.textContent = words.site.copyFailed;
     }
   });
   root.querySelector('[data-picker]')!.addEventListener('submit', (event) => event.preventDefault());

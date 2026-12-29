@@ -1,0 +1,87 @@
+{
+  "source": "97660bdc6a30",
+  "name": "Comparação de solvers de corpos rígidos",
+  "title": "Solvers de corpos rígidos comparados: PGS, TGS e soft step",
+  "tagline": "soft step, TGS e XPBD na mesma pilha",
+  "text": "Coloque uma caixa pesada sobre uma leve, pendure uma corrente longa e solte duas caixas que nascem uma dentro da outra. Um solver que parece ótimo em uma única caixa pode falhar em qualquer um dos três casos do seu próprio jeito: a caixa leve afunda, a corrente estica ou o par sobreposto sai voando. Os nomes nos menus das engines, ==PGS== e ==TGS==, dizem como o solver lida com esses casos.\n\nTodos os solvers comuns de jogos percorrem as restrições uma por vez e repetem. Eles diferem em duas escolhas. A primeira é para onde vai o orçamento do frame: mais ==iterações== em um passo longo, ou mais ==substeps== com uma passada cada. Passos menores costumam comprar mais precisão, e o truque que os torna baratos é manter os pontos de contato do início do frame e atualizar apenas o quanto eles estão separados.\n\nA segunda escolha é como a sobreposição é empurrada para fora. Somar o empurrão direto nas velocidades (==Baumgarte==) é barato e pode adicionar energia, fazendo corpos tremerem ou saltarem. Uma passada separada de posição evita isso e custa mais loops. Uma ==restrição suave== trata o empurrão como uma mola amortecida com frequência e razão de amortecimento, e uma segunda passada ==relax== sem a mola remove a velocidade que ela adicionou.\n\nErin Catto construiu o Solver2D para rodar oito deles nas mesmas cenas, e a Box2D 3.0 saiu com o chamado ==soft step==: substeps, warm starting, restrições suaves e relaxamento. Catto relata que ele lida melhor que a versão 2.4 com grandes razões de massa, correntes longas e pilhas grandes, e um pouco pior com pilhas verticais altas.",
+  "sections": {
+    "When to use it": "Leia isto antes de mudar a configuração do solver de uma engine ou escrever um solver de corpos rígidos. Se o jogo só precisa de caixas e alguns ragdolls, mantenha o padrão e deixe o solver quieto. Compare solvers quando a cena que falha for específica, como um objeto pesado sobre um leve, uma corrente longa ou uma pilha alta, e mantenha essa cena como teste.",
+    "Implementation example": "```\n// Soft step, um frame. h é o substep, não o frame.\ncollect contacts once; store each anchor in the body's local frame\nfor each substep:\n    add gravity and forces to velocities\n    apply last substep's accumulated impulses (warm start)\n    solve joints and contacts once, with the soft bias\n    move positions by v * h\n    solve again with bias off (relax)\napply restitution once, after the substeps\n\n// parâmetros suaves a partir da frequência (Hz) e razão de amortecimento zeta\nomega = 2*pi*hertz;  a1 = 2*zeta + h*omega;  a2 = h*omega*a1;  a3 = 1/(1 + a2)\nbiasRate = omega/a1;  massScale = a2*a3;  impulseScale = a3\n// contato: C < 0 quando sobreposto, vn < 0 quando aproximando, P = impulso acumulado\n// quando C > 0 (ainda não tocando) use: dP = -effMass*(vn + C/h)\ndP = -massScale*effMass*(vn + biasRate*C) - impulseScale*P\nP_new = max(P + dP, 0);  apply (P_new - P);  P = P_new\n```",
+    "Common mistakes": "Comparar dois solvers com o mesmo número de iterações quando um faz mais loops por iteração, dando vitória injusta ao mais lento. Escolher uma frequência de contato suave acima do que o passo suporta: o Solver2D mantém em cerca de metade da taxa de passos. Deixar o viés ligado durante a passada relax, mantendo nos corpos a velocidade de separação. Derivar velocidades do XPBD a partir de coordenadas de mundo grandes em precisão simples, fazendo corpos lentos longe da origem travarem ou flutuarem; acumule a variação de posição em vez disso."
+  },
+  "family": {
+    "intro": "Cinco dos solvers do Solver2D. A coluna de custo é a contagem de loops de restrição por passo com 4 iterações primárias e 2 secundárias, em código não otimizado: um guia de trabalho relativo, não uma medição de tempo.",
+    "rows": [
+      {
+        "name": "PGS com Baumgarte",
+        "when": "2006, Box2D-Lite",
+        "idea": "Impulsos com warm starting; a sobreposição é empurrada para fora por um viés de velocidade.",
+        "cost": "6 loops de restrição",
+        "good": "Menor solver capaz de empilhar.",
+        "bad": "O viés adiciona energia e pode causar tremor."
+      },
+      {
+        "name": "PGS com passada de posição (NGS)",
+        "when": "2007, Box2D 1.0",
+        "idea": "Resolve velocidades e depois afasta posições sem alterar a velocidade.",
+        "cost": "8 loops de restrição",
+        "good": "Corpos sobrepostos se separam suavemente.",
+        "bad": "O comportamento da passada de posição depende do passo de tempo."
+      },
+      {
+        "name": "TGS com passada de posição",
+        "when": "2024 no Solver2D",
+        "idea": "O mesmo, gasto em substeps em vez de iterações.",
+        "cost": "10 loops de restrição",
+        "good": "Passos pequenos sem mola para ajustar.",
+        "bad": "A passada de posição ainda adiciona loops."
+      },
+      {
+        "name": "Soft step (TGS soft)",
+        "when": "2024, Box2D 3.0",
+        "idea": "Substeps, warm starting, restrições suaves, passada relax.",
+        "cost": "10 loops de restrição",
+        "good": "Lida bem com razões de massa, correntes e pilhas grandes.",
+        "bad": "Um pouco atrás de um block solver em pilhas verticais altas."
+      },
+      {
+        "name": "XPBD",
+        "when": "2020 para corpos rígidos",
+        "idea": "Corrige posições com restrições elásticas e depois lê as velocidades de volta.",
+        "cost": "10 loops de restrição",
+        "good": "Usa a geometria atual do contato e unidades físicas de rigidez.",
+        "bad": "Catto teve dificuldade para fazer o atrito se comportar bem, e a precisão exige cuidado."
+      }
+    ]
+  },
+  "question": {
+    "question": "A carga de 2.000 kg de um guindaste em uma corrente de elos de 5 kg estica demais. O tempo do solver já está no limite. O que você testa primeiro?",
+    "answers": [
+      "Gastar o mesmo tempo de solver em mais substeps com uma resolução cada",
+      "Gastar o mesmo tempo de solver em mais iterações dentro de um passo longo",
+      "Subir a frequência de separação do contato bem acima da taxa da física"
+    ],
+    "why": "Com trabalho igual, passos menores costumam reduzir mais o estiramento do que iterações extras. A razão de massa continua sendo o problema raiz, então meça o estiramento após a mudança e considere elos mais pesados.",
+    "practice": [
+      {
+        "question": "O solver B vence o solver A com 4 iterações cada, mas B visita cada restrição o dobro de vezes por iteração. Qual é o teste justo?",
+        "answers": [
+          "Dar aos dois os mesmos milissegundos de solver e comparar as mesmas métricas de falha",
+          "Dar aos dois a mesma contagem de iterações e comparar o quão estáveis as pilhas parecem",
+          "Dar aos dois a mesma contagem de substeps e comparar qual usa menos memória"
+        ],
+        "why": "Uma iteração não é uma unidade de trabalho. Iguale o tempo e então compare sobreposição, estiramento e energia."
+      },
+      {
+        "question": "Contatos suaves eliminam bem a sobreposição, mas as caixas saem de uma pilha em repouso com um pulinho. Qual parte provavelmente está faltando?",
+        "answers": [
+          "Uma segunda resolução com o viés desligado, para que a velocidade de separação não persista",
+          "Uma frequência de contato mais alta, para que a separação termine em um único substep",
+          "Uma nova busca de contatos a cada substep, para que as âncoras nunca fiquem desatualizadas"
+        ],
+        "why": "O viés suave dá velocidade de separação aos corpos. A passada relax remove isso das velocidades depois que as posições se moveram."
+      }
+    ]
+  },
+  "hint": "Três picadeiros executam o mesmo número ao mesmo tempo, cada um em um solver diferente. Escolha um número, deixe o elefante mais pesado e veja qual picadeiro desiste primeiro. Agarre qualquer um e puxe: os três picadeiros sentem a mesma mão. Toque no nome de um solver para colocar outro naquele picadeiro. Depois aumente o número de passadas, que é o que uma configuração mais cara compra."
+}

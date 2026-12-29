@@ -1,0 +1,42 @@
+{
+  "source": "fc4ec6562b46",
+  "name": "Acústica de ambiente e reverb assado",
+  "title": "Reverb em jogos: acústica de ambiente e sondas assadas",
+  "tagline": "Deixe a geometria dizer como um ambiente soa e faça o trabalho pesado antes do jogo rodar",
+  "text": "Caminhe de um banheiro azulejado para uma igreja e seus ouvidos percebem antes dos olhos se ajustarem. Jogos costumam simular isso com ==zonas de reverb==: um designer desenha uma caixa e escolhe um preset. Isso funciona para uma dúzia de salas. Falha em um prédio em ruínas com metade do teto, e ninguém vai desenhar caixas à mão para milhares de salas.\n\nO outro caminho é calcular a partir do nível. Uma ==resposta ao impulso== é o que você grava quando um único estalo toca em uma sala: cada eco, com seu atraso e volume. Passe qualquer som por ela, operação chamada ==convolução==, e o som estará naquela sala. Simular uma significa traçar muitos caminhos ou ondas, lento demais para fazer bem a cada frame, então você ==assa== (bake): coloca sondas, simula offline e consulta o resultado em tempo de execução. Para The Division 2, a Massive lidou com mais de 2.500 ambientes internos e gerou uma resposta para cada um a partir de seu tamanho e materiais, mantendo reverb feito à mão onde o espaço importava para a história.\n\nVocê não precisa guardar a resposta em si. O Triton da Microsoft, lançado em Gears of War 4, guardava alguns números por fonte e ouvinte, entre eles o quanto o som é bloqueado e quanto tempo o reverb leva para morrer, e alimentava alguns reverbs comuns com eles. O bake levou cerca de quatro horas em 100 máquinas e a maioria dos mapas ocupou de 100 a 110 MB.\n\nDados assados descrevem o nível como ele era. Uma parede explodida em tempo de execução ainda soa fechada a menos que você trate isso. E física é só o começo: a The Coalition deu aos designers um jeito de alongar a cauda de uma igreja ou secar uma sala onde uma fala precisava ser ouvida.",
+  "sections": {
+    "When to use it": "Use baking quando os níveis forem grandes ou numerosos, em sua maioria estáticos, e a diferença entre espaços importar para o gameplay ou clima. Uma dúzia de zonas posicionadas à mão é mais barata para um jogo pequeno, e um jogo estilizado pode preferir presets que ignorem a geometria. Espaços destrutíveis ou construídos pelo jogador precisam de uma estimativa em tempo de execução, como alguns raios medindo o espaço ao redor do ouvinte, ou variantes assadas que alternam entre si.",
+    "Implementation example": "```\n// offline, por sonda (uma grade a cada ~2 m, na altura do ouvido)\nir[p] = trace(scene, materials, from=probes[p], rays, bounces)\nstore rt60[p] = time_to_fall_60_dB(ir[p]), wet[p] = reflected / direct\n\n// tempo de execução: sem raios, apenas consulta\np     = probes near the listener, not across a wall\nrt    = blend(rt60, p);  w = blend(wet, p)\n// três reverbs fixos: curto, médio, longo (0.5 s, 1 s, 3 s)\nsend each source to the two whose decay brackets rt, weighted by rt\nwet send level = w, eased over a few hundred ms\n```\nAlguns reverbs compartilhados custam o mesmo para uma fonte ou cem; uma convolução por fonte não.",
+    "Common mistakes": "Um único reverb escolhido pela sala do ouvinte, fazendo um tiro dentro de uma igreja soar seco para quem está do lado de fora da porta. Misturar sondas através de uma parede. Trocar bruscamente entre presets em um limiar. Assar com materiais no padrão, ou com cada pequeno prop como geometria. Usar tempos de decaimento e faixas dinâmicas reais em uma mixagem que precisa manter as falas claras. Salvar uma resposta ao impulso completa por sonda sem antes calcular a memória."
+  },
+  "question": {
+    "question": "Um jogador fora de um salão de pedra ouve um tiro disparado lá dentro tão seco quanto na rua. O que está errado?",
+    "answers": [
+      "O reverb é escolhido apenas pela posição do ouvinte, ignorando o espaço ao redor da fonte",
+      "O preset de reverb do salão tem um tempo de decaimento curto demais para seu tamanho e materiais",
+      "A atenuação por distância do tiro é tão íngreme que a cauda se perde antes de chegar"
+    ],
+    "why": "A cauda pertence ao lugar onde o som rebateu, que é a sala da fonte. Ambas as pontas precisam influenciá-la.",
+    "practice": [
+      {
+        "question": "Vinte fontes em três salas de tamanhos diferentes precisam cada uma de seu próprio decaimento. O que mantém o custo fixo?",
+        "answers": [
+          "Alguns reverbs compartilhados de durações diferentes, com o nível de envio de cada fonte definido pelos seus dados",
+          "Um reverb de convolução por fonte, com a resposta ao impulso da sala em que ela está",
+          "Um único reverb para o jogo todo, com seu decaimento alterado conforme cada novo som começa"
+        ],
+        "why": "Envios misturam os reverbs compartilhados em decaimentos intermediários. Uma convolução por fonte cresce com as vozes, e mudar um reverb global altera todos os sons de uma vez."
+      },
+      {
+        "question": "A acústica assada está precisa, mas os jogadores perdem diálogos em uma sala azulejada. O que você faz?",
+        "answers": [
+          "Deixar o designer sobrescrever aquele espaço com um reverb mais curto e baixo do que a simulação gerou",
+          "Assar novamente com mais raios e rebotes, para o resultado ficar mais próximo da sala real",
+          "Aumentar o volume do diálogo até ficar mais alto que as reflexões em toda a sala"
+        ],
+        "why": "A simulação pode estar certa e ainda assim errada para a cena. Uma fala mais alta também aumenta o reverb e consome a faixa dinâmica."
+      }
+    ]
+  },
+  "hint": "Primeiro cada sonda dispara raios e guarda quanto tempo o eco dura. Depois o robô anda e o jogo apenas consulta números. Os pontos brancos são uma palma, desacelerada cerca de 20 vezes: eles ressoam no salão e morrem na hora no carpete. Exploda o teto e o bake antigo ainda diz igreja."
+}

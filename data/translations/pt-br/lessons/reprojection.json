@@ -1,0 +1,36 @@
+{
+  "source": "3bcde3873804",
+  "name": "Reprojeção e frames perdidos",
+  "title": "O que é reprojeção em VR? Timewarp explicado",
+  "tagline": "um frame antigo, virado para onde a sua cabeça está agora",
+  "text": "Um headset de VR precisa mostrar uma imagem nova a cada atualização, de 72 a 120 vezes por segundo. Quando o jogo perde esse prazo, mostrar a imagem anterior de novo faz o mundo inteiro pular junto com a sua cabeça, e esse ==judder== é uma das formas mais rápidas de deixar as pessoas enjoadas. A ==reprojeção== pega a última imagem terminada e a deforma para a pose mais recente da cabeça, pouco antes da varredura (scan-out) para a tela.\n\nDeformações só de rotação (==timewarp==) corrigem os giros de cabeça, mas deixam objetos em movimento e deslocamentos de posição tremendo, e as bordas da imagem deformada não têm o que mostrar: a visualização deformada da demo tem uma faixa vazia onde a imagem antiga não chegou. Deformações por vetores de movimento (ASW e AppSW da Meta, SteamVR Motion Smoothing) também extrapolam objetos em movimento, ao custo de artefatos de deformação. A reprojeção é uma rede de segurança, não uma taxa de quadros: um jogo que depende dela o tempo todo fica trêmulo.",
+  "sections": {
+    "When to use it": "Sempre: todo título de VR roda sobre a reprojeção do compositor. Projete pensando nela: mantenha CPU e GPU dentro do orçamento, envie a profundidade para que as deformações de posição funcionem, e use o modo de meia taxa deliberado da plataforma (Application SpaceWarp, reprojeção de 60 para 120 no PSVR2) quando uma cena não consegue atingir a taxa cheia.",
+    "Implementation example": "```\npredictedPose = xr.predictPose(displayTime)       // pose de quando os fótons vão acender\nrender(scene, predictedPose)                        // os dois olhos\nxr.submit(color, depth, motionVectors, predictedPose)\n// compositor, logo antes da varredura:\n//   latestPose = tracker.now()\n//   image = warp(lastSubmitted, from: submitted.pose, to: latestPose)   // rotação (+ profundidade/movimento para posição)\n```",
+    "Common mistakes": "Medir o fps médio em vez de frames perdidos por minuto. Não enviar a profundidade, o que deixa a reprojeção de posição desligada. Prender a interface ou a câmera à cabeça sem passar pelas camadas do compositor, então ela treme de um jeito diferente do mundo. Animar numa taxa variável que briga com a deformação."
+  },
+  "brain": {
+    "fact": "Observadores treinados conseguem perceber diferenças de latência do rastreamento de cabeça de cerca de 15 ms ou menos, independentemente da complexidade da cena. Frames perdidos e poses desatualizadas durante os giros de cabeça são, portanto, fáceis de notar, e a reprojeção existe para escondê-los."
+  },
+  "question": {
+    "question": "Seu jogo precisa de 13 ms por frame, e um headset de 90 Hz permite 11,1 ms. O headset agora mostra cada imagem duas vezes e gira a segunda cópia para acompanhar a sua cabeça. Os giros de cabeça ficam suaves, mas suas mãos em movimento aparecem duplicadas. Por quê?",
+    "answers": [
+      "Girar uma imagem antiga corrige só a cabeça, e as mãos dentro dela estão antigas",
+      "O headset lê os controles pela metade da frequência, para economizar tempo na CPU",
+      "Um olho recebe 90 imagens por segundo e o outro recebe 45, então eles discordam"
+    ],
+    "why": "A deformação gira uma imagem já terminada. As mãos nela foram desenhadas numa posição antiga, então se movem 45 vezes por segundo enquanto a tela muda 90 vezes. Mover a cabeça para o lado tem o mesmo problema, porque objetos perto e longe deveriam deslocar-se em quantidades diferentes. Os controles continuam sendo lidos na taxa cheia, e os dois olhos são tratados do mesmo jeito.",
+    "practice": [
+      {
+        "question": "Seu jogo desenha 45 imagens por segundo, e o headset cria as que faltam a partir do movimento que ele viu. Quando uma espada balança rápido na frente de uma parede de tijolos, surge um halo tremido em volta da lâmina. Por quê?",
+        "answers": [
+          "A parede atrás da lâmina estava escondida antes, então o headset precisa adivinhá-la",
+          "Imagens criadas exigem mais energia que as desenhadas, então o headset desacelera",
+          "O controle é lido pela metade da frequência, então a lâmina fica para trás da mão"
+        ],
+        "why": "A lâmina se move e revela tijolos que faltam na última imagem. O headset preenche a lacuna esticando o que está por perto, e nas bordas rápidas isso aparece. Por isso, planeje atingir a taxa cheia e deixe a reprojeção para um frame lento ocasional. Criar uma imagem custa menos do que desenhá-la. Uma lâmina atrasada ficaria para trás, mas a parede ao lado não se curvaria."
+      }
+    ]
+  },
+  "hint": "Câmera lenta. As lanternas devem ficar paradas enquanto a bola se move. O quadro branco é o que o headset mostra, e a fileira de quadrados é cada atualização da tela."
+}

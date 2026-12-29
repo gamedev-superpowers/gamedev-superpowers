@@ -1,0 +1,132 @@
+{
+  "source": "3c988f2d08f6",
+  "title": "Como o Alan Wake 2 desenha uma floresta sem paredes para se esconder atrás",
+  "tldr": {
+    "problem": "Uma cena de floresta tinha cerca de ==200 milhões de triângulos==, boa parte escaneada de fotos e recortada com alpha testing, e quase nenhuma parede grande.",
+    "trick": "Corte cada malha em ==pequenos clusters de triângulos== e deixe a GPU descartar cada um que não pode ser visto.",
+    "price": "A Remedy ==reescreveu todo o pipeline de geometria==, desde como os materiais são definidos até como os triângulos são descartados e desenhados.",
+    "steal": "Quando nada grande bloqueia a visão, use ==o que estava visível no frame anterior== como bloqueador para este."
+  },
+  "facts": [
+    [
+      "Engine",
+      "Northlight, da própria Remedy",
+      "Cerca de 60 engenheiros e testadores trabalharam nela na época da palestra."
+    ],
+    [
+      "Antes",
+      "Control, com culling na CPU",
+      "Um jogo de interiores com paredes lisas, que tornava fácil achar o que estava escondido."
+    ],
+    [
+      "Taxas de quadros",
+      "Modos de 30 e 60 fps",
+      "Os slides da Remedy comparavam isso com os 30 fps de Control."
+    ],
+    [
+      "Máquina medida",
+      "Xbox Series X",
+      "Os tempos e as contagens de triângulos aqui vêm desse console, salvo onde o último passo cita outro hardware."
+    ],
+    [
+      "Detalhe",
+      "O mais denso da Remedy até agora",
+      "O estúdio diz que o mundo tem mais detalhe geométrico do que qualquer um que já lançou."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Nenhuma parede em lugar nenhum",
+      "text": [
+        "Control estava cheio de paredes, então era fácil saber o que escondia o quê. Na mata de Alan Wake 2, qualquer árvore pode bloquear a visão e nenhuma bloqueia muito. ==Alpha testing==, que fura um triângulo para dar forma a folhas, está em todo lugar. [[talk]]",
+        "Uma visão comum tem cerca de 200 milhões de triângulos antes do culling. A resposta da equipe foi tirar quase toda essa decisão do processador e levá-la para o chip gráfico. [[talk]]"
+      ],
+      "number": [
+        "200 milhões",
+        "triângulos antes do culling"
+      ]
+    },
+    {
+      "title": "Meshlets de 64 triângulos",
+      "text": [
+        "Cada malha é cortada em ==meshlets== de até 64 triângulos e 64 vértices, com uma biblioteca open source. Um mesh shader pode desenhar ou pular cada um por conta própria. [[talk]]",
+        "Tatu Aalto, o programador gráfico principal, diz que a equipe reescreveu todo o pipeline de geometria para isso. [[aalto]]",
+        "As plantas todas têm skinning, então seus clusters se movem. Um compute pass recalcula as esferas envolventes em pouco menos de 0,2 ms, e outros 0,1 ms cobrem a direção para a qual cada cluster aponta. [[talk]]"
+      ],
+      "number": [
+        "64",
+        "triângulos e vértices por meshlet, no máximo"
+      ]
+    },
+    {
+      "title": "O teste barato faz a maior parte",
+      "text": [
+        "As malhas são testadas primeiro, e os meshlets delas depois. Pular o que cai fora da visão da câmera vem em primeiro lugar. Na cena de floresta da palestra, esse corte levou a etapa de geometria de ==42,4 para 10,6 ms== e deixou 25 milhões de triângulos. [[talk]]",
+        "Objetos pequenos demais para importar na tela são retirados só dos shadow maps, porque os níveis de detalhe já servem bem à câmera principal. [[talk]]"
+      ],
+      "number": [
+        "25 milhões",
+        "triângulos restantes após o teste de visão"
+      ]
+    },
+    {
+      "title": "Os sobreviventes do frame anterior escondem este",
+      "text": [
+        "Para pular o que está escondido você precisa de uma imagem de profundidade, e para obter uma você precisa desenhar algo. A Remedy redesenha primeiro ==o que estava visível no frame anterior==, a partir da nova câmera e com a nova animação. [[talk]]",
+        "O resto é testado contra essa profundidade, e o que se revela visível é desenhado para preencher os buracos. Um bit por meshlet guarda o resultado, cerca de 56 MB numa cena complexa. [[talk]]"
+      ],
+      "number": [
+        "56 MB",
+        "de bits de visibilidade numa cena complexa"
+      ]
+    },
+    {
+      "title": "Uma cópia pequena da profundidade",
+      "text": [
+        "A imagem de profundidade é reduzida várias vezes, mantendo o ==valor mais distante==, então um objeto precisa de apenas quatro leituras no tamanho certo. Montá-la leva 50 microssegundos. [[talk]]",
+        "Este teste tirou 2,2 ms e levou a contagem para 12,3 milhões de triângulos. Ele precisa ser cuidadoso: a equipe lutou contra a cintilação por um bom tempo. [[talk]]"
+      ],
+      "number": [
+        "2,2 ms",
+        "menos tempo de renderização"
+      ]
+    },
+    {
+      "title": "Depois, triângulos individuais",
+      "text": [
+        "Um mesh shader também pode rejeitar triângulos um a um, como os que caem entre os pontos de amostragem dos pixels. Isso deu os ==10,6 milhões== finais. [[talk]]",
+        "O ganho depende do chip. Economizou 0,8 ms no Series X e 1,67 ms no Series S. No PC perdeu tempo em placas NVIDIA, ficou no empate nas AMD RDNA 3 e ganhou 1,8 ms nas RDNA 2. [[talk]]"
+      ],
+      "number": [
+        "10,6 milhões",
+        "triângulos desenhados no fim"
+      ]
+    }
+  ],
+  "copy": [
+    "Teste contra a visão primeiro, depois o tamanho, depois o que está na frente.",
+    "Redesenhe o conjunto visível do frame anterior antes de testar, para que a animação e a câmera estejam atualizadas.",
+    "Mantenha a profundidade mais distante quando reduzir a imagem de profundidade, nunca a média.",
+    "Escolha o tamanho do seu meshlet medindo as suas próprias cenas, e não um teste sintético."
+  ],
+  "avoid": [
+    "Seus níveis são salas com paredes grandes e planas. Oclusores simples já encontram a maior parte do que está escondido.",
+    "Você não pode tratar hardware sem mesh shaders como alvo de primeira classe, porque assim precisa manter dois caminhos de geometria rápidos.",
+    "Suas cenas têm poucos milhares de objetos e a CPU não está em apuros. O novo pipeline custa mais do que devolve."
+  ],
+  "sources": {
+    "talk": "Cada etapa de culling com seu tempo e sua contagem de triângulos no Xbox Series X.",
+    "reac": "Onde Control chegou aos seus limites e como os dados de desenho são organizados.",
+    "blog": "A visão geral curta do estúdio, com imagens dos meshlets.",
+    "aalto": "O programador gráfico principal, sobre por que o pipeline precisou ser reescrito."
+  },
+  "searchTitle": "Alan Wake 2: culling de uma floresta com mesh shaders",
+  "tried": [
+    "Dá para pular meshlets pela direção para a qual apontam. Na cena da palestra isso economizou 0,5 ms. O Alan Wake 2 ainda assim não usou, principalmente porque o teste de objetos escondidos já removia a maioria dos lados de trás.",
+    "O código próprio da equipe para eliminar triângulos rejeitados dentro do mesh shader não teve bom desempenho no PC nem no Xbox.",
+    "A Remedy lançou com meshlets também testados dentro do mesh shader, por conveniência. Jansson diz para não fazer isso, e para compactar a lista num compute pass antes."
+  ],
+  "quotes": [
+    "meshlets são um primitivo novo surpreendentemente poderoso para fazer culling"
+  ]
+}

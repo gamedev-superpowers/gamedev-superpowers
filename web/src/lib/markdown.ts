@@ -261,12 +261,26 @@ export function renderMarkdown(markdown: string, renderFence = renderCodeBlock):
 }
 
 const DEEP_LESSONS_DIR = resolve('../data/lessons');
+const TRANSLATED_DEEP_DIR = resolve('../data/translations');
 
-export function deepDivePath(slug: string): string {
+export function deepDivePath(slug: string, language?: string): string {
+  if (language && language !== 'en') {
+    const translated = resolve(TRANSLATED_DEEP_DIR, language, 'deep-dives', `${slug}.md`);
+    if (existsSync(translated)) return translated;
+  }
   return resolve(DEEP_LESSONS_DIR, `${slug}.md`);
 }
 
-export function loadDeepDive(slug: string, renderFence = renderCodeBlock): { html: string; headings: Heading[] } | null {
+export function loadDeepDive(
+  slug: string,
+  renderFence = renderCodeBlock,
+  language?: string,
+): { html: string; headings: Heading[] } | null {
+  if (language && language !== 'en') {
+    const translated = resolve(TRANSLATED_DEEP_DIR, language, 'deep-dives', `${slug}.md`);
+    if (!existsSync(translated)) return null;
+    return renderMarkdown(readFileSync(translated, 'utf8'), renderFence);
+  }
   const path = deepDivePath(slug);
   if (!existsSync(path)) return null;
   const source = readFileSync(path, 'utf8');

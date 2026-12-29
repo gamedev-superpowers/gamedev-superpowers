@@ -1,0 +1,33 @@
+{
+  "source": "eca7ab71ff3c",
+  "name": "Previsão no cliente e reconciliação",
+  "title": "Previsão no cliente e reconciliação com o servidor",
+  "tagline": "mova agora, deixe o servidor corrigir depois",
+  "text": "Em um jogo online, o servidor é dono da verdade, mas uma ida e volta até ele leva de 50 a 200 ms. Se o jogador esperasse o servidor antes de se mover, todo input pareceria atrasado. A ==previsão no cliente== executa o movimento do próprio jogador localmente no instante em que o input é pressionado e envia o input ao servidor com um número de sequência.\n\nQuando o estado autoritativo do servidor volta, ele descreve o passado, então o cliente rebobina até ele, reproduz todos os inputs que o servidor ainda não viu e só então mostra o resultado. Isso é ==reconciliação==. A demo mostra as três opções: esperar o servidor dá 185 ms de atraso, prever sem reconciliação puxa de volta sempre que o servidor discorda, e prever com rewind e replay mantém o jogo responsivo e correto. Se a previsão acertou, a correção é invisível; se errou, o erro é suavizado ao longo de alguns frames em vez de dar um tranco. ==Lag compensation== é o par do lado do servidor: ao checar um tiro, o servidor rebobina os outros jogadores para onde o atirador os viu.",
+  "sections": {
+    "When to use it": "Qualquer jogo online em que o jogador controla um personagem por meio de um servidor com latência perceptível: shooters, jogos de ação, plataformas com física leve. Desnecessário para jogos por turnos, ou para multiplayer local e RTS em lockstep, onde todo mundo espera os mesmos inputs de qualquer jeito.",
+    "Implementation example": "```\n// cliente, a cada tick fixo\ninput = sample(); input.seq = nextSeq++\nstate = simulate(state, input, tickDt)        // mesma função que o servidor executa\npending.push(input); send(input)\n// cliente, quando chega um snapshot do servidor\nonServerState(s):\n    oldPos = state.pos\n    state = s.state\n    pending.removeWhere(i => i.seq <= s.lastProcessedSeq)\n    for i in pending: state = simulate(state, i, tickDt)   // reproduz o que o servidor ainda não viu\n    renderOffset += oldPos - state.pos                     // desenha em state.pos + renderOffset e decai para zero em ~100 ms\n```",
+    "Common mistakes": "Prever com código diferente ou tick rate diferente do servidor, fazendo toda atualização virar correção. Dar um salto seco para a posição corrigida em vez de suavizar. Prever outros jogadores, o que os faz teleportar. Rodar a simulação em tempo de frame variável. Não limitar o rewind da lag compensation, deixando jogadores com ping alto acertarem quem já está atrás de cobertura."
+  },
+  "question": {
+    "question": "Seu cliente prevê movimento 60 vezes por segundo. Sempre que o jogador corre na diagonal, toda atualização do servidor o puxa de volta, embora nenhum pacote se perca. Qual é a causa mais provável?",
+    "answers": [
+      "Cliente e servidor calculam a velocidade diagonal de forma diferente, então nunca concordam",
+      "O buffer de interpolação de 100 ms é curto demais para movimento em dois eixos",
+      "Os dois eixos viajam em pacotes separados e chegam em ticks diferentes"
+    ],
+    "why": "Uma previsão só acerta quando os dois lados rodam o mesmo código de movimento com o mesmo passo de tempo. Se um deles esquece de limitar a velocidade na diagonal, toda atualização traz correção. O buffer de interpolação é para outros jogadores, e um único input leva os dois eixos juntos.",
+    "practice": [
+      {
+        "question": "O servidor envia sua posição após o input 42. Seu cliente já previu os inputs 43, 44 e 45. O que ele deve fazer?",
+        "answers": [
+          "Assumir a posição do servidor e depois reproduzir os inputs 43 a 45",
+          "Assumir a posição do servidor e depois reproduzir os inputs 42 a 45",
+          "Assumir a posição do servidor e descartar os inputs 43 a 45"
+        ],
+        "why": "A posição do servidor já contém o input 42, então reproduzi-lo de novo moveria você duas vezes. Descartar 43 a 45 puxaria você para o passado a cada atualização. Reproduzir exatamente esses três traz você de volta ao presente."
+      }
+    ]
+  },
+  "hint": "Pressione A/D ou as setas para mover e Espaço/W para pular (ou assista à demo automática). O contorno é o snapshot autoritativo mais recente do servidor. Aumente RTT ou Perda de pacotes para ver a fila de inputs não confirmados crescer e a reconciliação com rewind+replay corrigir divergências."
+}

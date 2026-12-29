@@ -1,0 +1,33 @@
+{
+  "source": "680b5273bccd",
+  "name": "Lag compensation (retrocesso no servidor)",
+  "title": "Lag compensation: como funciona o retrocesso no servidor",
+  "tagline": "Verifique o disparo contra o que o atirador realmente viu",
+  "text": "Em um shooter com servidor autoritativo, cada cliente vê os outros jogadores um pouco no passado: as posições chegam com latência de rede e depois são interpoladas (o padrão da Source fica cerca de 100 ms atrás). Se o servidor testasse os disparos contra as posições atuais, os jogadores teriam que mirar à frente do alvo de acordo com o ping. O ==lag compensation== resolve isso: o servidor mantém um curto ==histórico de hitboxes== de cada jogador e, quando um comando de disparo chega, ==retrocede== os alvos para onde o atirador os viu (o tempo atual menos o tempo de ida e volta completo e o atraso de interpolação), executa o teste de acerto e depois os restaura.\n\nBernier descreveu isso para Half-Life em 2001, a Source expõe o recurso como CLagCompensationManager com um segundo de histórico por padrão, e Overwatch e VALORANT discutem seu ajuste. Na demo, o servidor que verifica posições atuais erra todos os disparos perfeitos; o que retrocede 220 ms acerta todos eles. A contrapartida é que a vítima pode ser atingida depois de já ter chegado à cobertura na própria tela, porque a visão do atirador era mais antiga. Os jogos limitam o quanto o servidor retrocede e costumam reduzir ou desativar a compensação para pings muito altos.",
+  "sections": {
+    "When to use it": "Qualquer jogo cliente-servidor com armas hitscan rápidas ou de voo curto em que jogadores miram em oponentes em movimento. Menos útil para projéteis lentos simulados no servidor, combate corpo a corpo com animações longas ou jogos em lockstep onde todos já veem o mesmo estado.",
+    "Implementation example": "```\n// a cada tick do servidor\nfor p in players: p.history.push(tick, p.hitboxes)\n\non FireCommand(shooter, cmd):\n    t = cmd.renderTime                          // tick + fração de interpolação que o cliente viu\n    t = max(t, now - MAX_REWIND)\n    for p in players where p != shooter:\n        p.saved = p.hitboxes\n        p.hitboxes = p.history.sampleAt(t)    // interpola entre os ticks armazenados\n    hit = raycast(cmd.origin, cmd.dir)\n    for p in players where p != shooter: p.hitboxes = p.saved\n    if hit: applyDamage(hit)\n```",
+    "Common mistakes": "Usar o resultado de acerto informado pelo cliente em vez de testar no servidor (trivial de trapacear). Retroceder apenas pelo ping e esquecer o atraso de interpolação do cliente, fazendo os tiros passarem sempre atrás. Retrocesso ilimitado, permitindo que um jogador com 500 ms de conexão mate você meio segundo depois de você entrar na cobertura. Retroceder a geometria do mundo ou portas de forma inconsistente com os jogadores. Armazenar o histórico em uma taxa ou pose diferente da que o cliente renderiza, fazendo as hitboxes não baterem com a animação que o atirador viu."
+  },
+  "question": {
+    "question": "Um sniper com ping de 180 ms mata um defensor com ping de 20 ms que já estava atrás de uma parede na própria tela. Por que isso acontece e o que limita esse efeito?",
+    "answers": [
+      "O servidor retrocede para o que o sniper viu. Um limite máximo de retrocesso controla isso",
+      "O jogo do sniper decide o acerto. Uma verificação no servidor controla isso",
+      "O servidor prevê onde o defensor estará. Uma previsão mais curta controla isso"
+    ],
+    "why": "O lag compensation testa o disparo contra a imagem em que o atirador mirou, e nessa imagem o defensor ainda estava exposto. Os jogos limitam o retrocesso, por exemplo em 150 a 200 ms, para que ninguém morra segundos depois de entrar na cobertura. O servidor toma a decisão, e ele olha para trás, nunca para frente.",
+    "practice": [
+      {
+        "question": "Um jogador atira. O que o cliente precisa enviar junto para que o servidor consiga retroceder os alvos para o momento certo?",
+        "answers": [
+          "O tick do servidor exibido na tela e o quanto ele estava interpolado para o próximo",
+          "O horário do relógio local do jogador e quantos frames por segundo ele desenha",
+          "Onde o atirador estará daqui a três ticks, para compensar o atraso"
+        ],
+        "why": "Os outros jogadores são desenhados com atraso por causa da rede e do buffer de interpolação. O tick na tela e a fração até o próximo identificam exatamente a imagem em que o atirador mirou. O relógio do jogador não bate com o do servidor, e a posição do próprio atirador não diz nada sobre os alvos."
+      }
+    ]
+  },
+  "hint": "Um jogador com lag atira em um robô correndo a cada 0,4 s e sempre mira bem. O contorno é o que o jogador vê. Marcas laranja são acertos em um robô que já estava seguro na própria tela."
+}

@@ -1,0 +1,52 @@
+{
+  "source": "01dc594d4379",
+  "name": "Como a GPU roda seu código",
+  "title": "Como a GPU funciona: threads, waves e occupancy",
+  "tagline": "milhares de threads minúsculas, rodando em grupos sincronizados, escondendo memória lenta ao alternar",
+  "text": "Um núcleo de CPU é um velocista: roda uma thread muito rápido, com caches grandes e previsão esperta para raramente esperar. Uma GPU é uma multidão. Ela tem milhares de lanes simples e mantém dezenas de milhares de threads em voo, e só é rápida se você der tudo isso de trabalho para ela.\n\nAs threads são agrupadas em ==warps== (NVIDIA, 32 threads) ou ==wavefronts== (AMD, 32 ou 64). Um warp compartilha um único fluxo de instruções: todas as 32 threads executam a mesma instrução ao mesmo tempo, cada uma em seu próprio pixel ou vértice. Quando um warp pede dados à memória, a resposta leva centenas de ciclos. Em vez de esperar, o escalonador alterna para outro warp que esteja pronto, sem custo, e volta depois. Esse é o truque da GPU: ela não evita esperar, ela ==esconde a latência== tendo sempre outro trabalho.\n\nQuanto outro trabalho existe depende da ==occupancy==: quantos warps cabem em um núcleo ao mesmo tempo. Eles compartilham um banco fixo de registradores, cerca de 64.000 registradores por streaming multiprocessor da NVIDIA. Um shader que usa 64 registradores por thread deixa 32 warps caberem; um que usa 128 deixa apenas 16, e aí pode não haver ninguém para alternar enquanto a memória responde. É por isso que um shader pode ficar mais lento depois de uma mudança que reduziu a matemática, e por que branches que mandam threads de um mesmo warp para lados diferentes custam ambos os caminhos.",
+  "sections": {
+    "When to use it": "Use esse modelo sempre que escrever shaders ou compute kernels e quiser saber por que uma versão é mais rápida: pós-processamento pesado, partículas, culling, simulação, qualquer coisa que rode por pixel ou por elemento. Ele também explica por que GPUs são ruins em tarefas pequenas ou cheias de branches que uma CPU termina mais rápido.",
+    "Implementation example": "```\n// Conta de padaria de occupancy (números estilo NVIDIA)\n// banco de registradores por SM:  65.536 x 32 bits\n// máx. de warps por SM:           32-64 dependendo do chip\n// shader usa 64 registradores/thread -> 64 * 32 = 2.048 registradores por warp\nwarps = min(maxWarps, 65536 / 2048);    // = 32 warps residentes\n// latência de memória ~400 ciclos, 20 instruções matemáticas entre leituras:\nneeded = ceil(400 / (20 + 1));           // ~20 warps para manter as unidades matemáticas ocupadas\n                                         // (simplificado: uma instrução inicia por ciclo)\n// 32 >= 20: latência escondida. Com 128 registradores/thread só cabem 16 warps: não escondida.\n```",
+    "Common mistakes": "Disparar poucas threads (algumas centenas) e esperar velocidade de GPU. Tamanhos de workgroup que não são múltiplos de 32 ou 64, deixando lanes ociosas em todo warp. Arrays grandes por thread que vazam (spill) para memória lenta ou devoram registradores. Branches dependentes de dados que dividem warps, fazendo os dois lados rodarem. Acesso não coalescido à memória, onde threads vizinhas leem endereços distantes e cada warp faz 32 viagens em vez de uma.",
+    "Common myths": "“Um núcleo de GPU é um núcleo de CPU lento.” Uma lane de GPU não tem fluxo de instruções independente; a unidade real é o escalonador de warps, que está mais perto de um processador SIMD bem largo fazendo malabarismo com dezenas de threads. Comparar contagem de núcleos entre CPUs e GPUs compara coisas diferentes."
+  },
+  "question": {
+    "question": "Adicionar mais uma leitura de textura e algumas variáveis temporárias levou um shader de pós-processamento de 64 para 128 registradores por thread. A matemática mal mudou, mas ele ficou 40% mais lento. Qual é o motivo provável?",
+    "answers": [
+      "Cabe metade dos warps em cada núcleo, então há poucos para alternar enquanto as leituras de textura estão em voo",
+      "O shader agora passa do tamanho de warp de 32, então cada pixel é dividido em dois warps e roda duas vezes",
+      "Mais registradores forçam a GPU a baixar o clock, deixando cada instrução do shader mais lenta"
+    ],
+    "why": "Os registradores por núcleo são fixos. Dobrar os registradores por thread corta pela metade os warps residentes, então enquanto alguns warps esperam centenas de ciclos pela memória, pode não sobrar nada para rodar. Menor occupancy, pior ocultação de latência, shader mais lento.",
+    "practice": [
+      {
+        "question": "Seu shader de ruído roda cerca de 200 instruções matemáticas entre leituras de textura, e uma leitura leva cerca de 400 ciclos. Ele usa 128 registradores por thread, então 16 warps cabem em um núcleo. Você quer deixá-lo mais rápido. No que você trabalha?",
+        "answers": [
+          "Na própria matemática, porque poucos warps já cobrem cada leitura",
+          "Na contagem de registradores, porque mais warps esconderiam melhor as leituras",
+          "Nas leituras de textura, porque 400 ciclos pesam mais que 200 instruções"
+        ],
+        "why": "Dois ou três warps de 200 instruções preenchem os 400 ciclos que outro warp passa esperando, e cabem 16. A latência já está escondida, então mais warps ou leituras mais rápidas deixam as unidades matemáticas igualmente ocupadas."
+      },
+      {
+        "question": "Seu shader de multidão segue um de dois branches longos por personagem, humanos ou robôs, e os dois tipos estão misturados aleatoriamente no buffer. Ele custa quase o mesmo que rodar os dois branches para todo mundo. O que ajuda?",
+        "answers": [
+          "Ordenar o buffer por tipo, para que cada warp siga quase sempre um único branch",
+          "Calcular os dois resultados e escolher um no final, sem branch",
+          "Aumentar o tamanho do workgroup, para que mais personagens compartilhem cada branch"
+        ],
+        "why": "Um warp com os dois tipos de thread roda os dois caminhos. Ordenar torna a maioria dos warps uniforme, calcular ambos torna o pior caso permanente, e um grupo maior não muda quais threads ficam no mesmo warp."
+      },
+      {
+        "question": "Seu blur em compute trabalha em uma imagem guardada linha por linha em um buffer. O pass vertical foi feito trocando x e y em todo lugar, então threads consecutivas agora descem por uma coluna. Ele é várias vezes mais lento que o horizontal. O que você muda?",
+        "answers": [
+          "Colocar threads consecutivas ao longo de x novamente, e filtrar ao longo de y",
+          "Usar workgroups maiores, para que cada warp cubra mais de uma coluna",
+          "Cortar o workgroup pela metade, para que menos leituras distantes fiquem em voo"
+        ],
+        "why": "Threads de um warp são bem atendidas quando seus endereços ficam lado a lado, e em um buffer armazenado por linha isso significa vizinhos em x. Um warp descendo uma coluna lê com uma linha inteira de distância em cada lane, seja qual for o tamanho do grupo."
+      }
+    ]
+  },
+  "hint": "Cada linha é um warp: 32 threads que rodam a mesma instrução juntas. O escalonador consegue emitir uma instrução por ciclo, então procura um warp que não esteja esperando. Todo warp lê da memória (laranja), depois precisa desse valor para as próximas instruções matemáticas, então dorme por centenas de ciclos (escuro). Com muitos warps residentes, outro está sempre pronto e as unidades matemáticas ficam ocupadas (verde). Dê mais registradores para cada thread e menos warps cabem, as lacunas se abrem, e o mesmo código roda mais devagar. Isso é occupancy."
+}

@@ -1,0 +1,33 @@
+{
+  "source": "b89ed51e9b3e",
+  "name": "Pipelines de assets e baking",
+  "title": "Pipeline de assets de jogos: importar, cozinhar e fazer cache",
+  "tagline": "faça o trabalho lento uma vez, offline, e nunca reconstrua o que não mudou",
+  "text": "Um artista salva uma textura e espera 40 minutos pela build, porque trocar de branch alterou os timestamps de 3.500 arquivos e a ferramenta de build achou que todos tinham mudado. O arquivo que o artista salva quase nunca é o arquivo que o jogo carrega, e transformar um no outro é um trabalho lento.\n\nO ==pipeline de assets== faz esse trabalho: importar (ler a fonte), ==cozinhar ou fazer bake== (fazer a parte cara) e empacotar (guardar o resultado onde o jogo possa carregá-lo rápido). Uma imagem em camadas vira uma textura com compressão em blocos, uma cena de modelagem vira uma mesh com vértices reordenados para a GPU, uma fase vira lightmaps, probes e uma navigation mesh. O baking é uma troca simples: trabalho lento demais para um frame de 16 ms é aceitável em 16 minutos numa máquina de build, então você entrega a resposta pronta em vez do cálculo.\n\nDuas regras mantêm um pipeline utilizável. Reconstrua apenas o que mudou: faça o hash de tudo o que uma etapa lê (bytes de origem, configurações, plataforma alvo, versão da ferramenta e os hashes de suas dependências) em um ==hash de conteúdo== e reutilize a saída em cache quando coincidir, nunca timestamps. E mantenha as builds determinísticas: as mesmas entradas geram os mesmos bytes de saída em qualquer máquina, permitindo compartilhar caches entre toda a equipe. O custo é a espera, e os artistas sentem isso a cada edição, então a velocidade do pipeline faz parte da qualidade do jogo.",
+  "sections": {
+    "When to use it": "Use assim que o arquivo entregue for diferente do arquivo que o artista edita, ou quando uma tarefa (compressão de texturas, empacotamento de atlas, lightmaps, navigation meshes, variantes de shaders) levar mais tempo no carregamento do que você pode pagar. Não escreva o seu próprio quando o projeto for pequeno e o importador da engine já fizer cache dos resultados: nesse caso, a engine é o seu pipeline e um customizado seria mais uma coisa para manter. Não faça bake do que é barato calcular ao carregar nem do que muda durante o jogo (luzes dinâmicas, fases geradas); mantenha isso em tempo de execução.",
+    "Implementation example": "```\n// uma etapa de build: função pura de suas entradas, em cache pelo hash\nBuildResult build(Asset a, Platform p) {\n  deps = [build(d, p) for d in a.dependencies]\n  key = hash(a.source_bytes, a.settings, p, importer(a.type).version, [d.key for d in deps])\n  if cache.has(key): return cache.get(key)        // sem alterações: pula o trabalho\n  out = importer(a.type).run(a.source_bytes, a.settings, p, deps)  // BC7 ou ASTC, meshopt, bake...\n  cache.put(key, out)                             // mesmas entradas -> mesmos bytes\n  log(\"rebuilt\", a.path, \"because\", changed_inputs(a))\n  return out\n}\n\n// raízes: compila cada asset listado no manifesto\nfor a in manifest: build(a, target)\n```",
+    "Common mistakes": "Comparar horários de modificação em vez de hashes de conteúdo, fazendo uma troca de branch ou um arquivo idêntico salvo de novo reconstruir tudo. Deixar a versão do importador, as configurações de importação ou a plataforma alvo fora da chave, fazendo uma ferramenta atualizada servir saídas antigas ou uma build mobile receber a textura de PC. Gravar timestamps, caminhos absolutos ou mapas não ordenados nas saídas, fazendo duas máquinas produzirem bytes diferentes e impedindo acertos no cache compartilhado. Criar uma etapa gigante (uma única tarefa de “fazer bake do mundo”) para que qualquer edição reconstrua tudo. Fazer bake de iluminação ou navegação que dependa de objetos dinâmicos, exibindo sombras erradas ou caminhos bloqueados no jogo. Tratar o cache como fonte da verdade, de modo que apagá-lo quebre a build; apagar o cache precisa ser sempre seguro."
+  },
+  "question": {
+    "question": "Você troca para outra branch do git. 3.500 arquivos de arte recebem uma nova data de modificação, embora nada neles tenha mudado, e o jogo recompila todos por 40 minutos. Como o pipeline deve decidir o que reconstruir?",
+    "answers": [
+      "Por um hash do conteúdo do arquivo, suas configurações e a versão da ferramenta",
+      "Por uma lista em que os artistas anotam quais arquivos alteraram",
+      "Pela data de modificação, que um script restaura após cada troca"
+    ],
+    "why": "Uma data diz quando o arquivo foi gravado, não se ele está diferente. Um hash muda apenas quando algo relevante muda, permitindo que toda a equipe compartilhe resultados prontos. Uma lista depende de as pessoas lembrarem, e datas restauradas ignoram uma nova versão da ferramenta.",
+    "practice": [
+      {
+        "question": "O fundo de um menu é um PNG 4K de 2 MB. No seu jogo mobile ele ocupa 64 MB de memória gráfica, e o jogo fica sem memória. Qual etapa foi pulada?",
+        "answers": [
+          "Convertê-lo para um formato que o chip gráfico consegue ler, como ASTC",
+          "Comprimir mais o PNG antes de colocá-lo na build mobile",
+          "Convertê-lo para 16 bits por canal, para que seja lido mais rápido"
+        ],
+        "why": "Um chip gráfico não consegue ler PNG, então o jogo o descompacta para 4 bytes por pixel: 4.096 × 4.096 × 4 dá 64 MB. O ASTC permanece compactado na memória. Com blocos de 4 × 4 pixels ele ocupa 1 byte por pixel, ou 16 MB, e blocos maiores ocupam ainda menos. Um PNG menor descompacta para os mesmos 64 MB, e 16 bits por canal dobrariam o tamanho."
+      }
+    ]
+  },
+  "hint": "Cada sprite pertence a uma das duas folhas à direita. A esteira leva apenas os trabalhos que precisam ser cozinhados. Tente salvar bytes inalterados ou trocar o importador."
+}

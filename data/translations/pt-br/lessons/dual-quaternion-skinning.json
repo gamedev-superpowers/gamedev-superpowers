@@ -1,0 +1,50 @@
+{
+  "source": "77cad68c3886",
+  "name": "Dual quaternion skinning",
+  "title": "Dual quaternion skinning: corrija o efeito bala torcida",
+  "tagline": "Evite que uma manga torcida aperte e feche no meio",
+  "text": "Torça a mão de um personagem em 180° e olhe para a manga. Com skinning comum ela aperta e fecha no meio. Um vértice no meio do caminho segue os dois ossos por igual. Um osso o deixa onde está. O outro o gira para o lado oposto do braço. A média desses dois lugares é o próprio osso.\n\nO erro é tirar a média de posições. No meio do caminho entre nenhuma rotação e meia volta deveria haver um quarto de volta. Um ==dual quaternion== guarda a rotação e o deslocamento de um osso em oito números. Tire a média desses números, normalize o resultado, e você ainda tem uma rotação e um deslocamento, então o vértice mantém a distância do osso. O raio acima da manga direita continua igual em qualquer ângulo.\n\nResta uma armadilha. A mesma rotação pode ser escrita de duas formas, q e −q, e quando você tira a média das duas, elas se cancelam. A ==correção de sinal== inverte uma delas primeiro. “Negate wrist quaternion” arma essa armadilha de propósito, e a imagem não deveria mudar.\n\nO custo é próximo ao do skinning comum: oito números por osso em vez de doze, e algumas instruções a mais por vértice. O ponto fraco é a flexão. Um cotovelo muito dobrado incha, e ossos que esticam ou escalam precisam de outro método.",
+  "sections": {
+    "When to use it": "Use para mangas, antebraços e ombros que torcem bastante, quando você controla o shader de skinning. Tente ossos de torção primeiro: eles distribuem o giro por dois ou três ossos auxiliares, e toda engine consegue fazer skinning neles. Fique com o blend comum para ossos com escala, personagens pequenos ou distantes, e onde um cotovelo inchado chamaria mais atenção do que um pulso fino.",
+    "Implementation example": "Uma rotação e seu quaternion negado codificam a mesma orientação. Escolha uma influência de referência. Se as partes reais tiverem produto escalar negativo, negue as duas metades dessa influência antes do blend. Normalize o par misturado antes de transformar o vértice.\n\n```\n// por osso: rotação r (quaternion unitário) e translação t da matriz de skin\nreal = r\ndual = 0.5 * quat(0, t) * r\n\n// por vértice\nref = bone[heaviest].real\nfor k in influences:\n    s  = dot(ref, bone[k].real) < 0 ? -1 : 1\n    R += s * w[k] * bone[k].real\n    D += s * w[k] * bone[k].dual          // o mesmo sinal nas duas metades\nn = length(R);  R = R / n;  D = D / n\nposition = rotate(R, p) + 2 * (D * conjugate(R)).xyz\nnormal   = rotate(R, normal)\n```",
+    "Common mistakes": "Dual quaternions comuns codificam movimento rígido. Escala não uniforme precisa de outro caminho. Se o comprimento após o blend cair perto de zero, falta a etapa de sinal ou todos os pesos são zero. Dois ossos torcidos mais de 180 graus entre si fazem a manga virar para o outro lado, porque o caminho mais curto mudou; então distribua uma torção grande por ossos auxiliares."
+  },
+  "question": {
+    "question": "Você inverte o sinal do quaternion de uma junta antes do blend. A manga ainda gira para o lado certo, mas se desloca para o lado. O que você esqueceu?",
+    "answers": [
+      "Inverter a segunda metade também, a que guarda o deslocamento",
+      "Inverter os pesos de todos os vértices que seguem essa junta",
+      "Inverter a posição de repouso de cada vértice que a junta move"
+    ],
+    "why": "Um dual quaternion tem duas metades, e o deslocamento vem da multiplicação delas. Quando apenas uma metade muda de sinal, o deslocamento aponta para o lado oposto. Os pesos e as posições de repouso estavam certos antes da inversão e continuam certos.",
+    "practice": [
+      {
+        "question": "Você passou um personagem para dual quaternion skinning. Os pulsos agora torcem limpo, mas os cotovelos dobrados incham. O que você faz?",
+        "answers": [
+          "Misturar esses vértices de volta para o skinning linear com uma máscara",
+          "Adicionar dois ossos de torção no cotovelo para distribuir a dobra",
+          "Escolher outro osso de referência para os sinais no cotovelo"
+        ],
+        "why": "Dual quaternions preservam volume e podem estufar em dobras, então escolha o método por vértice ou use um shape corretivo. Ossos de torção distribuem torção, não dobra, e a escolha de sinal não causa inchaço."
+      },
+      {
+        "question": "As mangas do seu jogo mobile apertam quando os pulsos giram. O rig não tem ossos de torção, e você depende do skinning e do batching da própria engine. O que você tenta primeiro?",
+        "answers": [
+          "Adicionar um ou dois ossos de torção ao longo de cada antebraço no rig",
+          "Escrever um skinner de dual quaternion para substituir o da engine",
+          "Adicionar edge loops no pulso para o aperto ter mais vértices"
+        ],
+        "why": "Ossos de torção funcionam com tudo o que a engine já faz. Um skinner customizado abre mão disso, e mais vértices misturados do mesmo jeito apertam do mesmo jeito."
+      },
+      {
+        "question": "Seu antebraço com dual quaternion fica bom até a mão girar além de 180 graus em relação ao cotovelo, quando a manga vira para o outro lado. Qual é a correção?",
+        "answers": [
+          "Distribuir o giro por ossos auxiliares ao longo do antebraço",
+          "Negar a metade dual do osso da mão além desse ângulo",
+          "Normalizar o par misturado uma segunda vez para a manga"
+        ],
+        "why": "Passando de meia volta o caminho mais curto é o oposto, então o blend troca de lado. Ossos auxiliares mantêm cada passo pequeno, enquanto truques de sinal e normalização mantêm o mesmo caminho mais curto."
+      }
+    ]
+  }
+}

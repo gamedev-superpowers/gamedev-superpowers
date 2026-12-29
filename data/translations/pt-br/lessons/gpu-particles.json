@@ -1,0 +1,52 @@
+{
+  "source": "a94952e5657c",
+  "name": "Partículas na GPU",
+  "title": "Partículas na GPU: simule um milhão em compute",
+  "tagline": "mantenha um milhão de partículas na GPU e nunca as traga de volta",
+  "text": "Um sistema de partículas na CPU atualiza cada partícula em um loop e depois envia todas as posições para a GPU desenhá-las. Para alguns milhares de faíscas, isso funciona bem. Para um milhão, não: o loop consome quase todo o frame e, a 32 bytes cada, 32 MB precisam cruzar até a placa de vídeo a cada frame.\n\n==Partículas na GPU== mantêm o sistema inteiro na GPU. O estado de cada partícula — posição, velocidade, idade — vive na memória da GPU. A cada frame, um shader atualiza todas em paralelo, uma thread por partícula, e o draw call lê essa mesma memória para posicionar os sprites. Nada volta para a CPU além de alguns números: tempo, vento e a posição do emissor. A palestra de Lutz Latta em 2004 fazia isso com ==texturas ping-pong== em pixel shaders, como na demo aqui; engines modernas usam compute shaders e buffers, uma ==lista de mortas== com slots livres para spawn e um scan ou contador para compactar as vivas.\n\nColisões também funcionam diferente. A GPU não conhece as formas de física da fase, então as partículas colidem com o que a GPU conhece: o ==depth buffer==. Uma partícula cuja nova posição cai atrás da profundidade no pixel de tela atingiu uma superfície, e a normal vem das profundidades vizinhas. É rápido e dispensa configuração, mas partículas não colidem com nada fora da tela ou oculto. Efeitos que precisam afetar o gameplay, como estilhaços de uma granada, continuam na CPU.",
+  "sections": {
+    "When to use it": "Use partículas na GPU para grandes efeitos puramente visuais: faíscas, chuva, neve, poeira, fumaça, magia, enxames de destroços — qualquer coisa com milhares a milhões de partículas que não devolvam informação ao gameplay. Mantenha partículas na CPU para quantidades pequenas, efeitos que precisam disparar eventos de gameplay ou plataformas sem compute shaders.",
+    "Implementation example": "```\n// simula: uma thread por partícula viva (HLSL)\n[numthreads(64, 1, 1)]\nvoid Simulate(uint id : SV_DispatchThreadID) {\n  if (id >= aliveCount) return;\n  uint i = aliveIn[id]; Particle p = particles[i];\n  p.vel += (gravity + curlNoise(p.pos)) * dt;\n  float3 next = p.pos + p.vel * dt;\n  float4 clip = mul(viewProj, float4(next, 1));\n  float2 uv = clip.xy / clip.w * float2(0.5, -0.5) + 0.5;\n  float behind = linearDepth(clip) - sceneDepth(uv);\n  bool onScreen = clip.w > 0 && all(uv == saturate(uv));\n  if (onScreen && behind > 0 && behind < thickness) {  // acabou de passar para trás de uma superfície\n    float3 n = normalFromDepth(uv);\n    p.vel = reflect(p.vel, n) * 0.5; next = p.pos;\n  }\n  p.pos = next; p.age += dt;\n  if (p.age > p.life) { uint d; InterlockedAdd(deadCount, 1, d); deadList[d] = i; }\n  else { uint a; InterlockedAdd(args.instanceCount, 1, a); aliveOut[a] = i; }\n  particles[i] = p;\n}\n```",
+    "Common mistakes": "Ler a contagem de partículas de volta para a CPU para decidir quantas desenhar, o que causa stall; use draws indiretos. Alocar novos buffers quando o efeito cresce em vez de usar um pool fixo. Ordenar todo sistema de partículas mesmo quando ele é aditivo e a ordem não importa. Esperar que colisões no depth buffer funcionem contra geometria fora da tela ou atrás de outros objetos. Deixar de lado uma espessura, fazendo partículas quicarem no ar contra objetos bem à frente delas. Quads enormes com alpha blending sobrepostos, onde o overdraw custa muito mais do que a simulação.",
+    "Why it matters today": "Toda grande engine simula efeitos massivos na GPU: os emissores de GPU do Niagara na Unreal, o VFX Graph na Unity e o GPUParticles3D na Godot. O mesmo padrão (estado em buffers, atualização em compute, draw indireto) move multidões na GPU, interação com vegetação e simulações de fluidos."
+  },
+  "question": {
+    "question": "Um sistema de partículas na GPU lê a contagem de vivas de volta a cada frame para emitir o draw call com o número certo de instâncias. O efeito parece correto, mas a taxa de frames cai pela metade. Qual é a correção padrão?",
+    "answers": [
+      "Escrever a contagem em um buffer de argumentos indiretos na GPU e desenhar com DrawIndirect",
+      "Ler a contagem de volta a cada quatro frames e desenhar o máximo de partículas nos intervalos",
+      "Mover a simulação de volta para a CPU para que a contagem seja conhecida antes de gravar o draw"
+    ],
+    "why": "Ler de volta obriga a CPU a esperar a GPU terminar a simulação (ou usar dados defasados de frames atrás), serializando o pipeline. Um draw indireto pega sua contagem de instâncias da memória da GPU, então a CPU nunca precisa sabê-la.",
+    "practice": [
+      {
+        "question": "Faíscas no seu jogo quicam no ar vazio atrás de um poste fino, bem longe do poste em si. Elas colidem contra o depth buffer. O que está faltando?",
+        "answers": [
+          "Uma espessura, para que só partículas logo atrás de uma superfície colidam",
+          "Um depth buffer de maior resolução, para que as bordas do poste fiquem exatas",
+          "Um segundo passo de simulação, para que faíscas rápidas não atravessem o poste"
+        ],
+        "why": "O depth buffer guarda apenas a superfície frontal, então qualquer coisa atrás do poste na tela parece ter entrado nele. Bordas mais nítidas ou passos de tempo menores não dizem qual é a profundidade de uma superfície."
+      },
+      {
+        "question": "A chuva no pátio atravessa o telhado da galeria sempre que a câmera olha para baixo e o telhado sai da tela. A chuva usa colisão pelo depth buffer. O que você muda?",
+        "answers": [
+          "Colidir contra um distance field ou formas simples da fase",
+          "Aumentar a espessura, para que as gotas ainda atinjam um telhado pelo qual acabaram de passar",
+          "Manter o depth buffer do frame anterior e testar cada gota contra ambos"
+        ],
+        "why": "O depth buffer não sabe nada fora do campo de visão, então a fase precisa de uma representação que permaneça quando a câmera gira. Uma superfície mais espessa ou um frame antigo ajuda apenas com o que esteve na tela há pouco."
+      },
+      {
+        "question": "Suas 100.000 nuvens de fumaça vivas com alpha blending cobrem boa parte da tela. A captura marca 0,3 ms para simular e 11 ms para desenhar. O que você tenta primeiro?",
+        "answers": [
+          "Desenhar a fumaça em um render target de resolução menor e compor na cena",
+          "Simular metade das nuvens a cada frame, alternando as metades",
+          "Fazer culling das nuvens mortas com um scan, deixando a lista de vivas compacta"
+        ],
+        "why": "Quads grandes sobrepostos executam o shader nos mesmos pixels muitas vezes, e um target menor corta esse custo de preenchimento diretamente. A simulação já é mínima, e não há nuvens mortas no draw para remover."
+      }
+    ]
+  },
+  "hint": "Cada partícula é um texel em uma textura de ponto flutuante: posição em dois canais, velocidade nos outros dois. A cada frame, um fragment shader lê a textura do frame anterior e escreve a nova, uma thread por partícula, e então um draw call lê a mesma textura para posicionar um ponto por partícula. As posições nunca voltam para o JavaScript. As partículas colidem com as rochas cinzas amostrando uma máscara da mesma forma que engines reais amostram o depth buffer, e com a bola que você arrasta. O cabeçalho compara um loop simples em JavaScript fazendo a mesma atualização, medido na sua máquina."
+}

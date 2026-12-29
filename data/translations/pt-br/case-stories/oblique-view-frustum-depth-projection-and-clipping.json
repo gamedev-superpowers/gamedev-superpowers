@@ -1,0 +1,100 @@
+{
+  "source": "689137805f5b",
+  "title": "Como Portal desenha o cômodo do outro lado de um portal",
+  "tldr": {
+    "problem": "Um portal precisa mostrar outra parte da fase, ==com portais dentro dela==, sem uma textura nova para cada um.",
+    "trick": "Desenhe a vista ==direto no quadro==, cercada pelo stencil buffer, e corte tudo o que fica atrás da saída.",
+    "price": "A vista mais profunda é ==uma cópia da anterior==, e ela pode ==estourar visivelmente== quando você atravessa.",
+    "steal": "Além da profundidade que o jogador consegue estudar, ==reaproveite os pixels do frame anterior== em vez de renderizar de novo."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "Valve",
+      "A equipe que começou Portal veio do jogo estudantil Narbacular Drop."
+    ],
+    [
+      "Equipe",
+      "8 pessoas",
+      "Três das oito escreveram o postmortem do jogo."
+    ],
+    [
+      "Engine",
+      "Source",
+      "Sua visibilidade pré-calculada precisou aprender que os portais ligam lugares distantes."
+    ],
+    [
+      "Antes",
+      "renderizar para textura",
+      "O Narbacular Drop desenhava cada vista de portal numa textura, sem recursão."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma textura para cada buraco",
+      "text": [
+        "O Narbacular Drop renderizava cada vista para uma textura e a colocava no portal. Essa é a ==forma mais simples== de fazer. Com recursão, ela precisa de muitas texturas reservadas com antecedência, então a memória cresce rápido. [[talk]]",
+        "O Kircher acrescenta que o anti-aliasing não funcionava bem com ela quando o Portal foi feito pela primeira vez, o que aparecia como pequenas costuras de perto. Para o Portal, a equipe mudou de método. [[talk]]"
+      ]
+    },
+    {
+      "title": "Corte um buraco com o stencil",
+      "text": [
+        "O stencil buffer é um segundo valor pequeno por pixel que diz onde o desenho é permitido. Depois da cena sólida, o oval do portal é desenhado e ==soma um== a esses pixels. [[talk]]",
+        "A profundidade lá dentro é então empurrada para o valor mais distante, o que abre um buraco, e a cena é desenhada de novo a partir do outro portal. Cada nível mais fundo soma um a mais. Nenhuma memória extra de textura é usada. Jogadores cujas placas não tinham stencil buffer ainda recebiam texturas. [[talk]]"
+      ]
+    },
+    {
+      "title": "Corte o que fica atrás da saída",
+      "text": [
+        "A câmera virtual fica atrás do portal de saída, então a parede e o que está além dela ficam ==entre a câmera e a vista==. Desenhados como estão, a imagem não faz sentido. [[talk]]",
+        "A equipe chama essa bagunça de suco de banana. A correção é um ==clip plane== na superfície do portal: enquanto uma vista virtual é renderizada, tudo atrás dela é cortado. O Kircher passou cerca de dois dias descobrindo o que estava errado. [[talk]]"
+      ]
+    },
+    {
+      "title": "O infinito é uma cópia",
+      "text": [
+        "Dois portais de frente um para o outro vão para sempre. Na apresentação do Kircher, ==dois níveis são renderizados de verdade==, um limite que a equipe achou o melhor para as placas de vídeo da época. O terceiro é a imagem do segundo no frame anterior, ajustada para o movimento da câmera e colada onde ficaria o próximo oval. [[talk]]",
+        "Cada nível verdadeiro pareceria mais estreito que o anterior, e a cópia não parece. Então, conforme você atravessa, a vista ==dá um salto para o lugar==. O Kircher aposta que nenhum jogador da primeira versão percebeu o esticamento. [[talk]]"
+      ],
+      "number": [
+        "2",
+        "níveis renderizados de verdade"
+      ]
+    },
+    {
+      "title": "Todo o resto vê um mundo só",
+      "text": [
+        "Um objeto na metade da passagem precisa aparecer nas duas pontas, então o modelo dele é ==copiado para o outro portal== a cada frame, e depois também cortado. [[talk]]",
+        "O brilho em volta das lâmpadas pergunta à GPU quantos pixels foram desenhados e lê a resposta frames depois. Cada vista de portal precisa de ==seu próprio conjunto de respostas==, ou as lâmpadas escureceriam juntas, e elas trocam de dono quando você atravessa. [[talk]]"
+      ]
+    },
+    {
+      "title": "Um plano de graça",
+      "text": [
+        "Um clip plane pode custar trabalho no shader. O artigo de Eric Lengyel move o ==plano próximo da câmera para o portal== ao mudar uma linha da matriz de projeção, então nenhum plano extra é necessário. [[paper]]",
+        "A conta vem em precisão de profundidade e um plano distante distorcido. Piora conforme o plano gira para longe da vista e fica mais afastado. O artigo é um método geral e não diz nada sobre o código do Portal. [[paper]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Conte os valores de stencil ao entrar num portal e desça de volta ao sair, reparando a profundidade ao sair.",
+    "Corte tudo atrás do plano de saída em toda vista virtual.",
+    "Dê a cada vista seus próprios resultados de occlusion query.",
+    "Faça o culling pelo contorno do portal, e não pela tela inteira."
+  ],
+  "avoid": [
+    "Uma tela ou espelho visto de longe. Uma render texture é bem mais simples e não precisa de trabalho de stencil.",
+    "A vista precisa ser curvada, desfocada ou mostrada numa superfície curva. Isso exige que ela esteja numa textura.",
+    "O outro lado é um fundo fixo. Um cubemap ou uma imagem pintada custa uma fração de uma cena completa."
+  ],
+  "sources": {
+    "talk": "Um programador do jogo percorre as passadas de stencil com vídeo de cada uma quebrada.",
+    "post": "Por que o método de stencil, e o que mais os portais mudaram na engine.",
+    "paper": "A derivação do plano próximo oblíquo, com seu custo em precisão de profundidade."
+  },
+  "tried": [
+    "O antecessor do Portal desenhava vistas em texturas e não tinha recursão alguma. O Kircher chama esse tipo de coisa de decepção.",
+    "A terceira fase copiada se estica quando o segundo portal está só parcialmente à vista. A equipe considerou suficiente e seguiu em frente."
+  ]
+}

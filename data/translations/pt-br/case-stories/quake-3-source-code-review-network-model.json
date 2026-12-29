@@ -1,0 +1,120 @@
+{
+  "source": "f8e68603938f",
+  "title": "Como o Quake III deixou de se preocupar com pacotes perdidos",
+  "tldr": {
+    "problem": "Reenviar dados perdidos ==trava um jogo rápido==, e misturar mensagens garantidas com não garantidas gerava bugs muito difíceis de achar.",
+    "trick": "Envie um só tipo de pacote: ==o que mudou desde o último estado que o cliente confirmou==.",
+    "price": "O servidor ==guarda estados antigos de cada jogador== e envia mais dados do que um projeto que espera.",
+    "steal": "Compare com o último estado ==confirmado==, e um pacote perdido se corrige sozinho no seguinte."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "id Software",
+      "Brian Hook, da equipe, anotou o design como John Carmack o descreveu a eles."
+    ],
+    [
+      "Transporte",
+      "Só UDP",
+      "O motor não tem nenhum vestígio de TCP."
+    ],
+    [
+      "Atualizações",
+      "20 por segundo por padrão",
+      "Na versão de teste de abril de 1999, servidores dedicados rodavam a 40 Hz, e os jogadores podiam pedir 40, 20 ou 10."
+    ],
+    [
+      "Pacote",
+      "até 1.400 bytes",
+      "Mensagens maiores são fatiadas, para que os roteadores não precisem dividi-las."
+    ],
+    [
+      "Histórico",
+      "32 snapshots por cliente",
+      "Ficam em um anel que dá a volta."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Duas tentativas antes desta",
+      "text": [
+        "A primeira versão do Carmack, para a demo QuakeTest, usava TCP. Funcionava bem em rede local e mal na internet, onde pacotes perdidos significavam reenvios caros. [[hook]]",
+        "A seguinte misturou mensagens confiáveis e não confiáveis sobre UDP. Aí uma mensagem garantida se referia a algo que uma não confiável tinha mudado, e vieram ==bugs de ordem==. [[hook]]",
+        "Em junho de 1998 o Carmack escreveu que a rede do Quake II não era a coisa certa para a internet. O Quake III ganharia uma nova forma de comunicar entidades. [[plan98]]"
+      ]
+    },
+    {
+      "title": "Um pacote, uma pergunta",
+      "text": [
+        "Para cada cliente, o servidor pergunta o que é diferente entre agora e ==o último estado que aquele cliente disse ter==. Só isso é enviado, e as confirmações do cliente viajam junto com o tráfego normal dele. [[hook]]",
+        "Um pacote perdido não exige tratamento. A confirmação continua antiga, então o próximo pacote é medido a partir de mais atrás e carrega tanto a notícia antiga quanto a nova. [[review]]",
+        "Coisas que precisam chegar, como o chat, são repetidas em toda atualização até que o outro lado confirme uma que as tinha. [[hook]]"
+      ]
+    },
+    {
+      "title": "Nada para comparar",
+      "text": [
+        "Um jogador que acabou de entrar não tem estado confirmado, então o servidor compara com um ==estado fictício cheio de zeros==. Isso gera uma atualização completa pelo mesmo código de todas as outras. [[review]]",
+        "O mesmo acontece se a última confirmação do cliente tiver caído quase para fora do anel de 32. O servidor deixa de medir a partir dela e envia cada entidade como se fosse nova. [[snapcode]]"
+      ],
+      "number": [
+        "32",
+        "snapshots antigos guardados por cliente"
+      ]
+    },
+    {
+      "title": "Economizando bits, campo por campo",
+      "text": [
+        "Uma tabela lista cada campo de uma entidade com o seu tamanho. O servidor percorre até o último campo que mudou e escreve um bit para cada um, depois o novo valor se o bit indicar. [[code]]",
+        "Um float que guarda um número inteiro pequeno sai em ==13 bits== em vez de 32. Além disso, o pacote inteiro é comprimido com Huffman, que gasta menos bits nos bytes mais comuns. [[code]] [[hook]]"
+      ],
+      "number": [
+        "13 bits",
+        "para um float inteiro pequeno"
+      ]
+    },
+    {
+      "title": "Suas próprias pernas não esperam",
+      "text": [
+        "O Carmack deixou o movimento de cada cliente rodar por conta própria, fora de sincronia com o servidor, para que o cliente pudesse ==prever== o movimento. Os seus movimentos ficam suaves, e os dos outros podem parecer travados quando pacotes se perdem. [[plan99]]",
+        "Uma configuração do servidor fazia todos rodarem em sincronia de novo. O Carmack escreveu que mirar com antecipação em alvos fica mais fácil assim, mas um controle nítido do próprio jogador é a troca melhor. [[plan99]]"
+      ]
+    },
+    {
+      "title": "Os outros, entre dois snapshots",
+      "text": [
+        "Os outros jogadores são desenhados misturando dois snapshots que já chegaram. Quando nenhum é recente o bastante, o jogo precisa ==extrapolar==, ou seja, adivinhar à frente. [[plan99]]",
+        "Um gráfico no canto da tela mostrava isso, com snapshots descartados em vermelho. Em um servidor que perdia muitos pacotes, os jogadores podiam adicionar um pouco de ==lag local== para que as adivinhações fossem menos frequentes. [[plan99]]"
+      ],
+      "number": [
+        "20",
+        "snapshots por segundo, por padrão"
+      ]
+    }
+  ],
+  "copy": [
+    "Torne o último estado reconhecido a única base de comparação, para que perda não exija código especial.",
+    "Use uma base toda zerada para entrar no jogo e para recuperação, e teste-a tanto quanto qualquer outra.",
+    "Mantenha cada pacote abaixo do tamanho que os roteadores dividem.",
+    "Dê aos jogadores um gráfico de atualizações descartadas e atrasadas, para que possam distinguir rede de taxa de quadros."
+  ],
+  "avoid": [
+    "O mundo tem objetos demais para copiar por cliente. O histórico cresce com jogadores vezes estados.",
+    "Largura de banda é o que você paga. Reenviar cada mudança até ser confirmada gasta mais dela.",
+    "Todo evento precisa chegar uma vez e em ordem, como em um jogo por turnos. TCP ou uma camada confiável é mais simples."
+  ],
+  "sources": {
+    "hook": "Um membro da equipe registra o relato do Carmack, incluindo os dois projetos que vieram antes.",
+    "review": "O histórico de snapshots desenhado quadro a quadro, com um pacote perdido.",
+    "plan99": "O Carmack explica a previsão, as taxas de snapshot e o gráfico de lag para os jogadores.",
+    "plan98": "O momento em que a id decidiu não manter a rede do Quake II.",
+    "code": "A função que escreve apenas os campos que mudaram.",
+    "snapcode": "Onde o servidor escolhe o estado antigo para comparar, ou desiste dele."
+  },
+  "tried": [
+    "O Quake II rodava o servidor a 10 atualizações por segundo e misturava entre elas. Isso facilitava a animação e o jogo para um jogador, e o Carmack julgou que era ruim para jogar na internet."
+  ],
+  "quotes": [
+    "É tudo UDP não confiável, com compressão delta contra o último estado conhecido."
+  ]
+}

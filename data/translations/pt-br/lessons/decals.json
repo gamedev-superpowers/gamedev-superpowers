@@ -1,0 +1,78 @@
+{
+  "source": "12fc6285f91b",
+  "name": "Decals",
+  "title": "Decals em jogos: decals deferred e projetados",
+  "tagline": "cole uma textura sobre superfícies que já existem: marcas de tiro, sujeira, pintura de estrada",
+  "text": "Atire em uma parede em um jogo de tiro e um buraco preto fica para trás. Ninguém pintou aquela parede de novo. O jogo colocou uma segunda imagem pequena sobre ela no ponto em que você acertou.\n\nEssa imagem é um ==decal==. O jogo coloca uma caixa invisível ao redor do ponto e projeta a imagem através dela, como um projetor. Toda superfície dentro da caixa a recebe: a parede, um cano na parede, uma caixa parada por perto. Como a imagem não pertence a nenhum objeto, uma única marca de tiro funciona em quase toda parede, piso e caixa do jogo.\n\nClique na demo para deixar marcas. À esquerda nada impede o projetor, então a marca atravessa a caixa e também cai na parede atrás dela. Onde ela incide de raspão em uma superfície, a imagem estica em faixas longas. À direita a caixa é curta, e a marca some gradualmente nas superfícies que se viram para longe dela. Escolha “Boxes” em “View” para ver a diferença.\n\nUm decal custa tempo para cada pixel que cobre. Uma marca de tiro é minúscula. Dez manchas grandes uma sobre a outra significam pintar o mesmo pedaço de chão dez vezes a mais. Por isso os jogos limitam a quantidade de marcas e apagam as mais antigas.",
+  "sections": {
+    "When to use it": "Use decals para detalhes colocados em tempo de execução ou reutilizados em muitas superfícies: marcas de tiro, sangue, queimaduras, marcas de pneu, pegadas, poças, sujeira, sinalização pintada, e para esconder emendas entre materiais ou quebrar texturas repetidas. Escolha o tipo conforme o receptor: box decals projetados (deferred ou DBuffer) para superfícies arbitrárias ou móveis; decals clustered ou tiled quando o renderizador for forward; mesh decals para estradas, cabos e acabamentos em geometria conhecida, porque eles contornam bordas e seguem splines. Se o detalhe for estático, faça bake na textura ou use um trim sheet: isso evita um passe de projeção separado. Não projete decals em personagens com skinning ou superfícies transparentes a menos que a engine diga que suporta; mascare-os com layers, stencil ou cull mask.",
+    "Implementation example": "```\n// Decal deferred, estilo HLSL. O projetor olha ao longo do seu z local.\n// Leia N de uma cópia ou de um prepass depth-normal: um shader não pode amostrar um alvo no qual está escrevendo.\nfloat depth  = SceneDepth.Load(pixel);\nfloat3 wpos  = WorldFromDepth(pixel, depth);\nfloat3 lpos  = mul(worldToDecal, float4(wpos, 1)).xyz;     // a caixa vai de -0.5 .. 0.5\nclip(0.5 - abs(lpos));                                      // fora da caixa: sem decal\nfloat3 N     = WorldNormal(pixel);                          // do G-buffer ou da profundidade\nfloat cosA   = dot(N, -decalForward);\nfloat angle  = smoothstep(cos(radians(70)), cos(radians(50)), cosA);   // fade por ângulo\nfloat2 uv    = lerp(atlasMin, atlasMax, lpos.xy + 0.5);\n// Use gradientes do plano receptor escalados para o retângulo do atlas. Amostre dados de material em espaço linear.\nfloat4 d = ColorAtlas.SampleGrad(samp, uv, gradX, gradY);\nfloat3 detail = NormalAtlas.SampleGrad(samp, uv, gradX, gradY).xyz * 2 - 1;\nfloat decalRoughness = RoughnessAtlas.SampleGrad(samp, uv, gradX, gradY).r;\nfloat a      = d.a * opacity * angle * distanceFade;\nalbedo       = lerp(albedo, d.rgb, a);\nN            = normalize(lerp(N, DecalNormalToWorld(detail), a));   // ou reoriented normal mapping\nroughness    = lerp(roughness, decalRoughness, a);\n```",
+    "Common mistakes": "Projetar sobre tudo dentro da caixa, incluindo personagens e props que não deveriam ser marcados; use layers, um bit de stencil ou cull mask. Fazer a caixa muito mais profunda que a superfície, o que atinge geometria errada atrás da parede e ainda custa overdraw; mantenha a profundidade de projeção curta. Esticar em superfícies íngremes ou curvas; rejeite ou faça fade onde a normal da superfície estiver longe da direção do decal (a equipe de Pope Kim fez isso para o estiramento lateral). Misturar normal maps por média simples, o que achata os detalhes; use um método adequado como reoriented normal mapping, e lembre-se de que um G-buffer com codificação de normal muito precisa pode nem permitir mistura. Deixar decals sobrepostos piscando porque sua ordem depende da distância da câmera; defina uma ordem de ordenação explícita ou um offset de sorting. Usar ddx e ddy de uma UV reconstruída da profundidade, o que cria linhas de mip erradas nas bordas de profundidade."
+  },
+  "family": {
+    "intro": "Formas de colocar detalhes sobre superfícies existentes, da mais antiga para a mais recente.",
+    "rows": [
+      {
+        "name": "Mesh decals",
+        "when": "clássico",
+        "idea": "Triângulos extras colocados logo acima da superfície (ou recortados dela), desenhados com blending. Na Unreal, usam um material de decal em meshes reais.",
+        "cost": "Um draw call e os pixels dos seus triângulos por decal; geometria extra para construir.",
+        "good": "Encaixe exato, contorna bordas e segue splines, funciona em qualquer renderizador e recebe iluminação completa.",
+        "bad": "Z-fighting sem um offset, construído por superfície, complicado em geometria móvel ou com skinning."
+      },
+      {
+        "name": "Box decals deferred (screen-space)",
+        "when": "2012",
+        "idea": "Rasteriza uma caixa, reconstrói a posição a partir do depth buffer, rejeita pixels fora da caixa e escreve no G-buffer antes da iluminação.",
+        "cost": "Overdraw da caixa mais uma leitura de profundidade por pixel coberto; ilumina uma vez por pixel independentemente de quantos decals existam.",
+        "good": "Qualquer geometria receptora, sem trabalho de mesh, um único passe de iluminação.",
+        "bad": "Exige renderizador deferred ou profundidade e normais; G-buffers empacotados dificultam a mistura de normal e especular; estica em superfícies íngremes; personagens com skinning precisam de máscara."
+      },
+      {
+        "name": "DBuffer decals",
+        "when": "anos 2010",
+        "idea": "Decals renderizam em um pequeno buffer de decal antes do passe opaco; materiais opacos misturam esse buffer durante o shading.",
+        "cost": "Um depth prepass, a memória e a largura de banda do buffer de decal e overdraw da caixa.",
+        "good": "Funciona com forward e deferred, afeta normais, roughness e oclusão de forma limpa.",
+        "bad": "Não existe em OpenGL ES ou mobile em algumas engines; menos eficiente em GPUs baseadas em tiles."
+      },
+      {
+        "name": "Decals forward clustered ou tiled",
+        "when": "2016",
+        "idea": "Decals são colocados em listas por cluster, mantidos em um atlas, e cada pixel percorre seus decals durante o shading do material.",
+        "cost": "Um loop por pixel em cada shader de material; a id Tech 6 permite até 256 decals por cluster.",
+        "good": "Um passe, sem overdraw de caixa, amigável ao MSAA, funciona para renderizadores forward.",
+        "bad": "Branching e pressão de registradores no shader de material; limites rígidos por cluster."
+      },
+      {
+        "name": "Decals de textura virtual",
+        "when": "anos 2020",
+        "idea": "Estradas, splines e materiais tipo decal são gravados uma vez em uma textura de terreno em cache, em vez de desenhados a cada frame.",
+        "cost": "Um cache de páginas em memória e o custo de renderização de cada página quando ela é atualizada.",
+        "good": "O custo em tempo de execução não depende da quantidade de decals; combina com terrenos.",
+        "bad": "Limitado pela resolução da textura e pela cobertura do terreno; a configuração é mais pesada."
+      }
+    ]
+  },
+  "question": {
+    "question": "Marcas de tiro em uma porta fina aparecem nas costas dela e no batente. O que pode manter a marca apenas na face atingida?",
+    "answers": [
+      "Usar uma caixa rasa e rejeitar normais voltadas para longe do impacto",
+      "Reduzir o tamanho da textura do decal e suavizar sua borda alpha",
+      "Afastar o projetor para trás e estender seu alcance de profundidade"
+    ],
+    "why": "A projeção atinge todo receptor dentro do volume. A profundidade limita o alcance e um teste de normal exclui o batente e a face oposta.",
+    "practice": [
+      {
+        "question": "Uma bala acerta uma parede perto de um canto. O buraco fica certo nessa parede. Na parede depois da esquina, que também está dentro da caixa do decal, ele borra em faixas longas. O que impede isso?",
+        "answers": [
+          "Verificar para que lado cada superfície aponta e suavizar a marca naquela que se vira para longe",
+          "Tornar a caixa mais profunda, para que a imagem tenha espaço suficiente para as duas paredes",
+          "Usar uma imagem maior do buraco, para que a parte esticada pareça mais nítida"
+        ],
+        "why": "A imagem é projetada em uma direção, e uma parede que corre ao longo dessa direção a recebe como faixas longas. A verificação encontra essa parede e a exclui. Uma caixa mais profunda deixa as faixas maiores, e uma imagem maior apenas as deixa mais nítidas."
+      }
+    ]
+  },
+  "hint": "Ambas as metades disparam os mesmos tiros no mesmo G-buffer (profundidade, normal, albedo). Cada pixel sob um decal reconstrói sua posição no mundo a partir da profundidade e a move para o espaço do decal. O projetor da esquerda segue o tiro sem limite de profundidade e sem teste de ângulo, então borra pelo chão e atravessa a caixa até a parede atrás. O da direita é uma caixa curta alinhada à superfície: pixels fora dela são descartados e pixels cuja normal se vira para longe somem gradualmente. Aumente a profundidade da caixa para ver o vazamento voltar, e ative a enorme caixa de sujeira com a visão Overdraw para ver quanto custa uma caixa do tamanho da tela."
+}

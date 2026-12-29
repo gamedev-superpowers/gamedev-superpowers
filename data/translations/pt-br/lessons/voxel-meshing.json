@@ -1,0 +1,41 @@
+{
+  "source": "a82dc8639438",
+  "name": "Meshing de voxels",
+  "title": "Meshing de voxels: greedy, marching cubes, dual contouring",
+  "tagline": "transforme uma grade de células em triângulos que você pode desenhar e cavar",
+  "text": "Preencha um chunk de 32 por 32 por 32 com blocos e desenhe um cubo para cada um, e você entrega à placa de vídeo 196.608 faces, quase todas enterradas contra outro bloco. O mundo são dados em uma grade. ==Meshing== é a etapa que transforma isso nos poucos triângulos que alguém realmente vê, e você roda isso de novo toda vez que alguém cava.\n\nPara um mundo de blocos, primeiro emita uma face apenas onde uma célula sólida toca uma vazia. Depois, o ==greedy meshing== funde faces vizinhas do mesmo tipo em retângulos maiores. O artigo de Mikola Lysenko reduz um cubo sólido de 8 por 8 por 8 de 384 quads de superfície para 6, e mostra que o resultado guloso nunca tem mais de oito vezes os quads da solução ótima. Terrenos reais ganham bem menos que um cubo sólido, porque qualquer mudança de material ou de sombreamento de canto impede a fusão. O shooter lançado Sector's Edge funde faces apenas em faixas retas: seu autor relata cerca de 20% mais triângulos que o greedy meshing, construídos várias vezes mais rápido, o que importava com dezesseis jogadores quebrando o mapa ao mesmo tempo.\n\nTerreno suave guarda um número em cada célula, indicando o quão cheia ela está, e desenha a superfície onde esse número cruza um limiar. ==Marching cubes== percorre a grade cubo por cubo e pega triângulos de uma tabela. Seus vértices só podem ficar nas arestas do cubo, então cantos vivos ficam arredondados. O ==dual contouring== coloca um vértice dentro de cada célula, posicionado para acompanhar a superfície ao redor, e liga vizinhos com quads, preservando os cantos. A Hello Games começou No Man's Sky com marching cubes e migrou para dual contouring por esse motivo.\n\nOs dois métodos suaves têm um segundo problema à distância. Um chunk distante construído com metade da resolução não encaixa no vizinho próximo, e você vê o céu pela fresta. Roblox pendura triângulos extras de saia sobre a fenda; o ==Transvoxel== de Eric Lengyel constrói células especiais que costuram as duas resoluções com exatidão.",
+  "sections": {
+    "When to use it": "Faça meshing de voxels quando jogadores alteram o mundo, ou quando ele tem cavernas e saliências que um heightmap não comporta. Para terreno que só sobe e desce, um heightmap é bem menor e mais rápido, e para um mundo que nunca muda, a mesh de um artista é melhor que qualquer mesher.",
+    "Implementation example": "```\nfor each cell in chunk:\n    for each of 6 directions:\n        if solid(cell) and not solid(cell + dir):   // lê chunks vizinhos também\n            mask[dir][slice][u][v] = faceKey(cell)   // material + sombreamento de canto\nfor each mask slice:\n    while a face is left:\n        grow a rectangle along u, then v, while faceKey matches\n        emit one quad, clear those faces\n```",
+    "Common mistakes": "Tratar a borda de um chunk como vazia, o que cria paredes dentro do chão e dobra o trabalho do vizinho. Refazer a mesh de todo chunk tocado dentro do frame da explosão. Fundir faces com iluminação ou sombreamento de canto diferentes, o que borra o visual. Comparar meshers apenas pela contagem de triângulos quando edições fazem o tempo de construção ser o que o jogador sente."
+  },
+  "question": {
+    "question": "Quebrar um bloco no canto de um chunk deixa um buraco transparente no chunk vizinho. O meshing funciona bem para blocos no meio do chunk. O que está errado?",
+    "answers": [
+      "Só o chunk editado tem a mesh refeita, embora os vizinhos tenham construído suas faces com base na camada de borda dele",
+      "O greedy mesher fundiu dois materiais em um único quad, e o quad fundido sofreu culling inteiro",
+      "O chunk é pequeno demais para o formato de índice, então as faces perto do canto oposto são cortadas"
+    ],
+    "why": "Um vizinho esconde suas faces de borda porque este chunk era sólido ali. Quando esse bloco some, o vizinho precisa ser reconstruído para adicionar a face.",
+    "practice": [
+      {
+        "question": "Um jogo de mineração muda para greedy meshing. Os triângulos caem pela metade, mas os jogadores passam a sentir travamentos ao cavar rápido. O que você deve avaliar primeiro?",
+        "answers": [
+          "Fundir apenas em faixas retas, que constrói muito mais rápido com um pouco mais de triângulos que o greedy",
+          "Dual contouring, já que um vértice por célula significa menos vértices para enviar a cada edição",
+          "Dobrar o tamanho do chunk, para que menos chunks sejam marcados como sujos cada vez que alguém cava"
+        ],
+        "why": "Com edições frequentes, o tempo de construção é o que o jogador sente. Um algoritmo de fusão mais simples pode ser uma troca melhor. Chunks maiores tornam cada reconstrução mais pesada."
+      },
+      {
+        "question": "Os cristais de um jogo de escultura saem como bolhas arredondadas com marching cubes, mesmo em alta resolução ao longo das arestas. Que mudança resolve a causa?",
+        "answers": [
+          "Colocar um vértice dentro de cada célula a partir das normais da superfície, como faz o dual contouring",
+          "Fazer a média das normais dos triângulos vizinhos, para que cada aresta do cristal tenha sombreamento suave",
+          "Usar células de transição do Transvoxel, que adicionam detalhe onde duas resoluções da grade se encontram"
+        ],
+        "why": "O marching cubes coloca vértices apenas nas arestas da grade, então não consegue posicionar um canto dentro de uma célula. Um método dual consegue. Fazer a média das normais suaviza ainda mais as arestas."
+      }
+    ]
+  }
+}

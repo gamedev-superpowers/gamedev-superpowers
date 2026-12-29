@@ -1,0 +1,112 @@
+{
+  "source": "e6131b4befb2",
+  "title": "Como DOOM enviava um jogo inteiro como apertos de botão",
+  "tldr": {
+    "problem": "Quatro computadores precisavam mostrar ==os mesmos monstros, portas e balas==, sem ==nenhuma máquina central== guardando a versão oficial.",
+    "trick": "Enviar ==só o que cada jogador apertou==, e deixar cada computador ==rodar o mesmo jogo== a partir do mesmo começo.",
+    "price": "Todos ==esperam o mais lento==, e se dois jogos se afastarem, ==o DOOM para com um erro==.",
+    "steal": "Faça o seu jogo ==se repetir exatamente a partir das entradas==, e depois grave essas entradas: um replay custa ==alguns bytes por passo==."
+  },
+  "facts": [
+    [
+      "Relógio",
+      "35 tics por segundo",
+      "O jogo avança em passos fixos, qualquer que seja a velocidade do computador que desenha a imagem."
+    ],
+    [
+      "Jogadores",
+      "até 4",
+      "O mesmo limite está escrito no código-fonte e no relato de Romero sobre o código de rede."
+    ],
+    [
+      "Rede",
+      "peer to peer",
+      "Cada computador rodava o jogo inteiro e trocava atualizações com os outros, sem servidor."
+    ],
+    [
+      "Arquivo de demo",
+      "4 bytes por tic",
+      "Para cada jogador, a gravação guarda frente, lateral, giro e botões, e nenhuma posição."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Corte o tempo em fatias iguais",
+      "text": [
+        "O DOOM não move o mundo pelo tempo que o último quadro levou. Ele anda em ==tics==, 35 por segundo, e cada tic avança jogadores e monstros um passo. [[defs]]",
+        "Um computador que fica para trás roda vários tics antes de desenhar a próxima imagem. Máquinas rápidas e lentas fazem o mesmo trabalho na mesma ordem e diferem só na frequência com que você as vê. [[net]]"
+      ],
+      "number": [
+        "35",
+        "tics de tempo de jogo em cada segundo"
+      ]
+    },
+    {
+      "title": "Encolha um jogador num único registro",
+      "text": [
+        "Antes de um tic rodar, teclado e mouse são reduzidos a um ==comando minúsculo==: andar para frente ou para trás, dar um passo para o lado, virar, uma letra de chat e os botões, mais um número usado como verificação. [[cmd]]",
+        "O mesmo registro comanda o seu marine quando você joga sozinho e viaja para os outros computadores no multiplayer. O jogo lê comandos, então não precisa saber de onde eles vieram. [[cmd]] [[game]]"
+      ]
+    },
+    {
+      "title": "Sorteie a chance de uma lista fixa",
+      "text": [
+        "Os monstros ainda precisam te surpreender. O código traz uma ==tabela de 256 números==, escrita no próprio código, e cada rolagem de dado lê o próximo. Um novo jogo volta ao começo da tabela. [[rnd]] [[game]]",
+        "Há duas posições de leitura. As decisões dos monstros usam uma; o tom aleatório de um som e o rosto que se contorce na barra de status usam a outra. Assim, quando só um computador toca um som, os monstros dele ainda sorteiam os mesmos números que os dos outros. [[rnd]] [[sound]] [[face]]"
+      ]
+    },
+    {
+      "title": "Espere por todos",
+      "text": [
+        "Um tic não pode rodar antes que os comandos dele tenham chegado de ==todos os jogadores==. Isso se chama lockstep, e é por isso que os computadores ficam juntos mesmo enviando tão pouco. [[net]]",
+        "As redes perdem pacotes. Cada pacote pode repetir os comandos dos tics recentes, e um computador que percebe um buraco para e pede que os comandos que faltam sejam enviados de novo. [[net]]"
+      ]
+    },
+    {
+      "title": "Grave os controles, não o jogo",
+      "text": [
+        "Uma demo é um cabeçalho curto, com o mapa, o nível de habilidade e as outras configurações, seguido de ==quatro bytes para cada jogador em cada tic==. Reproduzi-la roda o jogo de novo e lê os comandos do arquivo. [[game]]",
+        "O giro é arredondado para caber em um byte. Então o jogo que está gravando lê o próprio registro de volta antes de usá-lo, e o jogador se move exatamente como a reprodução vai se mover. [[game]]"
+      ],
+      "number": [
+        "4 bytes",
+        "por jogador por tic em uma demo"
+      ]
+    },
+    {
+      "title": "Pergunte se vocês ainda concordam",
+      "text": [
+        "O determinismo pode se quebrar sem que ninguém perceba. Então, num jogo em rede, cada comando leva um ==pequeno valor de verificação== tirado da posição daquele jogador alguns tics antes. [[game]]",
+        "Cada computador compara esse valor com o que ele mesmo calculou. Se os dois forem diferentes, o jogo fecha com uma mensagem de falha de consistência, em vez de deixar os jogadores se afastarem para lutas diferentes. [[game]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Avance a jogabilidade em passos fixos, e deixe só o desenho rodar na velocidade da máquina.",
+    "Dê à jogabilidade o seu próprio gerador aleatório, separado do que sons e partículas usam.",
+    "Alimente a simulação com um registro de comandos, para que teclado, rede e arquivo de replay pareçam iguais para ela.",
+    "Compare um pequeno checksum entre as máquinas, para que um desync seja reportado em vez de seguido adiante."
+  ],
+  "avoid": [
+    "Os jogadores estão longe uns dos outros na internet. O lockstep faz todos sentirem a pior conexão.",
+    "Sua física ou sua matemática difere entre plataformas. Uma diferença minúscula cresce até virar outro jogo.",
+    "Jogadores entram ou voltam no meio da partida. Enviar só as entradas não dá nada a partir do que um retardatário possa começar."
+  ],
+  "sources": {
+    "game": "A gravação de demo, a reprodução da demo e a verificação que para um jogo cujas máquinas discordam.",
+    "net": "O laço do lockstep: quando um tic pode rodar, e o que acontece com um pacote perdido.",
+    "rnd": "O gerador de números aleatórios inteiro cabe numa tela.",
+    "sound": "Cada computador decide o que o seu próprio jogador pode ouvir, e sorteia o tom separadamente.",
+    "face": "A barra de status, com o rosto que usa a outra rolagem.",
+    "cmd": "O registro de um jogador para um tic, com um comentário dizendo para que ele serve.",
+    "defs": "A taxa de tics e o limite de jogadores.",
+    "romero": "Um cofundador conta como o multiplayer foi escolhido e como funcionou pela primeira vez."
+  },
+  "tried": [
+    "Romero chama o peer to peer de escolha rápida e suja em relação a cliente e servidor. Funcionava bem para dois jogadores e servia para quatro, então a id limitou nisso.",
+    "O multiplayer veio por último. Romero escreve que foi em novembro, um mês antes do lançamento, e nada tinha sido feito nesse sentido. Quando passou a funcionar, cada mapa precisou ser alterado para se adequar aos novos modos."
+  ],
+  "quotes": [
+    "Em vez de um único computador central controlando e monitorando toda a ação entre dois e quatro jogadores, cada computador rodaria o jogo e se sincronizaria com os outros."
+  ]
+}

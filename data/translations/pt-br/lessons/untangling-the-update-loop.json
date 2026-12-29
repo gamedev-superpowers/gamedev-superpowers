@@ -1,0 +1,52 @@
+{
+  "source": "d0365992460f",
+  "name": "Desembaraçando o loop de atualização",
+  "title": "Ordem do loop de atualização: corrija bugs de um frame de atraso",
+  "tagline": "Rode o frame em fases fixas para que todo objeto leia um mundo consistente",
+  "text": "Seu personagem treme na tela enquanto o fundo rola suavemente. Um míssil teleguiado às vezes acerta e às vezes atravessa o alvo. Uma bala disparada neste frame se move duas vezes. Nenhum desses bugs está no objeto que se comporta mal; todos vêm do momento em que cada objeto atualiza em relação aos outros.\n\nEm um jogo pequeno, todo objeto tem uma função de atualização, e o loop as chama na ordem em que estão em uma lista, geralmente a ordem em que foram criados. Então a ordem vira comportamento oculto: a câmera, criada primeiro, segue a posição do jogador do ==frame anterior==, e a distância entre os dois muda com cada tempo de frame, o que causa a tremedeira. Objetos criados no meio da atualização rodam no mesmo frame ou não dependendo de onde caem na lista. Os capítulos Game Loop e Update Method de Robert Nystrom descrevem essa armadilha.\n\nA solução é dividir o frame em ==fases== que sempre rodam na mesma ordem: ler entrada, rodar lógica de gameplay, avançar física, mover câmeras e depois desenhar. Dentro de uma fase, a ordem não deve importar; entre fases, ela é fixa. Criações e remoções feitas durante uma fase esperam em uma fila e são aplicadas na fronteira da fase (==mudanças adiadas==). Overwatch roda seus sistemas em uma ordem fixa a cada tick. O custo é um pouco de planejamento: cada pedaço de código precisa declarar a qual fase pertence.",
+  "sections": {
+    "When to use it": "Use fases desde o primeiro protótipo que tenha câmera, física e mais do que alguns objetos interagindo. Engines já têm isso (Update/FixedUpdate/LateUpdate no Unity, tick groups na Unreal); a lição é colocar cada script na fase certa. Quando você se pegar escrevendo números de “ordem de execução” em dezenas de scripts, as fases estão grossas demais: adicione uma nova, em vez de ordenar scripts um por um.",
+    "Implementation example": "```\nPHASES = [INPUT, GAMEPLAY, PHYSICS, POST_PHYSICS, RENDER]\nfunction frame(dt):\n    for phase in PHASES:\n        for obj in registered[phase]: obj.update(dt)\n        applyQueuedSpawnsAndDestroys()    // nunca no meio da fase\n\ncamera.register(POST_PHYSICS)   // lê o jogador depois que ele se moveu\nplayer.register(GAMEPLAY)\n```",
+    "Common mistakes": "Depender da ordem da lista ou de criação, que muda quando alguém adiciona um objeto. Seguir o jogador com a câmera na mesma fase do jogador, fazendo-a atrasar um frame dependendo da ordem. Criar ou deletar objetos enquanto itera a lista, fazendo algumas atualizações serem puladas ou duplicadas. Corrigir bugs de ordem com números de prioridade por script até ninguém saber a ordem real. Ler o estado de outro objeto na mesma fase em que ele está sendo escrito, o que vira uma condição de corrida no momento em que a fase ganha multithreading.",
+    "Why it matters today": "Bugs de ordem crescem com o tamanho da equipe e com o multithreading. LateUpdate no Unity, tick groups na Unreal e ordenação de sistemas em ECS são todos a mesma ideia, e conhecer isso é a diferença entre corrigir uma tremedeira em um minuto e persegui-la por uma semana."
+  },
+  "question": {
+    "question": "Sua câmera segue o jogador sem suavização. O jogador treme alguns pixels enquanto o fundo rola suavemente, e tempos de frame irregulares pioram o problema. Qual é a causa provável?",
+    "answers": [
+      "A câmera se move antes do jogador, então usa a posição do frame anterior",
+      "O sprite tem filtragem, então pequenos movimentos da câmera viram borrão",
+      "Frames curtos movem o jogador menos de um pixel, o que acaba arredondado"
+    ],
+    "why": "A câmera está sempre um frame atrás, e essa distância é velocidade × tempo de frame, então ela muda quando os tempos de frame mudam. Mova a câmera depois do jogador, em LateUpdate ou em um tick group após a física. Filtragem não move um sprite, e arredondamento erra por menos de um pixel.",
+    "practice": [
+      {
+        "question": "Quando um inimigo é destruído durante o loop de atualização, o inimigo seguinte na lista às vezes perde sua atualização. O que você muda?",
+        "answers": [
+          "Enfileirar remoções e aplicá-las depois do loop",
+          "Mover inimigos mortos para o fim da lista na hora",
+          "Deixar um inimigo ser removido apenas pela própria atualização"
+        ],
+        "why": "Alterar uma lista enquanto a percorre desloca o que está no índice atual. Mover o morto, ou deixá-lo se remover, ainda altera a lista no meio da iteração."
+      },
+      {
+        "question": "Sua câmera segue o jogador dentro do passo fixo de 60 Hz, junto com o gameplay e a física. Em telas de outras taxas, a visão se move aos trancos. O que você muda?",
+        "answers": [
+          "Rodá-la uma vez por frame em posições interpoladas",
+          "Subir o passo fixo para 144 Hz para tudo",
+          "Rodá-la primeiro em cada passo, antes do jogador"
+        ],
+        "why": "Alguns frames não recebem nenhum passo e outros recebem dois, então a câmera precisa rodar por frame e ler posições interpoladas entre passos. Uma nova taxa fixa combina no máximo com uma tela, e rodar primeiro adiciona um passo de atraso."
+      },
+      {
+        "question": "Sua fase de gameplay agora roda em várias threads, e um seguidor às vezes lê seu líder no meio de um movimento. O que você muda?",
+        "answers": [
+          "Fazer seguidores lerem em uma fase após o movimento",
+          "Dar ao líder uma prioridade maior na fase",
+          "Criar o líder antes de qualquer um de seus seguidores"
+        ],
+        "why": "Dentro de uma fase que roda em paralelo não há ordem em que confiar, então a escrita e a leitura precisam de uma fronteira de fase entre elas. Um número de prioridade ou ordem de criação só valia para uma única lista."
+      }
+    ]
+  },
+  "hint": "O mesmo herói, câmera e tempos de frame nas duas faixas. Em cima: todo objeto atualiza na ordem em que foi criado, e a câmera foi criada antes do herói, então ela enquadra o herói onde ele estava no frame anterior. Embaixo: o loop roda fases fixas (entrada, movimento, câmera, desenho), então a câmera sempre lê a posição deste frame. O gráfico mostra onde o herói cai na tela, frame a frame."
+}

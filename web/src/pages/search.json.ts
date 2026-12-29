@@ -32,17 +32,20 @@ export const sitePages = (language: string) =>
     return { kind: 'page', name, note, url: own ?? url(address), words: also, english: own === undefined || undefined };
   });
 
-/** The ready paths. Their pages are in English, and another language has their names. */
+/** The ready paths in one language. */
 export const readyPaths = (language: string) =>
-  pathShelvesIn(language).flatMap(({ paths }) => paths).map((path): SearchEntry => ({
-    kind: 'path',
-    name: language === 'en' ? path.title : path.name,
-    note: path.pitch,
-    url: path.url,
-    names: path.terms.join(' '),
-    words: `${path.title} ${path.description}`.toLowerCase(),
-    english: language !== 'en' || undefined,
-  }));
+  pathShelvesIn(language).flatMap(({ paths }) => paths).map((path): SearchEntry => {
+    const own = pathIn(language, `learn/${path.id}/`);
+    return {
+      kind: 'path',
+      name: language === 'en' ? path.title : path.name,
+      note: path.pitch,
+      url: own ?? path.url,
+      names: path.terms.join(' '),
+      words: `${path.title} ${path.description}`.toLowerCase(),
+      english: own === undefined || undefined,
+    };
+  });
 
 const art = (name: string, note: string, path: string, words: string): SearchEntry => ({ kind: 'art', name, note, url: url(path), words });
 

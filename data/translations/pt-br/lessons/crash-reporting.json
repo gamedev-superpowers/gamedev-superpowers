@@ -1,0 +1,42 @@
+{
+  "source": "2192cf117c80",
+  "name": "Relatórios de crash e minidumps",
+  "title": "Relatórios de crash, minidumps e símbolos para jogos",
+  "tagline": "O crash acontece no PC de um estranho, então traga o suficiente para casa para depurar",
+  "text": "Um jogador escreve que o jogo “simplesmente fecha”. Você não consegue reproduzir, não sabe qual é o driver dele, e a maioria dos jogadores não escreve nada. Um ==relator de crash== transforma esse silêncio em um arquivo: o que estava carregado, o que cada thread fazia e por que o processo morreu.\n\nO arquivo comum é um ==minidump==: a lista de módulos carregados, os registradores de cada thread e a memória da pilha, e alguns dados sobre a máquina, pequeno o bastante para enviar. Sozinho, ele é uma coluna de endereços. Transformá-los de volta em funções e linhas é a ==simbolização==, e ela exige os arquivos de símbolos exatamente daquele build, que você guarda do seu lado e nunca distribui. Perder os símbolos de um build lançado deixa os crashes dele ilegíveis para sempre.\n\nA parte complicada é gravar o arquivo a partir de um processo que já está quebrado. A memória dele pode estar corrompida e a pilha pode ter sumido, então o Crashpad, a biblioteca do projeto Chromium, faz o trabalho num ==segundo processo== que vigia o jogo. Mesmo assim, algumas mortes não deixam nada: uma pilha estourada ou uma falha rápida forçada pode encerrar o processo antes de qualquer handler rodar.\n\nOs relatórios também precisam ser lidos. A ArenaNet, de Guild Wars, oferecia enviar um relatório depois de um crash, e alguns descreviam coisas que não podiam acontecer. A equipe acrescentou ao loop do jogo um pequeno autoteste, que calcula respostas conhecidas em um bloco de memória. Ele falhou em cerca de 1% dos computadores que rodavam o jogo: memória ruim, overclock, calor. Esses jogadores foram avisados sobre o próprio hardware, e os programadores pararam de caçar bugs que não eram deles.",
+  "sections": {
+    "When to use it": "Adicione antes de a primeira build sair da sua equipe, porque o primeiro hardware que você não tem é onde os crashes começam. Use o relator da sua engine ou um serviço hospedado, a menos que tenha motivo para rodar o servidor você mesmo. Um jogo web precisa de coleta de erros e de stack com source maps em vez de minidumps, e as plataformas de console trazem os próprios relatórios e regras.",
+    "Implementation example": "```\n// at build time, for every build you hand to anyone\nbuild_id = hash(commit, config, platform)\narchive(symbols_from_unstripped_binaries, key=build_id)   // PDB, dSYM, ELF\n\n// at start-up\nstart_handler_process(database_dir, upload_url)           // not inside the game\nannotate(\"build\", build_id)\n\n// while playing: cheap facts, set before anything can crash\nannotate(\"level\", name);  annotate(\"gpu\", adapter);  annotate(\"last_action\", a)\n\n// next launch, if a dump is waiting\nif player_agrees(): upload(dump)        // else delete it\n\n// server\nstack = symbolicate(dump, symbols_for(dump.modules))\nbucket = signature(top_game_frames(stack))\nrank buckets by players affected, not by report count\n```",
+    "Common mistakes": "Lançar sem arquivar os símbolos, ou arquivar um rebuild que só parece igual. Gravar o dump a partir do próprio handler da thread que travou. Enviar sem perguntar: um dump pode conter o que estava na memória, inclusive nomes e senhas. Dumps completos de memória por padrão, grandes demais para enviar. Ordenar pelo número de relatórios, para que uma máquina presa num loop de crash pareça o bug principal. Tratar travamentos ou mortes por falta de memória como cobertos quando o seu handler só vê exceções. Nunca testar o pipeline com um crash provocado num build de lançamento."
+  },
+  "question": {
+    "question": "Seus relatórios de crash mostram só endereços para o build que você lançou no mês passado. A máquina de build foi limpa desde então. O que deveria ter sido feito?",
+    "answers": [
+      "Arquivar os arquivos de símbolos de cada build distribuído, indexados pelo identificador que aparece nos dumps",
+      "Distribuir os arquivos de símbolos junto com o jogo, para que os relatórios cheguem com nomes de funções",
+      "Recompilar o mesmo commit quando um relatório chegar e ler o relatório com os símbolos novos"
+    ],
+    "why": "Só os símbolos gerados com aqueles binários têm certeza de bater. Um rebuild pode mover código, e distribuir os símbolos aumenta o download e entrega os seus nomes.",
+    "practice": [
+      {
+        "question": "Um grupo de crash tem 5.000 relatórios de 12 instalações, outro tem 900 relatórios de 800 instalações. Qual olhar primeiro?",
+        "answers": [
+          "O de 800 instalações, porque ele impede muito mais pessoas de jogar",
+          "O de 5.000 relatórios, porque a frequência mostra como é fácil de atingir",
+          "Nenhum, até que os relatórios sejam combinados com descrições escritas dos jogadores"
+        ],
+        "why": "Uma máquina presa num loop pode mandar o mesmo crash o dia inteiro. Instalações distintas mostram quantos jogadores são afetados; o outro grupo pode ser só uma configuração ruim."
+      },
+      {
+        "question": "Alguns jogadores travam, mas nenhum dump é gravado, mesmo com um handler dentro do processo. Qual é um motivo provável?",
+        "answers": [
+          "A pilha foi estourada ou o sistema encerrou o processo antes de o handler poder rodar",
+          "O servidor de upload recusou os relatórios por serem maiores que o limite de tamanho",
+          "Os jogadores recusaram o consentimento, então o handler nunca recebeu a exceção"
+        ],
+        "why": "Algumas falhas matam o processo sem disparar uma exceção. Um vigia externo ou a coleta de dump do próprio sistema pega mais delas; o consentimento só controla o envio."
+      }
+    ]
+  },
+  "hint": "Provoque um crash, ou mexa nas teclas da memória para inverter bits. Depois encontre os símbolos que combinam com o relatório."
+}

@@ -1,0 +1,86 @@
+{
+  "source": "a3e32011866e",
+  "name": "Splines: Bezier, Catmull-Rom e comprimento de arco",
+  "title": "Splines Bezier vs Catmull-Rom e comprimento de arco",
+  "tagline": "curvas suaves por pontos, percorridas em velocidade constante",
+  "text": "Um designer monta um trilho com dez pontos. Trace linhas retas entre eles e o carrinho dá trancos em cada curva. Ajuste uma curva passando por eles e surgem dois problemas novos: o carrinho acelera e desacelera sem motivo, e a câmera sobre ele vira de cabeça para baixo de repente.\n\nUma ==spline== é um caminho suave feito de trechos cúbicos curtos. Um trecho Bezier tem duas extremidades e duas alças que você pode arrastar; um trecho Hermite dá as velocidades nas extremidades (alça = ponto + velocidade / 3, então são a mesma curva). ==Catmull-Rom== precisa só dos pontos: cada tangente vem dos vizinhos e a curva passa por todos os pontos, o que combina com caminhos de câmera e trilhos. Use a versão centrípeta (espaçamento de nós = distância elevada a 0,5); Yuksel e colegas mostraram que é a única que não forma cúspides nem laços dentro de um trecho.\n\nDepois resolva as duas armadilhas. O parâmetro t não é distância, então avançar t em taxa constante faz correr nos trechos mais espaçados; monte uma tabela de ==comprimento de arco== por segmento e inverta-a para mover em metros por segundo reais. E o frame de Frenet clássico vira em cada ponto de inflexão, então carregue um frame de rotação mínima ao longo da curva e adicione roll por cima. O custo é de alguns kilobytes de tabelas por spline, reconstruídas apenas quando um ponto se move.",
+  "sections": {
+    "When to use it": "Use splines para qualquer coisa que siga um caminho suave: estradas, trilhos, rios, cabos e tubos, carrinhos de câmera, rotas de patrulha, cercas e props posicionados ao longo de uma linha, e caminhos editáveis por designers em geral. Não use para uma trajetória física (integre-a), para uma rota vinda de um pathfinder (suavize a polyline depois, se precisar) nem para um caminho que precisa ficar dentro de um corredor: Catmull-Rom pode ultrapassar os limites, então use Bezier com alças explícitas e limitadas ali. Bordas de pista também não são splines da linha central: o offset de uma Bezier não é uma Bezier, e um offset interno se autointersecta quando o raio da curva é menor que o offset, então amostre e gere uma polyline para as bordas.",
+    "Implementation example": "```\n// Catmull-Rom centrípeta por P0..P3  ->  alças Bezier para o trecho P1 -> P2\nt1 = |P1-P0|^0.5;  t2 = t1 + |P2-P1|^0.5;  t3 = t2 + |P3-P2|^0.5      // t0 = 0\nm1 = (t2-t1) * ((P1-P0)/t1 - (P2-P0)/t2 + (P2-P1)/(t2-t1))\nm2 = (t2-t1) * ((P2-P1)/(t2-t1) - (P3-P1)/(t3-t1) + (P3-P2)/(t3-t2))\nh0 = P1 + m1/3;   h1 = P2 - m2/3\n\n// tabela de comprimento de arco e inversa\ntable[0] = 0\nfor i in 1..N: table[i] = table[i-1] + |eval(i/N) - eval((i-1)/N)|\nfunction tAtDistance(s):                      // busca binária e lerp dentro da célula\n    i = clamp(upperBound(table, s), 1, N); f = (s - table[i-1]) / (table[i] - table[i-1])\n    return (i - 1 + f) / N\n\n// frame de rotação mínima, reflexão dupla: x = posição, t = tangente, r = normal\nv1 = x1 - x0;  rL = r0 - (2/(v1.v1)) * (v1.r0) * v1;  tL = t0 - (2/(v1.v1)) * (v1.t0) * v1\nv2 = t1 - tL;  r1 = rL - (2/(v2.v2)) * (v2.rL) * v2;  s1 = cross(t1, r1)\n```",
+    "Common mistakes": "Avançar t em taxa constante, fazendo a velocidade mudar conforme o espaçamento dos pontos de controle; percorra por distância usando uma tabela de comprimento de arco. Usar Catmull-Rom uniforme em pontos com espaçamento irregular, o que gera overshoot, laços e cúspides; use a parametrização centrípeta. Orientar estrada, câmera ou trem com o frame de Frenet, que vira em inflexões e é indefinido em retas; use um frame de rotação mínima e um roll separado. Unir segmentos Bezier apenas com continuidade C0, fazendo a velocidade saltar na junção; deixe as alças colineares (G1) e, para câmeras e trilhos, iguale também velocidade (C1) e curvatura (G2) para evitar trancos laterais. Espaçar anéis de extrusão por t em vez de por distância, o que estica UVs e triângulos; espace por distância e adicione anéis onde a curvatura for alta. Reconstruir a tabela de comprimento de arco a cada frame em vez de apenas quando um ponto muda."
+  },
+  "family": {
+    "intro": "Tipos de trechos de curva, do mais simples ao mais suave.",
+    "rows": [
+      {
+        "name": "Linear (polyline)",
+        "when": "clássico",
+        "idea": "Segmentos retos entre os nós.",
+        "cost": "O menor.",
+        "good": "Exata, comprimento de arco trivial, sem overshoot.",
+        "bad": "Quinas: a velocidade salta em cada nó (apenas C0)."
+      },
+      {
+        "name": "Bezier cúbica",
+        "when": "anos 1960",
+        "idea": "Duas extremidades e duas alças; a curva parte em direção a uma alça e chega vinda da outra.",
+        "cost": "Algumas multiplicações por amostra; comprimento de arco precisa de tabela ou integração numérica.",
+        "good": "Controle visual e direto; junções são G1 quando as alças são colineares; sem overshoot além do casco convexo.",
+        "bad": "Não passa pelas alças; C2 ao longo de uma spline perde controle local."
+      },
+      {
+        "name": "Hermite",
+        "when": "clássico",
+        "idea": "Extremidades mais vetores tangentes (velocidade); as mesmas curvas da Bezier com outra descrição.",
+        "cost": "Igual à Bezier.",
+        "good": "Natural para curvas de animação onde você define a velocidade diretamente.",
+        "bad": "É fácil errar a magnitude das tangentes."
+      },
+      {
+        "name": "Catmull-Rom (uniforme ou cardinal)",
+        "when": "1974",
+        "idea": "Passa por todos os pontos; as tangentes vêm dos pontos vizinhos.",
+        "cost": "Igual à Bezier após a conversão.",
+        "good": "Só precisa editar pontos; ótima para caminhos de câmera e trilhos.",
+        "bad": "Com pontos espaçados de forma irregular, dá overshoot e pode formar laços e cúspides."
+      },
+      {
+        "name": "Catmull-Rom centrípeta",
+        "when": "2009",
+        "idea": "Catmull-Rom com espaçamento de nós igual à raiz quadrada da distância entre os pontos.",
+        "cost": "Uma raiz quadrada por segmento.",
+        "good": "Sem cúspides nem autointerseções dentro de um segmento, pouco overshoot.",
+        "bad": "Ainda é apenas C1 e pode abaular onde os pontos são muito desiguais."
+      },
+      {
+        "name": "B-spline cúbica uniforme",
+        "when": "clássico",
+        "idea": "Funções de base suaves que dão continuidade C2; a curva não passa pelos pontos de controle.",
+        "cost": "Semelhante à Bezier.",
+        "good": "Mais suave que Bezier e Catmull-Rom; forte controle local.",
+        "bad": "Os pontos de controle não ficam sobre a curva, o que dificulta o trabalho dos designers."
+      }
+    ]
+  },
+  "question": {
+    "question": "Um carrinho de mina segue um trilho curvo. A cada frame você soma velocidade × dt ao parâmetro t da curva. O carrinho dispara nos trechos longos e se arrasta nos curtos. Como manter a velocidade constante?",
+    "answers": [
+      "Montar uma tabela de comprimentos ao longo da curva e buscar o t correspondente à distância",
+      "Adicionar pontos de controle nas retas, para que t passe por mais trechos ali",
+      "Usar Catmull-Rom, onde passos iguais de t sempre percorrem a mesma distância"
+    ],
+    "why": "t só indica o quanto você avançou dentro de um trecho, e os trechos têm comprimentos diferentes. Com uma tabela de comprimento de arco você avança em metros e busca o t correspondente. Mais pontos só mudam o problema de lugar. Catmull-Rom é uma curva prática passando pelos pontos, mas passos iguais de t também percorrem distâncias diferentes nela.",
+    "practice": [
+      {
+        "question": "A câmera de uma montanha-russa olha ao longo do trilho e usa a direção “para cima” do mundo para se manter nivelada. Toda vez que o trilho aponta direto para cima, a visão vira 180 graus. Qual é a correção?",
+        "answers": [
+          "Carregar a última direção “para cima” ao longo do trilho e girá-la só o necessário",
+          "Manter o trilho abaixo de 85 graus, para que nunca aponte exatamente para cima",
+          "Usar precisão double, para que o cálculo nunca chegue a zero"
+        ],
+        "why": "Quando o trilho aponta na mesma direção que o “para cima” do mundo, nada diz à câmera qual lado é a sua direita. Ela pode então pular para o outro lado. Um frame de rotação mínima parte da direção que tinha no instante anterior e a ajusta aos poucos. Limitar a 85 graus tira a subida vertical do designer. Mais precisão não resolve, porque as duas direções são realmente iguais."
+      }
+    ]
+  },
+  "hint": "Arraste os pontos brancos. Aproxime dois deles: a curva uniforme forma um laço, a centrípeta só aperta. Os dormentes à direita estão a 1 m de distância, e o carrinho ali mantém uma só velocidade."
+}

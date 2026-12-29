@@ -1,0 +1,50 @@
+{
+  "source": "a2c3d34fc293",
+  "name": "Texturização virtual",
+  "title": "Texturização virtual: como funciona o MegaTexture",
+  "tagline": "Carregue apenas os tiles sob a câmera",
+  "text": "Um penhasco preenche o horizonte, mas o jogador consegue ler um pequeno pedaço de grafite. O streaming de mips inteiros traz detalhes para o penhasco inteiro. Uma ==textura virtual== divide cada nível em páginas. Uma ==tabela de páginas== aponta para um cache físico menor, e o feedback informa ao streamer quais tiles estão faltando. A consulta extra, as bordas de página e as requisições atrasadas são o preço de um conjunto de trabalho menor.\n\nA id Software lançou essa ideia na id Tech 5 para Rage: cada superfície de um nível puxava dados de uma única textura gigantesca e exclusiva, transmitida em pequenas ==páginas== com alguns texels de borda para que a filtragem nunca leia dados de um vizinho. Um ==passe de feedback== em baixa resolução grava qual página e mip cada pixel precisa; a CPU lê esse resultado de volta, carrega as páginas ausentes no cache físico e atualiza a tabela de páginas.\n\nO custo aparece quando a câmera gira rápido: as requisições chegam um frame ou mais atrasadas, então o shader recorre a um mip mais grosso e os detalhes surgem de repente. Cada leitura de textura também vira duas leituras dependentes, e a filtragem anisotrópica exige bordas mais largas. Hoje as engines usam isso para terrenos e grandes superfícies únicas, em vez de para todo material.",
+  "sections": {
+    "Implementation example": "Arraste a viewport pelo mapa. Molduras coloridas mostram quais páginas detalhadas estão prontas. Reduza o cache e revisite o mesmo ponto. Uma página ausente deve exibir um pai mais grosso até o upload terminar.",
+    "Why it matters today": "A demonstração de textura esparsa de Barrett separa endereços lógicos do armazenamento físico. O trabalho de MegaTexture na id Tech 5 mostra por que a ordem do feedback importa. Se um corte de câmera requisitar milhares de filhos primeiro, regiões inteiras podem continuar borradas enquanto um canto fica nítido."
+  },
+  "question": {
+    "question": "Um corte de câmera revela fragmentos da cidade anterior no novo terreno por um frame. Qual invariante está faltando?",
+    "answers": [
+      "Remover mapeamentos antigos antes de reutilizar o slot e publicar apenas páginas concluídas",
+      "Aumentar a largura da borda do tile antes de aplicar filtragem anisotrópica",
+      "Mudar o feedback para um mip mais grosso mantendo os mesmos mapeamentos"
+    ],
+    "why": "Um endereço obsoleto pode apontar para bytes perfeitamente válidos pertencentes a outra página. Recorrer ao pai é seguro enquanto um novo upload está em andamento.",
+    "practice": [
+      {
+        "question": "Seu terreno com textura virtual mostra linhas finas de cor errada ao longo das bordas das páginas, principalmente visto em ângulo raso com filtragem anisotrópica. O que você muda?",
+        "answers": [
+          "Dar a cada página uma borda mais larga de texels",
+          "Dar ao cache físico mais slots de página",
+          "Dar mais resolução ao passe de feedback"
+        ],
+        "why": "A filtragem lê além da borda de uma página, invadindo um vizinho não relacionado no cache, e uma anisotropia mais forte alcança mais longe. Mais slots ou feedback mais fino mudam quais páginas são carregadas, não o que está ao lado delas."
+      },
+      {
+        "question": "Seu jogo repete uma única textura de tijolo em todas as paredes, e quase toda ela fica visível de uma vez. Um colega quer usar texturização virtual para economizar memória. O que você escolhe?",
+        "answers": [
+          "Streaming simples de níveis de mip inteiros",
+          "Páginas virtuais com um cache pequeno",
+          "Páginas virtuais com um cache maior"
+        ],
+        "why": "A texturização virtual economiza memória quando apenas pequenas partes de uma superfície enorme são lidas. Aqui quase toda a textura é necessária, então você pagaria por tabelas de páginas, bordas e uma leitura extra economizando muito pouco."
+      },
+      {
+        "question": "Após um giro rápido, um canto do terreno fica nítido enquanto grandes áreas continuam muito borradas por segundos. Os uploads são limitados por frame. O que você muda?",
+        "answers": [
+          "Carregar primeiro os pais mais grossos das páginas visíveis",
+          "Carregar primeiro as páginas mais detalhadas do centro",
+          "Carregar as páginas na ordem em que o feedback as listou"
+        ],
+        "why": "Alguns pais mais grossos cobrem toda a visão de uma vez, e depois o detalhe preenche o resto. Carregar páginas finas primeiro gasta o orçamento em pequenos trechos, onde quer que eles estejam."
+      }
+    ]
+  },
+  "hint": "Páginas verdes estão residentes. Uma moldura amarela marca a visão solicitada. Tiles ausentes usam um pai mais grosso em vez de dados obsoletos."
+}

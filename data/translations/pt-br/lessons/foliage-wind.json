@@ -1,0 +1,78 @@
+{
+  "source": "43ac74607267",
+  "name": "Animação de folhagem ao vento",
+  "title": "Animação de folhagem ao vento no vertex shader",
+  "tagline": "dobre tronco, galhos e folhas no vertex shader, uma camada por vez",
+  "text": "Observe uma árvore em uma tempestade: o tronco se inclina devagar, os galhos balançam um pouco mais rápido e com um leve atraso, e as folhas vibram mais rápido que tudo. Uma árvore de jogo que apenas balança como uma peça rígida parece papelão, e uma que oscila com uma única onda senoidal parece gelatina.\n\nJogos simulam vento real com três camadas empilhadas movidas no ==vertex shader==, sem nenhuma física. O quanto cada vértice se move depende de onde ele fica na árvore, e isso é ==gravado no mesh== como dados: vertex colors para altura, rigidez e uma fase por folha, e para os galhos a posição da articulação em torno da qual giram. Crysis da Crytek (Tiago Sousa, GPU Gems 3) chamou as camadas de main bending e detail bending; o SpeedTree aplica a árvore inteira, depois os galhos, depois as folhas, cada um mais rápido que o anterior; o Pivot Painter da Unreal grava o pivô de cada galho em uma textura para que ele gire em torno da articulação real em vez de deslizar de lado.\n\nIsso custa algumas dezenas de instruções por vértice, então o preço está na credibilidade, não no tempo. Limite a curvatura, mantenha cada vértice à mesma distância da raiz para os galhos não esticarem como elástico, dê a cada árvore sua própria fase e conduza a floresta inteira a partir de uma única ==direção do vento== e de uma textura de rajadas em deslocamento, para que você veja a rajada correr pelas colinas.",
+  "sections": {
+    "When to use it": "Use em árvores, arbustos, cipós, estandartes e grama: qualquer planta repetida centenas de vezes. Custa um punhado de instruções de vértice e funciona com instancing. Não rode as três camadas em árvores distantes ou low-poly. Acima de cerca de 50 a 80 m (um valor inicial), a vibração das folhas vira ruído sub-pixel, então descarte-a, e na troca para billboard use uma única inclinação senoidal ou nenhuma. Não use vento em shader quando o vento precisa empurrar o jogador, uma corda ou um objeto de física, porque a CPU nunca vê o resultado; mantenha um campo de vento na CPU para o gameplay e alimente o shader a partir dele, como Ghost of Tsushima faz com volumes de vento. Em meshes Nanite na Unreal, vento via WPO força bounds de culling conservadores, então use Nanite skinning ou reserve orçamento para isso.",
+    "Implementation example": "```\n// por vértice, antes da transformação da câmera. Gravado no mesh: height 0..1, pivot, phases, leafWeight\ngust   = sample(gustTex, treePos.xz * 0.02 - windDir.xz * time * 0.05)   // 0..1, percorre o campo\nwind   = windStrength * (0.5 + 0.5 * gust)       // windStrength 0..1\nphase  = hash(treePos) * 6.28                    // árvores não devem balançar em uníssono\n// 1. galho: gira em torno da própria articulação enquanto a árvore ainda está reta\nang    = sin(time * 1.1 + phase + branchPhase) * 0.25 * wind\npos    = pivot + rotate(pos - pivot, cross(up, windDir), ang)\n// 2. tronco: inclina a árvore inteira, galhos incluídos, sem mudar a distância até a raiz\nlen    = length(pos - root)\nif (len > 0) {\n  pos += windDir * wind * height * height * 0.5\n  pos  = root + normalize(pos - root) * len\n}\n// 3. folha: vibra ao longo da normal\npos   += normal * sin(time * 4.0 + leafPhase + phase) * leafWeight * 0.03 * wind\n```",
+    "Common mistakes": "Usar o mesmo seno do tempo global para todas as instâncias, fazendo a floresta inteira pulsar em sincronia como um tapete; derive a fase da origem da instância, não do vértice. Deslocar na direção do vento sem limite nem correção de comprimento, fazendo o topo da árvore esticar como borracha (Crysis reescala a posição dobrada de volta ao comprimento original). Deixar o importador corromper os dados gravados: vertex colors, texturas de pivô e bounds precisam ser lineares, sem compressão, com filtro nearest e sem mipmaps, como exige a documentação do Pivot Painter. Animar apenas o passe principal, fazendo as sombras ficarem paradas e o anti-aliasing temporal borrar as folhas; rode a mesma função nos passes de shadow caster e motion vectors. Esquecer os bounds: vértices balançando saem da bounding box do mesh e a árvore some de repente na borda da tela, então amplie os bounds (Unreal Max WPO Displacement). Dobrar um billboard ou mesh LOD1 com código diferente, fazendo a árvore dar um salto na troca."
+  },
+  "family": {
+    "intro": "Formas de mover folhagem ao vento, da mais barata à mais autoral.",
+    "rows": [
+      {
+        "name": "Balanço do objeto inteiro",
+        "when": "clássico",
+        "idea": "Uma única inclinação senoidal da instância inteira em torno da raiz, com uma fase por instância.",
+        "cost": "Poucas instruções por vértice.",
+        "good": "Muito barato e suficiente para árvores distantes, protótipos e estilos low-poly.",
+        "bad": "Tudo se move como uma peça rígida; as folhas nunca vibram."
+      },
+      {
+        "name": "Camadas pintadas em vertex colors",
+        "when": "2007",
+        "idea": "Curvatura principal pela altura e vetor do vento, somada à curvatura de detalhe com pesos pintados em vertex colors (rigidez da borda, fase por folha, rigidez da folha).",
+        "cost": "Dezenas de instruções de vértice, sem texturas extras.",
+        "good": "Movimento em camadas usando apenas o mesh como dados, e funciona com instancing.",
+        "bad": "Os pesos precisam ser pintados por asset; os galhos não giram em torno de uma articulação real."
+      },
+      {
+        "name": "Pacotes autorais de vento (SpeedTree)",
+        "when": "anos 2000",
+        "idea": "Pesos de vento, offsets de ruído e estado de rajadas criados no modelador e exportados com a árvore; uma textura de ruído cria vento contínuo.",
+        "cost": "Vertex shader moderado mais uma pequena atualização de estado na CPU.",
+        "good": "Ajustável por artistas para cada árvore e usado em muitos jogos lançados.",
+        "bad": "Preso à exportação do SpeedTree e aos shaders dele."
+      },
+      {
+        "name": "Hierarquia de pivôs gravada (Pivot Painter)",
+        "when": "anos 2010",
+        "idea": "Cada galho e folha guarda seu pivô, eixo e profundidade na hierarquia em texturas, para que cada nível gire em torno da articulação real.",
+        "cost": "Algumas leituras de textura e um passe por nível da hierarquia, até quatro.",
+        "good": "Movimento convincente de galhos em qualquer árvore modelada; milhares de subobjetos.",
+        "bad": "Exige exportação do 3ds Max e configurações exatas de importação; pesado com todos os níveis ligados."
+      },
+      {
+        "name": "Vento com skinning (Nanite Skinning)",
+        "when": "UE 5.x",
+        "idea": "O vento conduz uma hierarquia de ossos e a folhagem usa skinning, então os bounds de culling vêm das matrizes de skinning em vez de um bound WPO de pior caso.",
+        "cost": "A Epic cita cerca de 0,1 ms na GPU para 100.000 ossos.",
+        "good": "Mantém o culling justo do Nanite e o rasterizador de função fixa.",
+        "bad": "Exclusivo da Unreal, exige dados de ossos por mesh, e partes do stack Nanite Foliage são experimentais."
+      }
+    ]
+  },
+  "question": {
+    "question": "Para dobrar uma árvore ao vento, um shader move os pontos do topo para o lado. Em uma tempestade, os galhos ficam visivelmente mais compridos. O que mantém o comprimento deles igual?",
+    "answers": [
+      "Trazer cada ponto de volta à sua distância original da raiz, para que ele gire em arco",
+      "Não mover nenhum ponto mais de 2 cm, para que ninguém perceba os galhos esticando",
+      "Mover o topo inteiro da árvore para o lado como uma peça única, sem dobrar nada"
+    ],
+    "why": "Um ponto que se move reto para o lado termina mais longe da raiz do que antes. De volta à distância original, ele também desce um pouco, como o topo de uma árvore real faz ao balançar. Com limite de 2 cm não há tempestade visível. Um topo que se move como peça única ainda se afasta do tronco abaixo dele.",
+    "practice": [
+      {
+        "question": "Uma floresta tem 2.000 pinheiros, todos desenhados a partir do mesmo mesh. No vento, todos se inclinam para o mesmo lado no mesmo instante. Qual é uma forma barata de fazer rajadas percorrerem a floresta?",
+        "answers": [
+          "Fazer cada árvore começar seu balanço mais tarde quanto mais longe ela estiver na direção do vento",
+          "Dividir a floresta em grupos e deixar a CPU dar um relógio próprio para cada grupo",
+          "Fazer cada ponto do mesh começar seu balanço em um momento diferente, pelo seu número"
+        ],
+        "why": "O shader sabe onde cada árvore está, então árvores mais adiante na direção do vento recebem o mesmo movimento um pouco depois, e você vê a rajada viajar. Todos os 2.000 pinheiros continuam sendo desenhados juntos. Grupos significam mais trabalho na CPU e deixam uma fronteira visível entre eles. Se cada ponto tiver seu próprio tempo, a árvore balança como gelatina, e todas as árvores ainda fazem isso do mesmo jeito."
+      }
+    ]
+  },
+  "hint": "Ligue as articulações. Um deslocamento lateral muda a distância da articulação até as pontas. Girar cada galho mantém o comprimento mesmo em uma rajada."
+}

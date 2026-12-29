@@ -1,0 +1,33 @@
+{
+  "source": "648773d837f7",
+  "name": "光照贴图（烘焙光照）",
+  "title": "光照贴图烘焙：存进纹理的静态光",
+  "tagline": "构建时一次性算清弹射光，运行时永久当作纹理读取",
+  "text": "阳光透过窗户洒在地板上，再从那里漫射到墙壁和天花板。算清这些光最终落到哪里，耗时远超一帧。如果太阳和墙壁永不移动，这件事只需要做一次。\n\n在游戏发布前预先计算光照称为==烘焙==。工具会把关卡的表面切分开，将各个片块平铺在一起，然后算出每个位置能接收到多少光。结果就是一张==光照贴图==：一张存储光照而非颜色的纹理。游戏运行时，每面墙只需把自身颜色乘以查到的光照值，开销仅为一次纹理采样。演示左侧显示光照贴图，右侧显示使用它的房间。\n\n光照贴图里相邻的像素，在房间里很少真的相邻。显卡读取纹理时会混合相邻像素，所以暗墙可能会从旁边明亮的天花板片块里混进一条亮边。上方图片把这些误差标成了红色。下方图片在每个片块周围留出空隙，并用边缘颜色向外填充。\n\n代价是内存占用、烘焙耗时，以及光照无法动态响应。当玩家推开一个木箱时，它的阴影还会留在原地。",
+  "sections": {
+    "When to use it": "适用于静态或基本静态、看重光照质量且实时 GI 开销过高的场景：移动端、一体机 VR、风格化与建筑场景，以及实时 GI 普及前的大多数游戏。不适合昼夜循环、可破坏或玩家自建关卡，以及光照贴图内存和烘焙时间会爆炸的超大型开放世界。",
+    "Implementation example": "```\n// 离线阶段：烘焙静态光，排除移动光源\nfor mesh in staticMeshes:\n    mesh.uv2 = unwrapNonOverlapping(mesh)\natlas, transforms = packInstances(staticMeshes, texelsPerMeter, chartPaddingForMipsAndCompression)\nfor texel in atlas.coveredTexels:\n    p, n = surfacePointAndNormal(texel)\n    texel.color = traceStaticIrradiance(p, n) / PI\natlas = denoiseWithinCharts(atlas)\ndilateBordersAndBuildPaddedMips(atlas)\n\n// 运行时漫反射着色，线性颜色空间\natlasUV = uv2 * transforms[instance].scale + transforms[instance].offset\ncolor = albedo * (sample(atlas, atlasUV) + movingLightIrradiance / PI)\n```",
+    "Common mistakes": "把纹理 UV（包含镜像或重叠片块）直接复用为光照贴图 UV，导致两个面共用同一个纹素。留白不足，导致生成 mipmap 或滤波后暗纹素跨接缝渗色。纹素密度不均，一面墙阴影锐利，另一面墙却糊成一团。烘焙完场景后移动了道具，结果带着过时的阴影发布。忘记放光照探针，导致动态角色看起来像贴在打好光的关卡上。光照贴图图集在移动端撑爆内存预算。"
+  },
+  "question": {
+    "question": "远处的墙只有在摄像机选用更小尺寸的烘焙光照纹理时才会发光。哪项改动直指根源？",
+    "answers": [
+      "针对采样的 mip 范围，为片块边缘增加留白并向外扩边",
+      "在不重新打包片块的情况下增加间接弹射次数",
+      "调高移动玩家身上的直接阴影偏移（bias）"
+    ],
+    "why": "粗糙的滤波范围可能会跨过片块边界。增加烘焙采样数无法消除后续的跨边界混合。",
+    "practice": [
+      {
+        "question": "一面砖墙有着精细的法线贴图，但在阴影里看起来一片平坦。它的光照贴图在每个位置只存了一个颜色。要让砖块在弹射光下显出立体感，必须改变什么？",
+        "answers": [
+          "同时存储光线的入射方向",
+          "把光照贴图从每米 10 纹素提高到每米 20 纹素",
+          "把暗缝直接画进墙面的颜色贴图里"
+        ],
+        "why": "法线贴图靠把表面朝向或背离光源倾斜来起作用。每个位置只存一个颜色会丢掉光的来源方向，倾斜也就毫无效果。方向性光照贴图（directional lightmap）会记住方向。提高纹素密度只会让阴影更清晰，而画上去的暗缝在直接光下也会一直发黑。"
+      }
+    ]
+  },
+  "hint": "整个房间的光照都存在左侧那张小图里。太阳在移动，方便你观察它如何更新。红色像素表示误差超过 3%。"
+}

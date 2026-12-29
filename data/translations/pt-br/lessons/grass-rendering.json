@@ -1,0 +1,78 @@
+{
+  "source": "80d80b4a9296",
+  "name": "Renderização e interação de grama",
+  "title": "Renderização de grama: milhões de folhas que se movem",
+  "tagline": "desenhe um campo de folhas com dados minúsculos em instancing, reduza com a distância e dobre com vento e passos",
+  "text": "Um campo pelo qual você pode correr, onde cada folha dobra ao vento e se abre ao redor das suas pernas, é um milhão de objetos minúsculos. Trate cada folha como um objeto do jogo e o frame acaba antes de você desenhar qualquer outra coisa.\n\nO truque é nunca transformá-las em objetos. Cada folha é um punhado de números (posição, altura, largura, curvatura, um hash aleatório) mais um único mesh compartilhado de 7 a 15 vértices que o vertex shader dobra ao longo de uma curva. Um ==compute shader== decide quais folhas existem neste frame: descarta folhas fora da visão, ==reduz a densidade do campo com a distância== e adiciona as sobreviventes a um buffer que um único ==indirect instanced draw== consome. A palestra de Ghost of Tsushima da Sucker Punch (Eric Wohllaib, GDC 2021) é a referência de até onde isso vai. Faça as folhas crescerem em tufos que compartilham altura e inclinação, curve as normais para folhas planas parecerem arredondadas e alargue as folhas distantes para um campo ralo continuar cobrindo o chão. Pegadas são só mais uma textura: uma renderização vista de cima de onde algo passou, lida por cada folha para se dobrar para longe.\n\nO orçamento é folhas × vértices × overdraw. Grama fina é quase toda feita de bordas, então sofre com multisampling e overdraw; a maior parte do ajuste está em escolher quão rápido a densidade cai com a distância e quanto as sobreviventes se alargam, para que uma colina distante pareça cheia desenhando um décimo das folhas.",
+  "sections": {
+    "When to use it": "Use em campos caminháveis onde o jogador vê silhuetas de perto: jogos em terceira e primeira pessoa, grama de furtividade, campos ao vento. Não use grama por folha em jogos isométricos, top-down ou de câmera distante, nem em GPUs móveis fracas: chão texturizado mais meshes de tufos em instancing ou cards em cruz parecem iguais a essa distância e custam uma fração. Para gramados bem baixos vistos em ângulos rasantes, uma abordagem de fragment shader (Habel et al., 2007) evita geometria por completo. Não faça o gameplay depender da grama: se se esconder na grama importa, mantenha um mapa de cobertura separado de baixa resolução para a IA, porque folhas descartadas pelo culling não existem.",
+    "Implementation example": "```\n// compute shader, uma thread por folha candidata em um tile\ncell    = tileOrigin + (id.xy + jitter(hash(tileId, id))) * spacing\nif !insideFrustum(cell, maxHeight): return\nd       = distance(cell, camera)\ndensity = saturate(1 - (d - 10) / 50) * 0.9 + 0.1       // 1.0 de perto, 0.1 a 60 m\nif hash01(cell) > density: return                       // estável: as mesmas folhas sobrevivem todo frame\nblade        = makeBlade(cell, hash(cell))              // altura, curvatura e parâmetros do tufo via célula de Voronoi\nblade.width *= min(1.0 / density, 4.0)                  // menos folhas, folhas mais largas\nblade.push   = tex(trampleTex, cell.xz)                 // xy = direção * força\nappend(blades, blade)\n\n// vertex shader\np  = bezier(root, c1, c2, tip, t)                       // pontos de controle por altura, curvatura e inclinação\np += windOffset(root, t) + float3(blade.push.x, 0, blade.push.y) * t * t\np += side * width * viewFacingWiden(tangent, viewDir)   // engrossa quando vista de lado\n```",
+    "Common mistakes": "Escolher sobreviventes com um número aleatório novo a cada frame, fazendo o campo cintilar; use um hash da folha para manter sempre as mesmas. Reduzir a quantidade de folhas com a distância sem alargar o resto, deixando o campo distante transparente. Guardar todas as folhas na memória: a struct de Rademan tem cerca de 72 bytes por folha, então um milhão de folhas ingênuas ocupa 72 MB; gere-as por frame e compacte os dados. Dar projeção completa de sombras à grama, que o port para Godot relata como um custo de desempenho muito alto; simule a sombra com raízes mais escuras e mistura com a cor do terreno. Deixar especular brilhante em folhas finas em movimento, o que gera cintilação; misture a normal da folha com a normal do terreno conforme a distância. Centralizar a textura de pisoteio no jogador sem alinhar aos texels, fazendo os rastros deslizarem conforme o jogador anda."
+  },
+  "family": {
+    "intro": "Formas de desenhar grama, da mais barata à mais detalhada.",
+    "rows": [
+      {
+        "name": "Chão texturizado e cards em cruz",
+        "when": "clássico",
+        "idea": "A grama é uma textura no terreno mais blocos de quads com alpha-test, muitas vezes cruzados ou em billboard.",
+        "cost": "Geometria muito baixa, mas o overdraw cresce com a densidade.",
+        "good": "Roda em qualquer hardware; funciona bem vista de longe.",
+        "bad": "Plana de lado, popping quando os cards giram, bordas duras de alpha."
+      },
+      {
+        "name": "Fatias em fragment shader",
+        "when": "2007",
+        "idea": "Billboards implícitos traçados da frente para trás em um fragment shader, com vento e turbulência guiados por textura.",
+        "cost": "Depende dos pixels cobertos, não da densidade da grama nem do tamanho do terreno.",
+        "good": "Paralaxe e oclusão para gramados baixos e densos, fácil de adicionar como material.",
+        "bad": "Serve para grama baixa em ângulos rasantes; folhas altas individuais ficam fora de alcance."
+      },
+      {
+        "name": "Folhas de geometria com tessellation",
+        "when": "2013",
+        "idea": "Cada folha é geometria real; o shader de tessellation adiciona detalhe e LOD.",
+        "cost": "Custo de tessellation em hardware, mais instancing para blocos.",
+        "good": "Campos inteiros em geometria com paralaxe correta.",
+        "bad": "Tessellation encaixa mal em muitas GPUs e plataformas modernas."
+      },
+      {
+        "name": "Folhas com física e culling",
+        "when": "2017",
+        "idea": "Folhas em qualquer superfície 3D com modelo tipo mola para vento, gravidade, recuperação e esferas de colisão; culling por orientação, distância e oclusão.",
+        "cost": "Modelo físico abaixo de 1 ms nas cenas do artigo; o culling remove cerca de três quartos das folhas.",
+        "good": "Interação real e densidade natural ao mesmo tempo.",
+        "bad": "Mais peças móveis: blocos, indirect draws, um passe de física."
+      },
+      {
+        "name": "Folhas procedurais geradas na GPU",
+        "when": "2021",
+        "idea": "Um compute shader gera e faz culling das folhas a cada frame; um vertex shader dobra uma fita de Bézier; tufos e truques de normal fazem o conjunto parecer um campo.",
+        "cost": "Só as folhas visíveis são construídas a cada frame, então tempo e memória acompanham a tela e não o tamanho do campo.",
+        "good": "O visual de Ghost of Tsushima: folhas individuais iluminadas e animadas.",
+        "bad": "Exige compute e indirect draws; sombras e aliasing de perfil exigem cuidado."
+      }
+    ]
+  },
+  "question": {
+    "question": "Para manter 60 fps, seu jogo desenha 75% menos folhas de grama além de 40 metros. Agora as colinas distantes parecem carecas, com terra aparecendo entre as folhas. Como preenchê-las quase pelo mesmo custo?",
+    "answers": [
+      "Deixar as folhas distantes mais largas e dar ao chão sob elas uma cor parecida",
+      "Deixar as folhas distantes 3 vezes mais altas, para cobrirem a terra atrás delas",
+      "Desenhar todas as folhas de novo, mas com apenas 1 triângulo para cada uma que estiver longe"
+    ],
+    "why": "Com um quarto das folhas restando, cada uma precisa cobrir quatro vezes mais chão. Uma folha 4 vezes mais larga faz isso, e uma cor de chão parecida esconde as falhas que sobram. Folhas mais altas criariam um degrau visível no campo aos 40 metros. Desenhar todas as folhas de novo traz de volta quase todo o custo economizado.",
+    "practice": [
+      {
+        "question": "Folhas de grama são planas. De frente ficam boas, mas folhas vistas de lado ficam mais finas que um pixel e o campo cintila. Qual é uma correção barata no vertex shader?",
+        "answers": [
+          "Girar e alargar na direção da câmera as folhas que são vistas de lado",
+          "Dar vários lados a cada folha como um caule, para não ter lado fino",
+          "Deixar as folhas transparentes e ordenar o campo inteiro de trás para frente"
+        ],
+        "why": "A 90 graus, uma folha plana não tem largura nenhuma na tela. O vertex shader conhece a direção de visão, então pode girar um pouco uma folha fina até ela cobrir um pixel de novo, com o mesmo número de triângulos. Um caule com vários lados precisa de muito mais vértices por folha. Ordenar um campo inteiro custa muito mais, e uma folha sem largura continua invisível."
+      }
+    ]
+  },
+  "hint": "Dê uma volta em círculo. O segundo campo lembra a direção de cada pegada e reduz a força pela metade ao longo do tempo. Menos folhas, porém mais largas, cobrem a distância."
+}

@@ -1,0 +1,62 @@
+{
+  "source": "9316ae463e9e",
+  "name": "Color grading com LUTs",
+  "title": "Color grading com LUTs em jogos",
+  "tagline": "defina o clima da imagem inteira com uma pequena textura 3D",
+  "text": "Sua fase está boa, mas o diretor quer que o pântano pareça doentio e a cidade noturna pareça fria. Um colorista tingiria as sombras de azul-petróleo, aqueceria os realces, levantaria os pretos e drenaria a saturação. Fazer isso com uma pilha de sliders em um shader é lento para rodar e difícil de entregar a um artista.\n\nUma ==tabela de consulta 3D (LUT)== faz o color grading inteiro em uma única leitura de textura. É um pequeno cubo que armazena, para cada cor de entrada, a cor de saída que você deseja. O shader usa o vermelho, o verde e o azul do pixel como coordenada 3D, e a filtragem linear da GPU mistura entre os pontos armazenados. Os cubos são minúsculos: 16 pontos por lado na Unreal, 32 na Unity, 33 na Frostbite; um cubo de 32 pontos armazenado como uma faixa 2D tem 1024 por 32 pixels. O fluxo de trabalho do artista é o grande diferencial: tire uma captura de tela, cole uma LUT neutra (identidade) ao lado dela em um editor de fotos, faça o grading de ambas com as mesmas camadas de ajuste e exporte a LUT alterada.\n\nOnde o grading roda importa. Depois do tone mapping, ele trabalha em cores de tela, os mesmos valores sRGB que o artista viu na captura de tela — o que é simples, mas quebra em telas HDR. Antes do tone mapping, ele trabalha na luz da cena e precisa de um ==log shaper== para que o cubo de 0 a 1 comporte valores brilhantes, como descreve o trabalho de Jeremy Selan no OpenColorIO. A LUT custa uma leitura por pixel, mas precisa ser importada sem compressão e com sRGB desligado, ou cada pixel do jogo receberá o erro de compressão.",
+  "sections": {
+    "When to use it": "Use LUT grading para o visual final de um jogo ou de uma fase: uma área hostil avermelhada, um laboratório frio, uma memória quente, um estado de dano ou subaquático. Ele mantém o visual em uma pequena textura que um colorista ou diretor de arte pode criar em um editor de fotos, e custa uma única leitura de textura por pixel, o que funciona bem em mobile e VR. Use várias LUTs quando as áreas diferirem, misturando entre elas em um trigger volume ou ao longo do tempo. Não use uma LUT para corrigir exposição errada ou um tone mapper ruim; ajuste isso primeiro. Para uma mudança simples, como um ajuste global de saturação ou contraste, os sliders da engine são mais fáceis e baratos de manter. Nunca exagere no grading a ponto de cores de gameplay (cores de equipe, itens coletáveis, perigos) deixarem de ser distinguíveis.",
+    "Implementation example": "```\n// faixa 2D de size*size por size, ex.: 1024x32 para size = 32\nvec3 applyLut(sampler2D lut, vec3 c, float size) {\n  c = clamp(c, 0.0, 1.0);\n  vec2 texel = vec2(1.0 / (size * size), 1.0 / size);\n  float slice = c.b * (size - 1.0);\n  float s0 = floor(slice);\n  float s1 = min(s0 + 1.0, size - 1.0);\n  vec2 rg  = (c.rg * (size - 1.0) + 0.5) * texel;     // centros dos texels\n  vec3 a = texture(lut, rg + vec2(s0 * size * texel.x, 0.0)).rgb;\n  vec3 b = texture(lut, rg + vec2(s1 * size * texel.x, 0.0)).rgb;\n  return mix(a, b, slice - s0);\n}\n// cadeia de pós: hdr -> bloom -> exposição -> tone map -> codificação sRGB -> LUT\n// a LUT foi pintada em uma captura sRGB, então leia com valores sRGB\nvec3 s = linearToSrgb(color);\ns = mix(s, applyLut(lutTex, s, 32.0), lutIntensity);   // se o alvo codifica na escrita, decodifique s antes\n```",
+    "Common mistakes": "Importar a LUT como sRGB ou com compressão, fazendo a LUT neutra deixar de retornar a entrada; teste com a LUT neutra primeiro. Ler uma LUT pintada em captura de tela com valores lineares, o que levanta demais as sombras; uma LUT neutra esconde esse erro. Amostrar nos cantos dos texels em vez dos centros, o que desloca as cores em meio texel. Confiar na filtragem bilinear da faixa 2D entre bordas de fatias em vez de misturar as duas fatias de azul manualmente. Criar a LUT em uma captura tirada com outro tone mapper ou exposição diferente da usada no jogo e depois trocar o tone mapper. Usar uma LUT pequena de 8 bits em valores HDR, gerando banding nas áreas escuras. Aplicar o grading duas vezes, uma na engine e outra na composição da UI."
+  },
+  "family": {
+    "intro": "O ponto da cadeia onde o grading é aplicado muda o que ele consegue fazer.",
+    "rows": [
+      {
+        "name": "Grading por sliders antes do tone mapper",
+        "when": "2012",
+        "idea": "Lift, gamma, gain, contraste e saturação aplicados à cor linear da cena.",
+        "cost": "Algumas multiplicações por pixel.",
+        "good": "Funciona em valores HDR, fácil de animar e ajustar no editor.",
+        "bad": "Difícil de reproduzir um visual vindo de um editor de fotos."
+      },
+      {
+        "name": "LUT 3D de 8 bits após o tone mapping",
+        "when": "2005",
+        "idea": "Faz o grading da imagem final de tela com um pequeno cubo 3D criado em um editor de fotos.",
+        "cost": "Uma leitura de textura 3D.",
+        "good": "Simples, amigável para artistas, barato em qualquer plataforma.",
+        "bad": "Apenas para espaço de tela; gera banding nas sombras; pode não funcionar em telas HDR."
+      },
+      {
+        "name": "LUT HDR com codificação perceptual ou log",
+        "when": "2017",
+        "idea": "Codifica as cores da cena com curva log ou PQ, consulta um cubo de 33 pontos com precisão de 10 bits e depois aplica o tone map para a tela.",
+        "cost": "Uma leitura de textura 3D mais uma codificação.",
+        "good": "Funciona em telas SDR e HDR e preserva precisão nas sombras.",
+        "bad": "Mais complexidade no pipeline; as LUTs precisam ser criadas no espaço correspondente."
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma LUT de color grading é uma pequena textura carregada no jogo. Por que você a importa com sRGB desligado e sem compressão?",
+    "answers": [
+      "Ela armazena cores de saída exatas, então qualquer alteração nela muda cada pixel do jogo",
+      "Ela armazena direções como um normal map, então precisa de 16 bits e números negativos",
+      "Ela cresceria com compressão e não caberia mais no cache de textura da GPU"
+    ],
+    "why": "O jogo substitui cada cor na tela por uma dessa tabela. A compressão altera um pouco as cores armazenadas e a opção sRGB curva todas elas, de modo que até uma LUT neutra mudaria a imagem. Ela armazena cores, não direções, e a compressão deixa a textura menor.",
+    "practice": [
+      {
+        "question": "Você consulta cores HDR lineares em uma LUT de 32 × 32 × 32, antes do tone mapping. As sombras mostram degraus duros e tudo mais brilhante que 1,0 fica igual. O que corrige os dois problemas?",
+        "answers": [
+          "Usar a LUT após o tone mapping ou converter as cores para escala log antes",
+          "Ler apenas o ponto mais próximo da LUT, sem misturar entre os pontos",
+          "Dividir as cores por 100 antes da LUT e multiplicá-las por 100 depois"
+        ],
+        "why": "A LUT cobre apenas de 0 a 1, então todos os valores mais brilhantes recebem a última cor. Com valores lineares, apenas 2 ou 3 dos 32 degraus caem nas sombras escuras. Após o tone mapping ou em escala log, tudo cabe e as sombras ganham mais degraus. Ler apenas o ponto mais próximo deixa os degraus mais duros. Dividir por 100 quase não deixa degraus para as sombras."
+      }
+    ]
+  },
+  "hint": "Uma cena em pixel art dividida ao meio. À direita da linha, cada pixel passa por uma tabela de consulta 3D: sua cor é o endereço e a cor armazenada é a resposta. A faixa abaixo é essa tabela, uma fatia por nível de azul, e as amostras mostram para onde algumas cores vão. Teste dois níveis por lado e observe o céu. Mude para identidade para conferir as cores originais."
+}

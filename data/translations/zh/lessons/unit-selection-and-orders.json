@@ -1,0 +1,41 @@
+{
+  "source": "149d78ad5db8",
+  "name": "单位选择与指令",
+  "title": "RTS 单位选择、编队与指令队列",
+  "tagline": "让一名玩家指挥四十个单位，而不必和它们较劲",
+  "text": "你拉出一个框选中部队，右键点击河对岸。结果只有一半到达了目的地。其余的卡在桥口，一名弓箭手莫名其妙地往回跑，而你原本想留在 1 号键的编队里，不知怎么混进了一个农民。\n\n拆开来看，各个部分都很小：==框选==、数字键上的==编队==、按住 Shift 实现的==指令队列==，以及部队抵达后要保持的队形。麻烦全出在边界情况上。当选框同时碰到士兵和农民时，谁优先？当排队指令的目标死亡时，该怎么处理？点击的地方只站得下四个人，四十个单位该站哪儿？\n\n选择上限本身也是一种设计取舍。Warcraft 最初允许你框选任意数量的单位，后来团队将其限制为 4 个，好让玩家思考兵力部署；到了 Warcraft II 上限提高到 9 个，而 Command and Conquer 则完全没有限制。协同移动又是另一个问题。Dave Pottinger 根据实时战略游戏的开发经验，将“群组”（仅共享同一条指令）与==阵型==区分开来——在阵型中，每个单位都有自己的位置，而整个阵型在通过窄口时可能需要收缩。",
+  "sections": {
+    "When to use it": "适用于策略游戏、实时移动的战术游戏、需要指挥多名工人的殖民地建造游戏，以及整个小队听从同一指令的派对游戏。如果玩家始终只控制一两个角色，点选加点击移动就已经足够。",
+    "Implementation example": "```\nonDragEnd(a, b, shift):\n    if distance(a, b) < dragThreshold: hits = [topUnitAt(b)]\n    else: hits = units where screenRect(a, b).overlaps(screenBounds(u)) and u.owner == me\n    hits = highestPriorityClass(hits)          // 士兵优先于工人，工人优先于建筑\n    selection = toggle_or_add(selection, hits) if shift else hits\n\nonRightClick(target, shift):\n    slots = formationSlots(target, facing, len(selection))   // 位于可行走地面上\n    for unit, slot in assignNearest(selection, slots):\n        order = Order(kind_for(target), target_id, slot)\n        if shift: unit.queue.append(order) else: unit.queue = [order]\n\nupdate(unit):\n    if unit.queue and not valid(unit.queue[0]): unit.queue.pop(0)\n```",
+    "Common mistakes": "只检测单位的中心点是否在选框内。把敌方单位和建筑连同己方部队一起选中。在编队中保留已死亡的单位。给所有单位分配同一个终点，导致它们无休止地互相推挤。在同一帧里为整支军队重新寻路。让点击操作干等寻路完成，迟迟不给任何反馈。"
+  },
+  "question": {
+    "question": "一组二十个单位被派往同一个点后，一直在原地打转停不下来。你最先应该改什么？",
+    "answers": [
+      "为每个单位分配各自邻近的站位，到达后即标记为已抵达",
+      "调大每个单位的避让半径，减少它们之间的互相推挤",
+      "每帧重新计算每个单位的路径，直到二十个单位全部站稳"
+    ],
+    "why": "二十个单位不可能同时站在同一个点上，所以每个单位都会不断往里挤。分开分配目的地，才能让每个单位都有一个可以结束的状态。",
+    "practice": [
+      {
+        "question": "玩家在基地附近框选部队时，经常把工人也一起拉进战场。最好的修复方式是什么？",
+        "answers": [
+          "当选框内同时包含两类单位时，让战斗单位优先被选中",
+          "禁止在基地附近使用框选，在该区域只允许单点选择",
+          "将选框上限设为 4 个单位，减少误选工人的概率"
+        ],
+        "why": "按类别划分优先级符合玩家的真实意图，而且配合修饰键依然可以选中工人。其他规则为了解决一种情况，反而惩罚了所有框选操作。"
+      },
+      {
+        "question": "在大规模战斗中，尽管模拟帧率跟得上，但下达指令感觉很迟钝，单位要停顿一小会儿才开始移动。什么改动最有帮助？",
+        "answers": [
+          "立刻显示指令标记并播放语音回复，再在随后的几帧里分批寻路",
+          "将所有指令统一延迟半秒，让响应节奏显得更稳定",
+          "在点击的那一帧一口气算完所有路径，哪怕这一帧会严重掉帧"
+        ],
+        "why": "玩家是根据第一时间的反馈来判断响应速度的。即时确认能遮盖短暂的寻路延迟，同时避免卡顿。"
+      }
+    ]
+  }
+}

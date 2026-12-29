@@ -1,0 +1,70 @@
+{
+  "source": "a85987676891",
+  "name": "Upscaling: espacial e temporal",
+  "title": "Upscaling espacial vs. temporal: FSR, DLSS e TSR",
+  "tagline": "renderize pequeno, exiba grande, mantenha o detalhe",
+  "text": "Uma tela 4K tem 8,3 milhões de pixels, e fazer o shading de cada um deles em um jogo moderno pode custar mais do que todo o orçamento do frame. Renderizar em 1440p e esticar corta a contagem interna de pixels em mais da metade, mas um esticamento simples fica borrado, e fios finos e cercas se quebram em traços.\n\n==Upscalers espaciais== (FSR 1, NVIDIA Image Scaling) trabalham a partir de um único frame: encontram bordas, esticam ao longo delas em vez de atravessá-las e aplicam nitidez. São baratos e mais nítidos que bilinear, mas não conseguem inventar detalhe que nunca foi amostrado. ==Upscalers temporais== (DLSS, FSR 2 e posteriores, XeSS, TSR da Unreal, STP da Unity, PSSR do PS5 Pro) aplicam jitter na câmera com um deslocamento subpixel diferente a cada frame e acumulam as amostras em um histórico em resolução total movido por motion vectors, de modo que uma imagem parada recupera algo próximo do detalhe nativo em poucos frames; DLSS e XeSS usam uma rede neural para decidir o quanto confiar no histórico.\n\nO preço é o do loop temporal: ghosting e borrões onde motion vectors faltam ou estão errados, partículas e efeitos transparentes que precisam de uma ==reactive mask== e um mip bias negativo para que as texturas sejam amostradas para a resolução de saída. Os presets Quality, Balanced e Performance renderizam a cerca de 67, 58 e 50 por cento da largura de saída.",
+  "sections": {
+    "When to use it": "Sempre que você renderizar abaixo da resolução de saída. O upscaling temporal é o padrão no PC e nos consoles; use upscaling espacial onde o temporal for caro demais ou seu ghosting for inaceitável, o que inclui a maior parte do VR.",
+    "Implementation example": "```\nif temporal:\n    j = upscaler.jitter(frameIndex, renderSize, outputSize)\n    low = render(scene, renderSize, jitter=j, mipBias=effectiveBiasForUpscaler)\n    out = upscaler.evaluate(low, depth, motionVectors, j, reactiveMask, resetHistory=cameraCut)\nelse:\n    low = render(scene, renderSize, jitter=zero)\n    out = sharpen(edgeAdaptiveUpsample(low, outputSize))\ndrawUI(out, outputSize)\n```",
+    "Common mistakes": "Faltar motion vectors em objetos animados, partículas ou texturas com rolagem, que então borram. Não aplicar jitter, deixando o histórico sem nada novo para somar. Não ajustar o mip bias, mantendo as texturas borradas. Esquecer de resetar o histórico em cortes de câmera. Exagerar na nitidez, o que traz o aliasing de volta. Rodar o upscaler depois da UI ou depois do film grain."
+  },
+  "family": {
+    "intro": "Todo upscaler renderiza menos pixels nativos para economizar tempo de GPU e depois reconstrói a resolução de saída usando bordas espaciais, frames anteriores ou redes neurais treinadas.",
+    "rows": [
+      {
+        "name": "Bilinear / Bicubic",
+        "when": "Base",
+        "idea": "Interpolar matematicamente pixels vizinhos renderizados a partir de um único frame.",
+        "cost": "quase grátis",
+        "good": "latência zero, ghosting zero, funciona em qualquer lugar",
+        "bad": "bordas suaves e detalhe subpixel cintilante"
+      },
+      {
+        "name": "Espacial orientado a bordas (FSR 1, NIS)",
+        "when": "2021",
+        "idea": "Detectar a orientação local das bordas no frame atual e aplicar nitidez ao longo dos contornos.",
+        "cost": "custo de um filtro de um frame e nitidez na resolução de saída",
+        "good": "não precisa de motion vectors, fallback nítido perto de UI, funciona em qualquer GPU",
+        "bad": "não consegue inventar detalhe subpixel ausente; fios finos continuam com aliasing"
+      },
+      {
+        "name": "Temporal analítico (TAAU, TSR, FSR 2/3)",
+        "when": "2018 →",
+        "idea": "Aplicar jitter subpixel na câmera a cada frame e acumular histórico usando motion vectors e neighborhood clamping.",
+        "cost": "armazenamento de histórico, reprojeção e reconstrução no tamanho de saída escolhido",
+        "good": "recupera detalhe quase nativo a partir de 50–67% de escala de renderização em qualquer fabricante de GPU",
+        "bad": "ghosting de disocclusion e cintilação se faltarem motion vectors ou reactive masks"
+      },
+      {
+        "name": "Temporal por IA (DLSS, XeSS)",
+        "when": "2020 →",
+        "idea": "Alimentar cor com jitter, profundidade e motion vectors em uma rede neural treinada rodando em hardware matricial.",
+        "cost": "médio (acelerado por hardware)",
+        "good": "consegue recuperar detalhes finos em baixa resolução de entrada com movimento preciso",
+        "bad": "vínculo com hardware do fabricante (ou fallback DP4a mais lento); ainda precisa de motion vectors limpos da engine"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um upscaler temporal renderiza seu jogo a 50% da largura e altura da tela, e a GPU escolhe o tamanho da textura, o nível de mip, para essa imagem pequena. Uma parede de tijolos continua mais borrada do que em resolução total, mesmo quando nada se move. O que você configura?",
+    "answers": [
+      "Um mip bias de cerca de -1, para que a GPU escolha a próxima textura maior",
+      "Desligar o filtro anisotrópico, para que o jitter colete tijolos mais nítidos",
+      "Um jitter de 4 pixels em vez de 1, para que cada frame veja mais tijolos"
+    ],
+    "why": "A 50%, a parede cobre metade dos pixels em cada direção, então a GPU escolhe uma textura um nível menor do que deveria para a tela cheia. O bias é o log2 da escala, e log2(0,5) é -1. Alguns upscalers pedem um pouco mais. Sem filtro anisotrópico, paredes ficam mais borradas em ângulo, e um jitter de 4 pixels borra tudo.",
+    "practice": [
+      {
+        "question": "Com um upscaler temporal ligado, faíscas e a textura deslizante de uma cachoeira deixam borrões na tela. Os motion vectors delas não mostram como elas se movem. O que você fornece ao upscaler?",
+        "answers": [
+          "Uma reactive mask que as marca, para que ele confie mais no novo frame ali",
+          "Um mip bias mais forte para as faíscas, para que a imagem delas fique mais nítida a cada frame",
+          "Nenhuma profundidade para as pedras atrás da cachoeira, para que seus vetores não sejam usados"
+        ],
+        "why": "O upscaler segue motion vectors para achar pixels antigos que possa reaproveitar. Uma faísca é transparente e não grava vetor, e uma textura deslizante se move enquanto sua superfície fica parada, então os pixels antigos estão errados ali. A máscara diz ao upscaler para usar menos deles. Faíscas mais nítidas também borram, e as pedras já têm vetores corretos."
+      }
+    ]
+  },
+  "hint": "Todos os três partem da mesma imagem pequena. Observe os cabos e as torres. O último soma vários frames, que é a ideia por trás de DLSS, FSR 2 e TSR."
+}

@@ -1,0 +1,33 @@
+{
+  "source": "624426d87b63",
+  "name": "Matemática de ponto fixo",
+  "title": "Matemática de ponto fixo: os números 16.16 que DOOM usou",
+  "tagline": "Números inteiros que dão o mesmo resultado em toda máquina",
+  "text": "Dois computadores reproduzem a mesma partida a partir da mesma gravação, e o último tiro acerta em apenas um deles. Uma máquina arredondou um número de forma diferente, lá longe depois da vírgula, e o erro cresceu até decidir uma colisão.\n\nJogos costumam guardar posições como números de ponto flutuante, e o último dígito de um resultado pode depender do processador e do compilador. A ==aritmética de ponto fixo== usa números inteiros em vez disso e conta unidades de tamanho igual, do jeito que você conta dinheiro em centavos. No formato ==16.16== de DOOM, uma unidade vale 1/65.536, então 1,5 é guardado como 98.304. Somar dois números inteiros dá o mesmo resultado em toda máquina.\n\nNa demo, duas máquinas movem as mesmas 50 estrelas. O par de cima usa ponto flutuante, um com 64 bits e outro com 32, e depois de um tempo algumas estrelas ficam no lugar errado. O par de baixo conta unidades e permanece idêntico até o último bit.\n\nO preço é o alcance. 32 bits precisam cobrir tanto o tamanho do mundo quanto o menor passo. Se 1,0 for um metro, 16 bits depois do ponto deixam espaço para 32.768 metros em cada direção. Com apenas 6 bits depois do ponto, as estrelas na demo pulam entre os pontos de uma grade. E todas as máquinas ainda precisam fazer os mesmos passos na mesma ordem e concordar sobre o que acontece quando um número fica grande demais.",
+  "sections": {
+    "When to use it": "Jogos com lockstep ou rollback, replays que precisam rodar de forma idêntica, simulações compartilhadas entre CPUs ou compiladores diferentes, e código de áudio ou DSP em hardware sem FPU rápida. Não vale a pena para renderização ou qualquer código cujos resultados nunca precisam bater entre máquinas; floats são mais rápidos de escrever e rápidos o suficiente em hardware moderno.",
+    "Implementation example": "```\nFRAC = 16; ONE = 1 << FRAC                 // 16.16 como no DOOM\nfromInt(i)   = i << FRAC\ntoFloat(x)   = x / ONE                      // apenas para exibição\nmul(a, b)    = (int64(a) * b + HALF) >> FRAC   // amplie primeiro ou dá overflow; HALF = 1 << (FRAC - 1) arredonda\ndiv(a, b)    = (int64(a) << FRAC) / b\n\nANGLES = 8192\nsinTable = [round(sin(2*pi*i/ANGLES) * ONE) for i in 0..ANGLES-1]   // gerada offline\nsinFixed(angle) = sinTable[(angle >> SHIFT) & (ANGLES - 1)]\n\n// atualização de posição em um tick de lockstep\npos += mul(vel, DT_FIXED)\n```",
+    "Common mistakes": "Multiplicar dois valores 16.16 em 32 bits, o que dá overflow assim que o resultado chega a 0,5, porque o produto bruto carrega 32 bits fracionários. Escolher uma única escala para tudo, fazendo posições do mundo darem overflow enquanto velocidades pequenas arredondam para zero. Converter de float em tempo de execução dentro da simulação, o que traz de volta diferenças de float. Misturar shifts com sinal e modos de arredondamento entre compiladores. Montar a tabela de consulta na inicialização com o sin() da plataforma, que pode variar por máquina, em vez de distribuí-la como dado. Note que o código-fonte liberado do DOOM para Linux divide via double em FixedDiv2, então até código clássico de “ponto fixo” não é automaticamente livre de float."
+  },
+  "question": {
+    "question": "Você multiplica 2 por 2 em ponto fixo 16.16, usando apenas números de 32 bits, e obtém 0. Como conseguir 4?",
+    "answers": [
+      "Multiplicar em 64 bits, dividir por 65.536 uma vez e verificar se o resultado cabe",
+      "Dividir ambos os números por 65.536 primeiro e depois multiplicar o que sobrou",
+      "Multiplicar em 32 bits, depois copiar o resultado para 64 bits e dividi-lo"
+    ],
+    "why": "Em 16.16, 2 é armazenado como 131.072. Esse número vezes ele mesmo dá 2 elevado a 34, que não cabe em 32 bits, e os 32 bits mantidos são todos 0. Copiá-los para 64 bits não recupera nada. Dividir primeiro funciona para 2, mas descarta toda fração, como o meio em 2,5.",
+    "practice": [
+      {
+        "question": "Um banco de névoa deve deslizar 0,00001 m por tick. Em 16.16, o menor passo é 1/65.536 m, cerca de 0,0000153 m. A névoa nunca se move. Por quê?",
+        "answers": [
+          "O movimento é menor que um passo, então vira 0 em todo tick",
+          "Números de ponto fixo ignoram qualquer movimento mais lento que 1 m por segundo",
+          "O passo de tempo não foi convertido para ponto fixo antes da multiplicação"
+        ],
+        "why": "0,00001 m é cerca de dois terços do menor passo. Cortado para um número inteiro de passos, isso dá 0 toda vez. Arredondar para cima não ajuda, porque a névoa então se moveria um passo inteiro e ficaria cerca de 50% rápida demais. Guarde o que foi cortado e some no próximo tick, ou use mais bits para a fração."
+      }
+    ]
+  },
+  "hint": "O par de cima usa floats de 64 bits e 32 bits. O par de baixo compartilha uma tabela de consulta inteira e a mesma regra de arredondamento. Estrelas vermelhas estão no lugar errado."
+}

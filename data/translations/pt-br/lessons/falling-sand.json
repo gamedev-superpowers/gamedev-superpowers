@@ -1,0 +1,42 @@
+{
+  "source": "c779f1cd9ff0",
+  "name": "Falling sand",
+  "title": "Simulação falling sand: regras, ordem de atualização e chunks",
+  "tagline": "Uma regra por material, executada em cada pixel na ordem certa",
+  "text": "Em Noita, você passa por baixo de uma tábua de madeira com lava em cima. A tábua pega fogo, a lava cai na sua cabeça, e ninguém fez script de nada disso. O mundo é uma grade na qual cada pixel é um material que segue uma ==regra== sobre seus vizinhos.\n\nAs regras são mínimas. A areia olha para baixo: se estiver vazio, ela cai; se não, tenta na diagonal para a esquerda ou para a direita. A água faz o mesmo e depois também desliza para os lados. O gás funciona como água de cabeça para baixo. Petri Purho, da Nolla Games, mostrou a regra da areia escrita originalmente em QuickBASIC e disse que ela era cerca de 95% da tecnologia de Noita.\n\nA pegadinha está na ==ordem de atualização==. Percorra da linha de baixo para cima, ou uma coluna caindo se estica toda. Se você ler todas as linhas da esquerda para a direita, um grão consegue entrar no espaço que o vizinho acabou de deixar, o que só funciona em uma direção. No nosso teste, um bloco de areia de 11 células de largura caiu e se espalhou 16 células para um lado e 28 para o outro. A água escorreu toda para um lado. Alterne a direção, jogue uma moeda para decidir qual lado o grão tenta primeiro e marque cada grão que se moveu para que ele não se mova duas vezes.\n\nTestar cada pixel em todo frame é lento demais. Noita divide o mundo em ==chunks== de 64 por 64, e cada um mantém um ==retângulo sujo== em volta do que ainda está se movendo, então uma caverna parada custa quase nada. As threads pegam um a cada quatro chunks, em quatro passadas, o que permite a um pixel atravessar 32 células para um vizinho sem encontrar outra thread.\n\nA parte mais difícil foi o jogo. Chunks sólidos viram corpos rígidos, carimbados na grade e retirados a cada frame. Física solta demais também destruía fases e matava jogadores por motivos que ninguém conseguia ver. Corpos tremendo podiam bater com força enorme, então na época da palestra de 2019 eles feriam inimigos, mas não o jogador.",
+  "sections": {
+    "When to use it": "Jogos em que o material é o brinquedo ou a própria fase: cavar, queimar, inundar, derreter, construção sandbox, neve que se acumula e sobre a qual dá para andar. Um respingo ou uma nuvem de fumaça que nunca muda a jogabilidade sai mais barato com partículas ou shader. Fases cujo layout precisa sobreviver não combinam bem, porque uma parede que pode virar pó leva o seu design junto.",
+    "Implementation example": "```\n// y cresce para baixo, um material por célula\nstep(frame):\n    for y from bottom to top:\n        for x in (frame is even ? left to right : right to left):\n            if moved[x,y] == frame: continue\n            s = random(-1, +1)                 // qual lado testar primeiro\n            SAND:  try (0,+1) (s,+1) (-s,+1)\n            WATER: try (0,+1) (s,+1) (-s,+1) (s,0) (-s,0)\n            GAS:   try (0,-1) (s,-1) (-s,-1) (s,0) (-s,0)\n\ntry(dx, dy):\n    if canDisplace(cell[x,y], cell[x+dx,y+dy]):   // por densidade\n        swap them; moved[both] = frame\n        wake(x, y); wake(x+dx, y+dy)   // pode ser outro chunk\n        stop\n```",
+    "Common mistakes": "Atualizar de cima para baixo, fazendo uma coluna cair como um rastro esticado. Ler toda linha na mesma direção, fazendo a água derivar e quedas pesadas se espalharem para um lado só. Tentar sempre a mesma diagonal primeiro, algo que uma pilha arrumada em chão plano esconde, mas uma borda estreita entrega. Deixar um grão que se moveu à frente da varredura se mover de novo no mesmo passo. Acordar só a célula que se moveu, deixando areia pendurada no ar na borda de um chunk. Rodar duas threads em chunks vizinhos ao mesmo tempo. Escrever um caso especial para cada par de materiais quando densidade e inflamabilidade já resolveriam. Deixar a simulação matar o jogador sem nada na tela que explique o porquê.",
+    "Practice": "Escreva apenas areia e parede em um array de 100 por 100 desenhado como pixels. Derrube um bloco de 11 de largura por 40 de altura no chão lendo toda linha da esquerda para a direita, depois alternando as linhas, e meça quanto ele se espalha para cada lado. Depois goteje areia sobre uma borda estreita, tentando sempre a diagonal esquerda primeiro, e conte quanto cai de cada ponta."
+  },
+  "question": {
+    "question": "Você derruba um bloco largo de areia em chão plano. Ele se espalha quase o dobro para a direita do que para a esquerda, e a água escorre para um lado. O que você muda?",
+    "answers": [
+      "Alterna a direção das linhas e sorteia qual lado é tentado primeiro",
+      "Roda a atualização inteira duas vezes por frame para a deriva se anular",
+      "Dá à água uma densidade maior para que ela assente antes de escorrer"
+    ],
+    "why": "Uma ordem fixa deixa um lado da linha entrar no espaço que o outro lado ainda encontra cheio. Rodar duas vezes repete o mesmo viés mais rápido, e densidade decide o que afunda em quê, não para que lado as coisas deslizam.",
+    "practice": [
+      {
+        "question": "Você dividiu o mundo em chunks que dormem. Agora um pouco de areia às vezes fica pendurada no ar na borda de um chunk. O que há de errado?",
+        "answers": [
+          "Uma mudança em um chunk não acorda as células do outro lado da borda",
+          "Os chunks são pequenos demais para a areia ganhar velocidade de queda",
+          "A areia deveria ficar armazenada no chunk em que foi colocada"
+        ],
+        "why": "Um grão só se move se o chunk dele for atualizado. Quando o apoio embaixo dele some no chunk vizinho, algo precisa acordá-lo."
+      },
+      {
+        "question": "Testadores morrem no seu jogo de areia e chamam de bug, embora cada morte tenha seguido as regras. O que mais ajuda?",
+        "answers": [
+          "Tornar a cadeia visível e suavizar danos que eles não podem prever",
+          "Reduzir a simulação à metade da velocidade sempre que o jogador está perto",
+          "Congelar todos os materiais dentro de alguns tiles ao redor do jogador"
+        ],
+        "why": "Jogadores se culpam por um perigo que viram chegando. Desacelerar ou congelar o mundo esconde as causas e tira o motivo de observá-lo."
+      }
+    ]
+  }
+}

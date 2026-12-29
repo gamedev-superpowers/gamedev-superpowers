@@ -1,0 +1,126 @@
+{
+  "source": "3946dea3d0e8",
+  "name": "Shadow maps",
+  "title": "Shadow mapping: corrija shadow acne e peter panning",
+  "tagline": "uma foto de profundidade vista a partir da luz",
+  "text": "Sob um sol baixo, uma caixa projeta uma sombra longa na areia. Para colorir um ponto daquela areia, o jogo precisa saber se há algo entre ele e o sol. Então ele olha a partir do sol. Tudo o que o sol consegue ver fica iluminado, e todo o resto fica na sombra.\n\nAntes de desenhar a sua visão, o jogo desenha o nível uma vez a partir da luz. Ele não guarda cores, apenas até onde a luz chega em cada direção. Essa imagem de distâncias é o ==shadow map==. Depois, cada ponto na sua tela é comparado contra ele. Se a luz foi bloqueada no caminho, o ponto fica escuro.\n\nCada quadrado do mapa guarda uma única distância para um pedaço inteiro de chão. Partes desse pedaço ficam um pouco mais longe, então o chão projeta sombra em si mesmo. Você vê isso como listras escuras na vista superior da demo. Uma pequena tolerância na comparação, o ==bias==, remove essas listras. Aumente demais na vista inferior, e uma fresta clara se abre entre a caixa e a sombra dela.\n\nO preço é a imagem extra. Um mapa com 2048 quadrados de lado tem cerca de quatro milhões para preencher, para cada luz que projeta sombras.",
+  "sections": {
+    "When to use it": "Para toda luz em tempo real que projeta sombras. Faça bake de sombras estáticas em lightmaps sempre que possível e limite a quantidade de luzes com sombra, já que cada uma renderiza a cena novamente.",
+    "Implementation example": "```\n// passe de sombra: renderiza profundidade a partir da luz\nlightDepth = renderDepth(scene, lightViewProj)\n// passe de iluminação\np = lightViewProj * (worldPos + normal * normalOffset)\nbias = min(constantBias + slopeBias * tan(acos(dot(normal, lightDir))), maxBias)\nshadow = pcf(lightDepth, p.xy, p.z - bias)\n```",
+    "Common mistakes": "Um único shadow map gigante esticado sobre o nível inteiro. Corrigir acne apenas com um bias constante alto. Cascatas que rastejam e cintilam porque não estão travadas nos texels. Toda luz projetando sombra por padrão."
+  },
+  "family": {
+    "intro": "A maioria das variantes parte do mapa de profundidade de Williams e combate seus dois problemas, aliasing e bordas duras; sombras por cápsula, distance field, contato e nuvens adicionam oclusão mais barata onde um mapa de profundidade é grosseiro ou caro demais.",
+    "rows": [
+      {
+        "name": "Shadow map básico",
+        "when": "1978",
+        "idea": "Renderizar a profundidade a partir da luz e depois comparar a distância de cada pixel até a luz contra esse valor.",
+        "cost": "um passe extra de profundidade por luz",
+        "good": "simples, funciona com qualquer geometria",
+        "bad": "bordas serrilhadas, acne e peter panning sem ajuste de bias"
+      },
+      {
+        "name": "PCF",
+        "when": "1987",
+        "idea": "Fazer a comparação de profundidade em vários texels vizinhos e tirar a média dos resultados, não das profundidades.",
+        "cost": "baixo por amostra extra",
+        "good": "bordas suaves e com anti-aliasing",
+        "bad": "suavidade uniforme: pontos de contato ficam tão borrados quanto bordas distantes"
+      },
+      {
+        "name": "Cascaded shadow maps",
+        "when": "2006 →",
+        "idea": "Dividir o frustum de visão por distância e dar a cada fatia seu próprio shadow map, para que a densidade de texels acompanhe a câmera.",
+        "cost": "um passe de profundidade por cascata",
+        "good": "sombras nítidas perto da câmera em grandes cenários externos",
+        "bad": "emendas visíveis entre cascatas; cintilação se não houver snapping de texels"
+      },
+      {
+        "name": "Variance shadow maps",
+        "when": "2006",
+        "idea": "Guardar profundidade e profundidade², e usar a desigualdade de Chebyshev para estimar quanto de uma região filtrada está iluminado, permitindo aplicar blur e mipmap no próprio mapa.",
+        "cost": "baixo para filtrar",
+        "good": "blurs largos e baratos, filtragem por hardware",
+        "bad": "vazamento de luz onde sombras se sobrepõem"
+      },
+      {
+        "name": "PCSS (contact-hardening)",
+        "when": "2005, NVIDIA",
+        "idea": "Buscar bloqueadores no shadow map para estimar a largura da penumbra e depois rodar PCF com essa largura.",
+        "cost": "médio",
+        "good": "dura no contato, suave à distância, como luzes de área reais",
+        "bad": "a busca por bloqueadores é cara e ruidosa em raios grandes"
+      },
+      {
+        "name": "Capsule shadows",
+        "when": "2010s →, Unreal Engine 4",
+        "idea": "Representar um personagem com algumas cápsulas vindas do seu physics asset e sombrear oclusão suave a partir dessas cápsulas por pixel. Nenhum shadow map é renderizado.",
+        "cost": "baixo; cresce com o número de cápsulas e os pixels que elas cobrem",
+        "good": "sombras muito suaves que ancoram personagens em áreas de luz indireta, onde shadow maps não dão nada",
+        "bad": "apenas esferas e cápsulas, sem silhueta nítida; a Unreal pula isso para luzes que usam Virtual Shadow Maps"
+      },
+      {
+        "name": "Distance-field shadows",
+        "when": "2015, Unreal Engine 4",
+        "idea": "Avançar de cada pixel em direção à luz através de signed distance fields por mesh. A menor distância que o raio passa de um oclusor também dá uma estimativa de cone, então penumbras de luz de área não custam nada a mais.",
+        "cost": "médio; cresce com o número de fields ao longo de cada raio",
+        "good": "sombras suaves de área longe da câmera, sem cascatas e sem resolução de shadow map para ajustar",
+        "bad": "apenas meshes com distance field; detalhes pequenos se perdem na resolução do field; fields consomem memória"
+      },
+      {
+        "name": "Cloud shadows",
+        "when": "2010s →",
+        "idea": "Escurecer o sol com a sombra das nuvens. Projete uma textura de densidade de nuvens em movimento ao longo da direção da luz, ou amostre um shadow map feito a partir da própria camada de nuvens (as nuvens volumétricas da Unreal usam sombra por ray marching ou um cascaded Beer shadow map).",
+        "cost": "muito baixo para textura em movimento; baixo a médio para um shadow map de nuvens",
+        "good": "grandes sombras móveis que tornam o céu e o clima legíveis a partir do chão",
+        "bad": "uma textura projetada não combina com o céu a menos que ambos venham dos mesmos dados; só para o sol, e ignora a geometria da cena"
+      },
+      {
+        "name": "Contact shadows",
+        "when": "2016, Unreal Engine 4.14; para luz solar em Days Gone, 2019",
+        "idea": "Para cada pixel, avance um raio curto em direção à luz pelo depth buffer. Se o raio passar atrás de algo visível, o pixel fica na sombra. Some isso por cima dos shadow maps.",
+        "cost": "baixo a médio; um ray march curto por pixel e por luz",
+        "good": "detalhes finos e pontos de contato justos que nenhuma resolução de shadow map consegue segurar",
+        "bad": "só enxerga o que está na tela, então oclusores escondidos ou fora da tela não deixam sombra; objetos finos vazam; alcance curto"
+      },
+      {
+        "name": "Virtual shadow maps",
+        "when": "2021, Unreal Engine 5",
+        "idea": "Um shadow map virtual enorme (16k × 16k para uma spot light, para cada face de uma point light e para cada nível de clipmap do sol) dividido em páginas renderizadas apenas onde a tela precisa delas, com cache entre frames.",
+        "cost": "médio, escala com o que muda",
+        "good": "resolução alta e consistente, combina com geometria densa do Nanite",
+        "bad": "invalidações causadas por luzes ou geometria em movimento são caras"
+      },
+      {
+        "name": "Ray-traced shadows",
+        "when": "2018 →",
+        "idea": "Lançar um raio de cada pixel em direção à luz (vários, para luzes de área) e aplicar denoiser.",
+        "cost": "alto",
+        "good": "endurecimento exato no contato, sem problemas de bias ou resolução",
+        "bad": "exige hardware de RT e um denoiser"
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma caixa agora projeta sombra a um dedo de distância da base. A fresta apareceu quando você corrigiu listras em uma rampa. O que você deve tentar?",
+    "answers": [
+      "Reduzir o bias constante e ajustar o offset de inclinação na rampa",
+      "Aumentar o bias constante e alargar o blur no chão plano",
+      "Baixar a resolução do mapa e manter o mesmo offset no mundo"
+    ],
+    "why": "Bias demais deixa a luz alcançar pontos logo atrás do bloqueador. Confira contato e autossombreamento ao mesmo tempo.",
+    "practice": [
+      {
+        "question": "O shadow map do sol se move junto com a câmera. Quando a câmera desliza devagar sobre um chão parado, as bordas das sombras rastejam e cintilam. O que você muda?",
+        "answers": [
+          "Mover o mapa apenas em passos de um quadrado inteiro dele",
+          "Borrar as bordas em 9x9 quadrados do mapa, em vez de 3x3",
+          "Manter o mapa parado até ficar deslocado em meio quadrado"
+        ],
+        "why": "Quando o mapa se move por uma fração de quadrado, cada quadrado cobre um pedaço de chão ligeiramente diferente de antes, e as bordas mudam. Em passos inteiros cada quadrado cai sobre o chão que outro quadrado ocupava antes. Isso se chama texel snapping. Um blur mais largo só esconde parte do rastejo, e um salto de meio quadrado desloca tudo de novo."
+      }
+    ]
+  },
+  "hint": "Observe o chão listrado acima. Na vista inferior, teste bias zero e depois aumente até abrir uma fresta sob a caixa. Ligue a grade para ver onde a luz amostra o chão."
+}

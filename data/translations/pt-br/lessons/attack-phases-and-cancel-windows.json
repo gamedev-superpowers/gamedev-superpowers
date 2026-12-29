@@ -1,0 +1,51 @@
+{
+  "source": "b8c67eb11981",
+  "name": "Fases de ataque e janelas de cancel",
+  "title": "Frames de startup, active e recovery, e cancels",
+  "tagline": "Preparação, frames ativos, recuperação e quando você pode escapar",
+  "text": "Aperte ataque e a espada não acerta na hora. Ela sobe (o ==startup== ou preparação), corta por alguns frames que realmente podem ferir (os ==frames ativos==), depois o braço volta enquanto você fica aberto (==recovery==). Jogos de luta publicam isso como frame data, e jogos de ação ajustam do mesmo jeito, porque isso define como um ataque se sente e o quão justo ele é.\n\nNa demo você enfrenta um brutamontes. A faixa na parte inferior registra as fases dos dois lutadores. Um startup curto parece responsivo; um recovery longo torna um golpe no vazio punível. A preparação longa e legível do brutamontes é o telegraph que permite você reagir. A chave é a ==janela de cancel==: se uma esquiva puder interromper seu recovery, você pode golpear e ainda escapar; desligue-a e cada golpe vira um compromisso.\n\nO custo é trabalho de balanceamento. Cada ataque ganha três números e uma lista do que pode cancelar nele, e cada mudança altera quem fica seguro depois de quê. Cancele livremente demais e nada tem risco; nunca cancele e os controles parecem pesados.",
+  "sections": {
+    "When to use it": "Use em qualquer sistema corpo a corpo ou de habilidades em que ações levam tempo: brawlers, RPGs de ação, jogos de luta, shooters com ataques corpo a corpo ou animações de recarga. Use startup curto e cancels generosos para jogos heroicos e rápidos; recovery longo e poucos cancels para jogos deliberados em que compromisso é o ponto.",
+    "Implementation example": "```\nSlash = { startup: 0.13, active: 0.06, recovery: 0.42,\n          cancels: [ { from: 0.25, into: [\"dodge\"] },        // segundos dentro do ataque\n                     { from: 0.20, to: 0.40, into: [\"slash2\"] } ] }\n\nfunction update(f, dt):\n    a = f.attack\n    f.t += dt\n    f.hitbox.on = f.t >= a.startup and f.t < a.startup + a.active\n    want = f.buffer.peek()\n    if want and canCancel(a, f.t, want): start(f, want)\n    elif f.t >= a.startup + a.active + a.recovery: f.state = idle\n```",
+    "Common mistakes": "Rodar temporizadores de fase em eventos de animação que podem ser pulados em frame rates baixos. Deixar a hitbox ligada durante toda a animação do golpe. Fazer todo ataque cancelar em esquiva desde o primeiro frame, o que remove todo o risco. Descartar inputs apertados durante o recovery em vez de colocá-los em buffer para a janela de cancel. Adicionar efeitos no contato enquanto o ataque ainda acerta no frame do toque, sem preparação para recompensá-los. Adicionar uma fase sem decidir o que dash, pulo ou levar dano fazem nela, quebrando cancels que funcionavam antes."
+  },
+  "question": {
+    "question": "Em um jogo de ação, jogadores dizem que ataques pesados “comem” a esquiva: eles apertam esquiva durante o recovery do golpe e nada acontece. O ataque tem uma janela de cancel para esquiva que abre em 0,25 s. Qual é o bug mais provável?",
+    "answers": [
+      "Os toques de esquiva são lidos só no frame do input em vez de ficar em buffer até o cancel abrir",
+      "A janela de cancel abre cedo demais e deveria ir mais para frente para frear cancels rápidos",
+      "Os frames ativos da hitbox são curtos demais, fazendo o golpe encerrar antes de a esquiva começar"
+    ],
+    "why": "Jogadores apertam esquiva um pouco cedo, durante a parte do recovery que não pode ser cancelada. Sem buffer, o toque se perde antes de a janela abrir. Guarde-o brevemente em buffer e execute no primeiro frame cancelável.",
+    "practice": [
+      {
+        "question": "No seu brawler, uma esquiva pode cancelar todo ataque desde o primeiro frame. Testadores esmagam o ataque ao lado do chefe e esquivam de qualquer coisa. O que você muda?",
+        "answers": [
+          "Abre o cancel de esquiva mais tarde, para que cada golpe tenha um trecho de compromisso",
+          "Dá ao chefe preparações mais curtas, para que os jogadores tenham menos tempo de fugir",
+          "Dá aos ataques do jogador um startup mais longo e deixa o cancel de esquiva como está"
+        ],
+        "why": "O risco vem de um trecho do golpe do qual você não pode sair. Um chefe mais rápido ou um golpe mais lento que ainda pode ser cancelado a qualquer momento mantém o ataque quase gratuito."
+      },
+      {
+        "question": "A hitbox do seu jab é ligada e desligada por dois eventos de animação com 30 ms de diferença. A 30 fps, o log mostra jabs que nunca a ligam, mesmo com o inimigo bem na frente. O que corrige isso?",
+        "answers": [
+          "Cronometrar as fases em código em um passo fixo de 60 Hz em vez de usar eventos",
+          "Deixar a hitbox ligada durante toda a animação, para nenhum frame perdê-la",
+          "Deixar a hitbox bem mais larga, para sobrepor os inimigos com mais facilidade"
+        ],
+        "why": "Uma janela de 30 ms é menor que um frame de 33 ms, então ambos os eventos podem cair no mesmo frame e se anular. Uma caixa sempre ligada também fere durante startup e recovery, e uma caixa mais larga que nunca liga continua errando."
+      },
+      {
+        "question": "Jogadores chamam o corte do cavaleiro inimigo de injusto, porque acerta antes de conseguirem esquivar. Ele tem 0,05 s de startup, 0,2 s de frames ativos e 1,2 s de recovery. O que você muda?",
+        "answers": [
+          "Alonga o startup e dá a ele uma pose de preparação que os jogadores consigam ler",
+          "Alonga o recovery, para que os jogadores tenham mais tempo para contra-atacar",
+          "Encurta os frames ativos, para que a lâmina fique ativa por menos tempo"
+        ],
+        "why": "Cinquenta milissegundos não dão tempo a ninguém de ver o golpe e reagir. Uma abertura maior depois ou uma lâmina mais breve não avisam antes do impacto."
+      }
+    ]
+  },
+  "hint": "Todo ataque tem três fases: uma preparação que você consegue ler, alguns frames em que a lâmina pode acertar e uma recuperação em que você fica aberto. A faixa na parte inferior registra essas fases para você e para o brutamontes. Desligue a janela de cancel e tente golpear e ainda esquivar."
+}

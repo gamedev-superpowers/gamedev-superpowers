@@ -65,9 +65,11 @@ export function lessonContent(lesson: Lesson) {
 function readContent(lesson: Lesson) {
   const t = words(lesson.language).page.lesson;
   const render = (body: string) => renderMarkdown(body, (code, lang, plain) => renderCodeBlock(code, lang, plain, t)).html;
-  // The long reads are in English only.
-  const deepDive = lesson.language ? null : loadDeepDive(lesson.slug, (code, lang, plain) =>
-    lesson.slug === 'shadow-maps' && lang === 'text' && code.includes('C0') ? GEOMETRY_MARKER : renderCodeBlock(code, lang, plain),
+  const deepDive = loadDeepDive(
+    lesson.slug,
+    (code, lang, plain) =>
+      lesson.slug === 'shadow-maps' && lang === 'text' && code.includes('C0') ? GEOMETRY_MARKER : renderCodeBlock(code, lang, plain, t),
+    lesson.language,
   );
   const chunks = deepDive ? safeIds(deepDive.html).split(/(?=<h2[\s>])/) : [];
 

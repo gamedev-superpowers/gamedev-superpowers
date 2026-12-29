@@ -1,0 +1,42 @@
+{
+  "source": "63965b218110",
+  "name": "Flipbooks e motion vectors",
+  "title": "VFX de flipbook: motion vectors para explosões suaves",
+  "tagline": "Guarde menos imagens e deixe cada pixel viajar entre elas",
+  "text": "Um barril explode e o fogo rola sobre si mesmo como fogo de verdade. Aí você coloca em câmera lenta e tudo vira uma apresentação de slides. A explosão foi simulada uma vez, offline, e salva como uma grade de imagens chamada ==flipbook==. O jogo apenas a reproduz.\n\nA grade tem um orçamento rígido. Toda imagem divide a mesma textura, então mais frames significam frames menores. Em uma palestra da GDC sobre efeitos, Keith Guerrette e Drew Skillman mostram 64 frames durando três segundos em uma folha pequena: cerca de 21 imagens por segundo, cada uma blocada. Metade dos frames ficaria mais nítida, mas engasgaria.\n\nA primeira correção é fazer ==cross-fade== de cada frame para o próximo. Isso remove os saltos duros, mas uma nuvem em movimento aparece duas vezes, sumindo em um lugar e surgindo em outro.\n\nA segunda correção é uma textura de ==motion vector==: uma grade correspondente que guarda para qual direção cada pixel está indo. O shader empurra o frame atual para frente ao longo dessas setas, puxa o próximo frame para trás e mistura os dois, fazendo a nuvem viajar. Klemen Lozar descreve o método, creditado à Guerrilla Games em Killzone 2.\n\nVocê paga com uma segunda textura, mais leituras de textura por pixel e uma etapa de bake. A textura de vetores pode ser bem menor que a das imagens. Lozar alerta que ela precisa ficar sem compressão, senão a imagem se enche de artefatos. O resultado ainda é um cartão plano filmado de um único lado. O vento não o dobra, e um jogador que anda ao redor o vê girar junto.",
+  "sections": {
+    "When to use it": "Para fogo, fumaça e explosões que duram tempo suficiente, ou chegam perto o suficiente, para revelar seu frame rate, e para qualquer coisa que rode em câmera lenta. Uma faísca curta de impacto não precisa de motion vectors: poucos frames com tempo marcado à mão e saltos secos batem com mais força. Se o efeito precisar reagir ao vento, ao jogador ou a um novo ângulo de câmera a cada vez, use partículas ou uma simulação.",
+    "Implementation example": "```\n# folha 8 x 8, 64 frames, uv (0,0) no topo esquerdo da folha e de cada célula\n# rg da textura de movimento: deslocamento deste frame para o próximo\n# idade 0.55 s a 10 frames por segundo -> f = 5.5, então misture os frames 5 e 6\nf = min(age * rate, 63)\ni = floor(f)\nt = f - i\nj = min(i + 1, 63)                        # segura a última imagem\n\ncell(n) = (vec2(n % 8, floor(n / 8)) + uv) / 8\nuv0 = cell(i)\nuv1 = cell(j)\nm0  = sample(motion, uv0).rg * 2 - 1\nm1  = sample(motion, uv1).rg * 2 - 1\n\nk = max_move_in_pixels / sheet_width      # vindo do bake\na = sample(color, uv0 - m0 * k * t)       # frame atual, empurrado para frente\nb = sample(color, uv1 + m1 * k * (1 - t)) # próximo frame, puxado para trás pela própria seta\nout = mix(a, b, t)\n\n# memória: 2048 x 2048 em BC7 = 4 MB, vetores 512 x 512 de dois canais = 0.5 MB\n# sem mipmaps. Esses 4.5 MB duram 2 s a 32 frames por segundo, 6.4 s a 10\n```",
+    "Common mistakes": "Importar a textura de movimento como imagem de cor (sRGB), o que entorta todos os vetores. Inverter um eixo, fazendo os pixels correrem ao contrário e a imagem duplicar. Chutar a força da distorção quando a ferramenta de bake sabe o maior deslocamento que gravou. Deixar os vetores vazios ao redor da forma, impedindo o contorno de se mover: espalhe-os um pouco além da borda. Não deixar margem vazia em cada célula, fazendo o frame vizinho vazar na borda. Reproduzir a folha em uma velocidade constante: uma explosão deve disparar nos primeiros frames e se alongar na fumaça. Três folhas coloridas para três cores de fogo, quando uma folha em tons de cinza e uma rampa de cor resolveriam.",
+    "Practice": "Faça o bake de uma pequena nuvem de fumaça em uma folha 8 por 8 com seus motion vectors, ou encontre um pacote que traga os dois. Reproduza ao longo de quatro segundos de três jeitos: trocas secas de frame, cross-fade e motion vectors. Acompanhe um pedaço escuro da fumaça em cada versão e anote o que ele faz."
+  },
+  "question": {
+    "question": "Sua folha de explosão fica boa em velocidade normal, mas em câmera lenta engasga, e o cross-fade faz a fumaça aparecer duplicada. O que você testa?",
+    "answers": [
+      "Fazer bake de motion vectors e deslocar ambos os frames ao longo deles antes de misturar",
+      "Dobrar o número de frames e encolher cada um para caber na mesma folha",
+      "Fazer o cross-fade com ease in e ease out em vez de variar em ritmo constante"
+    ],
+    "why": "Motion vectors movem as formas entre as imagens, que era o que faltava. Mais frames menores trocam o engasgo por borrão, e um fade suavizado ainda mostra as duas imagens ao mesmo tempo.",
+    "practice": [
+      {
+        "question": "Com motion vectors ligados, a nuvem inteira ondula e se quebra em quadradinhos. Sem eles, a folha parece certa. O que você verifica primeiro?",
+        "answers": [
+          "As configurações de importação da textura de vetores: espaço de cor e compressão",
+          "A resolução da folha de cor: cada célula pode estar pequena demais para distorcer",
+          "A contagem de partículas: cartões sobrepostos podem estar somando ruído"
+        ],
+        "why": "Esses vetores são números. Uma curva de cor ou compressão em blocos grosseiros altera esses valores, e cada valor alterado move o pixel para o lugar errado. A folha de cor já estava correta."
+      },
+      {
+        "question": "A explosão precisa durar quatro segundos, e a folha de 64 frames em velocidade constante parece lenta demais no começo. O que você muda?",
+        "answers": [
+          "Reproduzir os primeiros frames rápido e esticar os frames posteriores de fumaça no tempo",
+          "Reproduzir todos os 64 frames em um segundo e fazer loop da folha até a fumaça acabar",
+          "Cortar a folha para os primeiros 16 frames e esmaecer o cartão ao longo do tempo restante"
+        ],
+        "why": "Uma explosão é rápida no início e lenta depois, então o índice do frame deve seguir uma curva. Um loop explodiria de novo, e um cartão congelado parece um adesivo."
+      }
+    ]
+  }
+}

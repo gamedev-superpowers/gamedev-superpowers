@@ -1,0 +1,33 @@
+{
+  "source": "6cc8fd270714",
+  "name": "服务定位器与依赖注入",
+  "title": "单例 vs 服务定位器 vs 依赖注入",
+  "tagline": "不用全局单例，代码怎么找到音频、存档和数据分析",
+  "text": "你的战利品掉落计算器只有二十行数学代码，但你不启动整个游戏就没法测试它，因为它调用了 AudioManager.Instance.Play() 和 Telemetry.Instance.Log()。每个碰了==单例==的类，都把整个引擎拖在了身后。\n\n单例是隐藏的全局状态：任何代码都能伸手去拿，加载顺序变得脆弱，你也没法在测试时或换一台主机时把它替换掉。==服务定位器==是一个注册表。启动时把服务统一注册进去，业务代码向定位器请求接口（IAudio），这样测试用的静音音频服务或不同平台的存档服务只需在一处切换。==依赖注入==更进一步：对象通过构造函数或字段接收自己需要的东西，在唯一的组合根（composition root）里组装完毕，于是依赖关系明明白白写在签名里，没有任何代码会去够全局变量。Martin Fowler 在 2004 年的文章里为依赖注入命名，并对比了这两种模式。各引擎也有自己的形式：Unreal 子系统、Godot autoload，以及 Unity 的 VContainer、Zenject 等容器。\n\n代价是仪式感变重。注入会增加构造函数参数和组装代码，而定位器依然隐藏了依赖，只是把多扇门合成了一扇。只对那屈指可数的真正服务（音频、存档、数据分析、平台接口）使用它们，别套在游戏里的每个对象上。",
+  "sections": {
+    "When to use it": "对那些因平台、构建版本或测试环境而异的横切服务（存档、成就、平台服务、音频后端、数据分析）使用定位器或依赖注入。同一功能内部的模块之间，直接引用更好。只有真正全局、无状态、引擎级的工具才适合用单例。完整的 DI 容器在大型代码库和团队中回报明显；小项目用简单的定位器就够了。",
+    "Implementation example": "```\ninterface ISaveStore { write(slot, bytes); read(slot) }\n\n// 组合根，最先运行\nservices = Services()\nservices.register<ISaveStore>( platform == CONSOLE ? ConsoleSave() : FileSave() )\nservices.register<IAudio>( headless ? NullAudio() : EngineAudio() )\n\n// 依赖注入：依赖关系显式可见\nclass Checkpoint:\n    def init(save: ISaveStore, audio: IAudio):\n        self.save = save; self.audio = audio\n    def reached():\n        save.write(\"auto\", world.serialize()); audio.play(\"checkpoint\")\n\n// 定位器备选方案：解析一次并缓存\nsave = services.get<ISaveStore>()\n```",
+    "Common mistakes": "到处调用定位器，这只是多了几步的单例，依然隐藏了依赖。启动时服务之间循环依赖。每帧都去解析服务而不是缓存起来。静态单例在场景重载后依然存活，带着过期状态。在 AOT 编译平台（IL2CPP、主机）上搞庞大的 DI 容器，带来反射开销或启动缓慢。没有空实现回退，导致缺少某个服务时崩溃点离真正原因十万八千里。"
+  },
+  "question": {
+    "question": "你的掉落计算器只有 20 行数学代码，但它还调用了 AudioManager.Instance.Play() 和 Telemetry.Instance.Log()，所以不把整个游戏跑起来单元测试就会失败。怎样让它可测试？",
+    "answers": [
+      "传入音频和遥测接口，让测试可以塞入简单的假实现",
+      "把每次调用都包在空的 try/catch 里，忽略缺失的管理器",
+      "每次测试运行计算器前，先加载主菜单和游戏场景"
+    ],
+    "why": "这样计算器会明确声明自己需要什么，测试也能决定给它什么。空 catch 会把真正的错误一并藏起来。加载场景会让每个测试变慢，而且测了一大堆与计算器无关的东西。",
+    "practice": [
+      {
+        "question": "测试人员直接从第 4 关启动游戏，结果因为 SaveSystem.Instance 为 null 而崩溃。这个对象平时是在主菜单里创建的。一劳永逸的修法是什么？",
+        "answers": [
+          "在所有场景之前运行统一的启动步骤，集中创建所有核心服务",
+          "在每个场景里都放一份 SaveSystem，并删掉多余的副本",
+          "在每个脚本里等一小会儿，好让主菜单的对象先创建出来"
+        ],
+        "why": "有了统一的启动步骤，每个关卡都能独立运行，服务每次也按相同顺序初始化。每个场景放副本很容易漏掉，还可能残留旧数据。等待没用，因为直接进第 4 关时主菜单根本不会跑。"
+      }
+    ]
+  },
+  "hint": "每隔几秒游戏就会切换到另一个平台。粉色机器人代表你必须打开并修改的文件。"
+}

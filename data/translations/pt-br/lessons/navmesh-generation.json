@@ -1,0 +1,52 @@
+{
+  "source": "4f7fe377f362",
+  "name": "Geração de malha de navegação",
+  "title": "Como uma navmesh é feita: de voxels a polígonos",
+  "tagline": "transforme a geometria da fase em polígonos convexos caminháveis, depois trace o caminho e estique-o por eles",
+  "text": "A* em uma grade funciona, mas uma fase de 500 × 500 m com células de 0,5 m tem um milhão de nós, e o caminho retornado é uma escada que os agentes percorrem como robôs. Grades também ignoram o tamanho do agente, então uma criatura grande planeja passar por uma fresta onde não cabe.\n\nUma ==malha de navegação== (navmesh) armazena o espaço caminhável como algumas centenas de polígonos convexos. Dentro de um polígono convexo, um agente pode andar em linha reta entre quaisquer dois pontos, então o grafo é pequeno e os caminhos são suaves. O Recast, escrito por Mikko Mononen e usado em Unity, Unreal e Godot, constrói isso automaticamente: voxeliza a geometria da fase, marca voxels como caminháveis se a inclinação e a altura livre couberem, ==erode pelo raio do agente== para que as paredes cresçam pelo tamanho do agente, divide a área caminhável em regiões, traça seus contornos e os triangula em polígonos convexos. As passagens entre polígonos são ==portais==.\n\nUma consulta de caminho passa a ser um A* sobre polígonos, seguido pelo ==algoritmo do funil== (string pulling): percorra os portais mantendo um funil com as bordas esquerda e direita, e adicione um canto apenas onde o funil se fecha. O resultado contorna quinas exatamente na distância do raio do agente. A construção custa de milissegundos a segundos por tile, então construa offline e reconstrua apenas os tiles alterados em tempo de execução.",
+  "sections": {
+    "When to use it": "Use uma navmesh para qualquer jogo 3D com agentes que andam e para jogos 2D com espaços irregulares que não sejam em grade. Use uma grade quando o mundo já for uma grade (tática, RTS em tiles) ou mudar a cada frame em toda parte. Use um flow field quando centenas de agentes compartilham o mesmo objetivo. Adicione off-mesh links para saltos, escadas e portas, e uma malha separada por classe de tamanho de agente (humano, criatura grande, veículo).",
+    "Implementation example": "```\n// string pulling: portals = [(left, right)] entre polígonos consecutivos, vistos ao caminhar para o objetivo\n// cross(a, b, c) > 0 quando c está à DIREITA da linha a -> b; inverta o sinal se seus eixos discordarem\nfunction funnel(start, portals, goal):\n    apex = start; left = right = start; path = [start]\n    for (pl, pr) in portals + [(goal, goal)]:\n        if cross(apex, right, pr) <= 0:              // borda direita aperta\n            if apex == right or cross(apex, left, pr) > 0: right = pr\n            else: path.append(left); apex = left; restart from left's portal; continue\n        if cross(apex, left, pl) >= 0:               // borda esquerda aperta\n            if apex == left or cross(apex, right, pl) < 0: left = pl\n            else: path.append(right); apex = right; restart from right's portal; continue\n    path.append(goal); return path\n```",
+    "Common mistakes": "Construir com um tamanho de célula maior que o raio do agente, fechando portas ou fazendo a malha vazar por paredes finas. Usar uma única navmesh para todos os tamanhos de agentes, fazendo criaturas grandes planejarem por frestas onde não cabem. Andar pelos centros dos polígonos em vez de fazer string pulling, fazendo os agentes ziguezaguearem. Reconstruir a malha inteira quando uma porta abre; use tiles e obstáculos (carving). Esquecer off-mesh links, impedindo os agentes de usar escadas ou saltos que o jogador usa o tempo todo.",
+    "Why it matters today": "Toda engine principal inclui o Recast ou um derivado, então os parâmetros (raio do agente, tamanho de célula, inclinação máxima) são os mesmos em todo lugar; entender as etapas de construção é o que permite resolver “os agentes não passam por aquela porta”."
+  },
+  "question": {
+    "question": "Seu ogro (raio 1,2 m) fica preso em portas de 2 m pelas quais humanos (raio 0,4 m) passam normalmente. Ambos usam a mesma navmesh. Qual é a correção certa?",
+    "answers": [
+      "Gerar uma navmesh ou perfil de agente separado para o raio do ogro para excluir portas estreitas",
+      "Aumentar a inclinação escalável e a altura de degrau do ogro para que ele se esprema pelos batentes da porta",
+      "Desativar o string pulling do funil no ogro para que o caminho fique centralizado nos pontos médios dos polígonos"
+    ],
+    "why": "Uma navmesh é erodida por um único raio de agente. Construída para um humano de 0,4 m, uma porta de 2 m parece transitável, mas um ogro de 2,4 m de largura não cabe. Uma malha por classe de tamanho torna o planejador ciente disso. Centros de polígonos não resolvem uma fresta pequena demais.",
+    "practice": [
+      {
+        "question": "Uma porta de 1,2 m não tem malha passando por ela, embora o agente tenha 0,8 m de largura. O chão é plano, nada bloqueia a porta e as células têm 0,5 m. O que você muda?",
+        "answers": [
+          "Reconstruir com células de um terço do raio do agente",
+          "Dar ao agente um raio de 0,2 m em vez disso",
+          "Aumentar a altura de degrau que o agente pode subir"
+        ],
+        "why": "Células grossas arredondam as paredes para fora e podem fechar uma passagem onde o agente caberia. Um raio falso faz o corpo atravessar toda parede, e não há degrau para subir aqui."
+      },
+      {
+        "question": "Seus agentes têm um caminho válido através de um grande salão, mas andam em zigue-zague do centro de um polígono até o próximo. O que você muda?",
+        "answers": [
+          "Esticar o caminho pelas bordas compartilhadas",
+          "Construir polígonos menores para que os centros se alinhem",
+          "Ativar desvio local para suavizar a caminhada"
+        ],
+        "why": "Uma passada do funil sobre os portais adiciona cantos apenas onde o caminho precisa dobrar. Polígonos menores dão mais centros para oscilar entre eles, e o desvio local lida com outros agentes, não com a rota."
+      },
+      {
+        "question": "Toda vez que uma porta abre, seu jogo reconstrói a navmesh da fase inteira e perde frames. O que você muda?",
+        "answers": [
+          "Dividir a malha em tiles e reconstruir apenas os afetados",
+          "Construir com células maiores até o engasgo sumir",
+          "Reconstruir apenas depois que o jogador sair daquela porta"
+        ],
+        "why": "Apenas os tiles ao redor da porta mudaram. Células maiores custam precisão na fase toda e podem fechar portas, e esperar deixa os agentes com uma malha errada e apenas adia o engasgo."
+      }
+    ]
+  },
+  "hint": "Esquerda: A* na grade bruta, um nó por célula. Direita: o mesmo espaço caminhável erodido pelo raio do agente, fundido em grandes retângulos convexos, buscado como um grafo de retângulos e depois esticado pelas passagens entre eles (o algoritmo do funil)."
+}

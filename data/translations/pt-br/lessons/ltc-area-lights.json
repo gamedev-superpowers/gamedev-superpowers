@@ -1,0 +1,42 @@
+{
+  "source": "12cb2ef3b8d1",
+  "name": "Luzes de área com cossenos transformados linearmente",
+  "title": "Luzes de área LTC: cossenos transformados linearmente",
+  "tagline": "mova o retângulo para um espaço onde a integral tem resposta exata",
+  "text": "Um softbox se reflete na porta de um carro como um retângulo suave que se estica quando você olha ao longo da lataria. Para sombrear um pixel honestamente, você precisa somar o que o material reflete de cada direção coberta pelo retângulo. Um renderizador pode amostrar pontos aleatórios na luz e tirar a média, o que gera ruído. Para um material áspero e brilhante, não existe fórmula que dê a soma diretamente.\n\nExiste uma para um caso mais simples. Uma superfície difusa pondera a luz incidente pelo cosseno do ângulo, e Lambert descobriu no século XVIII quanto uma superfície assim recebe de um polígono: percorra o contorno e some um termo por aresta. Os ==cossenos transformados linearmente== (LTC), de Heitz, Dupuy, Hill e Neubelt, reaproveitam essa resposta. Uma matriz 3x3 pode achatar, esticar e inclinar o lobo cosseno até ele parecer o lobo brilhante do seu material. Em vez de levar a matriz para dentro da integral, aplique a ==inversa== dela aos quatro cantos da luz. O problema volta a ser o fácil, com o mesmo resultado.\n\nAs matrizes são ajustadas offline para cada rugosidade e ângulo de visão e guardadas em texturas pequenas. Uma segunda tabela guarda o que um cosseno transformado não consegue: quanta energia o material reflete e seu Fresnel. O difuso é a mesma rotina sem matriz. Hill e Heitz relataram 0,9 ms em um PS4 a 1080p para difuso mais especular.\n\nA maior parte do trabalho duro vem depois da matemática. A parte da luz abaixo do horizonte da superfície precisa ser recortada, a aproximação usual de acos não é precisa o suficiente para luzes fortes em pisos lisos, e nada nesse método projeta sombra.",
+  "sections": {
+    "When to use it": "Use quando o formato do brilho faz parte do visual: janelas, telas, softboxes e letreiros em pisos e pinturas brilhantes. Verifique o que sua engine já faz antes de escrever o código, porque uma rect light ali pode já ser essa técnica. Pule quando as luzes são pequenas na tela ou as superfícies são ásperas, onde uma aproximação de esfera ou tubo parece próxima o bastante por menos custo. O método não dá sombras nem luz a partir de uma mesh emissiva de qualquer formato: sombra precisa de método próprio, e um polígono com muitas arestas custa mais por aresta.",
+    "Implementation example": "```\n// Duas texturas 64 x 64 do código de referência, indexadas por rugosidade e ângulo de visão\nvec2 uv = vec2(roughness, sqrt(1.0 - NdotV)) * (63.0 / 64.0) + 0.5 / 64.0;\nvec4 t1 = texture(ltc_1, uv);        // termos variáveis da matriz inversa\nvec4 t2 = texture(ltc_2, uv);        // x: norma, y: termo de Fresnel\nmat3 Minv = mat3(vec3(t1.x, 0, t1.y), vec3(0, 1, 0), vec3(t1.z, 0, t1.w));\n\n// uma rotina: rotacione os cantos para o referencial (visão, normal), aplique Minv,\n// recorte no horizonte, normalize e some um termo por aresta\nfloat spec = ltcQuad(N, V, P, Minv,      corners);\nfloat diff = ltcQuad(N, V, P, mat3(1.0), corners);\n\ncolor = lightColor * (spec * (f0 * t2.x + (1.0 - f0) * t2.y) + diffuseColor * diff);\n```",
+    "Common mistakes": "Dividir a matriz inteira por uma de suas entradas para economizar um canal sem checar a tabela depois: Hill e Heitz dividiram pelo valor inferior direito, os termos armazenados pararam de variar suavemente e brilhos intensos se quebraram. Usar o acos padrão para o termo de aresta, que cria anéis sob luz intensa em superfícies lisas. Pular o recorte de horizonte, que escurece superfícies perto da luz. Esperar que a consulta cubra Fresnel sozinha, já que o ajuste é normalizado e a norma e o Fresnel vêm de uma segunda tabela. Misturar tabelas de uma base de código com a consulta de outra: o código de referência armazena e indexa de forma diferente do artigo."
+  },
+  "question": {
+    "question": "Sua rect light LTC parece certa em uma parede áspera, mas um piso polido mostra anéis assim que um artista aumenta a intensidade da luz. O que você checa primeiro?",
+    "answers": [
+      "A precisão do termo de ângulo na integral de aresta, já que uma aproximação padrão de acos é grosseira demais aqui",
+      "O tamanho das texturas de consulta, já que 64 texels de lado não comportam um lobo nítido em baixa rugosidade",
+      "O recorte de horizonte, já que um piso sob a luz recebe de vértices abaixo do seu plano tangente"
+    ],
+    "why": "Hill e Heitz rastrearam anéis sob luz forte em receptores lisos até o acos e os corrigiram com um ajuste racional de theta sobre sin(theta). A falta de recorte escurece perto da luz e não cria anéis.",
+    "practice": [
+      {
+        "question": "Um designer quer que um letreiro de neon com contorno de 40 lados ilumine uma rua molhada. Qual plano faz sentido?",
+        "answers": [
+          "Alguns retângulos que aproximem o letreiro, deixando o formato fino para a mesh emissiva e os reflexos",
+          "Um polígono LTC de 40 vértices por tubo, porque o método integra qualquer polígono de forma exata",
+          "Uma única point light no centro do letreiro, já que o contorno não pode ser integrado em tempo real"
+        ],
+        "why": "A integral de fato lida com polígonos, mas cada aresta adiciona trabalho em cada pixel iluminado. Alguns retângulos dão o rastro na rua, que é o que o observador lê."
+      },
+      {
+        "question": "Sua rect light customizada ilumina o piso corretamente, mas caixas sob ela parecem flutuar. O que está faltando?",
+        "answers": [
+          "Um método de sombra, porque a integral assume que o polígono inteiro está visível",
+          "Avaliação de dois lados, porque as caixas ocluem a face traseira da luz",
+          "A tabela de Fresnel, porque sem ela superfícies sob a caixa ficam claras demais"
+        ],
+        "why": "LTC integra a luz como se nada estivesse no caminho. Visibilidade é um problema separado que precisa de shadow maps, ray tracing ou um termo assado (baked)."
+      }
+    ]
+  },
+  "hint": "Desenhe qualquer forma fechada no escuro acima dos patos e ela vira uma luz. Arraste uma luz para movê-la: o reflexo dela mantém a forma e se estica na sua direção. Deixe o piso áspero e a forma derrete, mas continua suave. Um ponto perde a forma, e quatro pontos aleatórios para cada luz geram ruído. Toque no piso para mover o anel branco. O círculo esquerdo mostra o que o piso reflete ali e a luz vista dali. À direita, uma matriz transformou o primeiro padrão em um cosseno simples e dobrou a luz junto com ele, e essa soma tem uma resposta exata."
+}

@@ -1,0 +1,51 @@
+{
+  "source": "43a9a32d90f7",
+  "name": "Planejamento de ações orientado a objetivos",
+  "title": "GOAP: planejamento de ações orientado a objetivos explicado",
+  "tagline": "deixe a IA buscar uma sequência de ações que alcança seu objetivo",
+  "text": "Seu soldado deve matar o inimigo. Se tiver uma arma carregada, atire. Se a arma estiver vazia, recarregue; se não houver munição, encontre alguma; se houver uma granada e o inimigo estiver atrás de cobertura, jogue-a. Escrever manualmente cada caso em uma máquina de estados ou árvore cresce rápido, e cada nova ação, como “pegar uma arma de um aliado morto”, significa refazer as conexões dos casos.\n\nO ==planejamento de ações orientado a objetivos== (GOAP) transforma esses casos em uma busca. O mundo é um conjunto de fatos (hasGun, gunLoaded, seesEnemy). Cada ação lista ==pré-condições== (fatos que precisam ser verdadeiros), ==efeitos== (fatos que ela torna verdadeiros) e um ==custo==. Um objetivo é um conjunto de fatos, como enemyDead. O planejador executa A* através dos estados do mundo: a partir dos fatos atuais, aplica cada ação cujas pré-condições sejam satisfeitas e para no estado mais barato que satisfaz o objetivo. O caminho é o plano. Jeff Orkin construiu isso para F.E.A.R. (2005) a partir do planejador STRIPS de 1971. Um soldado que encontrou uma porta trancada tentou abri-la, chutou-a e depois pulou pela janela, sem que ninguém tivesse roteirizado essa sequência. (Muitos planejadores, incluindo o dele, buscam no sentido inverso, do objetivo de volta ao presente; o plano resultante é o mesmo tipo de lista.)\n\nPlanejar é custoso em comparação com uma consulta em árvore: cada expansão copia um estado do mundo e testa todas as ações. Mantenha poucos fatos (F.E.A.R. usava um pequeno array de tamanho fixo), planeje apenas quando o objetivo ou o mundo mudar e limite o número de expansões. Sua abordagem irmã, o ==planejador HTN== (hierarchical task network), decompõe tarefas com métodos escritos por designers em vez de buscar livremente, o que é mais rápido e mais fácil de controlar.",
+  "sections": {
+    "When to use it": "Use GOAP quando os agentes tiverem muitas ações que se combinam em ordens diferentes para alcançar poucos objetivos e quando você quiser sequências emergentes, mas sensatas: shooters táticos, simuladores de sobrevivência, immersive sims. Use um planejador HTN quando os designers quiserem mais controle sobre o formato dos planos ou quando o planejamento precisar ser muito barato. Use behavior trees ou máquinas de estados quando o comportamento for majoritariamente de sequências fixas; um planejador adiciona custo e torna o comportamento mais difícil de prever.",
+    "Implementation example": "```\nACTIONS = [\n  Action('shoot',      pre={gunLoaded, seesEnemy}, post={enemyDead},   cost=1),\n  Action('reload',     pre={hasGun, hasAmmo},      post={gunLoaded},   cost=1),\n  Action('getAmmo',    pre={ammoNearby},           post={hasAmmo},     cost=2),\n  Action('throwNade',  pre={hasGrenade},           post={enemyDead},   cost=3),\n]\nfunction plan(start, goal):\n    open = PQ([(h(start), start, [])]); seen = {}\n    while open and expansions++ < 200:\n        (f, s, path) = open.pop()\n        if goal <= s: return path\n        for a in ACTIONS if a.pre <= s:\n            n = s | a.post; g = cost(path) + a.cost\n            if n not in seen or g < seen[n]: seen[n] = g; open.push((g + h(n), n, path + [a]))\n    return none\n```",
+    "Common mistakes": "Fatos e ações demais, fazendo a busca explodir; F.E.A.R. mantinha o estado pequeno e empurrava detalhes para verificações procedurais. Replanejar a cada frame em vez de quando há mudança. Planos que assumem que o mundo fica parado: cada ação precisa reverificar suas pré-condições enquanto executa e falhar rápido. Custos que não refletem o que os designers querem, fazendo a IA escolher um plano estranho, mas barato; ajuste os custos e adicione pré-condições procedurais como “existe caminho”. Falta de visualização de debug, fazendo um efeito ausente (reload não define gunLoaded) parecer que a IA é burra."
+  },
+  "question": {
+    "question": "Seu soldado GOAP com uma arma vazia e munição por perto fica parado: o planejador retorna “sem plano”. Shoot precisa de gunLoaded; reload precisa de hasAmmo; getAmmo dá hasAmmo. O que você deve verificar primeiro?",
+    "answers": [
+      "Se os efeitos de reload realmente definem gunLoaded, já que um efeito ausente quebra a cadeia",
+      "Se a heurística do A* superestima os passos restantes, fazendo o planejador retornar sem plano",
+      "Se o limite de profundidade da busca bloqueia cadeias de três passos quando ações compartilham pré-condições"
+    ],
+    "why": "O planejador só encadeia ações cujos efeitos atendem às próximas pré-condições. Um erro de digitação ou efeito ausente quebra a cadeia silenciosamente. Uma heurística inadmissível gera planos piores, não nenhum plano, e três passos estão bem dentro do alcance de qualquer planejador.",
+    "practice": [
+      {
+        "question": "Um soldado tenta uma porta trancada, falha, planeja novamente e anda direto de volta para a mesma porta. O que você muda?",
+        "answers": [
+          "Registrar a porta bloqueada e planejar ao redor dela",
+          "Fazer abrir qualquer porta custar muito mais",
+          "Replanejar a cada frame até o plano mudar"
+        ],
+        "why": "Com os mesmos fatos a busca retorna o mesmo plano, não importa quantas vezes rode. Lembrar da porta bloqueada muda os fatos, enquanto um custo maior em todas as portas também afasta soldados de portas boas."
+      },
+      {
+        "question": "Um aliado pega a última munição de uma caixa, e seu soldado ainda anda até lá e toca a animação de pegar. O que você muda?",
+        "answers": [
+          "Deixar cada ação reverificar suas necessidades enquanto executa",
+          "Testar a caixa com cuidado antes de cada plano começar",
+          "Aumentar o custo de pegar munição de qualquer caixa"
+        ],
+        "why": "A caixa estava cheia quando o plano foi feito e esvaziou depois, então a ação em execução precisa notar e pedir um novo plano. Uma verificação melhor na hora de planejar ou outro custo não consegue ver essa mudança."
+      },
+      {
+        "question": "Seu planejador tem um fato para cada caixa, ponto de cobertura e passo de distância, e uma busca pode levar 8 ms. O que você muda?",
+        "answers": [
+          "Manter poucos fatos e verificar os detalhes em código",
+          "Aumentar o limite para que cada busca consiga terminar",
+          "Planejar mais vezes para que cada plano fique curto"
+        ],
+        "why": "Cada fato extra multiplica os estados que a busca pode visitar. Um sim ou não vindo do código, como “munição por perto”, mantém o estado pequeno, enquanto um limite maior ou mais planejamentos só gastam mais tempo."
+      }
+    ]
+  },
+  "hint": "O soldado quer uma coisa: o inimigo morto. Cada ação tem pré-condições, efeitos e um custo. O planejador busca a partir dos fatos atuais com A* até alcançar um estado em que o inimigo está morto; então o caminho de volta é o plano."
+}

@@ -1,0 +1,79 @@
+{
+  "source": "3f4d3751f6f1",
+  "name": "Luzes de área e formatos de luz",
+  "title": "Luzes de área: por que o tamanho da luz muda a sombra",
+  "tagline": "luzes reais têm tamanho, então os reflexos e as sombras também deveriam ter",
+  "text": "À noite, uma vitrine iluminada se reflete na rua molhada como um retângulo longo e brilhante. Em muitos jogos, a lâmpada atrás dessa vitrine é um único ponto sem tamanho. A rua então mostra só um pontinho, e toda sombra termina em uma linha dura.\n\nUma ==luz de área== é uma lâmpada com formato: um retângulo para uma janela, um tubo longo para neon, uma esfera para uma lâmpada comum. Um piso brilhante passa a refletir esse formato. As sombras também ganham bordas suaves: perto da borda de uma sombra, parte da lâmpada fica escondida atrás do objeto e o restante ainda ilumina o piso.\n\nNa demo, as duas lâmpadas emitem a mesma quantidade de luz e ficam suspensas sobre um piso espelhado. Mude o tamanho da lâmpada da direita. Quanto maior ela fica, mais fraco é o reflexo, porque a mesma luz agora vem de uma superfície maior.\n\nTamanho custa processamento. Para um ponto, o jogo faz uma pergunta por pixel: a lâmpada está escondida ou não? Para um formato, ele precisa descobrir quanto da lâmpada está escondido, e uma boa resposta exige muitos testes. É por isso que muitos jogos acertam o reflexo, mas fazem a sombra só de forma aproximada.",
+  "sections": {
+    "When to use it": "Use luzes esféricas e tubulares para lâmpadas, luminárias, neon e tubos fluorescentes: elas são baratas o suficiente para ter dezenas em cena. Use luzes retangulares (LTC) para janelas, TVs, softboxes e letreiros, onde o formato do brilho especular faz parte do visual; trate-as como luzes principais no orçamento, não às centenas. Use perfis IES para luminárias reais, como um spot de teto ou um poste de rua, onde o padrão angular importa, e cookies, gobos ou light functions para padrões como persianas, sombras de folhagem ou fogo tremulando. Não use luzes de área em tempo real no mobile ou em VR standalone: faça o bake em lightmaps, ou simule com uma spot light mais um cookie e um raio de fonte suave. Não espere que sombras de luzes de área em tempo real sejam exatas: LTC e o ponto representativo não geram sombras, e as engines aproximam isso como uma luz pontual ou com um shadow map; use luz com bake para sombras grandes e suaves. Para um visual flat ou toon, o formato do brilho já é dirigido artisticamente, então uma luz pontual e um destaque pintado bastam.",
+    "Why it matters today": "Estique um painel iluminado para o dobro da área. Se o brilho por metro quadrado permanecer fixo, o painel emite o dobro de luz. Se a luminária tiver uma saída fixa em lúmens, cada metro quadrado passa a emitir metade. Escolha qual grandeza manter fixa antes de julgar o novo reflexo.",
+    "Implementation example": "```\n// Luz esférica, ponto representativo (Karis 2013). L = lightCenter - P, r = reflect(-V, N)\nvec3 centerToRay = dot(L, r) * r - L;\n// P fora da esfera, radius > 0, roughness limitado acima de zero.\nvec3 closest = L + centerToRay * (radius / max(radius, length(centerToRay)));\nfloat a  = roughness * roughness;\nfloat a2 = clamp(a + radius / (2.0 * length(L)), 0.0, 1.0);   // lóbulo alargado\nfloat energy = (a / a2) * (a / a2);                            // esfera; tubo usa a / a2\nvec3 Ls = normalize(closest);\nspecular = ggx(N, V, Ls, a) * energy * radiance * max(dot(N, Ls), 0.0);\ndiffuse  = lambert * radiance * max(dot(N, normalize(L)), 0.0);  // esfera acima do horizonte = luz pontual\n\n// Luz retangular, LTC (Heitz et al. 2016), shader de referência de selfshadow/ltc_code\nvec2 uv = vec2(roughness, sqrt(1.0 - NoV)) * LUT_SCALE + LUT_BIAS;   // LUT_SIZE = 64\nvec4 t1 = texture(ltc_1, uv), t2 = texture(ltc_2, uv);\nmat3 Minv = mat3(vec3(t1.x, 0, t1.y), vec3(0, 1, 0), vec3(t1.z, 0, t1.w));\nvec3 spec = LTC_Evaluate(N, V, P, Minv, corners);   // transforma, recorta no horizonte, integra arestas\nspec *= F0 * t2.x + (1.0 - F0) * t2.y;               // magnitude e Fresnel da segunda tabela\nvec3 diff = LTC_Evaluate(N, V, P, mat3(1.0), corners); // matriz identidade = cosseno limitado\n```",
+    "Common mistakes": "Aumentar o roughness para simular um brilho maior em uma luz pontual, o que acopla o material a um único setup de iluminação e quebra na cena seguinte; em vez disso, dê tamanho à luz. Pular a normalização de energia no método do ponto representativo, fazendo uma esfera ou tubo maior ficar muito mais brilhante do que um menor com os mesmos lúmens. Esquecer de recortar um retângulo no horizonte, o que faz pixels perto da luz escurecerem ou piscarem; também esquecer que uma luz de área atrás da superfície ou luzes unilaterais viradas para o lado oposto não devem contribuir com nada. Tratar uma mesh emissiva como luz e se perguntar por que nada ao redor fica iluminado: sem GI, um efeito em screen-space ou um bake de lightmap, ela só altera os próprios pixels. Aplicar um perfil IES a uma mesh grande ou luz de área; o perfil foi medido para uma fonte pontual e o padrão ficará errado. Esperar que luzes de área em tempo real projetem sombras exatas e colocar dezenas de luzes retangulares em uma cena Forward+: no Godot, uma única luz de área visível adiciona custo a todos os objetos na tela."
+  },
+  "family": {
+    "intro": "De um ponto a um formato: como engines em tempo real lidam com luzes que têm tamanho, da mais barata à mais precisa.",
+    "rows": [
+      {
+        "name": "Pontual e spot (punctual)",
+        "when": "clássico",
+        "idea": "Uma única posição; intensidade pela lei do inverso do quadrado mais ângulos de cone para spots.",
+        "cost": "muito baixo",
+        "good": "barata, estável, a base de todo renderizador",
+        "bad": "sem formato da fonte no brilho especular, sombras duras a partir de um único teste de visibilidade"
+      },
+      {
+        "name": "Ponto representativo (esfera e tubo)",
+        "when": "2013",
+        "idea": "Move a luz para o ponto do formato mais próximo do raio refletido e divide fora a energia adicionada.",
+        "cost": "baixo",
+        "good": "mantém a BRDF inalterada, lâmpadas e tubos com formatos reais de brilho, barata o suficiente para muitas luzes",
+        "bad": "apenas formatos simples; brilhos são aproximados; sem sombras"
+      },
+      {
+        "name": "Linearly Transformed Cosines (polígonos)",
+        "when": "2016",
+        "idea": "Ajusta a BRDF com um cosseno transformado a partir de uma lookup table, transforma o polígono pela inversa e integra analiticamente.",
+        "cost": "médio (cerca de 0,9 ms em um PS4 a 1080p para difuso mais especular)",
+        "good": "sem ruído, preciso para retângulos e polígonos, também lida com luzes texturizadas",
+        "bad": "precisa de teste de sombra separado, tratamento de horizonte e tabelas ajustadas à resposta de material escolhida"
+      },
+      {
+        "name": "LTC para linhas e discos",
+        "when": "2017",
+        "idea": "Estende o mesmo ajuste para segmentos de reta e discos, com forma fechada para a linha.",
+        "cost": "baixo a médio",
+        "good": "luzes tubulares e em disco adequadas sem amostragem",
+        "bad": "ainda sem sombras"
+      },
+      {
+        "name": "Luz de área com bake ou mesh emissiva em GI",
+        "when": "offline",
+        "idea": "Deixa o lightmapper ou o sistema de GI tratar superfícies brilhantes como fontes de luz e armazena o resultado.",
+        "cost": "tempo de bake, memória de textura e amostragem",
+        "good": "sombras suaves e rebote de formatos complexos na resolução do bake",
+        "bad": "estática: não pode se mover nem mudar de brilho em runtime sem um sistema de GI dinâmico"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um tubo de neon deixa um reflexo longo no piso, como deveria. Você aumenta o tubo, mas as sombras dele continuam terminando em uma linha dura. O que você deve verificar?",
+    "answers": [
+      "Se o teste de sombra olha apenas para o centro da lâmpada",
+      "Se o piso é polido o suficiente para mostrar uma sombra suave",
+      "Se a exposição da câmera foi alterada para a lâmpada maior"
+    ],
+    "why": "Uma sombra ganha borda suave onde parte da lâmpada fica escondida. Um teste de um único ponto só consegue responder escondido ou visível, não importa o tamanho da lâmpada. Polimento e exposição não mudam a borda de uma sombra.",
+    "practice": [
+      {
+        "question": "Um shader simula uma lâmpada esférica: ele move a luz para o ponto da esfera mais próximo do reflexo. Depois multiplica o brilho por (a / a')^2. Aqui, a é a largura do brilho para uma luz pontual, e a' é sua largura maior para a esfera. Para que serve esse fator?",
+        "answers": [
+          "Ele atenua o brilho, para que uma lâmpada maior não adicione luz extra",
+          "Ele encolhe o brilho conforme a lâmpada se afasta",
+          "Ele converte o roughness da textura em valores lineares"
+        ],
+        "why": "Mover a luz em direção ao reflexo deixa mais pixels brilhantes. A mesma luz agora cobre um brilho mais largo, então o pico precisa cair. O fator muda a intensidade do brilho e deixa o tamanho intacto. Ele não tem nada a ver com a forma como a textura armazena o roughness."
+      }
+    ]
+  },
+  "hint": "Olhe para o piso espelhado. Espalhe uma quantidade fixa de luz por mais pixels e o pico cai. O medidor conta amostras do espelho antes do bloom. Troque para uma mesh emissiva para separar ver uma superfície brilhante no espelho de iluminar a parede via iluminação global."
+}

@@ -1,0 +1,51 @@
+{
+  "source": "ed4d06a1f582",
+  "name": "分层状态机",
+  "title": "用于游戏 AI 的分层状态机（HFSM）",
+  "tagline": "将状态归入父状态，让共享转换只写一次",
+  "text": "一名守卫有六个状态：Patrol、Investigate、Chase、Attack、Flee、Stunned。受击必须在任何状态下都能将其击晕，看到玩家则必须打断任何平静状态。在扁平状态机中，这意味着每个状态都要连一条到 Stunned 再连回去的转换，箭头数量急剧膨胀：六个状态加两个全局打断就需要约二十条转换。每加一个状态，你都得修改其他所有状态。而且眩晕结束后，它该回到哪个状态？扁平状态机已经忘了。\n\n==分层状态机==（HFSM）把状态放进==父状态==里。Patrol 和 Investigate 位于 Calm 内；Chase 和 Attack 位于 Combat 内。写在父状态上的转换对所有子状态生效：“看到玩家”只需从 Calm 指向 Combat 写一次，而不必从每个平静状态各写一次。像 Stunned 这样的打断挂在根节点上，并记住当时激活的子状态（==历史记录==），这样眩晕结束时守卫就能准确恢复之前的行为。David Harel 在 1987 年的状态图（statecharts）中提出了这一概念。\n\n代价是机制略微复杂了一点：进入子状态前需先进入其父状态，离开时先退出子状态，检查转换时需从最深层的激活状态向上逐级查找。作为回报，转换数量只随分组数量增长，而不再随状态数量的平方爆炸。",
+  "sections": {
+    "When to use it": "当角色有清晰的模式划分（平静、警戒、战斗、死亡），每种模式下有若干子状态，且被打断后需要恢复先前行为时，适合使用 HFSM。它同样适用于玩家控制器：Grounded（待机、奔跑、下蹲）与 Airborne（跳跃、下落、滑翔）。当决策依赖许多连续评分因素而非离散模式时，应转向行为树或效用 AI。状态少于五个左右时，扁平状态机依然是最佳选择。",
+    "Implementation example": "```\nCombat = State(parent=Root, initial=Chase)\nCalm   = State(parent=Root, initial=Patrol, history=true)\nCalm.on('seePlayer', goto=Combat)\nCombat.on('lostPlayer', goto=Calm)\nRoot.on('hit', goto=Stunned, rememberLeaf=true)\nStunned.on('hit', restartTimer)            // 再次受击：保持眩晕，且不覆盖记住的状态\nStunned.on('timeout', goto=REMEMBERED)     // 回到被打断前的精确状态\n\nfunction dispatch(event):\n    for s in activeLeaf.pathToRoot():\n        t = s.transitionFor(event)\n        if t: change(activeLeaf, t.target); return\n```",
+    "Common mistakes": "嵌套过深：超过三层就没人分得清是哪个父状态处理了事件。把本应写在父状态上的转换写到了子状态里，重新引入重复代码。忘记为叶节点到共同祖先之间的每一层状态执行 onExit，导致子状态的计时器或特效泄漏。本想恢复（history），却从顶层重新进入父状态（触发了它的初始子状态）。允许打断在自身已激活时再次触发，导致它记住的状态变成了自己，角色永远无法脱身。仅仅为了代码复用而分层，但这些状态其实并不共享转换。"
+  },
+  "question": {
+    "question": "在守卫的状态机中，Calm 包含 Patrol 和 Investigate，Combat 包含 Chase 和 Attack。受击会在任何状态下击晕守卫。眩晕结束后，所有守卫都回到了 Patrol，哪怕之前正在调查。怎么修复？",
+    "answers": [
+      "记住被眩晕打断的状态，结束后返回该状态",
+      "把 Investigate 设为 Calm 的初始状态，让守卫从那里开始",
+      "把 Stunned 移进 Calm 里，让它与 Patrol 和 Investigate 并列"
+    ],
+    "why": "进入父状态通常会启动它的第一个子状态，Calm 的第一个子状态就是 Patrol。加上历史记录后，状态机会记住之前激活的子状态并恢复它。把初始状态改成 Investigate 会让所有巡逻守卫都错回到调查。把 Stunned 放进 Calm 则无法再打断处于战斗中的守卫。",
+    "practice": [
+      {
+        "question": "眩晕期间再次受击，导致守卫永久陷入眩晕。眩晕结束后它应该回到原本在做的事。你该改什么？",
+        "answers": [
+          "眩晕期间再次受击时只重置计时器",
+          "让眩晕时长大于两次受击的间隔",
+          "两次受击后的眩晕改为回到 Calm"
+        ],
+        "why": "第二次受击把 Stunned 保存成了要返回的状态，导致守卫无限循环回到 Stunned。延长眩晕同样会覆盖保存的状态，而回到 Calm 会忘记正在进行的战斗。"
+      },
+      {
+        "question": "守卫在 Patrol 时会响应警报铃，但在 Investigate 时不会。只有处于平静状态的守卫才该响应，且未来还会增加更多平静子状态。这条转换应该写在哪里？",
+        "answers": [
+          "写在 Calm 父状态上，一次覆盖所有子状态",
+          "分别写在 Patrol 和 Investigate 上，各写一份",
+          "写在根节点上，位于 Calm 和 Combat 之上"
+        ],
+        "why": "写在父状态上的转换会覆盖所有子状态，包括以后新增的。分别复制则每次加新状态都要记着补写；写在根节点上则会连带影响处于 Combat 的守卫。"
+      },
+      {
+        "question": "Chase 在进入时播放奔跑音效，退出时停止。当写在 Combat 上的转换把守卫切回 Calm 时，音效却没有停。哪里出了问题？",
+        "answers": [
+          "离开 Combat 时跳过了其当前激活子状态的退出回调",
+          "Chase 需要开启历史记录，好让 Combat 能恢复它",
+          "这条转换应该写在 Chase 上，而不是 Combat 上"
+        ],
+        "why": "状态切换必须从当前激活的叶节点一路向上执行退出回调，直到共同父节点。历史记录只决定回去时进入哪里；把转换下移则会在每个 Combat 子状态中造成重复。"
+      }
+    ]
+  },
+  "hint": "两名守卫接收相同的事件：声响、目击、玩家靠近、受击眩晕。左侧是扁平状态机；右侧将状态归入 Calm 和 Combat，并把打断放在根节点上，因此它能恢复之前正在做的事。"
+}

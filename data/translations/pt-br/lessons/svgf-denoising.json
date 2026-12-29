@@ -1,0 +1,42 @@
+{
+  "source": "b30bbf1a8f81",
+  "name": "Denoising temporal com SVGF",
+  "title": "SVGF denoising: filtragem temporal e espacial",
+  "tagline": "borre forte onde a luz tem ruído e deixe quieto onde já estabilizou",
+  "text": "Trace um caminho por pixel e a imagem vira estática. Um desfoque largo o bastante para removê-la também apaga a borda suave de uma sombra, o contato embaixo de uma cadeira e a forma de um reflexo. Um único raio de desfoque não serve para uma parede calma e um canto ruidoso ao mesmo tempo.\n\nO ==SVGF== (spatiotemporal variance-guided filtering), publicado por Schied e colegas em 2017, deixa cada pixel escolher. Primeiro, ele acumula amostras ao longo do tempo, seguindo vetores de movimento de volta até onde a superfície estava. Faz o mesmo com o quadrado do brilho e, a partir das duas médias móveis, obtém a ==variância==: o quanto esse pixel tem oscilado. Variância alta significa ruído, então o filtro pode pegar emprestado de vizinhos distantes. Variância baixa significa que o valor é confiável, então ele mantém o próprio.\n\nEsse empréstimo é um ==filtro à-trous==: o mesmo padrão pequeno de 5 × 5 aplicado cinco vezes, com as amostras duas vezes mais afastadas a cada passe, cobrindo 65 × 65 pixels pelo preço de 125 leituras. Testes de profundidade, normal e brilho o interrompem nas bordas. A variância é filtrada junto com a cor, para que os passes seguintes saibam que o ruído já diminuiu e borrem menos.\n\nOs autores relataram cerca de 4,4 ms em 1280 × 720 e 10,2 ms em 1920 × 1080 em uma NVIDIA Titan X (Pascal). O preço na qualidade também aparece no artigo: sombras podem se destacar ou arrastar quando luzes e objetos se movem, reflexos ruidosos acabam borrados e áreas muito escuras com quase nenhuma amostra continuam instáveis.",
+  "sections": {
+    "When to use it": "Use-o, ou uma biblioteca baseada na mesma ideia, para sinais traçados a cerca de um raio por pixel: luz difusa de rebote, sombras suaves, oclusão ambiente e reflexos ásperos. Mantenha um G-buffer livre de ruído, já que todo teste de borda lê dele. Procure outra solução quando os próprios raios de câmera forem aleatórios, como em profundidade de campo estocástica ou transparência, ou quando um denoiser do fabricante já atender à sua plataforma.",
+    "Implementation example": "```\n// por sinal, com o albedo já dividido\nh      = reprojectWithTests(motion, depth, normal, meshId)   // 2x2 taps, nova tentativa 3x3\nlen    = h.valid ? min(h.len + 1, 32) : 1\na      = h.valid ? max(0.2, 1.0 / len) : 1\ncolor  = lerp(h.color,  noisy, a)\nm1,m2  = lerp(h.moments, (lum(noisy), lum(noisy)^2), a)\nvar    = len < 4 ? spatialVariance7x7() : max(0, m2 - m1*m1)\nfor i in 0..4:                       // step = 1 << i\n    sigmaL = 4 * sqrt(gauss3x3(var)) + 1e-4\n    w      = wDepth * wNormal(pow(dot(n, nq), 128)) * exp(-abs(l - lq) / sigmaL)\n    color  = sum(h*w*colorQ) / sum(h*w)\n    var    = sum((h*w)^2 * varQ) / sum(h*w)^2\n    if i == 0: history = color       // realimentado para o próximo frame\n// multiplica o albedo de volta e aplica TAA\n```",
+    "Common mistakes": "Filtrar luz já multiplicada pelo albedo, o que borra texturas. Guardar o histórico do último nível do filtro, o que empilha desfoque sobre desfoque. Reaproveitar os pesos de cor sem elevá-los ao quadrado para filtrar a variância. Usar um único teste de reprojeção de profundidade com tolerância fixa, o que rejeita superfícies inclinadas e aceita lacunas. Confiar na variância temporal nos primeiros frames após uma superfície aparecer. Compartilhar o mesmo histórico para luz direta e indireta, cujo ruído é diferente."
+  },
+  "question": {
+    "question": "Sua saída de SVGF preserva bem sombras suaves com a câmera parada, mas uma luz que apaga vai sumindo ao longo de vários frames. Qual é a alavanca mais direta?",
+    "answers": [
+      "Aumentar o peso de mistura do frame novo onde a iluminação mudou, como o A-SVGF faz com gradientes",
+      "Reduzir o sigma de luminância para que os passes wavelet parem de misturar pixels vizinhos iluminados e apagados",
+      "Realimentar a saída do último passe wavelet como histórico para que o resultado filtrado estabilize mais cedo"
+    ],
+    "why": "O atraso está na média temporal, que continua dando peso aos frames antigos. O sigma controla apenas a mistura espacial dentro de um mesmo frame. Realimentar uma imagem mais filtrada mantém a luz antiga e ainda adiciona desfoque.",
+    "practice": [
+      {
+        "question": "Uma cerca fina revela uma parede atrás dela conforme a câmera se move lateralmente. A faixa revelada ferve de ruído por alguns frames enquanto o resto fica calmo. Qual parte do filtro é responsável por essa faixa?",
+        "answers": [
+          "A estimativa espacial de variância e a força do filtro usadas quando o histórico tem apenas alguns frames",
+          "A divisão pelo albedo, já que as texturas atrás da cerca não estavam disponíveis no frame anterior",
+          "O número de passes wavelet, já que as amostras mais largas pulam por cima de uma faixa com apenas alguns pixels de largura"
+        ],
+        "why": "Pixels recém-revelados não têm histórico utilizável, então sua variância vem dos vizinhos e eles dependem da filtragem espacial. O albedo vem do G-buffer do frame atual. Menos passes deixariam ainda mais ruído ali."
+      },
+      {
+        "question": "Um colega quer usar uma única instância de SVGF para a soma de sombra do sol, rebote emissivo e reflexos brilhantes para economizar tempo. O que você esperaria?",
+        "answers": [
+          "Resultados piores, porque uma única variância e um único histórico não servem para sinais com ruído e detalhe diferentes",
+          "Resultados idênticos, porque o filtro é linear, então filtrar a soma equivale a somar as partes filtradas",
+          "Resultados melhores, porque o sinal somado tem mais amostras por pixel e, portanto, menor variância"
+        ],
+        "why": "Os pesos dependem da própria variância do sinal, então o filtro não é linear. Um reflexo nítido e um rebote suave precisam de larguras diferentes, e somar sinais ruidosos soma suas variâncias."
+      }
+    ]
+  },
+  "hint": "Cada pixel recebe um caminho aleatório de luz. Acompanhe a bola: onde ela descobre o chão, o mapa de ruído acende e o filtro ali pega amostras de mais longe. Depois escolha o mesmo desfoque em toda parte e observe a sombra embaixo do banquinho."
+}

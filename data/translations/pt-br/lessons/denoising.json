@@ -1,0 +1,86 @@
+{
+  "source": "72d03d169581",
+  "name": "Denoisers para ray tracing",
+  "title": "Denoisers para ray tracing: NRD, SVGF e ReBLUR",
+  "tagline": "transforme uma amostra ruidosa por pixel em uma imagem calma",
+  "text": "Uma parede cinza lisa sai como pontos pretos e brancos, porque o jogo só teve tempo para um caminho de luz por pixel. A média dos pontos está certa, mas nenhum frame isolado é utilizável. Um ==denoiser== transforma um frame ruidoso em uma imagem calma sem traçar mais raios.\n\nSua melhor fonte é o passado. A parede parecia igual no último frame e no anterior, então misturá-los dá a cada pixel muitas amostras pelo preço de uma. Aí algo se move. Na imagem do meio da demo, a bola deixa um rastro, porque as amostras antigas na parede pertencem à bola.\n\nA cura é seguir cada superfície de volta para onde ela estava no último frame. Se a superfície lá tem uma profundidade diferente ou aponta para outro lado, o valor antigo é descartado. Uma ==desoclusão== é um ponto que algo acabou de descobrir, então não tem passado para usar. Ali o denoiser pega emprestado dos vizinhos, com um pequeno desfoque que para nas bordas.\n\nAmbos os truques têm um preço. Um desfoque amplo remove sombras finas junto com o ruído, e uma memória longa deixa uma lâmpada brilhando depois de ser desligada. Coloque a velocidade da bola em zero e espere a lâmpada diminuir: a imagem do meio fica clara por mais tempo do que a da direita, que recomeça quando a luz muda.",
+  "sections": {
+    "When to use it": "Sempre que você traça menos do que alguns raios por pixel: sombras RT, AO, reflexos, GI, path tracing. Use bibliotecas de fabricantes (NRD, DLSS RR, FidelityFX) quando disponíveis; escreva a sua apenas para sinais simples como sombras ou AO.",
+    "Implementation example": "```\nprev = reproject(pixel, motion)\nexpected = previousLinearDepthOfCurrentSurface(pixel)\nvalid = inBounds(prev) && abs(expected - prevDepth[prev]) < 0.05*expected && dot(worldN, prevWorldN[prev]) > 0.9\nhistLen = valid ? min(prevLen[prev] + 1, 32) : 1\na = max(1.0 / histLen, 0.05)\ncolor  = lerp(valid ? history[prev] : noisy, noisy, a)\nmoments = lerp(valid ? prevMoments[prev] : (lum(noisy), lum(noisy)^2), (lum(noisy), lum(noisy)^2), a)\nvariance = histLen < 4 ? spatialVariance(pixel) : max(0, moments.y - moments.x^2)\nfor i in 0..4: color = atrous(color, step = 1 << i, edgeStops(depth, normal, variance))\n```",
+    "Common mistakes": "Passar denoiser na iluminação multiplicada pelo albedo, borrando as texturas. Motion vectors ausentes ou errados em geometria animada, com skinning ou partículas, o que causa rastros fantasma. Um único tamanho de histórico para tudo, fazendo luzes em movimento deixarem rastros brilhantes. Rodar TAA ou o upscaler na entrada ruidosa antes do denoiser. Alimentar o denoiser com números aleatórios com jitter ou inconsistentes entre frames, o que aparece como manchas rastejantes."
+  },
+  "family": {
+    "intro": "Um ray tracer entrega cerca de uma amostra ruidosa por pixel. Os denoisers diferem no que confiam para preencher a lacuna: vizinhos, o frame anterior ou uma rede treinada.",
+    "rows": [
+      {
+        "name": "Bilateral espacial / à-trous",
+        "when": "2010",
+        "idea": "Desfoca a iluminação ruidosa com um filtro que para em bordas de profundidade, normal e cor. O truque à-trous dobra o espaçamento entre amostras a cada passe, então poucos passes cobrem uma área ampla de forma barata.",
+        "cost": "baixo a médio; cerca de cinco passes em tela cheia",
+        "good": "sem estado: sem motion vectors, sem histórico, portanto sem ghosting",
+        "bad": "borra detalhes e sombras de contato; manchado com uma amostra por pixel; borra texturas se o albedo não for separado"
+      },
+      {
+        "name": "SVGF",
+        "when": "2017",
+        "idea": "Acumula no tempo com motion vectors, estima a variância por pixel a partir do histórico e então executa passes à-trous que desfocam mais onde a variância é alta.",
+        "cost": "médio; um passe temporal mais cerca de cinco passes espaciais",
+        "good": "luz difusa limpa e sombras suaves a partir de cerca de uma amostra por pixel, e o filtro se adapta ao nível de ruído",
+        "bad": "ghosting e atraso quando luzes ou objetos se movem; borra especular nítido; manchado logo após desoclusão"
+      },
+      {
+        "name": "A-SVGF",
+        "when": "2018",
+        "idea": "Estima gradientes temporais re-sombreando alguns pixels com os números aleatórios do frame anterior. Onde a iluminação mudou, encurta o histórico.",
+        "cost": "médio; SVGF mais um passe de estimativa de gradiente",
+        "good": "muito menos atraso e ghosting quando luzes se movem, enquanto áreas estáticas continuam estáveis",
+        "bad": "o renderizador precisa cooperar controlando seus números aleatórios e re-sombreando amostras; mais complexo que o SVGF"
+      },
+      {
+        "name": "ReLAX / ReBLUR (NVIDIA NRD)",
+        "when": "anos 2020, NVIDIA",
+        "idea": "Denoisers de produção. O ReLAX é baseado em à-trous e foi projetado para sinais RTXDI, o ReBLUR é um desfoque recorrente e o SIGMA cuida de sombras. Eles recebem normais, roughness, movimento e distância de acerto, e limpam cada sinal separadamente.",
+        "cost": "médio; vários passes por sinal",
+        "good": "pronto para usar, com variantes para sinais difuso, especular, oclusão e sombra",
+        "bad": "cada sinal precisa de suas próprias entradas empacotadas e ajustes; detalhes finos podem borrar em movimento"
+      },
+      {
+        "name": "Denoisers neurais (OIDN)",
+        "when": "anos 2010 →",
+        "idea": "Uma rede treinada filtra a imagem ruidosa, guiada por buffers de albedo e normal. Lida com qualquer coisa de uma amostra por pixel até quase convergido. O Open Image Denoise da Intel é a biblioteca comum.",
+        "cost": "alto; uma rede completa por frame, com modo rápido de qualidade para prévias",
+        "good": "o resultado mais limpo com pouquíssimas amostras, sem filtros ajustados à mão e sem dependência de fabricante",
+        "bad": "geralmente pesado demais para um frame de jogo; filtra um único frame, então a estabilidade temporal fica por sua conta"
+      },
+      {
+        "name": "DLSS Ray Reconstruction",
+        "when": "2023, NVIDIA",
+        "idea": "Uma única rede neural substitui os denoisers ajustados à mão e faz o upscaling na mesma etapa, treinada com mais dados do que o DLSS 3.",
+        "cost": "tempo de tensor cores em GPUs RTX",
+        "good": "a NVIDIA relata iluminação com ray tracing de qualidade superior à de denoisers ajustados à mão, com um único componente para integrar",
+        "bad": "apenas NVIDIA RTX e uma rede fechada que você não pode ajustar; ainda precisa de motion vectors limpos, profundidade, normais e entradas ruidosas"
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma parede fica visível atrás de um personagem em movimento. Os motion vectors na parede estão corretos, mas uma silhueta permanece. O que deve mudar?",
+    "answers": [
+      "Rejeitar o histórico cuja profundidade anterior pertencia ao ator em movimento",
+      "Estender o tamanho do histórico onde a parede de fundo tem movimento zero",
+      "Desfocar os motion vectors na silhueta do ator antes da reprojeção"
+    ],
+    "why": "Uma parede parada pode ter movimento válido e nenhum histórico visível. Compare com a profundidade anterior esperada antes de confiar na amostra.",
+    "practice": [
+      {
+        "question": "Você desliga a luz em uma sala, e as paredes levam cerca de um segundo para escurecer. O denoiser dá a cada novo frame um peso de 5% (alpha = 0,05). O que causa o atraso?",
+        "answers": [
+          "Cada frame tem 95% de luz antiga, e nada descarta a luz antiga",
+          "O desfoque entre pixels vizinhos é estreito demais para espalhar o escuro",
+          "As paredes não se movem, então o denoiser não traça novos raios para elas"
+        ],
+        "why": "Com 5% de luz nova por frame, leva cerca de 58 frames até restar apenas 5% do brilho antigo. Isso dá um segundo a 60 fps. Limite o valor antigo ou resete quando a luz mudar. A largura do desfoque e o movimento das paredes não importam aqui."
+      }
+    ]
+  },
+  "hint": "Todas as três imagens recebem o mesmo ruído. Coloque a velocidade da bola em zero e observe o que acontece quando a lâmpada diminui."
+}

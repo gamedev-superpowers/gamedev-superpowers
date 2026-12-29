@@ -1,0 +1,110 @@
+{
+  "source": "170aa6f2fab6",
+  "title": "Como Braid faz o rewind gravando tudo",
+  "tldr": {
+    "problem": "Braid precisava de ==rewind ilimitado== a 60 quadros por segundo, preciso o bastante para que ninguém pudesse explorá-lo num quebra-cabeça.",
+    "trick": "Blow ==grava o mundo que muda a cada quadro==, e depois o encolhe com quadros base completos e diferenças campo a campo.",
+    "price": "O histórico ocupa ==cerca de 40 MB de memória do console==, e o código das partículas precisou ser ajustado para recriá-las a cada quadro.",
+    "steal": "Comece pelo design ==mais robusto==, que pode ser guardar tudo, e comprima-o até caber."
+  },
+  "facts": [
+    [
+      "Programador",
+      "Quase sozinho",
+      "Blow também era o designer, e recebeu um pouco de ajuda no final."
+    ],
+    [
+      "Taxa de quadros",
+      "60 por segundo",
+      "Uma taxa maior significava mais histórico para guardar a cada segundo de jogo."
+    ],
+    [
+      "Memória do rewind",
+      "Cerca de 40 MB",
+      "Reservados no Xbox 360 para o histórico."
+    ],
+    [
+      "Histórico",
+      "30 a 60 minutos",
+      "O que essa memória guardava na maioria das fases."
+    ],
+    [
+      "Desenvolvimento",
+      "Cerca de três anos",
+      "Tempo de calendário que Blow informou numa entrevista."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Rewind sem medidor",
+      "text": [
+        "Blow queria ver o que um jogo se torna quando o rewind ==não é um recurso==. Ele é ilimitado, e a morte deixa de ser a barreira habitual. [[talk]]",
+        "Isso criou um problema de quebra-cabeça. Se voltar no tempo não recolocasse você exatamente no mesmo ponto, um jogador poderia repetir a manobra para ganhar alguns centímetros ou manter um impulso que não deveria ter. [[talk]]"
+      ]
+    },
+    {
+      "title": "Por que não gravar os botões",
+      "text": [
+        "Gravar a entrada e reproduzi-la só funciona se o jogo for ==totalmente determinístico==. Blow já tinha usado isso para caçar bugs e não gostava, pois as gravações quebram entre revisões e limitam o restante do código. [[talk]]",
+        "Rodar a simulação ao contrário era complexo e não dava como pular até um quadro distante. [[talk]]"
+      ]
+    },
+    {
+      "title": "Grave tudo, depois deixe coisas de fora",
+      "text": [
+        "Cada entidade vira um fluxo de bytes, o mesmo trabalho que o editor precisa para salvar uma fase. Sessenta deles por segundo enchem a memória rapidamente. Entidades que nunca mudam, como ==formas de colisão e cenário==, são guardadas uma só vez. [[talk]]",
+        "As partículas também não são guardadas. Uma função as recria a cada quadro a partir de uma seed aleatória e de configurações fixas, o que era mais lento e exigia um loop interno ajustado nos consoles. [[talk]]"
+      ]
+    },
+    {
+      "title": "Quadros base e diferenças",
+      "text": [
+        "Um quadro base a cada dois segundos guarda todas as entidades que mudam, e os quadros entre eles guardam só os campos alterados. Blow guarda ==o novo valor em si==, e não a mudança, para que erros de arredondamento não se acumulem. [[talk]]",
+        "Os quadros base ainda ocupavam cerca de metade da memória. Ele comparava cada um com um objeto recém-construído, o que deixa de fora toda propriedade que ainda está no padrão. [[talk]]"
+      ],
+      "number": [
+        "120",
+        "quadros entre cada quadro base"
+      ]
+    },
+    {
+      "title": "Esqueça um bloco inteiro de uma vez",
+      "text": [
+        "Quando a memória enche, o histórico antigo precisa sair sem deixar ==buracos na memória==. Blow dá a cada bloco de 24 segundos de quadros o seu próprio heap, e destrói o heap inteiro. [[talk]]",
+        "Dentro dele, um pool simples entrega espaço movendo um ponteiro. Nada é liberado peça por peça, então o alocador geral, lento, raramente é chamado. [[talk]]"
+      ],
+      "number": [
+        "1.440",
+        "quadros em cada heap"
+      ]
+    },
+    {
+      "title": "Sons e tempo lento",
+      "text": [
+        "Um som é ==uma entidade invisível== no mundo, e uma camada de áudio inicia e para streams para acompanhá-lo. Cada som é cronometrado pelo relógio do jogo, e não pelo hardware de áudio. [[talk]]",
+        "Um mundo tem um anel que desacelera o tempo ao redor, então uma seed não consegue recriar as partículas. Suas posições são salvas nos quadros base, com o caminho do anel guardado entre eles, em run-length encoding. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Salve instantâneos completos em intervalos fixos, para que ir até qualquer instante custe mais ou menos o mesmo.",
+    "Separe o que nunca muda e o que pode ser refeito a partir de uma seed antes de comprimir qualquer coisa.",
+    "Libere o histórico em blocos grandes que compartilhem a mesma vida útil."
+  ],
+  "avoid": [
+    "Depender de reprodução de entradas, a menos que o jogo inteiro possa continuar determinístico enquanto a gravação existir.",
+    "Cronometrar objetos do jogo pelo relógio de áudio, que não acompanha um jogo rebobinado."
+  ],
+  "sources": {
+    "talk": "O sistema inteiro contado por quem o escreveu, com slides do layout dos dados.",
+    "interview": "Quanto tempo o jogo levou e como o rewind moldou o design."
+  },
+  "tried": [
+    "Descartado: gravar só alguns quadros e interpolar o resto. O quadro reconstruído raramente batia com o real.",
+    "Descartado: guardar cada quadro base como diferenças de um anterior, numa árvore. Ler um deles exigiria subir por outros.",
+    "Deixado de fora: um compressor geral por cima. Não era necessário, e Blow se preocupava com a velocidade."
+  ],
+  "quotes": [
+    "é só gravar todo o estado do mundo a cada quadro, sempre, não descartar quadro nenhum, gravar tudo e depois dar um jeito de comprimir"
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "source": "e470924b5278",
+  "title": "Como o DOOM pinta primeiro a parede mais próxima",
+  "tldr": {
+    "problem": "Atrás de cada parede de um mapa há mais paredes, e desenhar todas gasta tempo com ==pixels que ninguém vai ver==.",
+    "trick": "Desenhe as paredes ==da mais perto para a mais longe==, anote quais colunas da tela já estão cheias e ==nunca pinte uma parede ali de novo==.",
+    "price": "O mapa é ==ordenado antes de o jogo rodar==, e os pisos precisam de um segundo sistema com um ==limite rígido==.",
+    "steal": "Trabalhe ==da frente para trás== e lembre ==o que já está coberto==, para que trabalho escondido nunca seja começado."
+  },
+  "facts": [
+    [
+      "Ordem do quadro",
+      "paredes, planos, coisas",
+      "Uma função chama as três etapas nessa ordem para cada imagem."
+    ],
+    [
+      "Limite de pisos",
+      "128 visplanes",
+      "Uma cena que precisasse de mais travava o jogo e jogava o jogador de volta ao DOS."
+    ],
+    [
+      "Aritmética",
+      "Ponto fixo 16.16",
+      "Números inteiros representam frações, porque poucos PCs de 1993 tinham unidade de ponto flutuante."
+    ],
+    [
+      "Dados do mapa",
+      "paredes desenhadas em 2D",
+      "Os designers desenhavam áreas fechadas vistas de cima e davam a cada uma uma altura de piso e de teto."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Corte o mapa antes",
+      "text": [
+        "Um mapa pronto é fatiado de novo e de novo ao longo das próprias paredes numa ==binary space partition==, uma árvore de divisões que termina em pequenos pedaços convexos. Isso acontece antes de alguém jogar. [[review]]",
+        "Na execução, o jogo pergunta em cada divisão de que lado está o observador, e percorre esse lado primeiro. As paredes saem ==da mais próxima primeiro== de qualquer ponto do mapa, ao custo de uma pequena soma por divisão. [[bsp]] [[review]]"
+      ]
+    },
+    {
+      "title": "Mantenha uma lista de colunas cheias",
+      "text": [
+        "Cada parede vira um conjunto de colunas verticais de pixels. O renderizador guarda uma lista curta dos ==intervalos de colunas já selados== por paredes sólidas. [[bsp]] [[review]]",
+        "Uma nova parede é comparada com essa lista, e só as lacunas ainda abertas são desenhadas. Como as paredes mais próximas chegaram primeiro, uma coluna selada nunca precisa ser repintada por uma parede de trás. [[bsp]]"
+      ]
+    },
+    {
+      "title": "Pule o que está atrás delas",
+      "text": [
+        "Cada ramo da árvore carrega uma ==caixa delimitadora== em volta do que tem dentro. Antes de entrar no ramo distante, o jogo projeta essa caixa na tela. [[bsp]]",
+        "Se a caixa está fora da visão, ou se todas as colunas que ela poderia tocar já estão seladas, o ramo inteiro é pulado. Nenhuma de suas paredes sequer é examinada. [[bsp]]"
+      ]
+    },
+    {
+      "title": "Colete os pisos, pinte depois",
+      "text": [
+        "Desenhar uma coluna de parede também marca onde aparece piso abaixo dela e teto acima. Essas áreas são reunidas em ==visplanes==, pelo menos um para cada combinação de altura, textura e luz. [[review]] [[plane]]",
+        "Depois de todas as paredes, cada visplane é transformado de colunas em linhas horizontais e pintado. O jogo procurava na lista um item de cada vez e permitia 128 deles. [[review]] [[plane]]"
+      ],
+      "number": [
+        "128",
+        "áreas de piso e teto por imagem, no máximo"
+      ]
+    },
+    {
+      "title": "Guarde as paredes deitadas",
+      "text": [
+        "As paredes são pintadas coluna por coluna, então as texturas eram guardadas na memória ==giradas 90 graus==. Os pixels que o processador precisa em seguida ficam lado a lado. [[review]]",
+        "O Sanglard explica que ler um texel também trazia seus vizinhos para o cache do processador, então as leituras seguintes esperavam muito menos. [[review]]"
+      ]
+    },
+    {
+      "title": "Monstros por último",
+      "text": [
+        "Monstros, objetos e paredes transparentes são desenhados depois de tudo que é sólido, e desta vez ==do mais longe para o mais perto==, para que os mais próximos cubram os mais distantes. [[review]]",
+        "Isso traz de volta alguma repintura. Nas piores cenas dos vídeos do Sanglard, alguns pixels são escritos três vezes. [[review]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Ordene a geometria estática uma vez, offline, para que o jogo nunca a ordene de novo.",
+    "Para tudo que é opaco, desenhe primeiro os objetos próximos e teste cada um dos seguintes contra o que já está coberto.",
+    "Coloque uma caixa delimitadora em cada grupo, para que um único teste descarte tudo o que está dentro.",
+    "Organize os dados na ordem em que o seu loop os lê."
+  ],
+  "avoid": [
+    "Seu mundo se move ou se parte. Uma árvore montada antecipadamente deixa de corresponder a ele.",
+    "A placa de vídeo já rejeita pixels escondidos para você. Meça antes de acrescentar sua própria contabilidade.",
+    "Um limite fixo parece generoso hoje. Jogadores e modders vão montar a cena que passa dele."
+  ],
+  "sources": {
+    "review": "O quadro inteiro explicado com desenhos, vídeos e um perfil.",
+    "bsp": "O percurso da árvore, a lista de colunas seladas e o teste de caixa.",
+    "plane": "Como as áreas de piso e teto são reunidas, e onde fica o limite.",
+    "readme": "O que o programador manteria e o que mudaria."
+  },
+  "tried": [
+    "Ao liberar o código-fonte, o Carmack listou o clipping em coordenadas polares entre as coisas que agora pareciam bobas.",
+    "O Carmack também escreveu que paredes, pisos e sprites poderiam ter sido coletados num só percurso da árvore, com pisos e tetos tratados como polígonos em vez de lacunas entre paredes."
+  ],
+  "quotes": [
+    "O conceito básico de renderização -- linhas horizontais e verticais de Z constante, com sombreamento de luz fixo por faixa -- estava perfeito"
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "source": "bc8fe34595a1",
+  "name": "转向行为",
+  "title": "转向行为：寻找、逃离与鸟群（Boids）",
+  "tagline": "微小的推力叠加出自然的运动",
+  "text": "让角色径直面向目标并全速前进，它会瞬间转向、冲过头、掉头再冲过头；二十个角色一起这么做，就会叠进同一个像素里。真实的动物绝不会这样：它们会转弯、临近时减速，并彼此保持距离。\n\n==转向（Steering）==用一个小步骤解决了这个问题。每个单位先算出自己期望的速度（全速直指目标），减去当前速度，再朝这个差值方向施加推力，并受最大推力限制。正是这个上限把生硬的折角变成了平滑的弧线。其他所有意图也都只是另一种推力：==抵达（arrive）==在减速半径内缩小期望速度，让单位稳稳停在目标点；分离（separation）会推开距离小于约两个身位的邻居；避障（obstacle avoidance）会从前方的岩石向侧方推开。按权重叠加这些推力，一群单位就能像真正的群体一样移动。Craig Reynolds 在 1987 年用 Boids 展示了这一思想，并在 1999 年写下了游戏开发者至今仍在沿用的行为目录。\n\n代价在于调参。不同推力可能相互抵消，导致夹在两个邻居和一面墙之间的单位原地抖动；此外，转向只能看到前方几米。请把它用在寻路路径之上，处理最后几米的平滑移动。",
+  "sections": {
+    "When to use it": "适用于需要在开阔地面平滑移动的人群、鸟群、鱼群、追踪导弹和车辆。有墙体时应与寻路路径或流场结合使用，因为转向只能看到附近环境，容易卡在死胡同里。",
+    "Implementation example": "```\n// 单位：米、秒；TOP_SPEED 5, SLOW_RADIUS 2.5, RESPONSE 8, MAX_PUSH 20, SPACE 1, SPREAD 40\ntoGoal = goal - position\nspeed  = TOP_SPEED * min(1, length(toGoal) / SLOW_RADIUS)\npush   = (safeNormalize(toGoal) * speed - velocity) * RESPONSE\n\nfor n in neighborsWithin(SPACE):\n    away  = position - n.position          // 重合时：使用由单位 ID 生成的方向\n    push += safeNormalize(away) * (1 - length(away) / SPACE) * SPREAD\n\nvelocity  = limit(velocity + limit(push, MAX_PUSH) * dt, TOP_SPEED)\nposition += velocity * dt\n// 避免冲过头：RESPONSE >= 4 * TOP_SPEED / SLOW_RADIUS 且 MAX_PUSH > TOP_SPEED * TOP_SPEED / SLOW_RADIUS\n```",
+    "Common mistakes": "给每种行为都赋予满额权重，导致两种推力相互抵消，单位卡死在墙和目标之间——应让紧急行为优先。两个单位完全重合时除以零距离。把每个单位和所有其他单位两两检测。在单位几乎静止时仍按精确速度方向旋转模型，导致模型抽搐。"
+  },
+  "question": {
+    "question": "一架无人机飞向信标。它在每一刻都试图全速直冲过去，结果不断冲过头、掉头、再冲过头。什么能解决这个问题？",
+    "answers": [
+      "在靠近信标时降低期望速度，抵达时降为零",
+      "将最大推力翻倍，让它每次冲过头后更快掉头",
+      "只要距离在 10 米以内，就直接把它放到信标上"
+    ],
+    "why": "这就是抵达（arrive）行为：在减速半径内降低期望速度，无人机到达时几乎没有剩余速度。加大推力仍会让它全速冲进来，只是掉头更早。直接跳过最后 10 米看起来就像瞬移。",
+    "practice": [
+      {
+        "question": "三十个敌人全都转向朝向玩家移动，很快它们就叠在同一个点上。你应该加上什么？",
+        "answers": [
+          "对距离小于约两个身位的每个邻居施加一个推离力",
+          "给每个敌人略微不同的最高速度，让它们依次到达",
+          "每帧重新寻路一次，并把其他敌人当成墙"
+        ],
+        "why": "它们都想占据同一个点，所以必须有机制把它们分开。这种推力叫分离（separation），只需考虑附近的邻居。不同速度只会改变到达时间，最终还是会叠在一起。每帧做三十次寻路开销大得多，而且只要有人移动，路径立刻失效。"
+      }
+    ]
+  },
+  "hint": "机器人会走向旗帜。将指针移到画面上，亲自拿着旗帜移动试试。"
+}

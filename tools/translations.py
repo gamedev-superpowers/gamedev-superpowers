@@ -5,7 +5,9 @@ English shows up as out of date. Nothing here stops a build: a lesson without a 
 
     python tools/translations.py                          what is out of date or cannot be used
     python tools/translations.py show easing              the English text of a lesson, in the shape of a translation
+    python tools/translations.py show stages              the English text of a site collection (stages, builds, art, ...)
     python tools/translations.py stamp zh/lessons/easing  after translating: note the English text it now follows
+    python tools/translations.py stamp zh/all             stamp every existing translation file for zh
 """
 import hashlib
 import json
@@ -17,9 +19,25 @@ ROOT = Path(__file__).resolve().parent.parent
 HOME = ROOT / "data/translations"
 LANGUAGES = ("zh", "pt-br", "ja")
 # Files with one text per entry, by the name or the English words of the thing.
-ENTRIES = ("cases", "chapters", "paths", "daily", "techniques")
+ENTRIES = ("cases", "chapters", "paths", "daily", "techniques", "symptoms", "books", "people")
+# Whole-collection files whose fingerprint is a single hash or per-section dict.
+COLLECTIONS = ("stages", "roadmap", "builds", "art", "consoles")
 FAMILY_FIELDS = ("name", "when", "idea", "cost", "good", "bad")
 QUOTED = r"'((?:[^'\\]|\\.)+)'"
+
+CONSOLE_SHELVES = {
+    "generation-1": ["First generation", "The game is the circuit. There is no program to change and no memory to fill."],
+    "generation-2": ["Second generation", "Processors and cartridges arrive. Memory is counted in bytes."],
+    "generation-3": ["Third generation", "Tiles, sprites and scrolling settle into the form 2D games still use."],
+    "generation-4": ["Fourth generation", "More layers, more color and sampled sound, and the first handhelds that last."],
+    "generation-5": ["Fifth generation", "Polygons and discs. Every maker bets on a different way to draw 3D."],
+    "generation-6": ["Sixth generation", "3D stops wobbling. Shaders, hard drives and network ports reach the living room."],
+    "generation-7": ["Seventh generation", "High definition and many cores, beside touch and motion."],
+    "generation-8": ["Eighth generation", "PC-like parts, shared memory, and one game for two power levels."],
+    "generation-9": ["Ninth generation", "Fast drives, ray tracing, AI upscaling and PCs that behave like consoles."],
+    "arcade-boards": ["Arcade boards", "Hardware built to sell one coin at a time, often years ahead of what a home could buy."],
+    "home-computers": ["Home computers", "Machines that loaded games and also made them, each with its own limits to learn."],
+}
 
 
 def load(path):
@@ -60,6 +78,176 @@ def english_lessons():
                 text["hint"] = hint
             found[slug] = text
     return found
+
+
+def english_case_stories():
+    found = {}
+    for path in sorted((ROOT / "data/cases").glob("*.json")):
+        raw = load(path)
+        item = {
+            "title": raw["title"],
+            "tldr": raw["tldr"],
+            "facts": [[row[0], row[1], row[2]] for row in raw.get("facts", [])],
+            "steps": [
+                {
+                    "title": s["title"],
+                    "text": s["text"],
+                    **({"number": s["number"]} if s.get("number") else {}),
+                }
+                for s in raw.get("steps", [])
+            ],
+            "copy": raw.get("copy", []),
+            "avoid": raw.get("avoid", []),
+            "sources": {s["id"]: s["why"] for s in raw.get("sources", []) if s.get("why")},
+        }
+        if raw.get("searchTitle"):
+            item["searchTitle"] = raw["searchTitle"]
+        if raw.get("tried"):
+            item["tried"] = [t["text"] for t in raw["tried"]]
+        if raw.get("quotes"):
+            item["quotes"] = [q["text"] for q in raw["quotes"]]
+        found[path.stem] = item
+    return found
+
+
+def english_launches():
+    found = {}
+    for path in sorted((ROOT / "data/launches").glob("*.json")):
+        raw = load(path)
+        item = {
+            "genre": raw["genre"],
+            "title": raw["title"],
+            "strategy": raw["strategy"],
+            "takeaway": raw["takeaway"],
+            "wishlists": {
+                "total": raw["wishlists"]["total"],
+                "when": raw["wishlists"]["when"],
+                "events": [pt[3] if len(pt) > 3 else None for pt in raw["wishlists"].get("points", [])],
+            },
+            "setup": [[row[0], row[1], *([row[2]] if len(row) > 2 and row[2] else [])] for row in raw.get("setup", [])],
+            "tldr": raw["tldr"],
+            "story": [
+                {
+                    "title": s["title"],
+                    **({"when": s["when"]} if s.get("when") else {}),
+                    **({"gain": s["gain"]} if s.get("gain") else {}),
+                    **({"watch": [w["what"] for w in s["watch"]]} if s.get("watch") else {}),
+                    "text": s["text"],
+                }
+                for s in raw.get("story", [])
+            ],
+            "channels": [{"name": c["name"], "did": c["did"], "brought": c["brought"]} for c in raw.get("channels", [])],
+            "misses": [m["text"] for m in raw.get("misses", [])],
+            "luck": raw.get("luck", []),
+            "copy": raw.get("copy", []),
+            "sources": {s["id"]: s["why"] for s in raw.get("sources", []) if s.get("why")},
+        }
+        if raw.get("searchTitle"):
+            item["searchTitle"] = raw["searchTitle"]
+        if raw.get("quotes"):
+            item["quotes"] = [q["text"] for q in raw["quotes"]]
+        found[path.stem] = item
+    return found
+
+
+def english_builds():
+    raw = load(ROOT / "data/builds.json")
+    teachers = {t["name"]: {"what": t["what"], "best_for": t["best_for"]} for t in raw.get("teachers", [])}
+    builds = {}
+    for b in raw.get("builds", []):
+        entry = {
+            "name": b["name"],
+            "tagline": b["tagline"],
+            "level": b["level"],
+            "time": b["time"],
+            "why": b["why"],
+            "result": b["result"],
+            "steps": [
+                {
+                    "title": s["title"],
+                    "do": s["do"],
+                    "check": s["check"],
+                    **({"sources": [src.get("why", "") for src in s["sources"]]} if s.get("sources") else {}),
+                }
+                for s in b.get("steps", [])
+            ],
+        }
+        if b.get("starter"):
+            entry["starter"] = {"note": b["starter"]["note"], "plain": b["starter"]["plain"]}
+        if b.get("stretch"):
+            entry["stretch"] = b["stretch"]
+        builds[b["slug"]] = entry
+    return {"teachers": teachers, "builds": builds}
+
+
+def english_art():
+    art_dir = ROOT / "data/art"
+    return {
+        "topics": {t["id"]: t["name"] for t in load(art_dir / "topics.json")},
+        "fixes": {
+            f["id"]: {"name": f["name"], "steps": [{"title": s["title"], "text": s["text"]} for s in f["steps"]]}
+            for f in load(art_dir / "fixes.json")
+        },
+        "flaws": [
+            {
+                "name": fl["name"],
+                "area": fl["area"],
+                "causes": [{"cause": c["cause"], "check": c["check"], "fix": c["fix"]} for c in fl["causes"]],
+            }
+            for fl in load(art_dir / "flaws.json")
+        ],
+        "paintings": {
+            p["id"]: {k: p[k] for k in ("title", "year", "ask", "text", "steal")}
+            for p in load(art_dir / "paintings.json")
+        },
+        "plan": [{k: w[k] for k in ("name", "exercise", "check")} for w in load(art_dir / "plan.json")],
+        "processes": {
+            pr["id"]: {
+                "name": pr["name"],
+                "text": pr["text"],
+                "time": pr["time"],
+                "steps": [{"title": s["title"], "text": s["text"]} for s in pr["steps"]],
+            }
+            for pr in load(art_dir / "processes.json")
+        },
+        "words": {w["term"]: {"term": w["term"], "text": w["text"]} for w in load(art_dir / "words.json")},
+    }
+
+
+def english_consoles():
+    items = {}
+    for c in load(ROOT / "data/consoles.json"):
+        entry = {"tagline": c["tagline"], "text": c["text"]}
+        if c.get("alsoCalled"):
+            entry["alsoCalled"] = c["alsoCalled"]
+        if c.get("price"):
+            entry["price"] = c["price"]
+        if c.get("discontinued"):
+            entry["discontinued"] = c["discontinued"]
+        if c.get("sold", {}).get("note"):
+            entry["soldNote"] = c["sold"]["note"]
+        if c.get("photo", {}).get("caption"):
+            entry["photoCaption"] = c["photo"]["caption"]
+        if c.get("specs"):
+            entry["specs"] = c["specs"]
+        if c.get("models"):
+            notes = {m["name"]: m["note"] for m in c["models"] if m.get("note")}
+            if notes:
+                entry["models"] = notes
+        if c.get("controller"):
+            entry["controller"] = c["controller"]["text"]
+        if c.get("games"):
+            entry["games"] = [g["text"] for g in c["games"]]
+        if lim := c.get("limits"):
+            entry["limits"] = {
+                "around": lim["around"],
+                "memory": [{"at": m["at"], "holds": m["holds"]} for m in lim["memory"]],
+                "bus": lim["bus"],
+                "tools": lim["tools"],
+                "claims": lim["claims"],
+            }
+        items[c["slug"]] = entry
+    return {"shelves": CONSOLE_SHELVES, "items": items}
 
 
 def usable(lesson, english):
@@ -105,6 +293,38 @@ def usable_day(day, english):
     return None
 
 
+def usable_case_story(story, english):
+    for key in ("title", "tldr", "facts", "steps", "copy", "avoid"):
+        if key not in story:
+            return f"missing {key}"
+    if len(story["facts"]) != len(english["facts"]):
+        return "wrong facts length"
+    if len(story["steps"]) != len(english["steps"]):
+        return "wrong steps length"
+    if len(story.get("tried", [])) != len(english.get("tried", [])):
+        return "wrong tried length"
+    if len(story.get("quotes", [])) != len(english.get("quotes", [])):
+        return "wrong quotes length"
+    return None
+
+
+def usable_launch(launch, english):
+    for key in ("genre", "title", "strategy", "takeaway", "wishlists", "setup", "tldr", "story", "channels", "misses", "luck", "copy"):
+        if key not in launch:
+            return f"missing {key}"
+    if len(launch["setup"]) != len(english["setup"]):
+        return "wrong setup length"
+    if len(launch["story"]) != len(english["story"]):
+        return "wrong story length"
+    if len(launch["channels"]) != len(english["channels"]):
+        return "wrong channels length"
+    if len(launch["misses"]) != len(english["misses"]):
+        return "wrong misses length"
+    if len(launch.get("quotes", [])) != len(english.get("quotes", [])):
+        return "wrong quotes length"
+    return None
+
+
 class Source:
     """The English text, in the pieces that are translated on their own."""
 
@@ -112,12 +332,46 @@ class Source:
         self.lessons = english_lessons()
         self.interface = load(HOME / "en/interface.json")
         self.cases = {case["title"]: case["takeaway"] for case in load(ROOT / "data/cases.json")}
+        self.cases_full = {
+            case["title"]: {
+                k: case[k]
+                for k in ("takeaway", "title", "searchTitle", "problem", "tradeoff")
+                if case.get(k)
+            }
+            for case in load(ROOT / "data/cases.json")
+        }
+        curriculum = load(ROOT / "data/chapters.json")
         self.chapters = {
-            key: chapter["title"] for stage in load(ROOT / "data/chapters.json") for key, chapter in stage["chapters"].items()
+            key: chapter["title"] for stage in curriculum for key, chapter in stage["chapters"].items()
         }
         shelves = load(ROOT / "data/paths.json")
         self.paths = {shelf["name"]: shelf["name"] for shelf in shelves}
         self.paths |= {key: [path["name"], path["pitch"]] for shelf in shelves for key, path in shelf["paths"].items()}
+        self.stages = {
+            "stages": {stage["name"]: [stage["name"], stage["pitch"]] for stage in curriculum},
+            "chapterDescriptions": {key: chapter["description"] for stage in curriculum for key, chapter in stage["chapters"].items()},
+            "pathDetails": {
+                key: {"description": path["description"], "terms": path.get("terms", [])}
+                for shelf in shelves
+                for key, path in shelf["paths"].items()
+            },
+        }
+        self.roadmap = [
+            {"title": track["title"], "items": [{"title": it["title"], "text": it["text"]} for it in track["items"]]}
+            for track in load(ROOT / "data/roadmap.json")
+        ]
+        self.symptoms = {
+            s["slug"]: {"name": s["name"], "question": s["question"], "check": s["check"]}
+            for s in load(ROOT / "data/symptoms.json")
+        }
+        self.builds = english_builds()
+        self.art = english_art()
+        self.books = {k: v["blurb"] for k, v in load(ROOT / "data/library.json").items() if v.get("blurb")}
+        self.people = {p["slug"]: {"role": p["role"], "bio": p["bio"]} for p in load(ROOT / "data/people.json")}
+        self.consoles = english_consoles()
+        self.case_stories = english_case_stories()
+        self.launches = english_launches()
+        self.deep_dives = {p.stem: p.read_text(encoding="utf-8") for p in sorted((ROOT / "data/lessons").glob("*.md"))}
 
         days = load(ROOT / "data/daily.json")["days"]
         self.daily = {day["game"]: {"about": day["about"], "by": day["by"], "secrets": [secret["text"] for secret in day["secrets"]]} for day in days}
@@ -127,9 +381,15 @@ class Source:
         """The fingerprint a translated file should hold: one for a lesson, one per entry for the other files."""
         if name.startswith("lessons/"):
             return fingerprint(self.lessons[name.removeprefix("lessons/")])
+        if name.startswith("case-stories/"):
+            return fingerprint(self.case_stories[name.removeprefix("case-stories/")])
+        if name.startswith("launches/"):
+            return fingerprint(self.launches[name.removeprefix("launches/")])
         if name == "interface":
             return {f"{side}.{group}": fingerprint(words) for side in self.interface for group, words in self.interface[side].items()}
-        entries = {name: getattr(self, name) for name in ENTRIES}[name]
+        if name in COLLECTIONS:
+            return fingerprint(getattr(self, name))
+        entries = {k: getattr(self, k) for k in ENTRIES}[name]
         return {key: fingerprint(entries[key]) for key in own.get("text", {}) if key in entries}
 
 
@@ -159,7 +419,40 @@ def compile_translations():
         for name in ENTRIES:
             file = load(folder / f"{name}.json")
             texts[name] = file.get("text", {})
-            old += [f"{name}: {key}" for key, value in source.prints(name, file).items() if file.get("source", {}).get(key) != value]
+            if file:
+                old += [f"{name}: {key}" for key, value in source.prints(name, file).items() if file.get("source", {}).get(key) != value]
+        for name in COLLECTIONS:
+            file = load(folder / f"{name}.json")
+            texts[name] = file.get("text", {})
+            if file and file.get("source") != source.prints(name, file):
+                old.append(name)
+        case_stories = {}
+        if (folder / "case-stories").is_dir():
+            for path in sorted((folder / "case-stories").glob("*.json")):
+                slug, story = path.stem, load(path)
+                if slug not in source.case_stories:
+                    broken.append(f"case-stories/{slug} is not a case story")
+                elif problem := usable_case_story(story, source.case_stories[slug]):
+                    broken.append(f"case-stories/{slug} {problem}")
+                else:
+                    if story.get("source") != source.prints(f"case-stories/{slug}", story):
+                        old.append(f"case-stories/{slug}")
+                    case_stories[slug] = {k: v for k, v in story.items() if k != "source"}
+        launches = {}
+        if (folder / "launches").is_dir():
+            for path in sorted((folder / "launches").glob("*.json")):
+                slug, launch = path.stem, load(path)
+                if slug not in source.launches:
+                    broken.append(f"launches/{slug} is not a launch")
+                elif problem := usable_launch(launch, source.launches[slug]):
+                    broken.append(f"launches/{slug} {problem}")
+                else:
+                    if launch.get("source") != source.prints(f"launches/{slug}", launch):
+                        old.append(f"launches/{slug}")
+                    launches[slug] = {k: v for k, v in launch.items() if k != "source"}
+        deep_dives = 0
+        if (folder / "deep-dives").is_dir():
+            deep_dives = sum(1 for p in (folder / "deep-dives").glob("*.md") if p.stem in source.deep_dives)
         for game, day in list(texts["daily"].items()):
             if problem := "is not a day of the Daily" if game not in source.daily else usable_day(day, source.daily[game]):
                 broken.append(f"daily: {game} {problem}")
@@ -168,24 +461,64 @@ def compile_translations():
         partial += [f"paths: {key}" for key in source.paths if key not in texts["paths"]]
         partial += [f"techniques: {name}" for name in source.techniques if name not in texts["techniques"]]
         texts["games"] = load(folder / "games.json")
+        texts["caseStories"] = case_stories
+        texts["launches"] = launches
         old += [f"interface: {key}" for key, value in source.prints("interface", words).items() if words.get("source", {}).get(key) != value]
         result[language] = {"interface": interface, "lessons": lessons, **texts}
-        report.append(f"{language}: {len(lessons)} of {len(source.lessons)} lessons")
+        report.append(
+            f"{language}: {len(lessons)}/{len(source.lessons)} lessons, "
+            f"{deep_dives}/{len(source.deep_dives)} deep dives, "
+            f"{len(case_stories)}/{len(source.case_stories)} case stories, "
+            f"{len(launches)}/{len(source.launches)} launches"
+        )
         for label, items in (("out of date", old), ("not translated yet", partial), ("cannot be used", broken), ("words still in English", missing)):
             if items:
-                report.append(f"  {label}: " + "; ".join(items))
+                preview = "; ".join(items[:20]) + (f" ... (+{len(items) - 20} more)" if len(items) > 20 else "")
+                report.append(f"  {label} ({len(items)}): {preview}")
     return result, report
+
+
+def stamp_one(source, language, part):
+    path = HOME / language / f"{part}.json"
+    own = load(path)
+    assert own, f"No file {path.relative_to(ROOT)}"
+    own.pop("source", None)
+    path.write_text(json.dumps({"source": source.prints(part, own), **own}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def stamp(names):
     source = Source()
     for name in names:
         language, _, part = name.partition("/")
-        path = HOME / language / f"{part}.json"
-        own = load(path)
-        assert own, f"No file {path.relative_to(ROOT)}"
-        own.pop("source", None)
-        path.write_text(json.dumps({"source": source.prints(part, own), **own}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+        if part == "all":
+            folder = HOME / language
+            for single in ("interface", *ENTRIES, *COLLECTIONS):
+                if (folder / f"{single}.json").exists():
+                    stamp_one(source, language, single)
+            for sub in ("lessons", "case-stories", "launches"):
+                sub_dir = folder / sub
+                if sub_dir.is_dir():
+                    for p in sorted(sub_dir.glob("*.json")):
+                        stamp_one(source, language, f"{sub}/{p.stem}")
+        else:
+            stamp_one(source, language, part)
+
+
+def show(names):
+    source = Source()
+    for target in names:
+        if target in source.lessons:
+            print(json.dumps(source.lessons[target], ensure_ascii=False, indent=2))
+        elif target == "cases":
+            print(json.dumps(source.cases_full, ensure_ascii=False, indent=2))
+        elif target.startswith("case-stories/"):
+            print(json.dumps(source.case_stories[target.removeprefix("case-stories/")], ensure_ascii=False, indent=2))
+        elif target.startswith("launches/"):
+            print(json.dumps(source.launches[target.removeprefix("launches/")], ensure_ascii=False, indent=2))
+        elif hasattr(source, target):
+            print(json.dumps(getattr(source, target), ensure_ascii=False, indent=2))
+        else:
+            sys.exit(f"Unknown target: {target}")
 
 
 if __name__ == "__main__":
@@ -194,8 +527,7 @@ if __name__ == "__main__":
     if command == "stamp" and names:
         stamp(names)
     elif command == "show" and names:
-        for slug in names:
-            print(json.dumps(Source().lessons[slug], ensure_ascii=False, indent=2))
+        show(names)
     elif command == "check":
         print("\n".join(compile_translations()[1]))
     else:

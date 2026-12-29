@@ -1,0 +1,79 @@
+{
+  "source": "8ea36a66137b",
+  "name": "Ratings de habilidade e matchmaking",
+  "title": "Matchmaking por habilidade: Elo, Glicko-2 e TrueSkill",
+  "tagline": "estime a habilidade e o quanto você tem certeza dela",
+  "text": "Coloque um iniciante contra um veterano e os dois vão se frustrar. Um sistema de rating estima a habilidade de cada jogador a partir de quem venceu quem, para que o matchmaker pareie jogadores próximos. O ==Elo==, do xadrez, guarda um número por jogador e o move conforme o quão surpreendente foi o resultado. ==Glicko-2== e ==TrueSkill== guardam dois: a estimativa de habilidade e a ==incerteza== ao redor dela. Uma conta nova tem dúvida ampla e muda rápido; um veterano tem dúvida estreita e muda devagar.\n\nEstimativas melhores geram partidas mais equilibradas, mas matchmaking é mais do que rating. Ele também precisa manter a fila curta e o ping baixo, e isso puxa contra um pareamento rígido por habilidade. A Activision afrouxou o matchmaking por habilidade em um teste de Call of Duty: Modern Warfare III e 90% dos jogadores passaram a voltar menos.\n\nO custo é que qualquer rating pode ser manipulado, e jogadores o leem como recompensa ou punição. Os autores do TrueSkill observaram jogadores que param de jogar ou escolhem adversários para proteger seu número.",
+  "sections": {
+    "When to use it": "Multiplayer competitivo com jogadores recorrentes e um vencedor claro. Para party games casuais, pareamento solto e times aleatórios podem ser melhores, e uma base pequena de jogadores pode tornar esperar por uma partida justa pior do que jogar uma injusta. Jogos cooperativos precisam menos disso, mas ainda se beneficiam de agrupar iniciantes.",
+    "Implementation example": "```\n// Um vencedor, um perdedor, sem empates. mu = 25, sigma = 25/3, beta = sigma/2, tau = sigma/100.\nsw2 = win.sigma^2 + tau^2\nsl2 = lose.sigma^2 + tau^2\nc   = sqrt(2*beta^2 + sw2 + sl2)\nt   = (win.mu - lose.mu) / c\nv   = pdf(t) / cdf(t)            // alto quando o resultado foi surpresa\nw   = v * (v + t)\nwin.mu    += sw2 / c * v\nlose.mu   -= sl2 / c * v\nwin.sigma  = sqrt(sw2 * (1 - sw2 / c^2 * w))\nlose.sigma = sqrt(sl2 * (1 - sl2 / c^2 * w))\n```",
+    "Common mistakes": "Mostrar a estimativa bruta como rank, fazendo um jogador novo com uma vitória de sorte ficar acima de veteranos; mostre um valor conservador como mu menos 3 sigma, ou um rank separado.\nAvaliar jogos em equipe como se a habilidade de cada jogador simplesmente se somasse, quando squads se coordenam.\nIgnorar jogadores que abandonam a partida.\nAjustar o matchmaker só pelo tempo de espera, ou só pela habilidade, sem medir o outro."
+  },
+  "family": {
+    "intro": "Todos os quatro estimam habilidade a partir de resultados. Eles diferem no que guardam por jogador e em quantos lados uma partida pode ter.",
+    "rows": [
+      {
+        "name": "Elo",
+        "when": "1959",
+        "idea": "Um número; mova-o por K vezes (pontuação real menos esperada).",
+        "cost": "um número por jogador",
+        "good": "fácil de explicar e implementar",
+        "bad": "sem incerteza, feito para dois jogadores"
+      },
+      {
+        "name": "Glicko-2",
+        "when": "após Glicko",
+        "idea": "Rating, desvio de rating e volatilidade, atualizados uma vez por período de rating.",
+        "cost": "três números, uma pequena iteração",
+        "good": "a dúvida cresce enquanto o jogador fica ausente",
+        "bad": "um contra um, funciona melhor com 10 a 15 jogos por período"
+      },
+      {
+        "name": "TrueSkill",
+        "when": "2006",
+        "idea": "Uma gaussiana por jogador, inferida por passagem de mensagens em um grafo de fatores.",
+        "cost": "dois números, mais código",
+        "good": "equipes e todos contra todos a partir da colocação",
+        "bad": "assume que a habilidade do time é a soma dos jogadores"
+      },
+      {
+        "name": "Weng-Lin (OpenSkill)",
+        "when": "2011",
+        "idea": "Atualizações em forma fechada que aproximam o mesmo tipo de modelo.",
+        "cost": "dois números, código curto",
+        "good": "mais rápido e curto que TrueSkill com precisão parecida",
+        "bad": "uma aproximação: valide nos dados das suas próprias partidas"
+      }
+    ]
+  },
+  "question": {
+    "question": "Uma conta nova vence seus três primeiros jogos e aparece acima de jogadores com mil partidas. Qual correção ataca a causa?",
+    "answers": [
+      "Ranquear por um valor conservador, como a estimativa menos três vezes sua incerteza",
+      "Limitar o número de pontos que qualquer jogador pode ganhar em uma única partida ranqueada",
+      "Resetar todos os ratings toda semana, para que nenhuma conta fique na frente por muito tempo"
+    ],
+    "why": "A estimativa salta porque ainda é muito incerta. Um rank conservador espera evidências antes de colocar alguém no topo.",
+    "practice": [
+      {
+        "question": "Seu matchmaker agora espera por pares quase perfeitos. As partidas ficaram mais equilibradas e muitos jogadores em regiões calmas vão embora. O que você deve mudar?",
+        "answers": [
+          "Ampliar a janela de habilidade conforme a espera cresce, com limite de ping, e medir espera e equilíbrio",
+          "Manter a janela rígida, já que uma partida equilibrada sempre compensa qualquer tempo de espera",
+          "Remover habilidade do matchmaking de vez, já que tempo de fila é a única coisa que importa"
+        ],
+        "why": "Equilíbrio, espera e conexão puxam em direções opostas. Nenhum deles deve ser ajustado sem observar os outros."
+      },
+      {
+        "question": "Squads fechados de quatro vencem times de jogadores solo com o mesmo rating médio. O que isso indica?",
+        "answers": [
+          "Somar habilidades individuais ignora a coordenação, então dê aos squads um offset ajustado aos resultados",
+          "Os ratings dos jogadores solo estão altos demais, então reduza todo rating solo em um valor fixo",
+          "Não há nada errado, porque ratings médios iguais garantem que a partida foi justa"
+        ],
+        "why": "Modelos de equipe costumam assumir que o desempenho é a soma dos membros. O TrueSkill 2 adicionou um offset de squad porque squads rendiam mais do que isso."
+      }
+    ]
+  },
+  "hint": "Quem sacar primeiro após o sinal vence. A montanha é a curva de sino de um sistema de rating: o pico é o melhor palpite do seu rank, e uma base larga significa dúvida. As luzes na margem são rivais esperando por uma partida. Enfrente qualquer um, ou deixe só dois rivais esperando, e partidas justas ficam raras."
+}

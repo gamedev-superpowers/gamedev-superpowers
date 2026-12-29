@@ -1,0 +1,108 @@
+{
+  "source": "bf19a5869dff",
+  "title": "Como o God of War deixa o machado agitar o vento",
+  "tldr": {
+    "problem": "O jogador é um deus, mas o vento comum dos jogos é ruído rolando sobre as plantas, que ==não consegue responder a nada do que o Kratos faz==.",
+    "trick": "Uma ==grade 3D de vento em volta da câmera== recebe empurrões de armas e efeitos, e as plantas balançam em direção a ela sobre molas.",
+    "price": "A caixa é pequena e grossa, ==fontes de vento minúsculas sofrem aliasing== dentro dela, e o vento no sistema de tecido nunca foi lançado.",
+    "steal": "==Deixe um vento global simples carregar o campo distante==, e gaste a simulação só no que acontece perto do jogador."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "Santa Monica Studio",
+      "Sean Feeley apresentou o lado de tech art, e o programador gráfico Rupert Renard apresentou a simulação numa segunda palestra."
+    ],
+    [
+      "Caixa de vento",
+      "32 × 16 × 32 m",
+      "Uma textura 3D com um valor por metro, centrada num ponto à frente da câmera."
+    ],
+    [
+      "Custo",
+      "cerca de 0,1 ms",
+      "Medição do Renard com a simulação no pipeline gráfico principal. O jogo a roda como async compute, ao lado de outro trabalho da GPU."
+    ],
+    [
+      "Lançado em",
+      "2018",
+      "As duas palestras descrevem o jogo lançado, um ano depois."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma caixa de vento que segue você",
+      "text": [
+        "Jogue o machado por trás de um arbusto e o arbusto deveria perceber. Uma única direção de vento para o nível inteiro não consegue fazer isso, então o estúdio guarda muitos valores de vento numa caixa em volta do jogador. [[talk]]",
+        "A cada frame a simulação soma os novos empurrões, desfoca os valores e os leva adiante. A caixa tem 32 metros de cada lado e 16 de altura, com ==um valor por metro==. Ela é empurrada cerca de 25% à frente da câmera, então a maior parte fica na tela e uma parte ainda cobre as suas costas. [[talk]]"
+      ],
+      "number": [
+        "1 m",
+        "entre valores de vento"
+      ]
+    },
+    {
+      "title": "A arma traz o próprio vento",
+      "text": [
+        "Designers e artistas de efeitos injetam vento com formas chamadas motores: esferas, cilindros e cones que sopram numa direção, para fora ou em redemoinho. [[talk]]",
+        "O mais usado é o ==motor de esteira==, que sopra na direção em que se move, com mais força quanto mais rápido vai. Ele vai junto nos efeitos criados nas armas, então a animação o aciona de graça. Um bug fazia ele se espalhar mais em giros fechados. O Feeley corrigiu, viu que a versão antiga ficava melhor e encerrou a correção. [[talk]]"
+      ]
+    },
+    {
+      "title": "Um vento simples por baixo",
+      "text": [
+        "O primeiro plano era obter um clima do nível inteiro a partir de um motor enorme, maior que a caixa. Ele ficou forte olhando para um lado e fraco olhando para trás, porque nada fora da caixa empurrava o fluido pelas bordas. [[talk]]",
+        "A correção foi manter ==o vento antigo e simples como linha de base== por baixo da simulação. Ele alcança além da caixa, carrega as grandes características e acrescenta manchas de rajada e de calmaria. A grade só precisa lidar com o que acontece perto. [[talk]]"
+      ]
+    },
+    {
+      "title": "Apoie-se numa mola, mantenha o comprimento",
+      "text": [
+        "O vertex shader faz a curvatura. Ele desliza cada vértice para o lado, mais quanto mais livre ele está para se mover. Deslizar em vez de rotacionar evita a trigonometria lenta, mas estica a folha. Então o shader ==puxa o vértice de volta em direção à raiz== para restaurar o comprimento, com 20% de esticamento deixado por padrão. [[talk]]",
+        "A inclinação não segue o vento diretamente. Um compute shader guarda um valor de balanço por objeto, que o vento empurra e uma mola amortecida puxa de volta, o que suaviza um sinal irregular. [[talk]]"
+      ],
+      "number": [
+        "20%",
+        "de esticamento padrão deixado"
+      ]
+    },
+    {
+      "title": "Vizinhos que continuam vizinhos",
+      "text": [
+        "Cada planta desliza a própria posição por uma textura de ruído, contra o vento. Depois de um tempo de vento misto, plantas lado a lado tinham se afastado muito nessa textura, e a sensação de uma só rajada cruzando todas elas tinha sumido. [[talk]]",
+        "O Feeley tomou emprestado dos ==flow maps==: manter duas posições, fazer a transição entre elas e reiniciar a oculta. Objetos com velocidades de vento parecidas são agrupados por potências de dois, então cada grupo reinicia junto, e o grupo seguinte reinicia exatamente duas vezes ou a metade das vezes. [[talk]]"
+      ]
+    },
+    {
+      "title": "Grama que lembra um passo",
+      "text": [
+        "A câmera raramente mostra os pés do Kratos, então a grama se abrindo em volta deles passava despercebida. O Feeley queria que o jogador visse um rastro. [[talk]]",
+        "Formas simples de colisão desenham a altura da sua parte inferior numa textura de dois canais. Um guarda essa altura e o outro ==sobe num ritmo constante==. A diferença entre os dois diz há quanto tempo algo passou, e o shader usa esse tempo para tocar a grama voltando com um pequeno overshoot. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Divida o vento em dois: um valor global barato para o clima e uma pequena caixa simulada para o que o jogador faz.",
+    "Prenda fontes de vento aos efeitos das armas, para que a animação existente as acione.",
+    "Depois de deslizar um vértice para o lado, reduza-o em direção à raiz para simular uma rotação.",
+    "Dê ao vento ambiente e ao vento dinâmico forças separadas nas partículas. O Feeley gostaria de ter feito isso."
+  ],
+  "avoid": [
+    "A câmera está longe ou nada que o jogador faz deveria mover o ar. Ruído rolando basta, e o Feeley diz isso.",
+    "As fontes de vento são bem menores que uma célula da grade. Elas sofrem aliasing, e uma grade mais fina custa mais memória e tempo.",
+    "Você precisa de vento como física, para voo ou para navegação. O Feeley chama este de crível, e não realista."
+  ],
+  "sources": {
+    "talk": "O sistema inteiro pelo lado de tech art, com as coisas que falharam.",
+    "sim": "O programador gráfico sobre a própria simulação: motores, passes na GPU e seus tempos."
+  },
+  "tried": [
+    "Vento de nível feito com um motor maior que a caixa, usado na build da E3 2016. Era irregular conforme o lado para o qual você olhava, e foi substituído pela linha de base ambiente.",
+    "Vento no sistema de tecido. Cada tecido o amostrava uma vez no centro, e ele não foi lançado: o vento expôs muitos problemas num sistema de tecido que não tinha sido atualizado. Tecido que reage ao machado usa o shader de planta.",
+    "Um rastro de grama feito com partículas em fita, usado na E3 2017. Só aceitava esferas, dois colisores podiam brigar e fazer a grama entre os pés de um troll vibrar, e lobos saltando moviam as plantas do ar.",
+    "Pressão na simulação de fluido. O Renard diz que alguns artistas de efeitos não gostavam de como as partículas se moviam, então foi desligada para o estúdio inteiro, e ninguém reclamou."
+  ],
+  "quotes": [
+    "isso nunca foi PBR para o vento"
+  ]
+}

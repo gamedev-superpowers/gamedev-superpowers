@@ -1,0 +1,78 @@
+{
+  "source": "a34f966581f0",
+  "name": "Animação procedural e posicionamento dos pés",
+  "title": "Animação procedural: pernas com IK e posicionamento dos pés",
+  "tagline": "Adapte uma passada a terreno irregular",
+  "text": "Um animador faz uma caminhada para um chão plano, e então a fase tem escadas. Na metade superior da demo, o robô reproduz essa caminhada sem alterações. Ele flutua sobre os degraus baixos e afunda nos altos, porque o clipe não sabe nada sobre o chão.\n\nNa metade inferior, o código corrige a pose depois que o clipe a define. Um raio direto para baixo em cada pé encontra o chão real. A ==cinemática inversa== então trabalha de trás para frente: começa pelo ponto onde o pé precisa estar e encontra a dobra do quadril e do joelho que o coloca lá. Quando um pé não alcança, os quadris descem até alcançar. Aumente a altura do degrau e observe os joelhos.\n\nO movimento que o código calcula enquanto você joga se chama ==animação procedural==. A cauda do robô é um segundo exemplo. Não existe clipe para ela, apenas uma regra que a faz acompanhar atrás dos quadris.\n\nCada pé custa um raio e uma perna resolvida por frame, então os jogos deixam isso de fora para personagens distantes. A correção também precisa soltar a tempo. Um pé no ar precisa voltar a seguir o clipe, ou ele gruda em cada degrau no caminho.",
+  "sections": {
+    "When to use it": "Use animação procedural onde o mundo, o jogador ou um evento físico decide a pose: pernas em terreno acidentado, criaturas com corpos incomuns, mãos que agarram uma borda ou a empunhadura de uma arma, cabeças e armas que miram, e caudas, orelhas e ossos de tecido com follow-through. Adicione IK nos pés a qualquer personagem que ande em escadas, rampas ou props. Mantenha keyframes para atuação: ataques, emotes e cutscenes precisam de timing e apelo que o código não entrega. Dispense IK nos pés em chão plano, em câmeras top-down ou laterais onde os pés são minúsculos e em personagens longe da câmera. Locomoção totalmente procedural é difícil de deixar atraente, então combina com corpos estilizados ou estranhos; para humanos comuns, parta de clipes e deixe o código corrigi-los. Se apoiar os pés em uma rampa for o único problema, um slope ou stride warp pode bastar.",
+    "Implementation example": "```\n// passo procedural (uma vez por frame, após o corpo se mover)\nfor foot in feet:\n    home = hipPos + rotate(bodyYaw, foot.offset) + velocity * 0.15\n    if !foot.stepping and dist(foot.plant, home) > stepDistance and other(foot).planted:\n        foot.from = foot.plant;  foot.to = snapToGround(home);  foot.t = 0;  foot.stepping = true\n    if foot.stepping:\n        foot.t += dt / stepTime\n        foot.pos = lerp(foot.from, foot.to, easeInOut(foot.t)) + up * sin(pi * foot.t) * stepHeight\n        if foot.t >= 1:  foot.plant = foot.to;  foot.stepping = false\n    else:\n        foot.pos = foot.plant\n\n// IK de pé sobre uma pose de keyframe (após a animação, antes do skinning)\nfor foot in [L, R]:\n    hit = raycast(anim.foot.pos + up * 0.5, down, 1.0)\n    offset[foot] = hit ? hit.point.y - character.floorY : 0   // o chão aqui em relação ao piso para o qual o clipe foi feito\n    target[foot] = anim.foot.pos + up * offset[foot]           // o balanço mantém sua elevação\npelvisOffset = damp(pelvisOffset, min(offset.L, offset.R, 0), halflife = 0.1, dt)\nweight = contactCurve(clip, t) * grounded        // reduz o IK quando o pé está no ar\n\n// mola na forma de meia-vida: x segue o alvo sem overshoot\n(x, v) = springDamp(x, v, goal, halflife = 0.15, dt)\n```",
+    "Common mistakes": "Fazer raycast a partir da posição animada do pé, que já pode estar abaixo do chão, em vez de acima do tornozelo. Seguir cada acerto de raycast enquanto o pé está apoiado, fazendo os pés tremerem em colisões ruidosas; trave o alvo enquanto estiver apoiado, lance o raio contra uma colisão de chão simples e amorteça a pelve. Dar passo com as duas pernas ao mesmo tempo ou ignorar a velocidade, fazendo o personagem flutuar ou tropeçar; exija que o pé oposto esteja apoiado e encurte o tempo do passo conforme a velocidade sobe. Aplicar IK com peso total durante todo o clipe, fazendo um pé no ar ser puxado para o chão; controle o peso com os dados de contato do clipe. Escrever molas com constantes de rigidez e amortecimento que explodem com um passo de tempo grande, em vez da forma fechada de meia-vida com dt limitado. Rodar a passada procedural no ponto errado do frame, antes de a animação ser avaliada ou depois de a câmera ler a pose, fazendo com que seja sobrescrita ou chegue com um frame de atraso."
+  },
+  "family": {
+    "intro": "Formas de colocar os pés no chão, do menor ajuste a um solver completo. As linhas mais baratas corrigem clipes; as últimas os substituem.",
+    "rows": [
+      {
+        "name": "Raycast + IK de pé de dois ossos",
+        "when": "anos 2000",
+        "idea": "Lança um raio para baixo a partir de cada pé, define um alvo de IK no acerto, resolve a perna e desloca a pelve.",
+        "cost": "Barato: um raio e uma resolução de dois ossos por pé por frame.",
+        "good": "Simples, suportado em todo lugar, corrige flutuação e afundamento em escadas e rampas.",
+        "bad": "Reativo: joelhos podem estalar e ele briga com o clipe quando os pesos estão errados."
+      },
+      {
+        "name": "Passo procedural",
+        "when": "anos 2010",
+        "idea": "Mantém alvos de pé no mundo e dá um passo para um novo alvo quando o corpo se afasta demais dele.",
+        "cost": "Barato: sem clipes, alguns alvos e curvas por perna.",
+        "good": "Funciona para qualquer número de pernas e qualquer terreno; muito responsivo.",
+        "bad": "Difícil de deixar atraente; o animador tem pouco controle."
+      },
+      {
+        "name": "Slope e stride warping",
+        "when": "anos 2020",
+        "idea": "Deforma a pose animada, esticando a passada para a velocidade da cápsula e inclinando os pés para a normal do piso.",
+        "cost": "Barato: IK nas pernas e um deslocamento da pelve.",
+        "good": "Mantém a pose do animador e preenche lacunas na cobertura de animações.",
+        "bad": "Alcance limitado; o Slope Warping da Unreal é documentado como ainda em desenvolvimento."
+      },
+      {
+        "name": "IK de pé preditivo",
+        "when": "2016",
+        "idea": "Prevê onde o pé vai pousar a partir da animação e do terreno à frente, e molda o movimento da perna com um modelo biomecânico.",
+        "cost": "Médio: consultas antecipadas e um solver customizado.",
+        "good": "Menos estalos e lentidão; preserva mais detalhes do clipe.",
+        "bad": "Precisa de ajuste por rig e mais engenharia do que o IK reativo."
+      },
+      {
+        "name": "IK de corpo inteiro",
+        "when": "anos 2020",
+        "idea": "Resolve pelve, coluna, braços e pernas juntos a partir de efetores para cabeça, mãos e pés.",
+        "cost": "Mais alto: uma resolução iterativa sobre o corpo inteiro.",
+        "good": "Resposta natural do corpo inteiro aos alvos a partir de poucos efetores.",
+        "bad": "Caro por personagem e mais difícil de ajustar do que IK de membros."
+      }
+    ]
+  },
+  "question": {
+    "question": "Um pé gruda em um corrimão na metade do balanço. Como você mantém o arco criado pelo animador?",
+    "answers": [
+      "Restringir a correção de chão à fase de apoio e filtrar acertos caminháveis",
+      "Manter o acerto mais próximo e aumentar as iterações do solver do pé",
+      "Estender cada sonda para cima para que ela sempre comece acima do corrimão"
+    ],
+    "why": "O contato pertence ao intervalo em que o pé está apoiado. Um IK mais preciso ainda alcança o alvo errado se a sonda escolheu um corrimão.",
+    "practice": [
+      {
+        "question": "Um robô de seis pernas levanta uma perna assim que o pé fica 0,6 m atrás do ponto de repouso. Quando o robô corre, todas as seis pernas levantam juntas e ele saltita. O que corrige a caminhada?",
+        "answers": [
+          "Deixar uma perna levantar apenas enquanto as pernas ao lado dela estiverem apoiadas no chão",
+          "Aumentar a distância para 1,2 m, para que cada perna espere mais antes de levantar",
+          "Fazer cada passo durar apenas 16 ms, para que ninguém veja o salto"
+        ],
+        "why": "Insetos se revezam: três pernas sustentam o corpo enquanto as outras três se movem. A regra mantém alguns pés no chão em qualquer velocidade. Com uma distância maior, todas as seis ainda levantam juntas, só mais tarde. Um passo de 16 ms dura cerca de um frame, então os pés saltariam de um lugar para outro."
+      }
+    ]
+  },
+  "hint": "Traços brancos marcam os acertos no chão. Acompanhe o pé apoiado sobre cada degrau. A cauda usa a mesma resposta amortecida da pelve, com uma meia-vida mais longa."
+}

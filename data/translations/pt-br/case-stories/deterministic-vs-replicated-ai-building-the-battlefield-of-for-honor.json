@@ -1,0 +1,114 @@
+{
+  "source": "65833ce6399e",
+  "title": "Como a For Honor preenche um campo de batalha sem enviar soldados",
+  "tldr": {
+    "problem": "A equipe queria um campo de batalha com cerca de 200 personagens, e ==enviar as entradas de todos não cabia== na banda de rede.",
+    "trick": "==Cada máquina decide pelos próprios soldados==, dentro de uma simulação que dá o mesmo resultado em todas.",
+    "price": "Toda máquina ==paga CPU por cada soldado==, de novo a cada rebobinagem, então os soldados precisam ser muito simples.",
+    "steal": "Antes de comprimir o que você envia, pergunte se o outro lado ==conseguiria deduzir sozinho=="
+  },
+  "facts": [
+    [
+      "Partida",
+      "8 jogadores, cerca de 100 NPCs",
+      "A Jennifer Henry, da equipe de gameplay, descreve assim o campo de batalha."
+    ],
+    [
+      "Rede",
+      "Peer-to-peer no lançamento",
+      "Só as entradas trafegam, com exceções muito raras."
+    ],
+    [
+      "Histórico",
+      "Até 5 segundos",
+      "Cada objeto guarda esse tanto do seu passado para poder ser rebobinado."
+    ],
+    [
+      "Soldados",
+      "Atualizados cerca de 3 Hz",
+      "Essa é a taxa dos soldados simples, achada em testes de jogo."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Envie os botões, nada mais",
+      "text": [
+        "Dois cavaleiros ficam cara a cara, então qualquer atraso aparece. A Ubisoft conectou os jogadores diretamente uns aos outros, e o Guilbeault diz que ==só as entradas atravessam a rede==, com exceções muito raras. [[talk]]",
+        "Um jogador e um bot controlam um personagem do mesmo jeito, produzindo uma entrada de controle que vai para a máquina de estados do personagem. Cada máquina roda a mesma simulação determinística: dê a ela as mesmas entradas e ela chega ao mesmo resultado. [[talk]]"
+      ]
+    },
+    {
+      "title": "Soldados que decidem em casa",
+      "text": [
+        "A equipe visava cerca de 200 personagens numa partida. As entradas de todos não caberiam na banda. [[talk]]",
+        "Então as entradas de um soldado não são enviadas. Elas são ==calculadas dentro da simulação==, em cada máquina, e como a simulação é determinística todas chegam iguais. Os soldados não custam tráfego nenhum. A conta vai para a CPU. [[talk]]"
+      ],
+      "number": [
+        "200",
+        "personagens que a equipe visava"
+      ]
+    },
+    {
+      "title": "Rebobine uma batalha inteira",
+      "text": [
+        "Veja o exemplo simplificado da palestra. Uma entrada chega atrasada: seu oponente mudou de postura antes do golpe que você já viu acertar. Cada máquina volta a esse momento, ==descarta o que veio depois== e simula de novo. Soldados, explosões e heróis guardam histórico para isso. [[talk]]",
+        "De três a quatro passos resimulados por quadro é o normal. Um atraso de 300 ms pode significar nove. Gameplay escrito por um programador desse jeito já funciona online, embora estado mantido fora dos buffers de histórico quebre tudo. [[talk]] Dano ao longo do tempo e outros efeitos também estão no histórico e são desfeitos junto com o resto. [[mods]]"
+      ],
+      "number": [
+        "9",
+        "passos num quadro com 300 ms de atraso"
+      ]
+    },
+    {
+      "title": "Uma vida bem monótona",
+      "text": [
+        "Soldados não precisam de reflexos rápidos. Eles recebem ==fatias de tempo de cerca de 3 atualizações por segundo==, então um rebobinar de vários passos os atualiza só uma vez. [[talk]]",
+        "Eles sentem só o chão e as bordas de colisão guardadas em cache do nível, não as malhas completas de colisão. Não buscam numa navmesh, em parte porque as bibliotecas que a equipe tinha não eram determinísticas. Os designers de nível desenham estradas largas, chamadas nav flows, por onde os soldados marcham e lutam. [[talk]]"
+      ],
+      "number": [
+        "3 Hz",
+        "com que frequência um soldado é atualizado"
+      ]
+    },
+    {
+      "title": "Regras pequenas no lugar de formações",
+      "text": [
+        "Regras como flocking substituíram pelotões que marchavam. Os soldados mantêm mais distância ao lutar e saem do caminho do herói quando você avança. [[talk]]",
+        "A equipe queria dois exércitos que acabassem misturados, e ganhou duas linhas de frente. Uma regra resolveu: ==um soldado que encontra um inimigo já num duelo== deixa os dois se resolverem e escolhe outro alvo. O Guilbeault chama isso de regra do cavalheiro. [[talk]]"
+      ]
+    },
+    {
+      "title": "Heróis recebem o outro sistema",
+      "text": [
+        "Um bot que substitui um jogador precisa tirar você das estradas, reagir mais rápido e lutar com o conjunto completo de movimentos. Por isso a For Honor tem uma segunda IA. [[talk]]",
+        "Ela roda numa máquina, uma vez por quadro, fora da simulação, e ==envia suas entradas como um jogador==. Rebobinagens não a executam de novo. Ela pode agir sobre um estado defasado por um instante e depois corrige quando o real chega. Um soldado não pode ser promovido a uma dessas: os palestrantes ressaltam que isso não é um nível de detalhe. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Para personagens que apenas reagem ao estado do jogo, calcule as entradas deles em cada máquina em vez de enviá-las.",
+    "Faça os bots pressionarem as mesmas entradas que os jogadores, assim testar os personagens também testa o que os bots conseguem fazer.",
+    "Atualize os lutadores de fundo algumas vezes por segundo, e dê a eles estradas e bordas em cache em vez de busca de caminho.",
+    "Quando os designers não conseguem prever o que um valor de regra faz, dê a eles algumas predefinições testadas."
+  ],
+  "avoid": [
+    "Um shooter ou qualquer jogo em que os inimigos estão longe. Um dos palestrantes duvida que esse custo de CPU valha a pena num first-person shooter.",
+    "Sua simulação não pode ser tornada determinística, ou precisa coincidir entre máquinas diferentes. O Guilbeault cita isso como uma das razões de as partidas não terem cross-play no lançamento.",
+    "Muitos jogadores com conexões domésticas desiguais, todos ligados entre si. O link mais lento pode arrastar a partida inteira."
+  ],
+  "sources": {
+    "talk": "Os dois sistemas de IA, dos que os escreveram, duas semanas após o lançamento.",
+    "henry": "O tamanho do campo de batalha e o que seis anos de determinismo trouxeram, da equipe de gameplay.",
+    "mods": "Como buffs e dano ao longo do tempo sobrevivem a uma rebobinagem.",
+    "live": "O que a malha peer-to-peer fez depois do lançamento e por que foi substituída."
+  },
+  "tried": [
+    "A primeira batalha movia os soldados de cima para baixo, em formações. Na prática não era interessante, regras de nível mais alto apareciam, e reunir os pelotões afinados ficou caro. Passaram para regras parecidas com flocking.",
+    "Os designers receberam os valores crus de flocking para ajustar. Cada valor afetava os outros, e um designer tinha medo de mexer neles, então a equipe ofereceu predefinições como compacto ou espalhado.",
+    "Árvores de comportamento dentro da simulação eram ótimas para testar ideias e custavam CPU demais. O que se provava costumava ser tirado dali e reescrito como serviços, e as árvores dos soldados ficaram minúsculas.",
+    "O jogo foi lançado como uma malha em que cada jogador fala com todos os outros. Em quatro contra quatro, a conexão mais fraca prejudicava a sessão inteira, e depois do lançamento a equipe gastou cerca de 8 meses migrando para servidores dedicados."
+  ],
+  "quotes": [
+    "Eles estão lá para morrer por você."
+  ]
+}

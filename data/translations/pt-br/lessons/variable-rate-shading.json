@@ -1,0 +1,52 @@
+{
+  "source": "25e465a52941",
+  "name": "Variable rate shading",
+  "title": "Variable rate shading (VRS) explicado",
+  "tagline": "rode o pixel shader uma vez por 2 × 2 ou 4 × 4 pixels onde ninguém vai notar",
+  "text": "Olhe para um frame de um jogo de corrida: um terço dele é céu limpo e pista com motion blur. A GPU roda o pixel shader completo em cada um desses pixels, com o mesmo esforço que no emblema do carro. Baixar a resolução economizaria trabalho, mas borraria as bordas de tudo.\n\n==Variable rate shading== (VRS) permite que a GPU rode o pixel shader uma única vez para um bloco de pixels — um ==coarse pixel== de 1 por 2, 2 por 2 ou até 4 por 4 — e copie o resultado para todos eles. As placas Turing da NVIDIA trouxeram o recurso em 2018, o DirectX 12 em 2019 e o Vulkan em 2020. Profundidade e cobertura continuam calculadas por pixel, então bordas de triângulos permanecem nítidas; só o shading dentro delas fica mais grosso. O hardware mais simples (Tier 1 no DirectX) define uma taxa por draw. O Tier 2 também aceita uma ==shading rate image==: uma textura pequena com uma taxa por tile de 8 por 8 ou 16 por 16 pixels.\n\nA arte está em escolher a taxa. Jogos olham para a imagem do último frame: tiles com pouco contraste recebem taxas grossas, tiles com detalhe ficam na taxa total (o AMD FidelityFX Variable Shading funciona assim). Outros engrossam onde motion blur, depth of field ou neblina vão borrar a imagem de qualquer jeito, ou, em VR com eye tracking, em todo lugar exceto para onde você olha.\n\nA economia depende da cena e de quão pesados são os pixel shaders. Os criadores de Gears 5 mediram de 8 a 12 por cento a menos no tempo de frame em 4K em uma Radeon RX 6900 XT, e encontraram pouco ganho em 1080p. Um shader leve quase não economiza nada, porque rasterização, blending e memória continuam rodando na taxa total.",
+  "sections": {
+    "When to use it": "Use VRS quando o jogo estiver limitado pelos pixel shaders dos seus draws: materiais complexos, iluminação forward, camadas de efeitos transparentes, saída em 4K ou VR. Funciona melhor em cenas com grandes áreas calmas ou borradas. Espere pouco se os shaders forem baratos, se o frame estiver limitado por largura de banda, geometria ou CPU, ou se a maior parte da iluminação rodar em compute shaders, nos quais o recurso de hardware não atua.",
+    "Implementation example": "```\n// compute: um grupo por tile de VRS. lum() lê a luminância exibida no último frame, de 0 a 1,\n// e limita à borda da tela\nfloat worst(int n) {                    // maior faixa de luminância dentro de qualquer bloco n x n do tile\n  float w = 0.0;\n  for (int y = 0; y < TILE; y += n) for (int x = 0; x < TILE; x += n) {\n    float lo = 1.0, hi = 0.0;\n    for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {\n      float l = lum(tile0 + ivec2(x + i, y + j));\n      lo = min(lo, l);  hi = max(hi, l);\n    }\n    w = max(w, hi - lo);\n  }\n  return w;\n}\nconst float T = 0.015;                  // valor inicial no exemplo da AMD\nuint rate = worst(4) < T ? RATE_4X4 : worst(2) < T ? RATE_2X2 : RATE_1X1;\nimageStore(shadingRateImage, tileId, uvec4(rate));\n// D3D12: combiners = { PASSTHROUGH, OVERRIDE } deixa a imagem decidir\n//        cmd->RSSetShadingRate(D3D12_SHADING_RATE_1X1, combiners); cmd->RSSetShadingRateImage(rateTex);\n```",
+    "Common mistakes": "Engrossar texto, UI e detalhes finos de alto contraste, que então ficam quadriculados. Deixar o VRS ligado nos passes que escrevem a imagem final, onde ele borra tudo. Usar as taxas do último frame sem movê-las junto com a câmera, fazendo uma borda nítida que acabou de se mover cair em um tile grosso. Dar à fumaça e à água o mesmo limiar das superfícies sólidas, quando alguns passes mostram os blocos mais cedo. Medir apenas o tempo total de frame em uma cena limitada pela CPU e declarar que o VRS não faz nada. Não oferecer um fallback em hardware sem Tier 2.",
+    "Why it matters today": "O VRS chegou a jogos de console e PC: Gears 5 e Gears Tactics migraram para o Tier 2, e o artigo da equipe mostra o ganho passe a passe. Também é uma forma comum de fazer foveated rendering em headsets de VR com eye tracking. Upscalers deixam menos pixels para economizar, mas os dois se combinam."
+  },
+  "question": {
+    "question": "O VRS está ligado e 55 por cento dos tiles rodam seu pixel shader no máximo uma vez a cada 2 × 2 pixels. Ainda assim, o tempo de GPU só cai de 11,0 para 10,6 ms. Qual explicação se encaixa melhor?",
+    "answers": [
+      "Os pixel shaders são baratos, então a maior parte do tempo vai para trabalho que o VRS não toca",
+      "As taxas vêm do último frame, então a economia só aparece depois de alguns segundos",
+      "O VRS também deixa o depth buffer mais grosso, e isso desacelera o passe de profundidade"
+    ],
+    "why": "O VRS economiza execuções do pixel shader e nada mais. Profundidade, cobertura, blending e tráfego de memória continuam na taxa total, então se o shading for uma parte pequena do frame, a economia também é pequena. Taxas do último frame têm apenas um frame de atraso. A profundidade continua calculada para cada pixel, então custa o mesmo de antes.",
+    "practice": [
+      {
+        "question": "Como teste, você força shading 2 × 2 em todo draw opaco, e o tempo de GPU cai de 14,0 para 13,6 ms. Construir uma imagem de taxa por tile custa 0,3 ms na sua engine. O que você faz?",
+        "answers": [
+          "Descarte a ideia e procure o custo em outro lugar do frame",
+          "Construa a imagem de taxa e baixe o limiar dela para proteger as bordas",
+          "Construa a imagem de taxa e use 4 × 4 onde o hardware permitir"
+        ],
+        "why": "Engrossar tudo economiza apenas 0,4 ms, e uma versão finalizada mantém cerca de 30 a 50 por cento disso, o que é menos do que a imagem custa. Um limiar menor economiza ainda menos, e há pouco shading para o 4 × 4 remover."
+      },
+      {
+        "question": "Sua imagem de taxa vem do contraste do último frame. Fica limpa com a câmera parada, mas durante movimentos rápidos de câmera as bordas das placas ficam quadriculadas. O que você muda?",
+        "answers": [
+          "Mova a imagem do último frame com os motion vectors antes de lê-la",
+          "Baixe o limiar de contraste, para que mais tiles fiquem na taxa total",
+          "Engrosse menos durante o movimento borrando a imagem de taxa ao longo do tempo"
+        ],
+        "why": "Em um movimento rápido de câmera, uma borda nítida cai em um tile que era liso um frame antes. Reprojetar coloca o contraste antigo onde a borda está agora, enquanto um limiar menor ou uma imagem de taxa suavizada continua lendo o lugar errado."
+      },
+      {
+        "question": "Seu renderizador deferred desenha um G-buffer barato e depois faz quase toda a iluminação em compute shaders, que tomam a maior parte do frame em 4K. Você ativa o VRS por hardware e não ganha quase nada. Por quê?",
+        "answers": [
+          "A taxa por hardware se aplica a pixel shaders, e compute ignora isso",
+          "O passe do G-buffer precisa rodar na taxa total para manter bordas de triângulos",
+          "A iluminação é limitada pelo tamanho de tile de 16 pixels da imagem de taxa"
+        ],
+        "why": "O VRS engrossa execuções de pixel shader em draws, então apenas os materiais baratos do G-buffer se beneficiam. Economizar na iluminação em compute exige um esquema de taxa escrito dentro desses shaders."
+      }
+    ]
+  },
+  "hint": "À esquerda da linha, cada pixel roda o pixel shader. À direita, a tela é cortada em tiles de 8 × 8 e cada tile escolhe uma taxa de shading: céu liso e chão suave recebem um shading a cada 2 × 2 ou 4 × 4 pixels; bordas e detalhes de textura mantêm um por pixel. Bordas de geometria ficam nítidas porque o depth buffer continua em resolução total; só o shading é grosso. Ligue o overlay: tiles amarelos fazem shading a 2 × 2, vermelhos a 4 × 4."
+}

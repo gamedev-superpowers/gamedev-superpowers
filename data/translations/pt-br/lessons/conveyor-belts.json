@@ -1,0 +1,42 @@
+{
+  "source": "5ef3a71d5076",
+  "name": "Esteiras transportadoras",
+  "title": "Esteiras transportadoras: mova milhares de itens de forma barata",
+  "tagline": "Guarde os espaços entre os itens, não onde cada um está",
+  "text": "Sua fábrica agora carrega 20.000 placas em esteiras, e o jogo começa a engasgar embora nada de interessante esteja acontecendo. Todo item se move, então todo item é atualizado, várias vezes por segundo.\n\nOlhe mais de perto e quase nada muda. Em uma esteira livre, os itens mantêm a mesma distância entre si. Então guarde os ==espaços== em vez das posições: o espaço da saída até o primeiro item, depois o espaço entre cada par. Para mover uma esteira inteira fluindo, você muda dois números: o espaço na saída diminui e o da entrada aumenta. Quando o Factorio fez isso e fundiu esteiras vizinhas, sua atualização de esteiras rodou 5 vezes mais rápido em uma fábrica de teste enorme.\n\nQuando a saída trava, o espaço da frente chega a zero e fica lá. Agora você diminui o próximo espaço aberto atrás dele, e guarda onde esse espaço está, para nunca precisar procurar desde a frente. Junte tiles vizinhos de esteira em uma longa ==linha de transporte==, porque passar um item de uma linha para outra é onde o trabalho volta.\n\nO preço é que você não pode mais perguntar onde o item 57 está sem somar os espaços antes dele. ==Inserters==, os braços que pegam itens das esteiras, precisam dessa resposta. Eles acompanham o que passa conforme se move e entram em repouso quando nada vem.\n\nO multiplayer adiciona uma regra: toda máquina precisa mover os mesmos itens na mesma ordem. A equipe do Factorio separou linhas em grupos que nunca se tocam e os entregou a threads, aplicando todos os despertares depois em uma ordem fixa. Satisfactory escolheu outro caminho: o servidor roda a fábrica e envia a cada cliente apenas o que mudou na esteira.",
+  "sections": {
+    "When to use it": "Jogos de fábrica e automação, quebra-cabeças de triagem e montagem, qualquer coisa com centenas ou milhares de itens em trilhos fixos. Com algumas dezenas de itens, ou itens que jogadores empurram, jogam e empilham, dê a cada um sua própria posição e use um seguidor de caminho ou física. O controle extra não compensaria.",
+    "Implementation example": "```\n// unidades inteiras, 256 por tile. item[0] é o mais próximo da saída\n// gap[i] = espaço livre à frente do item i; tail = espaço livre na entrada\ntick():\n    left = speed; i = firstOpen          // primeiro item que pode se mover\n    while i < count and left > 0:\n        step = min(left, gap[i])\n        gap[i] -= step; tail += step     // ele e todos atrás dele se movem\n        left   -= step                   // os de trás podem ir mais longe\n        if gap[i] == 0: i += 1\n    firstOpen = i                        // == count: totalmente empacotado\n\ninsert(item):                            // precisa de tail >= SPACING\n    append(item, gap = tail - SPACING); tail = 0\n\ntakeFront():                             // precisa de gap[0] == 0\n    if count > 1: gap[1] += SPACING\n    else: tail += SPACING\n    remove item 0; firstOpen = 0\n```",
+    "Common mistakes": "Fazer de cada item um objeto com seu próprio colisor. Descartar o restante do movimento de um tick quando o item da frente fecha seu espaço, fazendo os itens de trás ficarem atrasados. Guardar posições como floats que divergem entre máquinas. Procurar em uma linha cheia desde a frente a cada tick. Quebrar uma linha a cada tile, fazendo a maior parte do tempo ir para transferências. Atualizar duas esteiras que alimentam uma em qualquer ordem em que foram construídas, fazendo um save carregado se comportar diferente. Deixar worker threads acordarem máquinas diretamente. Desenhar cada item enquanto a câmera está muito afastada.",
+    "Practice": "Construa uma esteira reta com uma lista de espaços. Bloqueie a saída, veja ela empacotar, desbloqueie e imprima quantos espaços você altera por tick em cada estado: dois enquanto flui ou empacota, nenhum quando está cheia. Depois adicione uma segunda esteira que a alimenta pela lateral."
+  },
+  "question": {
+    "question": "Seu jogo de fábrica fica lento conforme as esteiras enchem, mesmo onde todas fluem livremente. O que você muda primeiro?",
+    "answers": [
+      "Guardar espaços entre os itens, para que uma linha livre mude apenas suas pontas",
+      "Atualizar os itens em metade das esteiras a cada tick alternado",
+      "Dar a cada item um colisor mais leve e deixar a física dormir"
+    ],
+    "why": "Itens em uma esteira livre não se movem em relação uns aos outros, então não há nada para calcular um por um. Atualizar metade das esteiras só corta pela metade um custo crescente e deixa o movimento irregular. Itens em trilhos não precisam de colisor.",
+    "practice": [
+      {
+        "question": "Duas esteiras alimentam uma. Após carregar um save, a saída entrega os itens em uma ordem diferente, e partidas multiplayer dessincronizam. Qual é a correção?",
+        "answers": [
+          "Dar IDs estáveis às linhas e resolver a junção nessa ordem",
+          "Juntar qualquer item que chegue primeiro na lista em memória",
+          "Escolher o lado aleatoriamente para que nenhuma esteira seja favorecida"
+        ],
+        "why": "A ordem precisa vir de dados que toda máquina tem e que sobrevivem a um recarregamento. A ordem em memória depende de como as coisas foram construídas ou carregadas, e aleatoriedade sem seed difere entre máquinas."
+      },
+      {
+        "question": "Jogadores constroem longas fileiras de esteiras de um tile e o tempo de tick continua alto, embora cada linha guarde espaços. Por quê?",
+        "answers": [
+          "Os itens são passados de linha em linha, então funda os tiles em linhas",
+          "Os espaços são guardados como inteiros, então troque as esteiras para usar floats",
+          "A taxa de ticks é alta demais, então atualize as esteiras a cada três ticks"
+        ],
+        "why": "Dentro de uma linha, uma esteira livre custa duas alterações. Cada fronteira entre linhas é uma transferência por item, então muitas linhas curtas trazem de volta o trabalho por item."
+      }
+    ]
+  }
+}

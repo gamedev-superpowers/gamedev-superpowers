@@ -1,0 +1,34 @@
+{
+  "source": "6f26711113ae",
+  "name": "Clustered shading",
+  "title": "Clustered shading: milhares de luzes por frame",
+  "tagline": "dê a cada caixa do espaço sua própria lista curta de luzes",
+  "text": "De uma varanda você olha por cima do corrimão para um beco cheio de lâmpadas. O corrimão está a 2 m de distância e as lâmpadas estão a 60 m, então nenhuma delas o alcança. Mas muitos renderizadores cortam apenas a tela em quadrados pequenos e mantêm uma única lista de lâmpadas para cada um. O corrimão e o beco compartilham um quadrado, então cada pixel do corrimão testa todas as lâmpadas atrás dele.\n\nO ==clustered shading== corta cada quadrado da tela também por distância, gerando uma grade de caixas no espaço. Cada caixa, chamada de cluster, tem sua própria lista, e um pixel percorre apenas a lista da sua própria caixa. Na demo, a parede próxima testa 90 lâmpadas na imagem superior e 15 na inferior.\n\nOs cortes ficam próximos perto da câmera e mais espaçados ao longe, o que se chama ==fatiamento logarítmico==. Fatias de profundidade igual desperdiçariam a grade. Com 24 delas entre 0,1 m e 1.000 m, a primeira tem 41,7 m de profundidade, e quase tudo o que o jogador vê de perto cai nela.\n\nAs listas consomem memória e são reconstruídas a cada frame. Cada lâmpada precisa de um limite de alcance, ou acaba entrando em todas as caixas. Quando lâmpadas demais se acumulam em uma caixa, a lista dela enche e o restante desaparece.",
+  "sections": {
+    "When to use it": "Use clustered forward shading (Forward+) quando uma cena tem de dezenas a milhares de luzes locais de alcance finito e ainda precisa de MSAA de hardware ou superfícies transparentes compartilhando o mesmo caminho de iluminação. Use clustered deferred quando você já paga por um G-buffer para efeitos em espaço de tela (SSAO, SSR, decals). Fique no forward simples abaixo de cerca de 8 luzes dinâmicas ou em orçamentos apertados de banda em mobile/VR standalone.",
+    "Why it matters today": "Em 1920×1080, testar 500 luzes para cada pixel leva mais de um bilhão de testes antes do overdraw. Uma grade 16×9×24 tem 3.456 células. Dois cantos com padding e dois valores de lista de 32 bits por célula ocupam cerca de 110 KB para limites e 28 KB para posições e contagens das listas. Os índices das luzes precisam do seu próprio buffer.",
+    "Implementation example": "```\n// Uniforms na CPU para consulta de fatia logarítmica\nsliceScale = nz / log(zFar / zNear)\nsliceBias  = -nz * log(zNear) / log(zFar / zNear)\n\n// Fragment shader\nlet tile = vec2u(fragCoord / tileSizePx);\nlet slice = u32(clamp(floor(log(max(viewZPos, zNear)) * sliceScale + sliceBias), 0.0, f32(nz - 1u)));\nlet idx = tile.x + tile.y * gridX + slice * gridX * gridY;\nlet span = spans[idx];\nfor (var j = 0u; j < span.count; j++) {\n    color += shadePointLight(lights[lightIndices[span.offset + j]], surf);\n}\n```",
+    "Common mistakes": "Usar fatias lineares de profundidade, que jogam quase todo o nível jogável na fatia 0. Passar view Z negativo para o clamp de profundidade positiva, o que envia todos os fragmentos para o near plane. Remover a janela de atenuação suave, fazendo 1/d^2 cortar abruptamente nas bordas dos clusters. Permitir luzes locais sem limite de alcance que caem em todos os clusters. Truncar listas de clusters silenciosamente em caso de estouro sem contar os clusters afetados ou exibir um mapa de calor."
+  },
+  "question": {
+    "question": "Você troca um shader clustered para uma câmera que olha para Z negativo. Suas 24 fatias vão de 0,1 a 1.000 m. Agora todo pixel cai na fatia 0. O que deu errado?",
+    "answers": [
+      "A profundidade é negativa, então max(viewZ, near) sempre retorna near",
+      "Fatias logarítmicas não funcionam com campo de visão amplo",
+      "As caixas dos clusters não foram reconstruídas quando as luzes se moveram"
+    ],
+    "why": "Pontos à frente dessa câmera têm Z negativo. O max substitui cada um deles pela distância near, e o logaritmo disso dá a fatia 0. Use -viewZ como profundidade. As caixas dependem da projeção e não das luzes, e fatias logarítmicas servem para qualquer campo de visão.",
+    "practice": [
+      {
+        "question": "Uma câmera enxerga de 0,1 m a 1.000 m, divididos em 24 fatias de igual profundidade. Por que as fatias não ajudam em um corredor que vai de 1 m a 30 m?",
+        "answers": [
+          "A primeira fatia tem 41,7 m de profundidade, então o corredor inteiro está nela",
+          "As fatias perto da câmera são finas demais, então cada lâmpada fica em várias",
+          "As listas de 24 fatias são longas demais, então lâmpadas precisam ser descartadas"
+        ],
+        "why": "999,9 m divididos por 24 dão cerca de 41,7 m por fatia. Tudo no corredor compartilha uma única lista, e a maioria das fatias cobre distância vazia. Fatias logarítmicas são finas perto da câmera, então o corredor recebe cerca de nove delas."
+      }
+    ]
+  },
+  "hint": "Em cima: o tiled shading 2D mantém todas as luzes ao longo de toda a linha de visão em uma única lista, então o corrimão próximo paga por luzes 60 m atrás dele. Embaixo: o clustered shading 3D divide o frustum ao longo da profundidade para que cada fatia teste apenas luzes próximas. Ajuste Z slices para 8, arraste a parede para 3 m e mude Depth split para Linear. A primeira fatia agora tem 9 m de profundidade, e a parede próxima testa 16 luzes em vez de 8."
+}

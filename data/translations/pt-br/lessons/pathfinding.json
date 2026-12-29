@@ -1,0 +1,78 @@
+{
+  "source": "20ab8727d48a",
+  "name": "Pathfinding A*",
+  "title": "Pathfinding A* em jogos explicado",
+  "tagline": "Encontre uma rota curta contornando obstáculos",
+  "text": "Clique do outro lado de uma parede e sua unidade anda direto contra ela e fica presa. Mover-se na direção do alvo não basta; algo precisa olhar o mapa inteiro e achar uma volta. Em uma grade de 100 por 100 são 10.000 células, e a busca precisa terminar em um ou dois milissegundos.\n\nO ==algoritmo de Dijkstra== expande a partir do início em anéis de mesmo custo até alcançar o destino, então é correto, mas explora em todas as direções, inclusive para longe do alvo. O ==A*== (Hart, Nilsson e Raphael, 1968) acrescenta um palpite. Para cada célula ele soma o custo já percorrido com uma estimativa do custo restante (a ==heurística==) e sempre expande o menor total primeiro, fazendo a busca puxar na direção do alvo. Use distância de Manhattan em grades de 4 direções e distância octil em grades de 8 direções. Desde que o palpite nunca superestime, o A* continua retornando o caminho mais curto; em um teste em um mapa de salas de 256 por 256, ele abriu 3.400 células onde o Dijkstra abriu 26.800.\n\nO custo cresce com a área aberta. Dar peso à heurística (g + 1,5h) explora menos mas devolve caminhos mais longos, o jump point search pula células simétricas em grades uniformes, e uma navmesh troca milhares de células por algumas dezenas de polígonos. Guarde de onde cada célula veio, volte a partir do destino e suavize o resultado.",
+  "sections": {
+    "When to use it": "Use para unidades que vão a lugares diferentes em uma grade, um conjunto de waypoints ou uma navmesh. Quando centenas de unidades compartilham um único destino, um flow field sai mais barato. Em terreno aberto sem paredes, ande em linha reta. A maioria das engines já traz uma navmesh pronta, então comece por ela.",
+    "Implementation example": "```\nqueue.add(start, 0);  cost[start] = 0\nwhile queue.hasItems:\n    tile = queue.takeLowest()\n    if tile == goal: return followBack(cameFrom, goal)\n    for next in tile.neighbors:\n        c = cost[tile] + stepCost(tile, next)\n        if next not in cost or c < cost[next]:\n            cost[next] = c\n            cameFrom[next] = tile\n            queue.add(next, c + estimate(next, goal))\nreturn none  // sem rota: trate esse caso\n```",
+    "Common mistakes": "Usar uma estimativa alta demais, como distância de Manhattan em um mapa com diagonais, o que pode devolver um caminho mais longo. Deixar unidades cortarem entre duas paredes na diagonal. Buscar o mapa inteiro toda vez que um destino é inalcançável, em todo frame, para toda unidade. Seguir exatamente o centro dos tiles, fazendo unidades andarem em zigue-zague; suavize o caminho antes. Nunca recalcular quando uma porta fecha."
+  },
+  "family": {
+    "intro": "Buscas em grafo trocam pré-processamento e memória por rotas mais rápidas em mapas grandes ou multidões.",
+    "rows": [
+      {
+        "name": "Algoritmo de Dijkstra",
+        "when": "1959",
+        "idea": "Expande primeiro o nó da fronteira com menor custo até alcançar o destino; sem palpite de direção.",
+        "cost": "O(E log V)",
+        "good": "caminho mínimo garantido; encontra distâncias para todos os tiles alcançáveis de uma vez",
+        "bad": "explora igualmente para longe do destino, desperdiçando trabalho em consultas de alvo único"
+      },
+      {
+        "name": "A* (A-estrela)",
+        "when": "1968, SRI",
+        "idea": "Ordena a fronteira pelo custo percorrido g(n) mais uma heurística admissível h(n) até o destino.",
+        "cost": "muito menos nós que o Dijkstra",
+        "good": "caminho mínimo ótimo com uma fração das células exploradas; padrão em jogos",
+        "bad": "A* em grade ainda gera caminhos serrilhados e fica lento em mapas abertos enormes"
+      },
+      {
+        "name": "Jump Point Search (JPS)",
+        "when": "2011",
+        "idea": "Pula passos simétricos em espaço vazio saltando direto por corredores até surgir um vizinho forçado.",
+        "cost": "25–30× mais rápido que A* simples nos mapas de jogos do artigo",
+        "good": "exatamente o mesmo caminho mínimo do A* em grades de custo uniforme com listas abertas minúsculas",
+        "bad": "só funciona em grades de custo uniforme; quebra com terreno ponderado como lama ou estradas"
+      },
+      {
+        "name": "NavMesh + suavização Funnel",
+        "when": "anos 2000 → (Recast/Detour)",
+        "idea": "Roda A* em uma mesh grossa de polígonos convexos navegáveis e depois estica o caminho pelas arestas de portal.",
+        "cost": "muito baixo (centenas vs milhões de nós)",
+        "good": "rotas 3D suaves e naturais por pontes, rampas e salas abertas; padrão 3D moderno",
+        "bad": "obstáculos dinâmicos exigem recorte local ou reconstrução de tiles"
+      },
+      {
+        "name": "Flow fields (campos vetoriais)",
+        "when": "2006 → (Supreme Commander 2, 2010)",
+        "idea": "Roda um Dijkstra reverso a partir do destino e guarda uma seta de direção unitária em cada célula para todos os agentes lerem.",
+        "cost": "O(mapa) uma vez, O(1) por agente",
+        "good": "escala para milhares de unidades de RTS ou horda com o mesmo destino",
+        "bad": "memória cresce com destinos distintos; impreciso em portas estreitas"
+      }
+    ]
+  },
+  "question": {
+    "question": "Para o A* buscar menos, você multiplica a estimativa do custo restante por 3. Agora ele abre 5 vezes menos células, mas as unidades pegam rotas mais longas. Por quê?",
+    "answers": [
+      "A estimativa ficou alta demais, e o A* precisa de uma que nunca superestime",
+      "O A* só acha o caminho mais curto quando abre quase todo o mapa, como o Dijkstra",
+      "As pontuações ficaram grandes demais e a fila deixou de ordená-las corretamente"
+    ],
+    "why": "O A* só garante o caminho mais curto enquanto a estimativa nunca passar do custo restante real. Três vezes a estimativa costuma ficar muito acima disso, então a busca corre para o alvo e aceita uma rota mais longa. Com uma estimativa que nunca passa do real, ele pode abrir poucas células e ainda acertar. Uma fila ordena números grandes tão bem quanto pequenos. O peso é uma troca: menos busca por caminhos mais longos.",
+    "practice": [
+      {
+        "question": "Em uma grade, um passo reto custa 1 e um passo diagonal custa 1,414. Com distância de Manhattan como estimativa, alguns caminhos saem longos demais. Qual estimativa nunca passa do real e mantém a busca menor?",
+        "answers": [
+          "Distância octil, o custo exato do trajeto sem paredes",
+          "Metade da distância de Manhattan, que é segura em qualquer direção",
+          "Zero para toda célula, para o A* não preferir direção alguma"
+        ],
+        "why": "A distância octil é a maior distância mais 0,414 vezes a menor. Esse é o custo real sem paredes, então nunca é alto demais nem mais baixo do que precisa. A distância de Manhattan conta um passo diagonal como 2, o que é 41% a mais. Metade dela é segura, mas baixa demais em trechos retos, fazendo o A* abrir mais células. Zero transforma o A* em Dijkstra, que busca em todas as direções."
+      }
+    ]
+  },
+  "hint": "Clique nas células de qualquer faixa para adicionar ou remover paredes. Os dois lados têm o mesmo mapa, o mesmo início e o mesmo baú. As células sombreadas foram exploradas."
+}

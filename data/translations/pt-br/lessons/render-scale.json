@@ -1,0 +1,33 @@
+{
+  "source": "bd94620353fb",
+  "name": "Render scale e resolução dinâmica",
+  "title": "O que é render scale? Resolução dinâmica explicada",
+  "tagline": "faça shading de menos pixels quando o frame estiver atrasado",
+  "text": "Uma grande explosão enche a tela e o frame leva 22 ms em vez de 16. Você poderia lançar um jogo que sempre roda em resolução mais baixa para sobreviver ao pior momento, ou poderia baixá-la apenas durante aquele momento.\n\nO custo de GPU cresce com o número de pixels sombreados, e os pixels crescem com o quadrado da resolução: renderizar com 70 por cento de largura e altura sombreia 49 por cento dos pixels. O ==render scale== é o fator em cada lado, 70 por cento aqui. A ==resolução dinâmica== muda esse fator a cada frame a partir do tempo medido da GPU, caindo quando uma cena pesada perderia o prazo e subindo novamente quando há folga, para que a taxa de frames se mantenha e a nitidez ceda no lugar.\n\nO controlador é a parte difícil. Sem ==histerese== e suavização, a resolução pulsa para cima e para baixo a cada segundo, o que jogadores notam mais do que uma resolução estável mais baixa. Dirija-o pelo tempo da GPU, não pela taxa de frames, mire cerca de 10 por cento abaixo do orçamento e suba devagar. Desenhe a UI depois em resolução nativa para que o texto continue nítido, e combine com um bom upscaler para que a queda seja difícil de notar.",
+  "sections": {
+    "When to use it": "Sempre que a GPU for o gargalo e o conteúdo variar: mundos abertos, combates cheios de efeitos e todo título de VR, onde um frame perdido custa mais do que um mais suave. Não serve quando a CPU é o gargalo: menos pixels não ajudam ali.",
+    "Implementation example": "```\nwanted = scale  // mantém na zona morta ou sem medição válida\ngpuMs = gpuTimer.latestValidOr(target * 0.85)\nif gpuMs > target * 0.95:  wanted = scale * sqrt(target * 0.9 / gpuMs)     // pixels ~ scale²\nelif gpuMs < target * 0.75: wanted = min(1, scale + 0.02)                 // sobe de volta devagar\nscale = clamp(lerp(scale, wanted, 0.2), minScale, 1)                       // suavização\nrender(scene, viewport = outputSize * scale, mipBias = autoBias ? defaultBias : log2(scale))\nupscale(to: outputSize); drawUI(nativeResolution)\n```",
+    "Common mistakes": "Escalar linearmente com a razão de tempo, esquecendo que o custo vai com o quadrado da escala. Um único limiar para subir e descer, fazendo a resolução oscilar. Reagir ao tempo de CPU ou fps. Escalar a UI junto com a cena. Não definir mínimo, fazendo um pico de estresse virar borrão total. Deixar a resolução dinâmica ligada durante o profiling, o que esconde o custo que você está medindo."
+  },
+  "question": {
+    "question": "Em combates grandes, seu jogo reduz o render scale de 1,0 para 0,707, o que corta os pixels pela metade. Agora o texto do HUD fica borrado e a imagem alterna entre nítida e suave a cada poucos frames. Quais dois erros causam isso?",
+    "answers": [
+      "O HUD é escalado com a cena, e a escala cai e sobe no mesmo limite",
+      "A escala deixa apenas um quarto dos pixels, e o upscaler precisa de metade",
+      "A escala não é potência de dois, e o texto não cai em pixels inteiros"
+    ],
+    "why": "Amplie a cena primeiro e só então desenhe o HUD em resolução total. Baixe a escala quando a GPU estiver lenta demais e suba apenas quando ela estiver bem abaixo do limite, após uma breve pausa. Assim a escala para de oscilar. 0,707 × 0,707 é 0,5, então sobra metade dos pixels, e qualquer escala funciona, não apenas potência de dois.",
+    "practice": [
+      {
+        "question": "Um jogo reduz o render scale sozinho para segurar a taxa de frames. Por que ele deve observar o tempo da GPU, e não o fps?",
+        "answers": [
+          "Menos pixels só ajudam a GPU, então com uma CPU lenta a imagem borra à toa",
+          "O tempo da GPU é conhecido primeiro, então a escala pode mudar antes de um frame atrasar",
+          "O tempo da CPU já inclui os pixels, então o fps os contaria duas vezes"
+        ],
+        "why": "Digamos que a CPU precise de 20 ms por frame e a GPU de 9 ms. Em 50% de escala a GPU fica mais rápida, mas o jogo ainda precisa de 20 ms por frame e só fica mais feio. O fps não diz qual das duas está lenta. Tempos de GPU chegam depois do frame, então não são aviso antecipado, e a CPU não sombreia pixels."
+      }
+    ]
+  },
+  "hint": "Esquerda: o que o jogador vê. Direita: tempo de GPU por frame, com o orçamento como linha tracejada e o render scale como a linha amarela. Um combate pesado começa e termina. O timer da GPU reporta com dois frames de atraso, como os reais."
+}

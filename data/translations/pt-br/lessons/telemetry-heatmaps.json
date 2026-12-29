@@ -1,0 +1,51 @@
+{
+  "source": "e0d754ecd81c",
+  "name": "Telemetria e mapas de calor",
+  "title": "O que é telemetria de jogos? Eventos e mapas de calor",
+  "tagline": "registre o que os jogadores fazem com as posições, depois junte tudo em mapas que dá para ler",
+  "text": "As suas anotações de playtest dizem “a fase 3 parece difícil”. Difícil onde? Doze testadores morrem, desistem e tentam de novo em lugares diferentes, e ninguém lembra dos detalhes. Os designers precisam saber o canto exato onde metade das mortes acontece antes de conseguir corrigi-lo.\n\n==Telemetria== quer dizer que o jogo registra eventos enquanto é jogado: uma morte, um abate, uma compra, uma desistência, cada um com um horário, uma ==posição== e um contexto (arma, tipo de inimigo, build). Enviados a um servidor ou gravados em arquivos, milhares de sessões viram dados. Um ==mapa de calor== transforma eventos com posição em uma imagem: divida o mapa em células, conte os eventos por célula, suavize as contagens com um kernel pequeno para que células isoladas virem regiões legíveis, e pinte pela contagem. A Bungie publicou mapas de calor de mortes do Halo 3 por mapa em 2007, e estúdios como a BioWare criaram ferramentas internas de telemetria para acompanhar as fases durante o desenvolvimento.\n\nPlotar pontos crus não funciona depois de algumas centenas de eventos: os pontos se sobrepõem e 300 mortes parecem 30. Agrupar em células mantém os totais, e uma escala de cor logarítmica mantém visíveis os pontos raros ao lado de um ponto quente. O custo é a privacidade e a largura de banda: registre o que responde a uma pergunta de design, amostre quando o volume for grande, e diga aos jogadores o que é coletado.",
+  "sections": {
+    "When to use it": "Use quando mais que um punhado de pessoas joga builds: playtests, betas, jogos ao vivo. Mortes, desistências e tempo gasto por área respondem a perguntas de level design; compras e progressão respondem a perguntas de economia. Combine os números com assistir às sessões: a telemetria diz onde, as gravações e entrevistas dizem por quê. Em playtests muito pequenos, observar os jogadores diretamente vence qualquer painel.",
+    "Implementation example": "```\nfunction log(name, pos, ctx):\n    buffer.append({ name, t: now(), session, build, map, pos, ctx })\n    if len(buffer) > 200 or sinceFlush > 10s: flush()\n\nfunction flush():                                // also call it on quit, on pause and when a level ends\n    batch = buffer; buffer = []\n    saveThenSendAsync(batch)                     // a file on disk survives a crash or a lost connection\n\nfunction heatmap(events, mapMin, mapSize, cell, sigma):\n    bins = zeros(ceil(mapSize / cell))\n    for e in events:\n        c = floor((e.pos - mapMin) / cell)       // levels often have negative coordinates\n        if c is inside bins: bins[c] += 1\n    heat = convolve(bins, gaussian(sigma))\n    if max(heat) == 0: return heat               // no events yet\n    return heat / max(heat)                      // or log1p(heat) / log1p(max(heat)) for a log scale\n```",
+    "Common mistakes": "Plotar cada evento como um ponto, para que áreas densas saturem e as contagens sumam. Comparar mapas de calor de builds diferentes ou de números diferentes de jogadores sem normalizar por sessão. Registrar posições em espaço local ou sem o nome do mapa. Enviar um pedido HTTP por evento, o que custa frames e banda. Nunca esvaziar o buffer ao sair, então os eventos logo antes de o jogador sair são os que você perde. Coletar dados pessoais que você não precisa, ou sem dizer isso. Tratar um ponto quente como problema por padrão: a arena de um chefe deve ser quente."
+  },
+  "question": {
+    "question": "O seu mapa de mortes mostra um ponto brilhante no chefe e nada mais. Mas os testadores reclamam de um corredor cheio de armadilhas. Como fazer o corredor aparecer?",
+    "answers": [
+      "Usar uma escala de cor logarítmica, para que contagens menores também apareçam",
+      "Desligar o desfoque, para que o ponto do chefe não esconda o corredor",
+      "Contar só uma em cada 10 mortes no chefe, para que os números fiquem mais próximos"
+    ],
+    "why": "Uma escala comum compara cada cor com a maior contagem, então o corredor sai quase preto. Uma escala logarítmica dá a contagens pequenas uma cor própria, sem mudar nenhum dado. Colorir cada área pelo próprio máximo também funciona. O desfoque alcança só algumas células, e deixar de fora as mortes no chefe torna o mapa errado.",
+    "practice": [
+      {
+        "question": "As mortes na fase 4 dobraram no mapa de calor depois do seu build novo. Você também teve três vezes mais testadores naquela semana. O que faz antes de mexer na fase?",
+        "answers": [
+          "Dividir a contagem de cada mapa pelo número de sessões",
+          "Ajustar cada mapa para que a célula mais quente seja o mesmo vermelho",
+          "Trocar os dois mapas de escala de cor linear para logarítmica"
+        ],
+        "why": "Mais sessões geram mais mortes mesmo que nada tenha mudado. Ajustar pela célula mais quente esconde a taxa geral, e a escala logarítmica muda as cores sem tornar os dois builds comparáveis."
+      },
+      {
+        "question": "Seu painel mostra poucas desistências durante a fase 6, mas metade dos testadores nunca começa a fase 7. Os eventos são enviados a cada 30 segundos. O que você confere primeiro?",
+        "answers": [
+          "Se desistir envia o que ainda está no buffer",
+          "Se as células da grade na fase 6 são grandes demais",
+          "Se a escala de cor da fase 6 é linear ou logarítmica"
+        ],
+        "why": "Os eventos logo antes de um jogador sair ficam no buffer e se perdem, a menos que sair esvazie o buffer para o disco ou para o servidor. O tamanho da célula e a escala de cor mudam como os eventos aparecem no mapa, e esses eventos nunca chegaram."
+      },
+      {
+        "question": "Um mapa de calor mostra um ponto brilhante em uma ponte: os jogadores morrem ali muito mais do que em qualquer outro lugar. Alargar a ponte levaria duas semanas, e ninguém viu como eles morrem. O que você pede para saber se isso ajudaria?",
+        "answers": [
+          "Gravações de alguns jogadores morrendo na ponte",
+          "Uma grade mais fina, com menos desfoque sobre a ponte",
+          "Mais um mês de mortes do mesmo build"
+        ],
+        "why": "A telemetria diz onde, e observar diz por quê: um arqueiro, um ângulo de câmera ou uma ponte feita para ser perigosa exigiriam cada um uma correção diferente. Um mapa mais nítido ou maior continua dizendo só onde."
+      }
+    ]
+  },
+  "hint": "Bots jogam a fase de novo e de novo: andam da porta da esquerda para a porta da direita por rotas aleatórias. Uma torreta atira em qualquer bot que ela consiga ver dentro do alcance. Cada morte é registrada como um evento com posição. À esquerda: os eventos crus como pontos. À direita: os mesmos eventos agrupados em células, suavizados com um kernel pequeno e escalados para que a célula mais quente seja branca."
+}

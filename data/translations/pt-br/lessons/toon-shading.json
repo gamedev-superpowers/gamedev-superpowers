@@ -1,0 +1,62 @@
+{
+  "source": "faaa20231706",
+  "name": "Toon e cel shading",
+  "title": "Toon shading e cel shading: como construir",
+  "tagline": "transforme luz suave em poucos tons planos com cara de desenho",
+  "text": "Um personagem 3D iluminado como um objeto real parece um brinquedo de plástico ao lado de um cenário desenhado à mão. Animes e quadrinhos não sombreiam com gradientes suaves; eles usam dois ou três tons planos com bordas nítidas e uma luz que faz sentido para o desenho, não para a física.\n\nO ==toon shading== (cel shading) parte do número que todo shader iluminado já calcula, N·L, que vale 1 onde a superfície encara a luz e 0 onde se afasta dela. Em vez de usá-lo como brilho, você o testa contra um limiar (luz ou sombra) ou o usa para consultar uma pequena ==textura de rampa== que um artista pintou com poucas cores. Depois você adiciona o que um desenho tem: um tom de sombra tingido, não apenas mais escuro, um brilho especular duro vindo de um limiar em N·H e uma luz de contorno em ângulos rasantes. Use smoothstep no limiar ao longo de um pixel (fwidth) para que a borda da sombra não cintile.\n\nO shader tem dez linhas; o custo está na direção de arte. Meshes low-poly têm normais irregulares, então um limiar cru gera formas de sombra serrilhadas nos rostos. Guilty Gear Xrd da Arc System Works (Motomura, GDC 2015) resolveu isso na mão: iluminação definida por personagem, normais editadas para que as sombras do rosto caiam onde um animador as desenharia e um bias de sombra por vértice pintado pelos artistas. Planeje essas ferramentas, não só o shader.",
+  "sections": {
+    "When to use it": "Use para jogos 3D estilizados com visual 2D: estilos de anime, quadrinhos e desenho animado, personagens em cel shading e qualquer jogo que busque leitura forte e cores planas. Também é barato, porque troca a iluminação PBR por poucas comparações, o que ajuda em mobile e VR. Funciona melhor quando personagens e objetos são modelados com silhuetas limpas e quando você pode investir no controle artístico: normais ajustadas à mão, rampas por material e limiares de sombra. Não use como filtro rápido em uma cena PBR realista; as faixas vão brigar com detalhes de textura, iluminação global e bloom, e o resultado parece barato. Se você só quer um visual pintado mais suave, uma rampa de baixo contraste com borda macia é mais fácil de acertar do que faixas duras.",
+    "Implementation example": "```\n// fragmento, espaço de mundo. L para a luz, V para o olho, N normalizado.\nfloat ndl   = dot(N, L) * 0.5 + 0.5;               // 0..1, half-Lambert\nfloat w     = max(fwidth(ndl), 0.001);               // largura de borda com anti-aliasing\nfloat lit   = smoothstep(0.5 - w, 0.5 + w, ndl + vertexShadowBias);\nlit = min(lit, smoothstep(0.45, 0.55, castShadow));  // deixa a sombra projetada dura também\nvec3  shade = mix(albedo * shadowTint, albedo * lightColor, lit);\n\n// ou use uma rampa de artista em vez de um limiar\n// vec3 shade = albedo * texture(ramp, vec2(ndl, 0.5)).rgb;  // clamp, linear, sem mips\n\nfloat ndh   = dot(N, normalize(L + V));\nfloat ws    = max(fwidth(ndh), 0.001);               // o realce precisa de largura própria\nfloat spec  = smoothstep(0.98 - ws, 0.98 + ws, ndh);\nfloat rim   = smoothstep(0.65, 0.70, 1.0 - dot(N, V)) * lit;\nvec3  color = shade + specColor * spec + rimColor * rim;\n```",
+    "Common mistakes": "Usar preto ou uma cópia mais escura como cor da sombra, o que parece sujo; tinja na direção do azul ou roxo e mantenha a saturação. Uma largura fixa de smoothstep, deixando a borda serrilhada de perto e borrada de longe; use fwidth. Texturas de rampa com mipmaps ou repetição (Repeat), fazendo as pontas vazarem uma na outra. Sombrear usando normais low-poly cruas e obter sombras ruidosas nos rostos; edite ou transfira normais suaves, ou pinte um bias de sombra. Ignorar sombras projetadas, que continuam macias e cinzentas dentro de uma cena de tons planos. Deixar tone mapping ou bloom alterar as cores planas que você escolheu."
+  },
+  "family": {
+    "intro": "Formas de transformar um valor de iluminação em um tom estilizado, da mais simples em diante.",
+    "rows": [
+      {
+        "name": "Sombreamento quente-frio",
+        "when": "1998",
+        "idea": "Substitui escuro-para-claro por uma transição de tom frio para tom quente, com linhas de contorno por cima.",
+        "cost": "Um produto escalar e um mix.",
+        "good": "Mostra o volume sem perder cor na sombra; ótimo para desenhos técnicos.",
+        "bad": "Não cria um visual cel plano por si só."
+      },
+      {
+        "name": "Cel shading com textura de rampa",
+        "when": "2000",
+        "idea": "Usa N·L como coordenada em uma pequena textura 1D de dois ou três tons pintados.",
+        "cost": "Uma leitura de textura.",
+        "good": "Artistas mudam o visual repintando uma textura; fácil de criar por material.",
+        "bad": "Exige amostragem com clamp e sem mipmaps; as faixas seguem as normais cruas."
+      },
+      {
+        "name": "Iluminação toon controlada por artista",
+        "when": "2014",
+        "idea": "Dá aos artistas controle da iluminação, dos limiares e das formas de sombra com dados editados à mão em vez de depender de normais físicas.",
+        "cost": "Barato para rodar, caro em tempo de arte.",
+        "good": "Fica muito próximo de frames desenhados à mão, mesmo em um rosto 3D animado.",
+        "bad": "Cada personagem precisa de dados ajustados; sem resultado automático."
+      }
+    ]
+  },
+  "question": {
+    "question": "Um toon shader usa step(0.5, ndl) para escolher entre luz e sombra. Quando a câmera se move, a borda da sombra no rosto mostra pequenos degraus que cintilam. O que você usa no lugar?",
+    "answers": [
+      "smoothstep(0.5 - w, 0.5 + w, ndl), onde w = fwidth(ndl) é a variação ao longo de um pixel",
+      "step(0.5, ndl) no vertex shader, para que a GPU misture o resultado ao longo de cada triângulo",
+      "step(0.5, ndl) como antes, seguido de um desfoque de 4 × 4 pixels no personagem inteiro"
+    ],
+    "why": "step() salta da sombra para a luz entre dois pixels, e isso gera degraus. fwidth(ndl) informa quanto o valor muda de um pixel para o próximo, mantendo a borda macia com um ou dois pixels de largura, de perto e de longe. No vertex shader a borda fica da largura de um triângulo. Um desfoque no personagem também suaviza suas linhas e texturas.",
+    "practice": [
+      {
+        "question": "Um toon shader multiplica o albedo por cinza 0,4 na faixa de sombra, deixando pele de cor viva e armadura amarela com aspecto sujo e lamacento. Qual truque de estilização mantém as sombras cel vibrantes?",
+        "answers": [
+          "Deslocar o tom da sombra para um matiz mais frio e saturado (ou uma rampa de cor criada por artista) em vez de cinza",
+          "Subir o metallic para 0,5 nas superfícies toon para que as faixas de sombra captem reflexos coloridos do céu",
+          "Desativar a conversão sRGB nos mapas difusos toon para que os valores escurecidos fiquem mais saturados"
+        ],
+        "why": "Apenas reduzir o RGB dessatura a cor percebida e lembra sujeira. Deslocar levemente o matiz da sombra para um tom mais frio ou quente com um shadow tint ou rampa de artista preserva a leitura limpa de anime e ilustração."
+      }
+    ]
+  },
+  "hint": "A faixa mapeia o ângulo até a luz em uma cor de pintura. Acompanhe a fronteira no capacete enquanto a luz se move. Mude para apenas luz para remover a pintura, o contorno e o realce."
+}

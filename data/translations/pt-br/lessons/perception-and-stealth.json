@@ -1,0 +1,51 @@
+{
+  "source": "490f9168e1e4",
+  "name": "Percepção e furtividade",
+  "title": "IA furtiva: cones de visão e medidores de detecção",
+  "tagline": "cones de visão, linha de visão, medidores de alerta e som que segue corredores",
+  "text": "Em um jogo de furtividade, todo o plano do jogador depende de uma pergunta: aquele guarda consegue me ver? Se a resposta for um círculo ao redor do guarda, paredes não importam e o jogador é visto através de pedra maciça. Se a resposta for instantânea, um pixel exposto acaba com a tentativa. Ambos parecem injustos, e os jogadores param de jogar.\n\nUma boa percepção é feita em camadas. A visão usa um ==cone de visão== (um ângulo, geralmente 90–120°, e um alcance) e depois um raio de ==linha de visão== dos olhos até alguns pontos do jogador (cabeça, peito, pés), porque ver uma mão atrás de uma esquina é diferente de não ver nada. Em vez de um sim ou não instantâneo, um jogador visível enche um ==medidor de alerta==: mais rápido quando está perto, no centro do cone e iluminado; mais devagar na borda e no escuro. Splinter Cell Blacklist lança raios para oito ossos e inicia um temporizador quando o suficiente deles aparece; Thief soma luz, movimento e exposição. Ambos dão ao jogador tempo para se esconder de volta. A audição deve viajar por caminhos transitáveis, não através de paredes: um ruído é ouvido se o menor caminho pelo nível até o guarda estiver dentro do alcance do seu volume.\n\nO custo são os raios: 3 raios por guarda por checagem, 30 guardas a 10 checagens por segundo dão 900 raycasts por segundo, o que é tranquilo, mas checar a cada frame para todos os guardas não é. Rode a percepção em um temporizador e só lance raios para alvos que já estejam dentro do cone e do alcance.",
+  "sections": {
+    "When to use it": "Use cones, linha de visão e um medidor em qualquer jogo em que se esconder ou flanquear importe: furtividade, shooters com flanqueamento, terror. Use audição baseada em caminhos quando paredes devem bloquear som (furtividade, terror); distância simples basta para shooters barulhentos. Para inimigos de arcade simples, uma checagem de alcance é suficiente e honesta desde que não haja paredes.",
+    "Implementation example": "```\nfunction senses(guard, player, dt):\n    to = player.chest - guard.eye; d = length(to)\n    seen = 0\n    if d < guard.range and dot(guard.fwd, to / d) >= cos(guard.fov / 2):\n        for p in [player.head, player.chest, player.feet]:\n            if not raycast(guard.eye, p, WALLS): seen += 1/3\n    rate = seen * (1 - d / guard.range) * light(player) * 2\n    guard.awareness = clamp(guard.awareness + (seen ? rate : -0.3) * dt, 0, 1)\n    if seen: guard.lastKnown = player.pos\n\nfunction hear(guard, noise):\n    return navPathLength(noise.pos, guard.pos, cap=noise.loud) <= noise.loud\n```",
+    "Common mistakes": "Um único raio até o pivô do jogador (nos pés), fazendo um jogador atrás de uma caixa na altura do joelho ficar invisível e alguém parado em uma porta com os pés ocultos também ficar invisível. Detecção instantânea, transformando a furtividade em tentativa e erro; use um medidor. Ouvir através de paredes com checagem de distância em linha reta. Percepção a cada frame para todos os guardas na thread principal. Não mostrar ao jogador o medidor ou o cone de alguma forma, impedindo que ele aprenda as regras."
+  },
+  "question": {
+    "question": "Testadores relatam duas coisas. Um jogador atrás de uma caixa na altura do joelho, visível dos joelhos para cima, nunca é visto. Um jogador cujos pés aparecem sob uma bandeira pendurada, com o resto escondido, é visto na hora. O guarda lança um raio de linha de visão por checagem. O que está errado?",
+    "answers": [
+      "O raio vai para um único ponto, os pés, então nada mais conta. Lance raios para cabeça, peito e pés e use a fração que está livre",
+      "O cone de visão é estreito demais, então caixas e bandeiras na borda são tratadas como o mesmo lugar",
+      "Os raios são lançados raramente; dez checagens por segundo perdem um jogador atrás de algo baixo"
+    ],
+    "why": "Um único raio responde “este ponto está visível?”. Mirado nos pés, ele perde um jogador quase todo visível e flagra um quase todo escondido. Vários pontos dão uma fração, e essa fração pode alimentar o medidor, como Splinter Cell Blacklist faz com oito ossos. Um cone ou um temporizador mais rápido não explicaria por que só os pés importam.",
+    "practice": [
+      {
+        "question": "Um guarda ouve passos através de uma parede maciça, embora o caminho ao redor tenha 40 m. Guardas logo após uma esquina aberta ainda devem ouvi-los. O que você muda?",
+        "answers": [
+          "Medir o quanto o som percorre por caminhos abertos",
+          "Descartar qualquer ruído cuja linha reta acerte uma parede",
+          "Reduzir pela metade a distância em que passos são ouvidos"
+        ],
+        "why": "Um caminho por portas e corredores é longo atrás de uma parede e curto ao dobrar uma esquina. Um raio bloqueado ensurdece o guarda na esquina, e um raio menor ainda atravessa paredes."
+      },
+      {
+        "question": "Seu medidor de alerta dá aos jogadores dois segundos para se esconder, mas testadores chamam a detecção de aleatória: o alarme parece vir do nada. O que você muda?",
+        "answers": [
+          "Mostrar o medidor enchendo, com sua direção",
+          "Fazer o medidor levar cinco segundos para encher",
+          "Esvaziar o medidor na hora quando a visão é quebrada"
+        ],
+        "why": "Jogadores não conseguem usar um tempo que não sabem que têm. Um medidor mais lento ou mais permissivo que continua oculto ainda termina em um alarme vindo do nada."
+      },
+      {
+        "question": "O cone de visão de um guarda deve ter 100 graus de largura. O código aceita um alvo quando `dot(forward, toTarget) >= cos(100°)`, e o guarda enxerga atrás dos ombros. O que você muda?",
+        "answers": [
+          "Comparar com cos(50°), metade do cone completo",
+          "Comparar com cos(200°), o dobro do cone completo",
+          "Manter o teste e encurtar o alcance da visão"
+        ],
+        "why": "O ângulo entre a frente e o alvo pode ir para qualquer lado, então o limite é metade do cone. Como escrito, o cone tem 200 graus de largura; um alcance menor mantém essa largura, e `cos(200°)` libera ainda mais."
+      }
+    ]
+  },
+  "hint": "O mesmo ladrão e o mesmo guarda. Esquerda: uma checagem de distância para visão e audição, então paredes não importam. Direita: um cone com linha de visão que enche um medidor (mais rápido de perto, mais devagar no escuro) e som que viaja pelos corredores. Os anéis mostram até onde cada ruído chegou."
+}

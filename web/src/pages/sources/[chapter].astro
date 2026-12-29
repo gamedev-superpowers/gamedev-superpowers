@@ -5,43 +5,48 @@ import SourceRow from '../../components/SourceRow.astro';
 import SourcesNav from '../../components/SourcesNav.astro';
 import SourceTools from '../../components/SourceTools.astro';
 import Base from '../../layouts/Base.astro';
+import { fill } from '../../lib/fill';
 import { courseChapters, searchDescription } from '../../lib/handbook';
 import { countFormats, sourcesOf } from '../../lib/resources';
-import { lessonPageUrl, url } from '../../lib/site';
+import { chapterTitleIn, langUrl, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
 import '../../styles/sources.css';
+
+type Props = Record<string, never>;
 
 export function getStaticPaths() {
   return courseChapters.map(({ id }) => ({ params: { chapter: id } }));
 }
 
+const { language, t } = pageLanguage(Astro.url.pathname);
 const chapter = courseChapters.find(({ id }) => id === Astro.params.chapter)!;
-const groups = chapter.lessons.map((lesson) => ({ lesson, sources: sourcesOf(lesson) }));
+const chapterTitle = chapterTitleIn(language, chapter.id);
+const groups = chapter.lessons.map((lesson) => ({ lesson: lessonOrFallback(language, lesson.slug), sources: sourcesOf(lesson) }));
 const rows = [...new Set(groups.flatMap(({ sources }) => sources.map(({ row }) => row)))];
 ---
 
 <Base
-  title={`${chapter.title}: what to read | GameDev Superpowers`}
-  description={searchDescription(`What to read first on ${chapter.lessons.slice(0, 3).map(({ name }) => name).join('; ')}; and more: the papers, talks, books and code behind each lesson.`)}
+  title={fill(t.sources.chapterTitle, { title: chapterTitle })}
+  description={searchDescription(`What to read first on ${groups.slice(0, 3).map(({ lesson }) => lesson.name).join('; ')}; and more: the papers, talks, books and code behind each lesson.`)}
 >
-  <div class="side-layout" data-source-page data-chapter={chapter.id} data-json={url('sources.json')} data-lessons={url('lessons/')}>
+  <div class="side-layout" data-source-page data-chapter={chapter.id} data-json={langUrl(language, 'sources.json')} data-lessons={langUrl(language, 'lessons/')}>
     <SourcesNav chapterId={chapter.id} />
     <div class="side-bar">
-      <button type="button" popovertarget="sources-nav">Chapters</button>
-      <span>{chapter.title}</span>
+      <button type="button" popovertarget="sources-nav">{t.sources.chaptersBtn}</button>
+      <span>{chapterTitle}</span>
     </div>
 
     <div class="sources-page">
       <LibraryTabs />
       <header>
-        <h1 class="page-title">{chapter.title}</h1>
-        <p class="lead">What to read for each lesson. Short on time? Open only the first one.</p>
+        <h1 class="page-title">{chapterTitle}</h1>
+        <p class="lead">{t.sources.chapterLead}</p>
       </header>
       <SourceTools counts={countFormats(rows)} />
 
       <div class="source-lessons" data-base>
         {groups.map(({ lesson, sources }) => (
           <section data-lesson-sources aria-labelledby={`for-${lesson.slug}`}>
-            <h2 id={`for-${lesson.slug}`}><a href={lessonPageUrl(lesson.slug)}>{lesson.name}</a></h2>
+            <h2 id={`for-${lesson.slug}`}><a href={lessonAddress(language, lesson.slug)}>{lesson.name}</a></h2>
             <ul class="source-list">
               {sources.map((source) => <SourceRow {...source} />)}
             </ul>

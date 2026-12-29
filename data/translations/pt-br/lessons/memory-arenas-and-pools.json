@@ -1,0 +1,51 @@
+{
+  "source": "b3676a99f059",
+  "name": "Arenas e pools de memória",
+  "title": "Pools e arenas de memória em jogos",
+  "tagline": "aloque por tempo de vida: uma frame arena que zera, pools para objetos do mesmo tamanho",
+  "text": "O jogo roda bem por uma hora, até que carregar uma fase falha ao alocar 40 MB em um console com 300 MB livres. Em outro ponto, o profiler mostra 3.000 chamadas a malloc por frame, meio milissegundo gasto em memória descartada na hora. Os dois problemas vêm de pedir a uma heap genérica para gerenciar objetos cujo tempo de vida você já conhece.\n\nUma heap genérica precisa lidar com qualquer tamanho liberado em qualquer ordem, então procura em listas livres e deixa buracos: ==fragmentação==. Existe memória livre, só não em um bloco contínuo. Jogos conhecem seus tempos de vida: a maioria das alocações vive por um frame (strings, resultados de caminho, arrays temporários), uma fase ou a execução inteira. Uma ==arena linear== (bump allocator) entrega memória avançando um ponteiro e libera tudo de uma vez zerando esse ponteiro; uma ==frame arena== zera a cada frame, então alocações por frame custam uma soma e nunca fragmentam. Um ==pool== guarda slots de um único tamanho (projéteis, partículas, inimigos) e mantém uma lista livre, então alocar e liberar são O(1) e os buracos têm sempre o tamanho certo.\n\nO custo é que tempos de vida viram regras que você precisa seguir: um ponteiro para a frame arena que sobrevive ao frame aponta para lixo no frame seguinte. A engine da Naughty Dog usou heaps por frame com tags no seu job system, e o pacote Collections da Unity expõe a mesma ideia como Allocator.Temp.",
+  "sections": {
+    "When to use it": "Use uma frame arena para tudo que morre dentro do frame: strings temporárias, resultados de query, listas de comandos, arrays de rascunho em sistemas. Use uma arena de fase ou cena para dados que vivem exatamente o tempo de uma fase. Use pools para muitos objetos do mesmo tipo criados e destruídos com frequência: projéteis, partículas, mensagens de rede, nós de pathfinding. Deixe a heap genérica para dados raros, de vida longa ou tamanho variável. Em C# a mesma ideia é object pooling e reúso de buffers, para evitar pausas do garbage collector. GDScript não tem garbage collector, mas criar nós e arrays todo frame ainda custa tempo.",
+    "Implementation example": "```\nstruct Arena { u8* base; size_t cap, top; }\nvoid* arena_alloc(Arena* a, size_t n, size_t align) {\n    size_t p = (a->top + align - 1) & ~(align - 1);\n    if (p + n > a->cap) fatal(\"arena full\");  // em release também; ajuste cap pela marca máxima\n    a->top = p + n; return a->base + p;\n}\nvoid arena_reset(Arena* a) { a->top = 0; }   // fim do frame: libera tudo\n\n// pool: lista livre encadeada pelos slots livres\nT* pool_alloc(Pool* p) { T* s = p->free; if (s) p->free = *(T**)s; return s; }   // null quando cheio\nvoid pool_free(Pool* p, T* s) { *(T**)s = p->free; p->free = s; }\n```",
+    "Common mistakes": "Guardar um ponteiro para a frame arena além do fim do frame (em cache em uma entidade); dê aos dados da arena um tempo de vida verificável e preencha a memória zerada com um padrão em debug. Ignorar alinhamento, o que trava ou deixa lento código SIMD em algumas plataformas. Dimensionar arenas no chute em vez de usar uma marca máxima medida. Um pool sem gerações de handle, fazendo um slot liberado e reutilizado ser confundido com o objeto antigo. Fazer pool de objetos criados uma única vez, o que só adiciona complexidade."
+  },
+  "question": {
+    "question": "Depois de duas horas de jogo, uma fase falha ao carregar porque 40 MB não podem ser alocados. A heap ainda tem 300 MB livres. O jogo cria muitos buffers temporários pequenos a cada frame. Qual é a melhor correção?",
+    "answers": [
+      "Dar aos buffers temporários uma arena própria que zera a cada frame",
+      "Compactar a heap antes de cada fase para juntar o espaço livre em um bloco",
+      "Aumentar a heap em 40 MB, porque o jogo precisa de mais do que tem"
+    ],
+    "why": "Os 300 MB estão livres, mas em buracos pequenos entre blocos ainda em uso. Buffers de vida curta criam esses buracos, então tire-os da heap. Uma heap em C ou C++ não pode ser compactada, porque ponteiros parariam de funcionar. Mais memória só adia a falha.",
+    "practice": [
+      {
+        "question": "Seu inimigo guarda um ponteiro para um caminho montado na frame arena. Ele segue o caminho bem no começo, depois anda para pontos sem sentido. O que você muda?",
+        "answers": [
+          "Copia o caminho para memória pertencente ao inimigo",
+          "Zera a frame arena a cada dois frames",
+          "Deixa a frame arena quatro vezes maior"
+        ],
+        "why": "O reset entrega os mesmos bytes ao próximo uso, então tudo que precisa durar mais deve sair dali. Zerar a cada dois frames ou aumentar o bloco não impede que um caminho seguido por segundos seja sobrescrito."
+      },
+      {
+        "question": "Seu míssil teleguiado guarda um ponteiro para um inimigo de um pool. O inimigo morre, o slot é reutilizado e o míssil vira para perseguir o recém-chegado. O que você muda?",
+        "answers": [
+          "Compara a geração do slot antes de cada uso",
+          "Entrega primeiro o slot livre mais antigo",
+          "Preenche o slot com zeros quando ele é liberado"
+        ],
+        "why": "Um handle que carrega a geração sabe dizer que o slot agora guarda outro objeto. Reutilizar slots antigos mais tarde só adia a confusão, e os zeros somem assim que o novo inimigo entra."
+      },
+      {
+        "question": "Os projéteis do seu shooter têm todos o mesmo tamanho, vivem de alguns frames a vários segundos e morrem em qualquer ordem. De onde você os aloca?",
+        "answers": [
+          "Um pool de slots iguais com lista livre",
+          "A frame arena que zera a cada frame",
+          "Uma arena de fase que zera ao descarregar"
+        ],
+        "why": "Um pool reutiliza cada slot assim que o projétil morre. Zerar por frame mata projéteis ainda no ar, e uma arena de fase nunca recupera o espaço enquanto você joga."
+      }
+    ]
+  },
+  "hint": "Cada célula é um bloco de memória. A cada frame o jogo faz alocações de vida curta (partículas, strings, resultados de caminho) e algumas de vida longa (inimigos gerados). Em cima: uma heap genérica, first fit, liberada uma a uma. Embaixo: as de vida curta vão para uma frame arena que zera no fim do frame, e os inimigos vêm de um pool de slots de tamanho fixo."
+}

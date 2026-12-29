@@ -1,0 +1,42 @@
+{
+  "source": "3238fa4a3edf",
+  "name": "Erros de ponto flutuante",
+  "title": "Erros de ponto flutuante em jogos: por que 0,1 + 0,2 não é 0,3",
+  "tagline": "Números quase certos e os lugares onde o “quase” quebra um jogo",
+  "text": "Uma porta abre quando uma barra de carga chega a 1. Você soma 0,1 dez vezes, a barra parece cheia e a porta continua fechada. O total é 0,9999999999999999.\n\nO computador guarda um ==float==, o número comum com casas decimais, em binário. Nele, 0,1 nunca termina, assim como um terço nunca termina em decimal, então ele guarda o valor mais próximo possível.\n\nImagine a reta numérica como uma régua cujas marcações se afastam conforme você se distancia do zero. Em um float de 32 bits, a próxima marcação depois de 1 está a cerca de 0,0000001 de distância. Em 86.400, os segundos de um dia, as marcações ficam a 0,0078 uma da outra. Em 16.777.216, ficam a 2 de distância, e somar 1 não faz nada.\n\nIsso pega um relógio de jogo. Em um teste, um relógio de 32 bits somou 1/60 a cada frame a 60 frames por segundo. Depois de uma hora estava quase 3 segundos atrasado. Depois de oito horas estava mais de 10 minutos adiantado. O conselho de Bruce Dawson é guardar o tempo decorrido em um ==double==, o float de 64 bits. Contar frames inteiros em um inteiro também é exato.\n\nA mesma armadilha já matou pessoas. Uma bateria de mísseis Patriot contava o tempo em décimos de segundo e convertia com poucos bits. Depois de mais de 100 horas ligada, procurou um míssil no lugar errado, e ele atingiu um quartel.\n\nPortanto, não pergunte se dois floats são iguais. Pergunte se estão perto o suficiente, e decida o quanto é perto pelo significado do número. Um personagem a 0,01 metro de uma porta já chegou. O custo é ter que escolher esse valor, e nenhum número único serve para todos os casos.",
+  "sections": {
+    "When to use it": "Leia isto quando uma comparação falhar sem motivo aparente, quando algo derivar em uma sessão longa ou quando duas máquinas discordarem. Use floats para posições, velocidades e a maior parte da matemática. Use inteiros para dinheiro, pontuação, contagem de itens, coordenadas de tile e números de tick, onde cada unidade precisa ser exata. Use double para o tempo desde o início. Use fixed point quando todas as máquinas precisarem obter resultados idênticos.",
+    "Implementation example": "```\n// perto o suficiente: um piso para valores próximos de zero,\n// uma parte relativa para valores grandes\nfunction nearly(a, b, absTol, relTol):\n    return abs(a - b) <= max(absTol, relTol * max(abs(a), abs(b)))\n\n// 0.1 somado dez vezes em floats de 64 bits: 0.9999999999999999\n// (em floats de 32 bits: 1.0000001)\nnearly(charge, 1.0, 1e-6, 1e-6)      // true\n\n// um limite que você cruza uma vez: >= , nunca ==\nif charge >= 1.0 - 1e-6: open()\n\n// tempo: conte ticks, derive segundos quando precisar\nticks += 1                          // exato\nseconds = ticks * STEP              // um arredondamento, sem acúmulo\nticksLeft = endTick - ticks\n```",
+    "Common mistakes": "Testar floats com ==. Usar o épsilon da máquina como tolerância para números grandes, onde ele é menor que um passo. Usar apenas tolerância relativa quando a resposta deveria ser zero. Somar um passo pequeno a um total grande muitas milhares de vezes. Subtrair dois valores grandes quase iguais e confiar no resultado. Converter um relógio float para double depois, o que não recupera os dígitos perdidos. Passar 1,0000001 para acos, que retorna NaN: limite para -1..1 antes. Deixar um NaN se espalhar para posições, de onde nunca mais sai.",
+    "Practice": "Some 0,1 dez vezes em um float de 64 bits e imprima o total com 17 dígitos. Depois some 1/60 a um float de 32 bits 216.000 vezes, uma hora de frames, e compare com 3600. Faça o mesmo com um float de 64 bits e com um contador inteiro de frames."
+  },
+  "question": {
+    "question": "Um elevador sobe um pouco a cada frame e deveria parar na altura 3. Ele passa direto e continua subindo. Qual é a correção sólida?",
+    "answers": [
+      "Parar quando a altura for 3 ou mais e cravar o valor em 3",
+      "Arredondar a altura para duas casas decimais antes de testar igualdade",
+      "Mudar a altura para double para que a igualdade funcione"
+    ],
+    "why": "Um teste de cruzamento funciona sejam quais forem os últimos dígitos ou o tamanho do passo. O arredondamento ainda pode ser pulado por um passo grande, e o double tem o mesmo tipo de arredondamento com mais dígitos.",
+    "practice": [
+      {
+        "question": "O servidor do seu jogo idle guarda os segundos decorridos em um float e, depois de dias, os cooldowns ficam imprecisos. O que você muda?",
+        "answers": [
+          "Guardar o tempo em ticks inteiros e enviar as diferenças",
+          "Zerar o relógio do servidor sempre que um cooldown começar",
+          "Usar uma tolerância maior em toda checagem de tempo de cooldown"
+        ],
+        "why": "Ticks inteiros continuam exatos enquanto couberem no inteiro. Reiniciar um relógio compartilhado quebra outros timers em andamento, e uma tolerância maior esconde o tempo impreciso sem restaurá-lo."
+      },
+      {
+        "question": "Uma tolerância de 0,0000001 encontra posições iguais perto do ponto de spawn, mas nunca longe no mapa. Por quê?",
+        "answers": [
+          "Longe do zero, floats vizinhos ficam mais afastados do que isso",
+          "A engine de física arredonda posições distantes para metros inteiros",
+          "Objetos distantes são atualizados menos vezes, então seus valores atrasam"
+        ],
+        "why": "Em valores grandes o menor passo possível é maior que a tolerância, então só números idênticos passam. Engines não arredondam para metros por causa disso, e a taxa de atualização muda os valores, não o espaçamento."
+      }
+    ]
+  }
+}

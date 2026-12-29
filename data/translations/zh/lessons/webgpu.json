@@ -1,0 +1,33 @@
+{
+  "source": "33accffd4908",
+  "name": "游戏中的 WebGPU",
+  "title": "游戏中的 WebGPU：相比 WebGL 新增了什么",
+  "tagline": "在浏览器中提供计算着色器、存储缓冲区与显式管线，并为其他设备保留回退方案",
+  "text": "WebGL 让浏览器拥有了真正的 3D 能力，但它沿袭自 2000 年代设计的 OpenGL ES：没有计算着色器、没有存储缓冲区、采用全局状态机，每次调用都有不小的 CPU 开销。想用现代技术的浏览器游戏只能想方设法模拟。\n\n==WebGPU== 是浏览器的现代图形 API，设计上参考了 Vulkan、Metal 和 D3D12。你可以提前构建 ==pipelines==（管线），将所有状态封装进单个不可变对象；把资源打包成 ==bind groups==（绑定组）；将命令录制到编码器后统一提交。它补齐了 WebGL2 从未拥有的能力：计算着色器、大容量可写存储缓冲区、间接绘制（indirect draws）、降低 CPU 开销的渲染包（render bundles），以及用于 GPU 计时的时间戳查询。着色器使用 WGSL 编写，错误信息以异步方式送达，因此必须主动监听。\n\n代价是覆盖面。截至 2026 年底，它已在 Chrome 和 Edge（自 113 起）、Apple 平台的 Safari 26 以及 Windows 和 Apple Silicon Mac 上的 Firefox 中上线，而 Linux 和 Android 支持仍参差不齐；caniuse 数据显示覆盖率接近 88%。因此大多数游戏仍会保留 WebGL2 回退路径，three.js 和 Babylon.js 都可以替你处理。",
+  "sections": {
+    "When to use it": "适用于浏览器游戏需要计算着色器（粒子、剔除、模拟、蒙皮）、数千次 draw call 或大型存储缓冲区，或者所用引擎直接导出到 WebGPU 的情况。对于 2D、轻量 3D 游戏，以及必须在所有手机和旧版 iOS 上运行的作品，直接跳过即可：WebGL2 覆盖面更广且完全够用。除非你能完全控制运行设备（例如展厅终端、内部工具），否则务必保留 WebGL2 路径。在使用 Three.js 或 Babylon.js 等引擎或库时，直接开启其 WebGPU 选项，而不要手写原生 WebGPU。",
+    "Implementation example": "```js\nif (!navigator.gpu) return startWebGL2();            // 旧版 Safari、Linux 上的 Firefox、许多 Android 手机\nconst adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });\nif (!adapter) return startWebGL2();                  // API 存在但没有可用 GPU\nconsole.log(adapter.info.vendor, adapter.info.architecture, [...adapter.features],\n  adapter.limits.maxStorageBufferBindingSize, adapter.limits.maxComputeInvocationsPerWorkgroup);\nconst wants = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];\nconst device = await adapter.requestDevice({ requiredFeatures: wants });\ndevice.lost.then(i => console.error('device lost:', i.reason, i.message));\ndevice.addEventListener('uncapturederror', e => console.error(e.error.message));\nconst format = navigator.gpu.getPreferredCanvasFormat();\ncanvas.getContext('webgpu').configure({ device, format });\nconst module = device.createShaderModule({ code: wgsl });\nconst info = await module.getCompilationInfo();        // 打印带行号的警告和错误\nconst pipeline = await device.createComputePipelineAsync({\n  layout: 'auto', compute: { module, entryPoint: 'main' } });\n// 每帧：encoder = device.createCommandEncoder(); pass = encoder.beginComputePass();\n//   pass.setPipeline(p); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(g); pass.end();\n//   device.queue.submit([encoder.finish()]);\n```",
+    "Common mistakes": "强制要求 WebGPU 而不做回退。navigator.gpu 可能不存在，或者存在但 requestAdapter() 返回 null，26 之前的 Safari 也没有它。在手机上通过普通 http:// 局域网地址测试：WebGPU 要求安全上下文（https 或 localhost），部分引擎此时会静默回退。在帧循环里创建着色器模块或管线导致卡顿；应在加载阶段使用异步接口提前构建。为间接绘制参数创建大量独立缓冲区：在 Windows 上的一次 Chrome 测试中，412 个独立缓冲区的校验耗时约 3 ms，合并成一个缓冲区后降至约 10 微秒。每帧 await mapAsync 读回结果，或每帧重建渲染包——渲染包只对保持不变的绘制列表有帮助，结果也最好延迟几帧再读。盲目信任默认上限和时间戳：默认上限偏小（每工作组 256 次调用、16 KB 工作组内存），且除非开启开发者标志，Chrome 会将时间戳四舍五入到 100 微秒。"
+  },
+  "question": {
+    "question": "你的网页游戏需要 WebGPU。一位玩家在系统低于 iOS 26 的 iPhone 上用 Safari 打开了它。会发生什么，游戏又该怎么做？",
+    "answers": [
+      "navigator.gpu 不存在，因此应先检测它并改用 WebGL2",
+      "Safari 会通过 WebGL2 运行 WebGPU，因此接受更低的帧率即可",
+      "Safari 无法运行，因此提示玩家安装 Chrome"
+    ],
+    "why": "WebGPU 从 iOS 26 才登陆 iPhone。iOS 上的浏览器都使用 Apple 的 WebKit，因此安装 Chrome 也没用，Safari 也不会自动转译。启动时做好检测并提供 WebGL2 版本才能让玩家顺利进入。",
+    "practice": [
+      {
+        "question": "你把一款网页游戏从 WebGL2 迁到了 WebGPU。绘制开销降低了，但每当新材质进入视野时游戏就会卡住 80 ms。什么办法能消除这种卡顿？",
+        "answers": [
+          "在加载阶段使用 createRenderPipelineAsync() 提前创建管线",
+          "每帧重新创建绑定组，让着色器保持就绪状态",
+          "请求 'high-performance' GPU，跳过着色器校验"
+        ],
+        "why": "首次使用新管线绘制时，必须等待其着色器编译完成。createRenderPipelineAsync() 会在管线就绪后返回，从而把等待藏在加载界面后面。绑定组不包含着色器，而更快的 GPU 同样得等编译器。"
+      }
+    ]
+  },
+  "hint": "每个粒子由一个 WebGPU 线程推进更新。绘制阶段直接读取同一个存储缓冲区，无需把位置拷贝回 JavaScript。切换到 CPU 可以体验回退路径。此演示将 JavaScript 循环上限设为 4,000 个粒子。面板显示的是适配器上限，可能高于演示本身请求的上限。"
+}

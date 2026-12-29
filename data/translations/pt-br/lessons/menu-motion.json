@@ -1,0 +1,54 @@
+{
+  "source": "4f357a538d66",
+  "name": "Movimento de menu",
+  "title": "Animação de menu em jogos: velocidade de transição, pulo e input",
+  "tagline": "Mova para mostrar ao jogador para onde ele foi, e nunca o faça esperar por isso",
+  "text": "Você morre, abre a tela de equipamento para trocar um item e espera. O painel entra girando, as cartas se distribuem uma a uma e o cursor acorda por último. Na primeira vez ficou ótimo. Na quinquagésima, você já está apertando o botão antes de a tela ouvir.\n\nUma ==transição== em um menu tem um trabalho: dizer onde você está. As configurações deslizam da direita, e voltar as faz sair pelo mesmo caminho. Em um pequeno estudo de 1998, pessoas que navegaram por uma árvore genealógica com zoom usando movimentos animados a reconstruíram de memória com mais precisão do que com saltos instantâneos.\n\nEntão mantenha curto. O Nielsen Norman Group, uma consultoria de usabilidade, situa a maioria das animações de interface entre 100 e 500 ms, com popups chegando entre 200 e 300, e diz que aos 500 começa a parecer arrastado. Coisas podem sair mais rápido do que entram. Uma lista pode usar ==escalonamento==, cada linha começando um pouco depois da anterior. O primeiro guia de Material Design do Google pede um intervalo de no máximo 20 ms, para que dez linhas já tenham partido em 180 ms.\n\nAcima de tudo, não ==trave o input== atrás da animação. Shawn Hargreaves, que lançou MotoGP, aconselha deixar a nova tela ativa no instante em que é escolhida e deixar o desenho alcançar depois. Se você apertar voltar no meio do caminho, a tela inverte a partir de onde está.\n\nEstilo pode valer uma espera quando você escolhe isso conscientemente. Os menus de Hearthstone são uma caixa física com gavetas que deslizam, e o designer de UI Derek Sakamoto disse que a equipe colocou personalidade acima de eficiência, então não dá para pular direto de um lugar para outro. Sakamoto também chamou os cliques extras de um problema real. Adicione também uma opção de ==movimento reduzido==, porque formas grandes deslizando e dando zoom causam enjoo em algumas pessoas.",
+  "sections": {
+    "When to use it": "Em mudanças de tela, painéis que abrem e fecham e foco se movendo entre itens, em qualquer jogo com mais de uma camada de menu. Gaste movimento longo e chamativo em momentos vistos uma vez ou raramente, como a tela inicial ou uma recompensa. Em coisas repetidas muitas vezes por minuto, como o destaque andando por um inventário, faça a mudança instantânea ou quase isso.",
+    "Implementation example": "```\n// a lógica troca na hora, só o desenho leva tempo\nopen(next, dir):                                          // dir: 1 avançar, -1 voltar\n    if current: current.live = false; current.goal = 0;  current.side = -dir\n    if next.t == 0: next.clock = 0                        // entrada nova\n    next.side = dir                                       // 1 = direita, -1 = esquerda\n    next.live = true; next.goal = 1                       // já aceita input agora\n    focus(next.firstChoice);  current = next              // linhas clicáveis no lugar final\n\nevery frame, for s in screens:                            // tempo sem escala: roda pausado\n    dur = s.goal == 1 ? 0.22 : 0.15                       // segundos, sai mais rápido que entra\n    s.t = move_toward(s.t, s.goal, dt / dur)              // inverte de onde está\n    s.clock += dt\n    s.alpha  = s.t\n    s.offset = reduceMotion ? 0 : s.side * 40 * (1 - s.t) ^ 3   // pixels\n    for i, row in enumerate(s.rows):\n        wait = reduceMotion ? 0 : min(i, 8) * 0.02        // a última começa em 0.16 s\n        row.alpha = clamp((s.clock - wait) / 0.1, 0, 1)\n```",
+    "Practice": "Escolha as cinco rotas de menu que você mais usa. Grave a tela e conte os frames de cada aperto até a próxima tela responder. Depois percorra cada rota o mais rápido que seus polegares permitirem e anote cada aperto que não fez nada.",
+    "Common mistakes": "Ignorar apertos até o tween terminar. Reiniciar do começo quando o jogador inverte, fazendo o painel pular. Tweens que rodam no tempo de jogo e congelam no menu de pausa. A mesma entrada longa em uma tela aberta cem vezes. Linhas que esperam umas pelas outras, fazendo uma lista longa levar segundos. Um botão que desliza para fora debaixo do cursor enquanto o jogador mira nele. Movimento reduzido que remove o destaque e o feedback junto com o movimento."
+  },
+  "brain": {
+    "fact": "Ver a visão se mover ajuda as pessoas a lembrar onde as coisas estão. Em um estudo com 20 pessoas, uma árvore genealógica com zoom foi reconstruída com menos erros após movimentos animados do que após saltos instantâneos, sem perda no tempo de tarefa. Ali os movimentos duravam um segundo inteiro, bem mais do que um menu deve levar."
+  },
+  "question": {
+    "question": "Cada deslize de menu no seu jogo dura apenas 200 ms, mas testadores chamam os menus de lentos. Apertos feitos durante o deslize não fazem nada. O que você muda primeiro?",
+    "answers": [
+      "Deixar a nova tela aceitar input assim que for escolhida, enquanto ainda desliza",
+      "Cortar cada deslize para 80 ms, para haver menos tempo de um aperto se perder",
+      "Guardar um aperto feito durante o deslize e executá-lo quando o deslize terminar"
+    ],
+    "why": "Jogadores acostumados apertam na frente da imagem. Com a tela ativa na hora, nada se perde. Um deslize mais curto ainda descarta apertos, e guardar apenas um aperto perde o resto de uma sequência rápida.",
+    "practice": [
+      {
+        "question": "Um jogador abre as configurações e aperta voltar antes de o painel terminar de chegar. O que o painel deve fazer?",
+        "answers": [
+          "Inverter a partir de onde está agora e sair na velocidade de saída",
+          "Terminar de chegar primeiro, para o movimento ficar suave, e depois sair",
+          "Pular para a posição totalmente aberta e tocar a saída do começo"
+        ],
+        "why": "Continuar da posição atual responde ao aperto na hora e mantém a imagem contínua. Terminar primeiro faz o jogador esperar, e pular parece um bug."
+      },
+      {
+        "question": "As linhas do inventário surgem em fade uma por uma, cada uma depois que a anterior terminou. Com quarenta itens a tela leva segundos. O que você faz?",
+        "answers": [
+          "Sobrepor as linhas com um intervalo mínimo e parar de somar atraso depois de algumas",
+          "Manter uma linha por vez, mas deixar cada fade duas vezes mais rápido",
+          "Trocar o fade por um deslize lateral, ainda uma linha por vez"
+        ],
+        "why": "O total é a soma das linhas, então elas precisam se sobrepor, com um teto no atraso. Linhas mais rápidas ainda se acumulam em quarenta itens, e um deslize acumula do mesmo jeito."
+      },
+      {
+        "question": "Um jogador que sente enjoo com telas deslizando liga o movimento reduzido. O que o menu deve fazer?",
+        "answers": [
+          "Trocar deslizes e zooms por fades curtos e manter o destaque",
+          "Remover toda mudança na tela, incluindo o destaque de foco",
+          "Tocar os mesmos deslizes pela metade da velocidade para ficarem mais fáceis de acompanhar"
+        ],
+        "why": "O problema é o movimento, então tire isso e mantenha a informação. Sem destaque o jogador se perde, e um deslize mais lento continua sendo um deslize."
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "source": "b9ce8621f7ac",
+  "name": "Camadas de colisão e triggers",
+  "title": "Camadas de colisão, máscaras e triggers explicados",
+  "tagline": "Decida quem pode tocar em quem, e quem só quer ser avisado",
+  "text": "Você dispara sua primeira bola de fogo e ela explode na sua própria cara. Você encosta em uma moeda e ganha dois pontos. Não há nada de errado com a matemática que encontrou a sobreposição. O jogo é que não foi avisado sobre quem deve se importar com quem.\n\n==Camadas de colisão== dizem isso. Cada coisa pertence a um grupo, como jogador, inimigo, tiro do jogador, coletável ou parede, e uma tabela define quais grupos percebem uns aos outros. Tiros do jogador encontram inimigos e paredes, não o jogador. A Unity mostra isso como uma grade de caixas de seleção. A Godot divide em dois: a camada em que o objeto está e a ==máscara== de camadas que ele procura. O manual do Box2D sugere listar o que deve colidir, e não o que não deve.\n\nAlgumas coisas devem perceber sem bloquear. Um ==trigger==, também chamado de sensor, avisa quem está dentro de sua forma e nunca empurra de volta. Moedas, checkpoints e zonas de dano são triggers. Chãos e paredes são sólidos.\n\nUma tabela não consegue dizer “menos quem disparou você”. O tiro precisa lembrar seu dono. DOOM deixa uma bola de fogo atravessar o monstro que a lançou, e Quake III ignora seus próprios mísseis ao traçar seu movimento.\n\nOs eventos guardam as surpresas. Um personagem montado com duas formas pode tocar a mesma moeda duas vezes. Na Unity, um caixote destruído enquanto está sobre uma placa de pressão nunca envia a mensagem de saída, então uma porta que espera por ela fica aberta. Lembre quem está dentro, ou marque a moeda como pega no primeiro toque.",
+  "sections": {
+    "When to use it": "Configure a tabela de camadas assim que o jogo tiver mais do que um jogador e um chão, porque mudar coisas de camada depois significa testar tudo de novo. Um jogo com três objetos pode simplesmente checar o que tocou no código.",
+    "Implementation example": "```\n// B = bloqueia, T = só avisa, . = ignora\n//            wall player enemy p_shot e_shot coin\n// wall         .    B     B      T      T     .\n// player       B    .     B      .      T     T\n// enemy        B    B     B      T      T     .\n// player_shot  T    .     T      .      .     .\n// enemy_shot   T    T     T      .      .     .\n// coin         .    T     .      .      .     .\n// tiros inimigos podem acertar inimigos, então a tabela sozinha deixa o atirador se acertar\n\nfunction onShotTouch(shot, other):\n    if other == shot.owner or shot.spent: return\n    shot.spent = true\n    if other.hasHealth: other.damage(shot.power)   // uma parede não tem vida\n    destroyAtEndOfStep(shot)\n```",
+    "Common mistakes": "Deixar tudo na mesma camada e resolver com ifs em todo script. Esperar um evento de trigger quando nenhum dos lados tem um corpo de física. Contar entradas e saídas com um número, que uma única saída perdida estraga para sempre. Perguntar quem se sobrepõe logo após mover algo, antes de o passo de física rodar. Mandar um tiro rápido contra um trigger fino e confiar no evento."
+  },
+  "question": {
+    "question": "Seu foguete explode assim que sai do lançador, em você. Foguetes ainda precisam ferir outros jogadores, que compartilham sua camada. O que você faz?",
+    "answers": [
+      "Dar um dono ao foguete e ignorar esse único corpo no teste de acerto",
+      "Configurar os foguetes para ignorar toda a camada de jogadores na tabela de colisão",
+      "Criar o foguete longe o bastante à frente para que comece fora do seu corpo"
+    ],
+    "why": "Só um jogador deve ser ignorado, e a tabela atua sobre grupos inteiros. Criar o foguete muito à frente pode fazê-lo nascer do outro lado de uma parede.",
+    "practice": [
+      {
+        "question": "Uma porta fica aberta enquanto caixotes repousam sobre uma placa. Quando um caixote explode na placa, a porta nunca fecha. O que corrige isso?",
+        "answers": [
+          "Manter uma lista do que está dentro e remover qualquer item que seja destruído",
+          "Aumentar o trigger da placa para que caixotes não escapem dele",
+          "Contar cada saída duas vezes para compensar uma perdida na próxima vez"
+        ],
+        "why": "Um objeto destruído pode não enviar saída, então a placa precisa perceber sozinha. Um trigger maior não muda nada nisso, e contar em dobro erra na primeira saída normal."
+      },
+      {
+        "question": "Uma moeda às vezes pontua duas vezes. O herói tem uma forma para o corpo e outra para os pés. Qual é a correção mais robusta?",
+        "answers": [
+          "Marcar a moeda como pega no primeiro toque e ignorar toques posteriores",
+          "Apagar a forma dos pés para que só uma forma possa tocar cada moeda",
+          "Fazer o contador de pontos recusar novos pontos por meio segundo"
+        ],
+        "why": "A moeda sabe que já foi pega, não importa quantas formas cheguem. A forma dos pés tem seu próprio papel, e um atraso no contador também perde pontos legítimos de duas moedas seguidas."
+      }
+    ]
+  }
+}

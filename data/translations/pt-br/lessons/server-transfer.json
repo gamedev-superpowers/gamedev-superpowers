@@ -1,0 +1,32 @@
+{
+  "source": "abcff562d226",
+  "name": "Transferência de servidor",
+  "title": "Transferência de servidor: passar um jogador para outro servidor",
+  "tagline": "Cruze uma zona sem perder autoridade",
+  "text": "Mundos grandes costumam ser divididos entre vários servidores, cada um dono de uma região. Quando um jogador caminha de uma região para a próxima, a posse desse jogador precisa passar do servidor A para o servidor B sem pausa, sem perder os últimos inputs e sem que ambos os servidores acreditem que são donos do jogador. Isso é uma ==transferência de servidor== (ou handoff).\n\nUma transferência fria espera até o jogador cruzar a linha, então copia o estado dele, e o jogador congela enquanto B carrega. Uma ==transferência em etapas== começa antes: conforme o jogador se aproxima da fronteira, A envia um snapshot para B enquanto A continua simulando, de modo que na travessia resta apenas um pequeno delta final. A demo compara as duas; a pausa é o tempo de preparação restante na travessia.\n\nA parte difícil é a corretude. A posse precisa mudar atomicamente em um tick combinado, com um número de ==epoch== que aumenta a cada transferência, para que escritas atrasadas do dono antigo (um save atrasado, uma troca na fila) sejam rejeitadas em vez de sobrescrever o estado mais novo. Sem isso você ganha itens duplicados e progresso revertido.",
+  "sections": {
+    "When to use it": "Use para deslocamento planejado entre zonas. Carregar cenário, inscrever-se em vizinhos e transferir autoridade de escrita são operações separadas.",
+    "Implementation example": "```\nstage(B, snapshot(A))\nfreeze(A, tick)\nawait ready(B, deltaThrough(tick))\nif compareAndSwap(owner, (A,n), (B,n+1)):\n  routeInputs(B, after=tick)\nelse: reconcileWithOwnerRecord()\n```",
+    "Common mistakes": "Dois escritores ativos podem duplicar recompensas. Aplique o epoch no destino da escrita. Em caso de timeout, leia o registro de dono antes de retomar qualquer lado. O protocolo de exemplo é ilustrativo e independente da implementação da Bungie."
+  },
+  "question": {
+    "question": "O jogador 42 cruza uma fronteira contínua de zona do Servidor A para o Servidor B. Meio segundo depois, um save atrasado em segundo plano do Servidor A chega ao banco de dados e sobrescreve o ouro do jogador 42, duplicando itens trocados. O que impede escritas obsoletas?",
+    "answers": [
+      "Armazenar um token de geração/fencing monotônico do dono no registro para que o armazenamento rejeite atomicamente escritas de geração menor",
+      "Esperar um timer fixo de 3 segundos no Servidor B antes de deixar o jogador 42 abrir janelas de troca após cruzar fronteiras",
+      "Comparar o timestamp do relógio local de cada servidor e aceitar a escrita que tiver o milissegundo UTC mais recente"
+    ],
+    "why": "Relógios de parede derivam e atrasos de rede podem exceder qualquer timeout arbitrário de espera. Um token de fencing monotônico incrementado na passagem de autoridade permite que o banco de dados rejeite escritas atrasadas de donos depostos com certeza matemática.",
+    "practice": [
+      {
+        "question": "O servidor A pede ao servidor B para assumir o jogador 42. B faz isso, mas a resposta se perde, A pede de novo e agora existem duas cópias do jogador 42. Como tornar seguro pedir duas vezes?",
+        "answers": [
+          "Dê a cada transferência um ID. Se B já o conhece, B apenas repete sua resposta",
+          "Dê a cada tentativa um novo ID, para que B consiga diferenciar as tentativas",
+          "Nunca peça duas vezes e mande o jogador para o lobby se falhar"
+        ],
+        "why": "Respostas se perdem, então pedidos serão repetidos. Com o mesmo ID em ambos, B vê que o trabalho já foi feito e repete o resultado. Um novo ID faz o segundo pedido parecer uma nova transferência, e desistir pune o jogador por um único pacote perdido."
+      }
+    ]
+  }
+}

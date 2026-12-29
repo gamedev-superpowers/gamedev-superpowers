@@ -1,0 +1,33 @@
+{
+  "source": "581d49e42d84",
+  "name": "Single-pass stereo",
+  "title": "Single-pass stereo e multiview em VR",
+  "tagline": "os dois olhos em um só desenho",
+  "text": "Um frame de VR tem duas visões, uma por olho, e desenhar a cena duas vezes dobra cada draw call e cada mudança de estado na CPU. Uma cena que custa 1.500 draw calls em um monitor custa 3.000 em um headset, a uma taxa de frames mais alta. ==Single-pass stereo== desenha os dois olhos de uma vez: cada desenho é emitido uma vez com duas instâncias (ou por meio de uma extensão ==multiview==), e o vertex shader escolhe a matriz do olho esquerdo ou direito e a fatia do render target para cada um.\n\nNa demo, a versão por olho emite 404 chamadas e a versão single-pass emite 202 para a mesma imagem. A CPU então envia quase tantas chamadas quanto em um jogo plano. A GPU ainda faz o shading dos pixels dos dois olhos, então isso não ajuda um jogo limitado pela GPU. Shaders e efeitos de pós-processamento precisam ser escritos com suporte a isso, ou renderizam em apenas um olho.",
+  "sections": {
+    "When to use it": "Em todo título de VR. Multi-pass é fallback para hardware antigo ou para depurar um shader quebrado em um olho.",
+    "Implementation example": "```\n// um draw, duas instâncias por objeto: par = olho esquerdo, ímpar = olho direito\nvertex(in v, instanceId):\n    eye = instanceId % 2\n    obj = instanceId / 2                     // divisão inteira: qual objeto é este\n    out.position = viewProj[eye] * model[obj] * v.position\n    out.layer    = eye                       // fatia do texture array (ou offset x em clip-space para lado a lado)\ncpu: drawInstanced(mesh, instances = objectInstances * 2)\n```",
+    "Common mistakes": "Um shader customizado sem as macros de estéreo: renderiza em apenas um olho ou na profundidade errada no outro. Efeitos de screen-space que amostram a textura inteira em vez da fatia do seu olho. Comparar draw calls na visão plana do editor e assumir que o headset bate."
+  },
+  "question": {
+    "question": "Seu jogo precisa de 1.500 draw calls em um monitor e 3.000 em VR, porque desenha cada olho separadamente. A CPU não consegue mais manter 90 frames por segundo. Como o single-pass stereo ajuda?",
+    "answers": [
+      "Cada objeto é enviado uma vez e desenhado duas, e o shader escolhe o olho",
+      "Apenas o olho esquerdo é desenhado, e sua imagem é deslocada para o olho direito",
+      "Cada olho ganha sua própria thread de CPU, e as duas threads trabalham lado a lado"
+    ],
+    "why": "Uma chamada cobre os dois olhos, então a CPU volta para cerca de 1.500 chamadas. O vertex shader usa a visão esquerda para uma cópia e a visão direita para a outra. Uma imagem deslocada teria buracos onde o olho direito vê atrás de um objeto. Duas threads ainda precisariam enviar todas as 3.000 chamadas.",
+    "practice": [
+      {
+        "question": "Você muda para single-pass stereo. Seu efeito de distorção próprio continua funcionando no olho esquerdo, mas no direito fica preto ou deslocado. O que há de errado com o shader?",
+        "answers": [
+          "Ele nunca pergunta qual olho está desenhando, então lê a parte errada da imagem",
+          "Ele tem uma função para os pixels, e cada olho precisa de uma função própria",
+          "Ele lê a profundidade ao contrário, porque o olho direito a armazena invertida"
+        ],
+        "why": "Nesse modo, os dois olhos compartilham uma imagem com duas camadas, ou com duas metades. O shader precisa passar o número do olho adiante e ler a camada que pertence a ele. Engines têm macros para isso. Uma função basta para os dois olhos depois que ela sabe o número. A profundidade é armazenada do mesmo jeito para ambos."
+      }
+    ]
+  },
+  "hint": "Cada linha desenha o olho esquerdo e o direito da mesma cena, e o tempo é medido no seu navegador."
+}

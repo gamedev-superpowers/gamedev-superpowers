@@ -1,0 +1,41 @@
+{
+  "source": "7627497df105",
+  "name": "Origem flutuante",
+  "title": "Origem flutuante e coordenadas de mundos grandes",
+  "tagline": "mantenha os números pequenos para que lugares distantes fiquem parados",
+  "text": "Caminhe bastante para longe do início do seu mapa e as mãos do personagem começam a tremer. Continue andando e os pés afundam no chão; depois, o modelo inteiro salta entre posições. Nada está quebrado. Um float de 32 bits guarda cerca de sete dígitos, então quanto mais longe um número está do zero, maior é o espaço até o próximo número que ele consegue representar.\n\nA documentação do Godot coloca isso em metros. Perto de 4 km da origem, o passo já é uma fração de milímetro, e ela sugere isso como limite para um jogo em primeira pessoa; acima de 32 km, você normalmente precisa de algo melhor. A 10.000 km, o passo é de cerca de um metro inteiro, e um personagem correndo pela tela se teleporta visivelmente.\n\nA solução é manter pequenos os números que importam. A ==renderização relativa à câmera== subtrai a posição da câmera antes que a placa de vídeo veja qualquer coisa, o que para a tremedeira na tela, mas não na física. Uma ==origem flutuante== vai além: quando o jogador se afasta demais, mova todos os objetos de volta pela mesma quantia, para que o jogador fique perto do zero novamente e ninguém perceba. ==Coordenadas de mundos grandes== mantêm as posições em ==precisão dupla== de 64 bits, como faz a Unreal 5, ao custo de mais memória e algum cuidado nos shaders.\n\nDungeon Siege, em 2003, seguiu um terceiro caminho e não tinha posição global alguma. Uma posição era um pedaço de terreno mais um deslocamento dentro dele, e o pedaço ao redor do grupo se tornava o zero. Funcionou para um mundo sem bordas, mas teve um preço: projéteis, partículas e colisões que cruzavam de um pedaço para o outro viviam quebrando, e o multiplayer precisava de vários sistemas de coordenadas ao mesmo tempo.",
+  "sections": {
+    "When to use it": "Não faça nada se o jogador nunca puder ficar a mais de alguns quilômetros da origem, ou se o mundo for dividido em fases que começam no zero. Desloque a origem para um mundo grande single-player em uma engine de precisão simples. Use a precisão dupla da engine para espaço, planetas ou vários jogadores espalhados a grandes distâncias.",
+    "Implementation example": "```\nif length(player.pos) > threshold:        // por exemplo, 2 km\n    shift = snapToGrid(player.pos)\n    for body in world: body.pos -= shift  // cada raiz e a câmera\n    particles.shift(-shift); trails.shift(-shift)\n    navmesh.shift(-shift); cachedPoints.shift(-shift)\n    worldOffset += shift                   // doubles: posição real = local + offset\n```",
+    "Common mistakes": "Mover os objetos visíveis e esquecer o que guarda posições antigas: sistemas de partículas, rastros, destinos de IA, caches de física e pontos salvos. Salvar posições relativas a qualquer que fosse a origem naquele momento. Deslocar o mundo de uma máquina em um jogo em rede e enviar coordenadas locais para as outras. Armazenar o tempo decorrido em um float, que perde precisão do mesmo jeito."
+  },
+  "question": {
+    "question": "Um mundo aberto grande usa deslocamento de origem. Após cada deslocamento, inimigos que estavam perseguindo o jogador viram e saem andando em direção a um campo vazio. Qual é a causa provável?",
+    "answers": [
+      "Os pontos de destino armazenados deles não foram movidos junto com o resto do mundo",
+      "A navmesh ficou precisa demais depois de se aproximar da origem, então os caminhos mudaram",
+      "O deslocamento acontece entre ticks de física, então os inimigos perdem um tick de movimento"
+    ],
+    "why": "Uma posição no mundo salva antes do deslocamento agora aponta para outro lugar. Todo ponto em cache precisa ser deslocado ou armazenado em relação a algo que se move.",
+    "practice": [
+      {
+        "question": "Um jogo espacial ativa renderização relativa à câmera e a tremedeira visível para, mas naves acopladas continuam quicando e se separando longe da origem. Por quê?",
+        "answers": [
+          "A física ainda roda em posições grandes de precisão simples, que a mudança na renderização nunca toca",
+          "O depth buffer perde precisão à distância, então os dois cascos são testados um contra o outro de forma errada",
+          "A renderização relativa à câmera move os colisores a cada frame e os deixa atrás das meshes"
+        ],
+        "why": "Isso muda apenas o que a GPU recebe. A simulação precisa da sua própria solução: uma origem deslocada, um referencial local para o par ou doubles."
+      },
+      {
+        "question": "Um jogo cooperativo com uma única simulação no host permite que dois jogadores dirijam a 40 km um do outro. A equipe planeja deslocar a origem para seguir o host. O que deve preocupá-los?",
+        "answers": [
+          "O outro jogador continua longe do zero na simulação do host e mantém todos os problemas de precisão",
+          "O deslocamento em si custará tempo demais, já que dois jogadores dobram os objetos a mover",
+          "Cada deslocamento quebrará o determinismo, então as duas máquinas não poderão mais simular o mesmo mundo"
+        ],
+        "why": "Uma única origem só pode ficar perto de um lugar. Jogadores muito distantes precisam de espaços de simulação separados ou precisão dupla."
+      }
+    ]
+  }
+}

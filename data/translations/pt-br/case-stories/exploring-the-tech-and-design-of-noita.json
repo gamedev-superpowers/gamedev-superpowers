@@ -1,0 +1,113 @@
+{
+  "source": "a645b622a21a",
+  "title": "Como Noita simula cada pixel e mantém o jogo jogável",
+  "tldr": {
+    "problem": "Um mundo em que cada pixel é um material pode ==destruir as próprias fases==, e custa muito tempo de processador.",
+    "trick": "Regras simples por pixel, atualizadas em ==pequenos blocos que sabem o que mudou==, dentro de um jogo construído em torno do perigo.",
+    "price": "A mesma emergência que gera surpresas também ==quebra o combate e as construções==.",
+    "steal": "==Mostre ao jogador o estado== que muda as regras, como estar molhado ou coberto de óleo."
+  },
+  "facts": [
+    [
+      "Equipe",
+      "Três desenvolvedores",
+      "Petri Purho, Olli Harjola e Arvi Teikari."
+    ],
+    [
+      "Engine",
+      "Própria, chamada Falling Everything",
+      "Escrita em C++, com Box2D para os corpos rígidos."
+    ],
+    [
+      "Tamanho do bloco",
+      "64 por 64 pixels",
+      "Cada bloco guarda um retângulo sujo, com o que precisa de atualização."
+    ],
+    [
+      "Fases",
+      "Wang tiles em espinha de peixe (herringbone)",
+      "Método de Sean Barrett, usado na maior parte da geração do mundo."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Regras curtas que se atropelam",
+      "text": [
+        "A areia desce se o espaço estiver vazio, senão desce para um dos lados. A água faz o mesmo e ainda pode ir de lado. O gás é quase o contrário. Purho chama a simulação básica de areia de ==cerca de 95 por cento da técnica==. [[talk]]",
+        "Os materiais reagem por regras igualmente curtas. Algo em chamas olha para uma direção aleatória e tenta acender aquele pixel. O óleo queima. A água vira vapor, então o fogo para onde encontra água. [[lv]]"
+      ],
+      "number": [
+        "95",
+        "por cento da técnica, nas palavras de Purho"
+      ]
+    },
+    {
+      "title": "Objetos sólidos feitos de pixels",
+      "text": [
+        "Os pixels de um corpo rígido são traçados em um contorno com marching squares, simplificados, cortados em triângulos e ==entregues ao Box2D==. Cada pixel lembra a qual corpo pertence e onde está dentro dele. [[talk]]",
+        "A cada quadro, os pixels do corpo saem do mundo, a areia dá um passo, o Box2D dá um passo, e os pixels voltam para as novas posições. Um pixel que está no caminho é jogado numa simulação de partículas separada. [[talk]]"
+      ]
+    },
+    {
+      "title": "Atualize só o que se mexeu, em quatro passadas",
+      "text": [
+        "O mundo é dividido em blocos de 64 por 64, e cada um acompanha um retângulo sujo, então o chão parado custa pouco. Para usar várias threads num mesmo buffer, a atualização roda ==quatro vezes em padrão de xadrez==. [[talk]]",
+        "Em cada passada, os blocos escolhidos ficam longe o bastante uns dos outros para que um pixel possa andar 32 pixels em qualquer direção sem outra thread encostar nele. O pool de threads espera uma passada terminar antes de começar a próxima. [[talk]]"
+      ],
+      "number": [
+        "32",
+        "pixels que uma partícula pode percorrer com segurança"
+      ]
+    },
+    {
+      "title": "Mantenha algumas áreas vivas",
+      "text": [
+        "O mundo é muito maior que a tela. Ele é tratado em áreas de 512 por 512 pixels, e novas áreas são geradas conforme o jogador anda. [[talk]]",
+        "O jogo ==tenta manter doze áreas carregadas==. A mais distante é gravada no disco e lida de volta se o jogador voltar. Purho diz que talvez seja a técnica mais comum de todas: streaming simples. [[talk]]"
+      ],
+      "number": [
+        "12",
+        "áreas mantidas carregadas"
+      ]
+    },
+    {
+      "title": "Faça do perigo parte do jogo",
+      "text": [
+        "Uma broca que cortava qualquer coisa permitia que os jogadores atirassem nos inimigos por um buraquinho, o que quebrava o combate. Tirá-la piorou o jogo por um tempo, porque a geração tinha sido construída em torno de cavar. [[talk]]",
+        "Transformar o Noita em roguelite mudou as contas. O mundo é aleatório e tenta te matar, então ==a broca podia voltar==: ninguém consegue planejar uma estratégia em torno de achar uma ferramenta. Um fluxo de lava que bloqueia o caminho encerra só aquela run. [[talk]]"
+      ]
+    },
+    {
+      "title": "Diga ao jogador o que está acontecendo",
+      "text": [
+        "Os líquidos manchavam o personagem, no começo só como cor. Depois, o óleo foi feito para ajudar você a pegar fogo, e os jogadores não entendiam. Ícones mostrando com o que você estava coberto ==tornaram o sistema legível==. [[talk]]",
+        "Os jogadores então creditavam efeitos que não existiam. Estar molhado deixava você mais difícil de incendiar, isso ficou quebrado por cerca de dois meses, e a própria equipe continuava jogando como se funcionasse. [[talk]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Mantenha um retângulo sujo por bloco, para que material parado custe quase nada.",
+    "Espace os blocos de cada passada paralela para que suas escritas não se sobreponham.",
+    "Monte as fases com peças feitas à mão e aleatorize o que fica dentro delas.",
+    "Coloque um ícone em cada estado escondido que muda o dano que o jogador sofre."
+  ],
+  "avoid": [
+    "Suas fases precisam manter a forma, como prédios em que você luta. A destruição total pode achatá-las.",
+    "O progresso fica num único mundo persistente. Um jogador pode bloquear o próprio caminho para sempre.",
+    "Você adiciona uma simulação e espera que a diversão venha junto. Teste cada uma jogando."
+  ],
+  "sources": {
+    "talk": "A simulação, o uso de threads e os becos sem saída de design, mostrados na tela.",
+    "lv": "Purho escreve as regras de líquido, fogo e gás.",
+    "igf": "Como o jogo cresceu a partir de uma game jam e quais ideias falharam."
+  },
+  "searchTitle": "Como Noita simula cada pixel",
+  "tried": [
+    "Lutar dentro de construções simuladas parecia bom, mas as construções quase sempre acabavam como um monte de entulho no pé da tela.",
+    "Um protótipo com um jogador divino lançando raios foi divertido por uns vinte minutos, e a física virou um efeito visual.",
+    "Na época da palestra, os corpos rígidos feriam inimigos, mas não o jogador, porque um corpo balançando podia matar o jogador de uma vez."
+  ],
+  "quotes": [
+    "A simulação pode, de fato, atrapalhar uma jogabilidade mais interessante."
+  ]
+}

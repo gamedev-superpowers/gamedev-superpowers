@@ -1,0 +1,78 @@
+{
+  "source": "72163b8b2d3c",
+  "name": "Behavior trees e utility AI",
+  "title": "O que é uma behavior tree? IA em jogos explicada",
+  "tagline": "Como um NPC escolhe o que fazer em seguida",
+  "text": "Um guarda escrito como uma pilha de ifs funciona por uma semana. Depois os designers pedem recarga, busca de cobertura, recuo quando ferido e um estado de investigação, e cada comportamento novo mexe em todos os antigos. Ninguém consegue dizer o que o guarda vai fazer a seguir, muito menos o programador.\n\nUma ==behavior tree== transforma a pilha de ifs em uma árvore legível. Ela recebe ticks várias vezes por segundo a partir da raiz. Um ==selector== testa os filhos em ordem de prioridade até um ter sucesso (“pegar cobertura, senão lutar, senão patrulhar”); uma ==sequence== executa os filhos em ordem até um falhar (“ver inimigo, mirar, atirar”). As folhas são condições e ações, e uma ação pode responder running, success ou failure, permitindo que um deslocamento leve vários segundos. Damian Isla apresentou a abordagem de Halo 2 na GDC 2005, e hoje a Unreal traz uma pronta, a Unity tem uma no pacote Behavior e a Godot conta com add-ons da comunidade. Como o ramo ativo fica visível, depurar é questão de observar qual nó está aceso.\n\nO custo é a reatividade. Uma árvore que só reavalia prioridades quando um ramo termina vai continuar patrulhando enquanto leva tiro, então condições de maior prioridade precisam poder abortar o ramo em execução. Além disso, árvores escolhem por ordem fixa; quando muitas necessidades competem sem prioridade rígida, a ==utility AI== pontua as opções.",
+  "sections": {
+    "When to use it": "Behavior trees para a maioria dos inimigos e companheiros de jogos de ação. Utility AI quando a escolha certa depende de muitos fatores contínuos. Máquinas de estados finitos continuam ótimas para conjuntos pequenos e fixos de estados, como animação ou lógica de portas.",
+    "Implementation example": "```\n// behavior tree\nSelector\n  Sequence [ LowHealth, FindCover, MoveTo(cover) ]     // primeiro = mais urgente\n  Sequence [ CanSeePlayer, HasAmmo, Shoot ]\n  Patrol\n// utility\nfor action in actions: action.score = product(curve_i(input_i)) * (action == current ? 1.2 : 1.0)\nif time - lastDecision > 0.5: current = argmax(actions, score)\n```",
+    "Common mistakes": "Dar tick na árvore inteira em todo frame para centenas de NPCs em vez de usar eventos ou dividir no tempo. Árvores gigantes sem subárvores. Pontuações de utility sem compromisso, fazendo NPCs hesitarem. Curvas que nunca são visualizadas, deixando ninguém saber por que uma ação vence."
+  },
+  "family": {
+    "intro": "Arquiteturas de IA em jogos trocam previsibilidade estrita para o designer por pontuação reativa e planejamento automático em vários passos.",
+    "rows": [
+      {
+        "name": "Máquina de estados finitos (FSM)",
+        "when": "anos 1980 →",
+        "idea": "Estados nomeados ligados por setas de transição explícitas; só um estado roda por vez.",
+        "cost": "desprezível",
+        "good": "muito simples e sólida para controladores de animação e loops pequenos de inimigos",
+        "bad": "transições explodem conforme os estados crescem (grafos espaguete)"
+      },
+      {
+        "name": "FSM hierárquica (HFSM)",
+        "when": "anos 1990 →",
+        "idea": "Aninha subestados em superestados para que transições compartilhadas (como TakeDamage) fiquem em um único pai.",
+        "cost": "muito baixo",
+        "good": "controla a bagunça de transições mantendo a clareza da FSM",
+        "bad": "ainda rígida quando prioridades mudam dinamicamente no meio de uma ação"
+      },
+      {
+        "name": "Behavior Tree (BT)",
+        "when": "2004 → (Halo 2)",
+        "idea": "Árvore de nós Selector, Sequence, Decorator e Leaf avaliada a partir da raiz; tarefas retornam Running, Success ou Failure.",
+        "cost": "baixo",
+        "good": "subárvores modulares reutilizáveis, ótima depuração visual no editor, padrão da indústria",
+        "bad": "prioridade rígida da esquerda para a direita pode soar robótica sem cooldowns ou utility selectors"
+      },
+      {
+        "name": "Utility AI",
+        "when": "2000 → (The Sims)",
+        "idea": "Pontua continuamente cada ação candidata via curvas de resposta (vida, distância, munição) e escolhe a maior.",
+        "cost": "baixo–médio",
+        "good": "nuance orgânica e trocas naturais em simulações abertas e combate",
+        "bad": "pode oscilar entre pontuações próximas sem bônus de inércia/histerese"
+      },
+      {
+        "name": "Planejadores GOAP / HTN",
+        "when": "2005 → (F.E.A.R., Horizon)",
+        "idea": "Busca para frente ou para trás sobre pré-condições e efeitos para montar planos de vários passos em tempo de execução.",
+        "cost": "médio",
+        "good": "improvisação tática emergente (chutar mesa para cobertura, flanquear, recarregar)",
+        "bad": "mais difícil de criar e depurar quando o designer quer momentos exatos no roteiro"
+      }
+    ]
+  },
+  "question": {
+    "question": "A behavior tree de um guarda tem um selector com dois filhos: Patrol, que nunca termina, e depois Attack. O jogador atira no guarda e ele continua patrulhando. Qual é a correção?",
+    "answers": [
+      "Colocar Attack primeiro e deixar sua condição interromper uma patrulha em andamento",
+      "Usar uma sequence no lugar, para o guarda patrulhar e depois atacar",
+      "Dar tick na árvore com mais frequência, para o guarda notar o tiro mais cedo"
+    ],
+    "why": "Um selector para no primeiro filho que tem sucesso ou continua rodando. Patrol está sempre rodando, então Attack nunca tem vez. Attack precisa vir primeiro, e sua condição precisa conseguir interromper uma patrulha já iniciada. Em uma sequence, Attack esperaria Patrol terminar, o que nunca acontece. Mais ticks só repetem a mesma escolha.",
+    "practice": [
+      {
+        "question": "250 guardas rodam cada um uma behavior tree de 50 nós a partir da raiz em todo frame. Isso leva 5,5 ms, embora 90% deles estejam parados. Como reduzir o custo?",
+        "answers": [
+          "Rodar uma árvore quando algo que ela observa mudar e distribuir as outras atualizações",
+          "Transformar cada árvore em um grande switch e rodá-lo em todo frame",
+          "Pular todas as checagens acima da ação em andamento até ela terminar"
+        ],
+        "why": "A maioria das checagens dá a mesma resposta do frame anterior. Engines permitem que um ramo durma até um valor observado mudar, como “vê o jogador”, e distribuem atualizações menos urgentes por vários frames. Um switch continua fazendo todas as checagens inúteis. Sem as checagens acima da ação atual, um guarda em patrulha ignoraria levar tiro."
+      }
+    ]
+  },
+  "hint": "Um guarda luta, se esconde ou patrulha. A faixa mostra os últimos 10 segundos, então um guarda que não consegue se decidir fica listrado."
+}

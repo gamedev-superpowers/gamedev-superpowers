@@ -650,13 +650,16 @@ data = {
     "books": canonical_books,
     "people": canonical_people,
     "consoles": consoles,
-    "translations": translations,
+    "languages": list(translations.keys()),
     "built": datetime.date.today().isoformat(),
 }
 
-out_json = ROOT / "web/src/generated/handbook.json"
-out_json.parent.mkdir(parents=True, exist_ok=True)
-out_json.write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+out_dir = ROOT / "web/src/generated"
+out_dir.mkdir(parents=True, exist_ok=True)
+(out_dir / "handbook.json").write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+# Keep each language in its own file so Astro prerender workers only parse the languages they touch.
+for lang, payload in translations.items():
+    (out_dir / f"translations-{lang}.json").write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8")
 
 # Markdown export (for agents / LLMs)
 md = ["# GameDev Superpowers — Game development references\n", f"Built {data['built']}.\n"]

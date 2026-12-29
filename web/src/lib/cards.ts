@@ -95,11 +95,12 @@ const readable = (text: string) => !/[^\u0000-\u024f\u2000-\u206f]/.test(text);
 
 /** The pages of a language that our fonts can write. The others share the English cards. */
 const translatedCards = LATIN.flatMap(({ id }): [string, Card][] => {
-  const { home: atHome, learn } = words(id).page;
+  const { home: atHome, learn, handbook } = words(id).page;
   return [
     [id, { ...home, title: atHome.card, line: atHome.cardLine }],
     [`${id}/daily`, { ...sections.daily, title: atHome.dailyTitle, line: atHome.dailyText }],
     [`${id}/learn`, { ...sections.learn, title: learn.card, line: learn.cardLine }],
+    [`${id}/handbook`, { ...sections.handbook, title: stripMarks(handbook.headline.replace(/<[^>]+>/g, '')), line: handbook.lead }],
     ...lessonsIn(id).map((lesson): [string, Card] => [`${id}/lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: lessonArt(lesson) }]),
   ];
 });
@@ -131,8 +132,13 @@ export const cards = new Map<string, Card>([
 export function cardFor(pathname: string) {
   const own = pathname.slice(url().length).replace(/\/$/, '');
   if (own && cards.has(own)) return { id: own, title: cards.get(own)!.title };
-  const path = pageLanguage(pathname).path.replace(/\/$/, '') || 'home';
+  const { language, path: rawPath } = pageLanguage(pathname);
+  const path = rawPath.replace(/\/$/, '') || 'home';
   const [section, slug] = path.split('/');
+  const localizedLesson = language !== 'en' && slug ? `${language}/lessons/${slug}` : undefined;
+  if (localizedLesson && ['handbook', 'lessons'].includes(section) && cards.has(localizedLesson)) {
+    return { id: localizedLesson, title: cards.get(localizedLesson)!.title };
+  }
   const lesson = `lessons/${slug}`;
   const id = cards.has(path) ? path : ['handbook', 'lessons'].includes(section) && cards.has(lesson) ? lesson : 'home';
   return { id, title: cards.get(id)!.title };

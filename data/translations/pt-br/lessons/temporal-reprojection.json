@@ -1,0 +1,78 @@
+{
+  "source": "1f11a3469dab",
+  "name": "Reprojeção temporal e motion vectors",
+  "title": "Reprojeção temporal e motion vectors explicados",
+  "tagline": "reaproveite os pixels do último frame e saiba exatamente quando não fazer isso",
+  "text": "Jogos modernos parecem suaves custando apenas uma amostra por pixel por frame porque trapaceiam no tempo: a maior parte do que você vê em um pixel foi calculada em frames anteriores. Quando o truque dá errado, surgem os artefatos conhecidos: rastros fantasma atrás de objetos em movimento e partículas borradas.\n\nPara cada pixel neste frame, você pergunta onde o mesmo ponto da superfície estava no frame anterior, lê o resultado antigo ali e mistura um pouco do novo frame nele. Essa consulta é a ==reprojeção==, e o deslocamento por pixel de que ela precisa é o ==motion vector==. O TAA usa isso para anti-aliasing: a câmera recebe um pequeno ==jitter== subpixel diferente a cada frame (uma sequência de Halton (2,3) de 8 a 16 deslocamentos), de modo que o histórico misturado converge para uma imagem supersampled enquanto cada frame paga por apenas uma amostra. TSR, FSR, DLSS, denoisers temporais, SSR e volumetric fog rodam todos o mesmo loop.\n\nO loop só está correto enquanto os dados antigos ainda descrevem a mesma superfície. Por isso o histórico é verificado: limitado (clamped) ou recortado (clipped) ao intervalo de cores da vizinhança 3×3 atual, e descartado para pixels recém-descobertos (==disocclusion==). Uma mistura típica mantém de 90 a 95 por cento de histórico. Quase todo bug temporal é um motion vector errado ou uma etapa de rejeição frouxa demais (ghosting) ou rígida demais (flicker).",
+  "sections": {
+    "When to use it": "Construa ou ajuste essa camada quando adotar TAA, um upscaler temporal (TSR, FSR 2, DLSS, XeSS, Unity STP), um denoiser temporal ou qualquer efeito que distribua sua amostragem por vários frames, como SSAO, SSR ou volumetric fog. Ele compensa mais em renderizadores deferred, onde MSAA é caro e o verdadeiro problema é o aliasing de shading (especular, geometria fina, alpha test). Não use em jogos pixel-art ou 2D com escala inteira: eles não têm detalhe subpixel para recuperar. Não conte com ele enquanto a maior parte da tela não puder fornecer um motion vector correto (muitos efeitos com alpha-blending, meshes animadas por vértice, texturas com rolagem); corrija isso antes, ou use MSAA, SMAA ou um upscaler espacial (veja anti-aliasing e upscaling). Em VR, MSAA em forward costuma ser o padrão mais seguro. Se a sua engine já traz TAA ou TSR, ative-o e corrija seus motion vectors em vez de escrever um resolver do zero.",
+    "Implementation example": "```\n// CPU, uma vez por frame\nj = ( halton(frame % 16 + 1, 2) - 0.5,  halton(frame % 16 + 1, 3) - 0.5 )   // pixels\nprojJittered = proj;  projJittered[2][0] += 2*j.x / width;  projJittered[2][1] += 2*j.y / height  // sinais dependem da convenção da sua matriz\n// passe de motion vector: use as matrizes SEM JITTER e o vértice deformado do último frame\ncur  = viewProj     * model     * skinnedPos(boneMatrices)\nprev = prevViewProj * prevModel * skinnedPos(prevBoneMatrices)\nvelocity = (cur.xy / cur.w - prev.xy / prev.w) * 0.5                       // origem UV no canto inferior esquerdo, atual menos anterior\n// passe de resolve\nv      = velocity at the closest-depth pixel of the 3x3\nif cameraCut or offscreen(uv - v) or surfaceMismatch: return currentRGB\nhist   = toYCoCg( sample(historyTex, uv - v) )\nn      = 3x3 neighbors of the current color, in YCoCg\nmu, sd = mean(n), stddev(n)\nhist   = clipToBox(hist, mu, mu - sd, mu + sd)        // move em direção a mu até entrar na caixa\nalpha  = 0.1                                          // 0.04 .. 0.12; mais dados novos se o histórico foi recortado longe\nout    = lerp(hist, toYCoCg(current), alpha)\nreturn toRGB(out)\n```",
+    "Common mistakes": "Deixar o jitter nos motion vectors. Calcule a velocidade a partir das matrizes view-projection sem jitter (atual e anterior); com o jitter lá dentro, uma cena perfeitamente parada recebe um vetor pequeno diferente de zero que muda a cada frame, e a imagem tremula ou borra. Dar a meshes com skinning, tecido ou animação por vértice a mesma posição para “anterior” e “atual”. O vertex shader precisa das matrizes de ossos ou posições deformadas do último frame (o código de INSIDE, da Playdead, mantém as posições anteriores em um segundo vertex stream); sem elas, o vetor do personagem contém apenas o movimento da câmera e ele arrasta um fantasma. Esquecer tudo o que não é uma mesh opaca: partículas, efeitos com alpha-blending, decals, UI, vento procedural e texturas que rolam por deslocamento de UV. Karis lista animação procedural, texturas com rolagem e translucidez quase opaca como os casos difíceis. Escreva vetores onde puder; caso contrário, desenhe o objeto depois do resolve temporal ou dê a ele uma reactive mask que reduza o peso do histórico. Ajustar a rejeição no olho em uma única cena. Uma caixa de recorte larga (escala de variância alta) mantém imagens paradas estáveis, mas deixa fantasmas; uma estreita remove fantasmas, mas faz linhas finas piscarem, porque seu histórico é recortado nos frames em que os vizinhos erram o alvo. Os slides de Salvi começam com escala 1. Fazer clamp em RGB em vez de clip em YCoCg. Um clamp simples de min/max empilha cores nos cantos da caixa e mostra artefatos de caixa 3×3; Karis migrou para YCoCg, uma vizinhança arredondada e o recorte da linha do histórico em direção à caixa. Tirar a média de valores HDR muito brilhantes também deixa um único pixel estourado dominar tudo, então pondere amostras por 1/(1+luma) ou aplique tone mapping antes da mistura. Não resetar o histórico após um corte de câmera, teleporte ou mudança de resolução, e não rejeitar histórico que cai fora da tela, fazendo a cena antiga vazar nos primeiros frames. E esquecer o mip bias: jitter mais mistura temporal só recuperam detalhe se as texturas forem amostradas mais nítidas que o normal (o Godot aplica -0,5 com TAA)."
+  },
+  "family": {
+    "intro": "Formas de decidir se o pixel do último frame ainda serve, desde nenhuma verificação até variance clipping. Cada passo elimina um problema de ghosting ou flicker que o anterior tinha.",
+    "rows": [
+      {
+        "name": "Histórico exponencial simples",
+        "when": "base",
+        "idea": "Misture 5–10% do novo frame no histórico reprojetado sem nenhuma verificação.",
+        "cost": "uma leitura de textura e um lerp",
+        "good": "perfeitamente estável em imagens paradas",
+        "bad": "qualquer vetor errado, disocclusion ou mudança de iluminação deixa um rastro longo"
+      },
+      {
+        "name": "Neighborhood clamp",
+        "when": "2011–2012",
+        "idea": "Restrinja o histórico ao min/max da vizinhança 3×3 atual, assumindo que o resultado verdadeiro é uma mistura dos vizinhos.",
+        "cost": "8 leituras extras",
+        "good": "elimina a maioria dos fantasmas de forma barata",
+        "bad": "cores se acumulam nos cantos da caixa e mostram artefatos 3×3; detalhes finos piscam"
+      },
+      {
+        "name": "Clip em YCoCg em direção à caixa",
+        "when": "2014",
+        "idea": "Use uma vizinhança arredondada em YCoCg e recorte a linha do histórico até a caixa em vez de limitar cada canal.",
+        "cost": "pouca matemática extra sobre um clamp",
+        "good": "sem acúmulo nos cantos, croma mais limpo, usado na UE4",
+        "bad": "ainda reseta nos frames em que um detalhe fino escapa da vizinhança, gerando flicker"
+      },
+      {
+        "name": "Variance clipping",
+        "when": "2016",
+        "idea": "Monte a caixa a partir da média e do desvio padrão da vizinhança (escala perto de 1) e recorte contra ela.",
+        "cost": "dois momentos por pixel, que podem ser pré-filtrados em janelas maiores",
+        "good": "menos outliers, logo menos fantasmas com a mesma estabilidade",
+        "bad": "precisa de uma vizinhança representativa; aliasing pesado ainda causa flicker"
+      },
+      {
+        "name": "Velocidade dilatada com clipping (INSIDE)",
+        "when": "2016",
+        "idea": "Pegue a velocidade do pixel mais próximo na profundidade dentro do 3×3, para que silhuetas em movimento mantenham seu anti-aliasing; depois faça clip em YCoCg e pondere o feedback pela diferença de luminância.",
+        "cost": "9 leituras de profundidade e um passe de velocidade",
+        "good": "bordas limpas em objetos em movimento, simples o bastante para ler em um único shader",
+        "bad": "a menor profundidade ainda escolhe o vetor errado em frestas finas e objetos transparentes"
+      }
+    ]
+  },
+  "question": {
+    "question": "Um personagem acena com o braço enquanto a câmera fica parada. O shader usa a mesma pose para este frame e o anterior, então os motion vectors do braço são zero. O que você vê com o TAA ligado?",
+    "answers": [
+      "O braço deixa um rastro fantasma, porque o TAA lê a imagem antiga no lugar errado",
+      "Nada dá errado, porque uma câmera parada mantém toda a imagem antiga correta",
+      "O contorno do braço pisca um pouco, mas o interior do braço fica correto"
+    ],
+    "why": "O TAA usa o motion vector para encontrar onde essa parte do braço estava no último frame. Zero diz que ela não se moveu, então o TAA mistura o que estava ali antes: o fundo ou uma posição anterior do braço. A câmera parada não ajuda, porque o braço se move sozinho, e o interior do braço também recebe cores erradas.",
+    "practice": [
+      {
+        "question": "Com o TAA ligado, a cena inteira treme cerca de meio pixel. Os motion vectors foram calculados com a câmera que o TAA desloca um pouco a cada frame. Por que isso está errado?",
+        "answers": [
+          "O deslocamento acaba entrando nos vetores, então o TAA segue um movimento que nunca aconteceu",
+          "O deslocamento torna os números menos exatos depois que a câmera gira 90 graus",
+          "O deslocamento é arredondado para meio pixel, porque vetores não conseguem guardar passos menores"
+        ],
+        "why": "Um motion vector deve guardar o quanto uma superfície realmente se moveu. O deslocamento não move nada na cena: ele apenas muda onde cada pixel olha, e muda a cada frame. Calcule a posição antiga e a nova com a câmera sem esse deslocamento. Os números são precisos o bastante em qualquer ângulo, e vetores conseguem guardar frações de pixel."
+      }
+    ]
+  },
+  "hint": "Cada frame amostra um subpixel diferente. A vista superior reutiliza o mesmo pixel da tela. A inferior acompanha a nave e rejeita o histórico recém-descoberto. Trail conta pixels além da nave acima de 8% de brilho. Aperte a margem do clip 3×3 para apagar fantasmas e observe a cerca mudar mais entre frames. A velocidade exclui o jitter."
+}

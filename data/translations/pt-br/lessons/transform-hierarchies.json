@@ -1,0 +1,42 @@
+{
+  "source": "347bd1db1fd4",
+  "name": "Hierarquias de transform",
+  "title": "Transforms pai e filho em jogos: anexar sem pulo",
+  "tagline": "Mova o braço e a mão, a espada e a faísca na ponta vão junto",
+  "text": "Balance o braço do personagem. A mão vai junto, a espada vai com a mão, e você não escreveu uma linha de código para isso. Aí o herói larga a espada e ela voa para o outro lado da sala.\n\nO braço, a mão e a espada formam uma ==hierarquia==: uma cadeia de pais e filhos. Um filho guarda sua posição ==local==, medida a partir do pai ao longo das direções do próprio pai. Sua posição de ==mundo==, a do mapa, é calculada a partir da cadeia. Digamos que um corpo está em (10, 5) e girou um quarto de volta, então o “frente” dele agora aponta para cima no mapa. Um filho 3 unidades à frente dele está em (10, 8).\n\nPegar algo faz essa conta ao contrário. Uma espada caída em (12, 8) precisa receber uma nova posição local que a deixe no mesmo ponto: aqui (3, -2). Pule esse passo e as coordenadas antigas do mapa serão lidas como distâncias a partir da mão. A espada pula.\n\nQuake III monta cada jogador assim, com modelos separados. O torso fica preso a um ponto nomeado nas pernas, e a cabeça a um ponto no torso, para que as pernas corram para um lado enquanto você olha para outro.\n\nA pegadinha é a ==escala==. Estique um pai com o dobro da largura e gire um filho 45 graus dentro dele. Os cantos retos do filho abrem para cerca de 127 graus. Essa inclinação se chama ==shear==, e posição, rotação e tamanho não conseguem descrevê-la. O outro custo é processamento: quando um pai se move, tudo abaixo dele precisa ser recalculado.",
+  "sections": {
+    "When to use it": "Use uma hierarquia quando uma coisa deve acompanhar outra: uma mão num braço, um chapéu numa cabeça, uma torre num tanque, um passageiro numa plataforma móvel, um marcador acima de um carro. Não coloque como filho coisas que só precisam ficar por perto, como uma câmera que deve ter atraso ou uma bala depois que sai da arma. Não use pastas de transforms móveis só para deixar o editor organizado. Para uma ligação física que pode balançar ou quebrar, use uma joint.",
+    "Implementation example": "```\n// um nó guarda pos, angle e scale relativos ao seu pai\nfunction toWorld(parent, local):\n    return parent.pos + rotate(local * parent.scale, parent.angle)\n\nfunction toLocal(parent, world):\n    return rotate(world - parent.pos, -parent.angle) / parent.scale\n\n// pai em (10, 5), girado 90 graus, scale 1\n// filho local (3, 0)       -> mundo (10, 8)\n// espada no mundo (12, 8)  -> local (3, -2)\n\n// anexar sem pulo (sem scale)\nsword.pos   = toLocal(hand, swordWorldPos)\nsword.angle = swordWorldAngle - hand.angle\n// soltar: gravar os valores de mundo de volta e depois limpar o pai\n```",
+    "Common mistakes": "Atribuir um novo pai sem converter, fazendo o objeto teleportar. Escalar um personagem ou plataforma de forma desigual e colocar objetos que giram como filhos dele. Escalar o visual e os pontos de encaixe juntos: coloque a escala em um filho que guarde apenas a mesh. Destruir um pai e perder filhos que deveriam continuar existindo. Ler a posição de mundo de um filho antes que o pai tenha se movido naquele frame. Recalcular a árvore inteira quando só uma folha se moveu. Colocar todo inimigo criado como filho do seu spawner.",
+    "Practice": "Desenhe um corpo, um braço e uma mão como três caixas, cada uma filha da anterior. Gire o corpo com as setas. Adicione uma tecla que solta a caixa da mão e a pega de novo, garantindo que ela nunca se mova na tela ao apertar a tecla. Depois escale o corpo para (2, 1) e gire o braço."
+  },
+  "question": {
+    "question": "Seu cavaleiro pega uma lanterna e, nesse frame, ela pula para longe da mão. A lanterna foi colocada como filha da mão. O que está faltando?",
+    "answers": [
+      "Converter a posição de mundo dela para uma posição medida a partir da mão",
+      "Atualizar a posição de mundo da mão antes de desenhar a lanterna",
+      "Definir a escala da lanterna igual à escala da mão do cavaleiro"
+    ],
+    "why": "As coordenadas do mapa dela estão sendo lidas como distâncias a partir da mão. Uma posição desatualizada da mão a deixaria fora por um frame de movimento, não longe, e igualar a escala muda o tamanho dela em vez de corrigir a referência de onde é medida.",
+    "practice": [
+      {
+        "question": "Um efeito de squash estica seu herói na horizontal ao pousar, e a espada na mão dele entorta em um formato inclinado. Qual é a correção mais limpa?",
+        "answers": [
+          "Colocar o esticamento em um filho que guarda apenas a mesh do corpo",
+          "Dar à espada a escala oposta enquanto o efeito estiver rodando",
+          "Ler o lossyScale da espada a cada frame e gravá-lo de volta"
+        ],
+        "why": "Um filho rotacionado de um pai com escala desigual sofre shear, e nenhuma escala própria desfaz isso em todos os ângulos. Manter a espada fora do ramo esticado elimina a causa."
+      },
+      {
+        "question": "Cada inimigo é uma árvore profunda de objetos vazios abaixo do seu spawner, e movê-los consome muito tempo de frame. O que você tentaria primeiro?",
+        "answers": [
+          "Criar os inimigos na raiz e manter abaixo deles só o que precisa se mover",
+          "Mover cada filho por script em vez de deixar o pai fazer isso",
+          "Atualizar os inimigos a cada dois frames e deixar as árvores como estão"
+        ],
+        "why": "Cada movimento é propagado para todos os descendentes, então menos descendentes significa menos trabalho. Mover filhos manualmente adiciona escritas, e reduzir a taxa de atualização pela metade deixa o movimento engasgado mantendo o desperdício."
+      }
+    ]
+  }
+}

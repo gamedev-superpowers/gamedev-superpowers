@@ -1,0 +1,50 @@
+{
+  "source": "b2f1448be75d",
+  "name": "Compressão de animação",
+  "title": "Compressão de animação: clipes menores, mesma pose",
+  "tagline": "Meça a precisão perdida na ponta da espada",
+  "text": "Um golpe de espada parece certo na ferramenta de animação, mas no jogo a ponta da lâmina treme. O ombro parece bem. O clipe foi reduzido para economizar memória, e a lâmina mostra o que se perdeu.\n\nUm clipe é, na maior parte, ângulos de juntas guardados muitas vezes por segundo para cada osso. A ==quantização== guarda cada ângulo em menos bits, o que deixa menos valores para escolher. Com 3 bits há 8 ângulos para o golpe inteiro, e cada ângulo real vai para o mais próximo. Na demo, os pontos brancos são o trajeto original da ponta, e os pontos maiores são o trajeto após o arredondamento. Adicione bits até os dois coincidirem, depois aumente a lâmina e olhe de novo.\n\nUm erro pequeno no ombro cresce ao longo do braço e da espada. Por isso um bom compressor não julga os ângulos. Ele reconstrói a pose inteira e mede o quanto um ponto na mão ou na lâmina se deslocou. Cada junta recebe então o menor número de bits que mantém esse ==erro em espaço de objeto== abaixo de um limite.\n\nTestar cada quantidade de bits para cada junta leva tempo, mas acontece uma vez, antes de o jogo sair. O que fica é um pequeno custo em cada frame, porque cada pose precisa ser desempacotada antes de ser usada.",
+  "sections": {
+    "When to use it": "Comece com a compressão padrão da engine e invista tempo aqui quando a memória de animação aparecer no orçamento ou um clipe comprimido tremer de forma visível. Dados brutos crescem rápido: 60 ossos a 30 frames por segundo, com 40 bytes cada, ocupam 4,3 MB por minuto. Dê mais precisão a ossos que carregam algo longo, a mãos vistas de perto e a pés que precisam ficar plantados. Personagens de fundo podem usar bem menos.",
+    "Implementation example": "Um erro de um grau em um pivô move um ponto a 1 m de distância em cerca de 17 mm. A 10 cm, move apenas 1,7 mm. Tente reduzir os bits de ângulo com a lâmina estendida. Compare o movimento decodificado com o original ao longo de todo o golpe.\n\nEm uma faixa de 180 graus, 8 bits deixam até 6 mm de erro na ponta de uma lâmina de 1 m. Com 12 bits, cai para 0,4 mm.\n\n```\n// uma trilha de ângulo, feita offline\nlo, hi = min(track), max(track)                 // guarde a faixa e use todos os bits dentro dela\nfor bits in 4 .. 19:                            // mais barato primeiro\n    q[i]    = round((track[i] - lo) / (hi - lo) * (2^bits - 1))\n    back[i] = lo + q[i] / (2^bits - 1) * (hi - lo)\n    if worstTipError(back, lever) < 0.1 mm: keep bits; stop\n// uma trilha que nunca se move precisa de um valor e nenhuma chave\n```",
+    "Common mistakes": "Uma contagem de bytes para amostras empacotadas exclui cabeçalhos, faixas de trilha e alinhamento. Um codec também gasta tempo de CPU buscando e decodificando."
+  },
+  "question": {
+    "question": "Uma trilha de pulso atende à tolerância de ângulo local, mas uma ferramenta longa treme de forma visível. Qual erro deve guiar o orçamento de bits?",
+    "answers": [
+      "O deslocamento máximo decodificado da ponta da ferramenta em espaço de objeto",
+      "O erro médio dos componentes de quaternion em todas as juntas do esqueleto",
+      "O número de chaves mantidas na média do clipe inteiro"
+    ],
+    "why": "A cinemática direta transforma erro de rotação local em erro de posição em pontos distantes. Uma média global pode esconder um encaixe ruim.",
+    "practice": [
+      {
+        "question": "Com 8 bits em uma faixa de 180 graus, a ponta de uma lâmina de 1 m pode ficar fora por cerca de 6 mm. Você dá ao personagem uma lança de 2 m com as mesmas configurações de trilha. Qual erro na ponta você espera?",
+        "answers": [
+          "Cerca de 12 mm, já que a alavanca tem o dobro do comprimento",
+          "Cerca de 6 mm, já que o erro de ângulo não mudou",
+          "Cerca de 3 mm, já que um objeto mais longo compensa na média"
+        ],
+        "why": "O mesmo erro de ângulo move um ponto mais longe quanto mais distante ele está da junta. É por isso que o teste de erro usa o comprimento real do objeto."
+      },
+      {
+        "question": "Um clipe com uma flexão de dedo de 2 graus parece travado em degraus. Toda trilha é quantizada nos 360 graus completos com 8 bits, e a memória de animação já está apertada. O que você muda?",
+        "answers": [
+          "Guardar a própria faixa de cada trilha e gastar os 8 bits dentro dela",
+          "Subir todas as trilhas do jogo para 19 bits para evitar degraus",
+          "Amostrar a trilha do dedo com o dobro da taxa de frames atual"
+        ],
+        "why": "Em 360 graus, um degrau de 8 bits tem cerca de 1,4 grau, quase a flexão inteira. Ajustar os níveis à trilha resolve isso gastando quase nada de memória. Usar 19 bits em tudo mais do que dobra o tamanho, e mais amostras arredondam para os mesmos degraus."
+      },
+      {
+        "question": "Sua memória de animação estourou o orçamento. Os clipes são amostrados a 60 fps, e muitas trilhas nunca se movem. O que você tenta antes de adicionar um codec customizado?",
+        "answers": [
+          "Guardar trilhas paradas uma única vez e manter 30 fps onde funcionar bem",
+          "Baixar a contagem de bits em todas as trilhas até o total caber",
+          "Arredondar todos os tempos de eventos para frames inteiros a 30 por segundo"
+        ],
+        "why": "Trilhas constantes e amostras desnecessárias gastam memória à toa. Cortar bits em tudo faz objetos longos tremerem, e tempos de eventos são pequenos demais para importar e devem continuar exatos."
+      }
+    ]
+  }
+}

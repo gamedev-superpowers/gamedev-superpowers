@@ -1,0 +1,89 @@
+{
+  "source": "73185ae5c848",
+  "name": "Intemperismo: desgaste, sujeira, umidade e neve",
+  "title": "Máscaras de desgaste de borda, sujeira e umidade para materiais",
+  "tagline": "controle sujeira, desgaste de borda, chuva e neve com poucas máscaras em vez de repintar cada asset",
+  "text": "A chuva começa e a rua inteira fica brilhante. Se o jogo molhar tudo na mesma intensidade, o chão embaixo de um telhado também brilha, e o aço escurece tanto quanto a madeira molhada. O clima real escolhe onde age.\n\nO jogo faz isso com uma ==máscara==, uma imagem oculta em preto e branco que diz com que força um efeito aparece em cada ponto. Branco significa totalmente, preto significa nada. O jogo calcula isso a partir da forma de cada objeto. A neve acumula onde a superfície aponta para cima. Poças enchem os pontos baixos. A sujeira junta nos cantos e a tinta descasca nas bordas. Assim, um mesmo barril pode estar seco, molhado ou coberto de neve, sem que ninguém precise pintá-lo três vezes.\n\nObserve as duas metades da demo passarem por chuva, neve e degelo. A da esquerda foi pintada uma vez e nunca muda. Escolha uma máscara em “Show mask” e a metade esquerda mostra o que o jogo mede, como a direção para a qual a superfície aponta. A metade direita mostra a máscara gerada a partir disso.\n\nUma máscara segue sua regra e nada mais. Se a neve só procura superfícies voltadas para cima, ela também cai no chão de uma caverna, e você precisa de outra máscara para abrigo. Cada máscara que muda durante o jogo também gera trabalho extra para cada pixel que toca.",
+  "sections": {
+    "When to use it": "Use para assets reutilizáveis em um mundo cujas condições mudam (chuva, estações, neve), para kits modulares que não devem parecer novos e idênticos, e para props que precisam de aspecto envelhecido sem uma textura exclusiva para cada um. Escolha a fonte de cada máscara: curvatura e AO assados (baked) para desgaste de borda e sujeira em meshes estáticas, vertex colors pintadas para direção de arte, normal e altura em world space para neve, poeira e musgo, e uma máscara de altura ou vértice para poças. Se o clima for fixo no seu jogo, asse o efeito nas texturas (Remember Me, de Lagarde, usou texturas molhadas prontas porque a chuva era estática: adeque o recurso ao jogo). Não rode uma máscara cara em tempo real quando uma textura assada faz o mesmo trabalho, e não use máscaras de world-up em objetos que giram livremente e devem parecer iguais de qualquer lado.",
+    "Implementation example": "```\n// depois que o material base é avaliado (espaço de cor linear)\nfloat n = noise3(objectPos * 2.0);                                   // 0..1, preso ao prop\nfloat edge   = smoothstep(0.55, 0.75, curvature + (n - 0.5) * 0.3) * dirt;\nfloat cavity = pow(1.0 - ao, 2.0) * dirt;\nalbedo = lerp(albedo, albedo * 0.35, saturate(cavity));            // sujeira\nalbedo = lerp(albedo, metalColor, edge);  roughness = lerp(roughness, 0.4, edge);   // tinta gasta\nmetallic = lerp(metallic, 1.0, edge);  // metal exposto sob a tinta\nfloat upDot = saturate(dot(normalWS, worldUp));\nfloat exposed = 1.0 - sheltered;\nfloat localWet = wet * exposed;\nfloat porosity = smoothstep(0.4, 0.8, roughness) * (1.0 - metallic);\nfloat factor   = lerp(1.0, 0.2, porosity);\nalbedo    *= lerp(1.0, factor, localWet);\nroughness *= lerp(1.0, factor, 0.5 * localWet);\nfloat pool = saturate((localWet * 0.6 - height) * 8.0) * upDot;                 // pontos baixos enchem primeiro\nnormal = normalize(lerp(normal, geomNormal, pool));  roughness = lerp(roughness, 0.02, pool);\n// neve em superfícies voltadas para cima e desabrigadas\nfloat snowMask = smoothstep(0.55, 0.85, upDot + (n - 0.5) * 0.1) * snow * exposed;\nsurface = blendMaterial(albedo, roughness, metallic, normal, snowSurface, snowMask);   // a neve tem albedo, roughness e normal plana próprios\n```",
+    "With an artist’s eye": "Um objeto perfeitamente limpo não tem passado. Uma porta com uma mancha brilhante ao lado da maçaneta diz que pessoas passam ali todo dia. ==Desgaste é evidência==, e quem olha lê isso sem pensar.\n\nPosicione pela causa. ==Mãos== polem maçanetas e mancham bordas. ==Pés== gastam o meio dos degraus. ==Água== escorre para baixo e deixa riscos sob beirais. ==Sol== desbota a parte de cima. ==Poeira== se acumula em cantos e topos planos, nunca em uma superfície em uso. A tinta descasca primeiro nos cantos expostos.\n\nGeradores espalham arranhões por igual, e é por isso que parece gerado. Três marcas no lugar certo valem mais do que trezentas aleatórias. O mesmo vale para personagens: uma alça remendada diz mais do que um traje inteiro sujo. Antes de adicionar qualquer coisa, complete esta frase: “Esta marca está aqui porque ___.” Se não conseguir, deixe de fora.",
+    "Practice": "Escolha um objeto velho em casa. Desenhe um mapa do desgaste dele e escreva uma causa para cada ponto.\n\nDiga em voz alta: “Por que há desgaste atrás? Ninguém toca ali.”",
+    "Common mistakes": "Escurecer toda superfície na mesma medida, incluindo metais e materiais lisos; o escurecimento vem da água penetrando em material poroso e áspero, então escale pela porosidade, pule metais e trabalhe em cor linear (Lagarde critica jogos que aplicam um único fator a toda superfície). Gerar neve só pela normal do vértice, o que ignora detalhes do normal map (a palestra de CoH2 usa a normal do pixel) e faz nevar sob telhados; adicione uma máscara de abrigo, como um depth map visto de cima. Tratar neve como mera troca de cor: ela também precisa de roughness próprio, normal mais plana e borda mais fina, porque neve real derrete primeiro nas bordas. Estimar curvatura por derivadas em screen space para desgaste de borda, o que muda com resolução e distância e falha em silhuetas; asse para meshes estáticas. Reutilizar AO assado em peças de kit colocadas em lugares novos, fazendo a sujeira aparecer nas emendas erradas. Poças sem reflexos, que parecem tinta escura. Arranhões onde ninguém alcança. Ferrugem em plástico."
+  },
+  "family": {
+    "intro": "De onde vem a máscara, do mais simples ao mais dinâmico.",
+    "rows": [
+      {
+        "name": "Máscaras pintadas em vértice ou textura",
+        "when": "clássico",
+        "idea": "Artistas pintam desgaste, sujeira ou poças em vertex colors ou numa textura de máscara e o shader mistura os parâmetros secos e desgastados.",
+        "cost": "Um canal extra; nenhuma conta em tempo real além de um lerp.",
+        "good": "Controle artístico total, barato, funciona em qualquer hardware.",
+        "bad": "Trabalho manual para cada asset e fase; estático."
+      },
+      {
+        "name": "Geradores de curvatura e AO assados",
+        "when": "anos 2010",
+        "idea": "Assar mapas de curvatura, AO, posição e normal em world space a partir da mesh, montar máscaras de desgaste e sujeira com um gerador ou smart material, e assar o resultado no conjunto de texturas ou manter a máscara.",
+        "cost": "Grátis em tempo real se assado nas texturas; uma textura de máscara se mantido.",
+        "good": "Bordas e cavidades precisas, direcionável artisticamente, padrão nas ferramentas.",
+        "bad": "Preso à mesh e às suas UVs; peças de kit reutilizadas em novos lugares ficam com sujeira errada; estático."
+      },
+      {
+        "name": "Máscaras de normal e altura em world space",
+        "when": "2013",
+        "idea": "Comparar a normal do pixel com o vetor world up para neve, poeira e musgo, somar ruído e, opcionalmente, ler um height map para poças ou um depth visto de cima para abrigo.",
+        "cost": "Um produto escalar, poucas leituras de ruído e um lerp.",
+        "good": "Funciona em qualquer mesh sem autoria e pode mudar em tempo real.",
+        "bad": "Fica igual em todo lugar sem ruído; ignora abrigo se você não adicionar; errado em props que giram livremente."
+      },
+      {
+        "name": "Máscaras de contato por distance field",
+        "when": "anos 2020",
+        "idea": "Ler a distância até a superfície mais próxima em um distance field global para escurecer sujeira onde objetos encontram o chão ou uns aos outros.",
+        "cost": "Uma consulta ao distance field global por pixel; exige gerar o campo.",
+        "good": "Funciona para qualquer mesh e posicionamento, sem baking.",
+        "bad": "Grosseiro, baixa resolução; só em engines que oferecem o distance field."
+      },
+      {
+        "name": "Estado acumulado (simulação de chuva, RVT)",
+        "when": "2013",
+        "idea": "Manter um valor de umidade ou neve que sobe e desce com o tempo e por área, e aplicar o blend de seco para molhado com esse valor.",
+        "cost": "Um valor global não custa nada; uma textura por área custa uma leitura e um passe de atualização.",
+        "good": "Chuva que acumula, poças que secam devagar, neve que derrete.",
+        "bad": "Exige projetar estado e armazenamento; a resolução espacial é limitada."
+      }
+    ]
+  },
+  "question": {
+    "question": "A neve acumula em degraus voltados para cima dentro de um prédio. Qual entrada extra os diferencia de degraus idênticos do lado de fora?",
+    "answers": [
+      "Visibilidade em direção ao céu a partir da superfície que recebe a neve",
+      "Um corte mais rígido na direção voltada para cima da superfície",
+      "Um bake de curvatura mais fino ao longo das bordas de cada degrau"
+    ],
+    "why": "As duas escadas têm a mesma forma. Um telhado muda a exposição, algo que uma normal local não consegue medir.",
+    "practice": [
+      {
+        "question": "Sua neve cobre toda superfície inclinada em menos de 45 graus. Isso fica certo nos telhados, mas o chão dentro de casas e cavernas também fica branco. O que falta?",
+        "answers": [
+          "Uma máscara de abrigo, que diz se há algo acima de cada ponto",
+          "Um limite mais rígido, como 18 graus, para que só superfícies planas recebam neve",
+          "Uma máscara de bordas, para que a neve acumule só nas bordas do telhado"
+        ],
+        "why": "Um telhado e um piso interno apontam para o mesmo lado, então a direção sozinha não os distingue. Uma máscara de abrigo olha de cima para baixo e marca tudo que está coberto. Um limite mais rígido ainda deixa pisos planos passarem, e neve não cai só nas bordas."
+      },
+      {
+        "question": "Você está aplicando desgaste em uma escada de madeira. Onde ela gasta primeiro?",
+        "answers": [
+          "No meio dos degraus, na borda frontal",
+          "Por igual em cada degrau",
+          "Nos cantos perto da parede"
+        ],
+        "why": "Os pés pousam no meio e rolam sobre a borda frontal. Os cantos juntam poeira e mantêm a tinta."
+      }
+    ]
+  },
+  "hint": "As duas pilhas compartilham o mesmo G-buffer. A da esquerda foi pintada uma vez para um dia seco e nunca muda. A da direita reconstrói sujeira, umidade e neve a cada frame a partir de máscaras que a geometria dá de graça: curvatura para bordas lascadas (a tinta vermelha gasta até o aço nu), ambient occlusion para sujeira nas frestas, roughness e metalness para porosidade (madeira e pedra escurecem na chuva, a faixa e os aros de aço não), altura para poças que espelham o céu e o componente vertical da normal para neve só nos topos. Escolha uma máscara para ver a entrada à esquerda e a máscara à direita."
+}

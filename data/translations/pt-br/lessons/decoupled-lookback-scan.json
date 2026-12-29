@@ -1,0 +1,42 @@
+{
+  "source": "49be8194bd3b",
+  "name": "Scan de passo único com decoupled look-back",
+  "title": "Decoupled look-back: uma soma de prefixos em um passe",
+  "tagline": "publique o que você sabe e some os vizinhos atrás de você até um deles ter a resposta",
+  "text": "A soma de prefixos usual na GPU toca nos dados mais de uma vez: faz scan de cada bloco, faz scan dos totais dos blocos e depois volta somando. O custo está no tráfego de memória, então o sonho é um único passe, lendo cada item uma vez e escrevendo uma vez.\n\nO passo único óbvio encadeia os blocos. Cada um espera o anterior dizer qual é o total acumulado, soma o próprio e passa adiante. Isso serializa a máquina na latência de mensagem. No exemplo de Merrill e Garland, uma Tesla C2050 com 600 ciclos para passar uma mensagem e blocos de 256 números estaciona perto de 490 milhões de itens por segundo, onde a memória aguentaria cerca de 18 bilhões.\n\nO ==decoupled look-back== quebra a corrente. Um bloco primeiro publica a soma dos próprios itens, sem precisar de ninguém. Para achar seu valor inicial, ele caminha para trás: se um predecessor tem só sua ==soma local==, soma esse valor e dá mais um passo atrás; assim que encontra um com o ==prefixo inclusivo== completo, soma esse e para. Algumas somas são feitas duas vezes e, em troca, ninguém espera por uma fila longa. A biblioteca CUB da NVIDIA usa o método, e seus autores relatam vazão próxima à de uma cópia simples de memória.\n\nO porém é que um bloco pode ficar girando em uma flag que outro bloco ainda não definiu. Se a GPU não promete que o outro bloco voltará a rodar, o dispatch pode travar. Essa promessa, ==forward progress==, falta em várias APIs gráficas e dispositivos, razão pela qual código portável precisa de um fallback.",
+  "sections": {
+    "When to use it": "Use quando scan, compactação ou radix sort sobre milhões de itens aparecer no seu profiler e você controlar em quais GPUs ele roda, ou puder manter um fallback. Para arrays pequenos, ou onde a versão simples de três passes já cabe no orçamento, fique com a simples: ela não trava.",
+    "Implementation example": "```\n// state[p] guarda uma flag (NONE, AGGREGATE, PREFIX) e um valor\np     = atomicAdd(nextPartition, 1)       // ids seguem a ordem em que os blocos iniciam\nlocal = reduceTile(p)\nstate[p] = (p == 0) ? PREFIX|local : AGGREGATE|local\nprev = 0; j = p - 1\nwhile p > 0:\n    s = load(state[j])                    // acquire\n    if flag(s) == PREFIX:    prev += value(s); break\n    if flag(s) == AGGREGATE: prev += value(s); j -= 1\n    else if ++spins > LIMIT: prev += reduceTile(j); j -= 1; spins = 0   // fallback\n    if j < 0: break\nstate[p] = PREFIX|(prev + local)           // release\nwriteScan(tile p, starting at prev)\n```",
+    "Common mistakes": "Escrever a flag antes de o valor ficar visível, fazendo um leitor pegar um número antigo. Numerar blocos pelo índice de dispatch, fazendo um bloco ativo esperar por um que ainda nem começou. Girar sem limite em hardware sem garantia de progresso. Empacotar flag e valor em 32 bits e deixar a soma estourar os bits restantes. Testar em apenas um fabricante, onde o travamento nunca aparece."
+  },
+  "question": {
+    "question": "Seu scan de passo único funciona corretamente em uma placa NVIDIA de desktop, mas às vezes trava o dispositivo em uma GPU integrada. Qual é a causa mais provável?",
+    "answers": [
+      "Um tile gira esperando um predecessor que o escalonador não garante executar enquanto outros esperam",
+      "O prefixo inclusivo estoura 32 bits lá, porque a GPU integrada processa tiles menores primeiro",
+      "Os descritores não foram limpos, então cada tile lê um prefixo pronto que sobrou do frame anterior"
+    ],
+    "why": "Um travamento aponta para o loop de espera. Sem forward progress, um tile esperando pode impedir o outro de rodar. Descritores antigos ou overflow produzem números errados rapidamente, não um dispatch preso.",
+    "practice": [
+      {
+        "question": "Para eliminar o travamento, um colega adiciona um limite de giros: depois dele, o tile reduz por conta própria a entrada do predecessor travado e segue em frente. O que ainda precisa ser verdade para isso ser seguro?",
+        "answers": [
+          "A entrada do predecessor continua intacta, sem ter sido sobrescrita por um tile anterior",
+          "O predecessor já definiu sua flag de agregado, para que o valor recomputado bata com ela",
+          "O dispatch tem um único tile por grupo de threads, para que dois tiles não recomputem o mesmo"
+        ],
+        "why": "Recomputar lê os dados de origem novamente, então um scan in-place que os sobrescrevesse quebraria. Um tile que já tivesse publicado seu agregado não estaria travado, e recomputação duplicada é apenas trabalho extra."
+      },
+      {
+        "question": "Uma compactação de 3.000 itens por frame roda um scan de três passes que quase não aparece no profiler. Propõem reescrever com look-back. O que você diz?",
+        "answers": [
+          "Mantenha: a economia está no tráfego de memória em arrays grandes, e o caminho novo traz risco de travamentos",
+          "Faça: um passe sempre vence três, já que cada dispatch tem um custo fixo independente do tamanho",
+          "Faça: o look-back corta pela metade o número de somas, o que importa mais quando os arrays são bem pequenos"
+        ],
+        "why": "Nesse tamanho, a largura de banda economizada é desprezível. O look-back faz algumas somas duas vezes, não menos, e exige sincronização cuidadosa e testes em cada fabricante."
+      }
+    ]
+  },
+  "hint": "Cada bloco publica sua própria soma (amarelo) de imediato, depois caminha para trás somando amarelos até encontrar um total acumulado (verde). Ninguém espera por uma fila longa, e cada número é lido uma vez. Congele um bloco antes de ele publicar, com o resgate desligado, para ver o porém."
+}

@@ -1,0 +1,94 @@
+{
+  "source": "29c0a4814ee2",
+  "name": "Blend shapes e animação facial",
+  "title": "Blend shapes: animação facial em jogos",
+  "tagline": "sliders que abrem o queixo, erguem uma sobrancelha e fazem a boca falar",
+  "text": "Abra o queixo de um personagem de jogo e a boca fica certa. Faça-o sorrir, e isso também fica certo. Faça os dois ao mesmo tempo e os lábios se atravessam, como à esquerda na demo. Cada forma foi esculpida separadamente, e ambas movem os cantos da boca.\n\nUm ==blend shape== desse tipo começa como uma cópia do rosto neutro que um artista modifica, por exemplo abrindo a boca. O jogo guarda apenas a diferença: o quanto cada vértice, cada ponto da superfície, se moveu. Um peso entre 0 e 100% diz quanto disso somar. Formas podem ser misturadas, então algumas dezenas criam muitíssimas expressões. O ARKit da Apple usa 52.\n\nSomar é também o que dá errado. Quando duas formas empurram o mesmo vértice, ele se move o dobro. Uma ==forma corretiva== (corrective shape) é mais uma diferença esculpida, e ela aparece apenas enquanto o queixo está aberto e a boca sorri. Desligue “Corrective on right” e os dois rostos falham do mesmo jeito.\n\nO custo é memória e escultura. Cada forma guarda uma distância para cada vértice que move, e cada par que entra em conflito precisa da sua própria correção.",
+  "sections": {
+    "When to use it": "Use blend shapes para o detalhe do rosto (lábios, sobrancelhas, bochechas, pálpebras) e sempre que os mesmos pesos precisarem vir de captura, lip sync e sliders. Use ossos faciais quando o orçamento de memória ou skinning for apertado (mobile, multidões, avatares de VR) ou quando a cabeça precisar escalar, esticar ou ser estilizada. Comprima shapes em ossos para o nível mais baixo. Use um híbrido de ossos, blend shapes e mapas de rugas para personagens principais. Não construa um rosto de 52 shapes para um personagem pequeno na tela ou desenhado em 2D: troque de 6 a 9 sprites de boca (o Rhubarb gera exatamente isso) e adicione uma piscada. Não dependa apenas de lip sync guiado por áudio para cutscenes principais; use-o como camada base sob passadas manuais ou de captura.",
+    "Implementation example": "```\n// delta blend shapes: rosto = neutro + soma(peso * delta)\nfor each vertex v: pos[v] = neutral[v] + sum over ACTIVE shapes i of w[i] * delta[i][v]\n// corretiva: aparece apenas quando ambos os shapes estão ativos\nw[cornerPlusOpen] = w[mouthSmileLeft] * w[jawOpen]\n// viseme -> pesos faciais, suavizados\ntarget = visemeTrack.sample(t + 0.05)                // um pouco antes: lábios antecipam o som. { oh: 0.8, sil: 0.2 }\nhalf   = target.isLipClosure ? 0.015 : 0.04          // m, b e p precisam fechar totalmente\nfor shape in mapping: w[shape] = damp(w[shape], mapped(target, shape), half)\n// olhos\nif t > nextSaccade:  eyeGoal = lookTarget + randomOffset(<= 5 deg);  nextSaccade = t + random(0.5, 2.0)\neyes.rot  = moveToward(eyes.rot, eyeGoal, 600 deg/s)  // salto rápido\nhead.rot  = follow(eyes.rot, delay = 0.05 .. 0.1 s)\nif t > nextBlink:    playBlink(0.15);  nextBlink = t + random(3, 5)\n// memória: shapes * affectedVertices * 3 floats * 4 bytes\n// 52 * 20000 * 12 = cerca de 12.5 MB, só posições; normais somam o mesmo tanto\n```",
+    "Common mistakes": "Deixar pesos sem limite (unclamped), ou subir mouthClose sem jawOpen. No conjunto do ARKit, mouthClose sela os lábios sobre um queixo aberto, então sozinho ele empurra um lábio através do outro. Limite todo peso, mantenha mouthClose menor ou igual a jawOpen e adicione corretivas. Confundir esquerda e direita: os nomes do ARKit são relativos ao rosto, não ao espectador, e a imagem da câmera é espelhada, então teste com uma piscadela de um olho só. Enviar visemes de áudio crus direto para a boca sem suavização, fazendo-a tremer; suavize os pesos e deixe a forma começar um pouco antes do som. Manter todos os shapes em todo nível de detalhe: cabeças distantes devem descartar shapes ou trocar para ossos, e o custo de GPU escala com os shapes ativos, então pule pesos zerados. Não dar sacadas nem piscadas aos olhos, o que cria um olhar morto. Deixar o lip sync e a captura escreverem nos 52 canais, fazendo o sync apagar as sobrancelhas; divida parte superior e inferior do rosto entre as fontes."
+  },
+  "family": {
+    "intro": "Formas de deformar um rosto, do básico consagrado aos híbridos completos de hoje.",
+    "rows": [
+      {
+        "name": "Ossos faciais (juntas)",
+        "when": "clássico",
+        "idea": "Juntas ao redor da boca, sobrancelhas e pálpebras movem grupos de vértices por skinning.",
+        "cost": "algumas dezenas a algumas centenas de juntas",
+        "good": "Memória minúscula, rápido e funciona com qualquer sistema de animação e com escala.",
+        "bad": "Difícil obter formas finas e esculpidas; exige pesos de skinning cuidadosos."
+      },
+      {
+        "name": "Delta blend shapes",
+        "when": "clássico",
+        "idea": "Guarda o deslocamento dos vértices alterados para cada pose e soma a combinação ponderada à mesh neutra.",
+        "cost": "memória cresce com shapes x vértices; tempo de GPU com shapes ativos",
+        "good": "Exatamente a forma esculpida; pesos fáceis de capturar, misturar e fazer retarget.",
+        "bad": "Linear: combinações ficam estranhas sem corretivas."
+      },
+      {
+        "name": "Formas corretivas e de combinação",
+        "when": "2000",
+        "idea": "Shapes extras que ativam perto de uma pose ou quando vários pesos estão altos juntos.",
+        "cost": "dezenas a centenas de shapes extras",
+        "good": "Corrige as sobreposições da mistura linear.",
+        "bad": "O trabalho de autoria cresce rápido com as combinações."
+      },
+      {
+        "name": "Blend shapes comprimidos em ossos",
+        "when": "2013",
+        "idea": "Ajusta a animação de blend shapes escaneada a um rig pequeno de ossos e mantém o detalhe fino em mapas de rugas misturados.",
+        "cost": "cerca de 70 ossos e uma mesh de 3.000 pontos para Digital Ira",
+        "good": "Cabe num orçamento de jogo e mantém o visual escaneado.",
+        "bad": "Solução offline; perde o que os ossos não conseguem expressar."
+      },
+      {
+        "name": "Visemes guiados por áudio (JALI)",
+        "when": "2016",
+        "idea": "Gera animação de queixo e lábios a partir do áudio e de uma transcrição num rig baseado em FACS.",
+        "cost": "uma solução offline ou em tempo real por fala",
+        "good": "Lip sync para todo idioma e toda fala com pouco trabalho de animador.",
+        "bad": "Parece genérico sem uma passada para olhos, sobrancelhas e cabeça."
+      },
+      {
+        "name": "Conjunto de captura estilo FACS (ARKit 52)",
+        "when": "2017",
+        "idea": "Um conjunto fixo de 52 coeficientes nomeados que a câmera de um celular reporta a cada frame.",
+        "cost": "um celular com câmera de profundidade; um peso por shape",
+        "good": "Um padrão compartilhado por captura, lip sync e muitos formatos de avatar.",
+        "bad": "52 shapes são grossos para rostos principais; esquerda e direita são relativos ao rosto."
+      },
+      {
+        "name": "Híbrido de juntas, shapes e mapas (MetaHuman)",
+        "when": "2021",
+        "idea": "Uma descrição de rig que avalia corretivas, transformações de juntas, pesos de blend shapes e pesos de mapas animados a partir de poucos controles.",
+        "cost": "uma avaliação de rig em runtime por rosto",
+        "good": "Qualidade de personagem principal com captura resolvida por celular ou câmera de capacete.",
+        "bad": "Pesado; preso às ferramentas e licença da Epic."
+      }
+    ]
+  },
+  "question": {
+    "question": "A boca quebra apenas quando o sorriso e a abertura do queixo estão ambos fortes. Como você preserva as duas poses solo já aprovadas?",
+    "answers": [
+      "Acione um delta corretivo pelo produto dos dois pesos",
+      "Reduza os pesos de ambos os shapes sempre que um deles estiver ativo",
+      "Asse o sorriso combinado na mesh neutra para todas as poses"
+    ],
+    "why": "O produto zera em qualquer um dos eixos. A correção consegue consertar o canto do espaço de controle deixando cada shape original intacto.",
+    "practice": [
+      {
+        "question": "Uma cutscene tem 30 personagens. Cada um guarda 52 shapes faciais como três números de 32 bits para todos os 40.000 vértices do corpo, mas só 5.000 deles estão na cabeça. O que economiza mais memória?",
+        "answers": [
+          "Guardar os shapes apenas para a cabeça, em números de 16 bits",
+          "Mover todos os 52 shapes da mesh para texturas",
+          "Fazer todos os personagens compartilharem um único esqueleto"
+        ],
+        "why": "Um shape facial não move as pernas, então sete de cada oito vértices guardados são zeros. Manter só a cabeça corta 749 MB para 94 MB, e números de 16 bits cortam isso pela metade de novo. Em texturas, os zeros ainda ocupam espaço, e um esqueleto é minúsculo comparado aos shapes."
+      }
+    ]
+  },
+  "hint": "Arraste pelas sílabas. Os lábios se encostam no B e abrem no A. Desligue a fala para posar o queixo manualmente. Teste o sorriso e o queixo separados, depois juntos."
+}

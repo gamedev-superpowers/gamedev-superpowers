@@ -1,0 +1,52 @@
+{
+  "source": "f8592eabd545",
+  "name": "Soma de prefixos paralela (scan)",
+  "title": "Soma de prefixos paralela (scan) na GPU",
+  "tagline": "transforme contagens em posições iniciais para um milhão de itens de uma vez",
+  "text": "Um sistema de partículas tem um milhão de slots e algumas centenas de milhares morreram neste frame. Você quer as vivas compactadas no início para que o próximo draw toque só nelas. Na CPU, você faria um loop mantendo um contador. Na GPU, um milhão de threads seguram uma partícula cada e nenhuma sabe quantas partículas vivas vêm antes dela.\n\nA ==soma de prefixos==, ou ==scan==, responde a isso. Dada uma lista de números, ela devolve, para cada posição, a soma de tudo o que vem antes: [1, 0, 1, 1] vira [0, 1, 1, 2]. Passe 1 para cada partícula viva e 0 para cada morta, e cada viva recebe seu novo slot. Isso é ==compactação de stream==, e o scan também é a base do radix sort, da montagem de listas de luzes por tile e da alocação de memória na GPU.\n\nParece sequencial, mas paraleliza. A versão de Hillis e Steele soma o valor 1, 2, 4, 8... posições à esquerda em log2(n) passos, o que é simples, mas faz n log n somas. A versão eficiente em trabalho de Blelloch (1990) sobe somando em uma árvore e empurra as somas parciais de volta para baixo: o dobro de passos, mas só cerca de 2n somas. O GPU Gems 3 (capítulo 39) mostra isso em shared memory; versões modernas de passo único, como o decoupled look-back de Merrill e Garland (2016), fazem scan de bilhões de itens por segundo, quase tão rápido quanto copiá-los.",
+  "sections": {
+    "When to use it": "Use scan sempre que muitas threads de GPU precisem descobrir seu lugar em uma saída: compactar partículas vivas ou instâncias visíveis, radix sort, montar listas de luzes por tile, offsets de histogramas e alocar saídas de tamanho variável. Se só um total for necessário, uma redução basta; se a ordem não importar, um contador atômico é mais simples.",
+    "Implementation example": "```\n// scan exclusivo de Blelloch de um tile em shared memory (n = 2 * threads)\nfor (uint d = 1; d < n; d <<= 1) {               // up-sweep: monta as somas parciais\n  barrier();\n  uint i = (tid + 1) * 2 * d - 1;\n  if (i < n) s[i] += s[i - d];\n}\nif (tid == 0) { total = s[n - 1]; s[n - 1] = 0; }\nfor (uint d = n >> 1; d >= 1; d >>= 1) {        // down-sweep: empurra de volta para baixo\n  barrier();\n  uint i = (tid + 1) * 2 * d - 1;\n  if (i < n) { uint t = s[i - d]; s[i - d] = s[i]; s[i] += t; }\n}\nbarrier();\n```",
+    "Common mistakes": "Esquecer barreiras entre passos, fazendo threads lerem somas escritas pela metade. Confundir scan inclusivo e exclusivo, o que desloca toda saída em um. Usar um único contador atômico global para compactação esperando ordem estável. Conflitos de banco em shared memory na versão em árvore que a deixam várias vezes mais lenta. Ler o total de volta para a CPU para dimensionar o próximo dispatch em vez de escrevê-lo em um buffer de argumentos indiretos.",
+    "Why it matters today": "O scan é um dos poucos blocos de construção de GPU que sempre reaparecem. Todo radix sort na GPU é construído sobre ele e, por meio da ordenação, também estão partículas transparentes, algumas estruturas de ray tracing e Gaussian splats. APIs modernas adicionaram operações de prefixo de wave e subgroup, para que as 32 ou 64 threads de uma wave façam scan dos seus valores em uma única chamada nativa."
+  },
+  "question": {
+    "question": "Cada partícula viva chama atomicAdd para pegar seu lugar na saída. O resultado está certo, mas a ordem muda a cada frame, então as partículas piscam e deixam de ficar ordenadas por profundidade. O que um scan faz melhor?",
+    "answers": [
+      "Ele conta as partículas vivas antes de cada uma, então a ordem se mantém",
+      "Ele remove as partículas que duas threads escreveram ao mesmo tempo",
+      "Ele dá a cada thread sua própria memória, então os atômicos rodam mais rápido"
+    ],
+    "why": "Um contador atômico entrega posições na ordem em que as threads chegam, e isso varia. Um scan sobre as flags de vivas preserva a ordem da entrada. Nada foi escrito duas vezes, e um scan dispensa contador atômico.",
+    "practice": [
+      {
+        "question": "Você compacta faíscas vivas com um scan exclusivo e escreve seu último valor na contagem de instâncias do draw indireto. Uma faísca some sempre que o último slot do buffer está vivo. O que você muda?",
+        "answers": [
+          "Somar a última flag de viva ao último valor do scan para obter a contagem",
+          "Tornar o scan inclusivo e deixar o passe de scatter como está",
+          "Ler o total de volta para a CPU e dimensionar o draw a partir de lá"
+        ],
+        "why": "Um scan exclusivo soma apenas o que vem antes de cada slot, então a última faísca não entra no último valor. Um scan inclusivo deslocaria todas as saídas em uma posição, e um readback traria o mesmo número faltando tarde demais."
+      },
+      {
+        "question": "Sua compactação de grama faz scan de um milhão de flags em tiles de 512. As folhas do primeiro tile caem no lugar certo, mas todo tile seguinte recomeça no slot zero e as sobrescreve. O que está faltando?",
+        "answers": [
+          "Um scan dos totais de cada tile, somado de volta aos elementos de cada tile",
+          "Uma barreira antes de cada tile escrever seus resultados locais no buffer",
+          "Um offset fixo para cada tile, igual ao seu índice vezes 512"
+        ],
+        "why": "Cada tile só conhece as próprias somas, então precisa da contagem de vivas de todos os tiles anteriores. Uma barreira dentro de um grupo não fornece isso, e offsets fixos deixam buracos onde havia folhas mortas."
+      },
+      {
+        "question": "Alguns milhares de pedaços de destroços opacos passam por culling na GPU, e os sobreviventes podem ser desenhados em qualquer ordem. Um colega planeja um scan em três níveis para compactá-los. O que você sugere?",
+        "answers": [
+          "Um contador atômico que dá a cada sobrevivente o próximo slot livre",
+          "O scan planejado, para que os destroços mantenham a ordem de um frame para o outro",
+          "Uma redução sobre as flags que soma quantos pedaços sobreviveram"
+        ],
+        "why": "Nada aqui depende de ordem, então o contador atômico é a ferramenta mais simples. O scan paga por uma ordem de que ninguém precisa, e uma redução dá o total, mas não um slot para cada pedaço."
+      }
+    ]
+  },
+  "hint": "Uma soma de prefixos transforma uma lista de contagens em uma lista de posições iniciais. Cada linha é um passo paralelo: todas as setas de uma linha acontecem ao mesmo tempo, uma thread cada. Hillis-Steele soma o valor d posições à esquerda para cada elemento, dobrando d a cada passo: poucos passos, mas faz n log n somas. O scan eficiente em trabalho de Blelloch monta somas parciais subindo uma árvore e as empurra de volta para baixo: o dobro de passos, mas apenas cerca de 2n somas, o que importa quando n chega a milhões. A linha de baixo usa o resultado para compactação de stream: cada 1 na entrada é uma partícula viva, e seu valor de scan é o slot para onde ela vai."
+}

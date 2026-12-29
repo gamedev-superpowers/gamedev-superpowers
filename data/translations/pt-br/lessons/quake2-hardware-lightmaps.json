@@ -1,0 +1,44 @@
+{
+  "source": "38c2e3761e7f",
+  "name": "Quake II: do surface cache aos lightmaps da GPU",
+  "title": "Lightmaps do Quake II: do surface cache à GPU",
+  "tagline": "Pare de fazer o bake da parede e da luz em uma só imagem; deixe a placa multiplicar as duas.",
+  "text": "O renderizador por software do Quake multiplicava a textura de uma parede pelo seu lightmap na CPU e guardava o resultado em um cache. O ==Quake II== (1997) saiu com suporte a OpenGL, em que a placa de vídeo pode fazer essa multiplicação sozinha. O renderizador GL dele não tem surface cache.\n\nQuando um nível carrega, o lightmap pequeno de cada parede, uma amostra a cada 16 texels, é empacotado em texturas compartilhadas de 128 por 128. Na hora de desenhar, a placa lê a textura da parede em uma ==texture unit== e o lightmap em uma segunda, e os multiplica. Em uma placa sem multitextura, as paredes são desenhadas duas vezes, e a segunda passada é misturada sobre a primeira como uma multiplicação.\n\nO que o cache fazia de graça agora exige trabalho. Quando uma lâmpada pisca ou um foguete ilumina um corredor, a CPU reconstrói o lightmap daquela parede e faz o upload de novo. Uma luz que liga ou desliga muda o próprio trecho no lugar. Uma luz passageira escreve em uma textura de rascunho, para que o trecho pré-calculado sobreviva.\n\nO renderizador por software foi lançado junto, com surface cache e tudo, então um único jogo mostra os dois designs.",
+  "sections": {
+    "When to use it": "Mantenha a cor da superfície e a luz pré-calculada em texturas separadas sempre que o hardware puder amostrar as duas em uma só passada. Isso economiza memória e permite que uma única textura repetível sirva a muitas paredes iluminadas de forma diferente.",
+    "Implementation example": "Uma parede de 128 por 64 texels precisa de 9 por 5 amostras de luz. Fazer o bake dela na cor, como faz um cache, gera 8.192 texels. Mantê-las separadas guarda 45 amostras ao lado de uma textura compartilhada, e uma oscilação reenvia só essas 45.",
+    "Why it matters today": "Albedo vezes lightmap ainda é como a luz pré-calculada é desenhada. Os hábitos em volta também sobreviveram: empacotar mapas pequenos em atlas, ordenar os desenhos por textura e enviar só o que mudou.",
+    "Timeline": "1996|O Quake sai com um renderizador por software e um surface cache.\n1997|O Quake II sai com renderizadores por software e OpenGL.",
+    "Common myths": "“O hardware tornou as luzes dinâmicas de graça.” No Quake II a CPU ainda calcula cada lightmap alterado; a placa só faz a multiplicação."
+  },
+  "question": {
+    "question": "Depois que um foguete passa voando, uma mancha clara continua na parede até o nível recarregar. O que foi feito errado?",
+    "answers": [
+      "A luz em movimento foi escrita dentro do trecho pré-calculado",
+      "O atlas de lightmaps foi empacotado sem nenhuma margem",
+      "As chamadas de desenho foram ordenadas por albedo antes do atlas"
+    ],
+    "why": "Uma luz temporária pertence a uma textura de rascunho, ou os valores pré-calculados precisam ser restaurados quando ela sai.",
+    "practice": [
+      {
+        "question": "Um nível com muitas lâmpadas piscando gasta o frame enviando texturas. O que você tenta primeiro?",
+        "answers": [
+          "Reduzir ou juntar as áreas que essas lâmpadas tocam",
+          "Mover todos os lightmaps para um atlas bem grande",
+          "Desenhar as paredes iluminadas em duas passadas em vez de uma"
+        ],
+        "why": "O custo do upload segue o número de texels que mudam. O tamanho do atlas e o número de passadas não o reduzem."
+      },
+      {
+        "question": "Você porta um renderizador com surface cache para uma GPU com duas texture units. O que pode ser apagado?",
+        "answers": [
+          "O cache de texels combinados e o seu descarte",
+          "O código que recalcula os valores de luz animados",
+          "As camadas de lightmap pré-calculadas para as luzes que ligam e desligam"
+        ],
+        "why": "A placa combina cor e luz por pixel. Os valores de luz ainda precisam ser calculados quando as luzes mudam."
+      }
+    ]
+  },
+  "hint": "Toque em qualquer ponto do salão para jogar um sinalizador, ou segure para jogar mais. Cada parede que ele atravessa precisa de um novo mapa de luz, e os frames mostram quais. A fornalha pisca, então alguns mapas mudam o tempo todo. Eles vão para a página de rascunho no canto inferior esquerdo, e os mapas pré-calculados ao lado ficam como estavam. Toque em uma lâmpada ou em um olho para ligá-la ou desligá-la: isso muda os próprios mapas pré-calculados, uma vez. Parede, Luz e Ambos mostram as duas imagens que a placa multiplica. Depois deixe os sinalizadores escreverem nos mapas pré-calculados e espere um apagar. Teclas: espaço joga, 1 a 3 escolhem a imagem, 4 troca onde os sinalizadores escrevem, 5 carrega o nível de novo."
+}

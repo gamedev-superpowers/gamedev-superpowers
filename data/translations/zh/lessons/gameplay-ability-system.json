@@ -1,0 +1,33 @@
+{
+  "source": "c705fe82bfe5",
+  "name": "技能系统：标签、消耗与冷却",
+  "title": "技能系统：标签、消耗与冷却",
+  "tagline": "一套规则管住所有技能",
+  "text": "法师明明被眩晕了，却照样冲刺溜走了。写火球术的人记得检查眩晕，写冲刺的人忘了。只有三个技能时这很好查；有四十个技能时，每加一种新状态就得改四十个地方。\n\n==技能系统==（ability system）在所有技能前面立起同一道门。每个技能声明自己的消耗、释放后要冷却多久、以及什么会阻止它。由同一个函数读这张清单并给出允许或拒绝，不管玩家是按了键还是触发了快捷方式。阻止技能的条件写成==标签==（tags），比如 Stunned 或 Silenced 这样的短标识。状态效果给角色贴上标签，结束时再撕掉。新做的冰冻法术只要也贴上 Stunned，所有技能都不用改一行代码。\n\n在演示中，两个机器人收到完全相同的按键。上面那个在每个技能里各自写判断，于是晕着也能冲刺，治疗没冷却好也能放。下面那个有统一的大门。\n\n代价是被拒绝时更难排查，因为原因往往是别处贴上的标签。要记录是谁贴的每一个标签。你本来就需要这个：当两个法术同时沉默法师，较短的那个结束时，较长的那个必须继续生效。",
+  "sections": {
+    "When to use it": "适合拥有大量技能、增益和状态效果的动作游戏与 RPG，尤其是多人游戏或多名策划协作加内容时。只有三个动作的平台跳跃游戏不需要搬一整套框架。",
+    "Implementation example": "```\nability Fireball { cost: Mana 20; cooldown: 4 s; blockedBy: [State.Stunned, State.Silenced]; requires: [Weapon.Staff] }\ncanActivate(owner, ab):\n    return owner.tags.hasAll(ab.requires) and not owner.tags.hasAny(ab.blockedBy)\n       and owner.attr[ab.costAttr] >= ab.cost and not owner.tags.has(ab.cooldownTag)\nactivate(owner, ab):\n    if not canActivate(owner, ab): return Fail(reason)\n    applyEffect(owner, Cost(ab)); applyEffect(owner, Cooldown(ab.cooldownTag, ab.cooldown))\n    ab.run(owner)\n// 眩晕只是一个赋予 State.Stunned 持续 2 s 的效果；所有技能都会遵守它\n```",
+    "Common mistakes": "在每个技能里分别写眩晕、沉默和死亡判断，总会漏掉一两个。把冷却存成零散的临时计时器，存档和网络同步根本管不到。效果永久修改属性却没法撤销。给一个只有五个动作的游戏硬上整套重型框架（比如 Unreal 的 GAS）。"
+  },
+  "question": {
+    "question": "两个法术同时赋予了沉默。较短的那个到期后，玩家竟然又能施法了。到期时应该移除什么？",
+    "answers": [
+      "只移除到期效果自己的那份赋予，保留另一个来源",
+      "清除共享的沉默标志，再等另一个法术重新刷新它",
+      "移除所有冷却标签，同时保留第一个沉默计时器"
+    ],
+    "why": "分开记录来源，才能让生效中的标签一直保留到最后一个持有者释放它为止。",
+    "practice": [
+      {
+        "question": "你的游戏有 40 个技能。策划每加一种冰冻或沉默之类的新效果，程序就得给这 40 个技能都加一遍判断。怎么根治？",
+        "answers": [
+          "让效果给角色贴标签，每个技能只声明会阻止自己的标签",
+          "所有技能继承同一个庞大的 CanCast 函数，为每种效果写重载",
+          "在输入代码里维护一个包含所有效果的 switch，决定哪个键能按"
+        ],
+        "why": "新效果只需贴上技能已经声明过的标签，任何技能都不用改。庞大的基类和输入层的 switch 在每次加新效果时都得修改，而且输入层还管不到不通过按键触发的技能。"
+      }
+    ]
+  },
+  "hint": "玩家不停按所有技能键，同时大块头会时不时把他们打晕。粉色机器人放出了不该放的技能。"
+}

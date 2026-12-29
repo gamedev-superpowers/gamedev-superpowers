@@ -1,0 +1,33 @@
+{
+  "source": "829177fce4eb",
+  "name": "Signed distance fields",
+  "title": "Signed distance fields (SDF): fontes e formas",
+  "tagline": "Guarde a distância de cada pixel até a borda e ela continua nítida em qualquer tamanho",
+  "text": "Um ícone de estrela é guardado numa imagem de apenas 32 pixels de largura. Amplie oito vezes e sua borda vira uma faixa larga e borrada. Cada pixel da imagem, um texel, só sabe quanto dele a estrela cobre. Entre dois texels, a placa de vídeo só consegue misturar essas quantidades.\n\nAgora guarde outra coisa nos mesmos texels: a distância até a borda mais próxima, positiva dentro da estrela e negativa fora. Isso é um ==signed distance field==. Ao longo de uma borda reta a distância muda de forma uniforme, então a mistura de dois vizinhos dá a distância real no meio. O contorno está onde o valor cruza o zero. Um shader acha essa linha em qualquer tamanho e suaviza através dela por cerca de um pixel de tela para manter a borda limpa.\n\nCompare as duas estrelas na demo enquanto o zoom entra e sai. A de baixo mantém os lados retos, mas suas pontas saem levemente arredondadas. Perto de um canto duas bordas competem, e um único número só descreve a mais próxima.\n\nUm ==campo multicanal== guarda bordas diferentes em canais de cor diferentes e preserva os cantos. Ele precisa de três canais onde o campo simples usa um, e dá mais trabalho para gerar. Linhas mais finas que um texel se perdem nos dois casos.",
+  "sections": {
+    "When to use it": "Texto, ícones e decals que precisam continuar nítidos sob zoom, rotação ou perspectiva (UI no espaço do mundo, menus em VR, HUDs escaláveis); contornos e brilhos baratos; formas procedurais em shaders; efeitos com ray-march; e sombras suaves ou AO a partir de distance fields de mesh pré-calculados. Não é ideal para fotos detalhadas ou traços muito finos menores que um texel do campo.",
+    "Implementation example": "```\n// offline: para cada texel, distância com sinal até o contorno da forma, escalada para 0..1\nsdf[x,y] = clamp(0.5 + signedDistance(x, y) / (2 * RANGE), 0, 1)\n\n// fragment shader (canal único)\nd = sample(sdfTex, uv).a\nw = fwidth(d)                          // cerca de um pixel de tela em unidades do campo\nalpha   = smoothstep(0.5 - w, 0.5 + w, d)\noutline = smoothstep(0.5 - OUTLINE - w, 0.5 - OUTLINE + w, d)\ncolor   = mix(outlineColor, fillColor, alpha) * max(alpha, outline)\n\n// msdf: d = median(s.r, s.g, s.b)\n```",
+    "Common mistakes": "Gerar o campo com uma faixa de distância pequena demais, cortando contornos e sombras ou causando aliasing quando reduzido. Pouco espaçamento no atlas, fazendo glifos vizinhos vazarem uns nos outros. Usar largura fixa no smoothstep em vez de fwidth, gerando texto serrilhado quando pequeno e borrado quando grande. Esperar que um SDF de canal único mantenha cantos vivos. Comprimir texturas SDF com formatos em blocos que adicionam erro bem na borda de 0,5."
+  },
+  "question": {
+    "question": "Um rótulo em distance field fica limpo numa escala e ganha uma borda larga e borrada quando ampliado. Os cantos estão bons. O que deve mudar?",
+    "answers": [
+      "Definir a largura do limiar a partir das derivadas de tela da distância",
+      "Aumentar o intervalo fixo de distância em torno do cruzamento de zero",
+      "Trocar para três canais e manter o intervalo fixo"
+    ],
+    "why": "Uma largura constante no espaço da textura expande na tela. Derivadas estimam quanto a distância muda ao longo de um pixel de saída.",
+    "practice": [
+      {
+        "question": "Um shader sempre suaviza a borda de um ícone entre 0,45 e 0,55 no distance field. Ícones pequenos ficam serrilhados e os grandes borrados. O que deve definir a largura dessa suavização?",
+        "answers": [
+          "A variação da distância ao longo de um pixel de tela",
+          "Nada: cortar seco em 0,5 e deixar o 4x MSAA suavizar",
+          "O tamanho do ícone, com uma mistura entre níveis de mip"
+        ],
+        "why": "Num ícone grande essa transição cobre vários pixels de tela, e num minúsculo menos de um pixel. fwidth(distance) dá a variação em um pixel, mantendo a borda sempre com cerca de um pixel de suavidade. MSAA suaviza apenas bordas de triângulos, e essa borda fica dentro de um. Níveis de mip deixam a largura fixa como está."
+      }
+    ]
+  },
+  "hint": "À esquerda está a imagem guardada, com apenas 32 pixels de largura. À direita está a mesma estrela, ampliada."
+}

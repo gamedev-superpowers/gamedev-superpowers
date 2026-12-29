@@ -1,0 +1,108 @@
+{
+  "source": "04ca5d1386e5",
+  "title": "Como Factorio caça os bugs que partem um jogo multiplayer",
+  "tldr": {
+    "problem": "Cada jogador roda a fábrica inteira, então ==uma diferença minúscula== entre duas máquinas acaba com o jogo compartilhado.",
+    "trick": "Comparar saves, ==salvar e carregar a cada tick== para expor o estado esquecido, e fixar cada desync no seu tick exato.",
+    "price": "Tudo que afeta o jogo precisa ser ==salvo e iterado na mesma ordem==, incluindo os mods.",
+    "steal": "Teste se um jogo recém-carregado ==se comporta exatamente como o que nunca parou==."
+  },
+  "facts": [
+    [
+      "Estúdio",
+      "Wube Software",
+      "Os relatos vêm do blog semanal do estúdio, o Friday Facts, e da wiki."
+    ],
+    [
+      "Modelo",
+      "lockstep determinístico",
+      "As máquinas enviam só o que os jogadores fazem, e cada uma simula cada tick por conta própria."
+    ],
+    [
+      "Tráfego",
+      "algumas centenas de bytes/s",
+      "É o que uma pessoa digitando consegue gerar, não importa o tamanho do mapa."
+    ],
+    [
+      "Mods",
+      "escritos em Lua",
+      "Os scripts rodam dentro da mesma simulação, então um mod descuidado também pode causar desync."
+    ],
+    [
+      "Multidões",
+      "mais de 200 jogadores",
+      "Grandes eventos da comunidade chegaram a esse tamanho."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Envie os cliques, não o mundo",
+      "text": [
+        "Uma fábrica tem coisas demais para enviar. Então a máquina de cada jogador recebe só as ==entradas dos outros== e calcula o resto. Um mapa com cem objetos custa à rede o mesmo que um com um milhão. [[fff76]]",
+        "O problema: ninguém vê o mundo dos outros, então um pequeno erro nunca é corrigido. Ele cresce até os dois jogos discordarem. Isso é um ==desync==, e o jogador precisa reconectar e baixar o mapa de novo. [[fff76]] [[fff188]]"
+      ]
+    },
+    {
+      "title": "Salvar e carregar, a cada tick",
+      "text": [
+        "Um relatório guarda a cópia do cliente e a do servidor do jogo, para comparação. Ele mostra que elas diferem e não diz por quê. [[wiki]]",
+        "Quase todas as causas acabaram sendo ==estado oculto==: algo não configurado direito ou não salvo. Um desenvolvedor criou um \"modo pesado\" que salva e carrega o jogo a cada tick e reclama quando qualquer coisa muda. Um único arquivo de save revelou quatro problemas diferentes. [[fff63]] [[wiki]]"
+      ],
+      "number": [
+        "4",
+        "bugs encontrados em um único save"
+      ]
+    },
+    {
+      "title": "Um placeholder que apagava chaves",
+      "text": [
+        "Um drone guarda o seu dono, e o dono guarda os drones. A biblioteca que salva os dados dos mods escreveu um placeholder para a segunda visita e só o preencheu depois. O placeholder era nil. [[fff340]]",
+        "Em Lua, atribuir nil a uma chave a apaga. Então os peers salvaram tabelas em ==ordens diferentes==, e os loops rodaram de forma diferente depois de carregar. Escrever 0 como placeholder resolveu. [[fff340]]"
+      ],
+      "number": [
+        "nil para 0",
+        "foi a correção inteira"
+      ]
+    },
+    {
+      "title": "Uma velocidade que ninguém salvou",
+      "text": [
+        "Um desync com dois mods instalados parecia culpa deles: as diferenças eram todas posições de unidades, e um dos mods trata de unidades. Os desenvolvedores pegaram o tick exato, com um biter pisando numa creep, o chão que desacelera. [[fff340]]",
+        "Um grupo de unidades ==guardava em cache a velocidade máxima== a partir do membro mais lento e não a salvava. Um jogador que tinha acabado de carregar o jogo recalculou na creep e obteve um número menor que o dos outros. Agora, uma unidade avisa o seu grupo quando a velocidade dela muda. [[fff340]]"
+      ]
+    },
+    {
+      "title": "Uma segunda cópia descartável do mundo",
+      "text": [
+        "Só o lockstep faria cada clique esperar uma ida e volta. Então o cliente mantém o estado sagrado do jogo e, por cima, um pequeno ==estado de latência== que chuta as suas próprias ações. [[fff302]]",
+        "Cada vez que chega uma notícia, o chute é descartado, copiado de novo e as suas ações ainda não confirmadas são aplicadas outra vez. Um código que decidia o que enviar lendo o chute depois gerou um pacote gigante que derrubava jogadores. [[fff302]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Dê ao jogo um modo que salve e carregue a cada tick, e rode por ele os seus saves piores.",
+    "Faça o relatório de desync trazer os dois estados, para que o jogador possa anexá-lo a um bug.",
+    "Trate cada valor em cache como parte do save, ou recalcule-o do mesmo jeito em todo lugar.",
+    "Mantenha o estado previsto separado do estado real, e nunca deixe decisões do jogo lerem a previsão."
+  ],
+  "avoid": [
+    "Um servidor pode se dar ao luxo de ser dono do mundo e enviar só o que mudou. Aí uma pequena diferença se conserta sozinha.",
+    "A matemática da sua engine difere entre máquinas e você não tem controle sobre isso. O lockstep não vai se sustentar.",
+    "As partidas são curtas e pequenas. Enviar estado custa pouco e poupa meses de caça aos bugs."
+  ],
+  "sources": {
+    "fff340": "Dois desyncs reais, do relatório até uma causa de uma linha.",
+    "fff76": "Por que o jogo usa lockstep e o que isso custa, em palavras simples.",
+    "fff63": "O momento em que o modo pesado apareceu e o que ele estava pegando.",
+    "fff52": "Os primeiros testes de determinismo e a ordenação que quebrava os mapas infinitos.",
+    "wiki": "O que um relatório de desync contém e como o modo pesado é usado hoje.",
+    "fff188": "O que um desync significa para o jogador e o que o estúdio pede que ele envie.",
+    "fff302": "O estado de latência explicado por meio de um bug que derrubava jogadores.",
+    "fff147": "Por que o design peer to peer foi abandonado."
+  },
+  "searchTitle": "Como Factorio caça desyncs em multiplayer",
+  "tried": [
+    "O multiplayer foi escrito primeiro como peer to peer. Entrar, sair e picos de lag precisavam ser combinados entre todos, e a Wube acabou migrando para um servidor.",
+    "Mapas infinitos davam desync o tempo todo em 2014, até um novo teste de determinismo encontrar uma ordenação que organizava itens iguais de forma diferente com compiladores diferentes."
+  ]
+}

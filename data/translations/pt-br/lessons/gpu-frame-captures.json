@@ -1,0 +1,86 @@
+{
+  "source": "fd25fd86c550",
+  "name": "Capturas de frame da GPU",
+  "title": "Captura de frame da GPU com RenderDoc, PIX e Nsight",
+  "tagline": "pare o frame, ordene os eventos por custo e corrija o primeiro da lista",
+  "text": "O profiler de CPU diz que o frame está limitado pela GPU em 20 ms, e isso é tudo o que ele consegue dizer: a GPU roda atrás da CPU em sua própria fila, então amostras de CPU sozinhas não dizem qual draw foi lento. Para ver dentro da GPU, você precisa de outra ferramenta.\n\nUma ==captura de frame da GPU== registra cada comando gráfico de um frame e os dados usados por ele, para que uma ferramenta como RenderDoc, PIX ou Xcode possa reproduzi-lo e deixar você parar em qualquer evento: draws, dispatches e cópias agrupados em passes por ==marcadores de debug==, os render targets depois de cada um, o estado do pipeline, texturas e buffers, além dos tempos quando disponíveis. Um profiler de linha do tempo como o Radeon GPU Profiler mostra quando o trabalho da GPU rodou e se sobrepôs. Antes de capturar, faça um teste barato: reduza a escala de renderização para 50%. Um frame limitado por pixels perde cerca de 75% do seu tempo de GPU; um que mal muda está limitado por vértices, largura de banda, draws minúsculos ou pela CPU.\n\nDepois, capture o pior ponto, ordene os eventos por duração e leia os cinco primeiros. Ferramentas dos fabricantes adicionam ==contadores de hardware==; o método de peak-performance da NVIDIA classifica as unidades da GPU por percentual de pico e indica que acima de 80% na unidade principal significa remover trabalho dela. A reprodução adiciona overhead, então ordene passes pelos tempos da captura e confirme cada correção no jogo rodando.",
+  "sections": {
+    "When to use it": "Use uma captura assim que souber ou suspeitar que a GPU é o gargalo: o tempo de frame acompanha o tempo de GPU, stat unit mostra GPU perto de Frame, ou reduzir a escala de renderização aumenta a taxa de frames. Ela responde “qual passe está caro?” antes de você mexer em um shader, e encontra desperdícios clássicos: um render target em 4K quando deveria ser 1080p, cópias redundantes em tela cheia, um shadow map desenhado duas vezes, centenas de draws minúsculos. Não use captura de um único frame quando a thread da CPU é a barra mais longa (use o profiler de CPU; veja profiling e draw calls), nem para travadinhas ocasionais de compilação de shader, GC ou streaming; esses casos pedem uma linha do tempo de vários frames, como Unreal Insights ou uma captura de timing do PIX. Não capture em uma máquina diferente do seu alvo: uma GPU rápida de desktop esconde o problema de largura de banda de um celular ou headset. Em consoles, você precisa das ferramentas do próprio fabricante da plataforma.",
+    "Implementation example": "```\n// A. timers de GPU no jogo: um par de timestamps por passe\npool = acquireCompletedPoolOrSkipTiming()  // fence protege queries e readback\nscope(name):  writeTimestamp(pool, slot)          // antes do passe\n              ...record the pass...\n              writeTimestamp(pool, slot + 1)      // depois do passe\nendFrame():   resolveQueries(pool, readbackBuf)\n// consulte a fence depois e leia apenas resultados concluídos antes de reciclar slots\nms = (tEnd - tBegin) * tickPeriodNs / 1e6         // Vulkan: limits.timestampPeriod; D3D12: tickPeriodNs = 1e9 / GetTimestampFrequency()\n// B. triagem de gargalo que o agente executa\nfor s in [1.0, 0.75, 0.5]:\n    setRenderScale(s); warmup(60); gpu[s] = median(gpuMs over 300 frames)\npixelBound = (gpu[1.0] - gpu[0.5]) / (0.75 * gpu[1.0])      // 1.0 significa puramente limitado por pixels\nif cpuMs > gpu[1.0]:   report('CPU-bound: use the CPU profiler')\nelif pixelBound > 0.6: report('pixel-bound: check overdraw, shader cost, render-target size')\nelif pixelBound < 0.2: report('not pixel-bound: check vertex work, bandwidth, barriers, tiny draws')\nelse:                  report('mixed: fix the top pass first, then retest')\n```",
+    "Common mistakes": "Confiar nos milissegundos de uma captura feita no editor, com camadas de validação ou runtime de debug ativos, ou com o overhead de eventos de draw da própria engine ligado. Capture uma build de development ou profiling e use os números para ordenar passes, não como verdade absoluta. Ler o tempo de CPU de uma draw call como tempo de GPU. Em D3D12 e Vulkan, o custo de GPU vem de timestamps gravados na linha do tempo da GPU, não de quanto tempo a chamada da API levou. Deixar eventos sem nome. Sem marcadores (eventos PIX, rótulos de debug utils do Vulkan, glPushDebugGroup), a lista vira milhares de draws anônimos; nomeie cada passe e cada recurso grande para que a árvore pareça seu frame graph. Capturar um frame fácil ou capturar apenas uma vez. Pegue o pior ponto, capture duas vezes e espere que variações de clock da GPU alterem os tempos; trave os clocks onde a plataforma permitir (D3D12 tem SetStablePowerState para máquinas de desenvolvimento) e mude apenas uma coisa entre capturas. Otimizar a barra mais longa sem checar se ela está no caminho crítico. Um passe que se sobrepõe ao trabalho de outra fila (async compute) pode não custar nada; leia as raias da linha do tempo no PIX ou RGP antes de decidir. Tratar um overlay como custo. Um overlay de quad overdraw conta blocos de 2×2 pixels sombreados e triângulos pequenos desperdiçam trabalho ali, mas apenas a duração do próprio evento diz se isso importa."
+  },
+  "family": {
+    "intro": "Por onde começar a olhar um frame da GPU, da ferramenta que já está na sua engine ao profiler do fabricante que lê contadores de hardware.",
+    "rows": [
+      {
+        "name": "Debuggers de frame e estatísticas de GPU da engine",
+        "when": "comece aqui",
+        "idea": "Avance passo a passo pelos eventos de draw e render targets no editor e leia o tempo de GPU por passe nas ferramentas da própria engine (Unity Frame Debugger e GPU Usage, Unreal stat gpu e ProfileGPU, Godot Visual Profiler).",
+        "cost": "embutido, sem captura",
+        "good": "nomeia tudo nos termos da sua engine e responde “qual passe?” em um minuto",
+        "bad": "overhead do editor e pouco detalhe de hardware"
+      },
+      {
+        "name": "RenderDoc",
+        "when": "multi-fabricante",
+        "idea": "Capture um frame de Vulkan, D3D11, D3D12, OpenGL ou OpenGL ES (Windows, Linux, Android, Switch) e inspecione eventos, texturas, estado do pipeline, overlays e tempos.",
+        "cost": "gratuito; overhead de reprodução",
+        "good": "uma única ferramenta para a maioria das APIs de PC e Android, ideal para ver o que foi desenhado e por quê",
+        "bad": "sem Metal; contadores exigem suporte AMD ou NVIDIA, e durações por evento são tempos de reprodução"
+      },
+      {
+        "name": "PIX on Windows",
+        "when": "D3D12 no Windows",
+        "idea": "Capture e reproduza frames Direct3D 12, colete médias de tempo e leia durações de início e fim de pipeline em uma linha do tempo com contadores.",
+        "cost": "gratuito; apenas D3D12 para capturas de GPU",
+        "good": "medição precisa por evento, boa linha do tempo de filas, visão de custo de pixel",
+        "bad": "apenas D3D12; contadores do fabricante são mais rasos que os da ferramenta própria do fabricante"
+      },
+      {
+        "name": "Nsight Graphics GPU Trace",
+        "when": "GPUs NVIDIA",
+        "idea": "Faça profiling de frames ao vivo e classifique unidades da GPU por percentual de vazão máxima, com GPU Active, ocupação e motivos de stall.",
+        "cost": "gratuito; GPUs NVIDIA; Direct3D, Vulkan, OpenGL, OpenXR",
+        "good": "diz qual unidade de hardware limita um trecho usando o método de peak-performance",
+        "bad": "apenas NVIDIA, e as métricas exigem algum conhecimento de hardware"
+      },
+      {
+        "name": "Radeon GPU Profiler",
+        "when": "GPUs AMD",
+        "idea": "Capture frames D3D12 ou Vulkan pelo Radeon Developer Panel e leia Event Timing, ocupação de wavefront, barreiras e tempo de instrução.",
+        "cost": "gratuito; GPUs Radeon RDNA; D3D12 e Vulkan",
+        "good": "mostra barreiras e esperas entre eventos que outras ferramentas escondem",
+        "bad": "apenas AMD; D3D11 e OpenGL não são suportados"
+      },
+      {
+        "name": "Xcode GPU tools",
+        "when": "GPUs Apple",
+        "idea": "Capture uma carga Metal e leia a linha do tempo de desempenho, contadores (ocupação, limitador, largura de banda) e, no A17 Pro ou M3 em diante, o gráfico de custo de shader e mapas de calor.",
+        "cost": "gratuito com o Xcode",
+        "good": "a única visão profunda das GPUs Apple, incluindo largura de banda e custo por shader",
+        "bad": "apenas plataformas Apple; as visualizações mais novas exigem hardware recente"
+      }
+    ]
+  },
+  "question": {
+    "question": "Como teste, você desenha a cena com metade da largura e metade da altura, ou seja, com 25% dos pixels. O tempo de GPU cai apenas 10%. O que isso indica?",
+    "answers": [
+      "Pixels não são o limite, então verifique vértices, shadow maps, trabalho de compute e esperas",
+      "Fumaça e outras camadas translúcidas são o limite, então desenhe menos partículas primeiro",
+      "A espera pela tela entra na conta do tempo de GPU, então o teste não diz nada"
+    ],
+    "why": "Se os pixels fossem todo o custo, um quarto deles economizaria cerca de 75% do tempo. Uma queda de 10% significa que a maior parte do trabalho não depende da resolução, como vértices ou shadow maps de tamanho fixo. Fumaça é trabalho de pixel, então também teria ficado mais barata. Os timers de GPU deixam de fora a espera pela tela.",
+    "practice": [
+      {
+        "question": "Um blur em tela cheia lê 49 texels de 8 bytes para cada pixel e leva 6,8 ms. As unidades matemáticas da GPU ficam ocupadas por apenas 18% desse tempo. Qual é o limite mais provável?",
+        "answers": [
+          "Memória: a GPU espera por todos esses texels por mais tempo do que calcula com eles",
+          "Matemática: somar 49 amostras para cada pixel é mais do que a GPU consegue calcular",
+          "Draw calls: a GPU processa pedidos pequenos demais durante esse único passe"
+        ],
+        "why": "49 texels de 8 bytes são 392 bytes por pixel, e cada um precisa apenas de uma multiplicação e uma soma. Confirme com os contadores de memória e depois leia menos bytes: faça o blur em dois passes, em meia resolução ou em um formato menor como R11G11B10F. Se a matemática fosse o limite, as unidades matemáticas estariam ocupadas, e um blur em tela cheia é uma única draw call."
+      }
+    ]
+  },
+  "hint": "Tempos de GPU simulados. O tour reduz Post pela metade, ordena os custos originais e depois reduz pela metade o passe mais lento. A linha do tempo permanece na ordem de submissão. Selecione um passe para assumir o controle. Experimente 50% de escala de renderização. A pontuação de pixel-bound divide o tempo economizado em meia resolução por 75% do tempo em resolução cheia."
+}

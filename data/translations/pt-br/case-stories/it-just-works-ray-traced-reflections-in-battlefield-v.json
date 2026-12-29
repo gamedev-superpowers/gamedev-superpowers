@@ -1,0 +1,123 @@
+{
+  "source": "3e2d321a1cd1",
+  "title": "Como o Battlefield V colocou espelhos com ray tracing num jogo pronto",
+  "tldr": {
+    "problem": "A DICE adicionou ray tracing no meio da produção, e numa cena a primeira tentativa ficou ==granulada e gastou 18,5 ms== só no traçado.",
+    "trick": "Envie ==raios onde os reflexos aparecem==, teste a tela antes da cena, limpe o ruído e descarte objetos pequenos e distantes.",
+    "price": "Coisas distantes ou pequenas podem ==pipocar ou sumir dos reflexos==, e as árvores continuaram sendo de longe o que mais custava para traçar.",
+    "steal": "Antes de gastar um raio, ==pergunte à imagem que você já desenhou== pela resposta."
+  },
+  "facts": [
+    [
+      "Equipe",
+      "4 engenheiros em tempo integral",
+      "Os slides citam dois da DICE e dois da NVIDIA, e mais gente ajudou ao longo do caminho."
+    ],
+    [
+      "Tempo",
+      "cerca de 10 meses",
+      "O trabalho começou em dezembro de 2017 e o jogo saiu em novembro de 2018."
+    ],
+    [
+      "Engine",
+      "Frostbite",
+      "Os artistas montam shaders como grafos de nós, milhares deles, então os hit shaders precisavam ser gerados automaticamente."
+    ],
+    [
+      "Máquina",
+      "sem placas RTX no começo",
+      "A equipe precisou chutar a velocidade das novas GPUs enquanto escrevia o código."
+    ],
+    [
+      "Orçamento",
+      "6,29 ms de passes",
+      "É a soma dos passes de reflexo numa GPU que o palestrante não pôde nomear, então leia como algo relativo."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma poça cheia de areia",
+      "text": [
+        "Um reflexo com ray tracing começa de forma simples. Para cada pixel brilhante você dispara um raio, vê no que ele bateu, ilumina e soma à imagem. A equipe construiu isso primeiro. [[talk]]",
+        "Com um raio por pixel, até uma água razoavelmente lisa saiu ==muito granulada==. Numa cena, só o traçado levou cerca de 18,5 ms, mais do que um frame inteiro a 60 fps. [[talk]]"
+      ],
+      "number": [
+        "18,5 ms",
+        "de traçado numa cena, primeira tentativa"
+      ]
+    },
+    {
+      "title": "Gaste raios onde eles aparecem",
+      "text": [
+        "Muitos raios mal mudavam o pixel para o qual foram disparados. Então a tela é cortada em tiles de 16 por 16 pixels, e cada tile recebe uma parte do orçamento de raios conforme o quanto o reflexo importa ali. [[talk]]",
+        "Superfícies brilhantes e superfícies vistas em ângulo raso recebem muitos raios. As ==opacas recebem poucos==, e o filtro de ruído cobre os buracos depois. Ele chegou com o patch de dezembro de 2018, algumas semanas depois do lançamento. [[pcg]]"
+      ]
+    },
+    {
+      "title": "Raios que viajam juntos",
+      "text": [
+        "Uma cerca de ferro fundido com postes torcidos joga reflexos em todas as direções. Parado ao lado dela, o jogo rodava cerca de quatro vezes mais devagar do que perto de conteúdo normal. [[talk]]",
+        "Raios espalhados são lentos para uma GPU. Então, antes do traçado, os raios são ==organizados em bins== pelo ponto de onde partem na tela e pela direção para onde apontam, e os vizinhos na lista agora fazem trabalho parecido. [[talk]]"
+      ],
+      "number": [
+        "4x",
+        "mais lento ao lado de uma cerca de ferro"
+      ]
+    },
+    {
+      "title": "Pergunte primeiro à tela",
+      "text": [
+        "Alguns blocos de concreto não apareciam no espelho com ray tracing. Um sistema tardio os espalhava a cada frame, e eles nunca chegavam à cena de ray tracing. Os reflexos mais antigos, de espaço de tela, que procuram na imagem já visível, os mostravam sem problema. [[talk]]",
+        "Então cada raio agora ==tenta a tela primeiro==. Só quando essa resposta parece errada, como quando o raio escorrega para trás de um objeto, ele é traçado de verdade. Isso trouxe de volta decals e objetos espalhados, e elimina cerca de 40% dos raios. Perguntado depois da palestra, um palestrante disse de memória que isso foi adicionado no patch. [[talk]]"
+      ],
+      "number": [
+        "40%",
+        "dos raios eliminados pela busca na tela"
+      ]
+    },
+    {
+      "title": "Limpando o grão",
+      "text": [
+        "Um pixel pega emprestados os raios dos vizinhos, ponderados como se fossem seus. Depois se mistura com frames anteriores, primeiro trazendo qualquer cor antiga de volta para a faixa que os vizinhos mostram. [[talk]]",
+        "Ainda sobrava algum grão. Um desfoque final, dimensionado por uma tabela de consulta, o escondeu, e o palestrante admite que, nesse ponto, a correção física ==foi pela janela==. Os dois filtros juntos borravam demais, então ambos foram reduzidos até que a imagem batesse com uma referência. [[talk]]"
+      ]
+    },
+    {
+      "title": "Uma fase com vinte mil objetos",
+      "text": [
+        "Os raios procuram numa árvore de caixas, e objetos em movimento obrigam a reconstruí-la. Os raios podem ir para qualquer lugar, então o truque habitual de pular o que a câmera não vê não funciona. Com tudo mantido, montá-la levava 64 ms de tempo de GPU numa fase de Rotterdam. [[slides]]",
+        "A correção descarta objetos que ==parecem pequenos da câmera==, com um raio menor que 4 graus da visão. Isso deixou 14,5 ms. Atualizar as árvores de caixas entre as reconstruções completas, montá-las pelo caminho rápido e pular malhas cujos ossos não se moveram levou o tempo para 1,15 ms. [[slides]]"
+      ],
+      "number": [
+        "64 → 1,15 ms",
+        "para montar a cena de ray tracing"
+      ]
+    }
+  ],
+  "copy": [
+    "Dê a cada tile da tela um orçamento de raios conforme o quanto o reflexo muda a cor dele.",
+    "Tente primeiro uma busca de espaço de tela e trace só os raios que ela não consegue responder. Ilumine os dois tipos de acerto com o mesmo código, para que a emenda não apareça.",
+    "Conte os objetos e as reconstruções na sua cena de ray tracing antes de ajustar qualquer shader.",
+    "Teste seus hit shaders disparando raios da câmera e subtraindo o resultado da imagem rasterizada."
+  ],
+  "avoid": [
+    "Seus espelhos são planos e poucos, como um único lago. Desenhar a cena uma segunda vez a partir do lado espelhado pode ser mais simples.",
+    "Os jogadores precisam confiar no que um reflexo mostra. Eliminar por tamanho aparente remove exatamente os detalhes distantes que eles poderiam procurar.",
+    "Suas cenas são sobretudo folhas e cercas. Geometria com alpha testing era o caso que a DICE não conseguiu resolver."
+  ],
+  "sources": {
+    "talk": "O pipeline inteiro, as falhas e uma sessão de perguntas e respostas franca.",
+    "slides": "Os tempos por passe e os números de culling, com imagens.",
+    "pcg": "Um engenheiro da DICE sobre o que mudou no primeiro patch de desempenho."
+  },
+  "searchTitle": "Battlefield V: reflexos com ray tracing, como a DICE fez",
+  "tried": [
+    "Fumaça e fogo são cartões chapados voltados para a câmera, o que aparece num espelho. Virar cada cartão para encarar o raio exigia shaders complexos e caros, e ainda ficava errado. Girar cada segundo cartão em 90 graus levou cinco linhas e foi mantido.",
+    "Depois da busca na tela, os raios que já não precisavam ser traçados não foram removidos da lista, então o passe de traçado rodava com cerca de 60% de ocupação. A correção valeria quase mais um milissegundo e não tinha sido lançada na época da palestra.",
+    "Um hit shader não tem pixels vizinhos para escolher um nível de mip de textura. Sem tempo para resolver, eles sempre amostravam o nível mais nítido, o que acrescenta ruído e desperdiça cache.",
+    "Compilar todos os shaders de ray tracing de uma fase durante o carregamento levava cerca de um minuto e meio na primeira vez, e cerca de 15 segundos com o cache do driver já aquecido."
+  ],
+  "quotes": [
+    "Isso nos permite posicionar os raios onde eles importam"
+  ]
+}

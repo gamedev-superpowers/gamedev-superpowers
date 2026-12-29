@@ -1,0 +1,52 @@
+{
+  "source": "7c599ac8ed52",
+  "name": "Radix sort na GPU",
+  "title": "Radix sort na GPU explicado",
+  "tagline": "ordene milhões de chaves sem comparar duas delas",
+  "text": "Partículas transparentes precisam ser desenhadas de trás para frente, então a cada frame você precisa ordenar um milhão de profundidades. Quicksort na CPU leva dezenas de milissegundos e ainda exigiria copiar os dados de volta da GPU. O quicksort também se divide mal entre milhares de threads: cada rodada precisa esperar a anterior e as partições saem desiguais.\n\nO ==radix sort== nunca compara duas chaves. Ele olha alguns bits de cada chave por vez — o ==dígito== — e ordena apenas por esse dígito, mantendo a ordem anterior entre dígitos iguais. Do dígito menos significativo primeiro: após o passe pelos 4 bits mais baixos, depois pelos 4 seguintes e assim por diante, a lista está ordenada, porque cada passe estável preserva a ordem definida pelos anteriores. Para chaves de 32 bits e dígitos de 4 bits, são 8 passes, cada passe com uma quantidade fixa de trabalho por chave, sejam quais forem os dados.\n\nNa GPU, cada passe tem três etapas. Cada workgroup conta quantas chaves de cada dígito seu bloco possui (um histograma). Uma ==soma de prefixos== sobre todas essas contagens dá a cada bloco o slot exato onde vai sua primeira chave de cada dígito. Depois cada chave faz scatter para o seu slot. São duas viagens pela memória por passe, cerca de 3n leituras e escritas. O Onesweep (Adinets e Merrill, 2022) funde o scan no scatter com decoupled look-back, reduzindo para cerca de 2n e ordenando perto de 29 bilhões de chaves de 32 bits por segundo em uma A100.",
+  "sections": {
+    "When to use it": "Use radix sort na GPU para arrays grandes que já vivem na GPU: ordenar partículas por profundidade para blending, ordenar draw keys ou instâncias por material, montar spatial hashes (ordenar por id de célula) e construir BVHs (ordenar por código de Morton). Para menos de alguns milhares de chaves, um bitonic sort em um único workgroup é mais simples.",
+    "Implementation example": "```\n// um passe, digit = (key >> shift) & 0xF\n// 1) histograma: count[block][digit]\nfor each key in my tile: atomicAdd(localCount[digit(key)], 1);\nglobalCount[digit * numBlocks + block] = localCount[digit];\n// 2) scan exclusivo sobre globalCount (digit-major, depois block)\n// 3) scatter, estável dentro do bloco\nuint rank = localRankWithinTile(key);            // chaves antes de mim no meu tile com o mesmo dígito\nout[offset[digit(key) * numBlocks + block] + rank] = key;\n\n// float depth -> uint ordenável\nuint f2u(float f) { uint u = floatBitsToUint(f); return (u & 0x80000000u) != 0u ? ~u : u | 0x80000000u; }\n```",
+    "Common mistakes": "Um scatter que não é estável dentro de cada bloco, o que destrói o resultado dos passes anteriores. Ordenar bits de float diretamente, o que coloca números negativos na ordem errada. Organizar o histograma como block-major em vez de digit-major antes do scan. Ordenar todos os 32 bits quando as chaves só usam 16. Ordenar a struct inteira da partícula em vez de pares (chave, índice), o que movimenta muito mais memória.",
+    "Why it matters today": "A ordenação na GPU está por trás da ordenação de transparência em sistemas de partículas (Niagara, VFX Graph), estruturas de aceleração de ray tracing construídas na GPU e renderizadores de Gaussian splatting, que ordenam milhões de splats por profundidade a cada frame."
+  },
+  "question": {
+    "question": "Você ordena profundidades de partículas com um radix sort na GPU. O dígito mais alto sai em ordem perfeita, mas partículas com o mesmo dígito mais alto ficam misturadas. O histograma e o scan estão corretos. O que está errado?",
+    "answers": [
+      "O scatter não preserva a ordem de chaves com o mesmo dígito",
+      "Um dígito de 4 bits é pequeno demais para mais de 16 profundidades diferentes",
+      "O histograma conta com atômicos, então suas contagens são apenas aproximadas"
+    ],
+    "why": "Cada passe depende da ordem criada pelos passes anteriores. Se chaves com o mesmo dígito forem escritas em qualquer ordem, esse trabalho se perde. Um dígito de 4 bits serve perfeitamente porque vários passes cobrem a chave inteira, e contagens atômicas são exatas.",
+    "practice": [
+      {
+        "question": "Você faz radix sort de alturas em float com sinal usando os bits crus. Os positivos saem certos, mas todos os negativos caem depois deles, em ordem inversa. O que você muda?",
+        "answers": [
+          "Inverter todos os bits das chaves negativas e o bit de sinal das outras",
+          "Inverter o bit de sinal de todas as chaves antes do primeiro passe",
+          "Adicionar um passe estável final que ordena apenas pelo bit de sinal"
+        ],
+        "why": "Floats negativos precisam dos dois ajustes: ir primeiro e inverter a própria ordem. Inverter ou ordenar só o bit de sinal os joga para a frente, mas os deixa de trás para frente."
+      },
+      {
+        "question": "A cada frame você ordena um milhão de structs de partículas de 64 bytes por profundidade na GPU, e a ordenação estoura seu orçamento. O que você muda?",
+        "answers": [
+          "Ordenar pares de profundidade e índice, buscando as partículas pelo índice",
+          "Usar dígitos de 4 bits, para cada passe ter um histograma bem menor",
+          "Trocar para bitonic sort, dispensando histograma e scan"
+        ],
+        "why": "Cada passe move tudo o que você ordena, então pares pequenos economizam quase todo o tráfego de memória. Dígitos menores significam mais passes sobre as mesmas structs, e bitonic sort serve para arrays pequenos."
+      },
+      {
+        "question": "Sua simulação de fluidos ordena partículas por um ID de célula que nunca passa de 65.535, guardado em um uint de 32 bits. O sort roda oito passes de 4 bits. Qual é o jeito mais barato de acelerar?",
+        "answers": [
+          "Parar após os quatro passes que cobrem os 16 bits baixos",
+          "Manter os quatro passes que cobrem os 16 bits altos",
+          "Ordenar todos os 16 bits usados em um passe com dígito de 16 bits"
+        ],
+        "why": "A metade superior de cada chave é zero, então esses passes não mudam nada. Só a metade alta deixaria a lista desordenada, e um dígito de 16 bits exigiria 65.536 contadores por bloco."
+      }
+    ]
+  },
+  "hint": "O radix sort pelo dígito menos significativo nunca compara duas chaves. Cada passe olha alguns bits de cada chave (o dígito, mostrado por cor). Cada bloco de 8 chaves conta quantas de cada dígito possui. Uma soma de prefixos sobre essas contagens, dígito por dígito e bloco por bloco, dá a cada bloco o slot exato onde vai sua primeira chave de cada dígito, e as chaves fazem scatter para lá em um movimento. Como o scatter mantém a ordem dentro de cada dígito, ordenar pelos bits baixos primeiro e pelos altos por último deixa a lista ordenada. Mais bits por passe significa menos passes, mas mais contadores por bloco."
+}

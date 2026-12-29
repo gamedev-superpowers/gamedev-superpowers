@@ -1,0 +1,51 @@
+{
+  "source": "1f228edb4289",
+  "name": "Look-ahead de câmera e foco frontal",
+  "title": "Look-ahead de câmera em jogos 2D e foco frontal",
+  "tagline": "Mostre ao jogador o que vem pela frente, não onde ele já esteve",
+  "text": "Uma câmera travada no herói deixa metade da tela mostrando o chão que você já atravessou, e cada pulinho balança o mundo inteiro para cima e para baixo. A palestra “Scroll Back” de Itay Keren (GDC 2015) cataloga como os side-scrollers resolveram isso ao longo de trinta anos. A ideia central é o ==look-ahead==: mover o alvo da câmera à frente do personagem, na direção em que ele se move ou olha, para que mais da tela mostre o que está chegando.\n\nA demo roda uma fase longa com quatro câmeras. Travada centraliza o robô. Uma ==deadzone== ignora movimentos pequenos. Look-ahead antecipa pela velocidade, o que dá espaço mas balança a visão numa virada rápida. O ==foco frontal== só inverte o enquadramento depois que você se compromete com a nova direção. O cabeçalho mede quantos pixels de tela há na sua frente. A chave vertical é o ==platform snap==: a câmera só sobe ou desce quando você aterrissa, para que pulos não façam o horizonte quicar.\n\nO custo é que a câmera agora tem estado, timers e limiares, e pode brigar com o jogador. Uma câmera que antecipa com pressa demais deixa pequenos ajustes enjoativos; uma que espera demais esconde o inimigo em direção ao qual você corre.",
+  "sections": {
+    "When to use it": "Use look-ahead em side-scrollers e jogos top-down em que o jogador se move rápido em uma direção e as ameaças vêm pela frente. Use uma deadzone simples em jogos lentos e focados em exploração. Use platform snap em platformers com pulos frequentes. Combine com controle manual de câmera ou zonas de câmera posicionadas na fase quando o cenário precisar de um enquadramento específico.",
+    "Implementation example": "```\nif player.vx * side >= 0:                 turnStartX = player.x  // mesmo sentido, ou parado\nelse if abs(player.x - turnStartX) > 70:  side = -side           // 70 px para o outro lado: confirma\n\n// cam é o centro da visão, y aponta para baixo\ntargetX = player.x + side * 0.3 * screenWidth\nif player.grounded: targetY = player.y - 0.1 * screenHeight\n\nk = 1 - exp(-dt / 0.25)\ncam.x += (targetX - cam.x) * k\ncam.y += (targetY - cam.y) * k\n```",
+    "Common mistakes": "Antecipar pela velocidade bruta, fazendo qualquer pequeno ajuste balançar a tela. Suavizar com um fator de lerp fixo por frame, o que muda o game feel da câmera conforme o frame rate. Seguir o y do personagem a cada frame, fazendo cada pulo sacudir o horizonte. Esquecer os limites da fase, deixando a antecipação mostrar espaço vazio além do fim do cenário."
+  },
+  "question": {
+    "question": "A câmera de um runner-platformer antecipa pela velocidade: target = player.x + vx * 0.4. Jogadores reclamam que a tela “chacoalha” quando dão toques para esquerda e direita para alinhar um pulo. Que mudança corrige isso mantendo a antecipação na corrida plena?",
+    "answers": [
+      "Inverter o lado da antecipação apenas após deslocamento confirmado além de um limiar de distância ou tempo",
+      "Aumentar o amortecimento horizontal da câmera para 2 segundos para que toques pequenos mal movam o quadro",
+      "Remover a suavização do look-ahead e centralizar a câmera diretamente no tronco do jogador"
+    ],
+    "why": "Câmeras guiadas por velocidade reagem a cada correção. Um limiar de comprometimento (foco frontal) mantém a antecipação estável em ajustes pequenos e continua dando espaço quando o jogador corre. Suavização pesada faz a antecipação chegar tarde demais; travar a câmera perde o espaço à frente.",
+    "practice": [
+      {
+        "question": "Sua câmera copia a altura do herói a cada frame. Em uma fase que sobe várias telas, testadores sentem enjoo ao dar pulinhos em plataformas planas. O que você muda?",
+        "answers": [
+          "Mover a visão para cima ou para baixo apenas depois que o herói aterrissar em uma nova altura",
+          "Suavizar mais o acompanhamento vertical, para que cada pulinho mova menos a visão",
+          "Travar a altura da câmera na fase, para que pular não consiga mover a visão"
+        ],
+        "why": "O platform snap ignora pulos que terminam onde começaram e ainda acompanha a subida. Suavização mais pesada mantém o balanço e atrasa na subida, e uma altura travada perde o herói."
+      },
+      {
+        "question": "O alvo da sua câmera antecipa o herói em 30% da tela, e a câmera o segue com tempo de suavização (tau) de 0,4 s. No meio de uma corrida longa para a direita, a uma tela por segundo, o herói ainda aparece à direita do centro. Por quê?",
+        "answers": [
+          "O atraso da suavização é maior que a antecipação, então encurte-o ou antecipe mais",
+          "A troca de lado acontece tarde demais, então diminua a distância que inverte a antecipação",
+          "O alvo é instável demais, então adicione uma deadzone larga ao redor do herói"
+        ],
+        "why": "Em corrida constante, uma câmera suavizada fica atrás do alvo em velocidade vezes tau: aqui 40% da tela, o que é mais que os 30% de antecipação. O lado já virou faz tempo, e uma deadzone adicionaria ainda mais atraso."
+      },
+      {
+        "question": "Seu código de acompanhamento é cam.x += (target - cam.x) * 0.1, rodando uma vez por frame. Fica ótimo no seu monitor de 144 Hz e mole em um console a 30 fps. O que você faz?",
+        "answers": [
+          "Calcular o fator a partir do tempo de frame, como 1 - exp(-dt / tau)",
+          "Aumentar o fator para 0,5, para que máquinas mais lentas também acompanhem",
+          "Fazer a média dos últimos cinco alvos e aplicar o mesmo 0,1 a ela"
+        ],
+        "why": "Um fator fixo por frame é aplicado 30 vezes por segundo no console e 144 no seu monitor. Qualquer outro número fixo, com ou sem média, continua preso ao frame rate."
+      }
+    ]
+  },
+  "hint": "Uma fase longa e quatro jeitos de seguir o corredor. O número no cabeçalho é quanto da tela está à frente do robô, na direção para a qual ele olha: esse é o espaço que o jogador tem para reagir."
+}

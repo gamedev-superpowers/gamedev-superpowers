@@ -1,0 +1,42 @@
+{
+  "source": "d7f130898e8b",
+  "name": "Coroutines e timelines",
+  "title": "Coroutines em jogos: scripts que esperam e timelines",
+  "tagline": "Escreva abrir, esperar e fechar de cima para baixo, depois trate o que dá errado no meio",
+  "text": "Uma porta range ao abrir, espera três segundos e fecha. Escrito dentro de uma função de update, isso vira um número de estado, um timer e uma pilha de ifs checados a cada frame.\n\nUma ==coroutine== é uma função que pode pausar no meio e continuar depois, com suas variáveis locais intactas. Você escreve abrir, esperar, fechar, nessa ordem. Cada espera devolve o controle ao jogo, que continua desenhando e retoma a função quando o tempo ou o evento chega. Um chefe pode rugir, esperar o rugido acabar e então avançar.\n\nOs state scripts da Naughty Dog em Uncharted 2 funcionavam assim, com várias ==trilhas== lado a lado. Em um exemplo, o jogador e Sullivan caminham até um ponto, cada um espera o sinal do outro e então eles apertam as mãos.\n\nQuem não escreve código costuma preferir uma ==timeline==: uma faixa com agulha de reprodução, onde você arrasta cortes de câmera, animações e sons para o lugar certo. A Unity chama sua ferramenta de Timeline e a Unreal chama a dela de Sequencer. Uma timeline mostra o timing de relance, enquanto código é melhor para ramificar conforme o que o jogador fez.\n\nO custo é que uma função pausada é estado oculto. A porta pode ser destruída enquanto o script dorme, ou o jogador pode morrer no meio do tutorial. Salvar o jogo é ainda mais difícil. A Mimimi Games, que fez Shadow Gambit, salva coroutines em execução. Um patch no jogo anterior deles, Shadow Tactics, quebrou várias delas, porque adicionar um campo acima de uma coroutine mudou o nome sob o qual ela era salva.",
+  "sections": {
+    "When to use it": "Use uma coroutine ou função async para uma sequência curta que espera: uma porta, um padrão de ataque de chefe, um aviso de tutorial, um fade, uma onda de inimigos. Use uma timeline quando um artista ou designer precisar posicionar eventos no tempo e arrastar a agulha para revisar. Use uma máquina de estados quando o comportamento puder ser interrompido de vários lados ou precisar ser salvo com exatidão, porque um estado nomeado é fácil de armazenar. Não use nenhum dos dois para algo que simplesmente acontece todo frame; uma função de update expressa isso melhor.",
+    "Implementation example": "```\n// escrito de cima para baixo; cada espera devolve o controle ao jogo\ncoroutine tutorial(cancel):\n    show(\"Press A to jump\")\n    wait until player.jumped or cancel.requested\n    hide()\n    if cancel.requested: return\n    wait 1.0 seconds\n    // cheque tudo de novo após cada espera\n    if cancel.requested or not door.isAlive: return\n    door.open()\n\n// na mão: pulo em 4.0 s, porta abre em 5.0 s\n\n// salve o que aconteceu, não onde o código está\nsave.tutorialStep = JUMPED\n// ao carregar, inicie o script a partir desse passo\n```",
+    "Common mistakes": "Usar um objeto após uma espera sem checar se ele ainda existe. Iniciar a mesma coroutine duas vezes, fazendo duas cópias disputarem a mesma porta. Não ter como cancelar, fazendo um tutorial continuar falando depois que o jogador morre. Não desfazer nada ao cancelar: o input continua travado ou a câmera continua presa. Esperar por um evento que já aconteceu. Achar que desativar um script para suas coroutines (na Unity isso não acontece). Deixar um objeto aguardado desaparecer e o script dormir para sempre. Salvar no meio e carregar do início.",
+    "Practice": "Escreva a porta como uma coroutine na sua engine: abrir, esperar três segundos, fechar. Depois aperte o botão duas vezes rápido, delete a porta enquanto ela espera e reinicie a fase no meio da espera. Corrija o que cada teste quebrar."
+  },
+  "question": {
+    "question": "Uma armadilha espera dois segundos e então causa dano ao cavaleiro que pisou nela. Se o cavaleiro morrer antes, o jogo trava. O que você faria?",
+    "answers": [
+      "Checar após a espera se o cavaleiro ainda existe e está vivo",
+      "Encurtar a espera para o cavaleiro ter menos tempo de desaparecer",
+      "Rodar a checagem de dano todo frame durante os dois segundos inteiros"
+    ],
+    "why": "Qualquer coisa pode acontecer durante uma espera, então cheque do outro lado dela. Uma espera menor só torna o crash mais raro, e checar todo frame ainda precisa lidar com um cavaleiro que sumiu.",
+    "practice": [
+      {
+        "question": "Jogadores que salvam durante um tutorial longo veem o tutorial recomeçar ao carregar. Qual é a correção mais robusta?",
+        "answers": [
+          "Registrar cada passo concluído e iniciar o script a partir desse passo",
+          "Bloquear o salvamento do primeiro aviso até o fim do tutorial",
+          "Guardar os segundos decorridos e pular adiante por essa quantidade"
+        ],
+        "why": "Passos nomeados sobrevivem a patches e dizem o que o jogador já fez. Bloquear o save tira algo do jogador, e tempo decorrido não diz nada sobre quais ações foram concluídas."
+      },
+      {
+        "question": "Um designer quer ajustar quando uma câmera corta e um rugido toca na introdução de um chefe. O que você entrega a ele?",
+        "answers": [
+          "Uma timeline onde os dois ficam em trilhas que ele pode arrastar e percorrer",
+          "Uma coroutine com os atrasos escritos como constantes no topo",
+          "Uma máquina de estados com um estado para cada corte e cada som"
+        ],
+        "why": "Arrastar e percorrer a linha do tempo mostra o timing na hora. Constantes exigem reiniciar e fazer conta de cabeça, e um estado por corte enterra o timing em transições."
+      }
+    ]
+  }
+}

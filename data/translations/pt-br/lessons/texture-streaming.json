@@ -1,0 +1,50 @@
+{
+  "source": "df476b184925",
+  "name": "Texture streaming",
+  "title": "Texture streaming: por que texturas carregam atrasadas",
+  "tagline": "Entregue a cópia nítida à câmera antes que o jogador perceba",
+  "text": "Vire uma esquina rápido e a placa da loja na sua frente é um borrão. Um instante depois, ela entra em foco de uma vez. O jogo só tinha uma cópia minúscula da placa pronta, e a nítida ainda estava a caminho.\n\nAs texturas de uma fase grande raramente cabem todas na memória da placa de vídeo em tamanho total. Nem precisam caber. Uma placa lá no fim da rua cobre tão poucos pixels que uma cópia pequena parece igual, e essas cópias já existem, como os ==níveis de mip== da textura.\n\nEntão o jogo mantém os níveis pequenos de tudo e carrega os grandes só para o que você está olhando. Isso é ==texture streaming==. Ele trabalha dentro de um limite fixo de memória, o ==orçamento de residência==. Para trazer uma cópia nítida, descarta outra que não foi usada recentemente.\n\nCarregar leva tempo, então um jogo que espera a placa entrar no campo de visão chega sempre atrasado. O lado direito da demo começa a carregar a próxima placa antes. Isso esconde a espera, mas enche a memória com placas que você talvez nunca olhe. Com um único slot, isso para de funcionar, porque não há espaço para carregar adiantado.",
+  "sections": {
+    "Implementation example": "Arraste entre as placas mais rápido do que os uploads terminam. Compare pedidos só sob demanda com um pedido antecipado para a próxima placa. Diminua o limite do pool até que manter um vizinho nítido expulse o anterior.",
+    "Common mistakes": "Aumentar o pool de memória quando os pedidos chegam tarde, ou carregar cedo quando o pool já está cheio. Carregar e expulsar o mesmo mip sem parar aponta para pressão de memória, enquanto espaço ocioso com fila longa aponta para latência. Faça a conta antes: um nível topo 2048² em BC1 precisa de 2 MiB, então dois deles nunca cabem em 3 MiB, por mais rápido que o disco seja."
+  },
+  "question": {
+    "question": "Um corte de câmera sempre mostra placas borradas por seis frames. O pool tem espaço de sobra e a fila de upload só começa depois do corte. O que ajuda?",
+    "answers": [
+      "Pedir os mips do destino antes de trocar de câmera",
+      "Aumentar o pool de novo e manter pedidos só sob demanda",
+      "Baixar o limite de expulsão para texturas atrás da câmera"
+    ],
+    "why": "Espaço sobrando não faz um pedido atrasado chegar cedo. Pré-carregar sobrepõe a transferência ao plano anterior.",
+    "practice": [
+      {
+        "question": "Seu profiler mostra as mesmas texturas de parede carregando, saindo e carregando de novo enquanto o jogador fica numa porta olhando para a esquerda e para a direita. O pool tem espaço para as duas vistas, mas um nível é expulso assim que sai de vista. O que você muda?",
+        "answers": [
+          "Segurar um nível por um tempo depois que ele sai de vista",
+          "Aumentar o número de uploads permitidos por frame",
+          "Aumentar o pool para caberem mais níveis"
+        ],
+        "why": "Cada virada joga fora o que a próxima precisa, e uma pequena retenção acaba com isso. Uploads mais rápidos só repetem o vai e vem mais depressa, e um pool maior não ajuda enquanto níveis saem de um pool que ainda tem espaço."
+      },
+      {
+        "question": "Seu pool de texturas tem 3 MiB e duas placas lado a lado precisam cada uma de um nível topo 2048 x 2048 em BC1. Uma fica sempre borrada, mesmo parado. O que resolve?",
+        "answers": [
+          "Abrir espaço para as duas, ou aceitar um mip menor",
+          "Carregar de um disco mais rápido com fila menor",
+          "Pedir as duas placas mais cedo, antes de serem vistas"
+        ],
+        "why": "Cada nível topo tem 2 MiB, então 4 MiB nunca cabem em 3. Disco mais rápido e pedidos antecipados ajudam com atraso, mas aqui falta espaço."
+      },
+      {
+        "question": "Depois de um teleporte, os frames engasgam enquanto dezenas de texturas chegam de uma vez. A memória tem espaço e todo pedido é para algo na tela. O que você muda?",
+        "answers": [
+          "Limitar quanto é enviado em cada frame",
+          "Aumentar o pool para texturas residentes",
+          "Expulsar de uma vez as texturas da área antiga"
+        ],
+        "why": "Distribuir os uploads mantém cada frame curto enquanto os níveis nítidos chegam ao longo de alguns frames. Tamanho do pool e expulsão mudam o que cabe na memória, não quanto trabalho cai num único frame."
+      }
+    ]
+  },
+  "hint": "Os pontos mostram mips altos residentes. Dois slots permitem que um vizinho previsto carregue antes de você chegar lá."
+}

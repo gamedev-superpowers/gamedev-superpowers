@@ -1,0 +1,51 @@
+{
+  "source": "1746268d181e",
+  "name": "Hierarquia de cor e valor",
+  "title": "Hierarquia visual em jogos: cor e valor",
+  "tagline": "Valor primeiro, depois saturação, depois matiz: decida o que o olho encontra primeiro",
+  "text": "Uma fase pode ficar linda e ainda assim ser injogável: a moeda se esconde nos arbustos, o inimigo afunda na parede. Artistas trabalham com uma ordem simples: o contraste de ==valor== mais forte (claro contra escuro) puxa o olho primeiro, depois a ==saturação== e depois o matiz. É uma regra prática, mas o primeiro passo funciona para todo mundo, inclusive jogadores daltônicos. Uma ==hierarquia visual== gasta esses três orçamentos de propósito: o fundo fica com uma faixa estreita e dessaturada de valores, a área jogável com um pouco mais, e as poucas coisas que importam (jogador, ameaças, coletáveis) ficam com os extremos.\n\nA demo mede isso como um cientista de cor faria. Ela converte cada camada para a luminosidade CIELAB (L*) e informa a menor diferença entre um objeto importante e o que está atrás dele. Com tudo na força máxima, a moeda fica a apenas 11 L* das árvores; contenha o fundo e o jogador e a moeda saltam aos olhos sem mudar um único sprite. Team Fortress 2 funciona assim: cores majoritariamente contidas no cenário, poucos detalhes finos de textura e uma rim light brilhante ao redor dos personagens.\n\nO custo é contenção. Todo prop de fundo saturado e com alto contraste compete com o gameplay, então a direção de arte vira um orçamento que você defende — e verifica em escala de cinza e com filtros de daltonismo, não no olhômetro no editor.",
+  "sections": {
+    "When to use it": "Quando jogadores perdem coletáveis, perdem o personagem em cenas poluídas ou reclamam de ruído visual, e no início da direção de arte de qualquer fase. Também orienta VFX: um efeito de magia que brilha mais que o conjurador quebra a hierarquia por um instante, então os efeitos mais brilhantes devem pertencer aos eventos mais importantes.",
+    "Implementation example": "```\ndef lin(c):                # sRGB 0..255 -> linear 0..1\n    c /= 255\n    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4\n\ndef L_star(rgb):           # sRGB 0..255 -> CIELAB L*\n    y = sum(w * lin(c) for w, c in zip((0.2126, 0.7152, 0.0722), rgb))\n    f = cbrt(y) if y > 0.008856 else 7.787 * y + 16 / 116\n    return 116 * f - 16\n\nfor obj in important_objects:\n    backdrop = median(L_star(p) for p in pixels_behind(obj))\n    assert abs(L_star(obj.color) - backdrop) >= 25\n```",
+    "Common mistakes": "Julgar contraste pelo matiz: uma fruta vermelha num arbusto verde parece chamativa para a maioria das pessoas, mas os dois podem ter quase o mesmo valor, e aí muitos jogadores daltônicos não conseguem vê-la. Saturar o fundo para fazer a fase parecer rica. Deixar efeitos de pós-processamento (bloom, neblina, color grading) desfazerem a hierarquia depois que a arte foi aprovada. Conferir capturas de tela na iluminação do editor em vez do grading final do jogo."
+  },
+  "question": {
+    "question": "Uma fase de selva usa verdes, rosas e amarelos saturados por toda parte. O robô vermelho-alaranjado do jogador é fácil de achar no editor, mas em escala de cinza ele desaparece e testadores daltônicos o perdem o tempo todo. Qual mudança ajuda mais?",
+    "answers": [
+      "Atenuar e estreitar o valor e a saturação do fundo, dando ao robô o contraste mais forte",
+      "Mudar o matiz do robô para azul brilhante para ficar oposto aos verdes da selva no círculo cromático",
+      "Adicionar um passe de bloom HDR para que os painéis claros do robô se destaquem sobre a folhagem"
+    ],
+    "why": "O contraste entre claro e escuro funciona para todos os jogadores e também em escala de cinza; matiz sozinho falha para jogadores daltônicos. Um fundo contido e de faixa estreita deixa os extremos para o robô, enquanto o bloom ilumina tudo o que já é claro, inclusive a folhagem.",
+    "practice": [
+      {
+        "question": "Sua fase de caverna passou no teste em escala de cinza quando a arte foi aprovada. Depois a equipe adicionou neblina e bloom, e os testadores voltaram a perder as chaves. O que você faz?",
+        "answers": [
+          "Rodar o teste em escala de cinza nas capturas finais do jogo e conter os efeitos em volta das chaves",
+          "Aumentar a saturação nas texturas das chaves para que a cor sobreviva à neblina e ao bloom",
+          "Escurecer as texturas das chaves um passo e aprová-las de novo na iluminação do próprio editor"
+        ],
+        "why": "Efeitos de pós-processamento vêm por último e podem desfazer uma hierarquia que estava boa antes deles, então meça o que o jogador vê. Saturação não aparece em escala de cinza, e a iluminação do editor não é a imagem final."
+      },
+      {
+        "question": "Um kit médico verde mede L* 58 (luminosidade, de 0 a 100) contra uma parede verde de musgo em L* 50. Alguns testadores são daltônicos e continuam passando direto por ele. Qual mudança ajuda todos eles?",
+        "answers": [
+          "Clarear o kit ou escurecer a parede até que a diferença seja bem maior",
+          "Empurrar o kit para saturação máxima mantendo sua luminosidade em 58",
+          "Mudar o kit para um vermelho forte mantendo sua luminosidade perto de 58"
+        ],
+        "why": "Os dois estão separados por apenas 8 L*, e uma diferença de luminosidade é o contraste que funciona para todo jogador. Mais saturação ou outro matiz os deixam quase no mesmo valor, que alguns jogadores daltônicos não conseguem separar."
+      },
+      {
+        "question": "Na sua luta de chefe, todo golpe de lacaio dispara um clarão branco mais forte que o wind-up do chefe, e os jogadores perdem o wind-up. Qual mudança resolve?",
+        "answers": [
+          "Reservar o clarão mais brilhante para o wind-up e diminuir o brilho dos golpes de lacaio",
+          "Escurecer ainda mais toda a arena para que cada clarão se destaque",
+          "Dar ao wind-up um matiz próprio e manter os clarões dos lacaios como estão"
+        ],
+        "why": "O contraste mais forte pertence ao evento mais importante. Uma arena mais escura destaca tanto os clarões dos lacaios quanto o wind-up, e um novo matiz continua perdendo para um clarão mais brilhante."
+      }
+    ]
+  },
+  "hint": "A mesma fase duas vezes. À esquerda, o fundo é tão saturado e contrastado quanto os personagens. À direita, ele é contido: menos saturação e uma faixa mais estreita de claro e escuro. O cabeçalho mede o quanto o personagem mais discreto se separa do que está atrás dele, em luminosidade (ΔL*)."
+}

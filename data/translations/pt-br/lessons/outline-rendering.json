@@ -1,0 +1,70 @@
+{
+  "source": "6cb41aa5b082",
+  "name": "Contornos",
+  "title": "Shaders de contorno: inverted hull vs detecção de bordas",
+  "tagline": "desenhe uma linha ao redor da forma, de quatro jeitos, cada um com seu porém",
+  "text": "Personagens com shading plano somem em fundos carregados, e os quadrinhos resolvem isso com linhas de nanquim. Jogos têm quatro jeitos comuns de desenhar essas linhas, e cada um quebra do seu próprio jeito — então o primeiro passo é saber com qual falha você consegue viver.\n\nO ==inverted hull== desenha a mesh uma segunda vez, empurrada para fora ao longo de suas normais com as faces frontais descartadas, de modo que uma casca fina de faces traseiras aparece ao redor da silhueta. É barato e por objeto, mas arestas duras se abrem (vértices de canto têm normais separadas) a menos que você faça bake de normais suavizadas, e ele não desenha linhas internas. A ==detecção de bordas em screen space== renderiza profundidade e normais e aplica um pequeno filtro Sobel ou Roberts: um salto de profundidade é uma silhueta, um salto de normal é um vinco. Ela pega toda borda em um único passe, mas desenha linhas falsas em superfícies vistas em ângulos rasantes. Contornos por stencil ou ID desenham objetos escolhidos em uma máscara e traçam sua borda, o que funciona bem para destaques de seleção. Para linhas muito largas, o ==algoritmo jump flood== propaga as posições da borda mais próxima em cerca de log2(largura) passes.\n\nOs custos diferem: o hull dobra o trabalho de vértices das meshes contornadas, o passe em screen space custa uma fatia fixa do frame em resolução total, e o jump flood custa alguns passes qualquer que seja a largura. Guilty Gear Xrd usa o hull com a largura pintada em vertex colors, mais linhas internas desenhadas nas texturas, porque só artistas podem decidir onde uma linha pertence.",
+  "sections": {
+    "When to use it": "Use inverted hull para personagens e props em estilo toon ou quadrinhos quando você controla a mesh: é uma draw call extra por objeto e dá uma silhueta limpa. Use detecção de bordas em screen space quando quiser linhas para todo objeto, vincos e interseções sem mexer nas meshes, como em um mundo estilizado ou visual de rascunho. Use uma máscara de stencil ou custom depth para seleção, hover e destaque de inimigos. Use jump flood quando a linha precisar ser larga (mais de uns 4 pixels) e uniforme. Não contorne uma cena PBR realista com um filtro de bordas em tela cheia: ele contorna todo detalhe de textura e mudança de iluminação. Se precisar de poucos contornos, use máscara. Para 3D em pixel art, faça a detecção de bordas na baixa resolução interna para que as linhas tenham exatamente um pixel de largura.",
+    "Implementation example": "```\n// Inverted hull, vertex shader do passe 2 (Cull Front, cor de linha plana)\nvec3 n  = outlineNormal;                         // normal suavizada de uma UV ou vertex color\nfloat w = outlineWidth * (vertexColor.a * 2.0);  // alpha 0.5 = largura padrão, 0 = sem linha\nfloat d = -viewPos.z;                            // profundidade na view, não distância\nvec3 p  = position + n * w * d * tan(fov * 0.5); // w = 0.005 dá 2.7 px em 1080p a qualquer profundidade\n\n// Bordas em screen space: Roberts cross em profundidade linear e normais\nfloat dEdge = sqrt(sq(d11 - d00) + sq(d10 - d01));\nvec3  a = n11 - n00, b = n10 - n01;\nfloat nEdge = sqrt(dot(a, a) + dot(b, b));\n// um chão plano também muda de pixel para pixel: permita três vezes isso\nfloat pixelAngle = 2.0 * tan(fov * 0.5) / screenHeight;\nfloat bias  = 3.0 * pixelAngle * depth / max(dot(N, V), 0.01);\nfloat edge  = max(step(bias, dEdge), step(0.4, nEdge));\ncolor = mix(color, lineColor, edge);\n```",
+    "Common mistakes": "Pegar as normais do hull a partir das normais de shading, fazendo um cubo com arestas duras se abrir; faça bake de normais suavizadas em uma UV ou vertex color. Definir a largura do hull em unidades de mundo, fazendo as linhas sumirem à distância e crescerem de perto; escale pela distância e pelo campo de visão. Usar um limiar de profundidade fixo em toda superfície, o que desenha linhas em pisos vistos em ângulo rasante; aumente-o com o ângulo de visão e com a distância. Fazer detecção de bordas em um normal buffer com normal maps aplicados, gerando linhas ruidosas. Usar um kernel Sobel largo para linhas grossas, o que é caro e irregular. Linhas finas de um pixel que cintilam sem MSAA ou anti-aliasing temporal."
+  },
+  "family": {
+    "intro": "Quatro jeitos de desenhar um contorno, do mais barato ao mais flexível.",
+    "rows": [
+      {
+        "name": "Inverted hull",
+        "when": "1999",
+        "idea": "Desenhar as faces traseiras de uma cópia ligeiramente ampliada na cor da linha.",
+        "cost": "Uma draw call extra por objeto.",
+        "good": "Barato, silhueta limpa, compatível com estéreo, largura controlável por artistas.",
+        "bad": "Frestas em arestas duras, sem linhas internas, largura varia com a distância."
+      },
+      {
+        "name": "Detecção de bordas em profundidade e normais",
+        "when": "1990",
+        "idea": "Renderizar profundidade e normais e marcar pixels onde vizinhos diferem muito.",
+        "cost": "Um passe em tela cheia com 4 a 9 leituras de textura por buffer.",
+        "good": "Toda borda e vinco, sem trabalho na mesh, funciona para o mundo inteiro.",
+        "bad": "Linhas falsas em ângulo rasante, ruidoso com normal maps, largura só em pixels."
+      },
+      {
+        "name": "Contornos com jump flood",
+        "when": "2020",
+        "idea": "Propagar a posição da borda mais próxima pela tela em cerca de log2(largura) passes e desenhar a linha pela distância.",
+        "cost": "5 a 10 passes em tela cheia para qualquer largura.",
+        "good": "Linhas muito largas e brilhos uniformes com custo constante.",
+        "bad": "Precisa de máscara de objeto; mais passes e memória que um hull."
+      },
+      {
+        "name": "Hull com controles pintados",
+        "when": "2014",
+        "idea": "Inverted hull cuja largura e deslocamento de profundidade vêm de vertex colors, com linhas internas vindas de UVs e texturas.",
+        "cost": "Custo do hull mais tempo de autoria.",
+        "good": "Linhas com qualidade desenhada à mão e controle por vértice.",
+        "bad": "Cada personagem precisa de dados pintados."
+      }
+    ]
+  },
+  "question": {
+    "question": "Você contorna um cubo desenhando uma segunda cópia dele, empurrada para fora ao longo de suas normais. Nos cantos, o contorno se abre. Por quê, e o que resolve isso?",
+    "answers": [
+      "Cada canto tem um vértice por face, e eles se afastam. Empurre-os ao longo de uma normal compartilhada",
+      "A cópia falha no teste de profundidade nos cantos. Não deixe a cópia escrever no depth buffer",
+      "A cópia fica mais fina perto dos cantos. Aumente o deslocamento quanto mais longe o cubo estiver"
+    ],
+    "why": "Uma aresta dura precisa de um vértice separado para cada face, cada um com sua própria normal. Empurrados em direções diferentes, eles deixam uma fresta. Armazene uma normal média por canto em uma UV sobrando ou vertex color, e use-a só para o contorno. A fresta é um buraco na própria cópia, então nem o depth buffer nem a distância conseguem fechá-la.",
+    "practice": [
+      {
+        "question": "Um shader de contorno desenha uma linha onde a profundidade salta entre dois pixels. Em um piso visto em ângulo rasante, ele cobre o chão de linhas pretas. O que resolve isso?",
+        "answers": [
+          "Permitir um salto maior de profundidade onde a superfície é vista em ângulo rasante",
+          "Armazenar a profundidade com 32 bits em vez de 24 e manter o limite como está",
+          "Procurar apenas saltos na cor da superfície e ignorar a profundidade"
+        ],
+        "why": "Em ângulo rasante, dois pixels vizinhos do mesmo piso estão bem distantes em profundidade, então o salto passa do limite. Aumente o limite conforme a superfície se inclina para longe da câmera, o que dot(N, V) informa. Uma profundidade mais exata mostra o mesmo salto. Só a cor desenha uma linha em volta de cada padrão de textura e perde objetos da mesma cor."
+      }
+    ]
+  },
+  "hint": "Duas faces se encontram quase na mesma profundidade. Compare a direção para onde apontam, chamada de normal, para achar as linhas que faltam. Destaque vincos para ver exatamente quais pixels o segundo teste adiciona."
+}

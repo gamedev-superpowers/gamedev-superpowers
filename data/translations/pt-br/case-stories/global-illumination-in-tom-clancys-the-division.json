@@ -1,0 +1,117 @@
+{
+  "source": "cf99cbb58628",
+  "title": "Como The Division reilumina as suas ruas conforme a hora muda",
+  "tldr": {
+    "problem": "O Manhattan de The Division tem sol em movimento e nevascas, era ==grande demais para lightmaps==, e os artistas queriam ver cada mudança de uma vez.",
+    "trick": "Cada probe, um ponto no espaço, guarda ==quais superfícies e quanto céu ele vê==, e a GPU reilumina essas superfícies com o sol e as lâmpadas atuais.",
+    "price": "Só ==um quique é calculado offline==, e paredes finas e probes faltando precisaram de correções próprias.",
+    "steal": "Pré-calcule ==o que enxerga o quê==, não a luz em si, para que a luz possa mudar livremente."
+  },
+  "facts": [
+    [
+      "Mundo",
+      "mais de 6 km²",
+      "Um Manhattan com quase dois milhões de objetos posicionados, 22.300 deles veículos."
+    ],
+    [
+      "Engine",
+      "Snowdrop",
+      "Desenvolvida na Massive ao mesmo tempo que o jogo."
+    ],
+    [
+      "Custo",
+      "cerca de 1 ms no Xbox One",
+      "Para reiluminar dois setores, de 600 a 800 probes, a cada quadro. Uma GTX 760 leva cerca da metade."
+    ],
+    [
+      "Dados",
+      "cerca de 1 GB em disco",
+      "Cerca de um milhão de probes. Um bake completo leva perto de oito horas, e os artistas trabalham com o da noite anterior."
+    ]
+  ],
+  "steps": [
+    {
+      "title": "Uma cidade grande demais para lightmap",
+      "text": [
+        "Uma esquina de rua em The Division pode ter sol de meio-dia, uma noite de postes ou uma nevasca. O lar usual da luz difusa refletida, o lightmap, guarda isso já pronto numa textura. Isso exige que cada modelo seja desdobrado e um novo bake sempre que algo muda, e este mapa tem quase dois milhões de objetos. [[talk]]",
+        "Então a equipe usou ==probes==, pontos no ar de onde as superfícies próximas pedem a luz suave. Elas são posicionadas automaticamente: raios caem numa grade de 4 metros e deixam uma probe em cada impacto, e mais sobem ao longo das paredes dos prédios. [[slides]]"
+      ],
+      "number": [
+        "4 m",
+        "entre os raios que posicionam as probes"
+      ]
+    },
+    {
+      "title": "Cada probe guarda uma lista, não uma cor",
+      "text": [
+        "Antes do tempo de execução, uma ferramenta renderiza o entorno de cada probe e guarda pequenos retalhos das superfícies que ela vê, chamados de surfels: posição, cor e para que lado cada um aponta. Onde uma direção não atinge nada, a probe vê o céu. [[talk]]",
+        "Nada sobre o sol é guardado, então uma lâmpada pode se mover ou o clima pode virar ==sem nenhum rebake==. A ideia se chama precomputed radiance transfer. Os artigos buscam formas elegantes e compactas de guardá-la. Nikolay Stefanov, lead técnico da Ubisoft Massive, chama essa lista simples de força bruta. [[talk]] [[slides]]"
+      ]
+    },
+    {
+      "title": "Ilumine os retalhos, depois as probes",
+      "text": [
+        "A cada quadro, a GPU ilumina os retalhos de superfície de forma parecida com a tela, com o sol, a sombra dele e as lâmpadas locais. Cada probe então soma os retalhos que vê e o céu atual. [[talk]]",
+        "As probes num setor de 64 metros ==compartilham os seus retalhos==, unidos em células de 1 metro, para que a mesma parede seja iluminada uma vez. Dois setores são reiluminados por quadro: o em que o jogador está e mais um. [[slides]]",
+        "Stefanov mostra o que isso compra: um forte quique laranja que dura só alguns minutos do dia. Misturar entre luzes assadas por algumas horas exigiria sorte para pegá-lo. [[talk]]"
+      ],
+      "number": [
+        "0,95 ms",
+        "para reiluminar dois setores no Xbox One"
+      ]
+    },
+    {
+      "title": "Oito direções deixaram as ruas escuras",
+      "text": [
+        "Uma probe não consegue guardar a vista toda em volta, só um punhado de números: aqui, a luz de algumas direções fixas. No começo usaram oito, espalhadas numa esfera. Os artistas diziam que as ruas estavam escuras demais e não sabiam dizer por quê. [[talk]]",
+        "Nenhuma das oito apontava ==direto para cima ou direto para baixo==, então a luz do céu e o quique da rua saíam errados. Voltaram para o ambient cube de seis faces de Half-Life 2: menos números, e melhor para as ruas deles. [[talk]]"
+      ],
+      "number": [
+        "6",
+        "direções por probe, depois de testar 8"
+      ]
+    },
+    {
+      "title": "Luz do céu através da parede",
+      "text": [
+        "As superfícies não leem as probes diretamente. A luz entra numa textura 3D grosseira em volta da câmera, com células de cerca de 3 metros de largura. Uma probe do lado de fora, iluminada pelo céu, era misturada ao cômodo atrás da parede, e uma entrada ficava azul. [[talk]] [[slides]]",
+        "A correção mantém ==texturas separadas para interior e exterior==. Uma marca em cada pixel, no stencil buffer, diz qual ler. As leituras também são limitadas à caixa do cômodo, o que só funciona quando os cômodos se alinham aos eixos do mundo. [[talk]]"
+      ],
+      "number": [
+        "32 × 16 × 32",
+        "células para 100 × 50 × 100 m em volta da câmera"
+      ]
+    },
+    {
+      "title": "O segundo quique é a luz do quadro anterior",
+      "text": [
+        "O bake só encontra um quique, então os tetos saíam escuros. [[talk]]",
+        "Um programador realimentou o laço sobre si mesmo: cada retalho também lê a ==luz da probe mais próxima do quadro anterior==, então a cada quadro entra um quique a mais. Ao ar livre, isso clareia visivelmente o lado de baixo dos objetos. Em ambientes internos, admite Stefanov, faz pouco. [[talk]]",
+        "Jogos posteriores com o Snowdrop, Avatar e Star Wars Outlaws traçam um raio por pixel e pedem às probes só a luz do ponto onde ele cai. Isso vem de uma palestra de 2025 de outra equipe da Ubisoft. [[later]]"
+      ]
+    }
+  ],
+  "copy": [
+    "Guarde o que cada probe vê, e faça a iluminação em tempo de execução.",
+    "Compartilhe amostras de superfície entre probes vizinhas antes de iluminá-las.",
+    "Escolha direções de probe que incluam o direto para cima e o direto para baixo, se você tem céu e rua.",
+    "Crie uma visão que pinte os lugares sem dados de probe."
+  ],
+  "avoid": [
+    "O sol e as lâmpadas nunca se movem. Lightmaps assados custam menos para rodar e podem guardar mais quiques.",
+    "Sombras nítidas ou reflexos brilhantes precisam vir das probes. Estas probes guardam luz difusa suave.",
+    "A geometria é construída ou destruída durante o jogo. As listas foram feitas para uma cena fixa."
+  ],
+  "sources": {
+    "talk": "O sistema inteiro, do bake ao sombreamento, terminando com o que deu errado na produção.",
+    "slides": "Os números exatos, o layout dos dados e o pseudocódigo da reiluminação.",
+    "later": "O mesmo problema na Ubisoft nove anos depois, resolvido com raios traçados e probes juntos."
+  },
+  "tried": [
+    "A primeira versão renderizava as imagens das probes na hora, enquanto o jogo rodava. As atualizações eram lentas demais para um sol em movimento, e as áreas estouravam de escuras para claras.",
+    "O posicionamento automático às vezes pulava pisos inteiros ou um guindaste e deixava manchas escuras. Uma visão de debug pintava esses lugares para que pudessem ser achados. Da próxima vez, os artistas devem poder adicionar e mover probes.",
+    "Probes nas entradas e nas janelas teriam suavizado a linha dura entre a luz de dentro e a de fora. Pensaram nisso tarde demais para colocar no jogo.",
+    "Não havia tempo para escrever um bake que siga mais de um quique. Para o próximo Snowdrop, planejaram um que trace os caminhos na GPU.",
+    "Sem tempo para corrigir bugs, entregaram aos artistas configurações para ajustar até ficar bom. O resultado foi uma pilha de controles, alguns dos quais não faziam nada."
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "source": "88c0d1c37259",
+  "name": "Sistemas de replay",
+  "title": "Como funcionam sistemas de replay: inputs vs snapshots",
+  "tagline": "Encontre o primeiro tick em que uma gravação e seu replay divergem",
+  "text": "Um testador vê a bola cair exatamente sobre seu fantasma e depois sair disparada na direção errada. Um vídeo mostra para onde ela foi, mas não o porquê: o quique mudou sua velocidade um tick antes de qualquer diferença ficar visível.\n\nHá duas formas de gravar um jogo. Um ==replay de input== armazena o mundo inicial, as seeds aleatórias e o que cada jogador pressionou em cada tick, e depois roda o jogo de novo. Os botões de um jogador cabem em 60 bytes por segundo a 60 ticks, e todos os valores do jogo ficam lá para inspecionar. Um ==replay de snapshot== armazena o que podia ser visto, como posições algumas vezes por segundo, e desenha entre as amostras. Ele não precisa que o jogo se repita igualmente, então serve bem para fantasmas, kill cams e espectadores.\n\nAmbos têm um preço. O replay de input só funciona se os mesmos inputs sempre gerarem o mesmo mundo, e uma atualização que mude as regras quebra gravações antigas, então grave o número da build no arquivo. Snapshots crescem com cada objeto gravado e mostram o caminho sem o motivo. Saltar para o meio de um replay de input também exige ==checkpoints==, cópias completas do mundo de onde recomeçar.",
+  "sections": {
+    "When to use it": "Use reprodução de input para reproduzir decisões em builds compatíveis. Use snapshots para espectadores, kill cams ou fantasmas quando o caminho visível for suficiente. Adicione checkpoints restauráveis para saltos rápidos ou para retomar a partida.",
+    "Implementation example": "Um checkpoint após o tick 120 já inclui o comando 120. Para inspecionar o tick 137, carregue-o e aplique os comandos de 121 a 137.\n\n```\n// grava um comando por tick fixo, não por frame exibido\ncheckpoints[0] = copy(world)\nfor tick = 1, 2, 3, ...:\n    cmd = read_controls()\n    log.append(cmd)\n    world = step(world, cmd)\n    trace.append(fields(world))                  // posição, velocidade, munição, estado aleatório\n    if tick % 120 == 0: checkpoints[tick] = copy(world)\n\nfunction world_at(tick):                         // no máximo 119 passos após um checkpoint\n    c = tick - tick % 120\n    world = copy(checkpoints[c])\n    for t = c + 1 to tick: world = step(world, log[t - 1])\n    return world\n\nfunction first_difference():                     // reproduz tudo, para no primeiro valor errado\n    world = copy(checkpoints[0])\n    for t = 1 to len(log):\n        world = step(world, log[t - 1])\n        for name in fields(world):\n            if fields(world)[name] != trace[t - 1][name]: return t, name\n    return none\n```",
+    "Common mistakes": "Contar frames de exibição perde comandos quando um frame executa vários ticks. Um hash de estado não consegue restaurar um mundo. Verificações espaçadas podem deixar passar erros breves. Comparar apenas duas reproduções pode ocultar um erro comum a ambas."
+  },
+  "question": {
+    "question": "Um replay a 60 Hz verifica a munição uma vez por segundo. O tick 120 bate. No tick 180 o replay tem uma bala a mais. Como localizar o disparo ausente?",
+    "answers": [
+      "Comparar os campos de arma gravados e reproduzidos após cada tick de 121 a 180",
+      "Começar pelo tick 180, porque esse é o primeiro tick com falha na verificação",
+      "Comparar as posições finais dos dois jogadores no tick 180"
+    ],
+    "why": "Uma amostra com falha diz quando a diferença foi observada. Um rastreamento de campos mostra a primeira alteração nesse intervalo, mesmo que ambos os personagens tenham seguido o mesmo caminho.",
+    "practice": [
+      {
+        "question": "Um checkpoint contém o mundo imediatamente após o tick 120. Quais comandos restauram o estado após o tick 137?",
+        "answers": [
+          "Aplicar os comandos de 121 a 137 em ordem",
+          "Aplicar os comandos de 120 a 137 em ordem",
+          "Aplicar os comandos de 121 a 136 e interpolar o restante"
+        ],
+        "why": "O comando 120 já alterou o estado salvo. Exatamente mais 17 comandos devem rodar, incluindo o 137."
+      },
+      {
+        "question": "Uma gravação de dez segundos a 60 ticks por segundo contém 600 comandos. Depois que a exibição muda para um rastro de 400 posições, o replay relata desvio já no primeiro tick. O que verificar primeiro?",
+        "answers": [
+          "Se a primeira posição restante no rastro pertence na verdade ao tick 201",
+          "Se a taxa de ticks da física deve subir para acompanhar o monitor",
+          "Se os últimos 200 comandos precisam de uma segunda cópia no log de input"
+        ],
+        "why": "Um rastro de 400 posições não comporta 600 amostras pós-tick ao mesmo tempo. Compare o mesmo tick nos dois lados e mantenha um rastreamento de referência completo ou transmita as amostras em ordem."
+      }
+    ]
+  },
+  "hint": "Ambos os painéis reproduzem um comando de direção por tick. O anel acompanha a gravação. À esquerda, defina a variação de passo como zero e deixe a seed inalterada para coincidir. Depois mude apenas a seed. Uma divergência de velocidade pode preceder o desvio visível."
+}

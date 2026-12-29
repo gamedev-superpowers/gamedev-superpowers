@@ -1,0 +1,87 @@
+{
+  "source": "31f1c04f860a",
+  "name": "Redes neurais em função de fase",
+  "title": "Redes neurais em função de fase para animação",
+  "tagline": "uma rede cujos pesos giram com o ciclo de caminhada",
+  "text": "Treine uma rede comum para prever a próxima pose de um personagem a partir da última e do analógico, e ele desliza. Um passo esquerdo e um passo direito podem parecer a mesma entrada, então ela responde com a média dos dois: pernas que mal se mexem. Adicionar o tempo do passo como mais uma entrada ajuda pouco, porque a rede pode aprender a ignorá-lo.\n\nUma ==rede neural em função de fase== não consegue ignorá-lo. A ==fase== é um número que dá uma volta completa por ciclo de caminhada, e os pesos da rede são calculados a partir dela. Quatro conjuntos de pesos ficam dispostos em um círculo e uma ==spline de Catmull-Rom== interpola entre eles, então a rede que responde na pisada esquerda é diferente da que responde na direita.\n\nA cada frame, ela lê as articulações anteriores e uma janela de trajeto, marcha e alturas do terreno de um segundo atrás até quase um segundo à frente. Ela retorna a nova pose, movimento de raiz, contatos dos pés e quanto a fase avança. Holden, Komura e Saito a treinaram com cerca de uma hora de captura de movimento, cerca de 1,5 GB, ajustada a terrenos tirados de mapas de jogos.\n\nA rede treinada tem cerca de 10 MB e levou 1,8 ms por personagem em um núcleo de um i7-6700. Pré-calcular 50 conjuntos de pesos reduziu isso para 0,8 ms ocupando 125 MB. O treinamento levou 30 horas em uma GTX 660. Você abre mão do controle direto: nenhum animador pode corrigir um passo ruim, e terrenos diferentes dos dados de treino geram movimentos estranhos.",
+  "sections": {
+    "When to use it": "Movimento cíclico com muitas variações, como caminhar, correr e escalar terreno irregular, quando você tem dados de captura, alguém que saiba treinar modelos e paciência para retreinar. Para um punhado de clipes em terreno plano, blend trees ou motion matching são mais fáceis de dirigir e depurar. É um método cinemático: não reage a forças.",
+    "Implementation example": "```\n// em tempo de execução, por personagem e por frame. b = quatro conjuntos de controle de todos os pesos e vieses\ns  = 4*phase/(2*pi);  t = frac(s);  k = (floor(s) + n - 1) mod 4   for n = 0..3\nnet = b[k1] + t*( 0.5*b[k2] - 0.5*b[k0])\n            + t^2*( b[k0] - 2.5*b[k1] + 2*b[k2] - 0.5*b[k3])\n            + t^3*( 1.5*b[k1] - 1.5*b[k2] + 0.5*b[k3] - 0.5*b[k0])\ny = W2*elu(W1*elu(W0*x + b0) + b1) + b2            // duas camadas de 512\nelu(z) = max(z, 0) + exp(min(z, 0)) - 1\nphase = (phase + y.phaseDelta) mod 2*pi\nfuture path = (1 - u^tau)*stick + u^tau*predicted   // u: 0 agora, 1 na ponta distante\nfix feet with two-joint IK using y.contacts\n```",
+    "Common mistakes": "Pular os rótulos de fase ou a verificação deles: os autores rotulam contatos dos pés automaticamente e corrigem à mão, com o pé direito em 0 e o esquerdo em pi. Normalizar entradas de forma diferente no treino e em tempo de execução. Alimentar a rede com terrenos ou velocidades que ela nunca viu, o que ela extrapola mal. Confiar nos dados públicos da demo em um produto: o repositório público subsequente é para pesquisa e educação, e sua captura de movimento é licenciada para uso não comercial."
+  },
+  "family": {
+    "intro": "Controladores orientados a dados para locomoção, de buscar frames gravados a prevê-los.",
+    "rows": [
+      {
+        "name": "Motion matching",
+        "when": "2016 (Clavet, GDC)",
+        "idea": "Busca na base de captura o frame que melhor combina com a pose e o trajeto.",
+        "cost": "base de dados em memória e uma busca em tempo de execução",
+        "good": "Reproduz frames reais; fácil de dirigir editando os dados.",
+        "bad": "A memória cresce com os dados."
+      },
+      {
+        "name": "PFNN",
+        "when": "2017",
+        "idea": "Os pesos da rede são uma spline cíclica da fase de caminhada.",
+        "cost": "cerca de 10 MB, 0,8 a 1,8 ms por personagem no artigo",
+        "good": "Pequena, fluida, adapta-se ao terreno.",
+        "bad": "Precisa de rótulos de fase e movimento cíclico."
+      },
+      {
+        "name": "Redes adaptativas por modo (MANN)",
+        "when": "2018",
+        "idea": "Uma segunda rede aprende como misturar vários conjuntos de pesos.",
+        "cost": "duas redes",
+        "good": "Sem rótulos de fase ou marcha, demonstrada em quadrúpedes.",
+        "bad": "Menos explícita sobre o que cada conjunto faz."
+      },
+      {
+        "name": "Máquina de estados neural",
+        "when": "2019",
+        "idea": "Estende a abordagem para objetivos como sentar e carregar.",
+        "cost": "entradas maiores, incluindo geometria da cena",
+        "good": "Um único modelo para locomoção e interação com objetos.",
+        "bad": "Coleta e rotulagem de dados mais difíceis."
+      },
+      {
+        "name": "Motion matching aprendido",
+        "when": "2020",
+        "idea": "Redes substituem a base de busca do motion matching.",
+        "cost": "redes de tamanho fixo",
+        "good": "Mantém o comportamento do motion matching com menos memória.",
+        "bad": "Treinamento, e erros sem um frame para inspecionar."
+      }
+    ]
+  },
+  "question": {
+    "question": "Sua própria rede recebe a fase como uma entrada extra e o personagem ainda desliza. O que a função de fase muda?",
+    "answers": [
+      "A fase define cada peso, então o treino não pode aprender a ignorar o valor",
+      "A fase define a escala da entrada, então o treino dá ao valor uma fatia maior",
+      "A fase define a taxa de aprendizado, então o treino visita cada pisada mais vezes"
+    ],
+    "why": "Uma entrada pode ser abafada pelas outras, especialmente com dropout. Gerar os pesos a partir da fase impede que pontos diferentes do ciclo sejam misturados na média.",
+    "practice": [
+      {
+        "question": "Vinte aldeões precisam de locomoção em ruas planas, com animadores querendo ajustar passos individuais. O que você propõe?",
+        "answers": [
+          "Motion matching ou blend trees, mantendo os clipes editáveis à mão",
+          "Uma rede em função de fase com pesos pré-calculados para ganhar tempo",
+          "Uma rede em função de fase por aldeão, cada uma treinada com menos passos"
+        ],
+        "why": "Os pontos fortes da rede são variação e terreno com pouca memória. Nenhum dos dois foi pedido, e controle direto foi."
+      },
+      {
+        "question": "O modelo parece certo no treino e deriva para poses estranhas na engine. O que você verifica antes de coletar mais dados?",
+        "answers": [
+          "Se as entradas da engine batem com a ordem e a normalização do treino",
+          "Se as camadas ocultas na engine são mais largas que as treinadas",
+          "Se a spline tem mais pontos de controle em tempo de execução do que no treino"
+        ],
+        "why": "A rede realimenta a própria saída na entrada, então uma pequena diferença em unidades, ordem ou estatísticas se acumula a cada frame."
+      }
+    ]
+  },
+  "hint": "As duas redes aprenderam com os mesmos passos e ambas começam no meio da passada. Observe as marcas na neve. A rede da esquerda mantém um único conjunto de pesos e desliza para a média entre um passo esquerdo e um direito. A da direita interpola quatro conjuntos conforme o ponto de fase gira."
+}

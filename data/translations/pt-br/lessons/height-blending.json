@@ -1,0 +1,62 @@
+{
+  "source": "f75f7a0f3578",
+  "name": "Blend de materiais por altura",
+  "title": "Height blending: transições naturais de textura em terreno",
+  "tagline": "deixe as pedras despontarem na areia em vez de fazer cross-fade",
+  "text": "Você pinta areia em um caminho de pedras redondas. Onde os dois se encontram, as pedras viram fantasmas com areia aparecendo através delas. Um blend simples faz isso: mistura as duas imagens pela quantidade pintada e ignora o que há nelas.\n\nAreia real cai nas frestas primeiro, e o topo das pedras fica limpo por mais tempo. Para copiar isso, cada material traz um height map, uma imagem que diz quão alto cada ponto é. Em cada ponto o jogo soma a altura à quantidade pintada, e o material com a soma maior vence. Isso é um ==height blend==. Você pinta do mesmo jeito de antes, e a borda agora contorna as pedras.\n\nAs duas metades da demo usam a mesma pintura. Abaixe “Painted stone weight” e a areia na metade de baixo sobe pelas frestas até cobrir as pedras. “Blend window” define quão próximas as duas somas podem estar antes de você ver ambos os materiais.\n\nUma janela perto de zero dá uma borda dura. Essa borda pisca quando o caminho está longe e uma pedra inteira cabe em um pixel, então os jogos suavizam o blend com a distância. Além disso, o método precisa de um bom height map para cada material.",
+  "sections": {
+    "When to use it": "Use sempre que dois materiais se encontram e um deve ficar sobre ou entre o outro: areia e paralelepípedos, terra e cascalho, musgo em rocha, neve em frestas, grama sobre terra e blends pintados em vertex color em meshes de kit. Precisa de um height map utilizável por material, algo que a maioria dos scans PBR e materiais de Substance já tem. Não use para camadas planas, pintadas ou estilizadas sem relevo, para terreno distante onde a borda tem poucos pixels de largura (um lerp simples ou o mapa base barato basta) ou quando um material não tem dados reais de altura. Uma cópia em escala de cinza do albedo como altura gera bordas ruidosas e feias. Nesses casos, mantenha um lerp normal e quebre a borda com ruído.",
+    "Implementation example": "```\n// Pesos de pintura não negativos e alturas em [0,1]. Camada 0 é o fallback.\nvec4 heightWeights(vec4 heights, vec4 paint, float strength, float width) {\n  float total = dot(paint, vec4(1.0));\n  if (total <= 0.0) return vec4(1, 0, 0, 0);\n  vec4 w = paint / total;\n  if (width <= 0.0) return w;\n  vec4 score = heights * max(strength, 0.0) + w;\n  for (int i = 0; i < 4; ++i)\n    if (w[i] == 0.0) score[i] = -1.0;\n  float top = max(max(score.x, score.y), max(score.z, score.w));\n  vec4 b = max(score - top + width, 0.0) * sign(w);\n  float sum = dot(b, vec4(1.0));\n  return sum > 0.0 ? b / sum : w;\n}\n// Misture todos os canais com esses pesos. Normalize a normal misturada.\n```",
+    "Common mistakes": "Deixar uma camada com peso zero vencer: com força de altura 1, um pico não pintado pode empatar com um buraco totalmente pintado. Exclua camadas não pintadas antes de achar o máximo e mantenha o peso final delas em zero. Empacotar a altura no alfa de BC1 (DXT1), que tem no máximo um bit de alfa; use BC7, BC3 ou ASTC. Dar a cada material uma altura média diferente para que uma camada sempre vença; remapeie cada height map para cobrir de 0 a 1 em torno de um cinza médio. Esquecer de renormalizar, o que deixa emendas escuras. Misturar as alturas antes do mipmapping e depois aumentar o contraste para corrigir a distância, o que gera cintilação; alturas suavizadas por mip ficam planas, mas a janela ainda acentua diferenças de pintura. Faça transição explícita para os pesos pintados à distância. Usar mais camadas do que a área precisa: cada camada significa mais amostras."
+  },
+  "family": {
+    "intro": "Formas de misturar camadas de terreno e kits, da mais barata e antiga primeiro. Todas usam pesos por camada vindos de um splat map, vertex colors ou um mapa de índices.",
+    "rows": [
+      {
+        "name": "Splat blend linear",
+        "when": "2000",
+        "idea": "Multiplicar cada camada pelo seu peso pintado e somar. O splatting pinta camadas repetíveis de alta resolução com transições automáticas de alfa.",
+        "cost": "Uma multiplicação-adição por camada.",
+        "good": "Trivial, independente de ordem, suportado em qualquer lugar.",
+        "bad": "Toda borda é um cross-fade suave; as pedras parecem empoeiradas por igual."
+      },
+      {
+        "name": "Height blend com janela",
+        "when": "2013",
+        "idea": "Somar a altura de cada camada ao seu peso, manter camadas dentro de uma pequena janela da vencedora e renormalizar.",
+        "cost": "Poucas operações extras por camada; nenhuma leitura de textura extra se a altura estiver no alfa do albedo. A Unity não conseguiu medir diferença em relação a um lerp.",
+        "good": "Bordas naturais onde o relevo decide o limite; mesmos dados pintados.",
+        "bad": "Precisa de bons height maps; janela pequena demais gera bordas ruidosas; camadas não pintadas vazam se você não as excluir."
+      },
+      {
+        "name": "Mapa de índices com height blending",
+        "when": "anos 2020",
+        "idea": "Guardar dois IDs de textura e um valor de blend por ponto da grade, interpolar os quatro vizinhos no shader e aplicar height blending ao resultado.",
+        "cost": "De 5 a 20 consultas por pixel conforme a distância; muito menos bytes do que um splat map (32 camadas em 36 MB num terreno 4k, contra 512 MB em splat maps).",
+        "good": "Dezenas de camadas a baixo custo e menor consumo de memória.",
+        "bad": "Só duas texturas por vértice (mais vêm da interpolação dos quatro vizinhos); mais difícil de pintar com ferramentas estilo Photoshop; shader customizado."
+      }
+    ]
+  },
+  "question": {
+    "question": "Em uma junção de três terrenos, às vezes todas as camadas ficam com peso zero e o resultado pisca em preto. Como tornar o blend bem definido?",
+    "answers": [
+      "Manter a camada vencedora e normalizar com um fallback para soma zero",
+      "Afiar os três cortes até a transição ficar mais fina",
+      "Dividir cada altura bruta pela soma das coberturas pintadas"
+    ],
+    "why": "Aplicar limiar pode descartar todas as contribuições. Preserve um vencedor válido ou uma base definida antes de dividir.",
+    "practice": [
+      {
+        "question": "Você mistura areia e pedras por altura. Você reduz a janela de blend de 0,2 para 0,001 e, de perto, a borda fica mais nítida. O que dá errado quando o caminho está longe?",
+        "answers": [
+          "A borda pisca, porque cada pixel salta de um material para o outro",
+          "A areia e as pedras se misturam meio a meio no caminho inteiro",
+          "O shader precisa ler cada textura duas vezes, levando o dobro do tempo"
+        ],
+        "why": "Quase sem janela, uma mudança mínima de altura troca um pixel inteiro de areia para pedra. De longe, muitas pedras dividem um pixel, então isso acontece o tempo todo enquanto a câmera se move. Uma janela que cresce com a distância mantém a borda estável. A janela não muda as quantidades pintadas nem o número de leituras de textura."
+      }
+    ]
+  },
+  "hint": "O mesmo gradiente de pintura cruza as duas faixas. Pixels misturados contêm entre 5% e 95% de pedra. Uma janela de altura estreita deixa as pedras altas despontarem enquanto a areia enche as frestas. Congele o pincel para comparar um peso específico ou inspecionar o vencedor."
+}
