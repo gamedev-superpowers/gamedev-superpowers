@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COPIED = ("skills", "hooks", "assets", ".claude-plugin", ".codex-plugin", ".agents", "LICENSE")
+COPIED = ("skills", "hooks", "assets", ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".agents", "LICENSE")
 OPENAI = ("skills", "assets", "LICENSE")
 CODEX = ".codex-plugin/plugin.json"
 

@@ -58,7 +58,19 @@ codex plugin marketplace add gamedev-superpowers/gamedev-superpowers
 codex plugin add gamedev-superpowers@gamedev-superpowers
 ```
 
-**Cursor, Gemini CLI, Copilot and other agents that read skills**
+**Gemini CLI**
+
+```
+gemini extensions install https://github.com/gamedev-superpowers/gamedev-superpowers
+```
+
+**Antigravity**
+
+```
+agy plugin install https://github.com/gamedev-superpowers/gamedev-superpowers
+```
+
+**Cursor, Copilot and other agents that read skills**
 
 ```
 npx skills add gamedev-superpowers/gamedev-superpowers
