@@ -113,13 +113,14 @@ def plugin():
     failures = [*search_answers(), *picture_answers()]
     git = Path(subprocess.run(["git", "--exec-path"], capture_output=True, text=True).stdout.strip())
     shell = next((str(folder / "bin/sh.exe") for folder in git.parents if (folder / "bin/sh.exe").exists()), "sh")
-    for name, talks in (("project.godot", True), ("notes.txt", False)):
+    for name, text, talks in (("project.godot", "", True), ("default.project.json", '{"tree": {"$className": "DataModel"}}', True),
+                              ("game.rmmzproject", "", True), ("default.project.json", '{"name": "notes"}', False), ("notes.txt", "", False)):
         with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / name).touch()
+            (Path(folder) / name).write_text(text)
             said = subprocess.run([shell, (ROOT / "hooks/game-project.sh").as_posix()], capture_output=True, text=True,
                                   env={**os.environ, "CLAUDE_PROJECT_DIR": folder}).stdout
         if bool(said.strip()) != talks:
-            failures.append(f"hook: {'says nothing' if talks else 'speaks'} in a folder with {name}")
+            failures.append(f"hook: {'says nothing' if talks else 'speaks'} in a folder with {name} {text}".rstrip())
     return failures, f"{len(QUESTIONS) + len(WITHOUT)} questions, {len(PICTURES)} picture scripts and the hook"
 
 
