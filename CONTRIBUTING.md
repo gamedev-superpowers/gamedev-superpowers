@@ -1,6 +1,8 @@
 # Contributing
 
-Thanks for helping. The lessons, the demos, the site and the plugin are all open.
+Thanks for helping. This project exists because its author, a game developer and designer, kept hitting gaps in his own technical and historical knowledge and could not find the answers in one place. It is built in public to close those gaps — for him, for the next developer who feels behind, and for the coding agents they work with. That makes corrections from people who have shipped a technique the most valuable contribution of all: if a lesson is wrong, incomplete or folklore, saying so is the help we need most.
+
+The lessons, the demos, the site and the plugin are all open.
 
 ## With a coding agent
 

@@ -1,6 +1,6 @@
 # Agent guide
 
-GameDev Superpowers teaches how games are made. One set of lessons, in `data/`, becomes two products: a website where people play with a technique and read about it (https://gamedevsuperpowers.com), and a plugin that coding agents use while they work on a game.
+GameDev Superpowers teaches how games are made. Its author, Vinicius Passos, is a game developer and designer who started it to close gaps in his own technical and historical knowledge, because the answers were scattered across talks, papers, wikis and dead blogs. The goal is the whole craft in one place, with sources: design, art, programming, graphics, audio, production, marketing and the history of shipped games, starting from what the player sees and saying what each technique costs and when it does not fit. One set of lessons, in `data/`, becomes two products: a website where people read about a technique and switch its demo off to feel what it was doing (https://gamedevsuperpowers.com), and a plugin that coding agents use while they work on a game. Write toward that goal: connect topics instead of isolating them, prefer the original source over a summary, and never claim an effect nobody has measured.
 
 ## Where things are
 

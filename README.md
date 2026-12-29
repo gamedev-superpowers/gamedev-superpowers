@@ -8,9 +8,13 @@
 
 # GameDev Superpowers
 
-**How games actually work: lessons you can play, and a plugin that teaches the same craft to your coding agent.**
+**How games actually work — the whole craft in one place, with sources. For you, and for your coding agent.**
 
-It covers hundreds of game development techniques, from coyote time and hit-stop to rollback netcode and path tracing. Most have a demo that runs in your browser, and every one links to the talks, papers and docs behind it. Everything is free and open source.
+I'm Vinicius Passos, a game developer and game designer. I could ship games, but there was a lot I could not explain: why a jump feels fair, how rollback netcode hides lag, what a renderer is really doing, how the games I grew up with were made at all. The answers existed — scattered across GDC talks, papers, wikis, engine docs and dead blogs. Nothing had it in one place, in an order that builds up.
+
+So I started collecting it to teach myself. Every technique became a lesson with a demo you can switch off, so you feel what it was doing, then read when to use it, what it costs, and the talks and papers behind it. Hundreds of lessons later, from coyote time and hit-stop to rollback netcode and path tracing, it is the reference I wanted when I started.
+
+The same lessons also ship as a plugin for coding agents, because an agent that has never felt a floaty jump guesses at game feel the same way I used to. Everything is free and open source.
 
 | You want to learn how games work | You want your coding agent to be better at games |
 | :--- | :--- |
@@ -26,6 +30,16 @@ It covers hundreds of game development techniques, from coyote time and hit-stop
 - **You have five minutes.** [GameDev Daily](https://gamedevsuperpowers.com/daily/) hides a famous game behind five secrets of how it was made. Name it in six guesses.
 
 Three good first lessons: [coyote time](https://gamedevsuperpowers.com/lessons/coyote-time/), [hit-stop](https://gamedevsuperpowers.com/lessons/hit-stop/) and [wave function collapse](https://gamedevsuperpowers.com/lessons/wave-function-collapse/).
+
+## Why this exists
+
+- **One place.** Design, art, programming, graphics, audio, production, marketing and the history of how shipped games were made — connected, instead of scattered across a hundred sites.
+- **Start from what you see.** A stutter, a floaty jump, a hit with no weight: the symptom leads to the cause, not the other way around.
+- **Sources, not folklore.** Every claim links to the talk, paper or doc behind it, and every technique says when it does not fit and what it costs.
+- **For humans and agents.** One set of lessons becomes the website and the plugin, so a fix reaches both. We make no claim we have not measured.
+- **Free, open, translated.** MIT licensed, no account, and being translated so the next developer who feels behind can start in their own language.
+
+It is not an engine tutorial and it does not replace engine documentation. It teaches the craft underneath the engines: the part that stays true when you switch tools.
 
 ## Install the plugin
 
@@ -87,6 +101,8 @@ Help build GameDev Superpowers: read https://gamedevsuperpowers.com/join.txt and
 Give it a topic if you have one in mind. To work by hand, read [CONTRIBUTING.md](CONTRIBUTING.md). The [roadmap](https://gamedevsuperpowers.com/roadmap/) lists what is missing, and [issues](https://github.com/gamedev-superpowers/gamedev-superpowers/issues) are open for a wrong fact, a dead link or a demo that misleads.
 
 The site and the plugin are both built from the lessons in [`data/`](data), so one fix reaches both.
+
+Built by [Vinicius Passos](https://vxnx04.github.io), game developer and designer in São Paulo, Brazil — in public, with contributors and their coding agents.
 
 ## License and credit
 
