@@ -703,8 +703,8 @@ export function lessonTalk({ refs }: Lesson) {
 export const posterUrl = (slug: string) => (posters.has(`${slug}.webp`) ? url(`posters/${slug}.webp`) : undefined);
 
 const stills = new Set(readdirSync(resolve('public/stills')));
-/** A bigger picture of the scene alone. A lesson that is too new to have one shows its poster. */
-export const stillUrl = (slug: string) => (stills.has(`${slug}.webp`) ? url(`stills/${slug}.webp`) : posterUrl(slug));
+/** A bigger picture of the scene alone. A demo that is a diagram has none. */
+export const stillUrl = (slug: string) => (stills.has(`${slug}.webp`) ? url(`stills/${slug}.webp`) : undefined);
 
 /** The same picture as a file, for the build. */
 export const posterFile = (slug: string) => (posters.has(`${slug}.webp`) ? resolve(`public/posters/${slug}.webp`) : undefined);

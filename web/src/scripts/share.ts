@@ -4,7 +4,7 @@ const GAP = 10;
 const SHEET = '(width < 40rem)';
 const COPIED_MS = 1600;
 
-/** Puts the card under its button, or over it when there is no room. On a phone the styles put it at the bottom. */
+/** Puts the card under its button, over it or beside it, where there is room. On a phone the styles put it at the bottom. */
 export function mountShare(card: HTMLElement) {
   const button = card.previousElementSibling as HTMLElement;
   const copy = card.querySelector<HTMLButtonElement>('[data-share-copy]')!;
@@ -19,9 +19,11 @@ export function mountShare(card: HTMLElement) {
     const { top, bottom, right } = button.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = card;
     const above = top - height - GAP;
-    const fits = bottom + GAP + height < innerHeight - GAP;
-    card.style.left = `${Math.max(GAP, Math.min(innerWidth - width - GAP, right - width))}px`;
-    card.style.top = `${fits || above < GAP ? bottom + GAP : above}px`;
+    const lowest = innerHeight - height - GAP;
+    const below = bottom + GAP <= lowest;
+    const beside = !below && above < GAP;
+    card.style.left = `${Math.max(GAP, Math.min(innerWidth - width - GAP, beside ? right + GAP : right - width))}px`;
+    card.style.top = `${below ? bottom + GAP : beside ? Math.max(GAP, lowest) : above}px`;
   };
 
   card.addEventListener('toggle', (event) => {
