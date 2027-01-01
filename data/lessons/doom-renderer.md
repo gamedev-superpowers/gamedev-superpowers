@@ -1,10 +1,12 @@
 ## A stair is a partial obstruction
 
-Walk toward the striped steps. You can see the riser, the underside of the low doorway and a wall beyond both. A renderer that stops at its first wall loses the room. A renderer that simply keeps painting lets the room cover the stair.
+Walk toward the striped steps. You can see the riser, the underside of the low doorway and a wall beyond both. A renderer that stops at its first wall loses the room behind it. One that simply keeps painting lets the room cover the stair.
 
-A grid raycaster could stop at the first opaque tile in each column. DOOM projected each wall across a range of columns. With a whole range in hand the renderer could discard a hidden wall before touching a single texel. Modern occlusion tests ask the same question. Does closer geometry cover the entire area this object could occupy?
+A grid raycaster could stop at the first opaque tile in each column. DOOM projected each wall across a range of columns. With a whole range in hand the renderer could discard a hidden wall before touching a single texel. Modern occlusion tests ask the same question: does closer geometry ==cover the entire area this object could occupy==?
 
-Set **Seg limit** to 1. The tour stops. Each click to the right admits another projected wall segment, or ==seg==. The red path leads from the root of the tree to the current room. The matching edge on the map projects to the red bar above the view. When a seg is marked **hidden**, every column under that bar was sealed earlier. The renderer can skip the whole seg. Watch the green line below the picture. A column only turns green when a solid wall seals the view. At zero you see the complete frame with a cycling highlight.
+Set **Seg limit** to 1. The tour stops. Each click to the right admits another projected wall segment, or ==seg==. The red path leads from the root of the tree to the current room. The matching edge on the map projects to the red bar above the view. When a seg is marked **hidden**, every column under that bar was sealed earlier, so the renderer can skip it.
+
+Watch the green line below the picture. A column only turns green when a solid wall seals the view. At zero you see the complete frame with a cycling highlight.
 
 The map, textures and numbers below are original teaching examples. The historical design comes from [John Carmack’s release notes](https://github.com/id-Software/DOOM), [Hall and Romero’s postmortem](https://www.gdcvault.com/play/1014627/ClassicGame-Postmortem) and [Fabien Sanglard’s Game Engine Black Book: DOOM](https://fabiensanglard.net/gebbdoom/).
 
@@ -12,7 +14,7 @@ The map, textures and numbers below are original teaching examples. The historic
 
 A ==sector== supplies floor and ceiling heights, lighting and surface materials. A sector can be irregular. Cutting the plan into convex pieces gives us ==subsectors==. A segment on a shared boundary can have another sector behind it. Compare the heights on the two sides to find out how much of that boundary you can see through.
 
-Why bother with the cuts? A ray starting on your side of a straight dividing line must travel through your half of the map before it can enter the other half. It cannot return across that same line. Repeat the argument inside each half and you have the traversal rule for a ==binary space partition== (BSP).
+The cuts give an order. A ray starting on your side of a straight dividing line must travel through your half of the map before it can enter the other half. It cannot return across that same line. Repeat the argument inside each half and you have the traversal rule for a ==binary space partition== (BSP).
 
 The browser builds a tree by finding horizontal or vertical cuts between the rooms. Each room here is already convex. Classic DOOM used prebuilt nodes and could handle angled walls and split edges. Look at [R_RenderBSPNode](https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/r_bsp.c) for the extra test that can skip the far child when its bounding box is hidden.
 
@@ -24,7 +26,7 @@ Use the demo’s 200 × 140 image, a focal length of 118 pixels and an eye 1.14 
 row = 70 + (1.14 - h) × 118 / d
 ```
 
-Stand 4 units from the first step. The opening starts at height 0.22 and ends at 2.40. Its top projects to 32.83 and its bottom to 97.14. A pixel is sampled at its center, so the rows with centers inside the opening are 33 through 96. Store this as the ==half-open interval== [33, 97). The next wall can only shrink that window.
+Stand 4 units from the first step. The opening starts at height 0.22 and ends at 2.40. Its top projects to 32.83 and its bottom to 97.14. A pixel is sampled at its center, so the rows with centers inside the opening are 33 through 96. Store this as the ==half-open interval== [33, 97). ==The next wall can only shrink that window.==
 
 A different record, ==solidsegs==, keeps horizontal ranges of sealed columns. Suppose a solid pillar has covered columns [3, 6). A farther wall projects to [1, 10). Subtract the pillar first and the only work left is [1, 3) and [6, 10). Merge a wall into the list only if it blocks the whole opening. See the separate pass and solid paths in [r_bsp.c](https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/r_bsp.c) and the vertical clips in [r_segs.c](https://raw.githubusercontent.com/id-Software/DOOM/master/linuxdoom-1.10/r_segs.c).
 
@@ -119,7 +121,7 @@ How DOOM draws a room, on a tiny screen of 12 × 8 letters.
 5. The checks make sure that no letter is drawn twice and none stays empty.
 ```
 
-The pillar survives on every row. The two rows of plus signs frame the distant B pixels. Change the seal condition to always true and the back wall disappears. That is the black-doorway bug in miniature.
+The pillar survives on every row. The two rows of plus signs frame the distant B pixels. If the step sealed its columns too, ==the back wall would disappear==. That is the black-doorway bug in miniature: change the seal condition to always true to see it.
 
 ## Turn exposed flats into spans
 

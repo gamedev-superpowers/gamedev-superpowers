@@ -20,7 +20,7 @@ buffer time = frames per buffer / sample rate
 1024 / 44100 = 23.2 ms
 ```
 
-The output usually holds more than one buffer: the one that the hardware is playing, the next one, and often one more as a safety margin. With three buffers of 256 frames, the queue alone adds 3 × 5.33 ≈ 16 ms. The game adds its own delay, because the sound starts in the game frame after the input is read: up to 16.7 ms at 60 fps. Then the sound goes through the mixer of the operating system, the converters and sometimes Bluetooth. The total is easily 40–60 ms, even on a good machine.
+The output usually ==holds more than one buffer==: the one that the hardware is playing, the next one, and often one more as a safety margin. With three buffers of 256 frames, the queue alone adds 3 × 5.33 ≈ 16 ms. The game adds its own delay, because the sound starts in the game frame after the input is read: up to 16.7 ms at 60 fps. Then the sound goes through the mixer of the operating system, the converters and sometimes Bluetooth. The total is easily 40–60 ms, even on a good machine.
 
 | Part | Typical size | Who controls it |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ Tries out how often the sound would break up with buffers of different sizes. It
 
 The costs in this model are made up, so a real machine gives other numbers. The pattern stays the same: below a certain size the number of underruns rises steeply, and a third buffer often adds less delay than larger buffers do. Here, three buffers of 256 frames take 16.0 ms and two buffers of 512 frames take 21.3 ms, both without an underrun.
 
-Measure the longest time that the real callback takes, because the average hides the late ones. Then choose the smallest queue that still has a margin in that case.
+Measure the longest time that the real callback takes, because the average hides the late ones. Then choose ==the smallest queue that still has a margin== in that case.
 
 ---
 
@@ -149,7 +149,7 @@ Measure the longest time that the real callback takes, because the average hides
 
 Some delay always stays. A rhythm game keeps it constant and subtracts it, and two rules do most of the work:
 
-1. Schedule sounds on the audio clock and not on the game clock. The audio clock is the position of the device in samples, and it is the only clock that the player hears. With `source.start(when)` in Web Audio, or the sample offset in most engine APIs, a sound starts at an exact sample in the future. It plays on the beat even if the game frame was late.
+1. Schedule sounds on the audio clock and not on the game clock. The audio clock is the position of the device in samples, and it is ==the only clock that the player hears==. With `source.start(when)` in Web Audio, or the sample offset in most engine APIs, a sound starts at an exact sample in the future. It plays on the beat even if the game frame was late.
 2. Judge each press on the audio clock too, and take out the measured delay. The player hears a note later than the game scheduled it, so the game adds the delay of the output and of the input to the time of the note. Then it compares the press with that time.
 
 ```js

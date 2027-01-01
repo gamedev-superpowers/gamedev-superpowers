@@ -43,6 +43,7 @@ Run the checks for what you changed, once, at the end. Before a pull request, ru
 
 A demo is `Demo.define('<slug>', { h, params, init, update, draw })`. The first lines of `core.js` describe every field.
 
+- **A demo is there to teach.** Somebody who watches it for ten seconds and touches one control should understand the one idea of the lesson, and come away with nothing false. Whether it can be played is beside the point.
 - Run the real algorithm. Where the demo can only show a model of it, set `fidelity: 'model'` and say in `modelNote` what is simplified.
 - Any art style is welcome when people would want to show the result to somebody. Give it a clear scene, few things and little text. The explanation belongs in the lesson.
 - Take the header, the controls, the colors and the type from `core.js`. `world.js` has ready scenes and props, and `U.hero` draws our robot, the easy choice for a main character. A new character has to be modeled and animated as well as he is.

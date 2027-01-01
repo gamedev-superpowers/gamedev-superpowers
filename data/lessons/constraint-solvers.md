@@ -1,6 +1,6 @@
 ## Why springs cannot hold up a stack
 
-When two bodies overlap, the simplest repair is a spring that pushes them apart: `F = k · d - c · v_n`. Here `d` is how deep they overlap and `v_n` how fast they separate, while `k` sets the stiffness and `c` the damping. This is called a penalty spring. It takes three lines of code, and it only works for soft things.
+When two bodies overlap, the simplest repair is a spring that pushes them apart: `F = k · d - c · v_n`. Here `d` is how deep they overlap and `v_n` how fast they separate, while `k` sets the stiffness and `c` the damping. This is called a penalty spring. It takes three lines of code, and ==it only works for soft things==.
 
 Take a stack of ten crates of `100 kg`. Together they have a mass of `1,000 kg`, so `9,810 N` press on the lowest contact. Suppose the lowest crate may sink into the floor by `1 mm` (`0.001 m`) at most:
 
@@ -34,13 +34,13 @@ With `M` contacts at the same time, one push changes what the others need:
       ═══ Floor ═
 ```
 
-In the formula, `M⁻¹` does not mean the number of contacts. It stands for the inverse masses, and `b` for a small correction that is explained below. The limits on `λ` say what a contact can do: it can push and never pull, so its lower limit is 0.
+In the formula, `M⁻¹` stands for the inverse masses and has nothing to do with the number of contacts. `b` is a small correction that is explained below. The limits on `λ` say what a contact can do: it can push and never pull, so its lower limit is 0.
 
 An exact solution of all rules together costs `O(M³)` in the general case, so twice the contacts take eight times as long. ==Sequential impulses== are cheaper. The solver works out the impulse for one contact, applies it to both bodies right away and goes on to the next. It visits all contacts 4 to 10 times per step, and the pushes travel up and down the stack. In mathematics the method is known as projected Gauss-Seidel, or PGS.
 
 Three details make it work in a game:
 
-1. Limit the total impulse, and never a single correction. The first pass may push too hard (`λ = +12`) before a neighbor pushes back. The third pass must be free to take some of that away (`Δλ = -3`, which leaves `λ = +9`), as long as the total does not go below 0. If each correction has to be positive, the extra push stays and the stack shakes.
+1. ==Limit the total impulse, and never a single correction==. The first pass may push too hard (`λ = +12`) before a neighbor pushes back. The third pass must be free to take some of that away (`Δλ = -3`, which leaves `λ = +9`), as long as the total does not go below 0. If each correction has to be positive, the extra push stays and the stack shakes.
 2. Begin with the last answer, which is called ==warm starting==. Store the final `λ` of each contact and apply it at the start of the next frame. An ID made from the corners and edges that touch tells the solver which contact is which. A resting stack barely changes, so the stored `λ` is almost right. In a test with ten 1 m crates at 60 Hz, 8 passes with stored impulses left 2.6 mm of overlap. Without them, 8 passes left 18 mm and even 40 left 6.6 mm.
 3. Repair the overlap that is already there. A rule about speed cannot do that. The simplest repair adds a little speed, `b = -(β / h) · max(d - slop, 0)`. In each step it takes away the share `β` of the overlap, and it ignores overlap up to a small depth, the slop. This is known as Baumgarte stabilization. After a hard hit, the added speed can look like a bounce. Some engines therefore keep it apart and use it only to move the bodies (split impulses). XPBD goes another way and corrects positions directly, with a softness of `α̃ = α / h²` in each substep.
 
@@ -223,7 +223,7 @@ In the table, `M` is the number of contacts, `N` the number of bodies, `k` the n
 
 To see the mass ratio at work, a 5 kg crate was put under a heavier one at 60 Hz. Under 50 kg, 8 iterations left 2.4 mm of overlap and 4 substeps of 2 iterations left 0.8 mm. Under 100 kg it was 4.1 mm and 1.7 mm. Under 500 kg both failed: the light crate was crushed or thrown out.
 
-How the data lies in memory matters more here than the arithmetic. The inner loop reads `bodies[c.bodyA]` and `bodies[c.bodyB]` all the time. A `Body` that also holds transforms, mesh pointers and collision flags takes `256+ bytes`, and most of what the CPU loads is not needed. Before the loop, copy only `{vel, omega, invMass, invInertia}` into an array of `SolverBody`, which takes `64 bytes`, or one cache line, per body. Groups of bodies that do not touch each other are called islands. Each one can be solved on its own worker thread without locks.
+==How the data lies in memory matters more here== than the arithmetic. The inner loop reads `bodies[c.bodyA]` and `bodies[c.bodyB]` all the time. A `Body` that also holds transforms, mesh pointers and collision flags takes `256+ bytes`, and most of what the CPU loads is not needed. Before the loop, copy only `{vel, omega, invMass, invInertia}` into an array of `SolverBody`, which takes `64 bytes`, or one cache line, per body. Groups of bodies that do not touch each other are called islands. Each one can be solved on its own worker thread without locks.
 
 ---
 
@@ -233,4 +233,4 @@ How the data lies in memory matters more here than the arithmetic. The inner loo
 - A heavy body on a light one, such as a `1,000 kg` tank on a `5 kg` crate. Each pass moves only a small part of the load, so 8 iterations end long before the crate can hold it, and the tank sinks through. Use substeps, or bring the two masses closer together in the solver. For ragdolls and cranes there are solvers that treat all linked bodies as one system, such as Featherstone's.
 - Repairing overlap too quickly. With a `kBaumgarte` above `0.3` and no split impulses, bodies that overlap deeply are shot apart. Keep it between `0.1` and `0.2` with a slop of 2 to 5 mm. Split impulses, or a separate pass that corrects positions (NGS), avoid the problem.
 - Reusing an impulse for the wrong contact. When two bodies have slid apart or touch with other corners, last frame's `normalImpulse` gives them a kick. Match stored impulses by the ID of the touching corners and edges, and drop those that no longer fit.
-- Using a solver where it is not needed. Move the player's character with a sweep that slides along walls, because it is easier to control. The arc of a projectile, a simple door and an elevator have formulas that are exact and far cheaper.
+- Using a solver where it is not needed. Move the player's character with ==a sweep that slides along walls==, because it is easier to control. The arc of a projectile, a simple door and an elevator have formulas that are exact and far cheaper.

@@ -4,11 +4,11 @@ A controller reports a position, and speed is the difference between two positio
 
 The cure is to use more samples, and that brings the second error. A throwing hand is not moving at one speed. It starts at rest, races through an arc and slows down again, all in a few tenths of a second. Every extra sample comes from an older and slower part of the swing, and it points in an older direction.
 
-So a short window is noisy and a long window is wrong. Averaging lets you choose how much of each you get. It cannot remove both.
+So ==a short window is noisy==, and ==a long window is wrong==. Averaging lets you choose how much of each you get. It cannot remove both.
 
 ## The finger is late
 
-There is a third error, and it is often the largest. A real ball rolls off the fingers. A virtual one waits for a trigger to pass a threshold. If that happens 30 ms after the fastest moment, the hand in our model has turned by about 20 degrees. The last frame then holds the correct speed and the wrong direction, and the coin flies too low.
+There is a third error, and it is often the largest. A real ball rolls off the fingers. A virtual one ==waits for a trigger to pass a threshold==. If that happens 30 ms after the fastest moment, the hand in our model has turned by about 20 degrees. The last frame then holds the correct speed and the wrong direction, and the coin flies too low.
 
 Players do feel small errors in timing. In a study at Trinity College Dublin, people watched animated throws whose release was moved by up to 50 ms. A shift of 10 ms went unnoticed. From 20 ms on, people reported a changed throw more often than they did for the original.
 
@@ -25,7 +25,7 @@ Charlie Deck, who made a VR game about throwing, attacks the delay at the source
 
 These are defaults, and each can be changed. Unity's weights come from a curve that is flat until you edit it. The scale of 1.5 makes up for some of the speed that a long average loses. It cannot turn the throw back in the right direction.
 
-Deck tried an average first, and testers threw extra hard, as if under water. The peak was fast enough but often pointed the wrong way, because one noisy sample decided it. A straight line through the last few measurements worked best. The method in this lesson joins the last two ideas: find the fastest moment, then fit a line there.
+Deck tried an average first, and testers threw extra hard, as if under water. The peak was fast enough but often pointed the wrong way, because one noisy sample decided it. A straight line through the last few measurements worked best. The method in this lesson joins the last two ideas: ==find the fastest moment, then fit a line there==.
 
 ## Test it
 
@@ -109,7 +109,7 @@ same, times 1.5        0%  4.0 m/s     0%  5.0 m/s    22%  5.8 m/s
 peak, then line       75%  6.6 m/s    86%  7.0 m/s    69%  7.0 m/s
 ```
 
-Read the second row first. The short average looks excellent at 30 ms. Its samples are 28 ms old on average, so its lag cancels the finger's delay by luck. Another player, or another trigger, has another delay, and at 60 ms the same code hits one throw in ten. The last row does not win everywhere by much. It wins by staying usable in all three columns.
+Read the second row first. The short average looks excellent at 30 ms. Its samples are 28 ms old on average, so its lag cancels the finger's delay by luck. Another player, or another trigger, has another delay, and at 60 ms the same code hits one throw in ten. The last row does not win everywhere by much. It wins by ==staying usable in all three columns==.
 
 Our swing is short and even, which is hard on the 0.25 s average. A slow underarm toss loses less. Use the shape of the table and measure your own numbers: record real throws in a headset with their times, and run every estimator on the same recording.
 
@@ -117,11 +117,11 @@ Our swing is short and even, which is hard on the 0.25 s average. A slow underar
 
 A rigid object turns as well as moves. A point at distance r from the hand has the hand's velocity plus the turn rate times r. A wrist can turn at 10 radians per second without effort. An object held 30 cm away then moves at 3 m/s while the hand stands still.
 
-That is correct physics, and it feels wrong. The player's muscles know the weight of the controller, not of the hammer on the screen. Deck measures at the controller's own center of mass for that reason. If your game wants heavy tools to swing like real ones, use the object's center on purpose, and tell the player with sound and haptics.
+That is correct physics, and it feels wrong. The player's muscles know the weight of the controller, not of the hammer on the screen. For that reason Deck measures at the controller's own ==center of mass==. If your game wants heavy tools to swing like real ones, use the object's center on purpose, and tell the player with sound and haptics.
 
 ## From the room to the world
 
-OpenXR returns a velocity in the space you ask for, which is normally the play area. The game may have turned and moved that area since. Rotate the velocity by the rig, then add the rig's own velocity if the player is walking or riding. Angular velocity needs the same rotation. OpenXR also sets a flag for each of the two when it is valid. If a flag is missing, use your own history instead of a zero.
+OpenXR returns a velocity in the space you ask for, which is normally the play area. The game may have turned and moved that area since. ==Rotate the velocity by the rig==, then add the rig's own velocity if the player is walking or riding. Angular velocity needs the same rotation. OpenXR also sets a flag for each of the two when it is valid. If a flag is missing, use your own history instead of a zero.
 
 ## When it goes wrong
 

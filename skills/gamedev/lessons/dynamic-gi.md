@@ -2,7 +2,7 @@
 
 Also called: DDGI, RTXGI, Lumen, irradiance fields, probe hysteresis.
 
-Track what a probe can see as a room changes. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/dynamic-gi/
+Probes that keep tracing rays, so bounce light follows a closing door. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/dynamic-gi/
 
 ## Symptoms
 

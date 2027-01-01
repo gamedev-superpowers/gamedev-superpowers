@@ -62,7 +62,7 @@ Build blades as instanced ribbons. One blade mesh with 7 vertices, vertex color 
 
 ## Traps
 
-Choosing survivors with a fresh random number every frame, so the field shimmers; use a hash of the blade so the same blades stay. Thinning blades with distance without widening the rest, so the far field turns see-through. Storing every blade in memory: Rademan's struct is about 72 bytes per blade, so a million naive blades is 72 MB; generate them per frame and pack the data. Giving grass full shadow casting, which the Godot port reports as a very high performance cost; fake the shadow with darker roots and a terrain-color blend instead. Leaving glossy specular on thin moving blades, which shimmers; blend the blade normal toward the terrain normal with distance. Centring the trample texture on the player without snapping to texels, so trails swim as the player moves.
+Choosing survivors with a fresh random number every frame, so the field shimmers; use a hash of the blade so the same blades stay. Thinning blades with distance without widening the rest, so the far field turns see-through. Storing every blade in memory: Rademan's struct is about 72 bytes per blade, so a million naive blades is 72 MB; generate them per frame and pack the data. Giving grass full shadow casting, which the Godot port reports as a very high performance cost; fake the shadow with darker roots and a terrain-color blend instead. Leaving glossy specular on thin moving blades, which shimmers; blend the blade normal toward the terrain normal with distance. Centering the trample texture on the player without snapping to texels, so trails swim as the player moves.
 
 ## Variants
 

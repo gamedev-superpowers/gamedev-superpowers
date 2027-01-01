@@ -12,7 +12,7 @@ Find the fun before polishing the art. Background for people (explanation and in
 
 ## Use it when
 
-Every new game concept, major gameplay pillar, boss fight, movement controller or level gimmick — before production art, audio or narrative lock it in.
+Every new game concept, major gameplay pillar, boss fight, movement controller or level gimmick, before production art, audio or narrative lock it in.
 
 ## Not when
 

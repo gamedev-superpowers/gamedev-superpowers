@@ -12,7 +12,7 @@ A camera jolt that grows with the hit. Background for people (explanation and in
 
 ## Use it when
 
-Use it sparingly for explosions, heavy landings, huge enemies and heavy damage—scaled down with distance. Screen shake is only one feedback layer and should never substitute for weak animation, recoil or audio. Skip it for ordinary shots and footsteps, in precision/tactical games where camera jitter hurts aiming or reading, and in VR; always include an accessibility toggle down to zero.
+Use it sparingly for explosions, heavy landings, huge enemies and heavy damage, and scale it down with distance. Screen shake is only one feedback layer and should never substitute for weak animation, recoil or audio. Skip it for ordinary shots and footsteps, in precision/tactical games where camera jitter hurts aiming or reading, and in VR; always include an accessibility toggle down to zero.
 
 ## Not when
 

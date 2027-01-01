@@ -10,7 +10,7 @@ if (justPressedJump && isGrounded) {
 
 Let somebody play with this for a minute, and you will hear: "The jump button didn't work."
 
-The button did work, but the press came too late. The reason is how people react:
+The button did work, but ==the press came too late==. The reason is how people react:
 
 - Healthy adults need about 213 ms to react to something they see ([Woods et al., 2015](https://doi.org/10.3389/fnhum.2015.00131)). So nobody can wait until the edge is there and then press in time. Players aim the press ahead.
 - At 60 fps, one frame lasts only 16.67 ms.
@@ -25,7 +25,7 @@ With ==coyote time==, the game still accepts the jump for a short time after the
 
 Coyote time helps when a press comes a little late, after the character has left the ledge. ==Input buffering== helps when it comes a little early, just before the feet touch the ground.
 
-Both fit into the same small controller. It has two timers that count down, and they count seconds, never frames:
+Both fit into the same small controller. It has two timers that count down, and ==they count seconds, never frames==:
 
 ```cpp
 struct JumpController {
@@ -94,7 +94,7 @@ A jump that forgives small timing errors, with two countdowns.
 | Coyote window | 80 to 120 ms (5 to 7 frames at 60 Hz) | Jumps fail, and players blame the controller | The character visibly jumps from the air |
 | Jump buffer | 80 to 120 ms (5 to 7 frames at 60 Hz) | Some jumps in quick succession fail | The character hops after the player has changed their mind |
 
-Celeste uses about 100 ms for its coyote window (6 frames at 60 Hz). It also pushes the character around corners that the head just touches (corner correction), and it halves gravity at the top of a jump.
+Celeste uses about 100 ms for its coyote window (6 frames at 60 Hz). It also pushes the character around corners that the head just touches (corner correction), and it ==halves gravity at the top of a jump== while the button is held.
 
 > [!WARNING] Do not hide a ground check that flickers
 > If jumps get lost while players stand on a slope or on a seam between two tiles, the ground check probably switches between `true` and `false` from step to step. Repair that first, for example with a short cast downward and a limit for how steep the ground may be. Coyote time would only hide the bug until somebody walks off a steep ramp.
@@ -103,7 +103,7 @@ Celeste uses about 100 ms for its coyote window (6 frames at 60 Hz). It also pus
 
 ## Common mistakes
 
-- Leaving the timer running after a jump. If `coyoteTimer` is not set to 0 when the character jumps, a second tap within 100 ms gives a second jump in the air.
+- Leaving the timer running after a jump. If `coyoteTimer` is not set to 0 when the character jumps, a second tap while the window is open gives ==a second jump in the air==.
 - Trusting the ground check in the first frame of a jump. It often runs before the character has moved up, so `grounded` is still `true` and fills `coyoteTimer` again. Use a flag such as `wasJumping`, or check that `vy <= 0`.
 - Counting frames. `coyoteFrames = 6` means 100 ms at 60 Hz, 42 ms at 144 Hz and 200 ms at 30 Hz. Subtract `dt` instead.
 - Switching to the falling pose in the first frame in the air. A jump that the game allows then looks like a mistake. Keep the running pose for 2 to 3 frames, or until the character falls faster than a small limit.

@@ -1,12 +1,12 @@
-## How much changes when you turn your head?
+## The light stays on the wall when you turn your head
 
-Stop the lamp in the demo. The wall stays lit even when the rebuild count falls to zero. Now move the lamp across the bricks and back. Pay attention to the wall it just left. A patch needs work when it loses light as well as when it gains light.
+Stop the lamp in the demo. The wall stays lit even when the rebuild count falls to zero. Now move the lamp across the bricks and back. Pay attention to the wall it just left. A patch ==needs work when it loses light== as well as when it gains light.
 
 The trick in Quake’s software renderer was to store lighting in ==surface space==. Paint the light onto the wall’s own texels. A different viewpoint can sample those same colors at new positions. Caching a screen rectangle would fail as soon as the camera moved.
 
 ## Reject rooms, then choose a surface
 
-A map compiler can compute a conservative ==potentially visible set== (PVS) for each region. If a region cannot be seen from anywhere in the camera’s current leaf, its surfaces need no work. Michael Abrash describes the geometry and storage tradeoff in [Inside Quake: Visible-Surface Determination](https://valvedev.info/archives/abrash/chap64.html).
+A map compiler can compute a conservative ==potentially visible set== (PVS) for each region. If a region cannot be seen from anywhere in the camera’s current region, called a leaf, its surfaces need no work. Michael Abrash describes the geometry and storage tradeoff in [Inside Quake: Visible-Surface Determination](https://valvedev.info/archives/abrash/chap64.html).
 
 Pick another camera room. The demo uses a strip of five rooms and a small hand-written visibility table. A gray room is outside the candidate set. A candidate still needs a visibility test in a full renderer. A closed door could hide every brick in that room.
 
@@ -84,11 +84,11 @@ Quake paints light onto a wall once and keeps the result. It does not work it ou
 4. The test turns a lamp on and off, and dims the light. Each change costs one new wall, and each repeat costs nothing.
 ```
 
-You should get five builds, two hits and 1,280 bytes of output texels. That last figure counts a 1,024-byte patch plus a 256-byte patch. It excludes Python objects and the reference runs. The smaller patch takes every other sample for simplicity. A production mip chain should filter the original art.
+You should get ==five builds and two hits==, with 1,280 bytes of output texels. That last figure counts a 1,024-byte patch plus a 256-byte patch. It excludes Python objects and the reference runs. The smaller patch takes every other sample for simplicity. A production mip chain should filter the original art.
 
 ## Find the invalidation rule in the shipped renderer
 
-Read [D_CacheSurface](https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/d_surf.c). Check what must be true for the function to return a stored patch. There must be a patch in the requested slot. The source texture and light adjustments must still match. A dynamic light touching the surface now, or baked into the cached result last time, defeats reuse.
+Read [D_CacheSurface](https://raw.githubusercontent.com/id-Software/Quake/master/WinQuake/d_surf.c). Check what must be true for the function to return a stored patch. There must be a patch in the requested slot. The source texture and light adjustments must still match. If a moving light touches the surface now, or was baked into the stored patch last time, the patch has to be built again.
 
 The exercise puts the lamp coordinate in the ==cache key==. The browser also collapses all lamp positions beyond the radius of a patch into a single unlit state. It can reuse a stationary lamp because the color depends only on that coordinate and the fixed pattern. Quake’s conservative dynamic-light checks avoid having to encode every possible moving light in the key. Delete the lamp from the exercise key and the first illuminated comparison fails. Ignoring the change back to darkness leaves a ghost after the light moves away.
 
@@ -96,4 +96,4 @@ The exercise puts the lamp coordinate in the ==cache key==. The browser also col
 
 Imagine a 1,024-texel patch visible for eight frames. One build and seven hits shade 1,024 texels instead of 8,192. You still pay for drawing every visible screen pixel. If a lamp changes the entire patch each frame, both paths shade 8,192 texels and the cache adds bookkeeping.
 
-A second failure is ==thrashing==. If the working set exceeds the available storage, revisiting a wall can evict the very patch needed next. Log hits, bytes rebuilt and peak storage along the same camera route. Compare against rebuilding everything with the reference check disabled for timing. On a modern GPU, sampling the base texture and a separate lightmap may cost less than storing a third combined image.
+A second failure is ==thrashing==. If the walls in view need more storage than there is, drawing one wall can ==throw out the very patch needed next==. Log hits, bytes rebuilt and peak storage along the same camera route. Compare against rebuilding everything with the reference check disabled for timing. On a modern GPU, sampling the base texture and a separate lightmap may cost less than storing a third combined image.

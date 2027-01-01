@@ -13,7 +13,7 @@ Same rules, eight layers of answer. Background for people (explanation and inter
 
 ## Use it when
 
-Use it selectively for the actions players repeat most when your aesthetic calls for lively arcade responsiveness. Restrained, tactical, horror, puzzle, and simulation games often feel stronger with minimal or diegetic feedback—too much bounce, flash, and shake hides readability and clashes with the tone.
+Use it selectively for the actions players repeat most when your aesthetic calls for lively arcade responsiveness. Restrained, tactical, horror, puzzle, and simulation games often feel stronger with little feedback, or with feedback that belongs to the game world. Too much bounce, flash and shake makes the screen hard to read and clashes with the tone.
 
 ## Not when
 

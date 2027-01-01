@@ -9,7 +9,7 @@ Take a room with a `0.2 m × 0.2 m` ceiling lamp `4 m` above the floor:
 - Seen from the floor, the lamp covers a solid angle, a patch of all directions, of `Ω ≈ A / d² = 0.04 / 16 = 0.0025 steradians`.
 - A cosine-weighted ray that goes straight up has a density of about `1/π` per steradian. Directly under the lamp, the chance of a hit is therefore about `0.0025/π`, or one ray in 1,257. With uniform directions it would be about half of that.
 
-So most samples find no direct light, and a few find a lot of it. That difference is the noise. With independent paths of finite variance, a tenth of the noise takes about a hundred times as many samples.
+So ==most samples find no direct light==, and a few find a lot of it. That difference is the noise. With independent paths of finite variance, a tenth of the noise takes about a hundred times as many samples.
 
 It is better to aim some rays at the lamp on purpose. ==Multiple importance sampling== combines them with the random ones, and Russian roulette limits the work on long paths.
 
@@ -58,7 +58,7 @@ This path tracer uses light sampling, MIS and Russian roulette. You supply the m
 - All surfaces are opaque and matte, with normals of length one, and the sky is black.
 - Both light methods return the same density for choosing a lamp and a point on it.
 
-The small offsets suit a scene the size of a room. The limit on bounces still cuts off longer paths.
+The small offsets suit a scene the size of a room. ==The limit on bounces still cuts off longer paths.==
 
 ```cpp
 #include <algorithm>
@@ -241,7 +241,7 @@ Follows one ray of light backwards, from the camera into the scene, and works ou
 
 At `1920×1080` (`2.07 million` pixels), take one path per pixel with `2` bounces and `2` shadow rays. Together with the camera ray that is five rays per pixel, or about `10.4 million rays per frame`. At `60 fps` (`16.67 ms` per frame) it is about `620 million rays per second`.
 
-The count assumes that every path makes both bounces. Measure the camera rays, the later rays, the shading and the denoising separately, in the scene you want to ship. After a bounce, rays from neighboring pixels go different ways and hit different materials, which a GPU handles badly. If most of the time goes into materials, try grouping the rays by material, and measure what the sorting costs as well.
+The count assumes that every path makes both bounces. Measure the camera rays, the later rays, the shading and the denoising separately, in the scene you want to ship. After a bounce, ==rays from neighboring pixels go different ways== and hit different materials, which a GPU handles badly. If most of the time goes into materials, try grouping the rays by material, and measure what the sorting costs as well.
 
 ---
 
@@ -249,6 +249,6 @@ The count assumes that every path makes both bounces. Measure the camera rays, t
 
 - Direct light counted twice. If you add `hit.emission` at every hit while NEE also runs, the same light is counted two times and the room comes out twice as bright. Weight the hits on a lamp with MIS, or skip those that the other method already covers.
 - Many lights picked at random. With `10,000` streetlamps, the one right overhead is picked with a probability of `1 / 10,000`, and the noise is back. When most picks are too far away to matter, use a tree of lights (a light BVH) or ReSTIR DI, which draws several lamps and keeps a promising one.
-- Bright dots cut off everywhere. A hard limit such as `min(L, 10.0)` removes these dots, called fireflies, and it also darkens glossy reflections and small highlights of the sun for good. Improve the sampling first, with MIS and ReSTIR. Keep a gentle limit for diffuse bounces `>= 2`.
+- Bright dots cut off everywhere. A hard limit such as `min(L, 10.0)` removes these dots, called ==fireflies==, and it also darkens glossy reflections and small highlights of the sun for good. Improve the sampling first, with MIS and ReSTIR. Keep a gentle limit for diffuse bounces `>= 2`.
 - Light that is bent by glass or water. A straight shadow ray cannot reach a lamp through a surface that bends light, so a path tracer like this one finds almost none of the bright ripples on the floor of a pool. These patterns are called caustics, and they need photon mapping, manifold exploration, or a faked projection. The paths are known as specular-diffuse-specular (SDS).
 - Games where it does not fit. Full path tracing is a bad choice for competitive games at `240 Hz`, for phones and integrated GPUs without hardware ray tracing, and for stylized games whose look depends on light placed by hand. Compare it with rasterization, baked lighting and probes first.

@@ -12,7 +12,7 @@ A short freeze that lets a hit land. Background for people (explanation and inte
 
 ## Use it when
 
-Use it selectively for deliberate melee blows, parries, heavy landings and finishing hits where a brief pause sells mass. Hit stop is only one way to make hits feel powerful and is unsuitable for many melee games: skip it (or keep it imperceptible) in momentum-driven or physics-simulated melee, fast crowd brawlers where frequent pauses chop up flow, competitive online melee where freezes disrupt timing reads, rapid-fire weapons, and VR. Before adding a freeze, check anticipation and follow-through, target recoil or stagger, knockback, hit flash, and layered impact audio—those sell weight without pausing control.
+Use it selectively for deliberate melee blows, parries, heavy landings and finishing hits where a brief pause sells mass. Hit stop is only one way to make hits feel powerful and is unsuitable for many melee games: skip it (or keep it imperceptible) in momentum-driven or physics-simulated melee, fast crowd brawlers where frequent pauses chop up flow, competitive online melee where freezes disrupt timing reads, rapid-fire weapons, and VR. Before adding a freeze, check anticipation and follow-through, target recoil or stagger, knockback, hit flash, and layered impact audio. Those sell weight without pausing control.
 
 ## Not when
 

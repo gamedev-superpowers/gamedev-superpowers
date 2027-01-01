@@ -3,7 +3,7 @@
 Say you build an open world of 20 km × 20 km with two habits from smaller levels:
 
 1. Chunks load on the main thread. A chunk of 8 MB, packed with zlib, unpacks to about 25 MB. One processor core unpacks roughly 410 MB a second (see the table below), so this step alone takes about 60 ms. That is three to four missed frames at 60 fps, each time the player crosses into another chunk. Reading the file, building physics meshes, creating objects and uploading textures come on top.
-2. Positions are stored in `float32`. Such a number has 24 binary digits, no matter how large it is. Far from zero, most of them are needed for the large part, so the step to the next possible number gets coarser. This step is called 1 ULP, and it doubles with every power of two: `ULP(x) = 2^(floor(log2(|x|)) - 23)`.
+2. Positions are stored in `float32`. Such a number has 24 binary digits, no matter how large it is. Far from zero, most of them are needed for the large part, so ==the step to the next possible number gets coarser==. This step is called 1 ULP, and it doubles with every power of two: `ULP(x) = 2^(floor(log2(|x|)) - 23)`.
 
 | Distance from the origin | Smallest step of a `float32` | What you see |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Open worlds without loading screens solve this in three parts. Files are read an
 
 ## Loading in the background
 
-The thread that draws must never wait for a file or for the GPU (`vkQueueWaitIdle`). Split the loading into four stages that run on their own. Each has a fixed limit, and ring buffers pass the work from one to the next:
+==The thread that draws must never wait== for a file or for the GPU (`vkQueueWaitIdle`). Split the loading into four stages that run on their own. Each has a fixed limit, and ring buffers pass the work from one to the next:
 
 ```text
 Main Thread         I/O Thread / DirectStorage        Worker Pool (CPU or GPU)       Transfer Queue

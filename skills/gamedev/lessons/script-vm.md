@@ -46,7 +46,7 @@ First check whether Lua, the engine's coroutines or its visual scripting already
 
 ## Traps
 
-Yielding is scheduling, not isolation. Validate opcodes, branch targets and host capabilities before executing untrusted data.
+Thinking that a script which pauses is also safe: pausing shares time and protects nothing. Running scripts from strangers without first checking every instruction, every jump target and every game function they may call.
 
 ## In VR
 

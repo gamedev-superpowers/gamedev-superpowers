@@ -33,7 +33,7 @@ Derive 2 adjectives from the brief, shortlist 3 faces, test each with real copy 
 
 ## Traps
 
-Choosing a font since it looks cool in the menu. Display fonts for paragraphs. Using the default without having made a decision.
+Choosing a font because it looks cool in the menu. Display fonts for paragraphs. Using the default without having made a decision.
 
 ## In VR
 

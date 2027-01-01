@@ -30,7 +30,7 @@ For each edge of both polygons, take the outward normal and normalize it. Projec
 
 ## Traps
 
-A concave doorway can have overlapping projections while an object sits safely in its opening. Split it into convex parts first. Using axes that were not normalized compares depths in different units, so the crate is pushed out in the wrong direction.
+Testing a shape with a dent, such as a doorway. Its shadows overlap those of a player who stands safely in the opening, so split it into convex parts first. Using axes that do not all have length 1 (not normalized), which compares depths in different units and pushes the crate out in the wrong direction.
 
 ## In VR
 

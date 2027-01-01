@@ -10,7 +10,7 @@ The direct cure is ==supersampling==. `4× SSAA` shades four times as many pixel
 
 ## MSAA: many coverage tests, one color
 
-Multisample anti-aliasing (MSAA) uses one observation. The edges of triangles are hard steps, while the light inside a triangle usually changes slowly. So the hardware tests the edges often and computes the light once.
+Multisample anti-aliasing (MSAA) uses one observation. The edges of triangles are hard steps, while the light inside a triangle usually changes slowly. So the hardware ==tests the edges often and computes the light once==.
 
 - The rasterizer tests `4×` or `8×` places in each pixel. They lie on a slightly turned grid, so that an edge that is almost level or almost upright still crosses several of them. Depth and stencil are stored for each of these samples.
 - The fragment shader runs once per pixel for each triangle that covers part of it. It runs at the center of the pixel, or at the middle of the covered samples (the centroid), so that texture coordinates stay inside the triangle. Its color is copied to every sample that the triangle covers.
@@ -142,7 +142,7 @@ Smooths the jagged edges in a finished picture. It knows nothing about the scene
 4. Close to the end of a stair, mix in more of the neighbor, and in the middle none. The stairs turn into a slope. Single dots and thin lines get a little extra softening.
 ```
 
-FXAA can only work with what is in the picture. If a thin wire missed the center of a pixel, there is nothing left to smooth. It also softens fine textures, and it cannot stop flicker from one frame to the next.
+FXAA can only work with ==what is in the picture==. If a thin wire missed the center of a pixel, there is nothing left to smooth. It also softens fine textures, and it cannot stop flicker from one frame to the next.
 
 ---
 
@@ -361,7 +361,7 @@ Mixes the new frame with the frames before it, so that each pixel becomes the av
 | `FXAA` | `0 MB` | under `1 ms` at 1920×1200 on a GTX 480 | Good | No | Softens fine textures, still flickers in motion |
 | `TAA` | `~17 MB` | measure it in your frame | Very good | Very good | Needs correct motion vectors, can ghost or blur |
 
-The MSAA figure comes from the SMAA paper and the FXAA figure from NVIDIA's white paper. Both cards are old, so use the numbers to compare the methods, and time your own pass.
+The MSAA figure comes from the SMAA paper and the FXAA figure from NVIDIA's white paper. Both cards are old, so ==use the numbers to compare the methods==, and time your own pass.
 
 ---
 

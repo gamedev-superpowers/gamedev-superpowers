@@ -12,7 +12,7 @@ Watch players silently, fix the problem not their solution. Background for peopl
 
 ## Use it when
 
-Continuously from the first graybox through beta — especially whenever a team argues in circles about whether a puzzle, UI flow or difficulty spike is "obvious".
+Continuously from the first graybox through beta, especially whenever a team argues in circles about whether a puzzle, UI flow or difficulty spike is "obvious".
 
 ## Not when
 
@@ -34,7 +34,7 @@ Run 15-minute silent playtests every week with people who have not seen the buil
 
 ## Traps
 
-Hovering over testers and saying "oh, you're supposed to press Q there" — which destroys the only fresh-eyes data you will ever get from that person. Implementing a tester's literal redesign instead of diagnosing the underlying confusion. Keeping a beloved side mechanic out of pride after repeated tests show players ignore or resent it.
+Hovering over testers and saying "oh, you're supposed to press Q there", which destroys the only fresh-eyes data you will ever get from that person. Implementing a tester's literal redesign instead of diagnosing the underlying confusion. Keeping a beloved side mechanic out of pride after repeated tests show players ignore or resent it.
 
 ## In VR
 

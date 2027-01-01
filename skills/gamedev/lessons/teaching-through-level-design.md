@@ -2,7 +2,7 @@
 
 Also called: tutorial design, onboarding, introduce develop twist conclude, kishotenketsu, level design teaching, Mario 3D Land, safe introduction, learn by doing, no-text tutorial, environmental teaching, mechanic introduction, tutorial level.
 
-Introduce, practise, twist, test. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/teaching-through-level-design/
+Introduce, practice, twist, test. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/teaching-through-level-design/
 
 ## Symptoms
 

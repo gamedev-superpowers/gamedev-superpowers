@@ -20,7 +20,7 @@ E_{n+1} = 0.5 * (v_n - ω² x_n h)² + 0.5 * ω² * (x_n + v_n h)²
         = (1 + ω² h²) * E_n
 ```
 
-The factor `1 + ω²h²` is larger than 1 for every step size. So explicit Euler adds energy to every spring, pendulum and orbit, in every step.
+The factor `1 + ω²h²` is larger than 1 for every step size. So explicit Euler ==adds energy to every spring, pendulum and orbit==, in every step.
 
 Take a spring that swings once per second (`ω = 2π ≈ 6.283`) at 60 steps per second (`h = 1/60`):
 
@@ -46,7 +46,7 @@ The code that moves a body forward by one step is called an integrator. Below ar
 - Velocity Verlet also uses the acceleration to move the body, and then changes the velocity with the average of the old and the new acceleration.
 - RK4, short for fourth-order Runge-Kutta, works out the velocity and the acceleration four times within the step and mixes the results.
 
-The `O(...)` in the comments says how the error shrinks with the step. With `O(h)`, half the step leaves half the error. With `O(h²)` it leaves a quarter, and with `O(h⁴)` a sixteenth.
+The `O(...)` in the comments says ==how the error shrinks with the step==. With `O(h)`, half the step leaves half the error. With `O(h²)` it leaves a quarter, and with `O(h⁴)` a sixteenth.
 
 ```cpp
 struct Body { float x, v, a; };
@@ -106,7 +106,7 @@ On paper RK4 is the best of the four, because its error over a whole run shrinks
 
 1. Contacts are sudden. RK4 expects forces that change smoothly during the step. When a body hits a wall in the middle of it, the engine would have to go back, or look for collisions in all four calculations.
 2. It needs the forces four times per step, and that includes the search for contacts. For the same work, semi-implicit Euler can take four shorter steps. Those also make the collision tests and the constraints better.
-3. Games need stability more than precision. Nobody notices a crate that tumbles 0.2% off its path. Everybody notices a ragdoll that explodes.
+3. ==Games need stability more than precision==. Nobody notices a crate that tumbles 0.2% off its path. Everybody notices a ragdoll that explodes.
 
 > [!TIP] Try shorter steps before another integrator
 > A stiff spring or suspension becomes unstable when `ω * h` reaches 2. Do not switch to RK4. Cut `h` in half with substeps, or use an implicit spring solver. Shorter steps help the integrator and the collision and constraint solver alike.
@@ -116,6 +116,6 @@ On paper RK4 is the best of the four, because its error over a whole run shrinks
 ## Common mistakes
 
 - Hiding explicit Euler behind drag. With `v *= 0.99` in every step, the spring above ends with 1.6 times its energy after 10 seconds at 60 Hz, where it had 695 times before. At 30 Hz the same drag works only half as often, and the spring ends up about 18,700 times too strong. Swap the two lines instead.
-- Using a step that changes length. One slow frame can push `ω * dt` to 2 or more, and then semi-implicit Euler explodes as well. Use it with a fixed time step.
+- Using a step that changes length. One slow frame can push `ω * dt` to 2 or more, and then semi-implicit Euler explodes as well. ==Use it with a fixed time step==.
 - Checking the energy at a single moment. With semi-implicit Euler it changes within each swing: it is right at the ends and in the middle, and furthest off halfway between them. Compare it over whole swings.
 - Moving a classic Verlet body from outside. That method (`x_new = 2*x - x_old + a*h*h`) stores no velocity. The velocity is hidden in the difference `x - x_old`, so if you change `x` and leave `x_old` as it was, the body gets a new speed too.

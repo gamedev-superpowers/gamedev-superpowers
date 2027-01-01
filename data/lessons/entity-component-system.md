@@ -50,7 +50,7 @@ An object costs far less than the 80–100 ns of a trip to RAM, because the CPU 
 
 ## Moving packed arrays in C++
 
-In an ECS, an entity is only an integer ID, often packed with a generation counter so that an old ID can be recognized. A component is plain data without virtual methods. A system is a loop over packed arrays:
+In an ECS, ==an entity is only an integer ID==, often packed with a generation counter so that an old ID can be recognized. A component is plain data without virtual methods. A system is a loop over packed arrays:
 
 ```cpp
 struct MovementChunk {
@@ -102,13 +102,13 @@ An ==archetype== is one exact set of components. Entities with the same set shar
 Measure before you rebuild a game around an ECS.
 
 - A game with 300 entities that spends 12 ms of its 16.6 ms in fragment shaders, or in the physics broadphase (the first, rough collision test), has nothing to win. In the test above, moving 500 objects took less than a microsecond. The rewrite would only make UI, quests, dialogue and one-off boss scripts harder to read and debug.
-- You can have the packed layout without an ECS framework. Often one or two loops (bullets, boids, particles, animation transforms) take most of the CPU time. Put their data in plain `std::vector` or `Float32Array` arrays and leave the rest of the game simple.
+- You can have the packed layout ==without an ECS framework==. Often one or two loops (bullets, boids, particles, animation transforms) take most of the CPU time. Put their data in plain `std::vector` or `Float32Array` arrays and leave the rest of the game simple.
 - Pointers can come back inside an ECS. A `std::string`, a `GameObject*` or a managed heap object in a component brings back the cache misses you wanted to avoid.
 
 ---
 
 ## Common failure modes
 
-- Changing components inside a loop. Adding or removing them while you go through an archetype makes the chunk indices invalid. Entities are skipped, or the game crashes. Write the changes into a command buffer and apply them between two systems.
+- Changing components inside a loop. Adding or removing them while you go through an archetype makes the chunk indices invalid. Entities are skipped, or the game crashes. Write the changes into a ==command buffer== and apply them between two systems.
 - Too many small archetypes. 20 yes-or-no tag components (`IsPoisoned`, `IsStunned`, `IsWet`...) allow 2²⁰ combinations, about a million. Every combination that occurs gets its own chunks, and each chunk may hold only one or two entities. The loop is then back to jumping through memory. Keep states that change often as bits in one field.
 - Measuring a debug build, or 500 entities. At 500 entities the packed version was already eight times faster in our test, and it saved 0.8 microseconds. A ratio tells you nothing until you see the milliseconds, at the entity count you will ship, in an optimized build.

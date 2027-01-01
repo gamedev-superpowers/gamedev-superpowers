@@ -14,7 +14,7 @@ Players guess what works before they touch it. Help them guess right. Background
 
 ## Use it when
 
-Use it when building anything the player can touch, climb, break or open, when testers walk past what they need or hammer on scenery, and before writing tutorial text that an object could say by its look. In hidden-object and secret hunting, hiding the clue is the game.
+Use it when building anything the player can touch, climb, break or open, when testers walk past what they need or hammer on scenery, and before writing tutorial text that an object could explain by its look. In hidden-object and secret hunting, hiding the clue is the game.
 
 ## Not when
 
