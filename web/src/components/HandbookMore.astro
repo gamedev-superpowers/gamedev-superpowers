@@ -1,0 +1,147 @@
+---
+// What an article leaves out of the text, in tabs: when to use the technique, mistakes, engines, agents and sources.
+import ReportMistake from './ReportMistake.astro';
+import SuperButton from './SuperButton.astro';
+import { lessonSection, type Lesson } from '../lib/handbook';
+import { lessonContent } from '../lib/lesson-steps';
+import { renderCodeBlock, renderInline, renderMarkdown, stripMarks } from '../lib/markdown';
+import { peopleForSlugs } from '../lib/people';
+import { url } from '../lib/site';
+import { langUrl, pageLanguage } from '../lib/translations';
+
+interface Props {
+  lesson: Lesson;
+  /** The mistakes of its long read, as HTML. They say more than the short ones. */
+  longMistakes: string[];
+  agentPage: string;
+}
+
+const { lesson, longMistakes, agentPage } = Astro.props;
+const { language, t } = pageLanguage(Astro.url.pathname);
+const { handbook: text } = t;
+/** What only agents read is written in English. */
+const inEnglish = language === 'en' ? undefined : 'en';
+const { isDeep, mistakes, myth, whenToUse } = lessonContent(lesson);
+const short = isDeep && lessonSection(lesson, 'Implementation example');
+const slips = longMistakes.length ? longMistakes : mistakes.map(renderInline);
+const engines = (['unity', 'unreal', 'godot'] as const).filter((id) => lesson.engines[id]);
+const ENGINES = { unity: 'Unity', unreal: 'Unreal', godot: 'Godot' };
+const primary = lesson.refs.find(({ first }) => first) ?? lesson.refs[0];
+const refs = [primary, ...lesson.refs.filter((ref) => ref !== primary)].filter(Boolean);
+const people = peopleForSlugs(lesson.personSlugs);
+const upper = (line: string) => line.charAt(0).toUpperCase() + line.slice(1);
+
+const tabs = [
+  { id: 'when-to-use-it', name: t.lesson.whenToUse, shown: Boolean(whenToUse) || !inEnglish },
+  { id: 'short-version', name: text.shortVersion, shown: Boolean(short) },
+  { id: 'common-mistakes', name: myth ? text.mistakesAndMyths : text.mistakes, shown: slips.length > 0 || Boolean(myth) },
+  { id: 'engine', name: text.inEngine, shown: engines.length > 0 },
+  { id: 'agent', name: text.forAgent, shown: true },
+  { id: 'sources', name: t.finish.sources, shown: refs.length > 0 },
+].filter(({ shown }) => shown);
+const panel = (id: string) => ({ role: 'tabpanel', id, 'aria-labelledby': `tab-${id}`, hidden: id !== tabs[0].id } as const);
+const has = (id: string) => tabs.some((tab) => tab.id === id);
+---
+
+<section class="hb-more" id="more" data-more>
+  <div class="hb-tabs" role="tablist" aria-label={text.moreAbout}>
+    {tabs.map(({ id, name }, index) => (
+      <button type="button" role="tab" id={`tab-${id}`} aria-controls={id} aria-selected={index === 0} tabindex={index === 0 ? 0 : -1}>{name}</button>
+    ))}
+  </div>
+
+  {has('when-to-use-it') && (
+    <div class="hb-two" {...panel('when-to-use-it')}>
+      {whenToUse && (
+        <div>
+          <h3>{text.useIt}</h3>
+          <p set:html={renderInline(whenToUse)} />
+        </div>
+      )}
+      {!inEnglish && lesson.symptoms.length > 0 && (
+        <div>
+          <h3>{text.signs}</h3>
+          <ul class="hb-signs">{lesson.symptoms.map((sign) => <li>{upper(stripMarks(sign))}</li>)}</ul>
+        </div>
+      )}
+      {!inEnglish && lesson.avoid && (
+        <div>
+          <h3>{text.checkFirst}</h3>
+          <p set:html={renderInline(stripMarks(lesson.avoid))} />
+        </div>
+      )}
+    </div>
+  )}
+
+  {short && <div {...panel('short-version')} set:html={renderMarkdown(short, (code, lang, plain) => renderCodeBlock(code, lang, plain, t.lesson)).html} />}
+
+  {has('common-mistakes') && (
+    <div {...panel('common-mistakes')}>
+      {slips.length > 0 && (
+        <>
+          <h3>{text.commonMistakes}</h3>
+          <ul class="hb-slips hb-wide">
+            {slips.map((item) => (
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                <span set:html={item} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {myth && (
+        <div class="hb-myth">
+          <h3>{text.commonMyth}</h3>
+          <p><b set:html={renderInline(t.lesson.quote.replace('{text}', () => myth.claim))} /></p>
+          <p set:html={renderInline(myth.answer)} />
+        </div>
+      )}
+    </div>
+  )}
+
+  {has('engine') && (
+    <div class="hb-two hb-three" lang={inEnglish} {...panel('engine')}>
+      {engines.map((id) => (
+        <div>
+          <h3>{ENGINES[id]}</h3>
+          <p set:html={renderInline(stripMarks(lesson.engines[id]))} />
+        </div>
+      ))}
+    </div>
+  )}
+
+  <div {...panel('agent')}>
+    <h3>{text.giveAgent}</h3>
+    <p class="hb-prompt" lang={inEnglish} set:html={renderInline(stripMarks(lesson.prompt))} />
+    <div class="hb-acts">
+      <button class="btn btn-solid" type="button" data-agent-copy={agentPage} data-slug={lesson.slug}><span>{text.copyIt}</span></button>
+      <SuperButton href={langUrl(language, '#install')} label={text.everyLesson} />
+    </div>
+  </div>
+
+  {has('sources') && (
+    <div {...panel('sources')}>
+      <h3>{text.startFirst}</h3>
+      {inEnglish && <p>{t.finish.sourceNote}</p>}
+      <ul class="hb-refs" lang={inEnglish}>
+        {refs.map((ref) => (
+          <li>
+            <a href={ref.url} target="_blank" rel="noopener noreferrer">
+              <b>{ref.title}</b>
+              <small>{[ref.by, ref.year, ref.where].filter(Boolean).join(', ')}</small>
+              {ref.why && <span set:html={renderInline(ref.why)} />}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {people.length > 0 && (
+        <p class="hb-note">
+          {t.finish.cited}{' '}
+          {people.map((person, index) => <>{index > 0 && t.finish.and}<a href={url(`people/${person.slug}/`)}>{person.name}</a></>)}
+        </p>
+      )}
+      <div class="hb-note"><ReportMistake name={lesson.name} /></div>
+    </div>
+  )}
+</section>

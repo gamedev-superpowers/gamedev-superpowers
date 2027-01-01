@@ -1,133 +1,201 @@
-import { mountLessonDemo } from './lesson-demo';
-import { doneSet, handbookPlace, onProgress } from './progress';
+import { handbookPlace, onProgress, paintProgress, savedLessons } from './progress';
 import { fill, words } from './words';
 
-/** The contents of the handbook: point at a lesson and its demo runs on the monitor. */
+const MAX_HITS = 12;
+const COVER_MS = 900;
+
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase();
+
+/** The contents of the handbook. #part-3 opens the first chapter of a topic, and the id of a chapter opens that one. */
 export function mountHandbookContents(root: HTMLElement) {
   const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  const chapters = [...root.querySelectorAll<HTMLDetailsElement>('[data-chapter]')];
-  const lessons = [...root.querySelectorAll<HTMLAnchorElement>('[data-lesson]')];
-  const screen = find('[data-screen]');
-  const tube = find<HTMLAnchorElement>('[data-tube]');
-  const name = find<HTMLAnchorElement>('[data-screen-name]');
-  const narrow = matchMedia('(width < 56rem)');
-  let shown: HTMLAnchorElement | undefined;
+  const topics = find('[data-topics]');
+  const reader = find('[data-reader]');
+  const side = find('[data-side]');
+  const chapters = [...root.querySelectorAll<HTMLElement>('[data-chapter]')];
 
-  function show(lesson: HTMLAnchorElement) {
-    if (lesson === shown) return;
-    shown?.removeAttribute('data-on');
-    lesson.setAttribute('data-on', '');
-    shown = lesson;
-    const { lesson: slug, scripts, tagline } = lesson.dataset;
-    name.href = tube.href = lesson.href;
-    name.textContent = find('[data-phosphor-name]').textContent = lesson.textContent;
-    find('[data-screen-tagline]').textContent = tagline!;
-    find('[data-phosphor-state]').textContent = scripts ? words.handbook.loading : words.handbook.noDemo;
-
-    // The last demo stays on until there is a picture of the next one.
-    const previous = [...tube.querySelectorAll('canvas')];
-    previous.filter((canvas) => !('ready' in canvas.dataset)).forEach((canvas) => canvas.remove());
-    if (!scripts) return previous.forEach((canvas) => canvas.remove());
-    const canvas = document.createElement('canvas');
-    Object.assign(canvas.dataset, { demo: slug, scripts });
-    const clear = () => previous.forEach((old) => old.remove());
-    const still = new Image();
-    still.src = lesson.dataset.poster ?? '';
-    still.decode().then(() => {
-      canvas.style.backgroundImage = `url(${still.src})`;
-      canvas.dataset.still = '';
-      clear();
-    }, () => new MutationObserver(clear).observe(canvas, { attributeFilter: ['data-ready'] }));
-    tube.append(canvas);
-    mountLessonDemo(canvas);
+  function open() {
+    const hash = location.hash.slice(1);
+    const part = hash.match(/^part-(\d+)$/)?.[1];
+    const chapter = chapters.find(({ id, dataset }) => (part ? dataset.part === part : id === hash));
+    const wasOpen = !reader.hidden;
+    topics.hidden = Boolean(chapter);
+    reader.hidden = !chapter;
+    root.classList.toggle('hb-reading', Boolean(chapter));
+    chapters.forEach((other) => (other.hidden = other !== chapter));
+    if (chapter) {
+      side.querySelectorAll<HTMLElement>('li[data-part]').forEach((item) => {
+        const here = item.dataset.part === chapter.dataset.part;
+        item.querySelector('ul')!.hidden = !here;
+        item.querySelector('a')!.toggleAttribute('data-on', here);
+      });
+      side.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      const link = side.querySelector<HTMLAnchorElement>(`a[href="#${chapter.id}"]`)!;
+      link.setAttribute('aria-current', 'page');
+      // On a phone both lists are strips that scroll sideways.
+      for (const shown of [link, side.querySelector<HTMLElement>('[data-on]')!]) {
+        const strip = shown.closest('ul')!;
+        strip.scrollLeft = shown.offsetLeft - strip.clientWidth / 4;
+      }
+    }
+    if (chapter || wasOpen) scrollTo({ top: 0, behavior: 'instant' });
   }
-
-  const firstOf = (chapter: Element) => chapter.querySelector<HTMLAnchorElement>('[data-lesson]')!;
-
-  function placeScreen() {
-    const open = chapters.find((chapter) => chapter.open);
-    if (narrow.matches && open) open.querySelector('ol')!.before(screen);
-    else find('[data-screen-place]').append(screen);
-  }
-
-  /** One chapter is open at a time. The row that was pressed stays where it is on the screen. */
-  function open(chapter?: HTMLDetailsElement, pressed?: HTMLElement) {
-    const before = pressed?.getBoundingClientRect().top ?? 0;
-    chapters.forEach((other) => (other.open = other === chapter));
-    placeScreen();
-    if (pressed) scrollBy(0, pressed.getBoundingClientRect().top - before);
-    if (chapter && !chapter.contains(shown ?? null)) show(firstOf(chapter));
-  }
-
-  chapters.forEach((chapter) => {
-    const summary = chapter.querySelector('summary')!;
-    summary.addEventListener('click', (event) => {
-      event.preventDefault();
-      open(chapter.open ? undefined : chapter, chapter);
-    });
-    summary.addEventListener('pointerenter', ({ pointerType }) => {
-      if (pointerType === 'mouse' && !narrow.matches && !chapter.contains(shown ?? null)) show(firstOf(chapter));
-    });
+  addEventListener('hashchange', open);
+  // "All topics" has an empty address. Without this the page keeps a lone # and does not always say that it changed.
+  find('.hb-back').addEventListener('click', (event) => {
+    event.preventDefault();
+    history.pushState(null, '', location.pathname);
+    open();
   });
-  lessons.forEach((lesson) => {
-    lesson.addEventListener('pointerenter', () => show(lesson));
-    lesson.addEventListener('focus', () => show(lesson));
-  });
-  root.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((button) =>
-    button.addEventListener('click', () => {
-      const next = lessons[(lessons.indexOf(shown!) + Number(button.dataset.step) + lessons.length) % lessons.length];
-      open(next.closest('details')!);
-      show(next);
+  addEventListener('popstate', open);
+  open();
+
+  mountSearch(root, chapters);
+  mountTopics(topics);
+
+  const place = handbookPlace();
+  const last = place && root.querySelector<HTMLElement>(`[data-lesson-slug="${CSS.escape(place)}"]`);
+  if (last) {
+    const link = find<HTMLAnchorElement>('[data-continue]');
+    link.href = last.querySelector('a')!.href;
+    link.textContent = fill(words.handbook.continueAt, { name: last.querySelector('b')!.lastChild!.textContent! });
+    link.hidden = false;
+  }
+  onProgress(() => paintProgress(reader));
+  paintProgress(reader);
+}
+
+function mountSearch(root: HTMLElement, chapters: HTMLElement[]) {
+  const box = root.querySelector<HTMLElement>('[data-find]')!;
+  const field = box.querySelector('input')!;
+  const hits = box.querySelector<HTMLElement>('.hb-hits')!;
+  const list = hits.querySelector('ul')!;
+  const none = hits.querySelector('p')!;
+  const saved = root.querySelector<HTMLButtonElement>('[data-saved]')!;
+  let on = 0;
+
+  const pictures = new Map([...root.querySelectorAll<HTMLElement>('.hb-topic[data-part]')].map((topic) => [topic.dataset.part, topic.querySelector('img')!.src]));
+  const names = new Map([...root.querySelectorAll<HTMLElement>('.hb-topic[data-part] b')].map((name) => [name.closest<HTMLElement>('[data-part]')!.dataset.part, name.textContent!]));
+  const lessons = chapters.flatMap((chapter) =>
+    [...chapter.querySelectorAll<HTMLElement>('[data-lesson-slug]')].map((item) => {
+      const link = item.querySelector('a')!;
+      const [number, name] = item.querySelector('b')!.childNodes;
+      const { part } = chapter.dataset;
+      return {
+        slug: item.dataset.lessonSlug!,
+        href: link.href,
+        name: name.textContent!,
+        place: fill(root.dataset.ofPart!, { number: number.textContent!, part: names.get(part)! }),
+        number: number.textContent!,
+        picture: item.querySelector('img')?.getAttribute('src') ?? pictures.get(part)!,
+        found: fold(name.textContent!),
+        about: fold(`${link.dataset.terms} ${item.querySelector('span, q')!.textContent}`),
+      };
     }),
   );
-  narrow.addEventListener('change', placeScreen);
 
-  const links = [...root.querySelectorAll<HTMLAnchorElement>('.parts a')];
-  const sections = links.map((link) => find(link.hash));
-  const here = new IntersectionObserver(
-    () => {
-      const above = sections.filter((section) => section.getBoundingClientRect().top <= innerHeight / 4).length;
-      const current = Math.max(0, above - 1);
-      links.forEach((link, index) => {
-        if (index !== current) return link.removeAttribute('aria-current');
-        link.setAttribute('aria-current', 'true');
-        const strip = link.parentElement!;
-        strip.scrollTo({ left: link.offsetLeft - strip.offsetLeft + link.offsetWidth / 2 - strip.clientWidth / 2 });
-      });
-    },
-    // Everything above the line, so that a jump past several parts is noticed too.
-    { rootMargin: '99999px 0px -75%' },
-  );
-  sections.forEach((section) => here.observe(section));
-
-  function paint() {
-    const done = doneSet();
-    lessons.forEach((lesson) => lesson.toggleAttribute('data-read', done.has(lesson.dataset.lesson!)));
-    chapters.forEach((chapter) => {
-      const total = chapter.querySelectorAll('[data-lesson]').length;
-      const read = chapter.querySelectorAll('[data-read]').length;
-      const count = chapter.querySelector<HTMLElement>('[data-count]')!;
-      count.textContent =
-        read === total
-          ? words.handbook.readDone
-          : read
-            ? fill(words.handbook.readProgress, { read, total })
-            : fill(words.handbook.lessonsCount, { total });
-      count.toggleAttribute('data-complete', read === total);
+  function mark() {
+    [...list.children].forEach((item, index) => {
+      item.classList.toggle('on', index === on);
+      if (index === on) item.scrollIntoView({ block: 'nearest' });
     });
-    // The lesson left open comes first, then the next one not read yet.
-    const place = Math.max(lessons.findIndex((lesson) => lesson.dataset.lesson === handbookPlace()), 0);
-    const next = [...lessons.slice(place), ...lessons].find((lesson) => !('read' in lesson.dataset)) ?? lessons[0];
-    const start = find<HTMLAnchorElement>('[data-start]');
-    start.href = next.href;
-    start.firstElementChild!.textContent = place || done.size ? words.handbook.continueReading : words.handbook.startReading;
-    find('[data-start-name]').textContent = next.textContent;
-    return next;
   }
 
-  onProgress(paint);
-  const next = paint();
-  open(next.closest('details')!);
-  show(next);
-  if (location.hash.startsWith('#part-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  function show(found: typeof lessons) {
+    on = 0;
+    list.replaceChildren(
+      ...found.map(({ href, name, place, picture }) => {
+        const item = document.createElement('li');
+        const link = Object.assign(document.createElement('a'), { href });
+        const text = document.createElement('span');
+        const title = Object.assign(document.createElement('b'), { textContent: name });
+        text.append(title, place);
+        link.append(Object.assign(new Image(), { src: picture, alt: '' }), text);
+        item.append(link);
+        return item;
+      }),
+    );
+    none.hidden = found.length > 0;
+    hits.hidden = false;
+    field.setAttribute('aria-expanded', 'true');
+    mark();
+  }
+
+  function close() {
+    hits.hidden = true;
+    field.setAttribute('aria-expanded', 'false');
+  }
+
+  function search() {
+    const terms = fold(field.value).split(/\s+/).filter(Boolean);
+    if (!terms.length) return close();
+    const rank = ({ number, found, about }: (typeof lessons)[number]) => {
+      if (number === terms[0]) return 0;
+      if (terms.every((term) => found.includes(term))) return found.startsWith(terms[0]) ? 1 : 2;
+      return terms.every((term) => found.includes(term) || about.includes(term)) ? 3 : 9;
+    };
+    show(
+      lessons
+        .map((lesson) => ({ lesson, rank: rank(lesson) }))
+        .filter((hit) => hit.rank < 9)
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, MAX_HITS)
+        .map(({ lesson }) => lesson),
+    );
+  }
+
+  field.addEventListener('input', search);
+  field.addEventListener('focus', search);
+  field.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') return close();
+    if (event.key === 'Enter') return list.querySelector<HTMLAnchorElement>('.on a')?.click();
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step || !list.childElementCount) return;
+    event.preventDefault();
+    on = (on + step + list.childElementCount) % list.childElementCount;
+    mark();
+  });
+  document.addEventListener('pointerdown', ({ target }) => {
+    if (!box.contains(target as Node) && target !== saved) close();
+  });
+
+  const kept = savedLessons();
+  saved.hidden = !lessons.some(({ slug }) => kept.has(slug));
+  saved.addEventListener('click', () => (hits.hidden ? show(lessons.filter(({ slug }) => kept.has(slug))) : close()));
+}
+
+/** A topic comes alive under the pointer. Its picture is the first frame of the clip, so the start is not a cut. */
+function mountTopics(topics: HTMLElement) {
+  if (!matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+  topics.querySelectorAll<HTMLElement>('.hb-topic').forEach((topic) => {
+    const video = topic.querySelector('video');
+    const covers = [...topic.querySelectorAll('img')];
+    let at = 0;
+    let timer = 0;
+    const turn = () => {
+      at = (at + 1) % covers.length;
+      covers.forEach((cover, index) => cover.classList.toggle('on', index === at));
+    };
+    const start = () => {
+      clearInterval(timer);
+      if (!video) {
+        turn();
+        timer = window.setInterval(turn, COVER_MS);
+        return;
+      }
+      video.src ||= video.dataset.src!;
+      video.play().then(() => video.setAttribute('data-ready', ''), () => {});
+    };
+    const stop = () => {
+      clearInterval(timer);
+      if (!video) return;
+      video.removeAttribute('data-ready');
+      video.pause();
+      video.currentTime = 0;
+    };
+    topic.addEventListener('pointerenter', start);
+    topic.addEventListener('focus', start);
+    topic.addEventListener('pointerleave', stop);
+    topic.addEventListener('blur', stop);
+  });
 }

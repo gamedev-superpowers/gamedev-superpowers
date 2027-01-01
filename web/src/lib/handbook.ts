@@ -535,7 +535,7 @@ export const canonicalBooks = data.books;
 export const peopleRecords = data.people;
 export const consoles = data.consoles;
 
-const lessonsBySlug = new Map(lessons.map((lesson) => [lesson.slug, lesson]));
+export const lessonsBySlug = new Map(lessons.map((lesson) => [lesson.slug, lesson]));
 
 export function getLesson(slug: string): Lesson {
   const lesson = lessonsBySlug.get(slug);

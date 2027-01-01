@@ -1,70 +1,41 @@
-// The handbook order: history comes first, each part has its own color key and representative cover demo,
-// and chapters and lessons are numbered straight through (1.1 .. 61.10).
+// The order of the handbook: history comes first, and chapters and lessons are numbered straight through (1.1 to 61.10).
 import {
   courseChapters,
-  findDemoScripts,
   relatedLessons,
   stages,
-  stillUrl,
   type Lesson,
 } from './handbook';
 import { chapterSummaryIn, chapterTitleIn, lessonOrFallback, stageIn } from './translations';
 
-export type PartKey =
-  | 'history'
-  | 'design'
-  | 'feel'
-  | 'see'
-  | 'art'
-  | 'code'
-  | 'physics'
-  | 'rendering'
-  | 'performance'
-  | 'net'
-  | 'sell';
-
-interface PartMeta {
-  key: PartKey;
-  stageName: string;
-  cover: string;
-}
-
-const PART_ORDER: PartMeta[] = [
-  { key: 'history', stageName: 'History', cover: 'mode-7' },
-  { key: 'design', stageName: 'Game design', cover: 'narrative-pacing-and-framing' },
-  { key: 'feel', stageName: 'Feel and controls', cover: 'boss-fights' },
-  { key: 'see', stageName: 'Learn to see', cover: 'lighting-for-readability-and-mood' },
-  { key: 'art', stageName: 'Art and sound', cover: 'xrd-2d-look-3d' },
-  { key: 'code', stageName: 'Programming', cover: 'inventories' },
-  { key: 'physics', stageName: 'Physics, AI and animation', cover: 'real-time-fluids' },
-  { key: 'rendering', stageName: 'Rendering', cover: 'weather-effects' },
-  { key: 'performance', stageName: 'Performance', cover: 'level-of-detail' },
-  { key: 'net', stageName: 'Multiplayer and VR', cover: 'who-shot-first' },
-  { key: 'sell', stageName: 'Making and selling', cover: 'vertical-slice' },
+/** The name of a part in the data, and of its clip in public/home/parts. */
+const PARTS = [
+  ['History', 'history'],
+  ['Game design', 'design'],
+  ['Feel and controls', 'feel'],
+  ['Learn to see', 'see'],
+  ['Art and sound', 'art'],
+  ['Programming', 'code'],
+  ['Physics, AI and animation', 'physics'],
+  ['Rendering', 'rendering'],
+  ['Performance', 'performance'],
+  ['Multiplayer and VR', 'net'],
+  ['Making and selling', 'sell'],
 ];
-
-export const COURSE_COVERS = ['platformer', 'cozy-game', 'horror-game', 'racing-game', 'card-game'] as const;
 
 export interface HandbookChapter {
   id: string;
-  no: number;
-  indexInPart: number;
-  partKey: PartKey;
+  number: number;
   title: string;
   summary: string;
   lessons: Lesson[];
 }
 
 export interface HandbookPart {
-  key: PartKey;
+  /** Its place in the data. Its color and its address, #part-<number>, go by it. */
   number: number;
-  /** Original 1-based stage index in data.stages, so legacy #part-<n> anchors keep working. */
-  legacyNumber: number;
   name: string;
   pitch: string;
-  cover: string;
-  coverStill: string;
-  coverScripts?: string;
+  clip: string;
   chapters: HandbookChapter[];
 }
 
@@ -72,107 +43,62 @@ const chaptersById = new Map(courseChapters.map((chapter) => [chapter.id, chapte
 const cache = new Map<string, HandbookPart[]>();
 
 export function handbookPartsIn(language = 'en'): HandbookPart[] {
-  const existing = cache.get(language);
-  if (existing) return existing;
-
-  let chapterNo = 0;
-  const parts: HandbookPart[] = [];
-
-  for (const [partIndex, meta] of PART_ORDER.entries()) {
-    const legacyIndex = stages.findIndex((stage) => stage.name === meta.stageName);
-    if (legacyIndex < 0) continue;
-    const stage = stages[legacyIndex];
-    const localized = stageIn(language, stage.name, stage.pitch);
-    const chapters: HandbookChapter[] = [];
-
-    for (const ref of stage.chapters) {
-      const raw = chaptersById.get(ref.id);
-      if (!raw || raw.lessons.length === 0) continue;
-      chapterNo += 1;
-      chapters.push({
-        id: raw.id,
-        no: chapterNo,
-        indexInPart: chapters.length,
-        partKey: meta.key,
-        title: chapterTitleIn(language, raw.id),
-        summary: chapterSummaryIn(language, raw.id),
-        lessons: raw.lessons.map((lesson) => lessonOrFallback(language, lesson.slug)),
-      });
-    }
-
-    parts.push({
-      key: meta.key,
-      number: partIndex + 1,
-      legacyNumber: legacyIndex + 1,
-      name: localized.name,
-      pitch: localized.pitch,
-      cover: meta.cover,
-      coverStill: stillUrl(meta.cover)!,
-      coverScripts: findDemoScripts(meta.cover),
-      chapters,
-    });
-  }
-
+  const known = cache.get(language);
+  if (known) return known;
+  let number = 0;
+  const parts = PARTS.map(([name, clip]): HandbookPart => {
+    const index = stages.findIndex((stage) => stage.name === name);
+    const stage = stages[index];
+    return {
+      ...stageIn(language, stage.name, stage.pitch),
+      number: index + 1,
+      clip,
+      chapters: stage.chapters
+        .map(({ id }) => chaptersById.get(id))
+        .filter((chapter) => chapter !== undefined && chapter.lessons.length > 0)
+        .map((chapter) => ({
+          id: chapter!.id,
+          number: (number += 1),
+          title: chapterTitleIn(language, chapter!.id),
+          summary: chapterSummaryIn(language, chapter!.id),
+          lessons: chapter!.lessons.map(({ slug }) => lessonOrFallback(language, slug)),
+        })),
+    };
+  });
   cache.set(language, parts);
   return parts;
 }
 
-export interface HandbookLessonEntry {
+export interface HandbookLesson {
   lesson: Lesson;
   part: HandbookPart;
   chapter: HandbookChapter;
-  lessonIndex: number;
   number: string;
 }
 
-const entryMaps = new Map<string, { list: HandbookLessonEntry[]; bySlug: Map<string, HandbookLessonEntry> }>();
+const lessonsCache = new Map<string, HandbookLesson[]>();
 
-function indexFor(language: string) {
-  let entry = entryMaps.get(language);
-  if (!entry) {
-    const list: HandbookLessonEntry[] = [];
-    const bySlug = new Map<string, HandbookLessonEntry>();
-    for (const part of handbookPartsIn(language)) {
-      for (const chapter of part.chapters) {
-        chapter.lessons.forEach((lesson, lessonIndex) => {
-          const item: HandbookLessonEntry = {
-            lesson,
-            part,
-            chapter,
-            lessonIndex,
-            number: `${chapter.no}.${lessonIndex + 1}`,
-          };
-          list.push(item);
-          bySlug.set(lesson.slug, item);
-        });
-      }
-    }
-    entry = { list, bySlug };
-    entryMaps.set(language, entry);
-  }
-  return entry;
+function handbookLessonsIn(language: string) {
+  const known = lessonsCache.get(language);
+  if (known) return known;
+  const list = handbookPartsIn(language).flatMap((part) =>
+    part.chapters.flatMap((chapter) =>
+      chapter.lessons.map((lesson, index) => ({ lesson, part, chapter, number: `${chapter.number}.${index + 1}` })),
+    ),
+  );
+  lessonsCache.set(language, list);
+  return list;
 }
 
-export function handbookLessonEntry(language: string, slug: string): HandbookLessonEntry {
-  const found = indexFor(language).bySlug.get(slug);
-  if (!found) throw new Error(`Unknown handbook lesson: ${slug}`);
-  return found;
+/** A lesson in its place in the book, with the one after it and the ones it goes well with. */
+export function handbookPlaceOf(language: string, slug: string) {
+  const all = handbookLessonsIn(language);
+  const at = all.findIndex(({ lesson }) => lesson.slug === slug);
+  const related = relatedLessons(all[at].lesson).flatMap((item) => all.find(({ lesson }) => lesson.slug === item.slug) ?? []);
+  return { ...all[at], previous: all.at(at - 1), next: all.at((at + 1) % all.length)!, related };
 }
 
-export function handbookLessonContext(language: string, slug: string) {
-  const { list, bySlug } = indexFor(language);
-  const current = bySlug.get(slug);
-  if (!current) throw new Error(`Unknown handbook lesson: ${slug}`);
-  const orderIndex = list.indexOf(current);
-  const previous = list[orderIndex - 1];
-  const next = list[orderIndex + 1];
-  const related = relatedLessons(current.lesson)
-    .map((item) => bySlug.get(item.slug))
-    .filter((item): item is HandbookLessonEntry => Boolean(item));
-  return { current, previous, next, related };
-}
-
-/** Splits an article heading into upright words and 1-2 slanted words for <em>. CJK and single-word titles stay upright. */
+/** The title of an article in upright words and the one or two at the end that slant. Chinese, Japanese and a single word stay upright. */
 export function articleTitleParts(name: string, language: string): [string, string] {
   if (language === 'zh' || language === 'ja') return [name, ''];
   const words = name.trim().split(/\s+/);
