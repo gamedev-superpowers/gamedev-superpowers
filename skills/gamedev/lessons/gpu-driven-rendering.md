@@ -2,7 +2,7 @@
 
 Also called: Nanite, indirect draw, multi-draw indirect, ExecuteIndirect, GPU Resident Drawer, BatchRendererGroup, meshlets, mesh shaders, virtualized geometry, GPU culling, cluster culling, two-phase occlusion.
 
-Let the gpu decide what to draw, so the cpu cost stops growing with the scene. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/gpu-driven-rendering/
+Let the GPU decide what to draw, so the CPU cost stops growing with the scene. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/gpu-driven-rendering/
 
 ## Symptoms
 

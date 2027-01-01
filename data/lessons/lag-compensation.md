@@ -9,7 +9,7 @@ Take a player who sprints sideways at `6.0 m/s`, and ordinary numbers for the ne
 - When the shot reaches the server, the picture that the shooter aimed at is `100 ms + 50 ms = 150 ms` old. With Source's default it is `200 ms` old.
 - In `150 ms`, the target has moved `6.0 m/s × 0.15 s = 0.90 meters`.
 
-A torso is about `0.45 m` wide and a head about `0.20 m`. The shooter aims at the middle of the head, and on the server the target is almost a meter away. Without ==lag compensation==, players have to aim ahead of everybody who runs, and how far ahead changes with their ping.
+A torso is about `0.45 m` wide and a head about `0.20 m`. The shooter aims at the middle of the head, and on the server ==the target is almost a meter away==. Without ==lag compensation==, players have to aim ahead of everybody who runs, and how far ahead changes with their ping.
 
 ---
 
@@ -39,7 +39,7 @@ The server then takes four steps:
 3. Rewind. It finds the two snapshots around `rewindTime`, blends the hitboxes of every target between them, and puts the result in place of the live ones.
 4. Test and restore. It runs the same hit test as everywhere else, notes the hits, and always puts the live hitboxes back before the tick goes on.
 
-This is also why players get "shot around a corner" in a game without bugs. On their own screen, the victim stepped behind the wall a while ago. The shooter clicked at `t = 200 ms` on a picture of `t = 100 ms`, and there the victim still stood in the open doorway. The server decides for the shooter, so that everybody can trust their aim.
+This is also why players get "shot around a corner" in a game without bugs. On their own screen, the victim stepped behind the wall a while ago. The shooter clicked at `t = 200 ms` on a picture of `t = 100 ms`, and there the victim still stood in the open doorway. ==The server decides for the shooter==, so that everybody can trust their aim.
 
 The price is that a victim can die up to `RTT_shooter + RTT_victim + T_interp` after reaching cover, where `T_interp` is the shooter's interpolation buffer. The victim's step takes half of their own round trip to reach the server, and the news of the hit takes the other half to come back.
 
@@ -47,7 +47,7 @@ The price is that a victim can die up to `RTT_shooter + RTT_victim + T_interp` a
 
 ## The code: a ring buffer of hitboxes
 
-The hitboxes are capsules in world space. They are recorded into a ring buffer of fixed size, so recording allocates no memory. `sampleAt` blends between the two snapshots around the wanted time. `RewindScope` limits the rewind, and its destructor puts the live hitboxes back, so they can never stay in the past.
+The hitboxes are capsules in world space. They are recorded into a ring buffer of fixed size, so recording allocates no memory. `sampleAt` blends between the two snapshots around the wanted time. `RewindScope` limits the rewind, and its destructor puts the live hitboxes back, ==so they can never stay in the past==.
 
 ```cpp
 #include <algorithm>
@@ -274,7 +274,7 @@ Four checks for the code above. A target runs sideways at 6 meters per second, a
 
 ## What it costs the server
 
-Plain snapshots keep this cheap. The times were measured with the code above (MSVC `/O2`, one core of a Ryzen 7 5700X). For every shot, all players were rewound and all 12 capsules of each were tested:
+==Plain snapshots keep this cheap==. The times were measured with the code above (MSVC `/O2`, one core of a Ryzen 7 5700X). For every shot, all players were rewound and all 12 capsules of each were tested:
 
 | What | 16 players, 64 Hz, 250 ms of history | 64 players, 64 Hz, 250 ms | 128 players, 30 Hz, 300 ms |
 | --- | --- | --- | --- |

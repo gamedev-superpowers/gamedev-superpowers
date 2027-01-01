@@ -2,7 +2,7 @@
 
 Hang a poster 2 cm in front of a concrete wall, in a scene with `near = 0.1 m` and `far = 1,000 m`. Up close it looks right. Walk back 200 meters, where one depth step spans 2.4 cm, and the poster breaks into jagged bands that crawl as you move. This is z-fighting.
 
-The depth buffer has a fixed number of bits, and perspective spreads them very unevenly. In a standard `[0, 1]` depth buffer (Direct3D, Vulkan), a surface at the distance `z` is stored as `z_ndc`:
+The depth buffer has a fixed number of bits, and ==perspective spreads them very unevenly==. In a standard `[0, 1]` depth buffer (Direct3D, Vulkan), a surface at the distance `z` is stored as `z_ndc`:
 
 ```text
 z_ndc(z) = (f / (f - n)) * (1 - n / z)
@@ -112,7 +112,7 @@ To check it, divide `z_ndc = z_clip / w_clip`:
 - `w_clip = -z_view = d`
 - `z_ndc = near / d`
 
-At `d = near`, `z_ndc = 1.0`. As `d` goes to infinity, `z_ndc` goes to `0.0`. The entry `P[2][2]` is exactly `0.0`, so there is no subtraction that could lose precision.
+At `d = near`, `z_ndc = 1.0`. As `d` goes to infinity, `z_ndc` goes to `0.0`. The entry `P[2][2]` is exactly `0.0`, so there is ==no subtraction that could lose precision==.
 
 This C++ code builds the matrix. It also computes the smallest gap for any camera setting, so you can check your own:
 

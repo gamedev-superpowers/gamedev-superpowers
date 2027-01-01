@@ -2,13 +2,13 @@
 
 In each step, a simple physics engine moves every body (`x += v * dt`) and then checks which shapes overlap. This is called discrete collision detection. It works as long as every object moves less than its own thickness per step.
 
-At `60 Hz` (`dt = 1/60 ≈ 0.01667 s`), ordinary objects move farther than that:
+At `60 Hz` (`dt = 1/60 ≈ 0.01667 s`), fast objects move farther than that:
 
 - A rifle bullet (`800 m/s`) travels `800 / 60 = 13.33 meters` in one step. One step ends `6 m` in front of a concrete wall that is `0.25 m` thick, and the next one ends `7 m` behind it. Neither check finds an overlap.
 - A soccer ball (`r = 0.11 m`) kicked at `20 m/s` travels `0.33 m` per step, which is 1.5 times its own diameter. Together with a wall of `0.05 m` it is only `0.27 m` thick. About one kick in five lands on the far side without ever touching the wall.
 - A spinning sword, or a crate that falls at `15 m/s`, can swing a corner through a thin floor between two steps. The player or the loot then drops out of the level.
 
-This is ==tunneling==. To prevent it, the engine has to look at the whole way from `t` to `t + dt`, where a discrete check only sees the end. That is called ==continuous collision detection== (CCD).
+This is ==tunneling==. To prevent it, the engine has to ==look at the whole way== from `t` to `t + dt`, where a discrete check only sees the end. That is called ==continuous collision detection== (CCD).
 
 ---
 
@@ -24,7 +24,7 @@ The three methods below cover more and more cases. The last one also handles rot
 ```
 
 1. Sweep the shape along a straight line. Take a sphere of radius `r` that moves from `p0` to `p1` toward a box. Shrink the sphere to a point, and let the box grow by `r` on every side, with rounded corners and edges. The point hits this larger shape, the Minkowski sum, at the same moment as the sphere hits the box. The result is the exact time of impact (`TOI ∈ [0, 1]`), for a fixed cost of `O(1)`.
-2. Create the contact before the bodies touch. The engine stretches the bounding box of each body along its path `v · dt`, and stores for each possible contact how wide the gap still is (`d > 0`). The constraint solver then lets the body close that gap in this step and go no farther: `v_n ≥ -d / dt`. The body stops at the surface of the wall, and no extra steps are needed. These are speculative contacts. Unity offers them as Continuous Speculative, and Box2D v3 and Jolt use them with a small fixed margin.
+2. Create the contact before the bodies touch. The engine stretches the bounding box of each body along its path `v · dt`, and stores for each possible contact how wide the gap still is (`d > 0`). The constraint solver then lets the body close that gap in this step and go no farther: `v_n ≥ -d / dt`. The body stops at the surface of the wall, and no extra steps are needed. These are ==speculative contacts==. Unity offers them as Continuous Speculative, and Box2D v3 and Jolt use them with a small fixed margin.
 3. Move time forward in safe jumps. This is ==conservative advancement== (Mirtich 1996), and it also works for a long rod that moves and spins at the same time (`ω ≠ 0`), which a straight sweep misses. It measures the shortest distance `d` between two convex shapes with GJK. Then it works out the highest speed at which any point of the two could close that gap:
    `v_max = dot(v_A - v_B, n) + |ω_A| · r_maxA + |ω_B| · r_maxB`, with `n` pointing from A to B
    Here `r_max` is the distance from the center of a shape to its farthest corner. The real speed is never higher than `v_max`, so nothing can touch for the time `Δt = d / v_max`. Move forward by that much and measure again, until `d ≤ tolerance`.
@@ -159,7 +159,7 @@ Keeps fast things from passing through a wall between two frames. There are two 
 
 ## What each method costs
 
-Conservative advancement repeats the distance query several times for each pair, so engines skip it when a body moves too little to tunnel. Measure the cost in your own scene:
+Conservative advancement repeats the distance query several times for each pair, so engines ==skip it when a body moves too little== to tunnel. Measure the cost in your own scene:
 
 | Method | Work per pair | Handles fast spin? | Extra substeps? | Typical use |
 | --- | --- | --- | --- | --- |
@@ -176,5 +176,5 @@ A good rule is to search for the time of impact only when a body moves more than
 
 - Contacts with things that are not there. A speculative contact treats the surface ahead as a flat plane without an end. A fast block that passes the edge of a doorway can get caught on that plane, in the middle of the air. For the few fast bodies that matter most, add a sweep with a small sphere inside the body.
 - A search that never ends. When a fast ball slides along a wall at a distance of `d = 0.5 mm`, each safe jump may be only `t = 0.001`, and the frame freezes. Look for an impact at most 2 to 4 times per body and step. Then move the body the discrete way for the rest of `dt`.
-- Extra steps for the whole world. If one grenade hits a wall at `t = 0.12`, there is no reason to take every other body back to that moment. Repeat the step only for the bodies that touch the fast one (its island), or test the fast body against the fixed parts of the level first.
+- Extra steps for the whole world. If one grenade hits a wall at `t = 0.12`, there is no reason to take every other body back to that moment. ==Repeat the step only for the bodies== that touch the fast one (its island), or test the fast body against the fixed parts of the level first.
 - CCD where something simpler will do. Do not simulate bullets of `800 m/s` as rigid bodies. Cast a ray in each step from the old position to the new one (`p_prev → p_curr`), and let gravity change `v`. This finds every wall on the way, costs far less and wakes no sleeping bodies. It also makes it easy to let a bullet pass through wood or bounce off steel. Walls that are `0.25 m` thick are enough for ordinary debris: at 60 Hz, nothing slower than 15 m/s can jump over them.

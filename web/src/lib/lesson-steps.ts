@@ -4,7 +4,7 @@ import {
   relatedLessons,
   type Lesson,
 } from './handbook';
-import { loadDeepDive, renderCodeBlock, renderInline, renderMarkdown, splitIntoBullets, stripMarks } from './markdown';
+import { isPhrase, loadDeepDive, renderCodeBlock, renderInline, renderMarkdown, splitIntoBullets, stripMarks } from './markdown';
 import { casesIn, lessonIn, lessonsIn, questionOf, words } from './translations';
 
 export type Act = 'learn' | 'try' | 'deeper' | 'check' | 'done';
@@ -151,19 +151,25 @@ function readContent(lesson: Lesson) {
 
 const TERM = /==([^=\n]+?)==/g;
 const FEWEST_TILES = 4;
-const termsOf = (lesson: Lesson) => [...lesson.text.matchAll(TERM)].map(([, term]) => stripMarks(term));
+const marksOf = (lesson: Lesson) => [...lesson.text.matchAll(TERM)].map(([, term]) => stripMarks(term));
+// A whole phrase is too much to put back into a sentence, so only terms become gaps, unless a lesson has none.
+const termsOf = (lesson: Lesson) => {
+  const marks = marksOf(lesson), terms = marks.filter((mark) => !isPhrase(mark));
+  return terms.length ? terms : marks;
+};
 /** Words of a term, or its letters where words have no spaces between them. */
 const wordCount = (text: string) => (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? text.length : text.split(/\s+/).length);
 
 /** Turns the sentences that carry ==key terms== into gaps, with tiles to fill them and a few wrong ones. */
 export function lessonRecall(lesson: Lesson): Recall {
-  const sentences: string[] = [];
+  const sentences: string[] = [], gaps = new Set(termsOf(lesson));
   let open = '';
   for (const { segment } of new Intl.Segmenter(lesson.language, { granularity: 'sentence' }).segment(lesson.text)) {
     open += segment;
     // The segmenter can stop inside a marked term; keep reading until every mark is closed.
     if ((open.match(/==/g)?.length ?? 0) % 2) continue;
-    if (open.includes('==')) sentences.push(open.trim());
+    const sentence = open.replace(TERM, (mark, term: string) => (gaps.has(stripMarks(term)) ? mark : term));
+    if (sentence.includes('==')) sentences.push(sentence.trim());
     open = '';
   }
 

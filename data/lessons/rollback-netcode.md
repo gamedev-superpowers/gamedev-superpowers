@@ -7,13 +7,13 @@ There are two ways to deal with that:
 1. Wait. Simulate a frame only when you know the opponent's input for it. This is ==delay-based netcode==.
 2. Guess. Simulate now, and repair the past when the guess turns out wrong. This is ==rollback netcode==.
 
-Waiting delays the inputs of both players by the same number of frames, so that both machines simulate the same thing. With 5 frames of delay, every jab comes 83 ms after the press. The delay also changes with the ping, so the timing that a player knows by heart stops working. Rollback shows your own input at once, and hides the delay of the opponent.
+Waiting delays the inputs of both players by the same number of frames, so that both machines simulate the same thing. With 5 frames of delay, every jab comes 83 ms after the press. The delay also changes with the ping, so the timing that a player knows by heart stops working. Rollback shows your own input at once, and ==hides the delay of the opponent==.
 
 ---
 
 ## Why guessing works
 
-Players do not change their input in every frame. They hold forward for 20 frames, crouch for 30, or press a button once. So the simplest guess is right in most frames: the opponent keeps doing what the last input said. When it is wrong, the game has to redo the frames in which it did not know the real input.
+Players do not change their input in every frame. They hold forward for 20 frames, crouch for 30, or press a button once. So ==the simplest guess is right in most frames==: the opponent keeps doing what the last input said. When it is wrong, the game has to redo the frames in which it did not know the real input.
 
 ```text
 frame:        100 101 102 103 104 105 106
@@ -42,13 +42,13 @@ Rollback only works when the simulation of the game meets these conditions:
 | Cheap to step | Every drawn frame can need up to *N* extra steps | With a window of 8 frames, one step has about 1/9 of the frame |
 | Separate from sound and picture | Sounds and particles must not start again when a frame is simulated again | Effects start from confirmed frames, or each one has an ID and plays only once |
 
-NetherRealm gave a talk about this at GDC 2018. Its title names the budget for Mortal Kombat and Injustice 2: 8 frames in 16 ms.
+NetherRealm gave a talk about this at GDC 2018. Its title names the budget for Mortal Kombat and Injustice 2: ==8 frames in 16 ms==.
 
 ---
 
 ## A complete rollback loop
 
-This is a whole rollback core in Python for a game with two players. The simulation is a tiny fighting game that uses only whole numbers, the same one that the demo runs. Inputs are bit masks: 1 is left, 2 is right, 4 is attack.
+This is a whole rollback core in Python for a game with two players. The simulation is a tiny fighting game that ==uses only whole numbers==, the same one that the demo runs. Inputs are bit masks: 1 is left, 2 is right, 4 is attack.
 
 ```python
 from dataclasses import dataclass, field
@@ -178,7 +178,7 @@ With 5 frames of latency and 2 of input delay, only 3 frames are ever guessed. S
 
 ## Choosing the input delay
 
-Every frame of input delay is one frame less to guess. This is the trade for a latency of 5 frames one way, which is about 83 ms:
+Every frame of input delay is ==one frame less to guess==. This is the trade for a latency of 5 frames one way, which is about 83 ms:
 
 | Input delay | Frames guessed | Your own input | Largest correction you can see |
 | --- | --- | --- | --- |
@@ -202,7 +202,7 @@ Most games with rollback choose 1 to 3 frames and show players the setting. Some
 
 ## When to use it, and when not to
 
-Use it for fighting games, platform fighters, and sports and racing games with few players. It also suits other games in which two machines are connected directly, the inputs are small and the state is compact.
+Use it for fighting games, platform fighters, and sports and racing games with few players. It also suits other games in which two machines are connected directly, ==the inputs are small and the state is compact==.
 
 Do without it when there are many players, a large physics world or thousands of units. Saving all of that and simulating it again in every frame is too expensive. Use prediction with a server that has the last word, or deterministic lockstep with input delay.
 

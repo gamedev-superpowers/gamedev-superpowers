@@ -1,6 +1,6 @@
 ## What a wall does to a sound
 
-A guard fires a rifle 4 meters away, behind a concrete wall that is 25 cm thick. If the game only lowers the volume by 18 dB, the shot sounds like a rifle in an open field, about 30 meters away. A shot behind concrete sounds different, because a wall stops high frequencies far more than low ones:
+A guard fires a rifle 4 meters away, behind a concrete wall that is 25 cm thick. If the game only lowers the volume by 18 dB, the shot sounds like a rifle in an open field, about 30 meters away. A shot behind concrete sounds different, because a wall ==stops high frequencies far more than low ones==:
 
 - High frequencies (4–16 kHz) have short waves of 2–9 cm. Concrete stops nearly all of them.
 - Low frequencies (60–250 Hz) have long waves of 1.4–5.7 m. They pass through thin walls, and they bend around corners. This bending is called diffraction.
@@ -206,7 +206,7 @@ Compare how much sound is lost on each path, and use the path that loses less, b
 
 ## Direct sound and shared reverb
 
-Do not give every voice its own reverb. With 64 voices and a reverb of 2 seconds each, the CPU would calculate the same room 64 times. Instead, the mixer splits every voice into two parts. The dry part is the direct sound. The wet part goes into a reverb that many voices share:
+==Do not give every voice its own reverb==. With 64 voices and a reverb of 2 seconds each, the CPU would calculate the same room 64 times. Instead, the mixer splits every voice into two parts. The dry part is the direct sound. The wet part goes into a reverb that many voices share:
 
 ```text
 Voice i (decoded PCM)

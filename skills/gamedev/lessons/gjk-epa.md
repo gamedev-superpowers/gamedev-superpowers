@@ -30,7 +30,7 @@ support(d) = the corner of A farthest along d minus the corner of B farthest alo
 
 ## Traps
 
-Repeated support points and nearly flat simplices can stall a search. Use a tolerance, an iteration budget and an explicit touching policy.
+Running the search without a limit. The same support point can come back again and again, and the triangle can become almost flat. Use a small tolerance, a maximum number of rounds and a clear rule for shapes that only just touch.
 
 ## In VR
 

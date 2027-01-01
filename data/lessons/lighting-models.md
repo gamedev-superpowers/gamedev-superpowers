@@ -4,7 +4,7 @@ Take a screen of `1920 × 1080`, which is about `2.07 million` pixels, and a sce
 
 Plain forward shading evaluates every light for every pixel of every mesh. That is `2.07M × 200 ≈ 415 million` light evaluations per frame, and more with overdraw, where a pixel is drawn several times. Most of those 200 lights may be 80 meters away and add exactly `0.0` to the pixel.
 
-Three methods avoid multiplying all pixels by all lights: deferred shading, tiled shading and clustered shading.
+Three methods avoid ==multiplying all pixels by all lights==: deferred shading, tiled shading and clustered shading.
 
 ---
 
@@ -57,7 +57,7 @@ Example (DOOM 2016): 16 × 8 × 24 = 3,072 clusters
 
 ## A tiled shader in GLSL
 
-This fragment shader reads lists that were built earlier. Each tile stores the full number of lights that touch it, but only as many indices as fit. When there are more lights than that, the shader uses all lights of the scene.
+This fragment shader reads lists that were built earlier. Each tile stores the full number of lights that touch it, but ==only as many indices as fit==. When there are more lights than that, the shader uses all lights of the scene.
 
 ```glsl
 struct Light {
@@ -120,7 +120,7 @@ Lights one pixel with only the lamps that can reach this part of the screen.
 
 ## What goes wrong
 
-- A list that is too short. With `uMaxLightsPerTile = 32`, an explosion that adds 60 lights to one room does not fit. The extra lights go missing, and they flicker as the camera turns. Keep one shared list with an offset and a count for each tile, or use the fallback above, and record every overflow.
+- A list that is too short. With `uMaxLightsPerTile = 32`, an explosion that adds 60 lights to one room does not fit. ==The extra lights go missing==, and they flicker as the camera turns. Keep one shared list with an offset and a count for each tile, or use the fallback above, and record every overflow.
 - Pixels that wait for each other. A GPU shades a group of pixels in step, and in the same round of the loop they can read different lights. Pixels with a short list then wait for those with a long one. Do not hand one light index to the whole group when the lists differ, or some pixels are shaded with the wrong light.
 - Transparent surfaces in a deferred renderer. Water, glass and particles cannot write into the G-buffer. If the deferred path is the only one, they stay unlit or miss the dynamic lights.
 - Tuning without a debug view. Before you change the size of the tiles or the number of clusters, draw an overlay that colors each tile by `count / maxLights`. It shows where jumps in depth make the lists long.

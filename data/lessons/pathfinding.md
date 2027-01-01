@@ -2,7 +2,7 @@
 
 Take a map of 512×512 cells (262,144 in all) that is divided into rooms, and look for a route between two random cells. Dijkstra's algorithm spreads in every direction and opens about 120,000 cells before it reaches the goal. In our test that took about 50 ms for a single unit.
 
-A* leans toward the goal and opened about 12,000 cells for the same routes. A textbook version in C++, with `std::priority_queue` and `std::unordered_map<Cell, Node>`, still took about 5 ms per search. Roughly two thirds of that time was not the search itself. It went into allocating memory for each cell, looking cells up in the hash map and removing duplicate entries from the queue. The same searches on the flat arrays below took about 1.7 ms. If 300 units get an order at once, the textbook version freezes the game for a second and a half.
+A* leans toward the goal and opened about 12,000 cells for the same routes. A textbook version in C++, with `std::priority_queue` and `std::unordered_map<Cell, Node>`, still took about 5 ms per search. Roughly ==two thirds of that time was not the search== itself. It went into allocating memory for each cell, looking cells up in the hash map and removing duplicate entries from the queue. The same searches on the flat arrays below took about 1.7 ms. If 300 units get an order at once, the textbook version freezes the game for a second and a half.
 
 > [!NOTE] Where the timings on this page come from
 > We compiled the code below (MSVC, `/O2`) and ran it on one thread of a Ryzen 7 5700X. It searched between random cells that can reach each other, on maps of 32-cell rooms joined by doorways unless the text names another map. Trust the ratios more than the milliseconds, and measure your own map.
@@ -43,7 +43,7 @@ h_octile = D * (dx + dy) + (D2 - 2 * D) * min(dx, dy)
 Three changes took our searches on the 512×512 map from about 5 ms to about 1.7 ms. On a 256×256 map the same code takes about 0.4 ms. The search loop itself allocates nothing:
 
 1. Allocate one flat `Node` array of `width * height` entries before the first search. A cell takes 24 bytes, so 512×512 cells need about 6 MB.
-2. Do not clear the array between two searches. Keep a `uint32_t` counter, `gen`, and raise it by one for each search. A cell whose `node.gen` differs from the counter has not been visited yet. A single addition resets all 262,144 cells, where `memset` would have to clear 6 MB of memory.
+2. Do not clear the array between two searches. Keep a `uint32_t` counter, `gen`, and raise it by one for each search. A cell whose `node.gen` differs from the counter has not been visited yet. ==A single addition resets all 262,144 cells==, where `memset` would have to clear 6 MB of memory.
 3. Keep the open cells in a binary min-heap, an array that always has the smallest value at the front. Store each cell's place in the heap as `heapPos`. When the search finds a shorter way to a cell that is already open, it moves that cell up in place, which is called decrease-key. `std::priority_queue` cannot do this, so the textbook version adds the cell a second time.
 
 ```cpp
@@ -241,9 +241,9 @@ On open maps where every step costs the same, JPS puts only a small share of the
 
 In a 3D level with several floors, bridges and curved walls, a grid takes a lot of memory, and units walk in 45° steps. Most 3D engines turn the ground into a navigation mesh instead. It is a set of convex polygons (shapes without dents) that covers everything a unit can walk on. Recast and Detour are two libraries for this.
 
-A* has little to do on these polygons, because an open floor that takes thousands of grid cells becomes a handful of polygons. The result is a corridor: a row of polygons, and the edges `(left_i, right_i)` between them that the unit has to cross. Such an edge is called a portal. A line through the centers of the polygons would zigzag.
+A* has little to do on these polygons, because an open floor that takes thousands of grid cells becomes a handful of polygons. The result is a ==corridor==: a row of polygons, and the edges `(left_i, right_i)` between them that the unit has to cross. Such an edge is called a portal. A line through the centers of the polygons would zigzag.
 
-To pull the path straight, like a string through the corridor, run the funnel algorithm that Mikko Mononen published as the Simple Stupid Funnel Algorithm. It stands at a point, the apex, which is the start of the path at first. From there it keeps a left and a right limit that each new portal can narrow. When one limit crosses the other, the path has to bend at that corner, which becomes the new apex:
+To pull the path straight, like a string through the corridor, run the ==funnel algorithm== that Mikko Mononen published as the Simple Stupid Funnel Algorithm. It stands at a point, the apex, which is the start of the path at first. From there it keeps a left and a right limit that each new portal can narrow. When one limit crosses the other, the path has to bend at that corner, which becomes the new apex:
 
 ```text
                 portalLeft[i]
@@ -389,7 +389,7 @@ A field of 256×256 cells stores `int8_t dx, dy`, 2 bytes per cell, which makes 
 
 ## What goes wrong
 
-- Diagonal steps that cut corners. Before a step to `(cx + 1, cy + 1)`, always test both cells beside the diagonal, `(cx + 1, cy)` and `(cx, cy + 1)`. If you allow the step while one of them is blocked, units walk through the corner of a wall, and even between two walls that touch.
+- Diagonal steps that cut corners. Before a step to `(cx + 1, cy + 1)`, always test both cells beside the diagonal, `(cx + 1, cy)` and `(cx, cy + 1)`. If you allow the step while one of them is blocked, ==units walk through the corner of a wall==, and even between two walls that touch.
 - Left and right swapped at a portal. One swapped portal flips the sign of the `triArea2` test, and the unit walks back to the wall or misses the doorway. Test every portal while you build the list, from the center of the polygon that the unit leaves: `triArea2(center, right, left) >= 0`.
 - A weight on the estimate that nobody chose on purpose, such as `h * 2.0`. A* then opens fewer cells, but a path can cost up to twice the best one, and units take odd detours around U-shaped walls. Use a weight only where a longer path is acceptable.
 - A flow field that is rebuilt on every frame. When the player moves 20 cm, the goal is usually still in the same cell, and the field stays the same. Rebuild it when the goal enters another cell, or 5 to 10 times a second. Add local steering, so that units keep out of each other's way.

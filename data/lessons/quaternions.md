@@ -1,6 +1,6 @@
 ## Why Euler angles break in 3D
 
-Three angles `(yaw, pitch, roll)` are an easy way to store where a character or a camera points. They work until the pitch goes straight up. Then one way to turn disappears.
+Three angles `(yaw, pitch, roll)` are an easy way to store where a character or a camera points. They work until the pitch goes straight up. Then ==one way to turn disappears==.
 
 Take the usual order `R = R_z(psi) * R_y(theta) * R_x(phi)`, with yaw `psi`, pitch `theta` and roll `phi`. When the three angles change over time, the object turns around some axis at some speed. That is its angular velocity `omega`. A matrix `J`, the Jacobian, says how `omega` follows from the speeds of the three angles:
 
@@ -26,7 +26,7 @@ Unit quaternions have no such place where an axis disappears. They use four numb
 
 ## Unit quaternions and how they turn a vector
 
-A quaternion `q = w + xi + yj + zk` is stored as `(x, y, z, w)`, or as a number and a vector, `(w, v)` with `v = (x, y, z)`. It stands for a turn by the angle `theta` around an axis `u` of length 1, and it stores half of that angle:
+A quaternion `q = w + xi + yj + zk` is stored as `(x, y, z, w)`, or as a number and a vector, `(w, v)` with `v = (x, y, z)`. It stands for a turn by the angle `theta` around an axis `u` of length 1, and ==it stores half of that angle==:
 
 ```text
 q = [ cos(theta / 2),  u * sin(theta / 2) ]
@@ -76,7 +76,7 @@ Because `q` holds half of the angle, changing all four signs does this:
 
 That is a turn by `theta + 360°`, which ends in the same orientation. The two minus signs cancel when you turn a vector: `(-q) * v * (-q)* = (-1)^2 * (q * v * q*) = q * v * q*`. So every orientation has two quaternions, `q` and `-q`, on opposite sides of the sphere. This is called the ==double cover==.
 
-For a single pose it makes no difference which one you store. For a blend it does. Say keyframe `A` is at `0°` (`q_a = [1, 0, 0, 0]`) and keyframe `B` is at `10°`, but the exporter stored `B` on the other side, as `-q_b ≈ [-0.996, -0.087, 0, 0]`.
+For a single pose, either one will do. For a blend, ==the sign decides which way the object turns==. Say keyframe `A` is at `0°` (`q_a = [1, 0, 0, 0]`) and keyframe `B` is at `10°`, but the exporter stored `B` on the other side, as `-q_b ≈ [-0.996, -0.087, 0, 0]`.
 
 - Their dot product is `dot(q_a, -q_b) = -0.996 < 0`.
 - The way from `q_a` to `-q_b` is `175°` long on the sphere, and the bone turns twice as far. It goes `350°` the long way around where `10°` would do.
@@ -95,7 +95,7 @@ Once `q0` and `q1` are on the same side (`cosTheta = dot(q0, q1) >= 0`), there a
 2. NLERP, normalized linear interpolation, takes the straight line between them and then sets the length back to 1:
    `nlerp(q0, q1, t) = normalize((1 - t) * q0 + t * q1)`.
 
-Both turn the object along the same path. Only the speed differs. NLERP is a little faster near `t = 0.5` and a little slower at both ends.
+Both ==turn the object along the same path==. Only the speed differs. NLERP is a little faster near `t = 0.5` and a little slower at both ends.
 
 | Turn between `q0` and `q1` | Largest error of NLERP |
 | --- | --- |
@@ -225,7 +225,7 @@ The basic tools for turning things with four numbers instead of three angles.
 
 A normal map needs three directions at every vertex: the normal, the tangent and the bitangent. Three `float3` take 36 bytes per vertex. A normal (`float3`) and a tangent with a sign (`float4`) take 28 bytes. In a scene with 5 million vertices, that is 140–180 MB to read in every pass that uses normals.
 
-The three directions stand at right angles to each other, so together they are a rotation, and a rotation fits into one quaternion. Where the UVs of a mesh are mirrored, the frame is mirrored too, and a sign called the handedness (`+1` or `-1`) records that. So convert `[T, handedness * B, N]` to a unit quaternion and store it as `int16_t[4]` (`SNORM16`). That takes 8 bytes per vertex, 3.5 to 4.5 times less.
+The three directions stand at right angles to each other, so together they are a rotation, and ==a rotation fits into one quaternion==. Where the UVs of a mesh are mirrored, the frame is mirrored too, and a sign called the handedness (`+1` or `-1`) records that. So convert `[T, handedness * B, N]` to a unit quaternion and store it as `int16_t[4]` (`SNORM16`). That takes 8 bytes per vertex, 3.5 to 4.5 times less.
 
 The handedness still needs one bit, and the double cover has one to spare:
 
@@ -340,4 +340,4 @@ The way back, in the shader: four numbers become three arrows again. The first a
 - Never normalizing. Each `q = dq * q` rounds a little, and `||q||` drifts away from `1.0`. `q * v * q*` scales vectors by `||q||^2`. In a float32 test that was off by 0.1 to 0.2% after 60,000 updates and still growing. Normalize after every update.
 - Calling `acos(dot)` without a clamp. Two equal unit quaternions can give `dot(a, b) = 1.0000001f` after rounding. `std::acos(1.0000001f)` returns `NaN`, and within one frame it spreads to the whole skeleton.
 - Converting every matrix with the same formula. Dividing by `sqrt(1 + trace)` fails when the turn comes close to `180°` (`trace -> -1`), and the tangents become `NaN`. Shepperd's method, used in the code above, picks the largest of four values to divide by.
-- Expecting a quaternion to store scale or shear. A unit quaternion holds a rotation and nothing else. Split a transform into `(translation, rotation, scale)` before you convert it.
+- Expecting a quaternion to store scale or shear. A unit quaternion ==holds a rotation and nothing else==. Split a transform into `(translation, rotation, scale)` before you convert it.

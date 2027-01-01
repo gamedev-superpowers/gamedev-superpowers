@@ -140,7 +140,7 @@ Sets up the shadows of the sun for a large world. One shadow picture cannot be s
 4. Start the picture farther back toward the sun. Then a tower behind the camera still throws its shadow into the view.
 ```
 
-The shader picks the cascade for each point and moves the point along its normal by an amount that depends on `worldUnitsPerTexel`. Then it reads the map 16 times around that place and averages the answers, which gives a soft edge. This is called percentage-closer filtering (PCF). The 16 places lie on a spiral, a Vogel disk, that is turned differently for every pixel so that no pattern shows:
+The shader picks the cascade for each point and moves the point along its normal by an amount that depends on `worldUnitsPerTexel`. Then it reads the map 16 times around that place and averages the answers, which gives a soft edge. This is called ==percentage-closer filtering== (PCF). The 16 places lie on a spiral, a Vogel disk, that is turned differently for every pixel so that no pattern shows:
 
 ```glsl
 #version 450
@@ -223,7 +223,7 @@ The cost grows with the number of cascades and with their resolution:
 
 `D16_UNORM` stores a distance in 2 bytes and `D32_FLOAT` in 4.
 
-The resolution does not change how much geometry is drawn. Everything that throws a shadow is drawn again for each cascade it touches. So time the shadow pass in your own scene before and after you change the number of objects, the distance and the resolution.
+The resolution does not change how much geometry is drawn. Everything that throws a shadow is ==drawn again for each cascade it touches==. So time the shadow pass in your own scene before and after you change the number of objects, the distance and the resolution.
 
 Two ways to spend less, and one mistake to avoid:
 
@@ -238,4 +238,4 @@ Two ways to spend less, and one mistake to avoid:
 - A near plane that fits too tightly. The map has to reach back behind the camera (`casterPullback` in the code). Otherwise a skyscraper `80 m` behind the camera is cut out of the map, and its shadow vanishes from the street in front of you.
 - Hiding acne by drawing only back faces into the map. That works for thick, closed objects. It fails for leaves, thin metal walls and open ground, and light leaks in along the walls.
 - A visible line between two cascades. Where cascade 0 ends and cascade 1 begins, the shadows suddenly get softer, and that line slides over the ground with the camera. Blend the two over the outer `10%` of each cascade.
-- Many moving lights, or shadows that must be sharp at any distance. Cascades are made for one sun. For 50 or more moving local lights, or for shadows that are exact to the millimeter far away, use virtual shadow maps, which store only the tiles that the view needs, or ray-traced shadows. Ray tracing has no texels, so there are no lines between cascades and far less acne. It needs the hardware and a filter against noise.
+- Many moving lights, or shadows that must be sharp at any distance. Cascades are made for one sun. For 50 or more moving local lights, or for shadows that are exact to the millimeter far away, use ==virtual shadow maps==, which store only the tiles that the view needs, or ray-traced shadows. Ray tracing has no texels, so there are no lines between cascades and far less acne. It needs the hardware and a filter against noise.

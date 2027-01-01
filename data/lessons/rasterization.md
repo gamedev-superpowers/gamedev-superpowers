@@ -1,6 +1,6 @@
 ## Why a seam turns white
 
-Paint a translucent sail with two triangles. Each fragment adds 0.3 to a black background. A line across the sail reads 0.6. Make both triangles reject samples exactly on an edge and the line reads zero instead. You need one owner for every sample along the shared diagonal.
+Paint a translucent sail with two triangles. Each fragment adds 0.3 to a black background. Along the diagonal both triangles drew the same pixels, and that line reads 0.6. Make both triangles reject samples exactly on an edge and the line reads zero instead. You need ==one owner for every sample== along the shared diagonal.
 
 Start with a 4 × 4 square. Its corners lie at integer coordinates, and the upper left pixel has its center at (0.5, 0.5). A diagonal from (0, 0) to (4, 4) passes through four centers. Counting the fragments before blending isolates the ==coverage== decision from the rest of the shader.
 
@@ -24,7 +24,7 @@ Two neighbors with consistent winding walk the shared edge in opposite direction
 
 ## Run the coverage test
 
-This Python 3 program doubles the screen coordinates. Integer corners become even and sample centers become odd. The edge tests then use exact integer arithmetic. Both diagonals of the square must pass, and reversing the input winding must leave coverage unchanged.
+This Python 3 program doubles the screen coordinates. Integer corners become even and sample centers become odd. The edge tests then use exact integer arithmetic. Both diagonals of the square must pass, and ==reversing the input winding must leave coverage unchanged==.
 
 ```python
 def edge(a, b, p):
@@ -85,13 +85,15 @@ Decides which triangle a pixel belongs to when two triangles share an edge.
 
 ## Why the stripe still slides
 
+Every pixel now has one owner, but a stripe in the texture can still bend where the two triangles meet.
+
 At (1.5, 1.5) in the original grid the ==barycentric coordinates== are (0.625, 0, 0.375). Each weight is the opposite edge value divided by the full area. The distant corner C contributes 37.5% of a screen-linear ramp.
 
-Now C has a clip W of 4 and the other corners have W of 1. A texture coordinate belongs to the surface. Divide the weights by their respective W values and normalize. C now contributes 0.09375 / 0.71875, or about **13.04%**. Apply this correction to the UVs. The projected depth Z/W is already linear across the screen triangle.
+Now move C farther away, so that it has a clip W of 4, its depth before the divide, and the other corners have W of 1. A texture coordinate belongs to the surface. Divide the weights by their respective W values and normalize. C now contributes 0.09375 / 0.71875, or about **13.04%**. Apply this correction to the UVs. The projected depth Z/W is already linear across the screen triangle.
 
 ## Where the test stops working
 
-- Clip before dividing by W. A triangle crossing the camera can otherwise project to a huge box or change winding.
+- ==Clip before dividing by W==. A triangle crossing the camera can otherwise project to a huge box or change winding.
 - Share snapped endpoints. Two slightly different diagonals leave a crack that no rule for exact ties can close. Extra fractional bits help with moving geometry but increase the range needed for products.
 - Keep the original edge values for interpolation. Subtracting one from an exclusive integer edge is a convenient coverage test, but it also changes the weight if you reuse that value.
 - For MSAA, count ownership at each sample position. One pixel can legitimately hold samples from both triangles.

@@ -60,7 +60,7 @@ An example grid has `16 × 9 × 24 = 3,456` clusters. At `1920 × 1080` each of 
 | `lightIndices` (compact global list) | 4 B (`u32`) | 3,456 × 64 at most | 884.7 KB |
 | `lights` (pos, radius, color, intensity) | 32 B (`vec4` × 2) | 1,024 lights | 32.8 KB |
 
-The boxes around the clusters are measured from the camera, so they stay the same when the camera moves. Only the positions of the lights in view space change. Build the boxes again when the grid, the viewport or the projection changes, which includes the near and far distances.
+The boxes around the clusters are measured from the camera, so ==they stay the same when the camera moves==. Only the positions of the lights in view space change. Build the boxes again when the grid, the viewport or the projection changes, which includes the near and far distances.
 
 ---
 
@@ -68,7 +68,7 @@ The boxes around the clusters are measured from the camera, so they stay the sam
 
 1. Build a box around each cluster in view space. Repeat this only when the projection or the grid changes.
 2. Test the point lights against each box and write the hits into one shared list. This runs once per frame.
-3. In the fragment shader, find the cluster of the pixel and fade each light to zero at its radius.
+3. In the fragment shader, find the cluster of the pixel and ==fade each light to zero at its radius==.
 
 Each box is an AABB, an axis-aligned bounding box, whose sides run along the axes of the camera. The example assumes a perspective camera that looks down negative Z, and standard WebGPU depth.
 
@@ -266,7 +266,7 @@ Two helpers for drawing with these lists.
 
 1. Square edges where a light stops. `1 / d²` never reaches zero. Without the smooth window above, a light that is missing from the next cluster ends at the border between the two, where `1 / d²` is still above zero.
 2. Lamps that go missing. When a cluster holds more than `MAX_LIGHTS_PER_CLUSTER` lights, or the shared index buffer is full, a shortened list drops the later ones. That often leaves dark rectangles, and lamps flicker as the camera turns. Count the overflows, and show the number of lights per cluster as a heatmap in a debug view.
-3. Lights without a limit. A local light that covers the whole view lands in every cluster. Give every local light a finite radius, and handle directional lights outside the cluster loop.
+3. Lights without a limit. A local light that covers the whole view lands in every cluster. ==Give every local light a finite radius==, and handle directional lights outside the cluster loop.
 4. The wrong sign of view-space Z. With this camera, use `-viewPosition.z`. Without the minus sign, the clamp before the logarithm moves every visible point to the near plane.
 5. Transparent surfaces in a deferred renderer. Clustered forward shading (Forward+ in Unity URP and in Godot) lights opaque and transparent surfaces from the same cluster buffer and keeps hardware MSAA. A deferred renderer still needs a forward pass for the transparent ones.
 6. Boxes that are too large. An axis-aligned box around a slanted cluster is larger than the cluster itself. In deep slices, or with a wide field of view, lights outside the cluster can still touch its box and make the list longer. Tests against the planes of the cluster, or smaller tiles, reduce that.

@@ -1,6 +1,6 @@
 ## The arithmetic behind a skill rating
 
-A matchmaker wants to know who will win before the match is played. It never sees skill, only results, so every rating system is a guess that gets corrected. This page works through the correction in three of them and then tests one against players whose real skill is known, because in a simulation you can know it.
+A matchmaker wants to know who will win before the match is played. It never sees skill, only results, so every rating system is ==a guess that gets corrected==. This page works through the correction in three of them and then tests one against players whose real skill is known, because in a simulation you can know it.
 
 Every number below comes out of the script at the end.
 
@@ -40,7 +40,7 @@ The new rating is 1464.06, the RD falls from 200 to 151.52 and the volatility mo
 
 ### TrueSkill: a bell curve per player
 
-TrueSkill treats each player's skill as a bell curve with a mean μ and a width σ. In one match a player performs at their skill plus some luck of width β, and the better performance wins. The defaults are μ = 25, σ = 25/3, β = σ/2, plus a small τ = σ/100 added before each match so that σ never freezes.
+TrueSkill treats each player's skill as a ==bell curve== with a mean μ and a width σ. In one match a player performs at their skill plus some luck of width β, and the better performance wins. The defaults are μ = 25, σ = 25/3, β = σ/2, plus a small τ = σ/100 added before each match so that σ never freezes.
 
 For one winner and one loser, with no draws:
 
@@ -70,13 +70,13 @@ Here σw² and σl² already include τ². Two new players, step by step:
 
 If 10% of matches are drawn, a win has to clear a margin, so it says a little more: the winner lands on 29.396 with σ 7.171, the same figures the Python `trueskill` package prints.
 
-The update follows surprise. Take two settled players, μ 30 and μ 20, both with σ 3. The first is expected to win with probability 0.916. If they do, each mean moves by 0.21. If they lose, each moves by 2.28, about eleven times more.
+The update follows surprise: ==an upset moves both players much further==. Take two settled players, μ 30 and μ 20, both with σ 3. The first is expected to win with probability 0.916. If they win, each mean moves by 0.21. If they lose, each moves by 2.28, about eleven times more.
 
 ### Show a careful number
 
 The mean is the best guess, not a promise. TrueSkill's leaderboard ranks by ==μ − 3σ==, a level the player is very likely above. A new account starts at 25 − 3 × 8.33 = 0 and climbs as evidence arrives, so three lucky wins do not put it over a veteran. Many games go further and keep the matchmaking number hidden, with a separate rank for display.
 
-### Does it find the right skill?
+### Checking it against known skill
 
 The script creates 200 players with a real skill drawn from the starting curve, plays rounds of matches in which performance is real skill plus noise, and rates them with TrueSkill. It pairs them at random, then pairs neighbors in current rating. "Close" counts the matches in which the real chance of each side was between 30% and 70%.
 
@@ -89,7 +89,7 @@ The script creates 200 players with a real skill drawn from the starting curve, 
 
 Error is the root mean square distance between μ and real skill. The close column is one round of 100 matches, so it jumps a little. In all the runs the real skill stayed within 2σ for 93% to 96% of players, so σ is telling the truth about its own doubt.
 
-Pairing by rating helps twice: matches get close, and close matches teach the system more than one-sided ones.
+Pairing by rating helps twice: matches get close, and ==close matches teach the system more== than one-sided ones.
 
 Read the table as the best case. The simulated players follow the model exactly, never improve, never quit and never wait in a queue.
 
@@ -97,13 +97,13 @@ Read the table as the best case. The simulated players follow the model exactly,
 
 - **Teams.** TrueSkill adds up the skills in a team. In the Halo 2 beta it predicted tight matches worse than Elo in one mode, small teams, mostly Capture the Flag, and the authors suspect that addition was the wrong model there.
 - **Squads and quitting.** TrueSkill 2 adds an offset for premade groups, counts a quit as a loss and uses kills and deaths. On Halo 5 it predicted match outcomes with 68% accuracy against 52% for the original.
-- **Improvement.** New players get better fast. TrueSkill 2 adds an expected gain over the first matches, or the system lags behind them.
+- **Improvement.** ==New players get better fast==. TrueSkill 2 adds an expected gain over the first matches, or the system lags behind them.
 - **Protecting the number.** The first TrueSkill paper notes that some players stop playing, pick their opponents or cheat to keep a rating.
 - **Weng and Lin's updates.** If the factor graph is too much machinery, their closed-form rules (used by the OpenSkill library) handle teams and free-for-all in a few lines, with similar accuracy.
 
 ### Rating is not matchmaking
 
-The matcher also has to choose how long to wait and how far away a server may be. Activision reports that connection and time to match come first. When they loosened the skill part of matching in Modern Warfare III for half of the North American players in early 2024, 90% of players came back less in the following two weeks, quits rose for 80% and only the best 10% gained. The same report notes that even between equal teams, about 3% of players will lose five games in a row by chance, so some complaints about rigged matches are arithmetic.
+The matcher also has to choose ==how long to wait and how far away== a server may be. Activision reports that connection and time to match come first. When they loosened the skill part of matching in Modern Warfare III for half of the North American players in early 2024, 90% of players came back less in the following two weeks, quits rose for 80% and only the best 10% gained. The same report notes that even between equal teams, about 3% of players will lose five games in a row by chance, so some complaints about rigged matches are arithmetic.
 
 ### The script
 

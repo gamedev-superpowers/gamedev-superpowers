@@ -1,6 +1,6 @@
 ## Why tuning gravity by hand never converges
 
-A jump under constant gravity has two physics numbers: the ==launch speed== v₀ and the ==gravity== g. A designer thinks in two different numbers: how high (in tiles) and how long until the top (in seconds). Each physics number changes both design numbers at once:
+A jump under constant gravity has two physics numbers: the ==launch speed== v₀ and the ==gravity== g. A designer thinks in two different numbers: how high (in tiles) and how long until the top (in seconds). ==Each physics number changes both design numbers== at once:
 
 - Peak height is h = v₀² / 2g.
 - Time to the peak is tₐ = v₀ / g.
@@ -36,11 +36,11 @@ g  = 2h · vₓ² / xₕ²
 v₀ = 2h · vₓ / xₕ
 ```
 
-Pittman's talk uses this form, because it lets a designer say "3 tiles high at 4 tiles across" and get a jump that clears exactly that gap at full run speed.
+Pittman's talk uses this form, because it lets a designer say "3 tiles high at 4 tiles across" and get a jump that ==peaks at exactly that point== at full run speed.
 
 ## Faster falls: the second gravity
 
-A symmetric parabola rises and falls in the same time, and players read the long descent as floaty. Most modern platformers use a stronger ==fall gravity== once the velocity points down: g_fall = m · g with m between 1.5 and 3.
+A symmetric parabola rises and falls in the same time, and players read the long descent as floaty. Many platformers use a stronger ==fall gravity== once the velocity points down: g_fall = m · g with m between 1.5 and 3.
 
 The rise is unchanged, so the height and time to apex still hold. The fall from height h takes:
 
@@ -59,13 +59,13 @@ Players expect a tap to give a small hop and a hold to give the full jump. Two c
 1. **Velocity cut.** When the button is released while rising, multiply the upward velocity by a factor c (0.3 to 0.5), once. The remaining rise is (c·v)² / 2g, so a release on the very first frame gives a minimum hop of about c² · h. With c = 0.45 that is 20% of the full height, 17 px in the example.
 2. **Extra gravity while not held.** Apply a higher gravity during the rise when the button is up. Pittman covers this version; it gives a smoother curve and the same idea of a minimum height.
 
-Apply the cut once per jump: a cut that runs every frame the button is up turns every short hop into a stall in mid-air. The extra gravity is the opposite, and acts on every step of the rise while the button is up.
+==Apply the cut once per jump==: a cut that runs every frame the button is up turns every short hop into a stall in mid-air. The extra gravity is the opposite, and acts on every step of the rise while the button is up.
 
 Celeste adds one more twist: while the button is held near the top of the jump, gravity is halved, giving a little hang time that makes precise landings easier (Maddy Thorson describes it in "Celeste & Forgiveness").
 
 ## The integrator decides whether your formula is true
 
-The formulas assume continuous time. Games step time in slices, and the order of the two update lines changes the height you actually reach. Here is a runnable experiment (Node.js):
+The formulas assume continuous time. Games step time in slices, and ==the order of the two update lines changes the height== you actually reach. Here is a runnable experiment (Node.js):
 
 ```js
 // Jump tuned by height and time to apex (y points up). Run: node jump.js
@@ -132,7 +132,7 @@ Two fixes, use both:
 | Designer changes "snappiness" and ledges break | Gravity and launch speed tuned separately | Expose h and tₐ, derive g and v₀ |
 | Short hop floats in the air | Velocity cut applied every frame the button is up | Apply the cut once per jump |
 | Jump feels floaty even with fast rise | Same gravity going down | Fall multiplier 1.5 to 3 |
-| Long jumps overshoot gaps after adding fall gravity | Gaps sized for the symmetric arc | Recompute reach with t_fall = tₐ / √m |
+| Long jumps fall short of gaps after adding fall gravity | Gaps sized for the symmetric arc | Recompute reach with t_fall = tₐ / √m |
 | Coyote jump reaches a different height | Coyote jump starts with a downward velocity left over | Set vy = v₀ on jump, never add to it |
 
 ## Sources

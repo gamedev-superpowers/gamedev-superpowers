@@ -14,7 +14,7 @@ How a character's skin follows the bones inside it. Background for people (expla
 
 ## Use it when
 
-Use skeletal skinning for anything that must bend: characters, creatures, tentacles, a flag or rope as a bone chain. Default to linear blend skinning with 4 influences, because every engine, DCC tool and file format assumes it. Reach for dual quaternion skinning only where the candy wrapper shows (forearms, shoulders, twisting hips) and you control the shader. On engines that only ship linear blend, add twist bones and corrective shapes instead. Do not skin what stays rigid: armor plates, weapons and props parent to one bone and cost almost nothing. For hundreds of distant characters, do not skin each one at full rate: use animation LOD, bake the clips into a vertex animation texture, or switch to impostors.
+Use skeletal skinning for anything that must bend: characters, creatures, tentacles, a flag or rope as a bone chain. Default to linear blend skinning with 4 influences, because every engine, modeling program and file format assumes it. Reach for dual quaternion skinning only where the candy wrapper shows (forearms, shoulders, twisting hips) and you control the shader. On engines that only ship linear blend, add twist bones and corrective shapes instead. Do not skin what stays rigid: armor plates, weapons and props parent to one bone and cost almost nothing. For hundreds of distant characters, do not skin each one at full rate: use animation LOD, bake the clips into a vertex animation texture, or switch to impostors.
 
 ## Not when
 

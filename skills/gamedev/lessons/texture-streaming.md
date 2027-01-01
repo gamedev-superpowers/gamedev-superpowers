@@ -57,7 +57,7 @@ Use the engine's streamer before writing one. Set a memory budget from the targe
 
 ## Traps
 
-Raising the memory pool when the requests arrive late, or loading early when the pool is already full. Repeatedly loading and evicting the same mip points to pressure, while idle room and a long queue point to latency. Work it out first: one 2048² BC1 top level needs 2 MiB, so two of them never fit in 3 MiB, however fast the disk is.
+Raising the memory pool when the real problem is that requests arrive late, or loading early when the pool is already full. To tell them apart, watch the pool. If the same mip is loaded and thrown out again and again, memory is short. If there is free room and a long queue, loading is slow. Work it out first: one 2048² BC1 top level needs 2 MiB, so two of them never fit in 3 MiB, however fast the disk is.
 
 ## In VR
 

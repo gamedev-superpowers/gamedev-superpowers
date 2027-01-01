@@ -30,7 +30,7 @@ Set t = 0. Repeat at most 24 times: place both shapes at time t, find the gap d 
 
 ## Traps
 
-A tiny residual gap can stall the loop. Use a distance tolerance, an iteration cap and an explicit unresolved result.
+Waiting for a gap of exactly zero. The jumps get shorter and shorter, and the loop never ends. Accept a small gap as contact, limit the number of jumps, and report a search that ran out as unresolved, not as a miss.
 
 ## In VR
 

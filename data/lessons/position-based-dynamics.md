@@ -6,7 +6,7 @@ Start with a case you can check by hand. A 1 kg lantern hangs from a fixed hook 
 
 ## Predict a position, then correct it
 
-Measure distance down from the hook. Write the ==constraint error== as `C = y - 1`. On the first 60 Hz step gravity adds 0.1667 m/s to the downward speed. The predicted position is 1.002778 m. A rigid projection would erase the entire 2.778 mm gap. For this spring you want some stretch left.
+Measure distance down from the hook. Write the ==constraint error== as `C = y - 1`. On the first 60 Hz step gravity adds 0.1667 m/s to the downward speed. The predicted position is 1.002778 m. A rigid projection, which allows no stretch, would erase the entire 2.778 mm gap. For this spring you want some stretch left.
 
 In XPBD, scale compliance by the square of the time step. At 60 Hz the scaled value is `alpha = 0.002 × 60² = 7.2`. For a single mass moving along the spring, the gradient is 1. The hook contributes zero inverse mass. With inverse mass `w`, the correction is
 
@@ -16,7 +16,7 @@ y      = y + w * change
 lambda = lambda + change
 ```
 
-The ==multiplier== starts at zero. The first correction moves the lantern up about 0.339 mm, leaving 2.439 mm of stretch. Try a second pass. The term `alpha * lambda` is now about −2.439 mm. It cancels the remaining error exactly in this linear example. Forget the multiplier and each extra pass removes more stretch.
+The ==multiplier== starts at zero. The first correction moves the lantern up about 0.339 mm, leaving 2.439 mm of stretch. Try a second pass. The term `alpha * lambda` is now about −2.439 mm. It cancels the remaining error exactly in this linear example. Forget the multiplier and ==each extra pass removes more stretch==.
 
 ## Run the experiment
 
@@ -71,9 +71,9 @@ The sign in the force estimate matters. Down is positive here, so a negative mul
 
 ## Put the other links back
 
-A bridge shares particles across constraints. Correcting one edge moves a neighbor’s endpoint and changes that neighbor’s error. Keep one multiplier per edge. Clear them once per ==substep==, revisit the edges for each pass, then reconstruct velocity from the corrected and previous positions. Pinned points have zero inverse mass. Guard against zero-length edges before normalizing a direction.
+A bridge shares particles across constraints. Correcting one edge moves a neighbor’s endpoint and changes that neighbor’s error. ==Keep one multiplier per edge==. Clear them once per ==substep==, revisit the edges for each pass, then reconstruct velocity from the corrected and previous positions. Pinned points have zero inverse mass. Guard against zero-length edges before normalizing a direction.
 
-Compare four passes at 60 Hz with one pass at 240 Hz. Each visits an edge 240 times per second. The latter predicts positions and reconstructs velocity four times as often. Use 1/240 in the compliance term for that run. Measure the peak during the first swing as well as the final stretch. Even a perfect static result leaves time integration and coupling errors to investigate.
+Compare four passes at 60 Hz with one pass at 240 Hz. Each visits an edge 240 times per second. The second run predicts positions and reconstructs velocity four times as often. Use 1/240 in the compliance term for that run. Measure the peak during the first swing as well as the final stretch. Even a perfect static result leaves time integration and coupling errors to investigate.
 
 ## Read the derivation
 

@@ -14,7 +14,7 @@ Give every light a real unit and the camera a real exposure. Background for peop
 
 ## Use it when
 
-Use physical units for realistic or mixed indoor and outdoor games, day and night, and any project that shares lighting rigs between levels or imports lights from Blender or from real references. Fixed exposure plus real units makes a rig reusable: a 500 lux room looks the same in every level. Do not convert a finished stylized game or a single-condition mobile game just for correctness: a handful of tuned intensities with a fixed exposure is simpler, and Godot's own docs warn that physical units do not by themselves make a project look better. Do not use physical units to rescue flat lighting. Use them when the problem is that lights do not agree with each other, bloom fires on the wrong things, or exposure collapses when the sun comes into view. If you keep arbitrary units, still write down the ratios (sun, sky, indoor lamp) and fix the exposure.
+Use physical units for realistic games that mix indoors and outdoors or day and night, and for projects that share lighting between levels. With a fixed exposure, a 500 lux room then looks the same in every level. Do not convert a finished stylized game only for correctness: Godot's own docs warn that physical units do not by themselves make a project look better. They do not rescue flat lighting either. They help when lights do not agree with each other, when bloom fires on the wrong things, or when the exposure collapses as the sun comes into view. If you keep made-up units, write down the ratios between sun, sky and lamps, and fix the exposure.
 
 ## Not when
 

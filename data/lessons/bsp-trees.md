@@ -32,7 +32,7 @@ Repeat this in each half. The areas that are left at the end are the leaves of t
 When the game runs, the tree gives the order for any camera position `cam`. At each node, evaluate `side = dot(node.n, cam) - node.d` to see on which side the camera stands:
 
 - Everything in the near subtree lies in front of everything in the far subtree, along every ray from `cam`.
-- Visit the near subtree, then the walls on the plane itself, then the far subtree, and you get every wall in exact order from front to back. Nothing is sorted while the game runs, and no depth buffer is needed.
+- Visit the near subtree, then the walls on the plane itself, then the far subtree, and you get every wall in exact order from front to back. ==Nothing is sorted while the game runs==, and no depth buffer is needed.
 
 ---
 
@@ -40,7 +40,7 @@ When the game runs, the tree gives the order for any camera position `cam`. At e
 
 A bad splitter multiplies the walls. If its line runs through the middle of the map, every wall it crosses is cut in two, and later splitters cut the pieces again.
 
-So map compilers such as `bsp` and `qbsp` give every candidate a score, and a split costs much more than an uneven tree:
+So map compilers such as `bsp` and `qbsp` give every candidate a score, and a split ==costs much more than an uneven tree==:
 
 ```cpp
 struct Vec2 { float x, y; };
@@ -96,7 +96,7 @@ Picks the wall that divides the level in two. A wall whose line cuts through oth
 
 ## Walking the tree from near to far
 
-Drawing from front to back has a second advantage: you can stop early. The painter's algorithm cannot, because its nearest walls come last.
+Drawing from front to back has a second advantage: ==you can stop early==. The painter's algorithm cannot, because its nearest walls come last.
 
 DOOM kept a list of the screen columns that were already covered by a wall, called `solidsegs` (in `r_bsp.c`). It works like this:
 

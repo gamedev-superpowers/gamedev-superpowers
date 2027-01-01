@@ -8,7 +8,7 @@ The simplest loop works like this:
 2. The server simulates it and sends back the new position.
 3. The client draws the character there.
 
-The trip to the server and back, the ==round-trip time== (RTT), often takes 100 ms. With this loop, every press is followed by 6 frames in which nothing happens. The character feels heavy and always a little late.
+The trip to the server and back, the ==round-trip time== (RTT), often takes 100 ms. With this loop, every press is followed by ==6 frames in which nothing happens==. The character feels heavy and always a little late.
 
 ---
 
@@ -28,7 +28,7 @@ Client timeline (100 ms RTT, 60 Hz ticks):
                Rewind state to S_100, then replay Cmd(101..106) in one frame.
 ```
 
-When the server's answer for a tick arrives, the client compares it with what it had predicted. If the two differ, it goes back to the server's state and plays the later inputs again. This step is called ==reconciliation==. Your own character reacts at once, and the server still has the last word.
+When the server's answer for a tick arrives, the client compares it with what it had predicted. If the two differ, it goes back to the server's state and plays the later inputs again. This step is called ==reconciliation==. Your own character reacts at once, and ==the server still has the last word==.
 
 ---
 
@@ -124,7 +124,7 @@ Moves your own character at once, without waiting for the server, and corrects i
 
 ## Why predictions go wrong
 
-A correction now and then is normal. If every update pulls the character back, which players call rubber-banding, look for one of these causes:
+==A correction now and then is normal==. If every update pulls the character back, which players call rubber-banding, look for one of these causes:
 
 1. The movement code or the time step differs. If the client moves with a variable `dt` and the server with fixed steps at 60 Hz, they disagree on every jump. Both sides need the same movement math and the same fixed `dt`.
 2. The server knows something that the client did not predict, such as knockback, a moving platform, a speed buff or a stamina limit. Simulate it on the client in the same way, or send it along with the server's answer. `authState` has to hold the velocity, the grounded flag, the coyote timer and the cooldowns as well as `x` and `y`.

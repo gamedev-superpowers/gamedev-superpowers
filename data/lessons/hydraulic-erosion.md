@@ -1,6 +1,6 @@
 ## Why noise terrain looks fake
 
-Fractal noise gives you mountains in one line of code, and anyone who has hiked can tell they are wrong. Noise is ==statistically the same everywhere==: every slope is as rough as every other, peaks and valleys have the same shape upside down, and nothing connects. Real terrain is shaped by water. Rain runs downhill, collects into channels, cuts valleys that branch like trees, and drops what it carried where the slope flattens, so valley floors are smooth and fans of silt spread out at the foot of every gully.
+Fractal noise gives you mountains in one line of code, and anyone who has hiked can tell they are wrong. Noise is ==statistically the same everywhere==: every slope is as rough as every other, a valley looks like a peak turned upside down, and nothing connects. Real terrain is shaped by water. Rain runs downhill, collects into channels, cuts valleys that branch like trees, and drops what it carried where the slope flattens, so valley floors are smooth and fans of silt spread out at the foot of every gully.
 
 You do not need fluid dynamics to get most of that. You need a few hundred thousand imaginary raindrops, each following the slope for a few dozen steps, picking up soil when it speeds up and putting it down when it slows. That is ==droplet erosion==, the particle method Hans Theobald Beyer described in his 2015 thesis and that Sebastian Lague's widely copied Unity implementation and Henrik Glass's small C program `erodr` both follow.
 
@@ -10,13 +10,13 @@ You do not need fluid dynamics to get most of that. You need a few hundred thous
 
 Each droplet carries four numbers: a direction, a ==speed==, an amount of ==water== and an amount of ==sediment==. It starts at a random spot with speed 1, water 1 and no sediment, then repeats for up to 30 steps:
 
-1. **Turn downhill.** Read the height gradient at the droplet's position (bilinear, from the four surrounding cells). New direction = old direction × inertia − gradient × (1 − inertia), normalized. Inertia 0.05 means water mostly follows the slope but does not zig-zag on every bump.
+1. **Turn downhill.** Read the height gradient at the droplet's position (bilinear, from the four surrounding cells). New direction = old direction × inertia − gradient × (1 − inertia), scaled to length 1. With inertia 0.05 the water mostly follows the slope but does not zigzag on every bump.
 2. **Move one cell** in that direction and measure the height change `dh` (negative means downhill).
 3. **Work out capacity.** A fast, full droplet going steeply downhill can carry more: `capacity = max(−dh × speed × water × 4, 0.01)`. The small floor keeps a droplet on flat ground from dumping everything at once.
 4. **Erode or deposit.** If the droplet carries more than its capacity, or it just went *uphill* into a pit, it deposits: into the pit up to its depth, otherwise 30% of the excess. Otherwise it erodes 30% of the spare capacity, spread over a ==brush== of cells within a radius of 3, and never more than `−dh`, so it cannot dig a hole deeper than the drop it just made.
 5. **Update speed and water.** Going downhill converts height into speed: `speed = sqrt(speed² − dh × gravity)`. Then 1% of the water evaporates, which slowly lowers capacity, so old droplets drop their load.
 
-That is the whole model. Each rule exists to stop a specific artifact, which the failure modes below measure.
+When a droplet has used up its steps, it ==puts down what it still carries== around it, so no soil disappears. That is the whole model. The section on failure modes below measures what happens when a rule is missing or wrong.
 
 ---
 
@@ -151,7 +151,7 @@ Output from one run (the numbers depend only on the seeds, so they repeat exactl
 | 40,000 | 894 units | 0.5254 | 563 |
 | 100,000 | 1,322 units | 0.5252 | 516 |
 
-A "unit" is one cell of height 1, so 100,000 droplets moved about 2,650 cells' worth of soil from slopes into valleys while the mean height stayed within 0.1% of where it started. On a quiet desktop CPU, single-threaded Node ran the 100,000 droplets in under a second; under load the same run took several seconds, so measure on your own machine.
+A "unit" is one cell of height 1, so 100,000 droplets moved about 2,650 cells' worth of soil from slopes into valleys, while ==the mean height stayed within 0.1%== of where it started. On a quiet desktop CPU, single-threaded Node ran the 100,000 droplets in under a second; under load the same run took several seconds, so measure on your own machine.
 
 > [!NOTE] Cost grows with droplets, not map size
 > Each droplet does at most 30 steps, and each erosion step touches the 29 cells of the brush. Work is about `droplets × 30 × 29` cell updates, whatever the map size. To keep the same look on a map four times larger, use four times the droplets.
@@ -160,19 +160,19 @@ A "unit" is one cell of height 1, so 100,000 droplets moved about 2,650 cells' w
 
 ## Failure modes, measured
 
-Each row changes one rule of the program above and reruns the same 100,000 droplets with the same seeds.
+Each row ==changes one rule of the program== above and reruns the same 100,000 droplets with the same seeds.
 
 | Variant | Soil eroded | Mean height after | Pits after | What you see |
 | --- | --- | --- | --- | --- |
 | The program above | 2,649 | 0.5252 | 516 | Branching channels, smooth valley floors |
-| Droplets die still carrying sediment (no rule 5) | 2,827 | **0.5020** | 148 | The whole map sinks 4.5%; soil leaves the world |
+| Droplets die still carrying sediment (no step 5 in the code) | 2,827 | **0.5020** | 148 | The whole map sinks 4.5%; soil leaves the world |
 | Dying droplet drops its load into one cell | 6,514 | 0.5256 | **3,162** | Mass is kept but the map is covered in spikes and pits |
 | Speed sign flipped (`speed² + dh × gravity`) | 2,249 | 0.5253 | 488 | Droplets slow down going downhill; 15% less erosion, shallower channels |
 
 (The eroded totals are the three batches added up.)
 
 ### 1. Sediment that vanishes
-A droplet that reaches its 30-step limit, or walks off the edge, still carries sediment. Throw it away and every droplet removes a little soil from the world. With 100,000 droplets the mean height fell from 0.5256 to 0.5020. Over a long bake this flattens the whole map and makes lakes drain. Spread the leftover with the brush (rule 5 in the code).
+A droplet that reaches its 30-step limit, or walks off the edge, still carries sediment. Throw it away and every droplet removes a little soil from the world. With 100,000 droplets the mean height fell from 0.5256 to 0.5020. Over a long bake this flattens the whole map and makes lakes drain. Spread the leftover with the brush (step 5 in the code).
 
 ### 2. Spikes from point deposits
 Putting all the leftover into one cell keeps the mass but creates a thin spike, and the next droplets erode around it and leave pits: 3,162 pits instead of 516. Anything you add to the map should be spread over a footprint, just like anything you take away.
@@ -190,7 +190,7 @@ Droplets that start near an edge walk off it, so the outer few cells erode less.
 
 ## Droplets or a grid?
 
-Droplet erosion is simple and makes sharp, branching channels, but every droplet is sequential and the result depends on droplet order. The other family stores water and sediment on a ==grid== and solves shallow-water flow between neighboring cells: Mei, Decaudin and Hu's 2007 GPU method is the usual starting point. It parallelizes perfectly, simulates standing water and rivers, and gives smoother, wider valleys, at the cost of more memory and more parameters. For a game, a common split is grid erosion in the offline world bake and a few thousand droplets at run time when a player deforms the terrain.
+Droplet erosion is simple and makes sharp, branching channels, but every droplet is sequential and the result depends on droplet order. The other family stores water and sediment on a ==grid== and solves shallow-water flow between neighboring cells: Mei, Decaudin and Hu's 2007 GPU method is the usual starting point. It runs well in parallel, simulates standing water and rivers, and gives smoother, wider valleys, at the cost of more memory and more parameters. A game can also use both: grid erosion when the world is baked, and a few thousand droplets at run time when a player deforms the terrain.
 
 Either way, erosion is ==a bake, not a frame==: run it in the editor or at world generation, store the result, and never in the game loop unless the ground actually changes.
 
@@ -198,8 +198,8 @@ Either way, erosion is ==a bake, not a frame==: run it in the editor or at world
 
 ## When to use it
 
-- Use it on any noise heightmap that players will see from above or walk across: valleys and silt fans read as "real" immediately.
-- Run it at a resolution of 1 to 4 m per cell. Finer than that, the channels look like scratches; coarser, they vanish.
+- Use it on any noise heightmap that players will see from above or walk across: ==valleys and silt fans make it look real==.
+- Try it at a few cell sizes. When the cells are very small, the channels look like scratches, and when they are very large, the channels vanish.
 - Skip it for stylized worlds whose readability depends on clean shapes, and for maps small enough to sculpt by hand.
 
 ## Sources

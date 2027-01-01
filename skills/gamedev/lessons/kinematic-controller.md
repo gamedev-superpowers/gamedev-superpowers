@@ -54,7 +54,7 @@ Sweep a capsule along the desired displacement. Advance to contact minus skin (s
 
 ## Traps
 
-A tiny stand-off helps avoid repeated zero-distance hits. It cannot rescue a character spawned inside solid geometry. Moving a rider by a platform's displacement without a sweep, which puts the rider inside a wall the platform passes. Having no rule for a character squeezed between a platform and a wall, so it ends up stuck inside one of them.
+Letting the character rest exactly on the wall, so the next sweep hits at distance zero again and again; stop a tiny gap before it. Expecting that gap to rescue a character that starts inside something solid. Moving a rider by a platform's displacement without a sweep, which puts the rider inside a wall the platform passes. Having no rule for a character squeezed between a platform and a wall, so it ends up stuck inside one of them.
 
 ## In VR
 

@@ -6,7 +6,7 @@ You can check the geometry on paper. A circle as tall as that buffer has a radiu
 
 ## Why the order matters
 
-A GPU can compare a pixel's depth with the buffer before it runs the pixel shader. If something nearer is already there, the shader never starts. The mesh uses that. It is drawn first, at the nearest depth the buffer can hold, so every later triangle in the corners loses.
+A GPU can compare a pixel's depth with the buffer before it runs the pixel shader. ==If something nearer is already there, the shader never starts.== The mesh uses that. It is drawn first, at the nearest depth the buffer can hold, so every later triangle in the corners loses.
 
 Three details decide whether it works:
 
@@ -18,13 +18,13 @@ The mesh does nothing for passes that ignore depth. A sky drawn with the depth t
 
 ## Black next to the picture
 
-Our first version of the demo had a fault worth knowing. We compared the lens picture with the mesh on and off, and 224 of 184,320 pixels differed. The lens read right up to the edge of the mesh. Texture filtering mixes neighboring pixels, and MSAA mixes samples inside one, so a little black leaked in. We ended the lens circle 2 percent before the mesh and the difference fell to zero.
+Our first version of the demo had a fault worth knowing. We compared the lens picture with the mesh on and off, and 224 of 184,320 pixels differed. The lens read right up to the edge of the mesh. Texture filtering mixes neighboring pixels, and MSAA mixes samples inside one, so ==a little black leaked in==. We ended the lens circle 2 percent before the mesh and the difference fell to zero.
 
 Bloom and blur read much further than one pixel. Unity has a setting for this, `XRSettings.occlusionMaskScale`, which moves the mask outward so that a blur finds real colors. The extra ring of pixels has to be paid for.
 
 ## A controller that acts early
 
-Now for the bursts. The timer you read belongs to the previous frame, and one or two more frames are already queued. If you react when a frame is late, at least one more late frame follows.
+Now for the bursts. The timer you read belongs to the previous frame, and one or two more frames are already queued. If you ==react when a frame is late==, at least one more late frame follows.
 
 Valve's answer has three rules. At 90 Hz the frame lasts 11.1 ms:
 
@@ -100,13 +100,13 @@ The mesh alone barely changes the number of late frames. It lowers every frame b
 
 ## Change the viewport, not the target
 
-Creating a render target takes time, and doing it in the middle of a spike makes the spike worse. Allocate once at the largest size and draw into a part of it. Every shader that reads the buffer then needs the size of the part in use. Forget one, and that effect slides or stretches whenever the size changes.
+Creating a render target takes time, and doing it in the middle of a spike makes the spike worse. ==Allocate once at the largest size== and draw into a part of it. Every shader that reads the buffer then needs the size of the part in use. Forget one, and that effect slides or stretches whenever the size changes.
 
 The largest size costs memory all the time. Valve lists 342 MB per eye for 1.4 times the resolution with 8x MSAA, and 97 MB at 1.0 with 4x. Eyes drawn one after the other can share one target.
 
 ## Where it stops
 
-Valve's first version went down to 0.65. Text became very hard to read, so the later one stops at about 0.8. If the lowest level is still too slow, it asks the headset to show each frame twice and turn it to match the head.
+Valve's first version went down to 0.65. ==Text became very hard to read==, so the later one stops at about 0.8. If the lowest level is still too slow, it asks the headset to show each frame twice and turn it to match the head.
 
 Leave some of the GPU unused as well. The compositor and the desktop need it too, and Valve plans for 10.0 ms of the 11.1 for that reason.
 
