@@ -67,8 +67,8 @@ Rank by the larger footprint across both eyes.
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [The Mipmap Streaming system](https://docs.unity3d.com/6000.0/Documentation/Manual/TextureStreaming.html) (Unity). Set priorities, a memory budget and cameras for preloading.
 - [Texture Streaming Overview](https://dev.epicgames.com/documentation/en-us/unreal-engine/texture-streaming-overview-for-unreal-engine) (Epic Games). Follow the update cycle from wanted resolution to scheduled transfers.
+- [The Mipmap Streaming system](https://docs.unity3d.com/6000.0/Documentation/Manual/TextureStreaming.html) (Unity). Set priorities, a memory budget and cameras for preloading.
 - [Streaming Virtual Texturing](https://dev.epicgames.com/documentation/en-us/unreal-engine/streaming-virtual-texturing-in-unreal-engine) (Epic Games). Inspect feedback latency, tile borders and the page table.
 - [Texture streaming](https://docs.godotengine.org/en/stable/tutorials/rendering/texture_streaming.html) (Godot contributors). The settings, the memory budget and the limits of the engine's own streamer.
 - [Efficient Texture Streaming in Titanfall 2](https://www.youtube.com/watch?v=4BuvKotqpWo) (Chad Barb (Respawn Entertainment), 2017, From 6:00 for the priority metric). Respawn precomputes how many screen pixels each material covers, then loads and drops mips by coverage per texel instead of by distance or visibility alone.

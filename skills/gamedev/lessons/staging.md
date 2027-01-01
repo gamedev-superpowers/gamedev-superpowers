@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Illusion of Life: Disney Animation](https://en.wikipedia.org/wiki/The_Illusion_of_Life) (Frank Thomas, Ollie Johnston, 1981). Staging defined by the people who named it.
 - [Framed Ink](https://designstudiopress.com/products/framed-ink) (Marcos Mateu-Mestre, 2010). Staging in still frames.
 - [League of Legends VFX Style Guide](https://web.archive.org/web/20220215003607/https://nexus.leagueoflegends.com/wp-content/uploads/2017/10/VFX_Styleguide_final_public_hidpjqwx7lqyx0pjj3ss.pdf) (Riot Games, 2017). Keeping the important effect readable in a crowd.
+- [Motion Onset Captures Attention](https://doi.org/10.1111/1467-9280.01458) (Richard A. Abrams, Shawn E. Christ, 2003). Three experiments on what part of a movement draws the eye.
+  - Verified fact: The start of a movement captures attention. Movement as such does not do so automatically, and people are fairly insensitive to one that goes on.

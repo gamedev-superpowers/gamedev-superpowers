@@ -86,7 +86,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [OpenXR visibility mask extension](https://github.com/godotengine/godot/blob/master/modules/openxr/extensions/openxr_visibility_mask_extension.cpp) (Godot Engine contributors, 2026). A short, complete version: fetch the mesh, place it with the eye's projection, force the depth and handle the changed event.
 - [XRSettings.useOcclusionMesh](https://docs.unity3d.com/ScriptReference/XR.XRSettings-useOcclusionMesh.html) (Unity, Description). The switch in Unity and why some effects need it off.
 - [OpenXRVisibilityMask](https://docs.godotengine.org/en/stable/classes/class_openxrvisibilitymask.html) (Godot Engine contributors, Description). The same mask as a node in Godot.
-- [XR Performance Features in Unreal Engine](https://docs.unrealengine.com/5.0/en-US/xr-performance-features-in-unreal-engine/) (Epic Games, Variable rate shading and instanced stereo). Unreal's fixed foveation settings and their limits.
+- [XR Performance Features in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/xr-performance-features-in-unreal-engine) (Epic Games, Variable rate shading and instanced stereo). Unreal's fixed foveation settings and their limits.
 
 Shipped games:
 

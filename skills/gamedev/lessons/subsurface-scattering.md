@@ -96,6 +96,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Subsurface scattering](https://en.wikipedia.org/wiki/Subsurface_scattering) (Wikipedia). What happens inside the material.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010). Subsurface scattering for painters.
 - [Physically Based Rendering in Filament](https://google.github.io/filament/Filament.md.html) (Romain Guy, Mathias Agopian (Google), 2018). How real-time engines approximate it.
+- [SkinDiffusionProfile.asset (Unity HDRP)](https://raw.githubusercontent.com/Unity-Technologies/Graphics/master/Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/SkinDiffusionProfile.asset) (Unity). The ready-made skin profile, with its three scattering distances.
+  - Verified fact: The scattering distance is 0.749 for red, 0.322 for green and 0.2 for blue. HDRP's manual says that this is in millimeters at a world scale of 1.
 
 Shipped games:
 

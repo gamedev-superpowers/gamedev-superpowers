@@ -45,8 +45,8 @@ Use HRTF spatialisation (Meta XR Audio, Steam Audio, PS5 Tempest 3D audio); put 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Steam Audio Unity integration](https://valvesoftware.github.io/steam-audio/doc/unity/index.html) (Valve, 2024). Physically based distance attenuation, air absorption and occlusion in a cross-engine spatialiser.
 - [Sound Attenuation](https://dev.epicgames.com/documentation/en-us/unreal-engine/sound-attenuation-in-unreal-engine) (Epic Games, 2024). Attenuation shapes, falloff functions, low-pass by distance and occlusion settings.
+- [Steam Audio Unity integration](https://valvesoftware.github.io/steam-audio/doc/unity/index.html) (Valve, 2024). Physically based distance attenuation, air absorption and occlusion in a cross-engine spatialiser.
 - [Audio Source (3D Sound Settings)](https://docs.unity3d.com/Manual/class-AudioSource.html) (Unity, 2024). Logarithmic vs linear rolloff, min/max distance and spread.
 - [The CIPIC HRTF Database](https://doi.org/10.1109/ASPAA.2001.969552) (V. Ralph Algazi, Richard O. Duda, Dennis M. Thompson, Carlos Avendano, 2001). The measured head-related transfer functions behind many spatialisers, and why HRTFs vary per listener.
 

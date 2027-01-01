@@ -44,8 +44,8 @@ Stepping out of the headset for short breaks prevents both visual fatigue and de
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Give your ideas some legs: The positive effect of walking on creative thinking](https://doi.org/10.1037/a0036577) (Marily Oppezzo, Daniel L. Schwartz, 2014, Experiments 1–4). Controlled evidence that walking measurably boosts divergent idea generation by ~60%.
 - [Stanford study finds walking improves creativity](https://news.stanford.edu/stories/2014/04/walking-vs-sitting-042414) (Stanford Report, 2014). The walking study in two pages: what people did, what changed, and what walking did not help with.
+- [Give your ideas some legs: The positive effect of walking on creative thinking](https://doi.org/10.1037/a0036577) (Marily Oppezzo, Daniel L. Schwartz, 2014, Experiments 1–4). Controlled evidence that walking measurably boosts divergent idea generation by ~60%.
 - [The Art of Game Design: A Book of Lenses, 3rd ed.](https://www.routledge.com/The-Art-of-Game-Design-A-Book-of-Lenses-Third-Edition/Schell/p/book/9781138632059) (Jesse Schell, 2019, Chapter 7, Brainstorming Tips (Defer Judgement & Incubate)). Practical habits for separating wild idea generation from analytical filtering.
 - [Game Design Workshop: A Playcentric Approach to Creating Innovative Games, 4th ed.](https://www.gamedesignworkshop.com/) (Tracy Fullerton, 2018, Chapter 6, Conceptualization). Structured divergent brainstorming, mind-mapping and selection workflows for game teams.
 - [Designing Games: A Guide to Engineering Experiences](https://tynansylvester.com/book/) (Tynan Sylvester, 2013, Part Three, on the process of design). How to keep yourself and a team motivated without fear, and how that bends decisions.

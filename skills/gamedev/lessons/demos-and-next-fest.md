@@ -81,6 +81,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Balatro Timeline](https://localthunk.com/blog/balatro-timeline-3aarh) (LocalThunk, 2025). Why a demo limited to 50 rounds was replaced by one limited in content.
 - [Steam Next Fest disappoints Japanese indie devs with meager Wishlist gains](https://automaton-media.com/en/news/steam-next-fest-disappoints-japanese-indie-devs-with-meager-wishlist-gains-but-theres-an-important-catch-to-how-the-algorithm-works/) (Amber V, Automaton West, 2025). Developers who got little from the June 2025 edition say so, one with a gain in the double digits.
 - [Wishlist-to-buyer conversions for games with Steam Next Fest demos](https://alineaanalytics.substack.com/p/wishlist-to-buyer-conversions-for) (Rhys Elliott, Alinea Analytics, 2026). Estimates for four games from October 2025, one with a much-played demo and weak sales. The author’s company sells this data.
+- [Third-Party Events on Steam](https://steamcommunity.com/groups/steamworks/announcements/detail/689776572217952830) (Valve, 2026). Why demo events by others could not take the place of the February 2027 edition.
+  - Verified fact: Valve did not accept the submissions for demo events around February 2027, because they would meet the same backlog of build reviews. It also reported substantial progress in review timing.
 
 Shipped games:
 

@@ -54,6 +54,24 @@
      "All 500 props now share one texture, which the GPU has to load again every frame"
     ],
     "why": "The engine skips a mesh only when all of it is off screen. This one is as wide as the map, so that never happens, and the GPU works on hundreds of props you cannot see. Merge only props that stand close together. One mesh is still one call, however big it is, and a texture stays loaded."
+   },
+   {
+    "question": "You cut a scene from 3,000 draw calls to 300, and the frame rate does not change. The GPU needs 24 ms for a frame, the CPU 6 ms. What does this tell you?",
+    "answers": [
+     "Calls were not the limit, so look at pixels and triangles",
+     "300 calls are still too many, so merge the meshes further",
+     "The CPU hides the gain, so make the game code faster first"
+    ],
+    "why": "Draw calls cost time on the CPU, and the CPU was waiting already. The frame is ready when the slower one of the two is done. Fewer calls are worth it only after a capture shows that the CPU is behind."
+   },
+   {
+    "question": "Four hundred crates share one mesh and one material, and they are drawn in a single call. A script gives ten crates a red tint by changing the color on their material. Now there are eleven calls. Why?",
+    "answers": [
+     "Each red crate got its own copy of the material",
+     "Each red crate needs its own pass for the color",
+     "Each red crate is now sorted by its distance"
+    ],
+    "why": "Crates can share a call only while they share the material, and changing it on one object makes a copy. Put the tint into the list of values for each crate, next to its position. Ten colors do not need ten orders."
    }
   ]
  },
@@ -74,6 +92,24 @@
      "A near wall has the most triangles and comes first, while smoke has too few to matter"
     ],
     "why": "Once a near wall is drawn, the depth test skips every pixel hidden behind it, and that work is saved. A see-through layer is mixed with the color that is already there, so the farthest one has to come first. Walls look right in any order, because the depth test sorts them out. Near to far only makes them cheaper."
+   },
+   {
+    "question": "The smoke of your bonfire is too expensive. You cut the number of puffs in half and make each one twice as wide, so that it still looks thick. It costs more than before. Why?",
+    "answers": [
+     "Twice as wide is four times the area, for half as many puffs",
+     "Twice as wide needs a larger texture, which loads every frame",
+     "Half as many puffs need more light, which is added to each one"
+    ],
+    "why": "What you pay for is painted pixels: half the puffs times four times the area is twice the work. Keep the size and paint more detail into each puff. The texture stays the same file, whatever size it is drawn at."
+   },
+   {
+    "question": "A game is slow in the grass. As a test you halve the resolution in both directions, and the frame time hardly changes. What have you learned?",
+    "answers": [
+     "Pixels are not the problem, so overdraw is not either",
+     "The grass overlaps so much that resolution cannot help",
+     "Half the resolution is too little, so try a quarter next"
+    ],
+    "why": "With a quarter of the pixels, a game that is held back by painting them would speed up a lot. This one is waiting for something else, such as draw calls or the CPU. Overdraw is counted in pixels too, so it would have dropped along with them."
    }
   ]
  },
@@ -94,6 +130,24 @@
      "A packaged build runs on a single thread, so its timings are easier to read"
     ],
     "why": "The editor also draws its own windows and runs checks that players never get. With VSync a frame waits for the screen, so on a 60 Hz screen you only see 16.7 or 33.3 ms and cannot tell if a change helped. The editor does use the GPU, and a packaged build uses as many threads as before."
+   },
+   {
+    "question": "The average frame takes 12 ms, well below 16.7 ms. Players still say that the game stutters. What do you look at?",
+    "answers": [
+     "The slowest frames, such as the worst one in a hundred",
+     "The average of the GPU, in place of the whole frame",
+     "The average over an hour, in place of over a minute"
+    ],
+    "why": "One frame of 60 ms in a hundred hardly moves the average, and everybody feels it. Look at the worst frames and at what ran in them. A longer average hides single frames even better."
+   },
+   {
+    "question": "In the capture, one block called \"Update\" takes 9 of 14 ms. Nobody can say what is in it. What is the next step?",
+    "answers": [
+     "Put named timers around the systems inside it",
+     "Put a timer around every function of the game",
+     "Make the AI cheaper, since it is usually slow"
+    ],
+    "why": "The block hides several systems, and names split it into parts that you can compare. A timer in every small function costs time itself and buries you in numbers. The guess about the AI may cost two days and change nothing."
    }
   ]
  },
@@ -114,6 +168,24 @@
      "Draw calls: the GPU works through too many small orders during this one pass"
     ],
     "why": "49 texels of 8 bytes are 392 bytes per pixel, and each one needs only a multiplication and an addition. Confirm it with the memory counters, then read fewer bytes: blur in two passes, at half resolution, or in a smaller format such as R11G11B10F. If math were the limit, the math units would be busy, and a blur over the whole screen is one draw call."
+   },
+   {
+    "question": "The profiler says that the GPU needs 22 ms. A teammate opens the shader of the water and starts to simplify it. What should come first?",
+    "answers": [
+     "Capture the worst moment, and sort its passes by time",
+     "Simplify the water, and capture the frame afterwards",
+     "Capture an empty room, where no other pass disturbs"
+    ],
+    "why": "Nobody knows yet whether the water takes 1 ms or 10. The list tells you in a minute, and sometimes the top entry is a shadow map that is drawn twice. An empty room shows a frame that was never the problem."
+   },
+   {
+    "question": "In a capture the grass pass takes 6 ms. You make it cheaper, and in a new capture it takes 3 ms. What is left to do?",
+    "answers": [
+     "Measure the running game, because a capture has its own costs",
+     "Measure the same capture again, to see whether the 3 ms are right",
+     "Measure the grass on a faster card, to see how far you can go"
+    ],
+    "why": "A capture replays one frame with extra work around it, so its times are good for ranking. Some passes also overlap with others, and then saving them changes nothing. Only the game itself can show that players get a faster frame."
    }
   ]
  },
@@ -134,6 +206,24 @@
      "It is ignored by the runtime until there is more than 1 GB of garbage"
     ],
     "why": "A full collection takes time even when there is little garbage, because it looks at every object that is still in use. Make less garbage: reuse lists and buffers, and pool objects that come and go. Then collect on a loading screen, where a pause does not matter. The call changes no settings, and it does run when you ask for it."
+   },
+   {
+    "question": "Your HUD builds the text \"Ammo: 30\" in every frame, although the player has not fired for a minute. Why is that worth changing in C#?",
+    "answers": [
+     "Each text is a new object, which the collector has to remove",
+     "Each text is drawn again, which costs the GPU a full pass",
+     "Each text is stored for good, so memory fills up and stays full"
+    ],
+    "why": "Sixty small texts a second are garbage that leads to a pause later. Build the text only when the number changes. It does not stay for good: that the collector takes it away is exactly what you notice."
+   },
+   {
+    "question": "Testing a level for two minutes shows no hitches at all. Players write about a stutter after twenty minutes. What could your test not see?",
+    "answers": [
+     "Garbage that needs longer than two minutes to pile up",
+     "Garbage that is only made on the computers of players",
+     "Garbage that the profiler hides in the first minutes"
+    ],
+    "why": "A little waste per frame stays unseen until the collector has to run. Play longer, or look at how much each frame allocates: for most frames that number should be zero."
    }
   ]
  },
@@ -147,13 +237,22 @@
   "why": "Before the GPU can draw something new, the driver has to compile its shaders together with the draw settings: a pipeline state. It keeps the compiled shaders on disk, but a new driver has to start again. So record the pipelines your game uses, and compile them while it loads. A slow texture would be slow after every restart, and shaders do not move to the CPU.",
   "practice": [
    {
-    "question": "Why is pre-compiling shader bytecode (DXIL/SPIR-V) at load time still not enough to prevent pipeline hitches in DX12 and Vulkan?",
+    "question": "You ship all shaders already compiled to the portable format that DirectX expects. On players' PCs the first explosion still freezes for a moment. Why?",
     "answers": [
-     "Drivers compile full PSOs pairing shader code with RT formats, MSAA, blend, and vertex states",
-     "Bytecode caches are bypassed on desktop GPUs whenever async compute queues are active",
-     "DX12 and Vulkan evict preloaded shader bytecode after 30 seconds unless bound to a draw"
+     "The driver still has to build them for this card and these draw settings",
+     "The driver throws away shaders that were compiled on another computer",
+     "The driver can only load shaders while nothing is drawn on the screen"
     ],
-    "why": "A shader's final GPU machine code depends on exact pipeline state (blend modes, depth formats, input layout). You must collect and warm the actual PSO state combinations seen in gameplay."
+    "why": "The portable format is not yet the code of a particular card. That is made when shader, blending, depth and target format come together in a pipeline. So record which combinations the game uses, and prepare those. Loading shaders during play is possible."
+   },
+   {
+    "question": "The team tests every day and never sees a hitch. Reviews on the release day are full of them. What is different on the developers' machines?",
+    "answers": [
+     "Their drivers have already stored everything that was compiled",
+     "Their graphics cards compile new shaders while the game draws",
+     "Their builds use fewer shaders than the one that is released"
+    ],
+    "why": "What was compiled once is kept on the disk, so only the first time hurts, and for the team that was weeks ago. Test with an empty cache. A faster card makes the hitch shorter and does not make it disappear."
    }
   ]
  },
@@ -174,6 +273,24 @@
      "The first thread can only start after all 200 jobs have been put in the queue"
     ],
     "why": "Every job has a fixed price: put it in the queue, wake a thread, report that it is done. Here the work inside is smaller than that price. Threads that write close together in memory also slow each other down. Put about 64 characters in one job and compare again. Threads can read the same list at once, and they start with the first job."
+   },
+   {
+    "question": "You hand the animation to seven other threads. The main thread starts them and waits for them in the very next line. The profiler shows it doing nothing for 4 ms. What do you change?",
+    "answers": [
+     "Do other work first, and wait just before the poses are needed",
+     "Cut the animation into more jobs, so that the threads stay busy",
+     "Give the main thread the highest priority, so that it can go on"
+    ],
+    "why": "The other threads are working, but the main thread gives the time away. Let it prepare the menus or the sound in those 4 ms. More jobs help only if some threads had nothing to do. A higher priority does not finish the work that it waits for."
+   },
+   {
+    "question": "Each frame, the enemies decide (5 ms), then they are animated (4 ms), then the physics runs (5 ms). Each step needs the result of the one before, and none of them is split. What is the shortest time with 16 cores?",
+    "answers": [
+     "14 ms, because the three steps have to run one after another",
+     "5 ms, because the longest of the three steps sets the time",
+     "About 1 ms, because the 14 ms are shared by all the cores"
+    ],
+    "why": "More cores do not help when everybody waits for the one before. 5 ms would be right if the steps did not need each other. To get below 14 ms, split the work inside a step, or let one step use the result of the last frame."
    }
   ]
  },
@@ -319,6 +436,24 @@
      "The CPU's time already contains the pixels, so the fps would count them twice"
     ],
     "why": "Say the CPU needs 20 ms per frame and the GPU 9 ms. At 50% scale the GPU gets faster, but the game still needs 20 ms per frame and only looks worse. The fps does not tell you which of the two is slow. GPU times arrive after the frame, so they are no early warning, and the CPU does not shade any pixels."
+   },
+   {
+    "question": "Your GPU needs 20 ms, and the limit is 16. You want to save 20 percent, so you set the render scale to 0.8. The frame now takes about 13 ms. Why so little?",
+    "answers": [
+     "The scale counts for width and height, so 0.64 of the pixels are left",
+     "The scale makes the textures smaller too, and that saves the other half",
+     "The scale is applied twice in this engine, so turn one of them off"
+    ],
+    "why": "0.8 x 0.8 is 0.64, and 20 x 0.64 is about 13. To save 20 percent, use about 0.9. If you forget the square, the picture is softer than it has to be."
+   },
+   {
+    "question": "Your game drops the render scale to its lowest value in a city with 500 walking people. It looks blurry and is still at 40 fps. What does this tell you?",
+    "answers": [
+     "The CPU is the slow part, so fewer pixels cannot help",
+     "The lowest scale is too high, so allow an even lower one",
+     "The upscaler takes the time that the lower scale saved"
+    ],
+    "why": "Fewer pixels make the GPU faster and leave the people to the CPU. Steer the scale by the time of the GPU, and it would have stayed sharp here. An even lower scale makes the game uglier at the same 40 fps."
    }
   ]
  },
@@ -339,6 +474,24 @@
      "The nudge is rounded to half a pixel, because vectors cannot store smaller steps"
     ],
     "why": "A motion vector should hold how far a surface really moved. The nudge moves nothing in the scene: it only shifts where each pixel looks, and it changes in every frame. Calculate the old and the new position with the camera as it is without the nudge. The numbers are exact enough at any angle, and vectors can store parts of a pixel."
+   },
+   {
+    "question": "With TAA on, the sparks of a grinder smear into long stripes. The metal around them looks fine. Sparks have no motion vectors in your game. What is the simplest cure?",
+    "answers": [
+     "Draw the sparks after the step that mixes in old frames",
+     "Keep more of the old frames, so that the stripes get calmer",
+     "Move the camera by a larger part of a pixel in each frame"
+    ],
+    "why": "Without a motion vector, TAA looks for the old spark in the wrong place and mixes in what it finds. Sparks are bright and short, so they gain little from old frames. Keeping more of them makes the stripes longer."
+   },
+   {
+    "question": "To get rid of ghosts, you allow old colors only when they are very close to the new ones. The ghosts are gone, but now a thin fence flickers. Why?",
+    "answers": [
+     "In frames that miss the wire, its old color is thrown away too",
+     "In frames that hit the wire, its old color is counted two times",
+     "The fence does not move, so its old colors are never looked at"
+    ],
+    "why": "A thin wire is hit in some frames and missed in others. After a miss there is only sky around the pixel, so the color of the wire looks wrong and goes. A looser check keeps the wire, and some ghosts with it. Every game has to choose a point between the two."
    }
   ]
  },
@@ -359,6 +512,24 @@
      "No depth for the rocks behind the waterfall, so that their vectors are not used"
     ],
     "why": "The upscaler follows motion vectors to find old pixels it can reuse. A spark is see-through and writes no vector, and a sliding texture moves while its surface stands still, so the old pixels are wrong there. The mask tells the upscaler to use less of them. Sharper sparks smear as well, and the rocks already have correct vectors."
+   },
+   {
+    "question": "After each cut in a cutscene, the new scene shows a ghost of the old one for a few frames. The game uses a temporal upscaler. What was forgotten?",
+    "answers": [
+     "To tell the upscaler at each cut to forget the old frames",
+     "To give the upscaler a sharper texture setting at the cut",
+     "To give the upscaler motion vectors from scene to scene"
+    ],
+    "why": "The upscaler collects detail from earlier frames, and after a cut they show another place. Reset its history there. No vector can tell where a pixel of a face has gone in a picture of a street."
+   },
+   {
+    "question": "A thin fence far away breaks into dashes when you render at a low resolution. A spatial upscaler makes the dashes crisp, and the fence still has gaps. What could bring back the missing parts?",
+    "answers": [
+     "An upscaler that collects samples from several frames",
+     "An upscaler that sharpens the edges even more strongly",
+     "An upscaler that runs twice, each time by a smaller step"
+    ],
+    "why": "The gaps were never drawn in this frame, so no filter on one picture can know them. Moved by a part of a pixel each frame, the camera catches them one after the other. More sharpness gives crisper dashes."
    }
   ]
  },
