@@ -8,7 +8,7 @@ Put it where the project's agent reads local skills (for example `.claude/skills
 
 Answer every item below from the codebase first. Ask the user only what the repo cannot answer (such as where a non-PATH engine binary lives).
 
-- **Engine and surface:** Godot, Unity, Unreal, or browser (Canvas, WebGL, WebGPU, Three.js, Phaser, PixiJS). Check the matching engine page for the exact files to read: [Godot](engines/godot.md), [Unity](engines/unity.md), [Unreal](engines/unreal.md), or [web](engines/web.md).
+- **Engine and surface:** Godot, Unity, Unreal, or browser (Canvas, WebGL, WebGPU, Three.js, Phaser, PixiJS), or Roblox. Check the matching engine page for the exact files to read: [Godot](engines/godot.md), [Unity](engines/unity.md), [Unreal](engines/unreal.md), [web](engines/web.md), or [Roblox](engines/roblox.md).
 - **Run:** exact command to boot the game (headless for logic/physics/CSV numbers, rendered or offscreen for screenshots/GPU numbers). Note how to skip title screens, intro cutscenes, splash prompts, and autoload menus so the run never stalls waiting for a human click.
 - **Drive:** real input actions, test scenes, debug hooks (`window.__game`, console commands, `InputTestFixture`, `Input.action_press`), and fixed-step/seed switches already in the repo.
 - **Observe:** where CSVs, screenshots, logs, and profiler captures are written, and how to confirm the game did not error or skip work.

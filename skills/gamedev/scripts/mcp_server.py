@@ -64,7 +64,7 @@ TOOLS = [
         "name": "measuring_recipes",
         "title": "Recipes for measuring a game",
         "description": "How to prove a change in a running game: feel, frame time, screenshots, network, determinism, "
-                       "and commands for Godot, Unity, Unreal and the browser. Without a page it gives the overview.",
+                       "and commands for Godot, Unity, Unreal, Roblox and the browser. Without a page it gives the overview.",
         "inputSchema": {
             "type": "object",
             "properties": {"page": {"type": "string", "description": "Such as \"feel\" or \"engines/godot\""}},

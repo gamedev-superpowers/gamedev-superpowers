@@ -1,6 +1,6 @@
 ---
 name: game-verify
-description: "Proves a game change by measuring the running game. Use after changing how a game plays, feels, looks, performs or syncs online, when choosing what to measure, taking before and after numbers or screenshots, or running, driving or profiling a game from the command line. Has recipes for jump arcs, input latency, camera jitter, frame time, screenshot diffs, network divergence and determinism, headless commands for Godot, Unity, Unreal and browser games, and a way to write a project-local verify skill. Not for plain code edits whose result is plain to read."
+description: "Proves a game change by measuring the running game. Use after changing how a game plays, feels, looks, performs or syncs online, when choosing what to measure, taking before and after numbers or screenshots, or running, driving or profiling a game from the command line. Has recipes for jump arcs, input latency, camera jitter, frame time, screenshot diffs, network divergence and determinism, headless commands for Godot, Unity, Unreal and browser games, a page for Roblox, and a way to write a project-local verify skill. Not for plain code edits whose result is plain to read."
 ---
 
 # Game verify
@@ -61,6 +61,7 @@ Open the page for the project's engine to run probes, capture screenshots or wri
 | Unity 6 | [engines/unity.md](engines/unity.md) | `Unity.exe -batchmode -nographics -projectPath P -executeMethod Ns.Class.Method -quit` |
 | Unreal 5 | [engines/unreal.md](engines/unreal.md) | `UnrealEditor-Cmd.exe Proj.uproject -unattended -nullrhi -ExecCmds="Automation RunTests Name; Quit"` |
 | Browser | [engines/web.md](engines/web.md) | Playwright script opening the page and reading `window.__game.state()` |
+| Roblox | [engines/roblox.md](engines/roblox.md) | `rojo build -o build.rbxlx`, then a playtest in Studio. Copied from the documentation, not run |
 
 Headless means no pixels. If you need screenshots or GPU frame times, run with a renderer (or a virtual display) and leave out the headless switch.
 
