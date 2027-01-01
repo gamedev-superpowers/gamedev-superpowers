@@ -125,7 +125,7 @@ function mountTabs(more: HTMLElement) {
 /** The list beside the text follows the reading. */
 function mountContents(root: HTMLElement) {
   const links = [...root.querySelectorAll<HTMLAnchorElement>('[data-toc] a')];
-  const targets = links.map((link) => document.getElementById(link.hash.slice(1))!);
+  const targets = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1)))!);
   const light = () => {
     const at = Math.max(0, targets.findLastIndex((target) => target.getBoundingClientRect().top < innerHeight * READING_LINE));
     links.forEach((link, index) => {
