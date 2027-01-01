@@ -1,38 +1,113 @@
 ---
-import '../../styles/art-library.css';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { fill } from '../../lib/fill';
-import { lessonUrl, url } from '../../lib/site';
-import { artDataIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { url } from '../../lib/site';
+import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import '../../styles/art.css';
 
 const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
 const { paintings } = artDataIn(language);
-const VIEWS = t.views;
+const viewOrder = ['gray', 'values', 'blur', 'edges', 'grid', 'mirror'] as const;
+const first = paintings[0];
+const payload = paintings.map((p) => ({
+  id: p.id,
+  title: p.title,
+  artist: p.artist,
+  year: p.year,
+  ask: p.ask,
+  text: p.text,
+  steal: p.steal,
+  view: p.view,
+  width: p.width,
+  height: p.height,
+  source: p.source,
+  license: p.license,
+  src: url(`art/paintings/${p.id}.webp`),
+  lessons: p.lessons.map((slug) => ({ name: lessonOrFallback(language, slug).name, href: lessonAddress(language, slug) })),
+}));
 ---
 
 <Base title={t.paintingsTitle} description={t.paintingsDesc}>
-  <section class="container art-library">
-    <header class="page-head">
-      <ArtTabs current="paintings" />
-      <h1>{t.paintingsHeading}</h1>
-      <p class="lead">{t.paintingsLead}</p>
-    </header>
+  <ArtTabs current="paintings" />
 
-    <ul class="painting-index" aria-label={t.allPaintings}>
-      {
-        paintings.map((painting) => (
-          <li><a href={`#${painting.id}`} title={`${painting.title}, ${painting.artist}`}>
-            <img src={url(`art/paintings/${painting.id}.webp`)} width={painting.width} height={painting.height} alt={painting.title} loading="lazy" decoding="async" />
-          </a></li>
-        ))
-      }
+  <section class="art-wall art-room" data-art-paintings>
+    <h1 class="visually-hidden">{t.paintingsHeading}</h1>
+    <div class="art-glow" data-art-glow aria-hidden="true"></div>
+    <div class="art-how art-w">
+      <p>{t.paintingsHow}</p>
+    </div>
+
+    <div class="art-w">
+      <div class="art-study">
+        <div class="art-hang">
+          <div class="art-frame">
+            <div class="art-pic" data-art-pic style={`--ar: ${first.width / first.height}`}>
+              <img src={url(`art/paintings/${first.id}.webp`)} alt={`${first.title}, ${first.artist}`} />
+              <canvas class="art-lens" data-art-lens aria-hidden="true"></canvas>
+              <span class="art-rim" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="art-note-card">
+          <h2 data-p-title>{first.title}</h2>
+          <p class="art-soft" data-p-by>
+            {first.artist}, {first.year}. <a class="art-under" href={first.source}>{first.license}</a>
+          </p>
+          <p class="art-q" data-p-ask>{first.ask}</p>
+          <button class="btn btn-secondary" type="button" data-p-look>{t.iLooked}</button>
+          <div class="art-more" data-p-more hidden>
+            <p data-p-text>{first.text}</p>
+            <h3>{t.stealThis}</h3>
+            <p data-p-steal>{first.steal}</p>
+            <p class="art-links" data-p-lessons>
+              {first.lessons.map((slug) => (
+                <a class="art-under" href={lessonAddress(language, slug)}>{lessonOrFallback(language, slug).name}</a>
+              ))}
+            </p>
+          </div>
+
+          <div class="art-views" role="group" aria-label={t.lookThrough}>
+            {viewOrder.map((id) => (
+              <button type="button" data-view={id} aria-pressed={id === first.view ? 'true' : 'false'}>
+                {t.views[id][0]}
+              </button>
+            ))}
+            <label>
+              <input type="checkbox" data-art-whole />
+              <span>{t.wholePicture}</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <ul class="art-film" role="listbox" aria-label={t.allPaintings} data-art-film>
+      {paintings.map((p, index) => (
+        <li>
+          <button
+            type="button"
+            role="option"
+            aria-selected={index === 0 ? 'true' : 'false'}
+            tabindex={index === 0 ? 0 : -1}
+            title={`${p.title}, ${p.artist}`}
+          >
+            <img
+              src={url(`art/paintings/${p.id}.webp`)}
+              width={p.width}
+              height={p.height}
+              alt={`${p.title}, ${p.artist}`}
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
+        </li>
+      ))}
     </ul>
 
-    {/* Filters for the views. Three values: gray first, then steps. Edges: gray, then differences between neighbors. */}
     <svg class="visually-hidden" aria-hidden="true">
       <filter id="art-values" color-interpolation-filters="sRGB">
         <feColorMatrix type="saturate" values="0" />
@@ -50,53 +125,13 @@ const VIEWS = t.views;
       </filter>
     </svg>
 
-    <ol class="paintings">
-      {
-        paintings.map((painting) => (
-          <li class="painting" id={painting.id} data-painting>
-            <figure>
-              <div class="painting-frame" data-view="plain">
-                <img src={url(`art/paintings/${painting.id}.webp`)} width={painting.width} height={painting.height} alt={`${painting.title}, ${painting.artist}`} loading="lazy" decoding="async" />
-              </div>
-              <figcaption>
-                <div class="view-switch" role="group" aria-label={fill(t.waysToLook, { title: painting.title })}>
-                  {Object.entries(VIEWS).map(([id, [label]]) => <button type="button" data-set={id} aria-pressed="false">{label}</button>)}
-                </div>
-                <a class="link-quiet" href={painting.source}>{fill(t.wikimediaCredit, { license: painting.license })}</a>
-              </figcaption>
-            </figure>
-            <div class="painting-text">
-              <h2>{painting.title}</h2>
-              <p class="muted">{painting.artist}, {painting.year}</p>
-              <p class="painting-ask">{painting.ask}</p>
-              <button type="button" class="btn btn-secondary btn-sm" data-try={painting.view}>{VIEWS[painting.view][1]}</button>
-              <details>
-                <summary>{t.iLooked}</summary>
-                <p>{painting.text}</p>
-                <p><b>{t.stealThis}</b> {painting.steal}</p>
-              </details>
-              <ul class="lesson-links" aria-label={t.lessonsLabel}>
-                {painting.lessons.map((slug) => <li><a class="link-primary" href={lessonUrl(slug)}>{lessonOrFallback(language, slug).name}</a></li>)}
-              </ul>
-            </div>
-          </li>
-        ))
-      }
-    </ol>
+    <script type="application/json" data-art-paintings-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
   </section>
 </Base>
 
 <script>
-  document.querySelectorAll<HTMLElement>('[data-painting]').forEach((item) => {
-    const frame = item.querySelector<HTMLElement>('.painting-frame')!;
-    const buttons = [...item.querySelectorAll<HTMLButtonElement>('[data-set]')];
-    const set = (view: string) => {
-      const next = frame.dataset.view === view ? 'plain' : view;
-      frame.dataset.view = next;
-      buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.set === next)));
-    };
-    buttons.forEach((button) => button.addEventListener('click', () => set(button.dataset.set!)));
-    const hint = item.querySelector<HTMLButtonElement>('[data-try]')!;
-    hint.addEventListener('click', () => set(hint.dataset.try!));
-  });
+  import { mountPaintings } from '../../scripts/art/paintings';
+
+  const root = document.querySelector<HTMLElement>('[data-art-paintings]');
+  if (root) mountPaintings(root);
 </script>

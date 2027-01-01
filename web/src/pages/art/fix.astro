@@ -1,65 +1,73 @@
 ---
-import '../../styles/art-library.css';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { fill } from '../../lib/fill';
-import { lessonUrl } from '../../lib/site';
-import { artDataIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { FIX_ORDER } from '../../lib/art';
+import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import '../../styles/art.css';
 
 const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
 const { fixes } = artDataIn(language);
-// The pictures are laid out 360 wide and drawn larger, so that they stay sharp on any screen.
-const WIDTH = 360;
-const SCALE = 3;
+
+const shortLabel = (name: string) => {
+  if (language === 'en') return name.replace(/^An? /, '').replace(/^./, (c) => c.toUpperCase());
+  if (language === 'pt-br') return name.replace(/^Uma? /, '').replace(/^./, (c) => c.toUpperCase());
+  return name;
+};
+
+const ordered = FIX_ORDER.map((id) => fixes.find((f) => f.id === id)!).filter(Boolean);
+const payload = ordered.map((fix) => ({
+  id: fix.id,
+  label: shortLabel(fix.name),
+  height: fix.height,
+  steps: fix.steps.map((step) => ({
+    title: step.title,
+    text: step.text,
+    lessonName: step.lesson ? lessonOrFallback(language, step.lesson).name : null,
+    lessonHref: step.lesson ? lessonAddress(language, step.lesson) : null,
+  })),
+}));
+const first = payload[0];
 ---
 
 <Base title={t.fixTitle} description={t.fixDesc}>
-  <section class="container art-library" data-fix-page>
-    <header class="page-head">
-      <ArtTabs current="fix" />
-      <h1>{t.fixHeading}</h1>
-      <p class="lead">{t.fixLead}</p>
-    </header>
+  <ArtTabs current="fix" />
 
-    <div class="view-switch art-pick" role="group" aria-label={t.pickPicture}>
-      {fixes.map((fix, i) => <button type="button" data-pick={fix.id} aria-pressed={String(i === 0) as 'true' | 'false'}>{fix.name}</button>)}
+  <section class="art-w art-room" data-art-fix>
+    <h1 class="visually-hidden">{t.fixHeading}</h1>
+    <div class="art-how">
+      <p>{t.fixHow}</p>
+      <div class="art-picks" role="group" aria-label={t.pickPicture} data-f-picks></div>
     </div>
 
-    {
-      fixes.map((fix, i) => (
-        <article class="repair" id={fix.id} data-repair={fix.id} hidden={i > 0}>
-          <h2 class="visually-hidden">{fix.name}</h2>
-          <figure>
-            <canvas width={WIDTH * SCALE} height={fix.height * SCALE} data-scale={SCALE} role="img" aria-label={fix.name} data-canvas />
-            <figcaption>
-              <span data-caption>{fill(t.stepOf, { at: 1, total: fix.steps.length })}</span>
-              <button type="button" class="btn btn-secondary btn-sm" data-hold hidden>{t.holdBefore}</button>
-            </figcaption>
-            <div class="art-row">
-              <button type="button" class="btn btn-secondary" data-back disabled>{t.back}</button>
-              <button type="button" class="btn btn-primary" data-next>{t.nextStep}</button>
-            </div>
-          </figure>
-          <ol class="repair-steps" aria-live="polite">
-            {fix.steps.map((step, n) => (
-                <li data-step={n} data-open={n === 0 ? '' : undefined}>
-                  <button type="button"><span class="step-number">{n + 1}</span><strong>{step.title}</strong></button>
-                  <div class="step-why">
-                    <p>{step.text}</p>
-                    {step.lesson && <a class="link-primary" href={lessonUrl(step.lesson)}>{lessonOrFallback(language, step.lesson).name}</a>}
-                  </div>
-                </li>
-              ))}
-          </ol>
-        </article>
-      ))
-    }
+    <div class="art-bench">
+      <div class="art-see" data-f-see></div>
+      <div class="art-tell" aria-live="polite">
+        <h2 data-f-title>{first.steps[0].title}</h2>
+        <p data-f-text>{first.steps[0].text}</p>
+        <p class="art-fix-lesson" data-f-lesson></p>
+        <div class="art-acts">
+          <button class="btn btn-secondary" type="button" data-fix-back disabled>{t.back}</button>
+          <button class="btn btn-primary" type="button" data-fix-next>{t.startFixing}</button>
+        </div>
+      </div>
+    </div>
+
+    <ol class="art-strip" aria-label={t.stepsLabel} data-f-strip></ol>
+
+    <script type="application/json" data-art-fix-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
   </section>
 </Base>
 
 <script>
-  import '../../scripts/art-library/fix';
+  import { mountFix } from '../../scripts/art/fix';
+
+  const root = document.querySelector<HTMLElement>('[data-art-fix]');
+  if (root) {
+    mountFix(root).catch((error) => {
+      console.error(error);
+    });
+  }
 </script>

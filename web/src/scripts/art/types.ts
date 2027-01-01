@@ -1,4 +1,5 @@
-type Picture = (context: CanvasRenderingContext2D, width: number, height: number, seconds: number) => void;
+export type Picture = (context: CanvasRenderingContext2D, width: number, height: number, seconds: number) => void;
+export type Repair = (context: CanvasRenderingContext2D, width: number, height: number, step: number) => void;
 
 /** Two pictures that differ in one flaw. web/public/handbook/demos/art-drills.js draws them. */
 export interface Drill {
@@ -38,15 +39,17 @@ export interface Topic {
   drills?: string;
 }
 
-/** One round item, whatever its mode. */
+/** One round item. */
 export interface Outcome {
-  label: string;
-  lesson: string;
+  drill: Drill;
   right: boolean;
 }
 
 declare global {
   interface Window {
-    ArtKit?: { drills: Drill[] };
+    ArtKit?: {
+      drills: Drill[];
+      repairs: Record<string, Repair>;
+    };
   }
 }

@@ -1,61 +1,79 @@
 ---
-import '../../styles/art-library.css';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { artAnchor } from '../../lib/art';
-import { lessonUrl } from '../../lib/site';
-import { artDataIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { artAnchor, artStillUrl, FLAW_VISUALS } from '../../lib/art';
+import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import '../../styles/art.css';
 
 const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
 const { flaws } = artDataIn(language);
-const areas = [...new Set(flaws.map((flaw) => flaw.area))];
-const id = artAnchor;
+const englishFlaws = artDataIn('en').flaws;
+
+const payload = flaws.map((flaw, index) => {
+  const visual = FLAW_VISUALS[index] ?? { cover: 0, drills: [] };
+  return {
+    anchor: artAnchor(englishFlaws[index]?.name ?? flaw.name),
+    name: flaw.name,
+    cover: visual.cover,
+    causes: flaw.causes.map((cause, cIndex) => ({
+      cause: cause.cause,
+      check: cause.check,
+      fix: cause.fix,
+      drill: visual.drills[cIndex] ?? null,
+      lessonName: lessonOrFallback(language, cause.lesson).name,
+      lessonHref: lessonAddress(language, cause.lesson),
+      still: artStillUrl(cause.lesson),
+    })),
+  };
+});
 ---
 
 <Base title={t.flawsTitle} description={t.flawsDesc}>
-  <section class="container art-library">
-    <header class="page-head">
-      <ArtTabs current="flaws" />
-      <h1>{t.flawsHeading}</h1>
-      <p class="lead">{t.flawsLead}</p>
-    </header>
+  <ArtTabs current="flaws" />
 
-    {
-      areas.map((area) => (
-        <section class="flaw-area" aria-labelledby={id(area)}>
-          <h2 id={id(area)}>{area}</h2>
-          <div>
-            {flaws.filter((flaw) => flaw.area === area).map((flaw) => (
-              <details class="flaw" id={id(flaw.name)}>
-                <summary>{flaw.name}</summary>
-                <ol>
-                  {flaw.causes.map((cause) => (
-                    <li>
-                      <h3>{cause.cause}</h3>
-                      <p><b>{t.checkLabel}</b> {cause.check}</p>
-                      <p><b>{t.fixLabel}</b> {cause.fix}</p>
-                      <a class="link-primary" href={lessonUrl(cause.lesson)}>{lessonOrFallback(language, cause.lesson).name}</a>
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            ))}
-          </div>
-        </section>
-      ))
-    }
+  <section class="art-w art-room" data-art-flaws data-check-label={t.checkLabel} data-fix-label={t.fixLabel}>
+    <h1 class="visually-hidden">{t.flawsHeading}</h1>
+
+    <div data-w-pick>
+      <div class="art-how">
+        <p>{t.flawsHow}</p>
+      </div>
+      <ul class="art-signs" data-w-signs></ul>
+    </div>
+
+    <div data-w-one hidden>
+      <div class="art-how">
+        <button class="btn btn-secondary btn-sm" type="button" data-w-back>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+          {t.allProblems}
+        </button>
+        <p>{t.flawsCompareHow}</p>
+      </div>
+      <article class="art-cure">
+        <div class="art-see" data-w-see></div>
+        <div class="art-tell">
+          <h2 data-w-name></h2>
+          <ol data-w-causes></ol>
+        </div>
+      </article>
+    </div>
+
+    <script type="application/json" data-art-flaws-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
   </section>
 </Base>
 
 <script>
-  // A link to one symptom opens it.
-  const open = () => {
-    const target = document.getElementById(location.hash.slice(1));
-    if (target instanceof HTMLDetailsElement) target.open = true;
-  };
-  open();
-  addEventListener('hashchange', open);
+  import { mountFlaws } from '../../scripts/art/flaws';
+
+  const root = document.querySelector<HTMLElement>('[data-art-flaws]');
+  if (root) {
+    mountFlaws(root).catch((error) => {
+      console.error(error);
+    });
+  }
 </script>
