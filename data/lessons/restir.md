@@ -4,7 +4,7 @@ At one point on the pavement, four lights would add 1, 2, 5 and 12 units of ligh
 
 Pick a light at random, check whether it is visible, and multiply what it adds by four. The possible results are 4, 8, 0 and 48, and their average is 15. So the method is right on average. Two neighboring pixels can still differ by a factor of twelve, even when both picked a light that is visible.
 
-Estimating how bright a light would be without shadows costs little, and it helps you decide where to send the ray. You then have to correct for that choice. If you pick the bright sign more often and still multiply by four, the pavement gets too bright.
+Estimating how bright a light would be without shadows costs little, and it helps you decide where to send the ray. You then have to correct for that choice. ==If you pick the bright sign more often== and still multiply by four, the pavement gets too bright.
 
 ## Choose one candidate without storing the list
 
@@ -23,7 +23,7 @@ What the winner really adds is either zero or its target. After those three draw
 
 ## Reuse the winner of the last frame
 
-The reservoir of the last frame might stand for four draws. Four new draws together with that old winner stand for eight. The old winner enters the new selection with its target under the current light, times its old W, times its old M. If the lighting has not changed, this gives back the old sum of weights.
+The reservoir of the last frame might stand for four draws. ==Four new draws together with that old winner== stand for eight. The old winner enters the new selection with its target under the current light, times its old W, times its old M. If the lighting has not changed, this gives back the old sum of weights.
 
 You can try it in Python 3. The program fills the old reservoir under one set of lamps and shades under another. It compares the average with the exact answer and spends one visibility test per estimate. Each trial starts with a history of its own, so the printed spread is easy to interpret.
 
@@ -80,7 +80,7 @@ Picks one lamp out of many at random, prefers bright ones, and also uses the cho
 
 ## When an old winner adds noise
 
-The last number in each printed line is the standard deviation of a single estimate. The old lighting in this program favors the wrong lamp. Now and then the old reservoir holds the sign that used to be dim and is now twelve times brighter. Its large weight can make the result noisier with reuse than without. Set `old = now` and compare again. Finding the right pixel in the last frame does not help when the light itself has changed.
+The last number in each printed line is the standard deviation of a single estimate. The old lighting in this program favors the wrong lamp. Now and then the old reservoir holds the sign that used to be dim and is now twelve times brighter. Its large weight can ==make the result noisier with reuse than without==. Set `old = now` and compare again. Finding the right pixel in the last frame does not help when the light itself has changed.
 
 Check three things when you move from this program to a picture like the one in the demo:
 

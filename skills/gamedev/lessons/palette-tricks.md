@@ -2,7 +2,7 @@
 
 Also called: palette swap, palette cycling, color cycling, indexed palette, CLUT, recolor sprites, 256 colors, palette shader, per-tile palettes, NES palette, limited palette, sprite recolor shader.
 
-Store which color, not what color, and one table swaps, cycles or limits the whole picture. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/palette-tricks/
+Store which color, not what color: one table swaps, cycles or limits the whole picture. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/palette-tricks/
 
 ## Symptoms
 

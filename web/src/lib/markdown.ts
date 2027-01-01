@@ -17,6 +17,10 @@ const slugify = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+/** A mark is a term to remember, or a longer phrase that carries the point of its paragraph. Chinese and Japanese have no spaces to count. */
+export const isPhrase = (words: string) =>
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(words) ? words.length > 9 : words.trim().split(/\s+/).length > 3;
+
 const inline = (text: string) => {
   const codeSpans: string[] = [];
   const withPlaceholders = text.replace(/`([^`]+)`/g, (_m, code: string) => {
@@ -25,7 +29,7 @@ const inline = (text: string) => {
     return `\u0000CODE${idx}\u0000`;
   });
   return escape(withPlaceholders)
-    .replace(/==([^=\n]+?)==/g, '<mark class="kw">$1</mark>')
+    .replace(/==([^=\n]+?)==/g, (_m, words: string) => `<mark class="${isPhrase(words) ? 'kw kw-phrase' : 'kw'}">${words}</mark>`)
     .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\s][^*]*?)\*/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
@@ -310,6 +314,20 @@ export function splitIntoBullets(text: string): string[] {
 /** Inline-only render for short plain fields (lesson.text, taglines): code spans, bold, links and ==key terms==. */
 export function renderInline(text: string): string {
   return inline(text);
+}
+
+const IDEAS = ['a', 'b', 'c'];
+
+/** The paragraphs of a lesson. Every term gets the next of three colors, and keeps it where it is marked again. */
+export function renderParagraphs(text: string): string[] {
+  const seen = new Map<string, string>();
+  return text.split(/\n+/).map((paragraph) =>
+    renderInline(paragraph).replace(/<mark class="kw">([^<]+)/g, (_m, term: string) => {
+      const key = term.toLowerCase();
+      if (!seen.has(key)) seen.set(key, IDEAS[seen.size % IDEAS.length]);
+      return `<mark class="kw kw-${seen.get(key)}">${term}`;
+    }),
+  );
 }
 
 /** Remove ==key term== marks, `code` ticks and *emphasis*, for titles, meta descriptions and other plain-text outputs. */

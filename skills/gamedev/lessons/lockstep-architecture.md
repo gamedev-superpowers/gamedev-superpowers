@@ -2,7 +2,7 @@
 
 Also called: lockstep, synchronous simulation, communication turn, command scheduling, speed control, out of sync, desync, sync check, command latency, network metering.
 
-Thousands of units over a modem, if every order waits two turns. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/lockstep-architecture/
+Whole armies over a modem, if every order waits two turns. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/lockstep-architecture/
 
 ## Symptoms
 

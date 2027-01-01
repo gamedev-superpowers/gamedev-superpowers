@@ -2,7 +2,7 @@
 
 Also called: SH9, spherical harmonics, irradiance probes, PRT.
 
-Rotate a surface under a compressed sky. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/light-probes/
+Store the light around a point in a few numbers, and light anything that passes. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/light-probes/
 
 ## Symptoms
 

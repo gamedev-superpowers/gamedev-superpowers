@@ -14,7 +14,7 @@ Ask what lies along a line. Background for people (explanation and interactive d
 
 ## Use it when
 
-Use it for hitscan weapons, line of sight, picking with the mouse, ground checks and placing objects. Use an overlap test for an area such as an explosion, and a sweep for something with thickness.
+Use it for weapons that hit the moment you fire (hitscan), line of sight, picking with the mouse, ground checks and placing objects. Use an overlap test for an area such as an explosion, and a sweep for something with thickness.
 
 ## Not when
 
@@ -46,7 +46,7 @@ Cast from the origin along a normalized direction with a maximum distance and a 
 
 ## Traps
 
-Passing a target position where the function expects a direction. Forgetting the layer filter, so the ray stops on an invisible trigger. Expecting a wall you stand inside to block the shot: Unity and Godot report nothing for a shape the ray starts in. Firing from the camera without checking the muzzle, which lets players shoot from behind cover. Using one thin ray under the character's center as the ground check, so they fall while standing on an edge.
+Passing a target position where the function expects a direction. Forgetting the layer filter, so the ray stops on an invisible trigger. Expecting a wall you stand inside to block the shot: by default, Unity's 3D physics and Godot report nothing for a shape the ray starts in. Firing from the camera without checking the muzzle, which lets players shoot from behind cover. Using one thin ray under the character's center as the ground check, so they fall while standing on an edge.
 
 ## In VR
 

@@ -1,12 +1,12 @@
 ## A mirror in a room with no shadows
 
-Fill every incoming direction with one unit of radiance. Give a mirror a reflectance of one at every angle. If you roughen the mirror, more directions contribute to the reflection. All those directions show the same white room, so the mirror should stay white.
+Fill every incoming direction with one unit of radiance. Give a mirror a reflectance of one at every angle. If you roughen the mirror, more directions contribute to the reflection. All those directions show the same white room, so ==the mirror should stay white==.
 
 This is a ==white furnace test==. Read the result in linear light before exposure or display mapping. A tone curve can hide both energy loss and values above one.
 
 ## Where the missing light went
 
-A single-scatter microfacet model follows one reflection off one tiny mirror. Some of those paths run into another facet before reaching the camera. Smith masking and shadowing account for that obstruction. A lossless surface would reflect the blocked light again. Stopping after the first encounter loses those paths.
+A single-scatter microfacet model follows one reflection off one tiny mirror. Some of those paths run into another facet before reaching the camera. Smith masking and shadowing account for that obstruction. A lossless surface would reflect the blocked light again. ==Stopping after the first encounter loses those paths.==
 
 For one viewing direction, integrate the BRDF times the projected area factor over all light directions. The result is the ==directional albedo== E. A value of 0.7 means that 30% of the white-room response is missing from this model at this angle.
 
@@ -23,7 +23,7 @@ At roughness 1, D becomes 1 / π and V becomes 0.5 / (μ + 1). The integral redu
 
 ## Run a furnace without a renderer
 
-This Python 3 program uses the midpoint of each interval in μ. It bakes E on a coarse grid and tests compensation on a much finer one. An inaccurate lookup will show up even when the code that applies it is correct.
+This Python 3 program uses the midpoint of each interval in μ. It bakes E, the directional albedo, on a coarse grid and tests the compensation on a much finer one. ==An inaccurate lookup will show up== even when the code that applies it is correct.
 
 ```python
 from math import log, pi, sqrt
@@ -69,7 +69,7 @@ Eavg = 2 integral from 0 to 1 of E(μ) × μ dμ
 extra BRDF = (1 − E(light)) × (1 − E(view)) / (π × (1 − Eavg))
 ```
 
-Integrate this extra lobe over incoming directions and its first factor contributes π × (1 − Eavg). The denominator cancels, leaving exactly the missing 1 − E(view). Skip the extra term when there is no measurable loss. Near Eavg = 1 the formula can divide two tiny numbers.
+Integrate this extra lobe over incoming directions and its first factor contributes π × (1 − Eavg). The denominator cancels, ==leaving exactly the missing 1 − E(view)==. Skip the extra term when there is no measurable loss. Near Eavg = 1 the formula can divide two tiny numbers.
 
 The shorter approximation in the lesson rescales the existing response. For unit Fresnel the scale is 1 / E(view). Both methods can return white in the furnace and still show different highlights under a small moving lamp. Compare both scenes. A tinted metal absorbs some energy at every encounter, so forcing every channel back to white would erase the material's color.
 

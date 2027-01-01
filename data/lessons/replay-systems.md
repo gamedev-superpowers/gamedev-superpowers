@@ -20,7 +20,7 @@ These counts assume fixed sample spacing and exclude headers, rotations and comp
 
 ## Record a run and break one command
 
-Run this with Python 3. The player moves one unit on each tick with the right button held. A shot spends one round. There are no other actors or random draws, so position and ammunition are the entire world.
+Run this with Python 3. The player moves one unit on each tick with the right button held. A shot spends one round. There are no other actors or random draws, so ==position and ammunition are the entire world==.
 
 The 20-byte header stores a four-byte format tag, two 16-bit numbers for build and tick rate, a 32-bit command count and two signed 32-bit starting values. The 600 command bytes follow in tick order. The separate diagnostic trace lets us compare the replay against the original run.
 
@@ -88,9 +88,9 @@ The first line prints `(180, 'ammo', 2, 3)`. The second prints `(137, 'ammo', 2,
 
 ## How far back do you need to look?
 
-At tick 120 the sampled fields matched. At tick 180 they differed. At least one change happened in ticks 121 through 180. An earlier difference could also have appeared and disappeared between samples. Try adding a refill at tick 150 to both simulations. The once-per-second comparison will miss the lost shot altogether.
+At tick 120 the sampled fields matched. At tick 180 they differed. At least one change happened in ticks 121 through 180. An earlier difference could also have appeared and disappeared between samples. Try adding a refill at tick 150 to both simulations. The once-per-second comparison will ==miss the lost shot altogether==.
 
-For a long match, compare compact checks at intervals. Keep a detailed trace around a reproducible failure or capture one when you reproduce it. A checksum alone cannot tell you the expected ammunition count. Two playbacks can even repeat the same mistake, which is why the original run is such a useful reference.
+For a long match, compare compact checks at intervals. Keep a detailed trace around a reproducible failure or capture one when you reproduce it. A ==checksum== alone cannot tell you the expected ammunition count. Two playbacks can even repeat the same mistake, which is why the original run is such a useful reference.
 
 ## Seek without starting over
 

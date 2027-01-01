@@ -2,7 +2,7 @@
 
 Also called: Fitts law, Fitt's law, target size, aim assist, aim snapping, hit area, touch target size, button size, bullet magnetism, sticky aim, UI hit target, infinite screen edges.
 
-Big, close targets are fast; small, far ones are slow. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/fitts-law/
+Big, close targets are fast. Small, far ones are slow. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/fitts-law/
 
 ## Symptoms
 

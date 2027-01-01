@@ -2,7 +2,7 @@
 
 Suppose you are building a strategy game with 2,000 units. Position, velocity, health and facing take 48 bytes for each unit. Sent 30 times a second, that is `2,000 × 48 B × 30 = 2.88 MB/s`, or 23 Mbps, for every client. Many home connections cannot keep up with that.
 
-With ==deterministic lockstep==, every machine runs exactly the same simulation, and only the players' inputs travel. That is about 16 to 32 bytes per tick, or 0.5 to 1 KB/s per player.
+With ==deterministic lockstep==, every machine runs exactly the same simulation, and ==only the players' inputs travel==. That is about 16 to 32 bytes per tick, or 0.5 to 1 KB/s per player.
 
 The simplest form waits for the other player's input before it runs a tick. Try that in a 60 fps fighting game with a round trip of 100 ms, which is 50 ms or 3 frames each way:
 
@@ -16,7 +16,7 @@ Rollback, which the next section explains, solves the first two. Against the thi
 
 ## Input delay and rollback
 
-==Rollback==, pioneered by Tony Cannon's GGPO, guesses what the other player pressed and goes on. It only waits after it has guessed a certain number of frames, which is called its window. The usual guess is the last input that arrived. It is mostly right, because players hold a direction or a button for many frames. Your own controls answer within 0 to 2 frames.
+==Rollback==, pioneered by Tony Cannon's GGPO, ==guesses what the other player pressed and goes on==. It only waits after it has guessed a certain number of frames, which is called its window. The usual guess is the last input that arrived. It is mostly right, because players hold a direction or a button for many frames. Your own controls answer within 0 to 2 frames.
 
 Sometimes the real input arrives `k` frames late and the guess was wrong:
 
@@ -43,7 +43,7 @@ This sets a hard limit on how long a tick may take:
 
 ## Where two machines compute different results
 
-Intel, AMD and Apple's ARM processors do not always round in the same way, and neither do the compilers MSVC, Clang and GCC. These are the usual places where it goes wrong:
+Intel, AMD and Apple's ARM processors ==do not always round in the same way==, and neither do the compilers MSVC, Clang and GCC. These are the usual places where it goes wrong:
 
 | Cause | Why the results differ | What to do |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ The code below is complete C++17. It contains:
 
 1. `Q16.16` numbers with `mul`, `div` and a whole-number `sqrt`. They reach from -32,768 to `32,767.9999`, in steps of `1/65,536 ≈ 0.000015`.
 2. A ring of the last 32 frames, each with a flat `SimState` and both inputs. It allocates no memory while the game runs.
-3. An FNV-1a checksum of the state that reads field by field, so it never touches the padding. It is compared only for frames that both sides know for certain. A guessed state can differ without a desync.
+3. An FNV-1a checksum of the state that reads field by field, so it never touches the padding. It is compared only for frames that both sides know for certain. ==A guessed state can differ without a desync==.
 4. The rollback loop. It stops and waits when its window is full, because an input that arrives too late to be used would itself cause a desync.
 
 ```cpp
@@ -312,7 +312,7 @@ int main() {
 
 ## Packet size and lost packets
 
-Do not send the inputs over TCP. TCP delivers everything in order, so one lost packet holds back all the later ones for 1 to 2 round trips (100 to 200 ms). At 1% loss, the game keeps freezing.
+Do not send the inputs over TCP. TCP delivers everything in order, so ==one lost packet holds back all the later ones== for 1 to 2 round trips (100 to 200 ms). At 1% loss, the game keeps freezing.
 
 Send a UDP packet every tick, and put all the inputs into it that the other side has not confirmed yet:
 

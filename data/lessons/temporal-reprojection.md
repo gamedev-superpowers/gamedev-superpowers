@@ -2,7 +2,7 @@
 
 A 1440p frame has 3.7 million pixels. Anti-aliasing a triangle edge properly needs many samples per pixel, and 8x supersampling would mean shading 29.5 million samples every 16.7 ms. To reduce that cost, many games spread the samples over time instead: each frame shades ==one sample per pixel== at a slightly different position inside the pixel, and a history image remembers the earlier ones.
 
-The idea works only if you can answer one question for every pixel: *where was this surface last frame?* That is ==reprojection==, and the answer is a per-pixel ==motion vector==. Everything in this deep dive, and every temporal effect built on it (TAA, TSR, FSR, DLSS, temporal denoisers, volumetric fog, SSR), lives or dies on that answer and on knowing when the old data is lying.
+The idea works only if you can answer one question for every pixel: *where was this surface last frame?* That is ==reprojection==, and the answer is a per-pixel ==motion vector==. Every effect built on this idea (TAA, TSR, FSR 2, DLSS, temporal denoisers, volumetric fog, screen-space reflections) depends on that answer, and on knowing when the old data is wrong.
 
 ---
 
@@ -86,7 +86,7 @@ Any object that skips this pass (a skinned mesh writing the same pose twice, a s
 
 ## Step 3: the resolve
 
-The resolve pass reads the current frame, finds the history pixel, decides how much to trust it, and blends:
+The ==resolve== pass reads the current frame, finds the history pixel, ==decides how much to trust it==, and blends:
 
 ```glsl
 // Conventional depth (near 0), clamp-to-edge samplers, single mip.
@@ -184,7 +184,7 @@ For independent samples with equal variance and no clipping, the blend has an ==
 
 ## When the loop is the wrong tool
 
-Temporal accumulation assumes the image changes slowly relative to the frame rate. Fast, unpredictable content such as sparks, muzzle flashes, rain streaks and UI should be drawn after the resolve. Pixel-art and flat 2D games gain little and pay with softness; FXAA or SMAA, or simply rendering at native resolution, is the better choice there. A trail lasting the same number of frames persists twice as long at 30 fps as at 60 fps.
+Temporal accumulation assumes the image changes slowly relative to the frame rate. Fast, unpredictable content such as sparks, muzzle flashes, rain streaks and UI should be ==drawn after the resolve==. Pixel-art and flat 2D games gain little and pay with softness; FXAA or SMAA, or simply rendering at native resolution, is the better choice there. A trail lasting the same number of frames persists twice as long at 30 fps as at 60 fps.
 
 ---
 

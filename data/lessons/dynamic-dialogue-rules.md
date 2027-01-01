@@ -7,7 +7,7 @@ if event == "reload":
     play("cover_me")
 ```
 
-Then a writer wants it to depend on who is speaking, which map you are on, how hurt they are and whether anything is attacking. With 4 speakers, 6 maps, 3 levels of health, and danger or no danger, one event already has 4 × 6 × 3 × 2 = 144 situations. Nobody writes 144 lines. You write a general one and a few special cases, and in an `if` chain the special cases only work if they sit in the right order. Each new one needs a programmer to find that place.
+Then a writer wants it to depend on who is speaking, which map you are on, how hurt they are and whether anything is attacking. With 4 speakers, 6 maps, 3 levels of health, and danger or no danger, one event already has 4 × 6 × 3 × 2 = 144 situations. Nobody writes 144 lines. You write a general one and a few special cases, and in an `if` chain ==special cases only work in the right order==. Each new one needs a programmer to find that place.
 
 Rules remove the order. You write the general line once, add a rule for each situation that deserves its own line, and never edit the old ones.
 
@@ -25,7 +25,7 @@ That is the whole design. Ruskin says the Left 4 Dead games had over ten thousan
 
 ## A matcher you can run
 
-This is a small version in Python that needs no other packages. Every test is stored as `low <= x <= high`, as the talk recommends. Equal, greater and less then all use the same comparison. Strings are turned into numbers first.
+This is a small version in Python that needs no other packages. Every test is stored as `low <= x <= high`, as the talk recommends. That way "equal", "greater" and "less" all use the same comparison. Strings are turned into numbers first.
 
 ```python
 import math
@@ -273,7 +273,7 @@ Memory is made of facts like any other. Three rules look at `barrels_seen`, and 
 
 A call to everyone falls back by itself. Coach has a line that needs him to be healthy. When his health drops to 20, that line fails, and Ellis answers instead, because his line has no tests. In the talk, Coach also has lines for particular teammates. They carry a 30% random test, so that they are not heard too often.
 
-An interruption needs no extra code. The follow-up is matched when the first line ends, from the facts at that moment. By then Ellis has been grabbed. His reply needs `in_danger` to be 0, so the conversation stops. There is no conversation object to cancel.
+An interruption needs no extra code. ==The follow-up is matched when the first line ends==, from the facts at that moment. By then Ellis has been grabbed. His reply needs `in_danger` to be 0, so the conversation stops. There is no conversation object to cancel.
 
 You can find out why nobody spoke. `why` names the first test that each rule failed. Ruskin asks for debugging tools that work while the game runs, and this is the smallest useful one.
 
@@ -289,11 +289,11 @@ We timed the matcher above on a Ryzen 7 5700X with Python 3.14. A bucket holds t
 
 10,000 rules with 8 tests each took 9 MB of memory as Python objects, without the text and the audio.
 
-The buckets matter more than the language. Looking up `(who, concept)` first skips almost all of the rules. Each bucket is sorted by score, so the search can stop after the first score that passes. Ruskin reports that a lookup takes under a microsecond with about 50 rules per bucket and 8 tests per rule. The slides do not name the hardware. They also advise against search trees over the tests, which take more code and in Ruskin's experience are not faster.
+==The buckets matter more than the language==. Looking up `(who, concept)` first skips almost all of the rules. Each bucket is sorted by score, so the search can stop after the first score that passes. Ruskin reports that a lookup takes under a microsecond with about 50 rules per bucket and 8 tests per rule. The slides do not name the hardware. They also advise against search trees over the tests, which take more code and in Ruskin's experience are not faster.
 
 ## Where it fails
 
-- A rule that can never pass. With a misspelled fact name a rule fails every time, and nothing complains. That is why the matcher above refuses unknown names when it loads. A misspelled value (`"swmap"`) still gets through, so log the rules that never fired in a playtest.
+- A rule that can never pass. ==With a misspelled fact name a rule always fails==, and nothing complains. That is why the matcher above refuses unknown names when it loads. A misspelled value (`"swmap"`) still gets through, so log the rules that never fired in a playtest.
 - Extra tests that only raise the score. Priority is the number of tests, so one more test that is always true lifts a rule above its neighbors. If writers start to do that, give each rule a priority of its own.
 - `once` and saved games. Here a used rule is deleted from the matcher. A real game has to save which ones are gone, and delete them again after loading. Near the end of the slides, Ruskin calls it clumsy to keep a variable for each line, and wishes that responses could remove themselves.
 - Speakers who leave. A follow-up can reach a character who has died or walked away. The code skips names that are not in the cast. Your game also has to check the distance.

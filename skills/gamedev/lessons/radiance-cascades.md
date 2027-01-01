@@ -2,7 +2,7 @@
 
 Also called: radiance cascades, penumbra condition, radiance interval, Radiant 2D, probe grid, interval merging.
 
-Light every pixel from many small lamps with a few rays, by letting each ray look at only one band of distance. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/radiance-cascades/
+Light every pixel from many small lamps, with rays that each look at one band of distance. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/radiance-cascades/
 
 ## Symptoms
 

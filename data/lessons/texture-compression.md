@@ -1,14 +1,14 @@
 ## When one extra column costs a whole block
 
-A 64 × 64 inventory icon uses 16,384 bytes as RGBA8. The demo encodes it in 2,048 bytes. Move the star by a single texel and the error changes even though the byte count stays fixed. The reason is easier to see in one square of sixteen texels.
+A picture of 64 × 64 texels uses 16,384 bytes at four bytes each. The demo packs it into 2,048 bytes. Move the star by a single texel and ==the error changes while the size stays fixed==. To see why, look at one block of sixteen texels.
 
 ## Rebuild an eight-byte block
 
-Opaque ==BC1== stores two 16-bit colors and sixteen two-bit selectors. Each endpoint uses five bits for red, six for green and five for blue. The decoder expands the endpoints and fills in two more colors one third and two thirds of the way between them.
+Opaque ==BC1== stores two colors, called the ==endpoints==, and a two-bit number for each of the sixteen texels, called its selector. An endpoint takes 16 bits: five for red, six for green and five for blue. The decoder mixes two more colors, one third and two thirds of the way between the endpoints. The selector says which of the four colors a texel gets.
 
-Imagine red and blue endpoints. The other choices are reddish purple and bluish purple. There is no green anywhere on that line. One bright green texel in the block must change color, or the encoder has to choose different endpoints and make the red and blue worse. The demo picks the most distant pair as a starting point. A slower encoder can search for a line that fits more of the texels.
+Imagine red and blue endpoints. The other choices are reddish purple and bluish purple. ==There is no green anywhere on that line==. One bright green texel in the block must change color, or the encoder has to choose different endpoints and make the red and blue worse. The demo picks the most distant pair as a starting point. A slower encoder can search for a line that fits more of the texels.
 
-This Python 3 program decodes a block you can inspect by hand. The four selectors repeat in every row. Change one selector bit and check which texel changes. The same program counts storage across the mip chain.
+This Python 3 program decodes a block you can inspect by hand. The four selectors repeat in every row. Change one selector bit and check which texel changes. The same program counts the memory of the texture with all its mip levels.
 
 ```python
 from struct import pack, unpack
@@ -56,16 +56,17 @@ Unpacks 16 pixels from 8 bytes, as a graphics card does.
 
 ## Where the money goes
 
-The 64-wide BC1 chain is **2,744 bytes**. Its last three levels, 4 × 4, 2 × 2 and 1 × 1, each take eight bytes. At width 65, each of the sixteen block rows needs one more block. That adds 128 bytes, all at the top level. The next width rounds down to 32 in both cases.
+With all its mip levels, the texture 64 texels wide takes **2,744 bytes** in BC1. Its last three levels, 4 × 4, 2 × 2 and 1 × 1, each take eight bytes, because ==even one texel needs a whole block==. At width 65, each of the sixteen block rows needs one more block. That adds 128 bytes, all at the top level. The next width rounds down to 32 in both cases.
 
-A 6 × 6 ==ASTC== footprint already needs eleven columns for 64 texels. The eleventh column has room for texels 60 through 65, so width 65 costs nothing extra. The 64 × 64 top level takes 11 × 11 × 16 = 1,936 bytes. The nominal rate of 128 / 36 bits per texel understates the storage for this particular image.
+In ==ASTC== with blocks of 6 × 6, the picture already needs eleven columns for 64 texels. The eleventh column has room for texels 60 through 65, so width 65 costs nothing extra. The 64 × 64 top level takes 11 × 11 × 16 = 1,936 bytes. That is more than the usual figure of 128 / 36 bits per texel suggests, because the last column and the last row of blocks are partly empty.
 
-These totals count encoded payload. Upload row alignment, allocation granularity, metadata and platform-specific mip layouts can all change the memory figure in a capture.
+These totals count only the packed blocks. A graphics card also rounds sizes up and adds data of its own, so a memory profiler can show a larger number.
 
 ## Find the source of a bad edge
 
-1. Compare the same mip at the same zoom in raw and compressed form. A halo already present in the raw mip suggests filtering or atlas padding.
-2. Shift the source by one texel, encode again and undo the shift when comparing. If the bad patch moves with the block boundary, inspect that block's palette.
-3. Test the target device's cooked format. A fallback to uncompressed pixels can erase a budget saving. For tangent normals, measure angular error after reconstructing and normalizing the vector. A small RGB error can still move a glossy reflection.
+1. Compare the same mip at the same zoom in raw and compressed form. If the raw mip already has a halo, look at the filtering or the padding of the atlas.
+2. Shift the source by one texel, encode again and undo the shift when comparing. If ==the bad patch moves with the block boundary==, look at the four colors of that block.
+3. Test the format that the game really uses on the target device. If the device does not support it, the texture may be unpacked to plain pixels, and the saving is gone.
+4. For normal maps, rebuild the direction, bring it back to length 1 and measure the error as an angle. A small error in the colors can still move a reflection on a glossy surface.
 
-The [Direct3D block compression guide](https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression) covers BC1 endpoint ordering and the alternative three-color mode. Arm's [ASTC format overview](https://github.com/ARM-software/astc-encoder/blob/main/Docs/FormatOverview.md) explains how partitions and interpolation weights spend a fixed block budget.
+The [Direct3D block compression guide](https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression) explains how the order of the two endpoints switches BC1 to another mode with three colors. Arm's [ASTC format overview](https://github.com/ARM-software/astc-encoder/blob/main/Docs/FormatOverview.md) explains how ASTC divides the 128 bits of a block.

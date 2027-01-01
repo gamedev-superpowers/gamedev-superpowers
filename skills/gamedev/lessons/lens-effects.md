@@ -14,7 +14,7 @@ Camera flaws that sell a mood when you can barely see them. Background for peopl
 
 ## Use it when
 
-Use a light vignette almost anywhere to frame the shot. Use grain for a filmic or gritty look, and in dark games to break up banding in gradients. Use chromatic aberration sparingly, as a flash when the player is hit or in a stylised camera look, more than as a constant layer.
+Use a light vignette almost anywhere to frame the shot. Use grain for a filmic or gritty look, and in dark games to break up banding in gradients. Use chromatic aberration sparingly, as a flash when the player is hit or in a stylized camera look, more than as a constant layer.
 
 ## Not when
 

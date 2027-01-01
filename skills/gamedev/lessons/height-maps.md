@@ -14,7 +14,7 @@ One gray image, a whole landscape. Background for people (explanation and intera
 
 ## Use it when
 
-Terrain and large outdoor ground; displacement on rocks, walls and floors seen up close or at grazing angles; any time an artist wants to paint shape instead of modeling it. Skip POM on surfaces seen head-on or from far away, where a normal map looks the same for a fraction of the cost.
+Terrain and large outdoor ground, and any time an artist wants to paint shape instead of modeling it. Also rocks, walls and floors seen up close or at a low angle, where the height map adds depth to a flat surface. One way to do that is parallax occlusion mapping (POM), which searches the height map for every pixel. Skip POM on surfaces seen head-on or from far away, where a normal map looks the same for a fraction of the cost.
 
 ## Not when
 

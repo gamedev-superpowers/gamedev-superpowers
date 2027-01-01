@@ -46,7 +46,7 @@ Use the engine's action system. Map every physical control to a named action (Ju
 
 ## Traps
 
-Reading only the end-of-frame state loses a quick press and release. Process events in order and queue the resulting edges for the consumer.
+Looking at the buttons only once per frame. A quick press and release between two looks is lost, so go through the input events in order and keep each press until the game has used it.
 
 ## In VR
 

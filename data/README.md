@@ -110,7 +110,7 @@ What a source is worth to this lesson stays in the lesson: `why`, `where` (the p
 - Say when a technique does not fit, and what else solves the same problem.
 - Write your own words. Quote at most a line, and name its author.
 - Leave out sentences that announce what follows, such as "In this lesson we will".
-- Mark the one to three terms a reader should remember with `==double equals==`, once, where they first appear in the text for people. Never inside code, headings or links.
+- Mark 3 to 6 places in `text` with `==double equals==`, so that somebody who reads only the marks gets the lesson. The site tells two kinds apart by length. A **term** of 1 to 3 words is a name to remember, marked where it first appears: it gets a color, and the quiz asks for it. A **phrase** of 4 to 9 words carries the point of its paragraph. Use both, and never mark code, headings or links.
 
 ## Everything else
 

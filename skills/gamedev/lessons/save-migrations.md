@@ -36,7 +36,7 @@ Give every save an integer version from the first public build. Parse into plain
 
 ## Traps
 
-Missing and explicitly zero are different. Keep the original bytes if a version is newer than the reader or validation fails.
+Treating a missing value and a saved zero as the same thing. Overwriting a save that comes from a newer version or fails a check: keep its original bytes.
 
 ## In VR
 

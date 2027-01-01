@@ -15,7 +15,7 @@ You can check the table with `y(n) = 10nh − 10h²n(n + 1)`, where h is the ste
 
 ## Carry the time you have left
 
-Give physics a fixed step and let the display run independently. A 40 ms frame with an empty accumulator buys two 60 Hz ticks. The remaining 6.67 ms counts toward the next tick. On a fast display a frame might buy zero ticks.
+==Give physics a fixed step== and let the display run at its own rate. The ==accumulator== is the account of time that has not been spent yet. A 40 ms frame with an empty accumulator buys two 60 Hz ticks. The remaining 6.67 ms counts toward the next tick. On a fast display a frame might buy zero ticks.
 
 The same rule applies to a button tap. A press that arrives on a zero-tick frame has to survive until a tick consumes it. If one frame runs three ticks, a single press should launch just one jump.
 
@@ -81,11 +81,11 @@ The same jump at 30, 60 and 144 frames per second. It reaches the same height ev
 5. The test checks that all three frame rates give 60 steps and the same height.
 ```
 
-All three runs print 60 ticks and a peak of 2.417 m. At 144 Hz the first picture arrives before the first tick. At 60 Hz it does too, by less than a nanosecond, because 1/60 of a second does not fit into whole nanoseconds. Move the line that clears `pending` outside the loop so it runs at the end of every frame. The 30 Hz test still passes, while the 60 and 144 Hz tests lose the jump.
+All three runs print 60 ticks and a peak of 2.417 m. At 144 Hz the first picture arrives before the first tick. At 60 Hz it does too, by less than a nanosecond, because 1/60 of a second does not fit into whole nanoseconds. Move the line that clears `pending` outside the loop so it runs at the end of every frame. The 30 Hz test still passes, while ==the 60 and 144 Hz tests lose the jump==.
 
 ## What the player sees between ticks
 
-At 144 pictures per second, 60 poses have to cover the whole second. Showing the newest pose directly holds some poses for two pictures and others for three. The returned `picture` blends the two latest poses using the fraction left over.
+At 144 pictures per second, 60 poses have to cover the whole second. Showing the newest pose directly holds some poses for two pictures and others for three. The returned `picture` ==blends the two latest poses== using the fraction left over.
 
 At a fraction of 0.4, you see a pose 40% of the way from the previous tick to the latest one. That is 0.6 ticks behind the latest **completed** tick, or one full tick behind **elapsed time** when no time has been discarded. Use the blended pose for drawing. Feeding it into the next collision step would make physics depend on display timing again.
 
@@ -99,4 +99,4 @@ The example limits each frame to five steps. A 110 ms hitch supplies 6.6 ticks. 
 
 The test gives every run the same command on the same tick. A single pending bit merges multiple presses before a tick. Queue timestamped events if their number or order matters. When an engine already owns the fixed update, use that callback and its timing rules.
 
-Two machines can still disagree on the order of simultaneous contacts or on arithmetic rounding. Box2D’s determinism tests exercise different compilers and CPU architectures. If you promise replay compatibility, test the same recording on every target you support.
+Two machines can still disagree on the order of simultaneous contacts or on arithmetic rounding. Box2D’s determinism tests exercise different compilers and CPU architectures. If you promise replay compatibility, ==test the same recording on every target== you support.

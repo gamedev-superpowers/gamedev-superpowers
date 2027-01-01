@@ -1,8 +1,8 @@
 ## The skeletons that got dumber
 
-A change goes into ==Sea of Thieves==, and skeletons start to forget you the moment something blocks their view. The programmer watched them before submitting, on an open test level with nothing to hide behind. The testers saw nothing odd either. Weeks later, players post that the skeletons seem less aggressive. By then thousands of other changes sit between the bug and its cause.
+A change goes into Sea of Thieves, and skeletons start to forget you the moment something blocks their view. The programmer watched them before submitting, on an open test level with nothing to hide behind. The testers saw nothing odd either. Weeks later, players post that the skeletons seem less aggressive. By then thousands of other changes sit between the bug and its cause.
 
-Robert Masella tells that story in [Rare's GDC 2019 talk](https://media.gdcvault.com/gdc2019/presentations/Masella_Robert_AutomatedTestingOf.pdf). The first instinct, "we should play more carefully", does not scale: every change would have to be played in every place by someone who remembers how it used to feel. A test remembers. It builds the situation, runs the real game and checks the one thing that must stay true.
+Robert Masella tells that story in [Rare's GDC 2019 talk](https://media.gdcvault.com/gdc2019/presentations/Masella_Robert_AutomatedTestingOf.pdf). The first instinct, "we should play more carefully", does not scale: every change would have to be played in every place by someone who remembers how it used to feel. A test remembers. It builds the situation, runs the real game and ==checks the one thing that must stay true==.
 
 ## Pick the smallest test that can fail
 
@@ -16,7 +16,7 @@ Do the arithmetic before you choose. The Sea of Thieves suite shown in the talk 
 
 ## A game and its tests
 
-This is a whole platformer in the smallest form that still has a jump, a pit and a ==coyote time== window, followed by its tests. Save it as `jumptests.py` and run `python jumptests.py`. It needs Python 3.7 or later and nothing else.
+This is a whole platformer in the smallest form that still has a jump, a pit and ==coyote time== (a jump still counts for a moment after the ledge), followed by its tests. Save it as `jumptests.py` and run `python jumptests.py`. It needs Python 3.7 or later and nothing else.
 
 ```python
 """A small platformer and its tests. Run: python jumptests.py"""
@@ -186,7 +186,7 @@ The second half of that output is the part people skip. A test that has never fa
 
 ## What makes these tests hold
 
-**They assert outcomes.** "The player is alive on the far side" survives a rewrite of the jump code. "`air_time` is 0.0667 on frame 44" does not. Rare's talk walks through the trap: a test turns a ship's wheel and checks it on the same frame, a refactor applies the turn one frame later, and the test fails although the wheel still works.
+**They assert outcomes.** "The player is alive on the far side" ==survives a rewrite of the jump code==. "`air_time` is 0.0667 on frame 44" does not. Rare's talk walks through the trap: a test turns a ship's wheel and checks it on the same frame, a refactor applies the turn one frame later, and the test fails although the wheel still works.
 
 **The design number is written in the test.** `1.2 <= highest <= 1.5` comes from what the levels were built for. Computing the expected height from `jump_speed` would agree with any value you typed, and catch nothing.
 
@@ -204,7 +204,7 @@ The second half of that output is the part people skip. A test that has never fa
 | Unreal | Automation tests, latent commands, Functional Test actors | `UnrealEditor-Cmd.exe MyGame.uproject -ExecCmds="Automation RunTests MyGame; Quit" -unattended -nullrhi` |
 | Godot | GUT, gdUnit4 or a probe scene | `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit` |
 
-Three traps cost an afternoon each. In Unity, adding `-quit` to a test run closes the editor before the tests finish. In Godot, `Input.action_press` changes what `Input.is_action_pressed` reports but does not call `_input`, so use `Input.parse_input_event` for code that listens for events. With no rendering, as under `-nullrhi`, you cannot test what the screen shows.
+Three traps cost an afternoon each. In Unity, adding `-quit` to a test run closes the editor before the tests finish. In Godot, `Input.action_press` changes what `Input.is_action_pressed` reports but does not call `_input`, so use `Input.parse_input_event` for code that listens for events. With no rendering, as under `-nullrhi`, you ==cannot test what the screen shows==.
 
 The plugin's `game-verify` skill carries probes for each engine and for web games. A web game can expose its state and a step function on a development build and be driven from Playwright.
 
@@ -214,13 +214,13 @@ A ==flaky test== passes and fails on the same code. It costs more than no test, 
 
 Rare's build system retried a failed test once. If it failed again, the build went red. A test that kept failing went to quarantine: it still ran, but no longer blocked anyone, and its author was told. If nobody fixed it in time, it was deleted. [Martin Fowler's advice](https://martinfowler.com/articles/nonDeterminism.html) adds a limit on how many tests may sit in quarantine, so it cannot become a place where coverage goes to die.
 
-A retry hides a flaky test; it does not fix one. Look for a fixed wait, shared state, a clock or an unseeded random number. Sometimes the game is at fault: a race that fails one run in thirty will also fail for one player in thirty.
+==A retry hides a flaky test==; it does not fix one. Look for a fixed wait, shared state, a clock or an unseeded random number. Sometimes the game is at fault: a race that fails one run in thirty will also fail for one player in thirty.
 
 ## What it costs and what it cannot do
 
 Rare's account is frank about the price. Tests take time to write and infrastructure to run. They slow down work while you are still searching for what is fun, so the team prototyped on separate branches without them. And a suite does not see a bad animation, a muddy sound or a jump that is correct and dull. People do that.
 
-The return they reported: the time to verify a build fell from 10 days on Kinect Sports Rivals to a day and a half on Sea of Thieves, and the full-time test team went from 50 to 17. Those are two different games and a changed way of working, so read them as one studio's result and not a promise.
+The return they reported: the time to verify a build fell from 10 days on Kinect Sports Rivals to a day and a half on Sea of Thieves, and the full-time test team went from 50 to 17. Those are two different games and a changed way of working, so ==read them as one studio's result== and not a promise.
 
 ## Questions to debug with
 

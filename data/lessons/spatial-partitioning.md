@@ -9,7 +9,7 @@ Compare every object with every other one (`for i in 0..N: for j in i+1..N`), an
 
 These were timed in JavaScript with Node 24, on one core of a Ryzen 7 5700X. C++ is faster, but the time grows in the same way.
 
-==Spatial partitioning== removes the pairs that are far apart before the game looks at any exact shape. Two things can go wrong. The structure may not suit the way your objects are spread out. Or every cell has a list of its own, and the program spends its time on allocating memory and on waiting for it.
+==Spatial partitioning== ==removes the pairs that are far apart== before the game looks at any exact shape. Two things can go wrong. The structure may not suit the way your objects are spread out. Or every cell has a list of its own, and the program spends its time on allocating memory and on waiting for it.
 
 ---
 
@@ -38,7 +38,7 @@ An AABB (axis-aligned bounding box) is an upright box around an object, and it d
 | Quadtree or octree | `O(N log N)` | `O(log N)` | Partly, because of objects on a border | Parts of a 2D terrain, voxel worlds with a lot of empty space |
 | BVH (AABB tree) | `O(N log N)` to build, `O(log N)` per update | `O(log N)`, the best for rays | Yes | Physics engines and ray tracing (Box2D, Jolt, Bullet) |
 
-Quadtrees and octrees have a weak spot. An object that lies on the line where the first cell is split `(x = 0)` fits into none of the smaller cells. It stays at the root of the tree, and every search in the whole world has to test it. A BVH splits up the objects and leaves the space alone, so each object is in exactly one leaf, wherever it lies.
+Quadtrees and octrees have a weak spot. An object that lies on the line where the first cell is split `(x = 0)` fits into none of the smaller cells. It stays at the root of the tree, and every search in the whole world has to test it. A BVH ==splits up the objects and leaves the space alone==, so each object is in exactly one leaf, wherever it lies.
 
 ---
 
@@ -46,7 +46,7 @@ Quadtrees and octrees have a weak spot. An object that lies on the line where th
 
 A grid over a large world has too many cells to store them all. A ==spatial hash== turns the coordinates of a cell into a number, and that number is its place in a table of a fixed size. Such a place is called a bucket.
 
-When all objects have about the same size, as bullets, particles or people in a crowd do, the version below is hard to beat. It counts the objects in each bucket and then writes them into one array, bucket after bucket (a counting sort). Nothing is allocated, there are no pointers to follow, and memory is read in order:
+When all objects have about the same size, as bullets, particles or people in a crowd do, the version below is hard to beat. It counts the objects in each bucket and then writes them into one array, bucket after bucket (a counting sort). ==Nothing is allocated==, there are no pointers to follow, and memory is read in order:
 
 ```cpp
 #include <algorithm>
@@ -195,7 +195,7 @@ Every object looks for its neighbors within a radius of 1, about 7 of them, in c
 | 5,000 | 26 ms | 7.2 ms | 4.7 ms | 0.09 ms |
 | 10,000 | 108 ms | 26 ms | 17 ms | 0.2 ms |
 
-The rebuild is the cheap part, so rebuild the grid from scratch on every step.
+The rebuild is the cheap part, so ==rebuild the grid from scratch on every step==.
 
 - Cell size: start with `cellSize ≈ 2 × queryRadius` (or `2 × maxEntityDiameter`). A search then touches at most `2³ = 8` cells. With cells half as wide as the radius it is up to `5³ = 125`. With much larger cells, each bucket holds many objects that are too far away to matter.
 - Small sets: for a few dozen boxes, such as one room or a layer of the interface, a plain loop over an array is faster than a tree. Walking a tree means reading from places all over memory, and branches that the CPU cannot predict.
@@ -211,4 +211,4 @@ The rebuild is the cheap part, so rebuild the grid from scratch on every step.
 - Writing `int(x / cellSize)` in place of `std::floor`. C++ then rounds toward zero, so `[-cellSize, 0)` and `[0, +cellSize)` both become cell `0`. Along the axes of the world, that cell holds twice as many objects as the others.
 - Sorting along the wrong axis in sweep and prune. If you sort by `X`, all objects in a tower overlap, and you are back at `O(N²)`. In each frame, pick the axis along which the objects are spread out the most.
 - Only stretching the boxes of a BVH. When bodies move across the map, the boxes above them grow until every node covers the whole level. Use boxes with a margin (fat AABBs) and rotate parts of the tree as you go. Or keep static and moving objects in two trees and rebuild each when it needs it (a two-level BVH).
-- Partitioning when there is little to search. An octree or BVH is not worth it for `20` enemies, `30` hitboxes in the interface or `16` players in an arena shooter. A plain `std::vector<AABB>` fits into the L1 cache, the fastest one in the CPU. A loop over it takes microseconds, and there is nothing to maintain.
+- Partitioning when there is little to search. An octree or BVH ==is not worth it== for `20` enemies, `30` hitboxes in the interface or `16` players in an arena shooter. A plain `std::vector<AABB>` fits into the L1 cache, the fastest one in the CPU. A loop over it takes microseconds, and there is nothing to maintain.

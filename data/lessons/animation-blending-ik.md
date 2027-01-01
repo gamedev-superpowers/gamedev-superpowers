@@ -9,20 +9,21 @@ p' = sum_i ( w_i * M_i * p )
 Now turn the wrist by `180°` around the X axis and leave the elbow at `0°`. Halfway down the forearm, both weights are `0.5`, so the two rotation matrices are averaged:
 
 ```text
-          [ 1   0   0 ]            [ 1   0   0 ]              [ 1  0  0 ]
-0.5 * R(0°) [ 0   1   0 ]  + 0.5 * R(180°) [ 0  -1   0 ]  =   [ 0  0  0 ]
-          [ 0   0   1 ]            [ 0   0  -1 ]              [ 0  0  0 ]
+      [ 1  0  0 ]         [ 1   0   0 ]     [ 1  0  0 ]
+0.5 * [ 0  1  0 ] + 0.5 * [ 0  -1   0 ]  =  [ 0  0  0 ]
+      [ 0  0  1 ]         [ 0   0  -1 ]     [ 0  0  0 ]
+        R(0°)               R(180°)
 ```
 
-The result is no longer a rotation. It sets Y and Z to zero, so every vertex of that ring moves onto the line through the bone. The forearm is pinched like the twisted end of a candy wrapper, and that is what the error is called: the candy-wrapper artifact.
+The result is no longer a rotation. It sets Y and Z to zero, so ==every vertex of that ring moves onto the bone==. The forearm is pinched like the twisted end of a candy wrapper, and that is what the error is called: the candy-wrapper artifact.
 
-Two more problems come from the animations themselves. A crossfade plays two of them at once, which doubles the work when a fight is busiest. And a walk that was made on a flat floor floats above stairs or cuts through them. Inverse kinematics (IK) can put the feet back on the ground. The next sections take these problems one after another.
+Two more problems come from the animations themselves. A crossfade plays two of them at once, which doubles the work when a fight is busiest. And a walk that was made on a flat floor floats above stairs or cuts through them. Inverse kinematics (IK) can put the feet back on the ground.
 
 ---
 
 ## Dual-quaternion skinning
 
-The forearm collapses because the average of two rotation matrices is usually not a rotation. Dual-quaternion skinning, or DQS (Kavan et al., 2007), does without the matrices. A quaternion is four numbers that describe a rotation, and a pair of them can hold a rotation and a movement. When you blend such pairs, the result is still a rotation and a movement, so nothing can shrink. One bone is stored like this:
+The forearm collapses because the average of two rotation matrices is usually not a rotation. ==Dual-quaternion skinning==, or DQS (Kavan et al., 2007), does without the matrices. A quaternion is four numbers that describe a rotation, and a pair of them can hold a rotation and a movement. When you blend such pairs, the result is still a rotation and a movement, so nothing can shrink. One bone is stored like this:
 
 ```text
 q_hat = q_r + eps * q_d      where eps^2 = 0 (dual unit)
@@ -185,13 +186,13 @@ Hides the jump when a character switches from one animation to another. The new 
 4. In every frame, read the curve and add what is left of the gap to the new pose. After the end, add nothing.
 ```
 
-For the rotation of a bone, turn the difference `q_diff = q_old * conjugate(q_new)` into an axis and an angle. Let `InertialChannel` shrink the angle, and use `angleAxis(axis, remainingAngle) * q_new` in every frame. A transition now reads one set of clips where a crossfade reads two. When another transition interrupts it, the new one starts from the pose on screen, so blends never pile up.
+For the rotation of a bone, turn the difference `q_diff = q_old * conjugate(q_new)` into an axis and an angle. Let `InertialChannel` shrink the angle, and use `angleAxis(axis, remainingAngle) * q_new` in every frame. A transition now reads one set of clips where a crossfade reads two. When another transition interrupts it, the new one starts from the pose on screen, so ==blends never pile up==.
 
 ---
 
 ## Two-bone IK for arms and legs
 
-A leg is a hip `A`, a knee `B` and an ankle `C`, with two bones of fixed length, `L1 = |B - A|` and `L2 = |C - B|`. Say the ankle has to reach a target `T`. Then all three sides of the triangle are known, and a formula gives the answer without any search. The code below took about 20 nanoseconds per limb on a desktop CPU.
+A leg is a hip `A`, a knee `B` and an ankle `C`, with two bones of fixed length, `L1 = |B - A|` and `L2 = |C - B|`. Say the ankle has to reach a target `T`. Then all three sides of the triangle are known, and ==a formula gives the answer without any search==. The code below took about 20 nanoseconds per limb on a desktop CPU.
 
 1. Limit the distance `d = |T - A|` to the range from `|L1 - L2| + eps` to `L1 + L2 - eps`. Outside of it there is no such triangle, and `acos` would return `NaN`.
 2. Find the angle at the hip, between `A -> T` and `A -> B`, with the law of cosines: `cos(alpha) = (L1^2 + d^2 - L2^2) / (2 * L1 * d)`.
@@ -257,7 +258,7 @@ Bends a limb of two bones, such as a leg, so that its end reaches a target. No t
 
 A spine, a tail, a dragon's neck or a robot arm has 4 to 20 joints, and there is no such formula for it. Many older methods solve matrix equations again in every round of a search, which is expensive.
 
-FABRIK (Forward And Backward Reaching Inverse Kinematics, Aristidou & Lasenby 2011) only moves the joints along straight lines, so a round costs `O(N)`: twice the joints, twice the time. For random targets within reach, the code below came within a thousandth of the chain's length after about 3 rounds with 5 joints, 5 rounds with 10 joints and 9 rounds with 20 joints. Each round has two passes:
+==FABRIK== (Forward And Backward Reaching Inverse Kinematics, Aristidou & Lasenby 2011) only moves the joints along straight lines, so a round costs `O(N)`: twice the joints, twice the time. For random targets within reach, the code below came within a thousandth of the chain's length after about 3 rounds with 5 joints, 5 rounds with 10 joints and 9 rounds with 20 joints. Each round has two passes:
 
 1. Backward, from the end to the root. Put `p[N-1]` on the target. For `i = N-2` down to `0`, move `p[i]` along the line to `p[i+1]` until the bone between them has its length `L[i]` again.
 2. Forward, from the root to the end. Put `p[0]` back on its anchor. For `i = 1` to `N-1`, place `p[i]` at the distance `L[i-1]` from `p[i-1]`. In this pass, each bone also has to stay inside a cone around the direction of the bone before it, with a half-angle of `maxConeAngle`. So a tail or a spine cannot fold back through itself. A tight cone also puts targets close to the root out of reach, and then the chain stops short.

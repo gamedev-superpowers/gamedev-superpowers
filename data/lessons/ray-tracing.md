@@ -2,7 +2,7 @@
 
 Without any help, one ray through a mesh of 100,000 triangles takes 100,000 tests. At 1920×1080, with one camera ray, one shadow ray and one bounce ray per pixel, there are about 6.2 million rays per frame. That makes about 620 billion triangle tests per frame.
 
-A ==bounding volume hierarchy== (BVH) packs the triangles into boxes, and the boxes into larger boxes. The sides of the boxes run along the x, y and z axes, so they are called axis-aligned bounding boxes (AABBs). When a ray misses a box, that one cheap test rules out every triangle inside it. Where boxes overlap, a ray has to enter several of them. In the worst case it still tests every triangle.
+A ==bounding volume hierarchy== (BVH) packs the triangles into boxes, and the boxes into larger boxes. The sides of the boxes run along the x, y and z axes, so they are called axis-aligned bounding boxes (AABBs). When a ray misses a box, ==that one cheap test rules out every triangle== inside it. Where boxes overlap, a ray has to enter several of them. In the worst case it still tests every triangle.
 
 ---
 
@@ -39,7 +39,7 @@ Checks whether a ray hits a box.
 3. A ray that runs along a pair of walls never crosses them. For this pair, it only matters whether the ray starts between them.
 ```
 
-Visit the nearer child first. A hit in there shortens the ray, and then more distant boxes can often be skipped.
+==Visit the nearer child first.== A hit in there shortens the ray, and then more distant boxes can often be skipped.
 
 ### Ray against triangle (Möller–Trumbore)
 
@@ -99,7 +99,7 @@ Trying a split at every triangle takes `O(N log N)` time, because the triangles 
 
 ## Walking through the tree with a stack
 
-GPUs handle recursion badly, so the code keeps a small stack of its own: 32 to 64 node numbers (`uint32_t`) in registers or local memory. When a ray hits both children, it puts the far one on the stack and goes on with the near one:
+GPUs handle recursion badly, so the code keeps a small stack of its own: 32 to 64 node numbers (`uint32_t`) in registers or local memory. When a ray hits both children, it ==puts the far one on the stack== and goes on with the near one:
 
 ```cpp
 bool traceBVH(const BVH& bvh, Vec3 orig, Vec3 dir, float& tBest, int& hitTri) {
@@ -165,7 +165,7 @@ Ray tracing hardware is programmed through DXR, Vulkan Ray Tracing or Metal, and
 
 ## What goes wrong
 
-- A surface that shadows itself, known as shadow acne. A shadow ray or bounce ray that starts exactly at the hit point `P` often hits the same triangle again at `t ≈ 1e-6`. Move its start a little along the geometric normal (`P + N * eps`, scaled by distance in large worlds) and check `t > 0`.
+- A surface that shadows itself, known as ==shadow acne==. A shadow ray or bounce ray that starts exactly at the hit point `P` often hits the same triangle again at `t ≈ 1e-6`. Move its start a little along the geometric normal (`P + N * eps`, scaled by distance in large worlds) and check `t > 0`.
 - Boxes split by count. When small props sit next to large floor or wall triangles, equal halves can give boxes that overlap. SAH avoids that.
 - Shadow rays that search too long. A shadow ray does not need the nearest hit. It can stop at the first object between `0` and `distToLight`.
 - Nodes that do not fit the cache. A BVH node can be packed into exactly 32 bytes: `bmin` 12 B, `leftOrFirst` 4 B, `bmax` 12 B and `triCount` 4 B. Two of them then fill one 64-byte cache line, which reduces memory traffic.

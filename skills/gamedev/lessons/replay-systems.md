@@ -36,7 +36,7 @@ Choose an input log for repeatable simulation or sampled state for visual playba
 
 ## Traps
 
-Counting display frames loses commands when a frame runs several ticks. A state hash cannot restore a world. Sparse checks can miss brief errors. Comparing two playbacks alone can miss a mistake common to both.
+Counting display frames instead of ticks, which loses commands when one frame runs several ticks. Using a state hash as a save: it shows that two worlds differ and cannot bring one back. Checking so rarely that a short error comes and goes unseen. Comparing two playbacks only with each other, which misses a mistake that both make.
 
 ## In VR
 

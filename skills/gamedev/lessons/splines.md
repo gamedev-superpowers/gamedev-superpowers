@@ -14,7 +14,7 @@ Smooth curves through points, walked at constant speed. Background for people (e
 
 ## Use it when
 
-Use splines for anything that follows a smooth path: roads, rails, rivers, cables and pipes, camera dollies, patrol routes, fences and props placed along a line, and designer-editable paths in general. Do not use them for a physics trajectory (integrate it), for a route a pathfinder gives you (smooth the polyline afterwards if you must), or for a path that must stay inside a corridor: Catmull-Rom can overshoot, so use Bezier with explicit, clamped handles there. Lane edges are not splines of the center line either: an offset of a Bezier is not a Bezier, and an inner offset self-intersects when the curve's radius is smaller than the offset, so sample and polyline the edges.
+Use splines for anything that follows a smooth path: roads, rails, rivers, cables and pipes, camera moves, patrol routes, and fences or props placed along a line. Do not use them for a thrown object (let the physics move it) or for a route from a pathfinder (smooth it afterwards if you must). When a path must stay inside a corridor, Catmull-Rom can swing outside it, so use Bezier with handles you limit by hand. The edges of a road are not splines of its center line either. An inner edge crosses itself when the curve is tighter than the road is wide, so sample points along the center, move each one sideways and join them.
 
 ## Not when
 
@@ -36,7 +36,7 @@ Implement a Bezier segment (p0, h0, h1, p1) with eval(t) and tangent(t). Build s
 
 ## Traps
 
-Stepping t at a constant rate, so the speed changes with the spacing of the control points; walk by distance through an arc-length table. Using uniform Catmull-Rom on unevenly spaced points, which overshoots and makes loops and cusps; use the centripetal parameterization. Orienting a road, camera or train with the Frenet frame, which flips at inflections and is undefined on straights; use a rotation-minimizing frame and a separate roll. Joining Bezier segments with only C0 continuity, so velocity jumps at the joint; make handles collinear (G1) and, for cameras and rails, also match speed (C1) and curvature (G2) to avoid lateral jerks. Spacing extrusion rings by t instead of by distance, which stretches UVs and triangles; space by distance and add rings where curvature is high. Rebuilding the arc-length table every frame instead of when a point changes.
+Stepping t at a constant rate, so the speed changes with the spacing of the points: walk by distance through an arc-length table. Using uniform Catmull-Rom on unevenly spaced points, which overshoots and makes loops and spikes: use the centripetal version. Turning a road, camera or train with the Frenet frame, which flips where the bend changes side and has no answer on a straight: use a rotation-minimizing frame and a separate roll. Joining Bezier pieces that only touch, so the cart jerks at the joint: put the two handles in one line, and for cameras and rails also match the speed and the curvature. Placing the rings of a road mesh by t, which stretches its texture: place them by distance, with more where the curve is tight. Rebuilding the arc-length table every frame and not only when a point moves.
 
 ## Variants
 

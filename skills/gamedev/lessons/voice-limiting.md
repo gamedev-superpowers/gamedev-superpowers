@@ -37,7 +37,7 @@ Give every event a priority, a max instance count with a steal mode (oldest, qui
 
 ## Traps
 
-No instance limits, so twenty overlapping footsteps phase and clip. Stopping voices instead of virtualising them, so loops restart from the beginning when you return. Stealing the player's own feedback sounds. Ranking by priority only and ignoring distance. Testing voice counts in a quiet scene.
+No instance limits, so twenty overlapping footsteps phase and clip. Stopping voices instead of virtualizing them, so loops restart from the beginning when you return. Stealing the player's own feedback sounds. Ranking by priority only and ignoring distance. Testing voice counts in a quiet scene.
 
 ## Before raising the DSP buffer
 

@@ -2,7 +2,7 @@
 
 Also called: Bayer matrix, Bayer dithering, Floyd-Steinberg, error diffusion, blue noise, dither pattern, dither, screen-door transparency, alpha hash, color banding, debanding, Return of the Obra Dinn, banding.
 
-Trade a few more pixels for more shades, and keep the pattern still when the camera moves. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/ordered-dithering/
+Mix a few colors into many shades, and keep the pattern still when the camera moves. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/ordered-dithering/
 
 ## Symptoms
 

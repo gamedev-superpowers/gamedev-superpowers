@@ -58,7 +58,7 @@ When you find or are told about a bug, write the report before changing code: a 
 
 ## Traps
 
-A title such as "crash" or "it's broken" that nobody can search for. Writing your theory of the cause in place of what you saw. Leaving out the build, so a programmer hunts a bug that was fixed last week. Sorting by how annoying a bug felt instead of how many players meet it and what it costs them. Keeping every bug open for ever until nobody reads the list. Marking a bug fixed because the code changed, without running the steps again on a new build. Putting three bugs in one report, so it can never be closed. Marking everything urgent, which is the same as having no order.
+A title such as "crash" or "it's broken" that nobody can search for. Writing your theory of the cause in place of what you saw. Leaving out the build, so a programmer hunts a bug that was fixed last week. Sorting by how annoying a bug felt instead of how many players meet it and what it costs them. Keeping every bug open forever, until nobody reads the list. Marking a bug fixed because the code changed, without running the steps again on a new build. Putting three bugs in one report, so it can never be closed. Marking everything urgent, which is the same as having no order.
 
 ## In VR
 

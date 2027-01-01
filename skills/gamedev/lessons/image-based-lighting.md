@@ -15,7 +15,7 @@ Light a scene from a picture of the world around it. Background for people (expl
 
 ## Use it when
 
-Use it for any physically based 3D game: it is the cheapest way to make metals, glass and glossy paint look like they belong in the scene, and it lights characters and props from the sky. Use a distant probe (one sky cubemap plus SH) outdoors and baked local reflection probes indoors, because a sky probe is infinitely far away and shows the sky inside a closet. Do not build the full pipeline for a flat-shaded, toon or pixel-art look or for a 2D game: a two-color hemisphere ambient (sky color on top, ground color below) is enough. If the engine already ships Sky Light, Environment or Reflection Probes, configure those; write your own prefilter only for a custom renderer, a web viewer or a target the engine does not cover. Do not use IBL as the only light for a big interior: add global illumination (lightmaps, probe volumes or Lumen) and specular occlusion.
+Use it for any physically based 3D game: it is the cheapest way to make metals, glass and glossy paint look like they belong in the scene. Use one sky picture outdoors and local probes indoors, because a sky probe is infinitely far away and shows the sky inside a closet. A toon, pixel-art or 2D game does not need it: two ambient colors, sky above and ground below, are enough. Most engines ship it as Sky Light, Environment or Reflection Probes, so set those up before you write your own. A big interior also needs global illumination (lightmaps, probe volumes or Lumen) and specular occlusion.
 
 ## Not when
 

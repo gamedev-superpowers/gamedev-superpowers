@@ -2,7 +2,7 @@
 
 Many PBR shaders have correct math and still look wrong, because their textures are loaded the wrong way.
 
-One wrong flag is enough. Colors are stored on a curve called ==sRGB==, and the GPU undoes that curve when it reads a texture marked `sRGB`. A roughness map holds plain numbers, so it has to be marked `Linear` (`UNORM`). If it is marked `sRGB` by mistake, the GPU applies about `x^2.2` to every value. Take a matte wall with a roughness of `0.50` (`128/255`):
+==One wrong flag is enough.== Colors are stored on a curve called ==sRGB==, and the GPU undoes that curve when it reads a texture marked `sRGB`. A roughness map holds plain numbers, so it has to be marked `Linear` (`UNORM`). If it is marked `sRGB` by mistake, the GPU applies about `x^2.2` to every value. Take a matte wall with a roughness of `0.50` (`128/255`):
 
 - The shader gets `0.50^2.2 ≈ 0.218` and not `0.50`.
 - The highlight formula (GGX) squares the roughness (`α = roughness²`), so `α` drops from `0.25` to `0.047`. The highlight gets `5.3×` narrower and `28×` brighter. Every matte brick and fabric in the game looks like wet plastic.
@@ -15,7 +15,7 @@ Memory goes wrong just as easily. Five `RGBA8` maps of `2048 × 2048` without co
 
 ## What each map means to the shader
 
-Each map feeds one part of the formula for the reflected light, the Cook-Torrance BRDF: `f = k_d · albedo / π + (D · F · G) / (4 · N·V · N·L)`. The first half is light that scatters inside the material, and the second half is the highlight:
+==Each map feeds one part of the formula== for the reflected light, the Cook-Torrance BRDF: `f = k_d · albedo / π + (D · F · G) / (4 · N·V · N·L)`. The first half is light that scatters inside the material, and the second half is the highlight:
 
 ```text
   Disk Texture           GPU Format    Color Space     Shader Role
@@ -33,19 +33,19 @@ In the packed map, ORM stands for occlusion, roughness and metallic. AO is ==amb
 
 | Map | Read as | Values | GPU format | Common mistake |
 | --- | --- | --- | --- | --- |
-| Base color | sRGB | Non-metals `0.02–0.87` linear (`sRGB 40–240`), metals `0.50–0.98` | `BC7_SRGB` (1 B/px) | Black at `0.0` or snow at `1.0`, shadows painted into the color |
-| Metallic | Linear | `0.0` for non-metal, `1.0` for bare metal, avoid `0.2–0.8` | `B` of the ORM map | Middle grays, which make plastic look like dirty chrome |
-| Roughness | Linear | `0.045–1.0`, never exactly `0.0` | `G` of the ORM map | Marked as sRGB, or `0.0`, which gives `0/0` and `NaN` |
+| Base color | sRGB | Non-metals `0.02` to `0.87` linear (`sRGB 40` to `240`), metals `0.50` to `0.98` | `BC7_SRGB` (1 B/px) | Black at `0.0` or snow at `1.0`, shadows painted into the color |
+| Metallic | Linear | `0.0` for non-metal, `1.0` for bare metal, avoid `0.2` to `0.8` | `B` of the ORM map | Middle grays, which make plastic look like dirty chrome |
+| Roughness | Linear | `0.045` to `1.0`, never exactly `0.0` | `G` of the ORM map | Marked as sRGB, or `0.0`, which gives `0/0` and `NaN` |
 | Normal | Linear | X and Y in `[-1, 1]`, `Z > 0` | `BC5_UNORM` (1 B/px) | Mixing DirectX maps (`-Y` in green) with OpenGL maps (`+Y` in green) |
 | AO | Linear | `[0.0, 1.0]` | `R` of the ORM map | Darkening direct sunlight with it. AO belongs to ambient light only |
 
-Metal and non-metal treat light differently. Wood, stone, skin and paint reflect about `4%` of it at the surface without tinting it (`F0 = 0.04`), and scatter the rest in the base color. Gold, copper and steel scatter nothing (their diffuse part is `0.0`) and tint the reflection itself (`F0 = BaseColor`). Two formulas cover both cases: `F0 = mix(vec3(0.04), baseColor, metallic)` and `kD = (1.0 - F) * (1.0 - metallic)`.
+==Metal and non-metal treat light differently.== Wood, stone, skin and paint reflect about `4%` of it at the surface without tinting it (`F0 = 0.04`), and scatter the rest in the base color. Gold, copper and steel scatter nothing (their diffuse part is `0.0`) and tint the reflection itself (`F0 = BaseColor`). Two formulas cover both cases: `F0 = mix(vec3(0.04), baseColor, metallic)` and `kD = (1.0 - F) * (1.0 - metallic)`.
 
 ---
 
 ## A complete shader in GLSL
 
-This fragment shader reads a packed ORM map and a normal map with 2 channels (BC5). It adds two things to the basic formula. Where the normal changes a lot within one pixel, it raises the roughness, so that distant edges do not sparkle (filtering by Kaplanyan and Hill). And it uses the height-correlated Smith GGX term for visibility, which says how much light the tiny bumps of the surface block. There `4 · N·V · N·L` cancels out, so nothing is divided by zero.
+This fragment shader reads a packed ORM map and a normal map with 2 channels (BC5). It adds two things to the basic formula. Where the normal changes a lot within one pixel, ==it raises the roughness==, so that distant edges do not sparkle (filtering by Kaplanyan and Hill). And it uses the height-correlated Smith GGX term for visibility, which says how much light the tiny bumps of the surface block. There `4 · N·V · N·L` cancels out, so nothing is divided by zero.
 
 ```glsl
 #version 450
@@ -149,7 +149,7 @@ Works out the color of one point of a surface, from its textures and one light.
 ```
 
 > [!IMPORTANT] Why the shader clamps roughness
-> Some GPUs run the shader in half precision (`float16`), where the smallest value that keeps its precision is `6.1 × 10⁻⁵`. GGX works with `α² = roughness⁴`, so a roughness of `0.02` gives `α² = 1.6 × 10⁻⁷`, which is rounded to `0.0`. Then `D = 0 / 0 = NaN`, and bloom spreads it into large black squares. With `roughness >= 0.045`, `α² ≈ 4.1 × 10⁻⁶` is safe in 32-bit floats. In half precision use `roughness >= 0.089`.
+> Some GPUs run the shader in half precision (`float16`), where the smallest value that keeps its precision is `6.1 × 10⁻⁵`. GGX works with `α² = roughness⁴`, so a roughness of `0.02` gives `α² = 1.6 × 10⁻⁷`, which such a GPU can turn into `0.0`. Then `D = 0 / 0 = NaN`, and bloom spreads it into large black squares. With `roughness >= 0.045`, `α² ≈ 4.1 × 10⁻⁶` is safe in 32-bit floats. In half precision use `roughness >= 0.089`.
 
 ---
 
@@ -162,13 +162,13 @@ Compare five separate `RGBA8` maps (`2048 × 2048` with all mip levels, `× 1.33
 | 5 uncompressed `RGBA8` maps | `5` (`20 B/px`) | `~106.7 MB` | `~166 MB` |
 | 3 packed maps (`BC7`, `BC5` and `BC1` for ORM) | `3` (`2.5 B/px`) | `~13.3 MB`, `8×` less | `~20.7 MB`, `8×` less |
 
-The order of the packed channels has a reason. `BC1` stores 5 bits for red, 6 for green and 5 for blue. Roughness usually has the finest gradients of the three, so it goes into `G`, with AO in `R` and metallic in `B`.
+==The order of the packed channels has a reason.== `BC1` stores 5 bits for red, 6 for green and 5 for blue. Roughness usually has the finest gradients of the three, so it goes into `G`, with AO in `R` and metallic in `B`.
 
 ---
 
 ## Common failure modes, and when to skip PBR
 
 - A normal map with the wrong green channel. Substance and Unreal use DirectX maps by default (`-Y` in green). Blender, Godot and glTF use OpenGL maps (`+Y` in green). With the wrong one, rivets look like dents and scratches stand out. To test it, light a normal map of a half sphere from above.
-- A dark rim between metal and non-metal. When a metal buckle and dark leather share a texture, filtering and mipmaps blend `metallic = 0.0` and `1.0` into `0.5` along the seam, and a greasy halo appears. Leave at least `8–16 px` between the pieces of the unwrapped mesh (UV islands) at 2K, or make the edge a little rougher.
+- A dark rim between metal and non-metal. When a metal buckle and dark leather share a texture, filtering and mipmaps blend `metallic = 0.0` and `1.0` into `0.5` along the seam, and a greasy halo appears. Leave at least `8` to `16 px` between the pieces of the unwrapped mesh (UV islands) at 2K, or make the edge a little rougher.
 - Normal maps in `BC1`. `BC1` puts all colors of a 4×4 block on one line, so X, Y and Z can no longer change on their own, and highlights on curved metal break into steps. Store normals in `BC5`, which gives X and Y their own 8-bit endpoints, and compute `Z` in the shader.
-- PBR where the style does not need it. Cel-shaded art, unlit interface and effects, and 2D games on cheap phones gain little from GGX and 3 maps in every pixel. It costs time and battery, and it works against the look you want.
+- PBR where the style does not need it. Cel-shaded art, unlit interface and effects, and 2D games on cheap phones gain little from GGX and 3 maps in every pixel. It costs time and battery, and ==it works against the look you want==.

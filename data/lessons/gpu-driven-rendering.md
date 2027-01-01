@@ -4,7 +4,7 @@ In a traditional renderer, the CPU goes through the objects of the scene one by 
 
 This is where the time goes:
 
-- Every draw call costs CPU time to cull, record and submit. That time grows with the number of objects in the scene, even when few of them end up on screen.
+- Every draw call costs CPU time to cull, record and submit. ==That time grows with the number of objects== in the scene, even when few of them end up on screen.
 - At 60 fps a frame lasts 16.7 ms. Say culling and recording take 1 µs per object (an example; measure your own): 10,000 objects cost 10 ms, and 50,000 cost 50 ms, before the GPU has drawn anything.
 - Meanwhile the GPU can sit idle, waiting for commands it could easily handle.
 - Hardware occlusion queries (`BeginQuery` / `GetQueryObject`) do not save the CPU. Their answer has to travel back from the GPU, so it stalls the pipeline or arrives a few frames late, and props pop in when the camera turns fast.
@@ -19,7 +19,7 @@ One `vkCmdDrawIndexedIndirectCount` (or `ExecuteIndirect` in DirectX 12) can dra
 
 1. Shared geometry buffers. The vertices of all static meshes go into one large storage buffer, and their indices into one large index buffer. Each mesh is then three numbers, 12 bytes: `{indexCount, firstIndex, vertexOffset}`.
 2. Materials that are looked up by number. `gl_DrawID` (or `firstInstance` / `gl_BaseInstance`) tells the vertex and fragment shaders which draw they belong to. With it, they find the transform matrix, the material and the textures of the object in global arrays. This is called bindless, because nothing has to be bound between two meshes.
-3. Occlusion culling in two phases. It uses a ==depth pyramid== (hierarchical Z-buffer, or Hi-Z), which is the depth buffer plus a chain of smaller and smaller copies, so that a few reads can test a whole object. The only pyramid that exists when a frame starts is the one of the last frame, and it is out of date wherever something has moved. So the renderer draws, builds a new pyramid and tests the rejected objects again. No object appears a frame late, and the CPU never has to read anything back:
+3. ==Occlusion culling in two phases.== It uses a ==depth pyramid== (hierarchical Z-buffer, or Hi-Z), which is the depth buffer plus a chain of smaller and smaller copies, so that a few reads can test a whole object. The only pyramid that exists when a frame starts is the one of the last frame, and it is out of date wherever something has moved. So the renderer draws, builds a new pyramid and tests the rejected objects again. No object appears a frame late, and the CPU never has to read anything back:
 
 ```text
   All N Instances (SSBO)
@@ -51,7 +51,7 @@ One `vkCmdDrawIndexedIndirectCount` (or `ExecuteIndirect` in DirectX 12) can dra
 
 ## A culling shader in GLSL
 
-This Vulkan GLSL 4.60 compute shader culls instances in parallel. It projects each bounding sphere onto the screen, picks the level of the pyramid where the sphere covers at most 2×2 texels, and appends one `VkDrawIndexedIndirectCommand` for every instance that survives.
+This Vulkan GLSL 4.60 compute shader culls instances in parallel. It projects each bounding sphere onto the screen, picks the level of the pyramid where the sphere covers at most 2×2 texels, and appends one draw command (`VkDrawIndexedIndirectCommand`) for every instance that survives.
 
 ```glsl
 #version 460
@@ -203,7 +203,7 @@ Ubisoft published timings for a stress scene (SIGGRAPH 2015): 250,000 separate m
 | GPU in total | 2.3 ms | |
 | CPU in total | 0.2 ms on one core | |
 
-The last row shows the gain: a quarter of a million objects for 0.2 ms of CPU time. In Assassin's Creed Unity itself, the same talk reports 1 to 2 orders of magnitude fewer draw calls, but less than 10% off the GPU's geometry work.
+The last row shows the gain: ==a quarter of a million objects== for 0.2 ms of CPU time. In Assassin's Creed Unity itself, the same talk reports 1 to 2 orders of magnitude fewer draw calls, but less than 10% off the GPU's geometry work.
 
 Culling itself is mostly reading memory. At 32 bytes per instance, 100,000 instances are 3.2 MB per pass, so keep `InstanceData` small.
 
@@ -219,4 +219,4 @@ To go further, split large meshes into ==meshlets==, small pieces with typically
 - Testing the center of the sphere instead of its nearest point (`-centerV.z - radius`). The center of a large object can lie behind a thin pillar while the front of the object sticks out before it. The object is then culled although you can see it.
 - Too many kinds of material. One `DrawIndexedIndirectCount` runs with one pipeline state object. If 10,000 objects use 400 different shaders and blend states, you still need 400 calls. Draw all opaque geometry with one large shader, or use a visibility buffer: write `triangleID + instanceID` with a single pipeline, then shade the materials in a full-screen compute pass.
 - A missing barrier between the compute pass and the draw. The graphics queue reads `OutDraws` and `DrawCounter`. Without a `COMPUTE_SHADER → DRAW_INDIRECT` pipeline barrier, it may read them too early, and you get broken geometry, no geometry or a GPU that hangs.
-- Using it for a small game. Up to a few thousand objects (most 2D games, stylized indie games, small indoor arenas), frustum culling on the CPU plus instancing is simpler. It is easier to debug in RenderDoc and never waits for a depth pyramid. On older targets such as WebGL2 and OpenGL ES 3.0 you have no choice, because they lack compute shaders and `DrawIndirectCount`.
+- ==Using it for a small game.== Up to a few thousand objects (most 2D games, stylized indie games, small indoor arenas), frustum culling on the CPU plus instancing is simpler. It is easier to debug in RenderDoc and never waits for a depth pyramid. On older targets such as WebGL2 and OpenGL ES 3.0 you have no choice, because they lack compute shaders and `DrawIndirectCount`.

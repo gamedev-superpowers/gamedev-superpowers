@@ -30,7 +30,7 @@ Pick the axis along which the boxes are most spread out. Keep an array of boxes 
 
 ## Traps
 
-At equal coordinates, processing ends before starts loses touching pairs. Use a stable tie rule that matches your contact policy. Sorting from scratch on every step throws away the main gain: boxes move little, so last step's order is almost right.
+Crossing out one box before writing down another that starts at the same coordinate, which loses pairs that just touch. Decide whether touching counts, and sort equal edges to match. Sorting from scratch on every step, which throws away the main gain: boxes move little, so the last step's order is almost right.
 
 ## In VR
 

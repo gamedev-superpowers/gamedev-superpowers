@@ -2,7 +2,7 @@
 
 Also called: brainstorming, divergent thinking, convergent thinking, incubation, creative block, take a walk, ideation phases, diverge then converge, creative process, defer judgment, scratch scene for experiments.
 
-Separate generating from judging — and take walks. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/divergence-and-incubation/
+Collect ideas first, judge them later, and take a walk in between. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/divergence-and-incubation/
 
 ## Symptoms
 
@@ -34,7 +34,7 @@ Run ideation in three timed blocks: 20 minutes of pure divergence (target 15+ sk
 
 ## Traps
 
-Opening a brainstorm by debating feasibility and edge cases on idea #1. Staring at a broken design doc for six straight hours hoping brute force will unlock a fresh angle. Never converging — endlessly collecting moodboards and ideas without committing to a prototype.
+Opening a brainstorm by debating feasibility and edge cases on idea #1. Staring at a broken design doc for six straight hours hoping brute force will unlock a fresh angle. Never converging: endlessly collecting moodboards and ideas without committing to a prototype.
 
 ## In VR
 

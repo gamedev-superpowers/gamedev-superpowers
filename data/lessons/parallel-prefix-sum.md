@@ -18,7 +18,7 @@ The plain loop needs `n − 1` additions in `n − 1` steps. It wastes no additi
 
 Hillis and Steele's version is the simplest parallel one. In step `d`, every element adds the element `2^d` places to its left. After `log2(n)` steps, each element holds the sum of everything up to and including itself. That is only 20 steps for a million elements. But every step touches almost every element, so the total is about `n × log2(n)` additions, 20 million instead of 1 million.
 
-Blelloch's version (1990) is work-efficient, which means that it needs about as few additions as the loop. It treats the row as the bottom of a tree and goes through that tree twice:
+Blelloch's version (1990) is ==work-efficient==, which means that it needs about as few additions as the loop. It treats the row as the bottom of a tree and goes through that tree twice:
 
 1. Up-sweep (reduce). Add pairs, then pairs of pairs, and store the partial sums in place. The last element ends up holding the total.
 2. Down-sweep. Set the last element to 0, then walk back down the tree. Each node passes its value to its left child, and passes `value + old left child` to its right child.
@@ -28,7 +28,7 @@ That is `2 × log2(n)` steps and about `2n` additions: twice the work of the loo
 | n = 1,048,576 | Steps (depth) | Additions (work) |
 | --- | --- | --- |
 | Sequential | 1,048,575 | 1,048,575 |
-| Hillis–Steele | 20 | ≈ 19.9 million |
+| Hillis and Steele | 20 | ≈ 19.9 million |
 | Blelloch | 40 | ≈ 2.1 million |
 
 On a GPU, additions cost bandwidth and power, and steps cost barriers. Inside one workgroup of 256 threads, the extra additions of Hillis and Steele are cheap, and the simpler code often wins. For a million elements, only a work-efficient version keeps up.
@@ -37,7 +37,7 @@ On a GPU, additions cost bandwidth and power, and steps cost barriers. Inside on
 
 ## Blelloch's scan on the CPU
 
-Write the algorithm on the CPU first and test it against the plain loop. The GPU version is the same index math with a barrier between steps.
+Write the algorithm on the CPU first and test it against the plain loop. The GPU version is ==the same index math with a barrier between steps==.
 
 ```js
 // Exclusive Blelloch scan, in place. Works for any length: pads to a power of two.
@@ -83,7 +83,7 @@ Turns a list of numbers into running totals: each place gets the sum of everythi
 
 ## One workgroup scans 512 elements
 
-Each thread loads two elements into shared memory, the small fast memory of its workgroup. The tree runs there, and a barrier separates every level. This WGSL kernel scans 512 numbers per workgroup and writes each block's total to a second buffer:
+Each thread loads two elements into shared memory, the small fast memory of its workgroup. The tree runs there, and ==a barrier separates every level==. This WGSL kernel scans 512 numbers per workgroup and writes each block's total to a second buffer:
 
 ```wgsl
 const N: u32 = 512u;                       // elements per workgroup, 2 per thread
@@ -144,7 +144,7 @@ The index pattern is the GPU Gems 3 one (Harris, Sengupta and Owens 2007). On NV
 
 ## Arrays larger than a workgroup
 
-A workgroup can scan its own block, but blocks cannot wait for each other inside one dispatch. The classic answer is three dispatches:
+A workgroup can scan its own block, but blocks cannot wait for each other inside one dispatch. The classic answer is ==three dispatches==:
 
 1. Scan the blocks. The kernel above scans each block on its own and writes its total to `sums`.
 2. Scan the block totals. 1,048,576 elements are 2,048 blocks of 512; one more workgroup (or a recursive call) scans those 2,048 totals.
@@ -158,7 +158,7 @@ The catch is portability. In a look-back, a block waits in a loop for a value th
 
 ## Packing the living particles
 
-Packing them is called stream compaction. With an exclusive scan of the "alive" flags it takes two lines:
+Packing them is called ==stream compaction==. With an exclusive scan of the "alive" flags it takes two lines:
 
 ```wgsl
 // after scanning alive[] into slot[]
@@ -169,7 +169,7 @@ if (alive[i] == 1u) { packed[slot[i]] = particles[i]; }
 Closes the gaps in a list of particles. Each living particle knows how many living ones come before it, and this number is its new place. All of them can move at the same time, because no two get the same place.
 ```
 
-This needs no atomics, and the count never leaves the GPU. The order is stable: survivors keep their places relative to each other, which matters for transparent sorting and determinism. Radix sort does the same for each digit: scan the digit histograms, and every key knows its output slot.
+This needs no atomics, and ==the count never leaves the GPU==. The order is stable: survivors keep their places relative to each other, which matters for transparent sorting and determinism. Radix sort does the same for each digit: scan the digit histograms, and every key knows its output slot.
 
 ---
 

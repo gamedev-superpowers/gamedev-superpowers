@@ -59,7 +59,7 @@ Set a target run length for a new player and for a skilled one before tuning. Bu
 
 ## Traps
 
-Raising only speed, so every run ends the same way. Leaving no rest between waves. Tuning from your own play, when you are the most practised player the game will ever have. Never deciding whether the ramp has a ceiling: Space Invaders is as hard as it gets by its seventh round, and a player who can handle that can carry on.
+Raising only speed, so every run ends the same way. Leaving no rest between waves. Tuning from your own play, when you are the most practiced player the game will ever have. Never deciding whether the ramp has a ceiling: Space Invaders is as hard as it gets by its seventh round, and a player who can handle that can carry on.
 
 ## In VR
 
