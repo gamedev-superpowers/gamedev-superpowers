@@ -1,0 +1,105 @@
+---
+// The plugin for coding agents: how to get it, its own search to try, and what it does with a request.
+import Base from '../../layouts/Base.astro';
+import SuperButton from '../../components/SuperButton.astro';
+import { fill } from '../../lib/fill';
+import { installs, pluginIndex, QUESTIONS } from '../../lib/plugin';
+import { repositoryUrl, url } from '../../lib/site';
+import { lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { stripMarks } from '../../lib/markdown';
+import { brief, causesOf, createSearch } from '../../scripts/plugin-search';
+import '../../styles/plugin.css';
+
+const { language, t: { plugin: words, install } } = pageLanguage(Astro.url.pathname);
+const agents = installs.map(({ name, command }) => ({ name: name ?? words.others, command }));
+const [{ lesson: first }, ...others] = createSearch(pluginIndex)(QUESTIONS[0]);
+const nameOf = (slug: string) => lessonOrFallback(language, slug).name;
+const sprint = `${repositoryUrl}/blob/main/evals/sprint/README.md`;
+---
+
+<Base title={words.title} description={words.description}>
+  <div class="plug">
+    <section class="plug-get">
+      <div>
+        <h1 set:html={words.heading} />
+        <p class="plug-lead">{words.lead}</p>
+        <div class="plug-box plug-night" data-get>
+          <div class="plug-tabs" role="tablist" aria-label={install.choose}>
+            {agents.map(({ name, command }, index) => (
+              <button type="button" role="tab" id={`plug-tab-${index}`} aria-controls="plug-command" aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1} data-command={command}>{name}</button>
+            ))}
+          </div>
+          <div class="plug-command" role="tabpanel" id="plug-command" aria-labelledby="plug-tab-0"><code lang="en">{agents[0].command}</code></div>
+          <div class="plug-copy">
+            <SuperButton label={words.copy} large />
+            <p role="status">{words.paste}</p>
+          </div>
+        </div>
+        <ul class="plug-facts">{words.facts.map((fact) => <li>{fact}</li>)}</ul>
+      </div>
+      <div class="plug-robot">
+        <canvas aria-hidden="true"></canvas>
+        <img src={url('home/robot-fly.webp')} width="1300" height="1205" alt={words.robot} fetchpriority="high" />
+      </div>
+    </section>
+
+    <section class="plug-try" data-index={url('plugin/lessons.json')} data-names={language === 'en' ? undefined : url(`${language}/plugin/names.json`)} data-lessons={url('lessons/')}>
+      <header>
+        <h2 set:html={words.ask} />
+        <p>{words.askText}</p>
+      </header>
+      <div class="plug-asker plug-night">
+        <label class="visually-hidden" for="plug-ask">{words.placeholder}</label>
+        <input id="plug-ask" type="text" lang="en" autocomplete="off" spellcheck="false" placeholder={words.placeholder} value={QUESTIONS[0]} />
+      </div>
+      <div class="plug-examples" role="group" aria-label={install.example}>
+        {QUESTIONS.map((question, index) => <button type="button" aria-pressed={index === 0 ? 'true' : 'false'} data-question={question}>{words.questions[index]}</button>)}
+      </div>
+      <p class="plug-note" aria-live="polite" hidden></p>
+      <div class="plug-answer">
+        <div>
+          <a class="plug-picture" href={lessonAddress(language, first.slug)} tabindex="-1" aria-hidden="true" data-open><img src={first.picture} width="768" height="480" alt="" loading="lazy" /><span></span></a>
+          <h3>{nameOf(first.slug)}</h3>
+          <p data-tagline>{stripMarks(lessonOrFallback(language, first.slug).tagline)}</p>
+          <a class="btn btn-secondary" href={lessonAddress(language, first.slug)} data-open>{words.open}</a>
+          <div class="plug-also"><span>{words.also}</span>{others.slice(0, 3).map(({ lesson }) => <button type="button" data-slug={lesson.slug}>{nameOf(lesson.slug)}</button>)}</div>
+        </div>
+        <div>
+          <h3 data-head>{words.levers}</h3>
+          <ul lang="en">{causesOf(first).map(({ name, text }) => <li><span>{name && <b>{name}</b>} {text}</span></li>)}</ul>
+          <div class="plug-cards">
+            <div><h4>{words.avoid}</h4><p lang="en" data-avoid>{brief(first.avoid)}</p></div>
+            <div><h4>{words.check}</h4><p lang="en" data-check>{first.check}</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="plug-how">
+      <div>
+        <h2 set:html={words.how} />
+        <ol>{words.steps.map(([name, text]) => <li><div><b>{name}</b><p>{text}</p></div></li>)}</ol>
+      </div>
+      <div>
+        <h2 set:html={words.know} />
+        {words.answers.map(([question, answer], index) => (
+          <details name="plug-answers" open={index === 0}>
+            <summary>{question}</summary>
+            <p set:html={fill(answer, { test: sprint })} />
+          </details>
+        ))}
+        <div class="plug-more">
+          <a class="btn btn-secondary" href={repositoryUrl}>{words.code}</a>
+          <a class="btn btn-secondary" href={`${repositoryUrl}/issues`}>{words.report}</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import { mountGet, mountTry } from '../../scripts/plugin';
+
+  mountGet(document.querySelector<HTMLElement>('.plug-get')!);
+  mountTry(document.querySelector<HTMLElement>('.plug-try')!);
+</script>

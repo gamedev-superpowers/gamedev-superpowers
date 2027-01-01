@@ -404,6 +404,7 @@ const STATIC_PAGES = [
   'learn/',
   'learn/build/',
   'daily/',
+  'plugin/',
   'handbook/',
   'lessons/',
   'demos/',
