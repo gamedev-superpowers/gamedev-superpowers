@@ -668,13 +668,13 @@
   const BASKETS = [{ x: 300, pts: 1 }, { x: 420, pts: 2 }, { x: 540, pts: 3 }];
   define('player-motivation-sdt', {
     h: 330, play: { controls: 'hold Space to charge, release to throw, ← → to pick a basket', tap: 'Space' },
-    hint: 'One throwing game, three switches. Each one feeds or starves a need that self-determination theory says keeps people playing: autonomy (your choice), competence (you can see yourself improve) and relatedness (someone shares it).',
+    hint: 'One throwing game, three switches. Turn one off and see what goes missing from the picture. Each one feeds or starves a need that self-determination theory says keeps people playing: autonomy (your choice), competence (you can see yourself improve) and relatedness (someone shares it).',
     params: [
       { k: 'auto', label: 'Autonomy: you choose the basket', type: 'bool', v: true },
       { k: 'comp', label: 'Competence: you see where each throw lands', type: 'bool', v: true },
       { k: 'rel', label: 'Relatedness: a friend catches and cheers', type: 'bool', v: true },
     ],
-    init: () => ({ t: 0, pick: 1, charge: 0, charging: false, ball: null, last: [], marks: [], score: 0, throws: 0, fx: [], cheer: 0, buddy: 470, assigned: 1, bot: { wait: 0.6, n: 0, aim: 0 } }),
+    init: () => ({ t: 0, pick: 1, charge: 0, charging: false, ball: null, last: [], marks: [], score: 0, throws: 0, fx: [], cheer: 0, buddy: 470, assigned: 1, bot: { wait: 0.6, n: 10, aim: 0 } }),
     need(d) { const v = Math.sqrt((d * 900) / Math.sin(2 * 0.87)); return U.clamp((v - 260) / 440, 0, 1); },
     update(S, dt, P, I) {
       S.t += dt; U.fx.step(S.fx, dt); S.cheer -= dt;
@@ -682,8 +682,8 @@
       let press, hold, left = false, right = false;
       if (I.auto) {
         const bt = S.bot; bt.wait -= dt;
-        if (!S.charging && !S.ball && bt.wait <= 0) { press = true; if (P.auto) S.pick = bt.n % 3; bt.aim = this.need(BASKETS[P.auto ? S.pick : S.assigned].x - 80) + (Math.random() - 0.5) * (P.comp ? 0.24 * Math.exp(-bt.n / 8) + 0.03 : 0.24); }
-        hold = S.charge < bt.aim;
+        if (!S.charging && !S.ball && bt.wait <= 0) { press = true; if (P.auto) S.pick = bt.n % 3; bt.aim = this.need(BASKETS[P.auto ? S.pick : S.assigned].x - 107) + (Math.random() - 0.5) * (P.comp ? 0.24 * Math.exp(-bt.n / 8) + 0.03 : 0.24); }
+        hold = S.charge < Math.min(bt.aim, 0.99);
       } else { press = I.pressed.has('Space'); hold = I.keys.has('Space'); left = I.pressed.has('ArrowLeft'); right = I.pressed.has('ArrowRight'); }
       if (P.auto && !S.charging) S.pick = U.clamp(S.pick + (right ? 1 : 0) - (left ? 1 : 0), 0, 2);
       if (press && !S.ball && !S.charging) { S.charging = true; S.charge = 0; }
@@ -731,10 +731,10 @@
           if (on) U.glow(ctx, k.x, 250, 30, P.auto ? C.good : C.bad, 0.35);
           ctx.fillStyle = '#4d3226'; ctx.fillRect(k.x - 18, 256, 36, 14); ctx.fillStyle = on ? (P.auto ? C.good : C.bad) : '#b9834f'; ctx.fillRect(k.x - 20, 254, 40, 4);
           for (let p = 0; p < k.pts; p++) U.circle(ctx, k.x - (k.pts - 1) * 5 + p * 10, 282, 3, C.yellow);
-          if (on && !P.auto) U.tag(ctx, k.x, 230, 'assigned', C.bad);
+          if (on) U.tag(ctx, k.x, 226, P.auto ? 'I chose this' : 'assigned', P.auto ? C.good : C.bad);
         });
         if (P.comp) S.marks.forEach((m, k) => { ctx.globalAlpha = (k + 1) / S.marks.length; ctx.fillStyle = m.ok ? C.good : C.bad; ctx.fillRect(m.x - 4, 262, 8, 2); ctx.fillRect(m.x - 1, 259, 2, 8); ctx.globalAlpha = 1; });
-        if (P.rel) { const jump = S.cheer > 0 ? Math.abs(Math.sin(S.cheer * 9)) * 16 : 0; U.shadow(ctx, S.buddy, 270, jump, 18); U.hero(ctx, S.buddy, 270 - jump, { h: 26, color: C.pink, face: -1, air: jump > 2 }); if (S.cheer > 0) U.prop(ctx, 'heart', S.buddy, 230 - jump, 12); }
+        if (P.rel) { const jump = S.cheer > 0 ? Math.abs(Math.sin(S.cheer * 9)) * 16 : 0; U.shadow(ctx, S.buddy, 270, jump, 18); U.hero(ctx, S.buddy, 270 - jump, { h: 26, color: C.pink, face: -1, air: jump > 2 }); U.tag(ctx, S.buddy, 200 - jump, 'my friend', C.pink); if (S.cheer > 0) U.prop(ctx, 'heart', S.buddy, 232 - jump, 12); }
         U.shadow(ctx, 80, 270, 0, 18);
         U.hero(ctx, 80, 270, { h: 30, color: C.info, lean: S.charging ? -0.15 * S.charge : 0 });
         if (S.ball) {
@@ -745,7 +745,8 @@
         // power meter with the last release marked
         U.panel(ctx, 30, 40, 120, 18); U.bar(ctx, 36, 46, 108, 6, S.charging ? S.charge : 0, C.accent);
         if (P.comp && S.ball?.power != null) { ctx.fillStyle = C.ink; ctx.fillRect(36 + 108 * S.ball.power, 43, 2, 12); }
-        U.text(ctx, `${S.score}`, w - 16, 52, C.yellow, 14, 'right', U.MONO);
+        U.text(ctx, `score ${S.score}`, w - 16, 52, C.yellow, 14, 'right', U.MONO);
+        if (P.comp) { U.text(ctx, 'my last 8 throws', w - 16, 74, C.ink, 11, 'right'); for (let k = 0; k < 8; k++) U.circle(ctx, w - 21 - (7 - k) * 15, 90, 5, k < S.last.length ? (S.last[k] ? C.good : C.bad) : C.bg, C.ink); }
       });
     },
   });
