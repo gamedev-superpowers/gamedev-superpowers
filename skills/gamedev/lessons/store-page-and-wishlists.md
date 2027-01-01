@@ -80,3 +80,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [How Steam users see your game](https://www.gamedeveloper.com/business/how-steam-users-see-your-game) (Chris Zukowski). Notes from watching people shop: the four hover screenshots, skipped trailers, and the interface as a sign of genre.
 - [Visibility on Steam](https://partner.steamgames.com/doc/marketing/visibility) (Valve, Steamworks). What does and does not affect where a game appears. Wishlists mostly do not, outside lists such as Popular Upcoming.
 - [Store Page Written Description](https://partner.steamgames.com/doc/store/page/description) (Valve, Steamworks). How to write the short description: what is different first, details later, no dates.
+- [Updates to the Pre-Release Review Process](https://steamcommunity.com/groups/steamworks/announcements/detail/696528162820984746) (Valve, 2026). How long a build review took in November 2026, for your timeline.

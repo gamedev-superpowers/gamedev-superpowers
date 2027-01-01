@@ -43,7 +43,7 @@ Do the last comparison in the headset. The most detailed version often loses the
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Steal Like an Artist](https://openlibrary.org/works/OL16489931W) (Austin Kleon, 2012). Collecting and choosing influences.
 - [Generative AI Makes Creative Output More Homogeneous](https://dl.acm.org/doi/10.1145/3822301.3822304) (de Rooij and Biskjaer, 2026). The research on outputs growing alike.
+- [Steal Like an Artist](https://openlibrary.org/works/OL16489931W) (Austin Kleon, 2012). Collecting and choosing influences.
 - [The Art Spirit](https://openlibrary.org/works/OL4496831W) (Robert Henri, 1923). An old painter on trusting your own eye.
 - [Ways of Seeing](https://openlibrary.org/works/OL1980231W) (John Berger, 1972). How we look, and who taught us to.

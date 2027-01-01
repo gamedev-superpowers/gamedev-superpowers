@@ -59,8 +59,8 @@ Process clips of VR art are often shot in a flat editor view. Say so, and includ
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Effort heuristic](https://en.wikipedia.org/wiki/Effort_heuristic) (Wikipedia). The three 2004 experiments by Kruger and colleagues, with the hours each group was told.
 - [Bias against AI art can enhance perceptions of human creativity](https://www.nature.com/articles/s41598-023-45202-3) (C. Blaine Horton Jr, Michael W. White, Sheena S. Iyengar, 2023). Six experiments with 2,965 people on labels and value, including human-AI collaboration.
+- [Effort heuristic](https://en.wikipedia.org/wiki/Effort_heuristic) (Wikipedia). The three 2004 experiments by Kruger and colleagues, with the hours each group was told.
 - [Game Developer Falsely Accused of Using AI](https://www.plagiarismtoday.com/2026/04/07/game-developer-falsely-accused-of-using-ai/) (Jonathan Bailey, Plagiarism Today, 2026). Crime Scene Cleaner: the accusation, the bought assets and the studio's clarification.
 - [RPG dev pushes back against Steam review AI accusations](https://www.pcgamer.com/games/rpg/rpg-dev-pushes-back-against-steam-review-ai-accusations-we-poured-years-of-our-lives-into-this-game-and-only-worked-with-real-human-artists-on-everything) (PC Gamer). Shrine's Legacy, and how a denial led to more scrutiny.
 - [Blue Prince is 'the result of 8 years of development' not AI says publisher](https://www.pcgamer.com/games/puzzle/blue-prince-is-the-result-of-8-years-of-development-fuelled-my-imagination-and-creativity-not-ai-says-publisher) (PC Gamer). A publisher's short, flat answer after an article that was later corrected.

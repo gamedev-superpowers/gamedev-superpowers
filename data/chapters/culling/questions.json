@@ -16,6 +16,24 @@
      "The bounding box of the tower is too small, so the game drops it too early"
     ],
     "why": "The tower is off screen, but its shadow still falls into the view. When the game draws shadows, it has to test each object against the light's view, because the camera's view says nothing about them. A larger shadow image only makes shadows sharper. The tower really has left the screen, so its box is right."
+   },
+   {
+    "question": "You turn your back on a town, and the frame rate goes up. You look at a high wall with the same town behind it, and the frame rate stays low. Why?",
+    "answers": [
+     "The town is inside the view, and this test ignores walls",
+     "The wall is so large that it costs as much as the town",
+     "The town is too near for its boxes to leave the view"
+    ],
+    "why": "Frustum culling only asks whether something is inside the camera's pyramid of space. What a wall hides is the job of occlusion culling. A wall is a handful of triangles, and the town costs the same whether it is near or far, as long as it lies in front of you."
+   },
+   {
+    "question": "To save time, somebody lets guards that are not drawn skip their AI as well. What will players notice?",
+    "answers": [
+     "Guards never come after them from behind",
+     "Guards flicker at the edges of the screen",
+     "Guards lose their shadows when they turn"
+    ],
+    "why": "Not being in view is a reason to skip drawing, and not a reason to stop existing. A guard behind the player should still walk, listen and count down. Flicker at the edge comes from boxes that are too small, which is another mistake."
    }
   ]
  },
@@ -36,6 +54,24 @@
      "Fade from one version to the other whenever the size is near the limit"
     ],
     "why": "The statue sits right at the limit, and every sway crosses it. With a gap between the two limits, a small sway no longer reaches the other one. A check once per second still switches back and forth, only more slowly. A fade draws both versions for as long as the player stands there."
+   },
+   {
+    "question": "A mountain village still runs badly after you gave every house three simpler versions. Nearly all houses on screen use the full one. What do you look at first?",
+    "answers": [
+     "The size at which the first switch happens",
+     "The number of triangles in the last version",
+     "The fade that hides the change between two"
+    ],
+    "why": "The simpler versions are there and almost nobody uses them, so the first switch comes too late. Making the last version even simpler helps only the few houses that are far away. The fade is for the eye, and for a moment it draws both versions."
+   },
+   {
+    "question": "A knight far away is drawn with 300 triangles in place of 20,000. A crowd of five hundred such knights is still slow on the CPU. What did the simpler version keep?",
+    "answers": [
+     "All of the bones, which move in every frame",
+     "All of the textures, which load every frame",
+     "All of the corners, which the camera has hidden"
+    ],
+    "why": "Triangles are only one part of the cost. A knight ten pixels tall does not need fingers, so use fewer bones and update the animation less often. Textures stay in memory once they are loaded, and the corners are already gone."
    }
   ]
  },
@@ -56,6 +92,15 @@
      "The depth image is drawn only in every fourth frame, to save traffic to the memory"
     ],
     "why": "In the previous frame the door was closed, so the test says that everything behind it is hidden. A fast turn of the camera causes the same gap. The cure is two-phase culling: draw what was visible, then test the skipped objects again against the new depth. The things were in view all the time, only covered, and the image is drawn in every frame."
+   },
+   {
+    "question": "You turn on occlusion culling in a wide desert with a few small rocks. The picture is the same, and each frame takes 0.6 ms longer. What is going on?",
+    "answers": [
+     "Almost nothing hides behind anything, so the test is wasted",
+     "The rocks are not marked as things that may hide the others",
+     "The test throws out the rocks, and they are drawn again later"
+    ],
+    "why": "The test has a price in every frame, and it pays off when large things hide many others. In open land you see nearly everything. Small rocks marked as occluders would hide next to nothing and make the test longer. Turn it off here, and use it in the city."
    }
   ]
  },
@@ -76,6 +121,24 @@
      "It stores per-pixel depth per cell, so blasting an opening invalidates only neighboring pixels"
     ],
     "why": "A visibility leak breaks visuals immediately, so PVS errs on the side of keeping borderline cells. Dynamic doorways or breakable walls can be baked open, with optional runtime tests for closed doors."
+   },
+   {
+    "question": "Your guards ask the PVS whether they can see the player. They notice players who crouch behind a crate at the other end of the room. Why is the list the wrong tool?",
+    "answers": [
+     "It says what can be seen from somewhere in a room, not from here",
+     "It was made before the game shipped, when the room had no player",
+     "It knows only the crates that are large enough to hide a whole room"
+    ],
+    "why": "The list is made for drawing, so it says yes whenever any point of one room can see any point of another. For a guard, send a ray from the eyes to the player. A newer list would still know nothing about who stands where."
+   },
+   {
+    "question": "A warehouse of 200 meters is one single cell. From almost any place in it the game draws half of the map. The list has no mistakes. What do you change?",
+    "answers": [
+     "Split the warehouse into smaller cells",
+     "Make the list again, with finer tests",
+     "Add a second list for things that move"
+    ],
+    "why": "A cell lists everything that can be seen from any point in it, and a huge cell has many such points. Smaller cells each see less. Finer tests find the same rooms, because they really can be seen from somewhere in there. Cells that are too small cost memory and time to build."
    }
   ]
  },
@@ -96,6 +159,24 @@
      "Alternate rendering facing portals on even and odd frames using temporal reprojection"
     ],
     "why": "Every visible portal triggers another full scene pass and each pass can reveal several more portals. Capping recursion depth and pruning tiny or off-screen portals keeps worst-case cost predictable."
+   },
+   {
+    "question": "A player falls through a portal in the floor and comes out of one in a wall. They should fly forward into the room, but they drop straight down. What was not moved through the portal?",
+    "answers": [
+     "The velocity, which has to turn together with the player",
+     "The camera, which has to come out before the player does",
+     "The gravity, which has to point out of the second portal"
+    ],
+    "why": "The player was fast and the speed is still there, but it points down as it did before. Turn the velocity by the same rotation as the position and the view. Gravity pulls down in both rooms."
+   },
+   {
+    "question": "At the end of a long hallway hangs a mirror. On the screen it is 20 pixels wide, and still it costs the processor 5 ms per frame. Why so much?",
+    "answers": [
+     "The whole room is prepared and sent again, whatever the size",
+     "A mirror has to be drawn at full size and is then made smaller",
+     "A mirror far away needs more steps, because light has to travel"
+    ],
+    "why": "The processor picks the objects and sends the draw calls for a second view, and that work does not get smaller with the mirror. When a mirror is tiny on the screen, show a flat picture in it. Fewer pixels save time only on the graphics card."
    }
   ]
  },
@@ -116,6 +197,24 @@
      "Put the list on an object that is switched off, so that it loads later"
     ],
     "why": "An ordinary reference loads the thing it points to, even from an object that is switched off. A path or ID, also called a soft reference, loads nothing until you ask for it. The list itself is small, so compressing it saves almost nothing."
+   },
+   {
+    "question": "The arena is 300 MB. On your PC it is ready long before the door opens. Some players have a hard drive that reads 100 MB per second. How early must the loading start for them?",
+    "answers": [
+     "3 seconds or more before the player reaches the door",
+     "1 second before, because the drive reads while they walk",
+     "At the same spot as on your PC, because it runs by itself"
+    ],
+    "why": "300 MB at 100 MB per second take 3 seconds, so the trigger has to be at least 3 seconds of walking away. Loading in the background does not make the drive faster. Always test on the slowest drive that you support."
+   },
+   {
+    "question": "The boss was loaded in the background and is completely in memory. At the moment it appears, the game still stops for 90 ms. What takes the time now?",
+    "answers": [
+     "Creating the boss and sending its textures to the graphics card",
+     "Reading the file again, because a soft reference keeps only a path",
+     "Giving back the memory that was used while the boss was being read"
+    ],
+    "why": "Reading the file is only the first part. Creating all the parts of the boss and uploading large textures can still fall into a single frame. Spread them over several frames before the door opens. The file is not read again while the game holds on to the boss."
    }
   ]
  },
@@ -136,6 +235,24 @@
      "The GPU drops triangles far from the center. Set the far clip plane farther away"
     ],
     "why": "A 32-bit float has 24 binary digits, so its steps grow with the distance from zero: about 2 mm between 16.4 km and 32.8 km. Move everything back toward zero now and then, or subtract the camera's position in 64 bits before drawing. Streaming does not change the precision of a mesh, and the GPU drops what the camera cannot see, wherever the center is."
+   },
+   {
+    "question": "A player builds a hut, walks away and comes back. The hut is gone. Loading and dropping of the land work without a flaw. What is missing?",
+    "answers": [
+     "Changes have to be stored before the land is dropped",
+     "Land that was changed must never be dropped at all",
+     "Land has to be loaded again a bit before they arrive"
+    ],
+    "why": "What comes back from the disk is the land as it was made. Keep the changes in a small table and put them back after loading. If changed land is never dropped, memory fills up with every hut the player builds."
+   },
+   {
+    "question": "All loading runs in the background, and there is still a hitch of 40 ms when new land appears. The disk is hardly used at that moment. What do you look at?",
+    "answers": [
+     "How many objects are created in the same frame",
+     "How far away the land is when it is requested",
+     "How much larger the distance for dropping is"
+    ],
+    "why": "Reading is done, and then five hundred trees are created at once on the main thread. Give it a limit, such as 1.5 ms per frame, and finish the rest in the next ones. An earlier request moves the hitch to another moment, and the gap between the distances only stops land from being loaded twice."
    }
   ]
  },
@@ -185,6 +302,24 @@
      "A wall cut in two gets new normals and shows a seam"
     ],
     "why": "Every split leaves an extra wall in the level for good. A tree that is a few levels deeper only costs a few more side tests. The order is right in every BSP tree, even or not. Both halves of a cut wall still face the same way, so their light does not change."
+   },
+   {
+    "question": "You stand on the right side of the first dividing line. A wall on the left side is 2 meters away from you. One on the right side is 30 meters away. Which of them comes first when you go from near to far?",
+    "answers": [
+     "The one on the right, because nothing on the left can hide it",
+     "The one on the left, because it is 28 meters closer to you",
+     "The one whose middle is closer, which needs another test"
+    ],
+    "why": "The tree does not measure distances. To hide something on your side, a wall on the other side would have to be between you and it, and the line rules that out. So your whole side comes first. The left wall is closer, but it is not in front of the right one."
+   },
+   {
+    "question": "You put a moving platform into the BSP tree of a level. Whenever it moves, the tree is built again, and the game stops for 300 ms. What do you do?",
+    "answers": [
+     "Keep the platform out of the tree, in a list of its own",
+     "Choose better dividing walls, so that fewer are cut in two",
+     "Build the tree only when the platform reaches its next stop"
+    ],
+    "why": "The tree is good because its walls never move and the work is done before the game starts. Things that move belong somewhere else, such as a grid. Better walls make the building a little quicker. Building at each stop still stops the game, and until then the order is wrong."
    }
   ]
  },

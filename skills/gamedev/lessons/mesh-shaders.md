@@ -77,6 +77,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [GPU-Driven Rendering Pipelines](https://advances.realtimerendering.com/s2015/aaltonenhaar_siggraph2015_combined_final_footer_220dpi.pdf) (Ulrich Haar, Sebastian Aaltonen (Ubisoft), 2015). Culling small triangle clusters on the GPU with compute, before mesh shaders existed: the route left when the hardware lacks them.
 - [Performance Comparison of Meshlet Generation Strategies](https://jcgt.org/published/0012/02/01/paper-lowres.pdf) (Mark Bo Jensen, Jeppe Revall Frisvad, J. Andreas Bærentzen, 2023). Measures how the way a mesh is cut into meshlets changes render time, from 70 thousand to 39 million triangles; local, greedy builders come out ahead on the NVIDIA hardware tested.
 - [How Northlight makes Alan Wake 2 shine](https://www.remedygames.com/article/how-northlight-makes-alan-wake-2-shine) (Remedy Entertainment, 2023). A shipped game's short account of its mesh shader pipeline with mesh and meshlet culling.
+- [Transform your geometry with Metal mesh shaders](https://developer.apple.com/videos/play/wwdc2022/10162/) (Apple, 2022). The same pipeline in Metal, where the task shader is called an object shader, with meshlet culling as the example.
+  - Verified fact: Metal has mesh shaders, with an object stage before the mesh stage, for generated geometry and for culling meshlets on the GPU.
 
 Shipped games:
 

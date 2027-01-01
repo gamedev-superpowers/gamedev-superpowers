@@ -82,6 +82,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Manifold Garden: Level Design in Impossible Geometry](https://www.youtube.com/watch?v=ed2zmmcEryw) (William Chyr, 2016, Minutes 2 to 5). One world with six gravities, and how color tells the player which one is on.
 - [Area3D](https://docs.godotengine.org/en/stable/classes/class_area3d.html) (Godot Engine contributors, Godot 4, SpaceOverride and gravity_point). Point gravity, priority and the ways one area can add to or replace another.
 - [Set Gravity Direction](https://dev.epicgames.com/documentation/en-us/unreal-engine/BlueprintAPI/Pawn/Components/CharacterMovement/SetGravityDirection) (Epic Games). Unreal's built-in way to give one character its own down.
+- [Manifold Garden review](https://www.pcgamer.com/manifold-garden-review/) (PC Gamer). A player's account of how color tells directions apart.
+  - Verified fact: Each direction of gravity has a color, and the surfaces and objects that align with it carry that color. The reviewer knew which way a red cube would fall, because it falls onto a red surface.
 
 Shipped games:
 

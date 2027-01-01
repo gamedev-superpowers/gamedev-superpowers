@@ -80,8 +80,8 @@ Use the larger projected size from the two eyes to choose one shared LOD. Check 
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Surface Simplification Using Quadric Error Metrics](https://doi.org/10.1145/258734.258849) (Michael Garland, Paul S. Heckbert, 1997). The edge-collapse simplifier used by most LOD generators (meshoptimizer, Simplygon-style tools).
 - [Level of Detail for 3D Graphics](https://www.sciencedirect.com/book/9781558608382/level-of-detail-for-3d-graphics) (Luebke, Reddy, Cohen, Varshney, Watson, Huebner, 2002, Part II Application (selection, transitions, hysteresis) and Part III Advanced issues (perceptual metrics)). The full reference on choosing screen-space error metrics, hysteresis and blending.
+- [Surface Simplification Using Quadric Error Metrics](https://doi.org/10.1145/258734.258849) (Michael Garland, Paul S. Heckbert, 1997). The edge-collapse simplifier used by most LOD generators (meshoptimizer, Simplygon-style tools).
 - [Progressive Meshes](https://doi.org/10.1145/237170.237216) (Hugues Hoppe, 1996). Continuous LOD via reversible edge collapses and geomorphing between levels.
 - [Nanite: A Deep Dive](https://advances.realtimerendering.com/s2021/Karis_Nanite_SIGGRAPH_Advances_2021_final.pdf) (Brian Karis, Rune Stubbe, Graham Wihlidal (Epic Games), 2021). How cluster-based, screen-space-error LOD removes discrete LOD switching entirely.
 - [meshoptimizer](https://github.com/zeux/meshoptimizer) (Arseny Kapoulkine). Fast production-quality simplifier and vertex cache optimizer for generating LODs.

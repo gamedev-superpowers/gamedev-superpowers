@@ -87,6 +87,7 @@ Screen-space AO can differ between the two eyes because each eye sees different 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Practical Real-Time Strategies for Accurate Indirect Occlusion](https://research.activision.com/publications/archives/practical-real-time-strategies-for-accurate-indirect-occlusion) (Jorge Jimenez, Xian-Chun Wu, Angelo Pesce, Adrian Jarabo, 2016). GTAO: horizon-based AO that matches ray-traced ground truth, a multi-bounce fit, and specular occlusion, all within a console budget.
+  - Verified fact: The paper reports 0.5 ms for the baseline GTAO on a PS4 at 1080p, with occlusion computed at half resolution and upsampled.
 - [Finding next gen: CryEngine 2](https://doi.org/10.1145/1281500.1281671) (Martin Mittring, 2007). Introduced screen-space ambient occlusion as shipped in Crysis.
 - [Image-space horizon-based ambient occlusion](https://doi.org/10.1145/1401032.1401061) (Louis Bavoil, Miguel Sainz, Rouslan Dimitrov, 2008). HBAO: marching the depth buffer to find horizon angles, the step between SSAO and GTAO.
 - [An ambient light illumination model](https://doi.org/10.1007/978-3-7091-6453-2_5) (S. Zhukov, A. Iones, G. Kronin, 1998). The 'obscurance' model that ambient occlusion grew from: ambient light reduced by nearby geometry within a distance.
