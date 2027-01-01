@@ -64,7 +64,7 @@
         for (const s of [-1, 1]) { c.fillStyle = U.grad(c, 0, 258, 0, 300, [[0, 'rgba(160,225,255,.9)'], [1, 'rgba(90,150,255,0)']]); c.beginPath(); c.moveTo(thrust + s * 27 - 7, 256); c.lineTo(thrust + s * 27, 302); c.lineTo(thrust + s * 27 + 7, 256); c.fill(); }
         c.imageSmoothingQuality = 'high'; c.drawImage(painted(sh, cols), x + (w - SW) / 2, 22, SW, SH);
         let at = x; sh.forEach((v, k) => { const bw = v * w; c.fillStyle = css(cols[k]); c.fillRect(at, 312, bw + 0.5, 30); if (bw > 26) U.text(c, `${Math.round(v * 100)}%`, at + bw / 2, 332, { align: 'center', size: 13.5, w: 700, color: cols[k][0] > 0.6 ? '#17161c' : '#fff' }); at += bw; });
-        U.text(c, i ? 'one color leads' : 'equal thirds', x + w / 2, 362, { align: 'center', size: 14, w: 600 });
+        U.text(c, !i ? 'equal thirds' : P.a > 14 ? 'the accent is too big' : 'one color leads', x + w / 2, 362, { align: 'center', size: 14, w: 600 });
       });
     },
   });

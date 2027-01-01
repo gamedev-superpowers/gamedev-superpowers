@@ -33,7 +33,7 @@
   define('gamut-masking', {
     hint: 'Small picture: the packs as they were bought. Large picture: every color pulled into the ring on the wheel. Drag the ring to another part, or make it bigger until the packs fall apart again. The three chips show what the "green" of the trees really is.',
     h: H, pointer: true, tip: 'Drag the ring on the wheel', params: [range('r', 'Size of the mask', 0.38, 0.1, 1)], init: () => ({ x: 0.1, y: 0.11 }),
-    note: (P, S) => P.r > 0.8 ? 'With almost the whole wheel open, the picture looks like three games again.' : Math.hypot(S.x, S.y) * (1 - P.r) < 0.03 ? 'The ring sits on gray: a muted picture that leans nowhere.' : 'Everything leans the same way, as if one light fell on the whole harbor. The trees still read as green beside the rest.',
+    note: (P, S) => { const warm = S.x * (1 - P.r) > 0.02 && S.y > 0; return P.r > 0.8 ? 'With almost the whole wheel open, the picture looks like three games again.' : Math.hypot(S.x, S.y) * (1 - P.r) < 0.03 ? 'The ring sits on gray: a muted picture that leans nowhere.' : `Everything leans the same way, as if one light fell on the whole harbor. ${warm ? 'The trees are olive now, and beside the rest they still read as green.' : 'The chips show what each color turned into.'}`; },
     draw(c, S, P, W, h, I) {
       const cx = 530, cy = 110, R = 92, k = R / RIM;
       if (I.mouse.down && I.mouse.x > PW) { const a = (I.mouse.x - cx) / k, b = (cy - I.mouse.y) / k, d = Math.hypot(a, b), f = Math.min(1, (RIM * (1 - P.r)) / (d || 1)); if (P.r < 1) { S.x = (a * f) / (1 - P.r); S.y = (b * f) / (1 - P.r); } }

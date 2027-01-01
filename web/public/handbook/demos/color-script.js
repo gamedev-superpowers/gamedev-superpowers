@@ -18,14 +18,14 @@
   const wave = (c, w, h, pts, fill) => spline(c, [...pts.map(([x, y]) => [x * w, y * h]), [1.05 * w, 1.1 * h], [-0.05 * w, 1.1 * h]], { fill, tension: 0.7 });
 
   function child(c, x, y, s, q, i) {
-    const D = css([q[2][0] * 0.55, q[2][1], q[2][2]]), A = css(q[4]), lx = x + s * 0.34, ly = y - s * 0.5, weak = i === 4 ? 0.45 : 1;
+    const D = css([q[2][0] * 0.55, q[2][1], q[2][2]]), A = css(q[4]), lx = x + s * 0.34, ly = y - s * 0.5, weak = i < 2 || i === 7 ? 0.5 : i === 4 ? 0.45 : 1;
     c.fillStyle = U.radial(c, lx, ly, s * (i === 5 ? 2.6 : 1.5) * weak, [[0, css(q[4], 0.6 * weak)], [1, css(q[4], 0)]]); c.fillRect(lx - s * 3, ly - s * 3, s * 6, s * 6);
     poly(c, [[x - s * 0.13, y - s * 0.68], [x + s * 0.13, y - s * 0.68], [x + s * 0.22, y - s * 0.16], [x - s * 0.24, y - s * 0.16]], A); poly(c, [[x + s * 0.02, y - s * 0.68], [x - s * 0.13, y - s * 0.68], [x - s * 0.24, y - s * 0.16], [x - s * 0.06, y - s * 0.16]], css([q[4][0] * 0.72, q[4][1] * 0.8, q[4][2]]));
     line(c, x - s * 0.08, y - s * 0.16, x - s * 0.1, y, D, s * 0.08); line(c, x + s * 0.08, y - s * 0.16, x + s * 0.11, y, D, s * 0.08); circle(c, x, y - s * 0.8, s * 0.155, D); poly(c, [[x - s * 0.18, y - s * 0.78], [x, y - s * 1.08], [x + s * 0.18, y - s * 0.78]], A); line(c, x + s * 0.1, y - s * 0.56, lx, ly - s * 0.1, D, s * 0.05); circle(c, lx, ly, s * 0.08, css([0.95, 0.06, 85]));
   }
 
   function level(c, w, h, i, q) {
-    const [sky, far, near, light] = q, C = (x, a) => css(x, a), M = (a, b, t) => css(mix(a, b, t)), px = [0.4, 0.3, 0.42, 0.5, 0.52, 0.42, 0.4, 0.44][i]; let py = 0.8;
+    const [sky, far, near, light] = q, C = (x, a) => css(x, a), M = (a, b, t) => css(mix(a, b, t)), px = [0.4, 0.3, 0.42, 0.5, 0.52, 0.42, 0.49, 0.44][i]; let py = 0.8;
     c.save(); c.beginPath(); c.rect(0, 0, w, h); c.clip(); c.fillStyle = grad(c, 0, 0, 0, h, [[0, C(sky)], [1, M(sky, light, i < 2 || i > 5 ? 0.55 : 0.2)]]); c.fillRect(0, 0, w, h);
     const tree = (x, y, s, col) => { line(c, x * w, y * h, x * w, (y - s * 0.6) * h, C(near), s * 0.1 * h); for (const [a, b, r] of [[-0.18, -0.62, 0.26], [0.16, -0.66, 0.27], [0, -0.9, 0.28]]) circle(c, x * w + a * s * h, (y + b * s) * h, r * s * h, col); };
     const hut = (x, y, s, lit) => { c.fillStyle = M(light, far, 0.25); c.fillRect(x * w - s * h * 0.5, (y - s * 0.55) * h, s * h, s * 0.55 * h); poly(c, [[x * w - s * h * 0.66, (y - s * 0.5) * h], [x * w, (y - s * 1.06) * h], [x * w + s * h * 0.66, (y - s * 0.5) * h]], C(q[4])); poly(c, [[x * w + s * h * 0.1, (y - s * 0.98) * h], [x * w, (y - s * 1.06) * h], [x * w + s * h * 0.66, (y - s * 0.5) * h], [x * w + s * h * 0.34, (y - s * 0.5) * h]], css([q[4][0] - 0.12, q[4][1], q[4][2]])); c.fillStyle = lit ? css([0.93, 0.13, 90]) : C(near); c.fillRect(x * w - s * h * 0.12, (y - s * 0.34) * h, s * 0.24 * h, s * 0.34 * h); };
