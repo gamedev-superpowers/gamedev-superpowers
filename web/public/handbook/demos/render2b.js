@@ -712,7 +712,7 @@ void main(){
     h: 320,
     fidelity: 'live-gpu',
     tip: 'Drag on the left view to orbit',
-    hint: 'The atlas on the right is real: the tree was rendered once from 64 directions over a half-sphere and packed in an 8 x 8 grid (hemi-octahedral layout). Trees beyond the switch distance are a single camera-facing quad that looks up the atlas cell for the direction you see them from. Orbit and watch the highlighted cell move. A single billboard view turns to face you like a cardboard cutout and looks flat from above; blending the four nearest views hides the jumps between cells.',
+    hint: 'Every tree in the distance is a flat picture. The tree was photographed once from 64 directions, and the frame on the right marks the picture that fits your view. Orbit and watch it move. Then choose the single picture and look from above: it turns to you like a piece of cardboard.',
     params: [
       { k: 'mode', label: 'Far trees', type: 'select', options: MODES, v: MODES[0] },
       { k: 'near', label: 'Switch distance', min: 0, max: 60, step: 1, v: 14, unit: ' m' },
@@ -758,6 +758,7 @@ void main(){
       S.trees.count = nm; S.imps.count = ni; S.trees.instanceMatrix.needsUpdate = S.imps.instanceMatrix.needsUpdate = true;
       S.mat.uniforms.mode.value = mode === 0 ? 2 : mode === 1 ? 1 : 0; S.mat.uniforms.camPos.value.copy(cam.position);
       const bh = H - 2 * TOP;
+      S.acam.right = 1.2 * 319 / bh; S.acam.left = -S.acam.right; S.acam.updateProjectionMatrix(); // square cells, or the frame marks the wrong one
       GL.renderViews(ctx, 0, TOP, W, bh, [[S.scene, cam, 0, 0, 319, bh], [S.ascene, S.acam, 321, 0, 319, bh]]);
       // highlight the atlas cell the center tree uses
       const V = cam.position.clone().sub(new T.Vector3(0, 1.45, 0)).normalize(); let gx, gy;
@@ -767,10 +768,10 @@ void main(){
       if (mode !== 3) { ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.strokeRect(ax + gx * cs, ay + (FR - 1 - gy) * cs, cs, cs); ctx.lineWidth = 1; }
       const meshTris = S.spots.length * treeTris, now = nm * treeTris + ni * 2;
       U.pair(ctx, H, [
-        { label: mode === 3 ? 'every tree a full mesh' : `${nm} meshes near, ${ni} impostors far`, good: mode !== 2 && mode !== 3,
-          verdict: `${now.toLocaleString('en-US')} triangles (all meshes: ${meshTris.toLocaleString('en-US')})`,
+        { label: mode === 3 ? 'every tree a full model' : `${nm} models near, ${ni} pictures far`, good: mode !== 2 && mode !== 3,
+          verdict: `${now.toLocaleString('en-US')} triangles instead of ${meshTris.toLocaleString('en-US')}`,
           caption: mode === 2 ? 'One captured view, turned to face you: fine from the side, flat as cardboard from above.' : mode === 3 ? 'Every tree costs its full triangle count, even when it covers a few pixels.' : 'Far trees are two triangles each and still show the side of the tree you are looking at.' },
-        { label: `atlas · ${FR}×${FR} views of one tree`, good: true, verdict: `${FR * CELL}² texels · cell (${gx}, ${gy}) in use`,
+        { label: `${FR * FR} pictures of one tree`, good: true, verdict: mode === 3 ? 'not used' : 'framed: the view from here',
           caption: 'Each cell is the tree seen from one direction on a half-sphere. The cell with the red frame is the one the center tree shows right now.' },
       ], () => {});
     },
@@ -1003,7 +1004,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'A 2D outline stands in for a 3D mesh: the cluster hierarchy, simplification, error bounds and per-cluster LOD cut are computed for real, but on a polyline and with a tree of clusters, where Nanite uses a DAG of triangle clusters.',
     tip: 'Drag on the left view to move the camera',
-    hint: 'The outline has 2,048 segments, cut into clusters of 16. Every level up the hierarchy merges two neighboring clusters and simplifies the pair back down to 16 segments, keeping the shared ends fixed, and records how far the simplified line strays from the original. Each frame, every part of the outline picks the coarsest cluster whose error, projected to the screen from the camera, is under the threshold. Clusters near the camera come from the bottom of the tree, far ones from the top. Turn off locking: clusters simplified on their own move their ends, and cracks open between them.',
+    hint: 'Near the camera the outline is made of fine pieces, and far from it of coarse ones, inside one object. Each piece may be wrong by less than a pixel on screen, so the change does not show. Drag the camera around, or allow a bigger error. Then unlock the ends of the pieces and see the cracks open.',
     params: [
       { k: 'tau', label: 'Error threshold', min: 0.25, max: 8, step: 0.25, v: 1, unit: ' px' },
       { k: 'lock', label: 'Lock shared cluster ends', type: 'bool', v: true },
@@ -1030,9 +1031,9 @@ void main(){
       const gaps = [];
       for (let i = 0; i < order.length; i++) { const a = order[i], b = order[(i + 1) % order.length], pa = a.pts[a.pts.length - 1], pb = b.pts[0]; if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) > 0.01) gaps.push([pa, pb]); }
       U.pair(ctx, H, [
-        { label: `${cut.length} clusters from ${used.size} levels`, good: !gaps.length, verdict: gaps.length ? `${gaps.length} cracks between clusters` : `${segs} of ${N0.toLocaleString('en-US')} segments · worst error ${maxPx.toFixed(2)} px`,
+        { label: `one outline, ${used.size} levels of detail`, good: !gaps.length, verdict: gaps.length ? `${gaps.length} cracks between clusters` : `${segs} of ${N0.toLocaleString('en-US')} segments · off by ${maxPx.toFixed(1)} px at most`,
           caption: gaps.length ? 'Each cluster was simplified alone and moved its ends, so neighbors no longer meet.' : 'Color shows the level each part of the outline came from. Move the camera and the fine clusters follow it.' },
-        { label: 'cluster hierarchy · the cut drawn this frame', good: true, verdict: `level 0 has ${N0 / CS} clusters, the top has 1`,
+        { label: 'which level each piece comes from', good: true, verdict: 'fine at the bottom, coarse at the top',
           caption: 'Each row is one level: 128 clusters at the bottom, 1 at the top. Lit cells are the clusters drawn now; together they cover the outline exactly once.' },
       ], (c, w, t, b, i) => {
         if (i === 0) {
@@ -1041,7 +1042,7 @@ void main(){
           for (const cl of cut) { c.strokeStyle = HUES[cl.k]; c.lineWidth = 2; c.beginPath(); cl.pts.forEach((p, n) => n ? c.lineTo(ox + p[0] * s, oy + p[1] * s) : c.moveTo(ox + p[0] * s, oy + p[1] * s)); c.stroke(); }
           c.lineWidth = 1;
           for (const [a, bb] of gaps) { U.circle(c, ox + (a[0] + bb[0]) / 2 * s, oy + (a[1] + bb[1]) / 2 * s, 4, null, C.bad); }
-          U.circle(c, ox + cx * s, oy + cy * s, 5, C.ink, C.bg);
+          U.circle(c, ox + cx * s, oy + cy * s, 5, C.ink, C.bg); U.text(c, 'camera', ox + cx * s, oy + cy * s + 18, C.ink, 11, 'center');
           return;
         }
         const top = TOP + 14, rowH = (b - top - 8) / CL;
@@ -1098,7 +1099,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'Builds real meshlets (greedy by adjacency, with vertex and triangle limits) and their normal cones in JavaScript, and culls them per frame as a task shader would; the drawing is a 2D canvas, not a mesh-shader pipeline.',
     tip: 'Drag to turn the mesh',
-    hint: 'The torus is 4,608 triangles split into meshlets: small groups of up to 64 vertices and the triangle limit you choose, grown from neighbors so they share vertices. Each meshlet keeps a cone that bounds its normals. Before any vertex is touched, a task shader tests the cone: if every normal in it points away from the camera, the whole meshlet is skipped. Right: the same mesh seen from behind, with skipped meshlets in pink and the ones outside the zoomed view in gray.',
+    hint: 'Each color on the left is a meshlet, a small group of neighboring triangles. On the right you look at the back: the pink groups face away from the camera, so the GPU drops them before it touches a single vertex. Make the groups smaller and more of them can be dropped. Zoom in and the ones outside the picture turn gray and go too.',
     params: [
       { k: 'maxT', label: 'Triangles per meshlet', type: 'select', options: ['32', '64', '124', '256'], v: '124' },
       { k: 'cone', label: 'Cone culling', type: 'bool', v: true },
@@ -1133,16 +1134,16 @@ void main(){
           if (n[2] > 0) continue; list.push({ p, z: (p[0][2] + p[1][2] + p[2][2]) / 3, k, l: 0.45 + 0.55 * Math.max(0, -n[2]) }); } });
         list.sort((a, b) => b.z - a.z);
         for (const tri of list) {
-          const st = state[tri.k], base = st === 1 ? C.bad : st === 2 ? C.line : HUES[(tri.k * 5) % HUES.length];
+          const st = state[tri.k], base = st === 1 ? C.bad : st === 2 ? C.line : side ? (tri.k % 2 ? '#4f7480' : '#45656f') : HUES[(tri.k * 5) % HUES.length]; // from behind, color means skipped and nothing else
           c.fillStyle = base; c.globalAlpha = tri.l * (side && st ? 0.9 : 1);
           c.beginPath(); tri.p.forEach((q, i) => { const x = ox + q[0] * (side ? 84 : scale), y = mid + q[1] * (side ? 84 : scale); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fill();
         }
         c.globalAlpha = 1;
       };
       U.pair(ctx, H, [
-        { label: `${ML.list.length} meshlets of up to 64 vertices, ${P.maxT} triangles`, good: true, verdict: `${drawnT.toLocaleString('en-US')} of ${M.T.length.toLocaleString('en-US')} triangles reach the rasterizer · ${drawnV.toLocaleString('en-US')} vertices shaded`,
+        { label: `one mesh, cut into ${ML.list.length} groups`, good: true, verdict: `${drawnT.toLocaleString('en-US')} of ${M.T.length.toLocaleString('en-US')} triangles processed`,
           caption: 'Each color is one meshlet. Only meshlets that pass the task-shader tests run their vertices.' },
-        { label: 'the same mesh seen from behind', good: coneN > 0 || !P.cone, verdict: `${coneN} skipped by cone · ${frN} outside the view`,
+        { label: 'the same mesh from behind', good: P.cone, verdict: `${coneN + frN} of ${ML.list.length} groups skipped`,
           caption: P.cone ? 'Pink meshlets face away from the camera and never run a single vertex. Smaller meshlets have tighter cones, so more of them get skipped.' : 'Without cone culling every on-screen meshlet runs, and the back faces are only thrown away one triangle at a time by the rasterizer.' },
       ], (c, w, t, b, i) => {
         if (i === 0) { c.save(); c.beginPath(); c.rect(0, t, w, b - t); c.clip(); drawMesh(c, half, S.yaw, S.pitch, false); c.restore(); return; }

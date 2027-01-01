@@ -79,6 +79,7 @@
   define('autobattlers', {
     h: H,
     hint: 'Drag your toys on the green half, press Fight, and only watch. The blocks at the end show who did the work. Move the toy on the lowest block and run the same fight again.',
+    fidelity: 'model', modelNote: 'These fights are chosen so that moving the toy with the least damage can win them. In a real game a low block can also belong to a shield that did its job.',
     play: { controls: 'drag a toy, then press Fight', tap: 'steer' },
     params: [
       { k: 'recap', label: 'Show the recap', type: 'bool', v: true },

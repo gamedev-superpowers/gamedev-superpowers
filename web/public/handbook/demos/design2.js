@@ -333,15 +333,16 @@
   });
 
   // ---------- Camera look-ahead and framing ----------
+  // The tall blocks are steps with no gap in between: a runner who fell into one could not jump out and would stand there.
   const CAM_LEVEL = (() => {
     const s = [{ x: -40, y: 270, w: 2700, h: 80 }, { x: -40, y: -200, w: 40, h: 520 }, { x: 2600, y: -200, w: 40, h: 520 }];
-    [[380, 220, 160], [640, 180, 110], [820, 140, 120], [1120, 230, 260], [1460, 190, 90], [1600, 150, 90], [1740, 110, 160], [2080, 210, 200], [2340, 170, 120]]
+    [[380, 220, 160], [640, 180, 180], [820, 140, 120], [1120, 230, 260], [1460, 190, 140], [1600, 150, 140], [1740, 110, 160], [2080, 210, 200], [2340, 170, 120]]
       .forEach(([x, y, w]) => s.push({ x, y, w, h: 270 - y }));
     return s;
   })();
   define('camera-look-ahead', {
     h: 330, play: { controls: 'arrows to run, Space to jump', tap: 'Space' },
-    hint: 'A long level and four ways to follow the runner. The number in the header is how much of the screen lies ahead of the robot, in the direction it faces: that is the room the player has to react.',
+    hint: 'Look at how much of the screen lies in front of the robot, because that is the time you have to react. This camera shows more than half. Choose locked and it drops to 320 px. Then choose look-ahead and watch the view swing at every short turn.',
     params: [
       { k: 'mode', label: 'Camera', type: 'select', options: ['locked', 'deadzone', 'look-ahead', 'forward focus'], v: 'forward focus' },
       { k: 'snap', label: 'Move vertically only on landing', type: 'bool', v: true },
@@ -392,7 +393,7 @@
       const b = S.b, cam = S.cam, ahead = Math.round(S.ahead.reduce((a, x) => a + x, 0) / Math.max(1, S.ahead.length));
       const lane = {
         label: `${P.mode} camera${P.snap ? ', vertical snap on landing' : ''}`, good: ahead > 380 && (P.snap || P.mode !== 'locked'),
-        verdict: `${ahead} px of screen ahead`, verdictGood: ahead > 380,
+        verdict: `${ahead} of ${U.W} px lie ahead`, verdictGood: ahead > 380,
         caption: P.mode === 'locked' ? 'the robot is always dead centre: half the screen is behind you, and every hop shakes the whole view'
           : P.mode === 'deadzone' ? 'small moves leave the camera still, but at full run the robot leans on the leading edge and sees less'
             : P.mode === 'look-ahead' ? 'the camera leads by your speed: more room ahead, but a quick turn swings the whole view'

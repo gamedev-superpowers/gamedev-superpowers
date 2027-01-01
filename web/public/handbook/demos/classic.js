@@ -245,10 +245,10 @@
     fidelity: 'live-sim',
     modelNote: 'Live 2D cell-and-portal frustum narrowing through open doorways paired with a live 2D projection and oblique near-plane clip test at a destination portal.',
     tip: 'Drag camera to move, drag map to aim, or drag bottom to tilt portal angle',
-    hint: 'Top: drag the camera or aim anywhere on the map (or enable Auto-walk). Doorways narrow the view frustum every frame, skipping rooms behind shut doors. Bottom: a virtual camera behind a destination portal must tilt its near clip plane onto the portal plane—turn off Oblique clip to watch geometry behind the portal leak into the view.',
+    hint: 'Top: the robot sees only what fits through a doorway, and each doorway makes the view narrower. When the door shuts, the rooms behind it drop out at once. Bottom: to show another place inside a portal, a second camera stands behind it. Turn off the cut, and things between that camera and the portal block the view.',
     params: [
       { k: 'walk', label: 'Auto-walk camera', type: 'bool', v: true },
-      { k: 'oblique', label: 'Oblique near-plane clip', type: 'bool', v: true },
+      { k: 'oblique', label: 'Cut at the portal (oblique near plane)', type: 'bool', v: true },
       { k: 'door', label: 'Door cycle', type: 'select', options: ['opens and closes', 'always open', 'always closed'], v: 'opens and closes' },
     ],
     init: () => {
@@ -332,15 +332,15 @@
       U.clear(ctx, H);
       U.lanes(ctx, H, [
         {
-          label: `cell-portal frustum narrowing · door ${shut ? 'shut' : 'open'}`,
+          label: `look only through the doorways · door ${shut ? 'shut' : 'open'}`,
           good: true,
-          verdict: `${count} drawn (PVS ${pvsDrawn}) · ${visible} visible`,
+          verdict: `${count} drawn, a fixed list draws ${pvsDrawn}`,
           caption: `frustum clipped across ${walk.wedges.length} open doorways this frame; drag the camera or map to test any viewpoint`,
         },
         {
-          label: P.oblique ? 'oblique near plane: clipped at portal' : 'standard near plane: geometry behind portal leaks',
+          label: P.oblique ? 'a portal that cuts away what stands before it' : 'a portal without the cut',
           good: P.oblique || leaks === 0,
-          verdict: leaks ? `${leaks} behind-portal ${leaks === 1 ? 'object leaks' : 'objects leak'}` : '0 leaks · portal plane clipped',
+          verdict: leaks ? `${leaks} ${leaks === 1 ? 'thing blocks' : 'things block'} the view` : 'nothing in the way',
           verdictGood: leaks === 0,
           caption: P.oblique ? 'near plane tilts onto the destination portal plane so behind-portal props are discarded' : 'without an oblique near plane, props between the virtual camera and portal plane draw over the portal view',
         },
@@ -360,8 +360,8 @@
         // Destination room (front of portal, y < PY) vs backstage (behind portal, y > PY)
         c.fillStyle = '#1e2e33'; c.fillRect(10, 32, splitX - 20, PY - 32);
         c.fillStyle = '#181920'; c.fillRect(10, PY, splitX - 20, h - 16 - PY);
-        U.text(c, 'destination room (in front)', 18, 46, C.good + 'cc', 9.5);
-        U.text(c, 'behind portal wall', 18, h - 20, C.bad + 'cc', 9.5);
+        U.text(c, 'the other place', 18, 46, C.good + 'cc', 9.5);
+        U.text(c, 'in front of the portal', 18, h - 20, C.bad + 'cc', 9.5);
 
         // Frustum cone clipped to left diagram
         c.save(); c.beginPath(); c.rect(10, 32, splitX - 20, h - 46); c.clip();
@@ -393,7 +393,7 @@
         U.pixelLine(c, 10, PY, PX0, PY, '#a59db3', 4);
         U.pixelLine(c, PX1, PY, splitX - 10, PY, '#a59db3', 4);
         U.pixelLine(c, PX0, PY, PX1, PY, P.oblique ? C.good : C.info, P.oblique ? 5 : 3);
-        U.tag(c, PMX, PY - 10, P.oblique ? 'oblique near plane' : 'portal plane', P.oblique ? C.good : C.info);
+        U.tag(c, PMX, PY - 10, P.oblique ? 'cut here' : 'the portal', P.oblique ? C.good : C.info);
 
         // Draw props in top-down diagram
         projected.forEach((o) => {
@@ -437,7 +437,7 @@
         // Portal frame border
         c.strokeStyle = P.oblique ? C.good : C.bad; c.lineWidth = 2.5;
         c.strokeRect(vx + 1, vy + 1, vw - 2, vh - 2);
-        U.tag(c, vx + vw - 8, vy + vh - 8, P.oblique ? 'portal view (clean)' : 'portal view (leaking!)', P.oblique ? C.good : C.bad, 'right');
+        U.tag(c, vx + vw - 8, vy + vh - 8, 'seen in the portal', P.oblique ? C.good : C.bad, 'right');
       });
     },
   });

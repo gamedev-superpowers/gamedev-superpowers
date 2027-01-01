@@ -178,7 +178,7 @@
   // ---------- Fixed timestep ----------
   define('fixed-timestep', {
     tip: 'Tap to stall the next render for 100 ms',
-    h: 340, hint: 'The robot jumps with the same impulse every time, so every jump should reach the dashed line. Dots are simulation steps. Lower the render frame rate and compare.',
+    h: 340, hint: 'The robot jumps with the same impulse every time, so every jump should end at the dashed line. Dots are simulation steps. Lower the render frame rate and watch the top robot jump over the line.',
     params: [{ k: 'fps', label: 'Render frame rate', min: 10, max: 144, step: 1, v: 24, unit: ' fps', reset:true }, { k: 'jit', label: 'Frame time jitter', reset:true, type: 'bool', v: true },
       { k: 'hz', label: 'Physics rate', min: 20, max: 120, step: 1, v: 60, unit: ' Hz', reset:true }, { k: 'interp', label: 'Interpolate rendering', type: 'bool', v: true }],
     init: P => ({ t: 0, wait: 0, next: 1 / P.fps, rnd: U.rng(3), b: [0, 1].map(() => ({ y: 0, v: 0, prev: 0, acc: 0, apex: [], top: 0, ry: 0, pts: [] })) }),
@@ -199,12 +199,13 @@
       S.b.forEach((b) => { while (b.pts.length && b.pts[0][0] < S.t - 3.2) b.pts.shift(); });
     },
     draw(ctx, S, P, W, H) {
-      const ideal = (520 * 520) / (2 * 1800);
-      const spread = S.b.map((b) => (b.apex.length > 1 ? Math.max(...b.apex) - Math.min(...b.apex) : null)), steady = spread.map((value) => value != null && value < 2);
-      const verdict = (i) => (spread[i] == null ? '' : steady[i] ? 'every jump is the same' : `jumps differ by ${spread[i].toFixed(0)} px`);
+      // the height this jump has at the fixed rate, which is the one a designer would have tuned
+      let ideal = 0; for (let v = 520; v > 0; v -= 1800 / P.hz) ideal += v / P.hz;
+      const miss = S.b.map((b) => (b.apex.length ? Math.max(...b.apex.map((y) => Math.abs(y - ideal))) : null)), steady = miss.map((value) => value != null && value < 1.5);
+      const verdict = (i) => (miss[i] == null ? '' : steady[i] ? 'every jump reaches the line' : `jumps miss the line by up to ${miss[i].toFixed(0)} px`);
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'one physics step per rendered frame', good: false, verdict: verdict(0), verdictGood: steady[0], caption: 'longer frames take longer steps and overshoot the true peak' },
+        { label: 'one physics step per rendered frame', good: false, verdict: verdict(0), verdictGood: steady[0], caption: 'a longer frame is a longer step, so the same jump goes higher' },
         { label: `fixed ${P.hz} Hz step${P.interp ? ', interpolated' : ''}`, good: true, verdict: verdict(1), verdictGood: steady[1], caption: P.interp ? 'rendering blends the last two physics states' : 'rendering holds the last physics state until the next tick' },
       ], (c, w, h, i) => {
         const b = S.b[i], ground = h - 30, scale = (ground - 66) / Math.max(ideal, ...S.b.flatMap(body => [...body.apex, body.top])), x0 = 110, at = (t) => w - 12 - ((S.t - t) / 3.2) * (w - 12 - x0);
