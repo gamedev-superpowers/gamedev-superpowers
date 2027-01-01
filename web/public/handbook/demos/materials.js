@@ -177,7 +177,7 @@
     },
     draw(ctx, S, P) {
       const peak = lightFace(S, P);
-      compare(ctx, 'Subsurface scattering', 'Peak ear transmission  ' + pct(peak), ['Plain diffuse', P.mode], i => {
+      compare(ctx, 'The same face and lamp', `${pct(peak)} of the light comes through the ear`, ['All light bounces off', P.mode], i => {
         U.world(ctx, 0, 0, 320, 264, { theme: 'city', sun: false, line: 270 });
         U.glow(ctx, S.x * 2, S.y * 2, 88, C.accent, 1);
         ctx.imageSmoothingEnabled = false;
@@ -247,7 +247,7 @@
         }
       }
       S.strip.upload();
-      U.lanes(ctx, H, ['Linear cross-fade', 'Height blend'].map((label, i) => ({
+      U.lanes(ctx, H, ['Mixed by the painted amount', 'The higher one wins'].map((label, i) => ({
         label, good: !!i, verdict: pct(counts[i] / height.length) + ' mixed pixels',
       })), (c, w, h, i) => {
         c.imageSmoothingEnabled = false;
@@ -332,7 +332,7 @@
         }
       }
       S.ground.upload();
-      compare(ctx, 'Breaking repetition', 'Texture samples   1  →  ' + costs[P.mode], ['Repeat', P.mode], i => {
+      compare(ctx, 'The same small picture of sand', `${costs[P.mode]} ${costs[P.mode] > 1 ? 'reads' : 'read'} for each pixel on the right`, ['Repeat', P.mode], i => {
         U.world(ctx, 0, 0, 320, 90, { theme: 'desert', line: 78 });
         S.ground.draw(ctx, -320 * i, 76);
         U.prop(ctx, 'rock', 24, 87, 24); U.prop(ctx, 'rock', 54, 84, 13);

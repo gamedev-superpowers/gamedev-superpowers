@@ -116,13 +116,13 @@
         H,
         [
           {
-            label: 'one big picture at every distance',
+            label: 'One big picture at every distance',
             good: false,
             verdict: 'flickers far away',
             caption: 'far away, one pixel covers many details and picks one of them at random',
           },
           {
-            label: 'smaller copies for the distance',
+            label: 'Smaller copies for the distance',
             good: true,
             verdict: '33% more memory',
             caption: P.tint
