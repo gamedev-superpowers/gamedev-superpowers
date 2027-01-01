@@ -75,6 +75,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [PVS](https://developer.valvesoftware.com/wiki/PVS) (Valve, 2026). Defines the PVS in Source as a pre-compiled, approximate list of visleaves that might be visible from a location, with the console commands to inspect it.
 - [Occlusion culling](https://docs.unity3d.com/6000.0/Documentation/Manual/OcclusionCulling.html) (Unity Technologies, 2024). Unity's baked occlusion culling: the scene is divided into cells, visibility between cells is baked, and cameras query it at runtime. Also says that it is deprecated since 6.7 and points to GPU occlusion culling.
 - [Precomputed Visibility Volumes in Unreal Engine](https://dev.epicgames.com/documentation/en-us/unreal-engine/precomputed-visibility-volumes-in-unreal-engine) (Epic Games, 2025). Unreal's precomputed visibility: volumes that cull actors by camera position using data built with the lighting bake.
+- [Visibility and Occlusion Culling](https://dev.epicgames.com/documentation/en-us/unreal-engine/visibility-and-occlusion-culling-in-unreal-engine) (Epic Games, 2024). Where baked visibility sits among the other ways to cull.
+  - Verified fact: The methods run in order of cost: distance, view frustum, precomputed visibility, dynamic occlusion.
 
 Shipped games:
 

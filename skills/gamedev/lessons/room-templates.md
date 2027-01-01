@@ -48,6 +48,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Spelunky Generator Lessons](https://tinysubversions.com/spelunkyGen/) (Darius Kazemi, 2013). An interactive breakdown of Spelunky's generator, step by step: the path walk, room types 0–3, templates and probabilistic tiles.
 - [Procedural Content Generation in Games](https://pcgbook.com/) (Noor Shaker, Julian Togelius, Mark J. Nelson, 2016). Chapter 3 covers constructive generation and chapter 5 grammars that, like room templates, separate structure from content.
 - [Practical Procedural Generation for Everyone](https://www.gdcvault.com/play/1024213/Practical-Procedural-Generation-for) (Kate Compton, 2017). Why authored pieces plus generated structure produce more interesting results than raw randomness.
+- [Building the Level Design of a procedurally generated Metroidvania: a hybrid approach](https://www.gamedeveloper.com/design/building-the-level-design-of-a-procedurally-generated-metroidvania-a-hybrid-approach-) (Sébastien Bénard, 2017). Dead Cells step by step: a fixed world, hand-made rooms and a graph for each biome.
+  - Verified fact: Every biome has its own graph, which sets the length, the number of special rooms, how much of it is a maze and how far the exit is. For each node, the generator tries random rooms made for that biome until one fits.
 
 Shipped games:
 

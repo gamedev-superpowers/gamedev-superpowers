@@ -66,6 +66,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 
 - [Disintegrating Meshes with Particles in 'God of War'](https://www.youtube.com/watch?v=ajNSrTprWsg) (Rupert Renard (Santa Monica Studio), 2019, Minutes 3 to 8). The cutout test with a noise texture, and particles born from the pixels about to disappear.
 - [Dissolve Shader Breakdown](https://www.cyanilux.com/tutorials/dissolve-shader-breakdown/) (Cyanilux, tutorial). The step-by-step graph, with a glowing edge and a height-based direction.
+- [Storing Custom Data in Unreal Engine Materials Per Primitive](https://dev.epicgames.com/documentation/en-us/unreal-engine/storing-custom-data-in-unreal-engine-materials-per-primitive) (Epic Games). How to keep the dissolve value on the object, so that many props share one material.
+  - Verified fact: Epic's example scene has 94 mesh draw calls without dynamic instancing and 46 with it. Dynamic material instances give a result like the one without, because they are not instanced the way custom primitive data is.
 - [Shader Sauce: How to Use Shaders to Create Stylized VFX](https://www.youtube.com/watch?v=pqdVG_qcKok) (Veer Sharma (ProbablyMonsters), 2021, Minutes 11 to 15). Why eating a texture away from its dark parts looks richer than fading it.
 - [Restoring the Forest: Capturing the Themes of 'Kena' Through VFX](https://www.youtube.com/watch?v=bpFdfrg8SvY) (Nolan Carnahan (Ember Lab), 2022, Minutes 13 to 15). A shipped world clearing with noise dissolves, and the draw call problem that came with it.
 - [To Early-Z, or Not To Early-Z](https://therealmjp.github.io/posts/to-earlyz-or-not-to-earlyz/) (Matt Pettineo, 2021, Discard/Alpha Test). What throwing pixels away does to early depth testing.

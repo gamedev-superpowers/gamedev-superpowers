@@ -53,6 +53,8 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Valve's Design Process for Creating Half-Life 2](https://cdn.fastly.steamstatic.com/apps/valve/2006/GDC2006_HL2DesignProcess.pdf) (David Speyrer, Brian Jacobson, 2006). How Valve playtested and iterated HL2's levels, including introducing a mechanic safely before testing the player on it.
 - [Integrating Narrative and Design: A Portal Post-Mortem](https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_PortalPostMortem.pdf) (Kim Swift, Erik Wolpaw, 2008). Portal's makers on weekly playtesting, teaching one portal idea per test chamber, and fitting the story around the puzzles.
 - [The Cabal: Valve's Design Process For Creating Half-Life](https://www.gamedeveloper.com/design/the-cabal-valve-s-design-process-for-creating-i-half-life-i-) (Ken Birdwell, 1999). How small cross-discipline 'cabal' groups designed Half-Life's chapters and kept iterating them through playtests.
+- [GDC 2012: 10 tutorial tips from Plants vs. Zombies creator George Fan](https://www.gamedeveloper.com/design/gdc-2012-10-tutorial-tips-from-i-plants-vs-zombies-i-creator-george-fan) (Tom Curtis, Game Developer, 2012). Ten rules for teaching without a manual, from a strategy game that also reached people who did not play strategy games.
+  - Verified fact: Fan aims for at most eight words on the screen at any moment, and says that he breaks the rule from time to time.
 
 Shipped games:
 

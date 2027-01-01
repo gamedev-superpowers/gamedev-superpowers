@@ -60,7 +60,8 @@ The VR shelf is smaller but not easier: in Chris Zukowski's 2025 count, 1 of 368
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [AI on Steam in 2026: 45.1% of new games disclose AI content (statistics)](https://www.pcgame.com/steam-ai-statistics) (PCGame.com, 2026, read December 24, 2026; the page updates daily). Counts every Steam release by year, month and number of reviews, and explains how disclosures were read and what is missed.
+- [AI on Steam: how many new games disclose AI content (statistics)](https://www.pcgame.com/steam-ai-statistics) (PCGame.com, 2026, totals read January 1, 2027, and the split by reviews December 24, 2026; the page updates daily and shows the split for the current year only). Counts every Steam release by year, month and number of reviews, and explains how disclosures were read and what is missed.
+  - Verified fact: On 1 January 2027: 17,373 releases in 2024 with 2,330 disclosing AI (13.4%), 20,505 in 2025 with 4,935 (24.1%), and 36,577 in 2026 with 16,718 (45.7%).
 - [Three years of AI on Steam](https://fragwyz.substack.com/p/three-years-of-ai-on-steam) (Sulka Haro, 2026). A separate census of about 53,600 releases with its method and limits. Games that disclose AI reached 100 reviews at about 55% of the rate of the others.
 - [AI flagged games on Steam, Part 2](https://fragwyz.substack.com/p/ai-on-steam-part-2) (Sulka Haro, 2026). Who makes these games, how players rate them and which genres use AI most and least.
 - [What the hell happened in 2025?](https://howtomarketagame.com/2026/01/27/what-the-hell-happened-in-2025/) (Chris Zukowski, 2026). Games that reached 1,000 reviews each year, counted every January, and the rate for each genre with a warning about messy tags.

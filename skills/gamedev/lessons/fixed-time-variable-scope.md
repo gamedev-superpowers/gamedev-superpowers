@@ -74,4 +74,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Chapter 10: MoSCoW Prioritisation](https://www.agilebusiness.org/dsdm-project-framework/moscow-prioritisation.html) (Agile Business Consortium). The Must, Should, Could, Won't sorting, with the test for each and how much effort the Musts may take.
 - [Get One Piece Done](https://basecamp.com/shapeup/3.2-chapter-11) (Ryan Singer). Why one finished piece early beats many half-built layers when the clock is fixed.
 - [Exploring the "Planning Fallacy": Why People Underestimate Their Task Completion Times](https://bear.warrington.ufl.edu/brenner/mar7588/Papers/buehler-et-al-1994.pdf) (Roger Buehler, Dale Griffin and Michael Ross, 1994). Experiments on why people underestimate their own finishing times, and what reduces the error.
+  - Verified fact: Students expected to finish their theses in 33.9 days on average and took 55.5.
 - [Finishing a Game](https://makegames.tumblr.com/post/1136623767/finishing-a-game) (Derek Yu). Why a real deadline, such as a competition, forces the decisions a solo developer puts off.

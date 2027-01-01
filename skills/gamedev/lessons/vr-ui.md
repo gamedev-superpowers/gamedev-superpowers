@@ -45,10 +45,10 @@ This lesson is VR-specific; the same rules apply to mixed reality, where UI also
 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
-- [Advanced VR Rendering Performance](https://media.steampowered.com/apps/valve/2016/Alex_Vlachos_Advanced_VR_Rendering_Performance_GDC2016.pdf) (Alex Vlachos (Valve), 2016). Page 45 is about text: at 0.65 of the normal resolution it becomes very hard to read, so Valve stops at about 0.8 when a game has text.
 - [Hands UI best practices](https://developers.meta.com/horizon/design/hands-ui-best-practices/) (Meta, Horizon OS design). Placement distances for touch and ray-cast UI, and keeping angular size constant.
 - [Typography](https://developers.meta.com/horizon/design/styles_typography/) (Meta, Horizon OS design). Minimum text sizes, font weights and contrast for headset legibility.
 - [Horizon OS panel sizing](https://developers.meta.com/horizon/essentials/horizon-os-panel-sizing/) (Meta, essentials). Default and minimum panel sizes and why oversized panels force head turns.
+- [Advanced VR Rendering Performance](https://media.steampowered.com/apps/valve/2016/Alex_Vlachos_Advanced_VR_Rendering_Performance_GDC2016.pdf) (Alex Vlachos (Valve), 2016). Page 45 is about text: at 0.65 of the normal resolution it becomes very hard to read, so Valve stops at about 0.8 when a game has text.
 
 Shipped games:
 
