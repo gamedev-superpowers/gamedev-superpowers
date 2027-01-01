@@ -4,6 +4,7 @@ Markdown export (web/public/gamedev-superpowers.md).
 
 Usage: python tools/build.py"""
 import datetime
+import importlib.util
 import json
 import re
 import subprocess
@@ -45,6 +46,16 @@ def addresses(r):
 
 def slugify(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:64]
+
+
+def first_sentences(text, longest=330):
+    """As many whole sentences as fit, and at least one."""
+    first, *rest = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text)
+    for sentence in rest:
+        if len(first) + len(sentence) > longest:
+            break
+        first += f" {sentence}"
+    return first
 
 
 def normalize_book_key(title):
@@ -657,6 +668,35 @@ data = {
 out_dir = ROOT / "web/src/generated"
 out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / "handbook.json").write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
+# The page of the plugin runs the plugin's own search, so its words and its index come from the plugin.
+skill = ROOT / "skills/gamedev"
+spec = importlib.util.spec_from_file_location("find", skill / "scripts/find.py")
+find = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(find)
+checks = {c["slug"]: first_sentences(c.get("verify", "")) for c in concepts}
+plugin = {
+    "stopwords": sorted(find.STOPWORDS),
+    "portuguese": sorted(find.PORTUGUESE),
+    "synonyms": find.SYNONYMS,
+    "weights": find.FIELDS,
+    "lessons": [
+        {
+            "slug": e["slug"],
+            "name": e["name"],
+            "terms": e.get("terms", []),
+            "asks": e.get("symptoms", []) + e.get("asks", []),
+            "tagline": e.get("tagline", ""),
+            "avoid": e.get("avoid", ""),
+            "levers": e.get("levers", []),
+            "tells": e.get("tells", []),
+            "check": checks.get(e["slug"], ""),
+            # Only the search reads these, so they hold the stems and not the text.
+            "sources": " ".join(find.tokenize(" ".join(f"{r['title']} {r.get('why', '')}" for r in e.get("refs", [])))),
+        }
+        for e in load(skill / "data/index.json")
+    ],
+}
+(out_dir / "plugin.json").write_text(json.dumps(plugin, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
 # Keep each language in its own file so Astro prerender workers only parse the languages they touch.
 for lang, payload in translations.items():
     (out_dir / f"translations-{lang}.json").write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8")

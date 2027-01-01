@@ -86,6 +86,7 @@ const sections: Record<string, Card> = {
   consoles: { title: 'Consoles', line: 'The machines games ran on, and what each one asked of their makers.', art: { kind: 'console', slug: 'snes' } },
   'consoles/compare': { title: 'Compare game hardware', line: 'Consoles, arcade boards and computers side by side.', art: { kind: 'console', slug: 'nintendo-64' } },
   'consoles/one-scene': { title: 'One scene on sixteen consoles', line: 'The same small world as each machine could draw it.', art: { kind: 'console', slug: 'nes' } },
+  plugin: { title: 'Give your agent superpowers', line: 'A free plugin that teaches your coding agent how games are made.', art: { kind: 'pc' } },
   daily: { title: 'Guess the game from how it was made', line: 'Five secrets, six guesses and a new game every day.', art: object('daily') },
 };
 
@@ -95,12 +96,14 @@ const readable = (text: string) => !/[^\u0000-\u024f\u2000-\u206f]/.test(text);
 
 /** The pages of a language that our fonts can write. The others share the English cards. */
 const translatedCards = LATIN.flatMap(({ id }): [string, Card][] => {
-  const { home: atHome, learn, handbook } = words(id).page;
+  const { home: atHome, learn, handbook, plugin } = words(id).page;
+  const plain = (heading: string) => stripMarks(heading.replace(/<[^>]+>/g, ''));
   return [
     [id, { ...home, title: atHome.card, line: atHome.cardLine }],
     [`${id}/daily`, { ...sections.daily, title: atHome.dailyTitle, line: atHome.dailyText }],
     [`${id}/learn`, { ...sections.learn, title: learn.card, line: learn.cardLine }],
-    [`${id}/handbook`, { ...sections.handbook, title: stripMarks(handbook.headline.replace(/<[^>]+>/g, '')), line: handbook.lead }],
+    [`${id}/handbook`, { ...sections.handbook, title: plain(handbook.headline), line: handbook.lead }],
+    [`${id}/plugin`, { ...sections.plugin, title: plain(plugin.heading), line: firstSentences(plugin.lead, 1) }],
     ...lessonsIn(id).map((lesson): [string, Card] => [`${id}/lessons/${lesson.slug}`, { title: lesson.name, line: stripMarks(lesson.tagline), art: lessonArt(lesson) }]),
   ];
 });

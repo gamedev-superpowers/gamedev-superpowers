@@ -13,6 +13,7 @@ const pages = [
   'case-studies/',
   'case-studies/marketing/',
   'daily/',
+  'plugin/',
   'newsletter/',
   'roadmap/',
   'learn/',
