@@ -1,149 +1,678 @@
 ---
-// The way into everything that is about real games: how they were made, by whom, on what, and where it is written down.
-import CartridgeFan from '../components/CartridgeFan.astro';
-import ConsoleStack from '../components/ConsoleStack.astro';
-import StudioObject from '../components/StudioObject.astro';
+// The six rooms of the Library: games, launches, consoles, symptoms, people and books.
+import { existsSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import Base from '../layouts/Base.astro';
-import { fill } from '../lib/fill';
-import { cases, consoles, launches, totals } from '../lib/handbook';
-import { peopleProfiles } from '../lib/people';
+import { consoleImage, firstRelease, releaseYear } from '../lib/consoles';
+import {
+  canonicalBooks,
+  caseSlug,
+  caseTitle,
+  getLesson,
+  library,
+  stillUrl,
+} from '../lib/handbook';
 import { url } from '../lib/site';
-import { pageLanguage } from '../lib/translations';
+import {
+  bookBlurbIn,
+  casesAllIn,
+  consolesIn,
+  langUrl,
+  launchesIn,
+  lessonAddress,
+  lessonOrFallback,
+  pageLanguage,
+  peopleIn,
+  symptomFamiliesIn,
+} from '../lib/translations';
+import type {
+  LibraryBook,
+  LibraryConsole,
+  LibraryData,
+  LibraryFindRow,
+  LibraryGame,
+  LibraryLaunch,
+  LibraryPerson,
+  LibraryStory,
+} from '../scripts/library';
+import '../styles/library.css';
 
-const { tag, t } = pageLanguage(Astro.url.pathname);
-const fmt = (n: number) => n.toLocaleString(tag);
+const { language, tag, t } = pageLanguage(Astro.url.pathname);
+const copy = t.library;
+
+const escHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const highlight = (text: string) => escHtml(text).replace(/==([^=\n]+?)==/g, '<b>$1</b>');
+
+const KIND_CHAPTERS: Record<string, string[]> = {
+  feel: ['camera', 'combat', 'feel', 'movement'],
+  art: ['art2d', 'art3d', 'audio', 'color', 'composition', 'drawing', 'figures', 'motion', 'seeing', 'shading', 'style', 'taste', 'type', 'ui', 'value', 'vfx'],
+  physics: ['ai', 'animation', 'collision', 'physics', 'vehicles'],
+  rendering: ['3d', 'environment', 'light', 'materials', 'post', 'raytracing', 'textures'],
+  code: ['arch', 'math', 'procgen', 'systems', 'time', 'tools'],
+  performance: ['culling', 'gpu', 'perf'],
+  net: ['net', 'vr'],
+  history: ['engine-history', 'history', 'landmark-engines'],
+};
+const chapterKind = new Map<string, string>(
+  Object.entries(KIND_CHAPTERS).flatMap(([kind, ids]) => ids.map((id) => [id, kind] as const)),
+);
+
+const coverList = readdirSync(resolve('public/covers'))
+  .filter((file) => file.endsWith('.webp'))
+  .map((file) => file.replace(/\.webp$/, ''))
+  .sort();
+const covers = new Set(coverList);
+const hasCover = (slug?: string): slug is string => Boolean(slug && covers.has(slug));
+const slugify = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f'’‘"“”]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+const firstSentence = (text: string) =>
+  [...new Intl.Segmenter(tag, { granularity: 'sentence' }).segment(text)][0]?.segment.trim() ?? text;
+
+const FEATURED_GAMES = [
+  'celeste',
+  'the-legend-of-zelda-breath-of-the-wild',
+  'hades',
+  'return-of-the-obra-dinn',
+  'doom-1993',
+  'cuphead',
+  'ghost-of-tsushima',
+  'portal-2007',
+  'minecraft',
+  'marvel-s-spider-man',
+  'inside',
+  'super-mario-bros',
+  'the-last-of-us-part-ii',
+  'balatro',
+  'stardew-valley',
+  'outer-wilds',
+  'half-life-alyx',
+  'the-witcher-3-wild-hunt',
+  'dead-cells',
+  'papers-please',
+  'cyberpunk-2077',
+  'baldur-s-gate-3',
+  'slay-the-spire',
+  'god-of-war-2018',
+  'the-legend-of-zelda-tears-of-the-kingdom',
+  'factorio',
+  'noita',
+  'titanfall-2',
+];
+const gameRank = new Map(FEATURED_GAMES.map((slug, index) => [slug, index]));
+
+const allCases = casesAllIn(language);
+const gamesMap = new Map<string, LibraryGame>();
+for (const study of allCases) {
+  if (!study.story || !hasCover(study.cartridge?.cover)) continue;
+  const coverSlug = study.cartridge!.cover;
+  const firstLesson = study.concepts[0] ? getLesson(study.concepts[0]) : undefined;
+  const kind = (firstLesson && chapterKind.get(firstLesson.category_id)) ?? 'design';
+  const play: LibraryStory['play'] = [];
+  for (const slug of study.concepts) {
+    const still = stillUrl(slug);
+    if (!still) continue;
+    play.push([lessonOrFallback(language, slug).name, lessonAddress(language, slug), still]);
+    if (play.length === 3) break;
+  }
+  const story: LibraryStory = {
+    title: caseTitle(study),
+    kind,
+    url: langUrl(language, `case-studies/${caseSlug(study)}/`),
+    problem: highlight(study.story.tldr.problem),
+    trick: highlight(study.story.tldr.trick),
+    price: highlight(study.story.tldr.price),
+    play,
+  };
+  const existing = gamesMap.get(coverSlug);
+  if (existing) existing.stories.push(story);
+  else {
+    gamesMap.set(coverSlug, {
+      cover: coverSlug,
+      game: study.game,
+      studio: study.studio ?? study.by,
+      stories: [story],
+    });
+  }
+}
+
+const games = [...gamesMap.values()].sort((a, b) => {
+  const ra = gameRank.get(a.cover) ?? Number.MAX_SAFE_INTEGER;
+  const rb = gameRank.get(b.cover) ?? Number.MAX_SAFE_INTEGER;
+  return ra - rb || b.stories.length - a.stories.length;
+});
+
+const FEATURED_LAUNCHES = [
+  'balatro',
+  'manor-lords',
+  'tiny-glade',
+  'cloverpit',
+  'choo-choo-charles',
+  'slay-the-princess',
+  'dome-keeper',
+  'peglin',
+  'thronefall',
+  'tactical-breach-wizards',
+];
+const launchRank = new Map(FEATURED_LAUNCHES.map((slug, index) => [slug, index]));
+
+const pickClip = (slug: string): string => {
+  const dir = resolve('public/footage', slug);
+  if (!existsSync(dir)) return '';
+  const files = new Set(readdirSync(dir));
+  const numbers = [...files]
+    .filter((file) => file.endsWith('.mp4') && files.has(file.replace(/\.mp4$/, '.webp')))
+    .map((file) => file.replace(/\.mp4$/, ''))
+    .sort((a, b) => Number(a) - Number(b));
+  return numbers[Math.floor(numbers.length / 2)] ?? '';
+};
+
+const allLaunches = launchesIn(language);
+const launches: LibraryLaunch[] = allLaunches
+  .filter((launch) => launch.wishlists.points.length >= 3 && hasCover(launch.cartridge.cover))
+  .sort((a, b) => {
+    const ra = launchRank.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
+    const rb = launchRank.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
+    return ra - rb;
+  })
+  .map((launch) => ({
+    slug: launch.slug,
+    game: launch.game,
+    studio: launch.studio,
+    cover: launch.cartridge.cover,
+    total: launch.wishlists.total,
+    url: langUrl(language, `case-studies/marketing/${launch.slug}/`),
+    clip: pickClip(launch.slug),
+    play: highlight(launch.tldr.play),
+    catch: highlight(launch.tldr.catch),
+    steal: highlight(launch.tldr.steal),
+    points: launch.wishlists.points.map(([date, total, _src, event]) => [date, total, event ?? '']),
+  }));
+
+const allConsoles = consolesIn(language);
+const consoles: LibraryConsole[] = [...allConsoles]
+  .sort((a, b) => firstRelease(a).localeCompare(firstRelease(b)))
+  .map((item) => {
+    const photo = consoleImage(item.slug);
+    const earliest = [...item.released].sort((a, b) => a.date.localeCompare(b.date))[0];
+    return {
+      slug: item.slug,
+      name: item.name,
+      url: langUrl(language, `consoles/${item.slug}/`),
+      year: releaseYear(item),
+      where: earliest?.region ?? '',
+      price: item.price ?? '',
+      sold: item.sold ? item.sold.millions : null,
+      line: item.tagline,
+      cpu: item.specs.cpu ?? '',
+      ram: item.specs.memory ?? '',
+      show: item.specs.display ?? item.specs.graphics ?? '',
+      src: photo.src,
+      w: photo.width,
+      h: photo.height,
+    };
+  });
+
+const BUG_SLUGS = ['pass-through', 'jitter', 'hits', 'weightless', 'flicker', 'late-input', 'slow', 'players-leave'];
+const symptomMap = new Map(symptomFamiliesIn(language).map((item) => [item.slug, item]));
+const bugs = BUG_SLUGS.map((slug) => symptomMap.get(slug)!)
+  .filter(Boolean)
+  .map((bug) => ({ ...bug, check: firstSentence(bug.check) }));
+
+const FEATURED_PEOPLE = [
+  'shigeru-miyamoto',
+  'john-carmack',
+  'maddy-thorson',
+  'masahiro-sakurai',
+  'kim-swift',
+  'jesse-schell',
+  'toru-iwatani',
+  'frank-thomas',
+  'ron-gilbert',
+  'derek-yu',
+  'junya-c-motomura',
+  'james-gurney',
+];
+const personRank = new Map(FEATURED_PEOPLE.map((slug, index) => [slug, index]));
+
+const personCover = (person: ReturnType<typeof peopleIn>[number]): string | undefined => {
+  const parts = person.knownFor
+    .split(/[,;/]/)
+    .map((part) => slugify(part))
+    .filter((part) => part.length >= 4);
+  const caseCovers = person.cases
+    .map((item) => item.cartridge?.cover)
+    .filter((slug): slug is string => hasCover(slug));
+  for (const part of parts) {
+    const fromCase = caseCovers.find((slug) => slug === part || slug.startsWith(`${part}-`) || slug.endsWith(`-${part}`));
+    if (fromCase) return fromCase;
+    if (covers.has(part)) return part;
+    const fromWall = coverList.find((slug) => slug.startsWith(`${part}-`) || slug.endsWith(`-${part}`));
+    if (fromWall) return fromWall;
+  }
+  return caseCovers[0];
+};
+
+const people: LibraryPerson[] = peopleIn(language)
+  .map((person) => {
+    const coverSlug = personCover(person);
+    const lessonStill = person.lessons.map((lesson) => stillUrl(lesson.slug)).find(Boolean);
+    const work = Boolean(coverSlug);
+    const pic = coverSlug ? url(`covers/${coverSlug}.webp`) : lessonStill ?? '';
+    return {
+      slug: person.slug,
+      name: person.name,
+      url: langUrl(language, `people/${person.slug}/`),
+      role: person.role,
+      known: person.knownFor,
+      craft: person.discipline,
+      pic,
+      work,
+      works: person.totalWorks,
+    };
+  })
+  .sort((a, b) => {
+    const ra = personRank.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
+    const rb = personRank.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
+    return ra - rb || Number(b.work) - Number(a.work) || Number(Boolean(b.pic)) - Number(Boolean(a.pic)) || b.works - a.works;
+  })
+  .map(({ works: _works, ...rest }) => rest);
+
+const BOOK_LOOKS: LibraryBook['look'][] = ['dark', 'red', 'grey', 'cream', 'dark', 'grey', 'red', 'dark', 'cream', 'grey', 'dark'];
+const bookByKey = new Map(canonicalBooks.map((book) => [book.key, book]));
+const cutEdition = (title: string) => title.replace(/,? (\d\w+|Special) ed(\.|ition)$/i, '');
+
+const books: LibraryBook[] = library
+  .filter((book) => book.blurb)
+  .map((book, index) => {
+    const matched = bookByKey.get(book.url);
+    const slugs = matched?.lessons.map((item) => item.slug) ?? book.cited;
+    const learn: LibraryBook['learn'] = [];
+    for (const slug of slugs) {
+      const still = stillUrl(slug);
+      if (!still) continue;
+      learn.push([lessonOrFallback(language, slug).name, lessonAddress(language, slug), still]);
+      if (learn.length === 3) break;
+    }
+    const cleanTitle = cutEdition(book.title);
+    const shortTitle = cleanTitle.split(':')[0].trim();
+    const by = book.by ?? '';
+    return {
+      title: cleanTitle,
+      shortTitle,
+      by,
+      shortBy: by.split(',')[0].replace(/\s*\([^)]*\)/g, '').trim(),
+      year: book.year ? String(book.year) : '',
+      url: book.url,
+      blurb: bookBlurbIn(language, book.url, book.blurb) ?? book.blurb ?? '',
+      look: BOOK_LOOKS[index % BOOK_LOOKS.length],
+      learn,
+    };
+  });
+
+const find: LibraryFindRow[] = [
+  ...allCases
+    .filter((study) => study.story)
+    .map((study): LibraryFindRow => [
+      study.game,
+      caseTitle(study),
+      langUrl(language, `case-studies/${caseSlug(study)}/`),
+      hasCover(study.cartridge?.cover) ? study.cartridge!.cover : '',
+    ]),
+  ...allLaunches.map((launch): LibraryFindRow => [
+    launch.game,
+    launch.title,
+    langUrl(language, `case-studies/marketing/${launch.slug}/`),
+    hasCover(launch.cartridge.cover) ? launch.cartridge.cover : '',
+  ]),
+  ...consoles.map((item): LibraryFindRow => [item.name, item.line, item.url, item.src, true]),
+];
+
+const data: LibraryData = {
+  tag,
+  coversBase: url('covers/'),
+  footageBase: url('footage/'),
+  games,
+  launches,
+  consoles,
+  people,
+  books,
+  find,
+};
+
+const tabs = [
+  { id: 'built', label: copy.tabs.games, icon: url('library/tabs/games.webp') },
+  { id: 'sold', label: copy.tabs.launches, icon: url('library/tabs/launches.webp') },
+  { id: 'consoles', label: copy.tabs.consoles, icon: url('library/tabs/consoles.webp') },
+  { id: 'broken', label: copy.tabs.broken, icon: url('library/tabs/bug.webp') },
+  { id: 'people', label: copy.tabs.people, icon: url('library/tabs/people.webp') },
+  { id: 'books', label: copy.tabs.books, icon: url('library/tabs/books.webp') },
+];
+
+const gameKinds = [
+  'design',
+  'feel',
+  'art',
+  'physics',
+  'rendering',
+  'code',
+  'performance',
+  'net',
+  'history',
+] as const;
+
+const peopleCrafts = [
+  'design',
+  'engineering',
+  'rendering',
+  'art',
+  'animation',
+  'audio',
+  'narrative',
+  'levels',
+  'production',
+  'engines',
+  'accessibility',
+] as const;
 ---
 
-<Base
-  title={t.library.title}
-  description={t.library.description}
-  contribute
->
-  <div class="container library">
-    <header>
-      <h1 class="page-title" set:html={t.library.heading} />
-      <p class="lead">{t.library.lead}</p>
-    </header>
-
-    <div class="rooms">
-      <article>
-        <div class="art" inert><CartridgeFan eager /></div>
-        <h2><a href={url('case-studies/')}>{t.site.caseStudies}</a></h2>
-        <p>{t.library.casesText}</p>
-        <small>{fill(t.library.casesCount, { count: fmt(cases.length + launches.length) })}</small>
-      </article>
-      <article>
-        <div class="art" inert><StudioObject art="people" eager /></div>
-        <h2><a href={url('people/')}>{t.site.people}</a></h2>
-        <p>{t.library.peopleText}</p>
-        <small>{fill(t.library.peopleCount, { count: fmt(peopleProfiles.length) })}</small>
-      </article>
-      <article>
-        <div class="art" inert><ConsoleStack /></div>
-        <h2><a href={url('consoles/')}>{t.site.consoles}</a></h2>
-        <p>{t.library.consolesText}</p>
-        <small>{fill(t.library.consolesCount, { count: fmt(consoles.length) })}</small>
-      </article>
-      <article>
-        <div class="art" inert><StudioObject art="sources" eager /></div>
-        <h2><a href={url('sources/')}>{t.site.sources}</a></h2>
-        <p>{t.library.sourcesText}</p>
-        <small>{fill(t.library.sourcesCount, { count: fmt(totals.sources) })}</small>
-      </article>
+<Base title={copy.title} description={copy.description}>
+  <div class="lib-page" data-library>
+    <div class="lib-head lib-w">
+      <h1 set:html={copy.heading} />
+      <div class="lib-find">
+        <label class="visually-hidden" for="lib-q">{copy.searchLabel}</label>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.5 15.5 5 5" />
+        </svg>
+        <input
+          id="lib-q"
+          type="search"
+          placeholder={copy.searchPlaceholder}
+          autocomplete="off"
+          role="combobox"
+          aria-expanded="false"
+          aria-controls="lib-hits"
+        />
+        <ul id="lib-hits" class="lib-hits" hidden></ul>
+      </div>
     </div>
+
+    <nav class="lib-switch lib-w" aria-label={t.site.library}>
+      <div class="lib-switch-bar">
+        {tabs.map(({ id, label, icon }) => (
+          <a href={`#${id}`} aria-current={id === 'built' ? 'page' : undefined}>
+            <img src={icon} alt="" />
+            <span>{label}</span>
+          </a>
+        ))}
+      </div>
+    </nav>
+
+    <section data-room="built" class="lib-room">
+      <h2 class="visually-hidden">{copy.tabs.games}</h2>
+      <div class="lib-kinds lib-w" role="group" aria-label={copy.gamesKindsLabel}>
+        <button type="button" data-kind="" aria-pressed="true">{copy.everything}</button>
+        {gameKinds.map((kind) => (
+          <button type="button" data-kind={kind} aria-pressed="false">
+            <i aria-hidden="true" />
+            {copy.kinds[kind]}
+          </button>
+        ))}
+      </div>
+      <ul class="lib-wall lib-w"></ul>
+      <div class="lib-w">
+        <button class="lib-btn lib-more" id="lib-more-games" type="button">{copy.showMoreGames}</button>
+      </div>
+
+      <dialog class="lib-look" aria-labelledby="t-title">
+        <button class="lib-step lib-shut" type="button" aria-label={copy.close}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <div class="lib-box">
+          <img id="t-cover" alt="" />
+          <p id="t-game" class="lib-game-meta"></p>
+          <div id="t-others" class="lib-others"></div>
+        </div>
+        <div class="lib-tale">
+          <h2 id="t-title"></h2>
+          <dl>
+            <div>
+              <dt>{copy.theProblem}</dt>
+              <dd id="t-problem"></dd>
+            </div>
+            <div>
+              <dt>{copy.theTrick}</dt>
+              <dd id="t-trick"></dd>
+            </div>
+            <div>
+              <dt>{copy.thePrice}</dt>
+              <dd id="t-price"></dd>
+            </div>
+          </dl>
+          <div id="t-play" class="lib-play"></div>
+          <div class="lib-acts">
+            <a class="lib-btn lib-btn-solid" id="t-go" href="#">
+              {copy.readHow}
+              <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </a>
+            <span class="lib-acts-nav">
+              <button class="lib-step" type="button" data-go="-1" aria-label={copy.prevGame}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+              </button>
+              <button class="lib-step" type="button" data-go="1" aria-label={copy.nextGame}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </dialog>
+    </section>
+
+    <section data-room="sold" class="lib-room" hidden>
+      <h2 class="visually-hidden">{copy.launchesHeading}</h2>
+      <div class="lib-how lib-w">
+        <p>{copy.launchesLead}</p>
+        <a class="lib-btn lib-btn-sm" href={langUrl(language, 'case-studies/marketing/')}>
+          {copy.allLaunches}
+          <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+      <div class="lib-market lib-w">
+        <ul class="lib-list" aria-label={copy.tabs.games}></ul>
+        <div class="lib-main">
+          <header>
+            <div>
+              <h2 id="m-game"></h2>
+              <p class="lib-soft" id="m-studio"></p>
+            </div>
+            <p class="lib-big">
+              <b id="m-n"></b>
+              <span id="m-when"></span>
+            </p>
+          </header>
+          <div class="lib-chart">
+            <svg role="img"></svg>
+            <p class="lib-tip" aria-live="polite"></p>
+          </div>
+        </div>
+        <div class="lib-after">
+          <div class="lib-read">
+            <div class="lib-clip">
+              <video muted loop playsinline></video>
+            </div>
+            <h3>{copy.whatTheyDid}</h3>
+            <p id="m-play"></p>
+            <h3>{copy.theCatch}</h3>
+            <p id="m-catch"></p>
+            <h3>{copy.worthStealing}</h3>
+            <p id="m-steal"></p>
+          </div>
+          <a class="lib-btn lib-btn-solid lib-after-cta" id="m-go" href="#">
+            {copy.readLaunch}
+            <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section data-room="consoles" class="lib-room lib-hall" hidden>
+      <h2 class="visually-hidden">{copy.consolesHeading}</h2>
+      <div class="lib-how lib-w">
+        <p>{copy.consolesLead}</p>
+        <a class="lib-btn lib-btn-sm" href={langUrl(language, 'consoles/compare/')}>
+          {copy.compareMachines}
+          <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+      <div class="lib-stage" tabindex="0" role="listbox" aria-label={copy.consolesByYear}></div>
+      <div class="lib-w lib-spec">
+        <div class="lib-who">
+          <button class="lib-step" type="button" data-step="-1" aria-label={copy.older}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
+          </button>
+          <div>
+            <h2><a id="c-name" href="#"></a></h2>
+            <p class="lib-soft" id="c-line"></p>
+          </div>
+          <button class="lib-step" type="button" data-step="1" aria-label={copy.newer}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+        <div class="lib-years">
+          <canvas></canvas>
+          <input type="range" min="0" step="1" aria-label={copy.year} />
+        </div>
+        <dl id="c-spec" class="lib-spec-grid"></dl>
+      </div>
+    </section>
+
+    <section data-room="broken" class="lib-room lib-broken" hidden>
+      <h2 class="visually-hidden">{copy.brokenHeading}</h2>
+      <p class="lib-how lib-w">{copy.brokenLead}</p>
+      <ul class="lib-w">
+        {bugs.map((bug) => (
+          <li>
+            <a href={langUrl(language, `symptoms/${bug.slug}/`)}>
+              <video
+                muted
+                loop
+                playsinline
+                preload="none"
+                poster={url(`library/bugs/${bug.slug}.webp`)}
+                data-src={url(`library/bugs/${bug.slug}.mp4`)}
+              />
+              <b>{bug.question}</b>
+              <span>{bug.check}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div class="lib-rest lib-w">
+        <p>{copy.notOneOfThese}</p>
+        <a class="lib-btn" href={langUrl(language, 'symptoms/')}>
+          {copy.seeEveryProblem}
+          <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+    </section>
+
+    <section data-room="people" class="lib-room" hidden>
+      <h2 class="visually-hidden">{copy.tabs.people}</h2>
+      <div class="lib-kinds lib-w" role="group" aria-label={copy.peopleKindsLabel}>
+        <button type="button" data-kind="" aria-pressed="true">{copy.everyone}</button>
+        {peopleCrafts.map((craft) => (
+          <button type="button" data-kind={craft} aria-pressed="false">{copy.crafts[craft]}</button>
+        ))}
+      </div>
+      <ul class="lib-faces lib-w"></ul>
+      <div class="lib-rest lib-w">
+        <button class="lib-btn" type="button" data-more>{copy.showMorePeople}</button>
+      </div>
+    </section>
+
+    <section data-room="books" class="lib-room lib-shelves" hidden>
+      <h2 class="visually-hidden">{copy.tabs.books}</h2>
+      <p class="lib-how lib-w">{copy.booksLead}</p>
+      <ul class="lib-wall lib-w"></ul>
+      <div class="lib-rest lib-w">
+        <button class="lib-btn" type="button" data-more>{copy.showMoreBooks}</button>
+        <a class="lib-btn" href={langUrl(language, 'sources/')}>
+          {copy.everySource}
+          <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+
+      <dialog class="lib-look" aria-labelledby="b-title">
+        <button class="lib-step lib-shut" type="button" aria-label={copy.close}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+        <div class="lib-box" id="b-jacket"></div>
+        <div class="lib-tale">
+          <h2 id="b-title"></h2>
+          <p id="b-by" class="lib-book-by"></p>
+          <p id="b-blurb" class="lib-book-blurb"></p>
+          <div id="b-play" class="lib-play"></div>
+          <div class="lib-acts">
+            <a class="lib-btn lib-btn-solid" id="b-go" href="#" target="_blank" rel="noopener noreferrer">
+              {copy.goToBook}
+              <svg class="lib-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </a>
+            <span class="lib-acts-nav">
+              <button class="lib-step" type="button" data-go="-1" aria-label={copy.prevBook}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+              </button>
+              <button class="lib-step" type="button" data-go="1" aria-label={copy.nextBook}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </span>
+          </div>
+        </div>
+      </dialog>
+    </section>
+
+    <script type="application/json" data-library-data set:html={JSON.stringify(data).replaceAll('<', '\\u003c')} />
   </div>
 </Base>
 
-<style>
-  .library {
-    display: grid;
-    gap: var(--space-6);
-    padding-block: var(--space-7) var(--space-8);
-  }
+<script>
+  import { mountLibrary } from '../scripts/library';
 
-  header {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  .rooms {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5);
-  }
-
-  article {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto auto 1fr;
-    gap: var(--space-2) var(--space-5);
-    padding: var(--space-5) var(--space-6);
-    border: var(--size-hairline) solid var(--glass-edge);
-    border-radius: var(--radius-panel);
-    background: var(--glass);
-    box-shadow: var(--glass-depth);
-    transition: transform var(--duration-fast) var(--ease-out), border-color var(--duration-fast), background-color var(--duration-fast);
-  }
-
-  .art {
-    grid-area: 1 / 2 / span 5;
-    align-self: center;
-    transition: scale var(--duration-slow) var(--ease-out);
-  }
-
-  h2 {
-    grid-row: 2;
-    font-size: var(--card-title);
-  }
-
-  h2 a {
-    text-decoration: none;
-  }
-
-  /* The whole card opens the section. */
-  h2 a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-panel);
-  }
-
-  p {
-    grid-row: 3;
-  }
-
-  p,
-  small {
-    color: var(--color-text-muted);
-  }
-
-  small {
-    grid-row: 4;
-    font-size: var(--text-small);
-    font-variant-numeric: tabular-nums;
-  }
-
-  article:hover {
-    border-color: var(--color-control-line);
-    background: var(--glass-hover);
-    transform: var(--hover-lift);
-  }
-
-  article:hover .art {
-    scale: 1.04;
-  }
-
-  @media (width < 64rem) {
-    .rooms {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  @media (width < 34rem) {
-    article {
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-      padding: var(--space-4);
-    }
-  }
-</style>
+  mountLibrary(document.querySelector<HTMLElement>('[data-library]')!);
+</script>
