@@ -1,96 +1,61 @@
 ---
-import '../../styles/art-library.css';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
 import { artAnchor } from '../../lib/art';
-import { fill } from '../../lib/fill';
-import { lessonUrl } from '../../lib/site';
-import { artDataIn, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import '../../styles/art.css';
 
 const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
-const { words } = artDataIn(language);
+const { words: artWords } = artDataIn(language);
+const englishWords = artDataIn('en').words;
+
+const payload = artWords.map((word, index) => ({
+  anchor: artAnchor(englishWords[index]?.term ?? word.term),
+  term: word.term,
+  text: word.text,
+  lessonName: lessonOrFallback(language, word.lesson).name,
+  lessonHref: lessonAddress(language, word.lesson),
+}));
+const initial = payload.find((w) => w.anchor === 'notan') ?? payload[0];
 ---
 
 <Base title={t.wordsTitle} description={t.wordsDesc}>
-  <section
-    class="container art-library"
-    data-words
-    data-quiz-me={t.quizMe}
-    data-show-all={t.showAllMeanings}
-    data-words-count={t.wordsCount}
-    data-no-matches={t.noWordMatches}
-  >
-    <header class="page-head">
-      <ArtTabs current="words" />
-      <h1>{t.wordsHeading}</h1>
-      <p class="lead">{t.wordsLead}</p>
-    </header>
+  <ArtTabs current="words" />
 
-    <div>
-      <div class="word-bar">
-        <input type="search" aria-label={t.searchWords} placeholder={t.searchPlaceholder} autocomplete="off" data-word-search />
-        <button type="button" class="btn btn-secondary btn-sm" aria-pressed="false" data-word-quiz>{t.quizMe}</button>
-        <p class="muted" role="status" data-word-count>{fill(t.wordsCount, { count: words.length })}</p>
+  <section class="art-w art-room art-words" data-art-words>
+    <h1 class="visually-hidden">{t.wordsHeading}</h1>
+    <div class="art-how">
+      <p>{t.wordsHow}</p>
+      <div class="art-find">
+        <label class="visually-hidden" for="art-word-q">{t.findWord}</label>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m15.5 15.5 5 5" />
+        </svg>
+        <input id="art-word-q" type="search" placeholder={t.findWord} autocomplete="off" data-d-q />
       </div>
-
-      <dl class="words" data-word-list>
-        {
-          words.map((word) => (
-            <div data-word id={artAnchor(word.term)} data-search={`${word.term} ${word.text}`.toLowerCase()}>
-              <dt>{word.term}</dt>
-              <dd>
-                <button type="button" class="link-quiet" data-reveal hidden>{t.showMeaning}<span class="visually-hidden"> ({word.term})</span></button>
-                <span data-meaning>{word.text}</span>
-                <a class="link-primary" href={lessonUrl(word.lesson)} data-meaning>{lessonOrFallback(language, word.lesson).name}</a>
-              </dd>
-            </div>
-          ))
-        }
-      </dl>
     </div>
+
+    <div class="art-words-say">
+      <h2 data-d-term>{initial.term}</h2>
+      <div>
+        <p data-d-text>{initial.text}</p>
+        <a class="art-under" data-d-lesson href={initial.lessonHref}>{initial.lessonName}</a>
+      </div>
+    </div>
+
+    <p class="art-cloud" data-d-cloud></p>
+
+    <script type="application/json" data-art-words-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
   </section>
 </Base>
 
 <script>
-  const root = document.querySelector<HTMLElement>('[data-words]')!;
-  const search = root.querySelector<HTMLInputElement>('[data-word-search]')!;
-  const quiz = root.querySelector<HTMLButtonElement>('[data-word-quiz]')!;
-  const count = root.querySelector<HTMLElement>('[data-word-count]')!;
-  const list = root.querySelector<HTMLElement>('[data-word-list]')!;
-  const items = [...list.querySelectorAll<HTMLElement>('[data-word]')];
-  const quizMe = root.dataset.quizMe ?? 'Quiz me';
-  const showAll = root.dataset.showAll ?? 'Show all meanings';
-  const wordsCount = root.dataset.wordsCount ?? '{count} words';
-  const noMatches = root.dataset.noMatches ?? 'No word matches. Try a shorter one.';
-  let quizzing = false;
+  import { mountWords } from '../../scripts/art/words';
 
-  const filter = () => {
-    const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    let shown = 0;
-    for (const item of items) {
-      item.hidden = !terms.every((term) => item.dataset.search!.includes(term));
-      if (!item.hidden) shown++;
-    }
-    count.textContent = shown ? wordsCount.replace('{count}', String(shown)) : noMatches;
-  };
-  const reveal = (item: HTMLElement, open: boolean) => {
-    item.querySelectorAll<HTMLElement>('[data-meaning]').forEach((part) => (part.hidden = !open));
-    item.querySelector<HTMLElement>('[data-reveal]')!.hidden = open;
-  };
-
-  search.addEventListener('input', filter);
-  quiz.addEventListener('click', () => {
-    quizzing = !quizzing;
-    quiz.setAttribute('aria-pressed', String(quizzing));
-    quiz.textContent = quizzing ? showAll : quizMe;
-    const order = quizzing
-      ? items.map((item) => [Math.random(), item] as const).sort((a, b) => a[0] - b[0]).map(([, item]) => item)
-      : items;
-    list.append(...order);
-    items.forEach((item) => reveal(item, !quizzing));
-  });
-  items.forEach((item) => item.querySelector('[data-reveal]')!.addEventListener('click', () => reveal(item, true)));
+  const root = document.querySelector<HTMLElement>('[data-art-words]');
+  if (root) mountWords(root);
 </script>

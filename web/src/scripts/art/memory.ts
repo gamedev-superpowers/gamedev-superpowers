@@ -1,7 +1,9 @@
-// What the visitor has practiced, kept in this browser only.
-import type { ArtQuestion, Drill } from './types';
+// What the visitor has practiced, kept in this browser only. Keys match progress-file.ts.
+import type { Drill } from './types';
 
-const KEY = 'gfg.art';
+const ART_KEY = 'gfg.art';
+const PLAN_KEY = 'gfg.artPlan';
+const STEPS_KEY = 'gfg.artSteps';
 export const TOP_LEVEL = 10;
 
 interface DrillRecord {
@@ -15,7 +17,6 @@ interface DrillRecord {
 interface QuestionRecord {
   seen: number;
   right: number;
-  /** Whether the latest answer was right. */
   known: boolean;
 }
 
@@ -27,31 +28,27 @@ interface Memory {
 
 const empty = (): Memory => ({ turn: 0, drills: {}, questions: {} });
 
-function read(): Memory {
+function readArt(): Memory {
   try {
-    return { ...empty(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    return { ...empty(), ...JSON.parse(localStorage.getItem(ART_KEY) ?? '{}') };
   } catch {
     return empty();
   }
 }
 
-let memory = read();
+let memory = readArt();
 
-function save() {
+function saveArt() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(memory));
+    localStorage.setItem(ART_KEY, JSON.stringify(memory));
   } catch {
     // Storage blocked: the levels last until the page closes.
   }
 }
 
-export function forgetAll() {
-  memory = empty();
-  save();
-}
-
 const fresh = (): DrillRecord => ({ level: 2, seen: 0, right: 0, last: -40 });
 export const drillRecord = (id: string) => memory.drills[id] ?? fresh();
+export const hasSeenDrill = (id: string) => Boolean(memory.drills[id]);
 
 /** How big the flaw is at a level: 1 is obvious, 0.22 is subtle. */
 export const flawSize = (level: number) => 1 - 0.78 * Math.min(1, Math.max(0, (level - 1) / (TOP_LEVEL - 1)));
@@ -64,13 +61,7 @@ export function recordPair(id: string, right: boolean) {
     right: record.right + Number(right),
     last: memory.turn++,
   };
-  save();
-}
-
-export function recordQuestion(id: string, right: boolean) {
-  const record = memory.questions[id] ?? { seen: 0, right: 0, known: false };
-  memory.questions[id] = { seen: record.seen + 1, right: record.right + Number(right), known: right };
-  save();
+  saveArt();
 }
 
 /** Weak, easy and long unseen drills come first, with some luck so that a round is never the same. */
@@ -87,25 +78,47 @@ export function nextDrill(pool: Drill[], recent: string[]): Drill {
     .reduce((best, item) => (item.weight > best.weight ? item : best)).drill;
 }
 
-/** Missed questions first, then new ones, then the ones answered before. */
-export function pickQuestions(pool: ArtQuestion[], count: number): ArtQuestion[] {
-  const order = ({ id }: ArtQuestion) => {
-    const record = memory.questions[id];
-    return (record ? (record.known ? 2 : 0) : 1) + Math.random() * 1.4;
-  };
-  return pool
-    .map((question) => ({ question, order: order(question) }))
-    .sort((a, b) => a.order - b.order)
-    .slice(0, count)
-    .map(({ question }) => question);
+/** Progress percentage (0..100) for a topic's underline bar. */
+export function topicProgress(pool: Drill[]): number {
+  const seen = pool.filter(({ id }) => hasSeenDrill(id));
+  if (!seen.length || !pool.length) return 0;
+  return (seen.reduce((sum, { id }) => sum + drillRecord(id).level, 0) / pool.length) * 10;
 }
 
-export function pairStats(pool: Drill[]) {
-  const seen = pool.filter(({ id }) => memory.drills[id]);
-  const level = seen.reduce((sum, { id }) => sum + memory.drills[id].level, 0) / (seen.length || 1);
-  return { seen: seen.length, level: seen.length ? Math.round(level) : 0 };
+/** Completed week numbers (1..12) from gfg.artPlan. */
+export function readPlanWeeks(): number[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAN_KEY) ?? '[]');
+    if (Array.isArray(saved)) return saved.filter((week) => Number.isInteger(week));
+  } catch {
+    // Storage blocked.
+  }
+  return [];
 }
 
-export function questionStats(pool: ArtQuestion[]) {
-  return { known: pool.filter(({ id }) => memory.questions[id]?.known).length, total: pool.length };
+export function savePlanWeeks(weeks: number[]) {
+  try {
+    localStorage.setItem(PLAN_KEY, JSON.stringify(weeks));
+  } catch {
+    // Storage blocked.
+  }
+}
+
+/** Checked step indices per process id, kept in this browser. */
+export function readStepTicks(): Record<string, number[]> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STEPS_KEY) ?? '{}');
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) return saved as Record<string, number[]>;
+  } catch {
+    // Storage blocked.
+  }
+  return {};
+}
+
+export function saveStepTicks(ticks: Record<string, number[]>) {
+  try {
+    localStorage.setItem(STEPS_KEY, JSON.stringify(ticks));
+  } catch {
+    // Storage blocked.
+  }
 }

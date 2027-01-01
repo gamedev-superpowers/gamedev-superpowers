@@ -1,154 +1,89 @@
 ---
-import '../../styles/art-library.css';
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { fill } from '../../lib/fill';
-import { lessonUrl } from '../../lib/site';
-import { artDataIn, langUrl, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { artStillUrl } from '../../lib/art';
+import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import '../../styles/art.css';
 
 const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
 const { processes, plan } = artDataIn(language);
+
+const payload = {
+  processes: processes.map((proc) => ({
+    id: proc.id,
+    name: proc.name,
+    tab: proc.name.split(/[,，、]/)[0],
+    text: proc.text,
+    time: proc.time,
+    steps: proc.steps.map(({ title, text }) => ({ title, text })),
+  })),
+  plan: plan.map((week) => ({
+    week: week.week,
+    name: week.name,
+    exercise: week.exercise,
+    check: week.check,
+    lessons: week.lessons.map((slug) => ({
+      name: lessonOrFallback(language, slug).name,
+      href: lessonAddress(language, slug),
+      still: artStillUrl(slug),
+    })),
+  })),
+};
+
+const defaultProc = payload.processes[1] ?? payload.processes[0];
+const firstWeek = payload.plan[0];
 ---
 
 <Base title={t.processTitle} description={t.processDesc}>
-  <section class="container art-library">
-    <header class="page-head">
-      <ArtTabs current="process" />
-      <h1>{t.processHeading}</h1>
-      <p class="lead">{t.processLead}</p>
-      <ul class="jump-links">
-        <li><a class="link-primary" href="#plan">{t.theTwelveWeeks}</a></li>
-        {processes.map((process) => <li><a class="link-quiet" href={`#${process.id}`}>{process.name}</a></li>)}
-      </ul>
-    </header>
+  <ArtTabs current="steps" />
 
-    <section
-      class="plan"
-      id="plan"
-      data-plan
-      data-plan-empty={t.planEmpty}
-      data-plan-progress={t.planProgress}
-      data-plan-all-done={t.planAllDone}
-    >
-      <div class="section-head">
-        <h2>{t.twelveWeeks}</h2>
-        <p class="lead">{t.twelveWeeksLead}</p>
-        <p class="muted" role="status" data-plan-status></p>
+  <div data-art-process>
+    <section class="art-w art-room" data-art-room="steps">
+      <h1 class="visually-hidden">{t.stepsHeading}</h1>
+      <div class="art-how">
+        <p>{t.stepsHow}</p>
       </div>
-
-      <div class="session">
-        <h3>{t.sessionTitle}</h3>
-        <ol>
-          <li set:html={fill(t.session1, { art: langUrl(language, 'art/') })} />
-          <li set:html={fill(t.session2, { paintings: langUrl(language, 'art/paintings/') })} />
-          <li set:html={t.session3} />
-          <li set:html={t.session4} />
-        </ol>
-      </div>
-
-      <ol class="weeks">
-        {
-          plan.map((week) => (
-            <li data-week={week.week}>
-              <label>
-                <input type="checkbox" data-week-done={week.week} />
-                <span><small>{fill(t.weekLabel, { week: week.week })}</small><strong>{week.name}</strong></span>
-              </label>
-              <p>{week.exercise}</p>
-              <p class="muted">{week.check}</p>
-              <ul class="lesson-links" aria-label={t.lessonsLabel}>
-                {week.lessons.map((slug) => <li><a class="link-primary" href={lessonUrl(slug)}>{lessonOrFallback(language, slug).name}</a></li>)}
-              </ul>
-            </li>
-          ))
-        }
-      </ol>
-
-      <div class="session">
-        <h3>{t.foldersTitle}</h3>
-        <p>{t.foldersText}</p>
+      <div class="art-box">
+        <div class="art-dividers" role="tablist" aria-label={t.whatMaking} data-s-tabs></div>
+        <article class="art-sheet">
+          <header>
+            <h2 data-s-name>{defaultProc.name}</h2>
+            <p data-s-text>{defaultProc.text}</p>
+            <b data-s-time>{defaultProc.time}</b>
+          </header>
+          <ol data-s-list></ol>
+        </article>
       </div>
     </section>
 
-    <div class="section-head processes-head">
-      <h2>{t.ordersHeading}</h2>
-      <p class="lead">{t.ordersLead}</p>
-    </div>
-    {
-      processes.map((process) => (
-        <section class="process" id={process.id}>
-          <div>
-            <h3>{process.name}</h3>
-            <p class="muted">{process.text}</p>
-            <span class="tag">{process.time}</span>
-          </div>
-          <ol>
-            {process.steps.map((step, i) => (
-              <li>
-                <span class="step-number" aria-hidden="true">{i + 1}</span>
-                <div>
-                  <strong>{step.title}</strong>
-                  <p>{step.text}</p>
-                  <a class="link-primary" href={lessonUrl(step.lesson)}>{lessonOrFallback(language, step.lesson).name}</a>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      ))
-    }
-  </section>
+    <section class="art-w art-room" data-art-room="plan" hidden>
+      <h1 class="visually-hidden">{t.twelveWeeks}</h1>
+      <div class="art-how">
+        <p>{t.planHow}</p>
+        <p data-l-done>{t.startWhenever}</p>
+      </div>
+      <ol class="art-weeks" data-l-weeks></ol>
+      <article class="art-week">
+        <div>
+          <h2 data-l-name>{firstWeek.name}</h2>
+          <p data-l-do>{firstWeek.exercise}</p>
+          <p class="art-soft" data-l-check>{firstWeek.check}</p>
+          <button class="btn btn-secondary" type="button" data-l-tick>{t.didWeek}</button>
+        </div>
+        <ul data-l-lessons></ul>
+      </article>
+    </section>
+
+    <script type="application/json" data-art-process-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
+  </div>
 </Base>
 
 <script>
-  const KEY = 'gfg.artPlan';
-  const planEl = document.querySelector<HTMLElement>('[data-plan]')!;
-  const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-week-done]')];
-  const status = document.querySelector<HTMLElement>('[data-plan-status]')!;
-  const emptyText = planEl.dataset.planEmpty ?? 'Tick a week when its exercise is done. The ticks stay in this browser.';
-  const progressText = planEl.dataset.planProgress ?? '{done} of {total} weeks done. Next: {next}.';
-  const allDoneText = planEl.dataset.planAllDone ?? 'All weeks done. Put your first drawing next to your last one.';
-  let done: number[] = [];
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? '[]');
-    if (Array.isArray(saved)) done = saved.filter((week) => Number.isInteger(week));
-  } catch {
-    // No storage: the plan still works for this visit.
-  }
+  import { mountProcess } from '../../scripts/art/process';
 
-  const paint = () => {
-    let next: string | undefined;
-    for (const box of boxes) {
-      const item = box.closest<HTMLElement>('[data-week]')!;
-      box.checked = done.includes(Number(box.dataset.weekDone));
-      const here = !box.checked && !next;
-      if (here) next = item.querySelector('strong')!.textContent!;
-      item.toggleAttribute('data-done', box.checked);
-      item.toggleAttribute('data-here', here);
-    }
-    const finished = boxes.filter((box) => box.checked).length;
-    status.textContent = !finished
-      ? emptyText
-      : next
-        ? progressText.replace('{done}', String(finished)).replace('{total}', String(boxes.length)).replace('{next}', next)
-        : allDoneText;
-  };
-
-  boxes.forEach((box) =>
-    box.addEventListener('change', () => {
-      const week = Number(box.dataset.weekDone);
-      done = done.filter((other) => other !== week);
-      if (box.checked) done.push(week);
-      try {
-        localStorage.setItem(KEY, JSON.stringify(done));
-      } catch {
-        // Same as above.
-      }
-      paint();
-    }),
-  );
-  paint();
+  const root = document.querySelector<HTMLElement>('[data-art-process]');
+  if (root) mountProcess(root);
 </script>
