@@ -1,37 +1,21 @@
 ---
-// One lesson as an article: its chapter on the left, the sections of this lesson on the right.
-import HandbookNav from '../../components/HandbookNav.astro';
-import LessonModes from '../../components/LessonModes.astro';
-import LessonMore from '../../components/LessonMore.astro';
-import LessonText from '../../components/LessonText.astro';
-import LevelBadge from '../../components/LevelBadge.astro';
+// One lesson as an article, with its chapter on the left and its contents on the right.
+import HandbookCard from '../../components/HandbookCard.astro';
+import HandbookMore from '../../components/HandbookMore.astro';
+import HandbookSeen from '../../components/HandbookSeen.astro';
+import Newsletter from '../../components/Newsletter.astro';
+import ShadowGeometry from '../../components/ShadowGeometry.astro';
+import ShareButton from '../../components/ShareButton.astro';
 import Base from '../../layouts/Base.astro';
 import { fill } from '../../lib/fill';
-import {
-  chapterOf,
-  courseNeighbours,
-  demoText,
-  findDemoScripts,
-  lessonLevel,
-  lessonMinutes,
-  lessons,
-  posterShape,
-  posterUrl,
-  searchDescription,
-} from '../../lib/handbook';
-import { areasIn } from '../../lib/learn';
-import { lessonContent } from '../../lib/lesson-steps';
-import { renderInline } from '../../lib/markdown';
-import {
-  chapterTitleIn,
-  handbookAddress,
-  hintOf,
-  lessonAddress,
-  lessonIn,
-  lessonsIn,
-  pageLanguage,
-} from '../../lib/translations';
+import { consolesFor, findDemoScripts, lessons, posterShape, posterUrl, searchDescription, stillUrl } from '../../lib/handbook';
+import { articleTitleParts, handbookPlaceOf } from '../../lib/handbook-book';
+import { GEOMETRY_MARKER, lessonContent } from '../../lib/lesson-steps';
+import { renderInline, stripMarks } from '../../lib/markdown';
+import { lessonPageUrl, repositoryUrl, url } from '../../lib/site';
+import { handbookAddress, hintOf, langUrl, lessonAddress, pageLanguage } from '../../lib/translations';
 import '../../styles/demo.css';
+import '../../styles/prose.css';
 import '../../styles/handbook.css';
 
 type Props = Record<string, never>;
@@ -41,111 +25,216 @@ export function getStaticPaths() {
 }
 
 const { language, t } = pageLanguage(Astro.url.pathname);
-const lesson = lessonIn(language, Astro.params.slug!)!;
-const chapter = chapterOf(lesson)!;
-const chapterTitle = chapterTitleIn(language, chapter.id);
-const lessonIndex = chapter.lessons.findIndex(({ slug }) => slug === lesson.slug);
-const { previous, next } = courseNeighbours(lesson, lessonsIn(language));
-const demo = findDemoScripts(lesson.slug);
-const { steps, guide } = lessonContent(lesson);
-const hint = hintOf(lesson);
-const { watch } = demoText(lesson.slug);
-const poster = posterUrl(lesson.slug);
-const still = poster && `--poster: url(${poster}); --poster-shape: ${await posterShape(lesson.slug)}`;
-const sections = steps
-  .filter(({ act }) => act !== 'check' && act !== 'done')
-  .map((step) => (step.kind === 'try' && watch ? { ...step, title: t.handbook.watchIt } : step));
-const nextChapter = next && chapterOf(next)!;
-const { place } = areasIn(language).flatMap((area) => area.chapters).find(({ id }) => id === chapter.id)!;
-const pageUrl = (slug: string) => handbookAddress(language, slug);
+const { handbook: text } = t;
+const { lesson, part, chapter, previous, next, related } = handbookPlaceOf(language, Astro.params.slug!);
+const { slug, brain, family } = lesson;
+const { steps, guide, whyToday, timeline, studies } = lessonContent(lesson);
+const [title, slanted] = articleTitleParts(lesson.name, language);
+const tagline = lesson.tagline.charAt(0).toUpperCase() + lesson.tagline.slice(1);
+
+const demo = findDemoScripts(slug);
+const poster = posterUrl(slug);
+const shape = poster && (await posterShape(slug));
+const [width = 16, height = 10] = (shape || undefined)?.split(' / ').map(Number) ?? [];
+/** Wider than this, a demo is short, and what stands beside it has to sit closer together. */
+const FLAT = 1.65;
+
+/** The mistakes of a long read, when they are a plain list, go to the tab that holds them. */
+const mistakesStep = steps.find(({ kind, title }) => kind === 'html' && title === text.commonMistakes);
+const mistakesHtml = mistakesStep?.html!.replace(/<h2[\s\S]*?<\/h2>/, '').trim();
+const listed = mistakesHtml && /^<ul>[\s\S]*<\/ul>$/.test(mistakesHtml) && !/<ul>[\s\S]*<ul>/.test(mistakesHtml);
+const longMistakes = listed ? [...mistakesHtml.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item]) => item) : [];
+
+const sections = [
+  ...steps.filter((step) => ['idea', 'why', 'html', 'variants'].includes(step.kind) && !(listed && step === mistakesStep)),
+  ...(whyToday ? [{ id: 'why-today', title: t.lesson.whyToday, kind: 'today' as const, html: undefined }] : []),
+];
+const hardware = consolesFor(slug);
+/** More games than this would make the column beside the text taller than the window. */
+const FEW = 2;
+const beside = studies.length <= FEW;
+const agentPage = `${lessonPageUrl(slug)}agent/`;
 ---
 
 <Base
-  title={fill(t.handbook.articleTitle, { name: lesson.name })}
+  title={fill(text.articleTitle, { name: lesson.name })}
   description={searchDescription(`${lesson.tagline}. ${lesson.text}`)}
   type="article"
-  canonicalPath={lessonAddress(language, lesson.slug)}
+  canonicalPath={lessonAddress(language, slug)}
 >
-  <div class="side-layout" data-handbook data-slug={lesson.slug}>
-    <HandbookNav lesson={lesson} />
-    <div class="side-bar">
-      <button type="button" popovertarget="handbook-nav">{t.handbook.chapters}</button>
-      <span>{chapterTitle}</span>
-      <button type="button" popovertarget="handbook-toc">{t.handbook.onThisPage}</button>
-    </div>
+  <div
+    class="hb-wrap hb-reader"
+    data-part={part.number}
+    data-handbook
+    data-slug={slug}
+    data-next={handbookAddress(language, next.lesson.slug)}
+    data-previous={handbookAddress(language, previous!.lesson.slug)}
+  >
+    <nav class="hb-side hb-side-article" aria-label={text.chapterNav}>
+      <a class="hb-back" href={langUrl(language, `handbook/#${chapter.id}`)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+        {part.name}
+      </a>
+      <h2>{chapter.number}. {chapter.title}</h2>
+      <ul>
+        {chapter.lessons.map((item, index) => (
+          <li data-lesson-slug={item.slug}>
+            <a href={handbookAddress(language, item.slug)} aria-current={item.slug === slug ? 'page' : undefined}><s>{chapter.number}.{index + 1}</s><span>{item.name}</span></a>
+          </li>
+        ))}
+      </ul>
+    </nav>
 
-    <article class="handbook-page" aria-labelledby="page-title">
-      <header class="page-opening">
-        <canvas class="scene" data-world-theme={place} data-world-seed={lessonIndex + 2} data-world-hero="right" aria-hidden="true"></canvas>
-        <div class="page-top">
-          <p>{fill(t.handbook.position, { chapter: chapterTitle, at: lessonIndex + 1, total: chapter.lessons.length })}</p>
-          <LessonModes slug={lesson.slug} mode="read" />
+    <article class="hb-article" aria-labelledby="page-title">
+      <header>
+        <h1 id="page-title">{title}{slanted && <>{' '}<em>{slanted}</em></>}</h1>
+        <div class="hb-acts">
+          <button class="hb-chip" type="button" aria-pressed="false" data-save>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 4h11v16l-5.5-4.2L6.5 20z" /></svg>
+            <span>{text.save}</span>
+          </button>
+          <ShareButton title={lesson.name} line={stripMarks(tagline)} image={stillUrl(slug) ?? url(`home/parts/${part.clip}.webp`)} />
+          <button class="hb-chip" type="button" data-agent-copy={agentPage} data-slug={slug}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1" /></svg>
+            <span>{text.copyAgent}</span>
+          </button>
         </div>
-        <h1 id="page-title">{lesson.name}</h1>
-        <p class="page-tagline" set:html={renderInline(lesson.tagline.charAt(0).toUpperCase() + lesson.tagline.slice(1))} />
-        <p class="page-meta">
-          <LevelBadge level={lessonLevel(lesson)} />
-          <span>{fill(t.lesson.minutes, { count: lessonMinutes(lesson) })}</span>
-        </p>
+        <p class="hb-lead" set:html={renderInline(tagline)} />
       </header>
 
-      {sections.map((step) => (
-        <section id={step.id} data-section>
-          {step.kind === 'try' ? (
-            <>
-              <h2 class="section-title">{step.title}</h2>
-              {(watch ?? hint) && <p class="demo-lead" set:html={watch ?? hint} />}
-              <div class="demo" style={still} data-slug={lesson.slug} data-name={lesson.name} data-scripts={demo} data-watch={watch && ''} data-told={(watch ?? hint) && ''} />
-              {guide && <div class="prose" set:html={guide} />}
-            </>
-          ) : (
-            <LessonText lesson={lesson} step={step} />
-          )}
-        </section>
-      ))}
-
-      <footer data-page-end>
-        <LessonMore lesson={lesson} pageUrl={pageUrl} />
-        <p class="page-practise">
-          <span>{t.handbook.testPrompt}</span>
-          <a class="btn btn-secondary" href={`${lessonAddress(language, lesson.slug)}#recall`}>{t.handbook.testYourself}</a>
-        </p>
-        <nav class="page-turn" aria-label={t.handbook.turnLabel}>
-          {previous && (
-            <a href={handbookAddress(language, previous.slug)} rel="prev" data-previous>
-              <small>{t.handbook.previous}</small>
-              <strong>{previous.name}</strong>
-            </a>
-          )}
-          {next && (
-            <a href={handbookAddress(language, next.slug)} rel="next" data-next>
-              <small>{nextChapter!.id === chapter.id ? t.handbook.next : fill(t.handbook.nextChapter, { title: chapterTitleIn(language, nextChapter!.id) })} →</small>
-              <strong>{next.name}</strong>
-              <span set:html={renderInline(next.tagline)} />
-            </a>
-          )}
-        </nav>
-      </footer>
-    </article>
-
-    <aside class="handbook-toc" id="handbook-toc" popover data-toc>
-      <nav aria-label={t.handbook.onThisPage}>
-        <p class="nav-title">
-          <span>{t.handbook.onThisPage}</span>
-          <button type="button" class="panel-close" popovertarget="handbook-toc" popovertargetaction="hide">{t.handbook.close}</button>
-        </p>
-        <progress class="nav-progress" data-read-meter value="0" max="1" aria-label={t.handbook.readMeter} />
-        <ol>
-          {sections.map((step) => <li><a href={'#' + step.id}>{step.title}</a></li>)}
-        </ol>
-      </nav>
-      {next && (
-        <a class="toc-next" href={handbookAddress(language, next.slug)}>
-          <small>{t.handbook.upNext}</small>
-          <strong>{next.name}</strong>
-        </a>
+      {demo && (
+        <div class:list={['hb-play', { 'hb-flat': width / height >= FLAT }]} id="simulation">
+          <div
+            class="demo"
+            style={`--ratio: ${(width / height).toFixed(3)};${poster ? ` --poster: url(${poster}); --poster-shape: ${shape}` : ''}`}
+            data-slug={slug}
+            data-name={lesson.name}
+            data-scripts={demo}
+            data-hint={lesson.language && hintOf(lesson)}
+          />
+        </div>
       )}
-    </aside>
+
+      <div class="hb-body">
+        <div class="hb-text">
+          {sections.map((step) => (
+            <section id={step.id} class:list={{ 'hb-idea': step.kind === 'idea' }} data-section>
+              {step.kind === 'idea' && (
+                <>
+                  {lesson.text.split(/\n+/).map((paragraph) => <p set:html={renderInline(paragraph)} />)}
+                  {guide && <Fragment set:html={guide} />}
+                </>
+              )}
+              {step.kind === 'why' && brain && (
+                <>
+                  <h2>{t.lesson.science}</h2>
+                  <p>{brain.fact}</p>
+                  {brain.caveat && <p>{brain.caveat}</p>}
+                  <p class="hb-source-line"><a href={brain.source.url} target="_blank" rel="noopener noreferrer">{brain.source.title}</a>, {[brain.source.by, brain.source.year].filter(Boolean).join(', ')}</p>
+                </>
+              )}
+              {step.kind === 'html' && step.html!.split(GEOMETRY_MARKER).map((piece, index) => (
+                <>
+                  {index > 0 && <ShadowGeometry />}
+                  <Fragment set:html={piece} />
+                </>
+              ))}
+              {step.kind === 'today' && (
+                <>
+                  <h2>{step.title}</h2>
+                  <p set:html={renderInline(whyToday)} />
+                </>
+              )}
+              {step.kind === 'variants' && family && (
+                <div class="hb-variants">
+                  <h2>{t.lesson.variants}</h2>
+                  <p set:html={renderInline(family.intro)} />
+                  <div class="hb-variants-list">
+                    {family.rows.map((row) => (
+                      <div class="hb-variant">
+                        <h3>{row.name}</h3>
+                        <p class="hb-variant-idea" set:html={renderInline(row.idea)} />
+                        <dl>
+                          {([[t.lesson.when, row.when], [t.lesson.cost, row.cost], [t.lesson.strength, row.good], [t.lesson.watchOut, row.bad]] as const)
+                            .filter(([, value]) => value)
+                            .map(([label, value]) => <div><dt>{label}</dt><dd set:html={renderInline(value)} /></div>)}
+                        </dl>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          ))}
+          {!beside && (
+            <section id="shipped-games" data-section>
+              <h2>{t.lesson.shipped}</h2>
+              <HandbookSeen studies={studies} />
+            </section>
+          )}
+          {hardware.length > 0 && (
+            <div class="hb-hardware">
+              <h2>{t.lesson.hardware}</h2>
+              <ul class="hb-hardware-list">{hardware.map((item) => <li><a href={langUrl(language, `consoles/${item.slug}/`)}>{item.name}</a></li>)}</ul>
+            </div>
+          )}
+          <p class="hb-test"><a class="btn btn-secondary" href={`${lessonAddress(language, slug)}#recall`}>{text.testYourself}</a></p>
+        </div>
+
+        <aside class="hb-aside">
+          <nav class="hb-toc-wrap" aria-label={text.inThisLesson} data-toc>
+            <h2>{text.inThisLesson}</h2>
+            <ul class="hb-toc">
+              {sections.map((step) => <li><a href={`#${step.id}`}>{step.title}</a></li>)}
+              {!beside && <li><a href="#shipped-games">{t.lesson.shipped}</a></li>}
+              <li><a href="#more">{text.moreLink}</a></li>
+            </ul>
+          </nav>
+          {beside && studies.length > 0 && <div id="shipped-games"><HandbookSeen studies={studies} /></div>}
+          {timeline.length > 0 && (
+            <div id="timeline">
+              <h2>{text.howItGotHere}</h2>
+              <ol class="hb-years">{timeline.map((item) => <li><b>{item.year}</b><p set:html={renderInline(item.text)} /></li>)}</ol>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      <HandbookMore lesson={lesson} longMistakes={longMistakes} agentPage={agentPage} />
+
+      <div data-page-end>
+        <a class="hb-next" href={handbookAddress(language, next.lesson.slug)} rel="next" data-part={next.part.number}>
+          {stillUrl(next.lesson.slug) ? <img src={stillUrl(next.lesson.slug)} alt="" width="768" height="480" loading="lazy" /> : <q>{stripMarks(next.lesson.tagline)}</q>}
+          <span>
+            <small>{next.chapter === chapter ? text.nextLesson : fill(text.nextChapter, { title: next.chapter.title })}</small>
+            <b><s>{next.number}</s>{next.lesson.name}</b>
+            {stillUrl(next.lesson.slug) && <i>{stripMarks(next.lesson.tagline)}</i>}
+          </span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </a>
+
+        {related.length > 0 && (
+          <section class="hb-near" id="related">
+            <h2>{text.goesWell}</h2>
+            <ul class="hb-lessons" data-count={Math.min(related.length, 4)}>
+              {related.slice(0, 4).map((item) => <HandbookCard lesson={item.lesson} number={item.number} part={item.part.number} still={stillUrl(item.lesson.slug)} short />)}
+            </ul>
+          </section>
+        )}
+
+        <section class="hb-stay">
+          <div>
+            <h2>{text.stayTitle}</h2>
+            <p>{text.stayText}</p>
+          </div>
+          <Newsletter id="article-email" />
+          <a class="btn btn-secondary" href={repositoryUrl}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.7 7.7 0 0 1 8 3.87c.68 0 1.36.09 2 .26 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
+            {text.starGithub}
+          </a>
+        </section>
+      </div>
+    </article>
   </div>
 </Base>
 

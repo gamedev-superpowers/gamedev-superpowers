@@ -1,30 +1,28 @@
 ---
-// The handbook: every lesson as plain reading. Its table of contents runs the demo of the lesson you point at.
-import DemoMonitor from '../../components/DemoMonitor.astro';
-import PixelIcon from '../../components/PixelIcon.astro';
+// The contents of the handbook: every topic on one screen, then one chapter at a time.
+import HandbookCard from '../../components/HandbookCard.astro';
 import Base from '../../layouts/Base.astro';
 import { fill } from '../../lib/fill';
-import { chapterIconRows, courseOrder, findDemoScripts, posterUrl, totals } from '../../lib/handbook';
-import { areasIn } from '../../lib/learn';
-import { stripMarks } from '../../lib/markdown';
-import { handbookAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { stillUrl, totals } from '../../lib/handbook';
+import { handbookPartsIn } from '../../lib/handbook-book';
+import { url } from '../../lib/site';
+import { langUrl, pageLanguage } from '../../lib/translations';
+import '../../styles/handbook.css';
 
-const { language, t } = pageLanguage(Astro.url.pathname);
-const areas = areasIn(language);
-const first = lessonOrFallback(language, courseOrder[0].slug);
+const { language, t: { handbook: t } } = pageLanguage(Astro.url.pathname);
+const parts = handbookPartsIn(language);
+const chapters = parts.flatMap((part) => part.chapters.map((chapter) => ({ part, chapter })));
+const COURSES = ['platformer', 'cozy-game', 'horror-game', 'racing-game', 'card-game'];
 ---
 
-<Base
-  title={t.handbook.title}
-  description={fill(t.handbook.description, { lessons: totals.lessons })}
->
+<Base title={t.title} description={fill(t.description, { lessons: totals.lessons })}>
   <script is:inline>
     // The handbook used to be an app with its views in the hash. Old links go to the page that took over.
     {
       const [view, arg = ''] = location.hash.replace(/^#\/?/, '').split('/');
       const pages = {
         c: arg && `/lessons/${arg}/`,
-        chapter: arg && `/lessons/#${arg}`,
+        chapter: arg && `/handbook/#${arg}`,
         learn: `/learn/${location.hash}`,
         study: `/learn/${location.hash}`,
         demos: '/demos/',
@@ -36,65 +34,80 @@ const first = lessonOrFallback(language, courseOrder[0].slug);
       if (pages[view]) location.replace(pages[view]);
     }
   </script>
-  <div class="container contents" data-contents>
-    <header>
+  <div class="hb-wrap" data-handbook-contents data-of-part={t.inPart}>
+    <div class="hb-hey">
+      <div class="hb-hey-title">
+        <h1 set:html={t.headline} />
+        <a class="hb-continue" href="#" data-continue hidden></a>
+        <button class="hb-continue" type="button" data-saved hidden>{t.saved}</button>
+      </div>
+      <div class="hb-find" data-find>
+        <label class="visually-hidden" for="handbook-find">{t.searchLabel}</label>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        <input id="handbook-find" type="search" placeholder={t.searchPlaceholder} autocomplete="off" role="combobox" aria-expanded="false" aria-controls="handbook-hits" />
+        <div class="hb-hits" id="handbook-hits" hidden><ul></ul><p hidden>{t.noLesson}</p></div>
+      </div>
+    </div>
+
+    <ul class="hb-topics" data-topics>
+      {parts.map((part) => (
+        <li>
+          <a class="hb-topic" href={`#part-${part.number}`} data-part={part.number}>
+            <div class="hb-pic">
+              <img src={url(`home/parts/${part.clip}.webp`)} alt="" />
+              <video muted loop playsinline preload="none" data-src={url(`home/parts/${part.clip}.mp4`)}></video>
+            </div>
+            <b><i></i>{part.name}</b>
+            <span>{part.pitch}</span>
+          </a>
+        </li>
+      ))}
+      <li>
+        <a class="hb-topic" href={langUrl(language, 'learn/')}>
+          <div class="hb-pic">{COURSES.map((course) => <img src={url(`paths/${course}.webp`)} alt="" loading="lazy" />)}</div>
+          <b>{t.preferCourse}</b>
+          <span>{t.preferCourseText}</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="hb-reader" data-reader hidden>
+      <nav class="hb-side" aria-label={t.partsLabel} data-side>
+        <a class="hb-back" href="#">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          {t.allChapters}
+        </a>
+        <ul>
+          {parts.map((part) => (
+            <li data-part={part.number}>
+              <a href={`#part-${part.number}`}><i></i>{part.name}</a>
+              <ul hidden>
+                {part.chapters.map(({ id, number, title }) => <li><a href={`#${id}`}><s>{number}</s>{title}</a></li>)}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <div>
-        <h1 class="page-title" set:html={t.handbook.headline} />
-        <p class="lead">{t.handbook.lead}</p>
-      </div>
-      <p class="begin">
-        <a class="btn btn-primary btn-lg" href={handbookAddress(language, first.slug)} data-start><span>{t.handbook.startReading}</span> <span aria-hidden="true">→</span></a>
-        <span data-start-name>{first.name}</span>
-      </p>
-    </header>
-
-    <nav class="parts" aria-label={t.handbook.partsLabel}>
-      {areas.map((part, index) => <a href={`#part-${part.number}`} aria-current={index === 0 ? 'true' : undefined}>{part.name}</a>)}
-    </nav>
-
-    <div class="guide">
-      <div class="index">
-        {areas.map((part) => (
-          <section id={`part-${part.number}`} aria-labelledby={`part-name-${part.number}`}>
-            <h2 id={`part-name-${part.number}`}>{part.name}</h2>
-            <p class="pitch">{part.pitch}</p>
-            {part.chapters.map((chapter) => (
-              <details data-chapter>
-                <summary>
-                  <PixelIcon rows={chapterIconRows(chapter.id)} />
-                  <span class="name">{chapter.title}</span>
-                  <span class="count" data-count>{fill(t.handbook.lessonsCount, { count: chapter.lessons.length })}</span>
-                </summary>
-                <div class="inside">
-                  <p class="about">{chapter.summary}</p>
-                  <ol>
-                    {chapter.lessons.map((lesson) => (
-                      <li>
-                        <a href={handbookAddress(language, lesson.slug)} data-lesson={lesson.slug} data-scripts={findDemoScripts(lesson.slug)} data-poster={posterUrl(lesson.slug)} data-tagline={stripMarks(lesson.tagline)}>{lesson.name}</a>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              </details>
-            ))}
-          </section>
-        ))}
-      </div>
-
-      <div class="screen-place" data-screen-place>
-        <figure class="screen" data-screen>
-          <DemoMonitor href={handbookAddress(language, first.slug)} eager>
-            <span class="phosphor"><b data-phosphor-name>{first.name}</b><span data-phosphor-state></span></span>
-            <Fragment slot="controls">
-              <button class="previous" type="button" aria-label={t.handbook.prevDemo} title={t.handbook.prevTitle} data-step="-1"></button>
-              <button class="next" type="button" aria-label={t.handbook.nextDemo} title={t.handbook.nextTitle} data-step="1"></button>
-            </Fragment>
-          </DemoMonitor>
-          <figcaption>
-            <a href={handbookAddress(language, first.slug)} data-screen-name>{first.name}</a>
-            <span data-screen-tagline>{stripMarks(first.tagline)}</span>
-          </figcaption>
-        </figure>
+        {chapters.map(({ part, chapter }, index) => {
+          const next = chapters[(index + 1) % chapters.length];
+          return (
+            <section class="hb-chapter" id={chapter.id} data-part={part.number} data-chapter hidden>
+              <header>
+                <h2><s>{chapter.number}</s>{chapter.title}</h2>
+                <p>{chapter.summary}</p>
+              </header>
+              <ul class="hb-lessons">
+                {chapter.lessons.map((lesson, at) => <HandbookCard lesson={lesson} number={`${chapter.number}.${at + 1}`} still={stillUrl(lesson.slug)} searched />)}
+              </ul>
+              <a class="hb-onward" href={`#${next.chapter.id}`}>
+                <span>{next.part === part ? t.next : fill(t.nextIn, { part: next.part.name })}</span>
+                <b>{next.chapter.number}. {next.chapter.title}</b>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+              </a>
+            </section>
+          );
+        })}
       </div>
     </div>
   </div>
@@ -103,282 +116,5 @@ const first = lessonOrFallback(language, courseOrder[0].slug);
 <script>
   import { mountHandbookContents } from '../../scripts/handbook-contents';
 
-  mountHandbookContents(document.querySelector<HTMLElement>('[data-contents]')!);
+  mountHandbookContents(document.querySelector<HTMLElement>('[data-handbook-contents]')!);
 </script>
-
-<style>
-  .contents {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-6);
-    padding-block: var(--space-6) var(--space-8);
-  }
-
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-6);
-  }
-
-  header > div {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .begin {
-    display: flex;
-    flex-direction: row-reverse;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: start;
-    gap: var(--space-3) var(--space-4);
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-  }
-
-  /* The parts stay in reach while the list goes by. */
-  .parts {
-    position: sticky;
-    top: 0;
-    z-index: var(--layer-content);
-    display: flex;
-    margin-inline: calc(-1 * var(--space-2));
-    padding-block: var(--space-2);
-    overflow-x: auto;
-    scrollbar-width: none;
-    border-bottom: var(--size-hairline) solid var(--color-line);
-    background: var(--color-bg);
-  }
-
-  .parts a {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    min-height: var(--size-control-small);
-    padding-inline: var(--space-2);
-    border-radius: var(--radius-full);
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    font-weight: var(--weight-medium);
-    text-decoration: none;
-    transition: color var(--duration-fast), background-color var(--duration-fast);
-  }
-
-  .parts a:hover {
-    background: var(--color-surface-raised);
-    color: var(--color-text);
-  }
-
-  .parts a[aria-current] {
-    background: var(--cream);
-    color: var(--paper);
-  }
-
-  .guide {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    gap: var(--space-7);
-  }
-
-  .index {
-    display: grid;
-    align-content: start;
-    gap: var(--space-7);
-  }
-
-  section {
-    scroll-margin-top: var(--space-8);
-  }
-
-  h2 {
-    font-size: var(--text-heading);
-    line-height: var(--leading-heading);
-    letter-spacing: var(--tracking-heading);
-  }
-
-  .pitch {
-    margin-block: var(--space-1) var(--space-3);
-    color: var(--color-text-muted);
-  }
-
-  details {
-    border-top: var(--size-hairline) solid var(--color-line);
-  }
-
-  summary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: var(--size-control-large);
-    margin-inline: calc(-1 * var(--space-3));
-    padding-inline: var(--space-3);
-    border-radius: var(--radius-control);
-    list-style: none;
-    cursor: pointer;
-    transition: background-color var(--duration-fast);
-  }
-
-  summary::-webkit-details-marker {
-    display: none;
-  }
-
-  summary:hover {
-    background: var(--color-surface-raised);
-  }
-
-  summary :global(svg) {
-    width: var(--space-4);
-    height: var(--space-4);
-    color: var(--color-text-muted);
-  }
-
-  details[open] summary :global(svg) {
-    color: var(--signal);
-  }
-
-  .name {
-    font-family: var(--font-sans);
-    font-size: var(--text-feature);
-    font-weight: var(--weight-strong);
-    line-height: var(--leading-tight);
-  }
-
-  .count {
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .count[data-complete] {
-    color: var(--color-positive);
-  }
-
-  .inside {
-    padding: 0 0 var(--space-4) var(--space-6);
-  }
-
-  .about {
-    margin-block: 0 var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-  }
-
-  ol {
-    counter-reset: lesson;
-  }
-
-  li {
-    counter-increment: lesson;
-  }
-
-  li a {
-    display: grid;
-    grid-template-columns: var(--space-5) minmax(0, 1fr) auto;
-    align-items: center;
-    min-height: var(--size-control);
-    margin-inline: calc(-1 * var(--space-3));
-    padding: var(--space-1) var(--space-3);
-    border-radius: var(--radius-control);
-    text-decoration: none;
-    transition: background-color var(--duration-fast);
-  }
-
-  li a::before {
-    content: counter(lesson);
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
-    font-variant-numeric: tabular-nums;
-  }
-
-  li a:is(:hover, [data-on]) {
-    background: var(--color-surface-raised);
-  }
-
-  li a[data-read]::after {
-    content: '✓';
-    color: var(--color-positive);
-  }
-
-  .screen {
-    position: sticky;
-    top: var(--space-8);
-    display: grid;
-    gap: var(--space-4);
-    width: min(100%, var(--size-monitor-fit));
-    margin-inline: auto;
-  }
-
-  .phosphor {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding: 9% 8%;
-    font-family: var(--font-pixel);
-    font-size: var(--text-small);
-    text-transform: uppercase;
-  }
-
-  .screen button {
-    position: absolute;
-    top: 78.9%;
-    width: 5.6%;
-    aspect-ratio: 1;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-full);
-    background: transparent;
-  }
-
-  .screen button:hover {
-    background: var(--mist);
-  }
-
-  .previous {
-    left: 71.1%;
-  }
-
-  .next {
-    left: 77.7%;
-  }
-
-  figcaption {
-    display: grid;
-    gap: var(--space-1);
-    text-align: center;
-  }
-
-  figcaption a {
-    font-family: var(--font-sans);
-    font-size: var(--text-title);
-    font-weight: var(--weight-strong);
-    line-height: var(--leading-tight);
-    text-decoration: none;
-  }
-
-  figcaption a:hover {
-    color: var(--color-accent);
-  }
-
-  figcaption span {
-    color: var(--color-text-muted);
-  }
-
-  @media (width < 56rem) {
-    .guide {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* The screen moves into the chapter that is open. */
-    .screen {
-      position: static;
-      margin-bottom: var(--space-4);
-    }
-
-    .inside {
-      padding-left: 0;
-    }
-  }
-</style>

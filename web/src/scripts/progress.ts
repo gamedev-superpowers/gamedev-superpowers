@@ -16,6 +16,7 @@ const SOUND = 'gfg.sound';
 const LESSONS = 'gds.lessons';
 const PATH = 'gds.path';
 const HANDBOOK = 'gds.handbook';
+const SAVED = 'gds.saved';
 const LESSONS_VIEW = 'gds.lessons-view';
 const CHANGE = 'gfg:progress';
 
@@ -303,6 +304,16 @@ export function rememberHandbookPlace(slug: string) {
   write(HANDBOOK, { slug });
 }
 
+/** The lessons that somebody put aside to read later. */
+export const savedLessons = () => readSet(SAVED);
+
+export function saveLesson(slug: string, saved: boolean) {
+  const all = savedLessons();
+  if (saved) all.add(slug);
+  else all.delete(slug);
+  write(SAVED, [...all]);
+}
+
 export interface LessonMemory {
   /** Where the visitor stopped: the step, its place in the lesson and the number of steps. */
   step?: { id: string; title: string; at: number; of: number };
@@ -365,7 +376,7 @@ export function rememberLessonsView(view: 'map' | 'list') {
 }
 
 export function resetAllProgress() {
-  for (const key of [DONE, PASSED, REVIEW, BONUS, VARIANTS, LAST, STREAK, LESSONS, PATH, HANDBOOK]) removeKey(key);
+  for (const key of [DONE, PASSED, REVIEW, BONUS, VARIANTS, LAST, STREAK, LESSONS, PATH, HANDBOOK, SAVED]) removeKey(key);
   emit();
 }
 

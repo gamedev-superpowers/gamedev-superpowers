@@ -136,58 +136,7 @@ const agentPage = `${lessonPageUrl(lesson.slug)}agent/`;
 </style>
 
 <script>
-  import { words } from '../scripts/words';
+  import { mountAgentCopy } from '../scripts/agent-copy';
 
-  const FEEDBACK_MS = 3200;
-  const briefCache = new Map<string, Promise<string>>();
-
-  function fetchBrief(agentUrl: string): Promise<string> {
-    let pending = briefCache.get(agentUrl);
-    if (!pending) {
-      pending = fetch(agentUrl)
-        .then((res) => {
-          if (!res.ok) throw new Error(`Failed to fetch ${agentUrl}: ${res.status}`);
-          return res.text();
-        })
-        .then((html) => {
-          const doc = new DOMParser().parseFromString(html, 'text/html');
-          const text = doc.querySelector<HTMLElement>('[data-brief-text]')?.textContent?.trim();
-          if (!text) throw new Error('Agent brief text not found');
-          return text;
-        });
-      briefCache.set(agentUrl, pending);
-    }
-    return pending;
-  }
-
-  document.querySelectorAll<HTMLButtonElement>('[data-agent-copy]').forEach((button) => {
-    const status = button.parentElement!.querySelector<HTMLElement>('[role="status"]')!;
-    const label = button.textContent;
-    let timer = 0;
-
-    button.addEventListener('click', async () => {
-      const agentUrl = button.dataset.agentCopy!;
-      const tuned = window.Demo?.tunedText?.(button.dataset.slug!);
-      clearTimeout(timer);
-      const payloadPromise = fetchBrief(agentUrl).then((brief) => [brief, tuned].filter(Boolean).join('\n'));
-      try {
-        if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-          await navigator.clipboard.write([
-            new ClipboardItem({ 'text/plain': payloadPromise.then((text) => new Blob([text], { type: 'text/plain' })) }),
-          ]);
-        } else {
-          await navigator.clipboard.writeText(await payloadPromise);
-        }
-        button.textContent = words.agent.copied;
-        status.textContent = tuned ? words.agent.tuned : words.agent.copied;
-      } catch {
-        briefCache.delete(agentUrl);
-        button.textContent = words.agent.failed;
-      }
-      timer = window.setTimeout(() => {
-        button.textContent = label;
-        status.textContent = '';
-      }, FEEDBACK_MS);
-    });
-  });
+  mountAgentCopy(document);
 </script>

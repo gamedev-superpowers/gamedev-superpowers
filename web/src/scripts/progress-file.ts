@@ -97,6 +97,7 @@ const RULES = new Map<string, Rule>([
   ['gfg.review', slugs],
   ['gfg.bonus', slugs],
   ['gfg.saved', slugs],
+  ['gds.saved', slugs],
   ['gfg.artPlan', weeks],
   ['gfg.variants', rule<Record<string, number>>(record(count), eachKey(Math.max))],
   ['gfg.last', rule<{ at: number }>(shape({ slug: text, at: count }), (mine, theirs) => (theirs.at > mine.at ? theirs : mine))],
