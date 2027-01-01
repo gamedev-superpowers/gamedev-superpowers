@@ -636,7 +636,8 @@
     fidelity:'model',modelNote:'A 2D slice uses four probes, explicit wall intersections and a variance bound. It isolates DDGI visibility and history, without Lumen scene tracing.',
     hint:'The white line is a wall, and the four squares are probes that remember light. Look at the dark room, right beside the wall: above, light from the other side shines through. Below, each probe knows how far the wall is and keeps out of the other room. Raise the history weight and the old light stays after the lamp has left.',
     params:[slider('history','History weight',0,.99,.92,.01)],
-    init:()=>({t:0,probes:[23,54,74,105].map(x=>({x,y:12,v:0}))}),
+    // A phone writes the results before it draws the picture, so it gets those of the last frame.
+    init:()=>({t:0,said:['',''],probes:[23,54,74,105].map(x=>({x,y:12,v:0}))}),
     update(s,dt,p,I){
       drag(s,dt,p,I);
       s.lamp=64+motion(s)*43;
@@ -647,7 +648,7 @@
     },
     draw(c,s,p,w,h){
       const colors=Array.from({length:101},(_,i)=>mix(C.bg2,C.accent,i/100));
-      const panels=[panel('Probes that ignore the wall','','A spot takes light from the nearest probes, also from those behind the wall.',false),panel('Probes that know how far the wall is','','A probe counts less for a spot that lies farther away than its wall.',true)];
+      const panels=[panel('Probes that ignore the wall',s.said[0],'A spot takes light from the nearest probes, also from those behind the wall.',false),panel('Probes that know how far the wall is',s.said[1],'A probe counts less for a spot that lies farther away than its wall.',true)];
       U.lanes(c,h,panels,(g,w,h,i)=>{
         let leak=0,cells=0;
         for(let y=0;y<26;y++) for(let x=.5;x<128;x++){
@@ -675,7 +676,7 @@
         rect(g,317,28,6,115,C.ink);
         for(const q of s.probes){rect(g,q.x*5-6,82,12,12,C.bg);rect(g,q.x*5-4,84,8,8,colors[Math.round(100*q.v)]);}
         point(g,s.lamp*5,53,C.yellow);
-        panels[i].verdict='beside the wall: '+(100*leak/cells).toFixed(1)+'% light';
+        panels[i].verdict=s.said[i]='beside the wall: '+(100*leak/cells).toFixed(1)+'% light';
       });
     }
   });
@@ -707,12 +708,12 @@
     init(){
       const r=U.rng(91);
       const items=Array.from({length:48},(_,k)=>({x:k<35?40+r()*170:k<39?264+r()*56:421+r()*168,y:74+r()*78})).sort((a,b)=>a.x-b.x);
-      return {t:0,items};
+      return {t:0,items,said:['','']};
     },update:drag,
     draw(c,s,p,w,h){
       const x=s.x??(320+255*Math.sin(s.t*1.45));
       if(s.bins!==p.bins){s.groups=split(s.items,p.bins);s.bins=p.bins;}
-      const panels=s.groups.map((list,i)=>panel(i?'Cut where the cost is lowest':'Cut into equal halves','',i?'big boxes are hit often, so they should hold few cubes':'the large box is hit often, and every hit tests half of the cubes',!!i));
+      const panels=s.groups.map((list,i)=>panel(i?'Cut where the cost is lowest':'Cut into equal halves',s.said[i],i?'big boxes are hit often, so they should hold few cubes':'the large box is hit often, and every hit tests half of the cubes',!!i));
       U.clear(c,h);
       U.lanes(c,h,panels,(g,w,h,i)=>{
         U.gridBg(g,w,h,20);
@@ -735,7 +736,7 @@
         });
         rect(g,x-1,56,2,106,C.yellow);point(g,x,57,C.yellow);
         U.glow(g,x,109,40,C.yellow,.2);
-        panels[i].verdict=(all/root.w).toFixed(1)+' tests on average · this ray '+tests;
+        panels[i].verdict=s.said[i]=(all/root.w).toFixed(1)+' tests on average · this ray '+tests;
       });
     }
   });
