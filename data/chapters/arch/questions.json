@@ -130,6 +130,24 @@
      "Send reflected damage to a worker thread, so every hit gets its own stack"
     ],
     "why": "The queue stops the calls from piling up, and the mark on reflected damage ends the exchange. With a queue alone, the two would hit each other forever. A limit for the whole game loses real hits, and a thread only moves the loop."
+   },
+   {
+    "question": "When an enemy dies, the quest log counts first and the door opens second. After an update, the door checks the count too early and stays shut. Both only listen for EnemyDied. What was wrong from the start?",
+    "answers": [
+     "The door relied on the order of listeners, which nobody promised",
+     "The door listened to an event that was meant for the quest log",
+     "The door should have sent its own event back to the quest log"
+    ],
+    "why": "A bus tells everybody, and nobody knows in which order. If the door needs the new count, the quest log should announce \"quest finished\", and the door listens to that. Everybody may listen to EnemyDied, and an event back to the log makes the chain longer and the order no clearer."
+   },
+   {
+    "question": "The player opens a chest, and the inventory has to answer whether there is room. A programmer sends \"IsThereRoom\" over the bus and waits for an event that carries the answer. What is the simpler way?",
+    "answers": [
+     "Ask the inventory directly, and use what it returns",
+     "Put the question into a queue, and answer it next frame",
+     "Send the answer to all listeners, and let the chest filter"
+    ],
+    "why": "An event is for news that any number of systems may care about. This is a question to one system that needs an answer now. Sent over the bus, the dependency is still there, and it is harder to see."
    }
   ]
  },
@@ -150,6 +168,24 @@
      "The highest point of the area before the edit"
     ],
     "why": "Moving something by 5 has an opposite, moving it by -5. Flattening has none, because the old heights are gone, so the command has to keep them. The path only says where the edit was, and one height cannot rebuild a mountain."
+   },
+   {
+    "question": "You replay a match from the saved commands. For two minutes everything is right. Then one soldier misses a shot that hit in the match, and after that the whole battle goes another way. Where do you look?",
+    "answers": [
+     "At random numbers that do not start from the saved seed",
+     "At commands that were saved twice during the long battle",
+     "At the camera, which the player moved during the replay"
+    ],
+    "why": "A replay gives the same game only with the same start, the same commands and the same random numbers. One different roll is enough, and everything after it changes. Doubled commands would show as orders given twice, and the camera does not take part in the battle."
+   },
+   {
+    "question": "You save a replay and load it the next day. The commands say which unit to move by a pointer to its object in memory. The game crashes. What should a command hold?",
+    "answers": [
+     "The number of the unit, which is the same in each run",
+     "A copy of the unit, as it was when the order was given",
+     "The place of the unit, where a unit will be found again"
+    ],
+    "why": "A pointer is an address in memory, and tomorrow something else lives there. A number can be saved, sent and looked up. A copy moves a unit that is not in the game, and by the time the command runs, another unit may stand at that place."
    }
   ]
  },
@@ -237,6 +273,24 @@
      "Run physics in Update, with the length of each frame"
     ],
     "why": "The crate gets a new position 50 times a second, so on a 144 Hz screen some positions stay for two pictures and some for three. Blending between the last two fills the gaps. A camera at 50 Hz makes everything judder, and physics with changing steps gives changing results."
+   },
+   {
+    "question": "The camera follows the hero, and the hero trembles against a steady background. The camera moves in the same phase as the hero, sometimes before and sometimes after. What do you do?",
+    "answers": [
+     "Move the camera in a later phase, when the hero has moved",
+     "Move the camera twice, once before and once after the hero",
+     "Move the camera more slowly, so that the trembling is hidden"
+    ],
+    "why": "When the camera moves first, it looks at where the hero was one frame ago. If that changes from frame to frame, the hero trembles. Data should flow one way: movement, then animation, then camera. A slower camera adds delay and keeps the mix of old and new."
+   },
+   {
+    "question": "In the editor a turret always aims correctly. In the finished build it aims one frame late. The code is the same. What is the likely cause?",
+    "answers": [
+     "The order came from how objects were loaded, which changed",
+     "The build runs at a higher frame rate than the editor does",
+     "The build removes the debug view that kept the order right"
+    ],
+    "why": "If nobody sets an order, the engine picks one, often by when things were created, and a build loads them differently. Write the dependency down: the turret updates after its target. A higher frame rate would make a delay of one frame harder to see."
    }
   ]
  },
@@ -257,6 +311,24 @@
      "Wait a short time in every script, so that the menu's objects exist first"
     ],
     "why": "With one startup step, every level works on its own, and services start in the same order each time. Copies in every scene are easy to forget and can keep old data. Waiting does not help, because in Level 4 the menu never runs."
+   },
+   {
+    "question": "A new programmer wants to know what the class Checkpoint needs. The constructor is empty, and deep in the code there are five calls to services.get(). What would show it at a glance?",
+    "answers": [
+     "Pass the services in through the constructor",
+     "Collect the five calls at the top of the file",
+     "Give the locator a list of all its services"
+    ],
+    "why": "With injection the constructor says: I need a save store and an audio service. A locator hides that behind one door instead of many. Calls at the top of the file help whoever reads the file, and the code that creates a Checkpoint still does not learn what is missing."
+   },
+   {
+    "question": "After reading about this pattern, a team passes the audio, save and physics services into every one of 2,000 coins. Now each new coin needs a long line of code. What went too far?",
+    "answers": [
+     "Only real services need this, and a coin can use plain references",
+     "Only classes with tests need this, and a coin should have tests too",
+     "Only the locator can do this, and a coin should ask it every frame"
+    ],
+    "why": "The pattern is for a handful of things that change by platform or by test. For a coin that plays a sound, it is only ceremony. Asking a locator in every frame for the same answer adds work and hides what the coin needs."
    }
   ]
  },
@@ -306,6 +378,24 @@
      "To wait two physics steps before a reused bullet may move"
     ],
     "why": "A reused bullet keeps whatever the last shot left behind, such as its speed, its age and its trail. Put all of that into one reset function and call it every time. A larger pool or a pause before moving does not clear old values."
+   },
+   {
+    "question": "Your gun fires 10 shots a second, and each bullet lives for 3 seconds. The pool holds 20 bullets. What does the player notice?",
+    "answers": [
+     "After two seconds of firing, some shots do not appear",
+     "After two seconds of firing, the frame rate goes down",
+     "After two seconds of firing, the bullets fly slower"
+    ],
+    "why": "The gun needs 10 x 3 = 30 bullets at once. With 20, the pool is empty for a while and the shots are missing, unless you decide on something else, such as reusing the oldest one. An empty pool takes no time, so the frame rate stays."
+   },
+   {
+    "question": "A teammate adds a pool for the main menu, the level boss and the player, \"because pools are faster\". What do you tell them?",
+    "answers": [
+     "A pool helps things that come and go many times a second",
+     "A pool helps only when all of the objects look the same",
+     "A pool helps large objects, because they use more memory"
+    ],
+    "why": "These three are created once, so there is nothing to save, and each pool adds code for resetting. Bullets, sparks and damage numbers are the right place. Objects in a pool may look different, as long as you reset everything. A pool also keeps memory busy and does not free it."
    }
   ]
  },
