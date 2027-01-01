@@ -38,13 +38,13 @@
   ]
  },
  "skeletal-skinning": {
-  "question": "A mesh deforms even when every joint is at its bind pose. What should be identity in mesh space?",
+  "question": "You load a character, and before any animation plays, it is already torn into spikes around the middle of the world. The bones are in the right places. Which data is most likely wrong?",
   "answers": [
-   "Each current joint transform times its inverse bind transform",
-   "Each joint’s local transform times its parent’s local transform",
-   "Each weighted vertex position before applying the joint palette"
+   "The inverse bind matrices, which say where each vertex sat on its bone",
+   "The weights, which say how strongly each of the bones pulls a vertex",
+   "The clip, which says how far each of the bones turns in every frame"
   ],
-  "why": "At bind time the transforms must cancel. A unit weight sum then leaves each rest vertex unchanged.",
+  "why": "A bone can carry a vertex only if it knows where the vertex was before anything moved. Without that, every vertex lands in the wrong place, even in the rest pose. Wrong weights hardly show until a joint bends, because at rest all bones agree. No clip was playing yet.",
   "practice": [
    {
     "question": "A character turns their wrist by 150 degrees. With linear blend skinning, the forearm gets thin in the middle, like a candy wrapper. What causes this, and what fixes it?",
@@ -54,6 +54,15 @@
      "The normals were flipped on import; turn them around and the forearm is thick again"
     ],
     "why": "The two bones carry a vertex to nearly opposite sides of the arm, and the average of those places lies close to the bone. Twist bones spread the turn over several joints, and dual quaternions average the rotation itself. With a single bone per vertex the sleeve would break at the wrist, and normals only change the light."
+   },
+   {
+    "question": "Your exporter keeps only the four strongest bones per vertex and drops the rest. In the game, the collar of a coat shrinks toward the floor in the middle of the scene. What did it forget?",
+    "answers": [
+     "To raise the other weights until they add up to 1 again",
+     "To keep a fifth bone for the places that bend the most",
+     "To turn the normals along with the bones that were left"
+    ],
+    "why": "With weights that add up to 0.85, a vertex gets only 85% of its position and slides toward the origin. Make the sum 1 again. Four bones are enough for nearly everything, and the normals only change the light."
    }
   ]
  },
@@ -74,17 +83,35 @@
      "A longer ray from the foot to the ground, such as 10 m in place of 1 m"
     ],
     "why": "The hip, the foot and two bone lengths still let the knee swing around the line from hip to foot. The extra point, called a pole vector or knee hint, picks one side. The foot already lands in the right place, so another bone or a longer ray changes nothing."
+   },
+   {
+    "question": "Your hero stands on a stair. One foot is on the higher step, and the other leg is stretched straight and still hangs above the lower step. The IK is switched on for both feet. What is missing?",
+    "answers": [
+     "Lower the hips first, until the lower foot can reach",
+     "Cast the ray for the lower foot farther down the stairs",
+     "Turn the knee hint of the lower leg toward the front"
+    ],
+    "why": "A leg has a fixed length. If the hips stay up, the target is farther away than the leg can reach, whatever the solver does. The ray has found the step already, and the knee hint says which way a knee bends, not how far a leg reaches."
+   },
+   {
+    "question": "You switch foot IK on for a whole crowd. Near the camera it looks better, and the frame time goes up by 3 ms. Far away nobody sees a difference. What do you do?",
+    "answers": [
+     "Use it near the camera, and leave distant feet as animated",
+     "Cast the rays for all feet only in every second frame",
+     "Blend walk and run without IK for the people up close"
+    ],
+    "why": "Each foot costs a ray and a bend in every frame, for every character. Pay only where somebody can see it. Rays in every second frame save half for the crowd and make the feet near the camera lag behind the ground."
    }
   ]
  },
  "root-motion": {
-  "question": "A vault travels exactly twice its authored distance in free space. Which pair of values should you trace first?",
+  "question": "A vault clip carries the character 1.5 m forward, and the character lands 3 m away. There is nothing else that pushes. What is the most likely mistake?",
   "answers": [
-   "Extracted displacement on the capsule and translation left on the visual root",
-   "Pelvis height before foot plant and toe height after foot plant during vaults",
-   "Camera displacement across the vault and the landing transition blend window"
+   "The code moves the character, and the mesh still travels with the clip",
+   "The warping is switched off, so the distance is never fitted to the wall",
+   "The clip runs at 30 fps in a game at 60 fps, so each step counts twice"
   ],
-  "why": "Applying extracted travel to the capsule while the mesh plays the same translation moves the visible body twice.",
+  "why": "The travel has to be taken out of the clip when it is given to the character. If it stays on the mesh as well, the body moves twice as far, and the picture runs ahead of the collider. Without warping it would land at 1.5 m. The frame rate of a clip does not change how far it goes.",
   "practice": [
    {
     "question": "A vault animation moves the body 1.6 m. The character starts it 2.1 m from the wall, and the hands grab air half a meter short. What closes the gap without a visible jump?",
@@ -94,6 +121,24 @@
      "Play the clip faster, so that the body covers more ground"
     ],
     "why": "The travel has to grow by about 1.3 times, which is still within the range that looks right. Everybody sees a jump in the first frame. A faster clip takes less time, but the distance stays 1.6 m."
+   },
+   {
+    "question": "In your action game the player's run now uses root motion, and the feet no longer slide. Testers say: \"The controls feel late.\" Why?",
+    "answers": [
+     "The body starts to move only when the clip takes its first step",
+     "The body reads the controller after the animation is finished",
+     "The body slides a little less, and that makes it feel heavier"
+    ],
+    "why": "While a clip moves the body, it starts, turns and stops when the clip does. For the player's own run, let the code move the body and fit the speed of the animation to it. Keep root motion for a lunge or a climb, where the distance matters more than the reaction."
+   },
+   {
+    "question": "An enemy lunges 2 m in its clip, and the player stands 5 m away. With motion warping the enemy reaches the player, but it seems to skate over the floor. What is the better answer?",
+    "answers": [
+     "Limit how far the travel is stretched, and use another attack beyond that",
+     "Stretch the whole clip in time as well, so that the speed stays the same",
+     "Let the code push the enemy the other 3 m after the lunge is over"
+    ],
+    "why": "Travel can be stretched to about 1.5 times before people see it, and here it is 2.5 times. Take a clip that was made for longer distances, or let the enemy walk closer. A slower clip makes the strike look weak, and a push at the end is the same skating, only later."
    }
   ]
  },
@@ -114,6 +159,24 @@
      "Shorter bones make the clip play faster; slow the animation down to match them"
     ],
     "why": "The same leg angles cover less ground on short legs, but the clip still moves the body by the guard's long steps. Scaling the travel removes most of the sliding, and inverse kinematics (IK) holds the planted foot still. The spine has no effect on the length of a step, and bones do not change the speed of a clip."
+   },
+   {
+    "question": "A soldier's clip, with both hands on a rifle, now plays on a much shorter character. The feet stand well, but the left hand floats beside the rifle. What do you add?",
+    "answers": [
+     "A correction that bends the left arm until the hand is on the rifle",
+     "A second scaling of the hips, this time by the length of the arms",
+     "A copy of the soldier's hand position, which the bone is moved to"
+    ],
+    "why": "The joints turn as far as the soldier's, but on shorter arms the hand ends up elsewhere. Inverse kinematics bends the arm to reach the rifle. The height of the hips moves the whole body. The soldier's hand position fits the soldier, and it would stretch the arm."
+   },
+   {
+    "question": "You copy a clip from a tall knight to a goblin. The goblin's arms and legs become as long as the knight's. What did you copy that you should have left out?",
+    "answers": [
+     "The position of every bone, besides how far it has turned",
+     "The rest pose of the knight, besides the turns away from it",
+     "The speed of the clip, besides the distance that it travels"
+    ],
+    "why": "The position of a bone says how far it is from its parent, and that is its length. Copy only the turns, and take the position from the hips alone, scaled to the height of the goblin. A wrong rest pose bends the limbs and does not make them longer."
    }
   ]
  },
@@ -134,6 +197,24 @@
      "Make each step last only 16 ms, so that nobody sees the hop"
     ],
     "why": "Insects take turns: three legs carry the body while the other three move. The rule keeps some feet on the ground at any speed. With a longer distance all six still lift together, only later. A step of 16 ms is about one frame, so the feet would jump from place to place."
+   },
+   {
+    "question": "Your character climbs stairs with foot IK, and now every foot drags over the floor between two steps. Standing still looks perfect. What do you change?",
+    "answers": [
+     "Let the correction fade out while a foot is in the air",
+     "Let the correction reach farther when a foot is in the air",
+     "Let the hips sink a little more while a foot is in the air"
+    ],
+    "why": "The ray finds ground below a moving foot as well, and pulls the foot down to it. The clip knows when a foot is lifted, so follow the clip then. Lower hips make the character creep, and the feet still drag."
+   },
+   {
+    "question": "A friend wants to replace all animations of a human hero by code, because the spider in the game already walks that way. What do you answer?",
+    "answers": [
+     "Start from clips for a human, and let code correct the feet",
+     "Use code for the human too, with more settings than the spider",
+     "Use clips for the spider too, so that both are made the same way"
+    ],
+    "why": "Nobody knows how a giant spider walks, so small oddities pass. Everybody knows how people walk. Code can place the feet, and it does not act. Clips for a spider on rough ground would bring back the floating legs."
    }
   ]
  },
@@ -154,6 +235,24 @@
      "Hide the cape for three seconds after every teleport, until it is calm again"
     ],
     "why": "Only the collar was moved. The rest of the cape is still 150 m away, and its points seem to move at a huge speed. Moving them along removes the gap, and resetting their last position removes the speed. More passes still start from the wrong place, and hiding the cape only hides the error."
+   },
+   {
+    "question": "A ponytail moves 10% of the way toward the head in every frame. It looked right on the animator's PC at 60 fps. On a monitor at 144 Hz it looks almost stiff. What do you write in place of the 10%?",
+    "answers": [
+     "A time after which half of the gap is gone",
+     "A smaller share, such as 4%, for all players",
+     "A limit of 60 updates of the hair per second"
+    ],
+    "why": "At 144 fps the 10% is taken more than twice as often in each second. A half-life in seconds gives the same hair everywhere. With 4% the fast PC looks right, and the hair becomes far too slow at 60. A limit of 60 makes the hair stutter against a smooth head."
+   },
+   {
+    "question": "A flag stands on a far hill, and a cape hangs on the hero. Both use the same cloth simulation, and it takes 2 ms. Where can you save without anybody noticing?",
+    "answers": [
+     "Bake the movement of the flag, and simulate only the cape",
+     "Simulate the flag and the cape with half as many points",
+     "Bake the movement of the cape, and simulate only the flag"
+    ],
+    "why": "The flag does the same all day, and nobody touches it, so a stored movement is enough. The cape answers what the player does, which cannot be stored in advance. With half the points, the cape gets worse right where people look."
    }
   ]
  },
@@ -174,6 +273,24 @@
      "Let all the characters share one skeleton"
     ],
     "why": "A face shape does not move the legs, so seven of every eight stored vertices are zeros. Keeping only the head cuts 749 MB to 94 MB, and 16-bit numbers halve that again. In textures the zeros still take space, and a skeleton is tiny compared with the shapes."
+   },
+   {
+    "question": "The program that listens to the voice gives a new mouth shape many times per second, and you show it at once. The lips tremble while the character talks. What do you do?",
+    "answers": [
+     "Let each shape fade in and out, and begin a little before the sound",
+     "Add more mouth shapes, so that each sound has one that fits exactly",
+     "Show a new shape only twice per second, so that the lips stay calm"
+    ],
+    "why": "A mouth glides from one sound to the next, and the lips move before you hear the sound. More shapes would jump just as hard. With two changes per second, the mouth misses most of the words."
+   },
+   {
+    "question": "The mouth and the brows of your character move like those of the actor. Still, players say that the face looks dead. Nothing was recorded for the eyes. What do you add first?",
+    "answers": [
+     "Small jumps of the eyes, and a blink every few seconds",
+     "Stronger smiles and frowns, so that the feeling is clear",
+     "More shapes for the mouth, because people look there most"
+    ],
+    "why": "Real eyes never rest. They jump from point to point, and they blink. Eyes that stare straight ahead look like those of a doll, however good the mouth is. Stronger feelings around dead eyes look even stranger."
    }
   ]
  },
@@ -194,6 +311,24 @@
      "A 30 fps animation runs inside a 60 Hz physics loop"
     ],
     "why": "The spring pulls each joint back so hard that it shoots past the pose, and weak damping takes too long to stop it. Raise the damping until the swinging ends. Damping only slows a joint down, so too much of it makes the arm react slowly. A 30 fps animation makes small steps in the target, which cannot keep a joint swinging."
+   },
+   {
+    "question": "A guard is knocked out while spinning around. You give every body part the speed of the hips. He flies in the right direction, and it still looks wrong. What was lost?",
+    "answers": [
+     "How fast each part was moving and turning by itself",
+     "How heavy each part is compared with the other parts",
+     "How far each joint may bend before it has to stop"
+    ],
+    "why": "An arm that swings is faster than the hips and has a turn of its own. Measure both for each part from the last two frames. Weight and limits matter for how he lands, and they are the same whether he was spinning or not."
+   },
+   {
+    "question": "You want enemies to flinch when a small bullet hits their arm. Somebody suggests switching on the ragdoll for 0.2 seconds. What is the better choice here?",
+    "answers": [
+     "Play a short hit clip on top of the running animation",
+     "Switch on the ragdoll for 0.2 seconds, but only the arm",
+     "Switch on the ragdoll and play a clip for getting up"
+    ],
+    "why": "A flinch is small and happens often, and the enemy has to keep fighting. A clip on top is cheap and always ends in the right pose. A ragdoll has no will of its own, so it does not know where the arm should go back to. Save it for knockouts."
    }
   ]
  },
@@ -214,6 +349,24 @@
      "A larger maximum torque with the same zero spring error"
     ],
     "why": "The angle error is zero at that instant. The speed error still gives the damper a reason to brake."
+   },
+   {
+    "question": "You want your fighter to bend less when hit, so you set all motors to full strength. Now a punch on the hand pulls the whole body along. Why?",
+    "answers": [
+     "Stiff joints pass the push on from the arm to the body",
+     "Strong motors make the fist of the other fighter heavier",
+     "Strong motors have no damping, so the arm swings freely"
+    ],
+    "why": "A motor pushes on both of the parts it joins. If the elbow hardly gives, the punch moves the shoulder, and then everything else. Lower the strength until the arm takes up the blow. Damping is a setting of its own and is not removed by strength."
+   },
+   {
+    "question": "An enemy is knocked out for good. It lies on the floor like a fallen statue, with its arms still in the guard position. What do you change?",
+    "answers": [
+     "Bring the strength of the motors down to zero",
+     "Raise the damping, so that the arms come to rest",
+     "Turn off the help for balance around the hips"
+    ],
+    "why": "The motors are still pulling every joint toward the last pose. Without them, the body goes limp and lies the way the floor makes it lie. The arms are already at rest, and the enemy has fallen, so balance plays no part any more."
    }
   ]
  },
@@ -234,6 +387,24 @@
      "They always add the same spin because their magnitudes match"
     ],
     "why": "The turning effect depends on the perpendicular distance from the center to the impulse line."
+   },
+   {
+    "question": "A giant swings a club into the hero's chest. The hero uses physics for the upper body only. The chest turns, and the hero keeps walking. Testers laugh. What should happen?",
+    "answers": [
+     "This hit should let go of the whole body, and the hero falls",
+     "This hit should move the chest twice as far before it returns",
+     "This hit should slow down the walk until the chest is calm"
+    ],
+    "why": "The legs never feel a hit above the waist, and that is the point for small ones. A blow that would knock a person over has to end the walk. A chest that turns farther on top of calm legs looks even stranger."
+   },
+   {
+    "question": "In your fight, the same punch turns the shoulder a little at 30 fps and throws it around at 120 fps. What does the code most likely do?",
+    "answers": [
+     "It applies the force in every frame while the hit is active",
+     "It reads the place of the hit from the previous frame",
+     "It fades the motors back in before the shoulder settles"
+    ],
+    "why": "At 120 fps the same hit is then applied four times as often. A hit is one event: apply one push, once. A place that is a frame old changes the twist slightly, and not by this much."
    }
   ]
  },
@@ -254,6 +425,24 @@
      "Whether the elbow motors reached critical damping"
     ],
     "why": "Reusing the old local transform under a moved root shifts the mesh twice. Rebase the snapshot so its world pose stays fixed."
+   },
+   {
+    "question": "An explosion throws a character into the air. At the highest point of the flight, in the middle of the air, the character starts to stand up. What did the check leave out?",
+    "answers": [
+     "Whether there is ground under the body",
+     "Whether the body has stopped spinning",
+     "Whether the ceiling leaves enough room"
+    ],
+    "why": "At the highest point a body is almost still for a moment, so \"slow enough\" is true. Ask for ground as well, and for half a second of rest. A body can spin or not at that point, and it still has nothing to stand on."
+   },
+   {
+    "question": "A character lands on their belly. The animation for standing up begins on the back, so the body flips over in a third of a second. What fixes it?",
+    "answers": [
+     "A second animation, chosen by the side the chest is facing",
+     "A longer blend, so that the body has more time to turn over",
+     "A new pose snapshot, taken again after the body has settled"
+    ],
+    "why": "A blend joins two poses, and it cannot make a believable roll out of them. With more time, the body only floats around more slowly. The snapshot is fine: it is the animation that begins on the wrong side."
    }
   ]
  },
@@ -426,6 +615,24 @@
      "Take the speed of the feet out of the search, so that only positions count"
     ],
     "why": "The search balances two wishes: stay close to the current pose, and follow the player. More weight on the path lets it jump to a turn sooner, at the price of a rougher change. Searching less often makes it react even later, and without speeds the chosen frames fit the movement worse."
+   },
+   {
+    "question": "A character with motion matching walks straight ahead, and its legs twitch several times a second. The debug view shows the search hopping between three walks that fit almost equally well. What do you change?",
+    "answers": [
+     "Stay with the clip that is playing unless another is clearly better",
+     "Search more often, so that each of the hops becomes a smaller one",
+     "Record more straight walks, so that one of them fits exactly"
+    ],
+    "why": "All three walks are fine, and the twitch comes from changing between them. A small advantage for the clip that is playing ends the hopping. More searches give more chances to hop, and more walks give more frames that fit equally well."
+   },
+   {
+    "question": "Running and turning look great. When the player walks backward, the character jerks and spins around. The collection holds forty minutes of running, turning and stopping. What helps?",
+    "answers": [
+     "Record walking backward and add it to the collection",
+     "Give the wanted path more weight in the search",
+     "Make the blend longer, so that it hides the jerk"
+    ],
+    "why": "The search can only return what somebody recorded, and nobody walked backward. More weight on the path picks another frame that does not fit. A longer blend makes the feet slide."
    }
   ]
  },
