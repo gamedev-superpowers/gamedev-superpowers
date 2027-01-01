@@ -379,19 +379,19 @@
   };
   const EDESC = { linear: 'starts and stops dead', easeOutCubic: 'fast start, gentle stop (UI)', easeInOutCubic: 'slow, fast, slow (cameras)', easeOutBack: 'overshoots, settles (pop-ins)', easeOutElastic: 'springs (use sparingly)' };
   define('easing', {
-    h: 380, hint: 'Same distance, same duration in every row. Left: the curve (time →, position ↑). Right: a robot running to the flag; the ticks below mark its position at equal time steps, so their spacing is the easing.',
-    params: [{ k: 'dur', label: 'Duration', min: 0.1, max: 2, step: 0.05, v: 0.3, unit: ' s' }, { k: 'back', label: 'easeOutBack overshoot', min: 0, max: 4, step: 0.1, v: 1.7 }, { k: 'slow', label: 'Slow motion ×4', type: 'bool', v: false }],
+    h: 400, hint: 'Same distance, same duration in every row. Left: the curve (time →, position ↑). Right: a robot running to the flag; the ticks below mark its position at equal time steps, so their spacing is the easing.',
+    params: [{ k: 'dur', label: 'Duration', min: 0.1, max: 2, step: 0.05, v: 0.3, unit: ' s' }, { k: 'back', label: 'easeOutBack overshoot', min: 0, max: 4, step: 0.1, v: 1.7 }, { k: 'slow', label: 'Slow motion ×4', type: 'bool', v: true }],
     init: () => ({ t: 0 }), update(S, dt, P) { S.t += dt * (P.slow ? 0.25 : 1); },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const phase = S.t % (P.dur + 0.8), now = U.clamp(phase / P.dur, 0, 1), start = 300, end = 560, row = H / 5;
+      const phase = S.t % (P.dur + (P.slow ? 0.2 : 0.8)), now = U.clamp(phase / P.dur, 0, 1), start = 300, end = 560, row = (H - 20) / 5;
       Object.entries(EASE).forEach(([name, curve], r) => {
         const top = r * row, ground = top + row - 18, at = (t) => (name === 'easeOutBack' ? curve(t, P.back) : curve(t));
         const color = name === 'linear' ? C.bad : C.good, x = (t) => U.lerp(start, end, at(t));
         U.world(ctx, 256, top, W - 256, row, { theme: 'dusk', line: row - 18, ground: true, seed: r + 1 });
         ctx.fillStyle = C.bg; ctx.fillRect(0, top + row - 2, W, 4);
         U.text(ctx, name, 14, top + 32, name === 'linear' ? C.bad : C.ink, 13);
-        U.text(ctx, EDESC[name], 14, top + 50, C.mute, 10);
+        U.text(ctx, U.phone ? EDESC[name].replace(/ \(.*/, '') : EDESC[name], 14, top + 50, C.mute, 10);
 
         const box = { x: 204, y: top + 14, w: 44, h: 44 }, y = (v) => box.y + box.h - ((v + 0.3) / 1.7) * box.h;
         ctx.fillStyle = C.bg2; ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -400,13 +400,13 @@
         for (let k = 0; k <= 44; k++) ctx.fillRect(box.x + k - 1, y(at(k / 44)) - 1, 2, 2);
         ctx.fillStyle = C.ink; ctx.fillRect(box.x + now * box.w - 3, y(at(now)) - 3, 6, 6);
 
-        for (let k = 0; k <= 12; k++) { ctx.fillStyle = C.bg; ctx.fillRect(Math.round(x(k / 12)), ground + 6, 2, 7); }
+        for (let k = 0; k <= 12; k++) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x(k / 12)), ground + 6, 2, 7); }
         U.prop(ctx, 'flag', end + 22, ground, 36, { color });
         for (let k = 1; k <= 3; k++) { const t = now - k * 0.07; if (t > 0 && now < 1) U.hero(ctx, x(t), ground, { h: 34, color, alpha: 0.32 - k * 0.08, run: 0 }); }
         U.shadow(ctx, x(now), ground, 0, 20);
         U.hero(ctx, x(now), ground, { h: 34, color, run: now > 0 && now < 1 ? S.t * 22 : null, lean: now < 1 ? U.clamp((at(Math.min(1, now + 0.02)) - at(now)) * 6, -0.3, 0.3) : 0 });
       });
-      U.tag(ctx, W - 10, 18, `${Math.round(P.dur * 1000)} ms${P.slow ? ', shown 4× slower' : ''}`, C.ink, 'right');
+      U.text(ctx, `every move takes ${Math.round(P.dur * 1000)} ms${P.slow ? ', shown 4× slower' : ''}`, W - 10, H - 6, C.ink, 12, 'right');
     },
   });
 
@@ -467,15 +467,15 @@
 
   // ---------- Squash and stretch ----------
   define('squash-and-stretch', {
-    h: H2, hint: 'Onion skin: faint outlines are earlier frames. The bottom body stretches along its speed and squashes on landing, pivoting at the feet so it never sinks into the floor.',
+    h: H2, hint: 'Both robots make the same jump. Faint outlines show where each one was a moment ago. The bottom body stretches along its speed and squashes on landing, pivoting at the feet so it never sinks into the floor.',
     params: [{ k: 'stretch', label: 'Max stretch', min: 1, max: 1.6, step: 0.05, v: 1.3 }, { k: 'squash', label: 'Landing squash', min: 0.4, max: 1, step: 0.05, v: 0.7 }, { k: 'rec', label: 'Recover time', min: 0.02, max: 0.5, step: 0.01, v: 0.15, unit: ' s' }],
-    init: () => ({ x: 40, y: 80, vy: 0, land: 9, ground: false, trail: [], acc: 0, dust: [] }),
+    init: () => ({ x: 40, y: 50, vy: 0, land: 9, ground: false, trail: [], acc: 0, dust: [] }),
     update(S, dt, P) {
-      S.land += dt; S.x += 110 * dt; if (S.x > 600) Object.assign(S, { x: 40, y: 80, vy: 0, trail: [] });
+      S.land += dt; S.x += 150 * dt; if (S.x > 600) Object.assign(S, { x: 40, y: 50, vy: 0, trail: [] });
       if (S.ground) { if (S.land >= P.rec) { S.ground = false; S.vy = 330; } }
       else { S.vy -= 1100 * dt; S.y += S.vy * dt; if (S.y <= 0) { S.y = 0; S.vy = 0; S.land = 0; S.ground = true; U.fx.add(S.dust, S.x, 0, 10, { speed: 80, dir: -Math.PI / 2, spread: 2.8, life: 0.35, color: C.mute, g: 150 }); } }
       U.fx.step(S.dust, dt);
-      S.acc += dt; if (S.acc > 0.07) { S.acc = 0; S.trail.push({ x: S.x, y: S.y, vy: S.vy, land: S.land, ground: S.ground }); if (S.trail.length > 30) S.trail.shift(); }
+      S.acc += dt; if (S.acc > 0.25) { S.acc = 0; S.trail.push({ x: S.x, y: S.y, vy: S.vy, land: S.land, ground: S.ground }); if (S.trail.length > 9) S.trail.shift(); }
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
@@ -486,20 +486,19 @@
         return 1 + (P.stretch - 1) * U.clamp(Math.abs(pose.vy) / 330, 0, 1);
       };
       const lanes = [
-        { label: 'rigid', good: false, caption: 'reads as a hard, weightless object: nothing tells you how fast it fell' },
-        { label: 'squash and stretch', good: true, verdict: 'it feels alive', caption: 'taller in the air, wider on the ground, and always the same size overall' },
+        { label: 'rigid', good: false, verdict: 'one shape', caption: 'reads as a hard, weightless object: nothing tells you how fast it fell' },
+        { label: 'squash and stretch', good: true, verdict: `${Math.round(P.stretch * 100 - 100)}% taller in flight, ${Math.round(100 - P.squash * 100)}% flatter on landing`, caption: 'taller in the air, wider on the ground, and always the same size overall' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
-        const color = i ? C.good : C.bad, sy = stretch(S, i), landing = i && S.ground && S.land < P.rec;
+        const color = i ? C.good : C.bad, sy = stretch(S, i);
         U.world(ctx, 0, 0, w, h, { theme: 'desert', line: ground, ground: true, seed: 2 });
         S.trail.forEach((pose, k) => {
           const s = stretch(pose, i);
-          U.hero(ctx, pose.x, ground - pose.y, { h: 38, sx: 1 / s, sy: s, color: U.mix(color, C.bg, 0.45), air: !pose.ground, ghost: true, alpha: 0.25 + (k / S.trail.length) * 0.5 });
+          U.hero(ctx, pose.x, ground - pose.y, { h: 54, sx: 1 / s, sy: s, color: U.mix(color, C.bg, 0.45), air: !pose.ground, ghost: true, alpha: 0.25 + (k / S.trail.length) * 0.5 });
         });
         if (i) { ctx.save(); ctx.translate(0, ground); U.fx.draw(ctx, S.dust); ctx.restore(); }
-        U.shadow(ctx, S.x, ground, S.y, 28 / sy);
-        U.hero(ctx, S.x, ground - S.y, { h: 38, sx: 1 / sy, sy, color, air: !S.ground });
-        if (landing) U.tag(ctx, S.x, ground - 54, `squash ×${sy.toFixed(2)}`, C.accent);
+        U.shadow(ctx, S.x, ground, S.y, 38 / sy);
+        U.hero(ctx, S.x, ground - S.y, { h: 54, sx: 1 / sy, sy, color, air: !S.ground });
       });
     },
   });
