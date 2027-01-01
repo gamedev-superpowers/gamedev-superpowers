@@ -25,11 +25,11 @@ Everything the site and the plugin say is in this folder. This file says where a
 
 ## A lesson
 
-A new lesson needs its slug in `chapters.json`, an entry in each of the four files of its chapter, and a demo with the same slug.
+A new lesson needs its slug in `chapters.json`, an entry in each of the four files of its chapter, and a demo with the same slug. `python tools/check_lessons.py` lists everything that is missing, in seconds. It cannot see whether an answer agrees with its lesson, so read each question next to the lesson once more.
 
 | File | Fields |
 | --- | --- |
-| `human.json` | `slug`, `num`, `name`, `title`, `level`, `tagline`, `text`, `sections`, `related`, and the optional `brain` (why it works on a player, with a source) and `family` (the variants of a technique, compared) |
+| `human.json` | `slug`, `num`, `name`, `title`, `level`, `tagline`, `text`, `sections`, `related` (each as `["slug", "Name"]`), and the optional `brain` (why it works on a player, with a source) and `family` (the variants of a technique, compared) |
 | `agent.json` | `prompt`, `symptoms`, `engines`, `vr`, `avoid`, `verify`, `terms`, and the optional `levers` and `bar` |
 | `refs.json` | The sources. One has `"first": true`, the one to open first |
 | `questions.json` | A `question`, three `answers` with the right one first, a `why`, and the optional `practice` list with more of them |
@@ -92,7 +92,7 @@ Every claim needs a source that a reader can open. Take the original over a summ
 4. Postmortems and interviews with the people who built it.
 5. Books, by chapter.
 
-Never invent an address, a page number or a quote. `python tools/check_refs.py --new` tries the sources you added.
+Never invent an address, a page number or a quote. `python tools/check_refs.py --new` opens the sources you added, and `build.py` fails while one of them was never opened. When only the script cannot open a page, open it yourself and note it in `verification-manual.json`.
 
 | How often it is cited | Where it goes |
 | --- | --- |

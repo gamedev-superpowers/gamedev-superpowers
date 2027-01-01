@@ -1,38 +1,48 @@
-"""Compile chapter-organized human, agent, refs, questions, library, sources, cases, and people records
-into the build-time relational graph (web/src/generated/handbook.json), and the public
-Markdown export (web/public/gamedev-superpowers.md).
+"""Check data/ and compile it into what the site is built from: web/src/generated/ and web/public/gamedev-superpowers.md.
 
-Usage: python tools/build.py"""
+Usage: python tools/build.py
+
+It stops when something in data/ is wrong, and says what to do about it. python tools/check_lessons.py looks at the
+lessons alone.
+"""
 import datetime
 import importlib.util
 import json
 import re
 import subprocess
+import sys
 import unicodedata
-from collections import Counter
-from pathlib import Path
+from functools import cache
 
+import check_lessons
+import check_refs
+from content import DATA as D
+from content import LEVELS, ROOT, load, prefetch
 from translations import compile_translations
 
-ROOT = Path(__file__).resolve().parent.parent
-D = ROOT / "data"
 CHAPTERS_DIR = D / "chapters"
+
+
+def explain(kind, error, trace):
+    """A broken rule in data/ is not a bug in this script, so leave out the trace."""
+    if kind is AssertionError and str(error):
+        print(error, file=sys.stderr)
+    else:
+        sys.__excepthook__(kind, error, trace)
+
+
+sys.excepthook = explain
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
+if listed := check_lessons.problems():
+    sys.exit("\n".join(listed))
+prefetch("data/*.json", "data/*/*.json")
 
 FREE_BOOK_RE = re.compile(
     r"gameprogrammingpatterns\.com|developer\.nvidia\.com/gpugems|pbr-book\.org|learnopengl\.com|"
     r"natureofcode\.com|redblobgames|gafferongames|raytracing\.github\.io|thebookofshaders\.com",
     re.I,
 )
-
-
-def unique_keys(pairs):
-    record = dict(pairs)
-    assert len(record) == len(pairs), f"Doubled key: {sorted(k for k, n in Counter(k for k, _ in pairs).items() if n > 1)}"
-    return record
-
-
-def load(path):
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
 
 
 def addresses(r):
@@ -74,6 +84,7 @@ cited, written = set(), []
 def resolve(r, slug, place):
     """A lesson's source as a whole record, whether it is cited by id or written out."""
     if "book" in r:
+        assert r["book"] in library, f"{place}: no book {r['book']!r} in data/library.json"
         b = library[r["book"]]
         return {
             "kind": "book",
@@ -101,8 +112,9 @@ def complete(r):
         r["url"] = "https://doi.org/" + r["doi"]
     r["check"] = status(r.get("doi") or r.get("url"))
     return r
-verif_path = D / "verification.json"
-verif = load(verif_path) if verif_path.exists() else {}
+
+
+verif = load(D / "verification.json")
 
 
 def status(key):
@@ -114,46 +126,27 @@ def status(key):
     return "blocked" if v.get("blocked") or v.get("status") in (429, 503) else "broken"
 
 
-LEVELS = ("intro", "core", "deep")
 chapters, stages, concepts, questions = {}, [], [], {}
-seen_slugs = set()
-titles = set()
 
 for stage in curriculum:
     stages.append({"name": stage["name"], "pitch": stage["pitch"], "ids": list(stage["chapters"])})
     for key, chapter in stage["chapters"].items():
-        assert key not in chapters and chapter["lessons"], key
+        assert chapter["lessons"], f"data/chapters.json: {key} has no lessons"
         chapters[key] = [chapter["title"], chapter["description"]]
         ch_dir = CHAPTERS_DIR / key
-        assert ch_dir.is_dir(), f"Missing chapter folder: {ch_dir}"
-
-        human_list = load(ch_dir / "human.json")
         agent_map = load(ch_dir / "agent.json")
         refs_map = load(ch_dir / "refs.json")
         q_map = load(ch_dir / "questions.json")
 
-        human_by_slug = {item["slug"]: item for item in human_list}
-        assert len(human_by_slug) == len(human_list), f"Duplicate slug in {ch_dir / 'human.json'}"
+        human_by_slug = {item["slug"]: item for item in load(ch_dir / "human.json")}
 
         for index, slug in enumerate(chapter["lessons"], 1):
-            assert slug not in seen_slugs, f"Duplicate lesson slug across chapters: {slug}"
-            assert slug in human_by_slug, f"{ch_dir / 'human.json'} missing lesson: {slug}"
-            assert slug in agent_map, f"{ch_dir / 'agent.json'} missing lesson: {slug}"
-            assert slug in refs_map, f"{ch_dir / 'refs.json'} missing lesson: {slug}"
-            assert slug in q_map, f"{ch_dir / 'questions.json'} missing lesson: {slug}"
-            seen_slugs.add(slug)
-
-            h = dict(human_by_slug.pop(slug))
+            h = human_by_slug[slug]
             a = agent_map[slug]
             raw_refs = refs_map[slug]
 
             refs = [complete(resolve(r, slug, f"{key}/refs.json {slug}")) for r in raw_refs]
             refs.sort(key=lambda r: not r.get("first"))
-
-            assert h.get("title"), f"{slug}: human.json needs a 'title', what a search engine shows"
-            assert len(h["title"]) <= 60, f"{slug}: the title has {len(h['title'])} characters, and search engines cut it after 60"
-            assert h["title"] not in titles, f"{slug}: another lesson has the title {h['title']!r}"
-            titles.add(h["title"])
 
             tagline = h["tagline"][0].upper() + h["tagline"][1:]
             h["tagline"] = tagline if ". " in tagline else tagline.rstrip(".")
@@ -193,7 +186,6 @@ for stage in curriculum:
             concepts.append(concept)
             questions[slug] = q_map[slug]
 
-        assert not human_by_slug, f"Unused lessons in {ch_dir / 'human.json'}: {list(human_by_slug)}"
         levels = [LEVELS.index(concept["level"]) for concept in concepts[-len(chapter["lessons"]):]]
         assert levels[0] == 0, f"data/chapters.json: {key} opens with a lesson that is not 'intro'"
         for before, after, slug in zip(levels, levels[1:], chapter["lessons"][1:]):
@@ -240,11 +232,11 @@ for bid, b in library.items():
     b["cited"] = [c["slug"] for c in concepts if any(r.get("bookId") == bid for r in c["refs"])]
 
 # Shipped-game case studies
-cases_path = D / "cases.json"
-cases = load(cases_path) if cases_path.exists() else []
+cases = load(D / "cases.json")
 slugs = {c["slug"] for c in concepts}
 for k in cases:
-    k["concepts"] = [s for s in k["concepts"] if s in slugs]
+    unknown = [slug for slug in k["concepts"] if slug not in slugs]
+    assert not unknown, f"data/cases.json: {k['title']}: no lesson has the slug {', '.join(unknown)}"
     k["check"] = status(k.get("doi") or k.get("url"))
 
 # Cartridge label and plastic, one color for each talk about the same game
@@ -411,16 +403,6 @@ assert not unused, f"data/console-photos.json: no console or model names {sorted
 for k in cases:
     assert k.get("console", "nes") in console_slugs, f"data/cases.json: {k['title']}: unknown console {k['console']}"
 
-# Validate questions
-assert slugs == set(questions), "Every lesson needs a question"
-for slug, quiz in questions.items():
-    bank = [quiz, *quiz.get("practice", [])]
-    assert len({item["question"] for item in bank}) == len(bank), slug
-    for item in bank:
-        answers = item["answers"]
-        assert item["question"].strip() and item["why"].strip(), slug
-        assert len(answers) == len(set(answers)) == 3 and all(a.strip() for a in answers), slug
-
 # Validate the Daily
 daily = load(D / "daily.json")
 daily_games = {row[0] for row in load(D / "daily-games.json")}
@@ -436,7 +418,7 @@ for day in daily["days"]:
         assert (ROOT / f"web/public/daily/{secret['clip']}.mp4").exists(), f"{place}: run python tools/daily_clips.py --only {secret['clip']}"
 
 # --- Canonical relational graph: People, Sources, Books ---
-people_raw = load(D / "people.json") if (D / "people.json").exists() else []
+people_raw = load(D / "people.json")
 assert len({p["slug"] for p in people_raw}) == len(people_raw), "Duplicate person slug in data/people.json"
 person_matchers = []
 for p in people_raw:
@@ -447,10 +429,13 @@ for p in people_raw:
     person_matchers.append((p["slug"], pat))
 
 
+@cache
+def people_in(byline):
+    return tuple(slug for slug, pat in person_matchers if pat.search(byline))
+
+
 def match_people(byline):
-    if not byline:
-        return []
-    return [slug for slug, pat in person_matchers if pat.search(byline)]
+    return [*people_in(byline or "")]
 
 
 # Canonical deduplicated Sources
@@ -639,12 +624,12 @@ path_ids = [key for shelf in path_shelves for key in shelf["paths"]]
 assert len(path_ids) == len(set(path_ids)), "data/paths.json: two paths have the same id"
 for shelf in path_shelves:
     for key, path in shelf["paths"].items():
-        place, slugs = f"data/paths.json: {key}", path["lessons"]
-        unknown = [slug for slug in slugs if slug not in seen_slugs]
+        place, steps = f"data/paths.json: {key}", path["lessons"]
+        unknown = [slug for slug in steps if slug not in slugs]
         assert not unknown, f"{place} names lessons that do not exist: {unknown}"
-        assert len(slugs) == len(set(slugs)), f"{place} has a lesson twice"
-        assert 10 <= len(slugs) <= 15, f"{place} has {len(slugs)} lessons, and a path has 10 to 15"
-        assert path["cover"] in slugs, f"{place}: the cover is the demo of one of its lessons"
+        assert len(steps) == len(set(steps)), f"{place} has a lesson twice"
+        assert 10 <= len(steps) <= 15, f"{place} has {len(steps)} lessons, and a path has 10 to 15"
+        assert path["cover"] in steps, f"{place}: the cover is the demo of one of its lessons"
         assert all(other in path_ids and other != key for other in path["next"]), f"{place}: 'next' names a path that does not exist, or itself"
         assert (ROOT / f"web/public/paths/{key}.webp").exists(), f"{place} has no picture yet: python tools/posters.py --paths --only {key}"
 
@@ -757,21 +742,14 @@ for c in concepts:
 (ROOT / "web/public/gamedev-superpowers.md").write_text(re.sub(r"==([^=\n]+?)==", r"\1", "\n".join(md)), encoding="utf-8")
 
 n = sum(len(c["refs"]) for c in concepts)
-bad = [
-    (c["slug"], r["title"])
-    for c in concepts
-    for r in c["refs"]
-    + ([c["brain"]["source"]] if c.get("brain") else [])
-    + [row["src"] for row in (c.get("family") or {}).get("rows", []) if row.get("src")]
-    if r["check"] in ("broken", "unchecked")
-]
-bad += [(k["game"], k["title"]) for k in cases if k["check"] in ("broken", "unchecked")]
-bad += [(k["game"], r["title"]) for k in launches for r in k["sources"] if r["check"] in ("broken", "unchecked")]
-bad += [(k["game"], r["title"]) for k in cases if "story" in k for r in k["story"]["sources"] if r["check"] in ("broken", "unchecked")]
-bad += [(name, r["title"]) for name, r in console_sources if r["check"] in ("broken", "unchecked")]
+bad = [f"{where}: {source['title']} ({status(key)})" for where, key, source in check_refs.cited() if status(key) in ("broken", "unchecked")]
 print(
     f"{len(concepts)} concepts, {n} references ({len(canonical_sources)} unique sources), "
-    f"{len(library)} books, {len(canonical_people)} people, {len(consoles)} machines. Unverified: {bad or 'none'}"
+    f"{len(library)} books, {len(canonical_people)} people, {len(consoles)} machines"
 )
 if translation_report:
     print("Translations\n" + "\n".join(translation_report))
+if bad:
+    sys.exit("The site is written, but nobody has opened these sources. Run python tools/check_refs.py --new\n"
+             "When a source is broken, replace it. When only the script cannot open it, open it yourself and add it to "
+             "data/verification-manual.json\n" + "\n".join(bad))
