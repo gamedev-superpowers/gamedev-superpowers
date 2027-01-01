@@ -8,38 +8,43 @@
 
 # GameDev Superpowers
 
-**How games actually work — the whole craft in one place, with sources. For you, and for your coding agent.**
+**Learn how games are made, and why each part works.** Free lessons on design, art, code, graphics, sound, production and selling a game. Each one has a demo you can change to see the cause for yourself, says when the technique does not fit, and names its sources.
 
-I'm Vinicius Passos, a game developer and game designer. I could ship games, but there was a lot I could not explain: why a jump feels fair, how rollback netcode hides lag, what a renderer is really doing, how the games I grew up with were made at all. The answers existed — scattered across GDC talks, papers, wikis, engine docs and dead blogs. Nothing had it in one place, in an order that builds up.
+It is for people who have never made a game, for developers with gaps to fill, and for artists. The same lessons are also [a plugin](#install-the-plugin) for coding agents.
 
-So I started collecting it to teach myself. Every technique became a lesson with a demo you can switch off, so you feel what it was doing, then read when to use it, what it costs, and the talks and papers behind it. Hundreds of lessons later, from coyote time and hit-stop to rollback netcode and path tracing, it is the reference I wanted when I started.
-
-The same lessons also ship as a plugin for coding agents, because an agent that has never felt a floaty jump guesses at game feel the same way I used to. Everything is free and open source.
-
-| You want to learn how games work | You want your coding agent to be better at games |
+| If you… | Open first |
 | :--- | :--- |
-| Play with a technique, see what changes, then read when to use it and what it costs. | Say "the jump feels floaty" and the plugin points your agent at the causes, the traps and the checks before it edits. |
-| **[Open the site →](https://gamedevsuperpowers.com)** | **[Install the plugin ↓](#install-the-plugin)** |
+| have never made a game | [How a game is made](https://gamedevsuperpowers.com/learn/), the first course |
+| know what you want to make | [Courses](https://gamedevsuperpowers.com/learn/platformer/): pick a platformer, a card game or a horror game and get its lessons in order |
+| have a problem in your game | [Fix a bug](https://gamedevsuperpowers.com/symptoms/): start from what you see, such as a stutter or a hit with no weight |
+| want to look up one technique | [The handbook](https://gamedevsuperpowers.com/handbook/), with every lesson as an article |
+| draw, or have to judge a picture | [The art studio](https://gamedevsuperpowers.com/art/): two pictures, one flaw, and why it matters |
+| learn by building | [Projects from scratch](https://gamedevsuperpowers.com/build/), such as a raycaster or a physics engine |
 
-## Find your way in
+Only five minutes? Try [coyote time](https://gamedevsuperpowers.com/lessons/coyote-time/), the reason a late jump can still feel fair.
 
-- **Something in your game is wrong.** [Symptoms](https://gamedevsuperpowers.com/symptoms/) starts from what you see, such as a stutter, a flicker or a hit with no weight, and leads to the lessons that fix it.
-- **You want to make a game.** [Learn](https://gamedevsuperpowers.com/learn/) asks which kind, such as a platformer, a card game or a horror game, and gives you the lessons it needs in the right order. You can also build your own path, or open [all lessons](https://gamedevsuperpowers.com/lessons/) on one page.
-- **You understand things by making them.** Pick one of the [projects to build from scratch](https://gamedevsuperpowers.com/build/), such as a raycaster, a physics engine or rollback multiplayer. Every step ends in a check.
-- **You want to know who shipped it.** Read the [case studies](https://gamedevsuperpowers.com/case-studies/), each with the problem, the trade-off and the source.
-- **You have five minutes.** [GameDev Daily](https://gamedevsuperpowers.com/daily/) hides a famous game behind five secrets of how it was made. Name it in six guesses.
+## Why I made it
 
-Three good first lessons: [coyote time](https://gamedevsuperpowers.com/lessons/coyote-time/), [hit-stop](https://gamedevsuperpowers.com/lessons/hit-stop/) and [wave function collapse](https://gamedevsuperpowers.com/lessons/wave-function-collapse/).
+I'm Vinicius Passos, a game developer and game designer. I could ship games, but there was a lot I could not explain: why a jump feels fair, how rollback netcode hides lag, what a renderer is really doing. The answers were scattered across talks, papers, wikis and dead blogs, so I started collecting them to teach myself. I am still learning from it.
 
-## Why this exists
+## What "the right way" means here
 
-- **One place.** Design, art, programming, graphics, audio, production, marketing and the history of how shipped games were made — connected, instead of scattered across a hundred sites.
-- **Start from what you see.** A stutter, a floaty jump, a hit with no weight: the symptom leads to the cause, not the other way around.
-- **Sources, not folklore.** Every claim links to the talk, paper or doc behind it, and every technique says when it does not fit and what it costs.
-- **For humans and agents.** One set of lessons becomes the website and the plugin, so a fix reaches both. We make no claim we have not measured.
-- **Free, open, translated.** MIT licensed, no account, and being translated so the next developer who feels behind can start in their own language.
+What I care about is that you learn to make games the right way. Open any lesson and hold it against this list. Where it falls short, [tell us](https://github.com/gamedev-superpowers/gamedev-superpowers/issues/new/choose).
 
-It is not an engine tutorial and it does not replace engine documentation. It teaches the craft underneath the engines: the part that stays true when you switch tools.
+1. **The cause before the recipe.** A lesson starts with the problem and why it happens, then gives the fix. A recipe fits one game. The cause helps you with yours.
+2. **The original source.** The talk, paper or documentation, with one marked to read first, so you can check us and go further.
+3. **The cost, and when not to use it.** Every technique takes something, and some games are better without it.
+4. **A demo that shows the cause.** Change one thing and see what it did. A demo that simplifies is labeled as a model. We judge demos by what they teach, not by whether they are fun to play.
+5. **Checking yourself.** A lesson ends with questions about a situation in a game, and every step of a project ends in something you can test.
+
+What it does not do yet:
+
+- Nobody has measured whether people learn better with it.
+- A lesson lists its sources together. It does not always say which sentence came from which one.
+- A lesson does not say whether somebody who shipped the technique has reviewed it. If you have shipped it, please do.
+- The Portuguese, Chinese and Japanese lessons can be behind the English ones.
+
+It does not replace the documentation of your engine.
 
 ## Install the plugin
 
@@ -104,17 +109,17 @@ The skills are text files and a few small Python 3 scripts that run on your mach
 
 ## Contribute
 
-Paste this into a coding agent that can run a shell:
+The most useful thing you can do is tell us where a lesson is wrong: open an [issue](https://github.com/gamedev-superpowers/gamedev-superpowers/issues/new/choose), no code needed. [CONTRIBUTING.md](CONTRIBUTING.md) says what else helps and how to check your work, and the [roadmap](https://gamedevsuperpowers.com/roadmap/) lists what is missing.
+
+With a coding agent that can run a shell, paste this, with a topic if you have one:
 
 ```
 Help build GameDev Superpowers: read https://gamedevsuperpowers.com/join.txt and pick a contribution that fits this machine.
 ```
 
-Give it a topic if you have one in mind. To work by hand, read [CONTRIBUTING.md](CONTRIBUTING.md). The [roadmap](https://gamedevsuperpowers.com/roadmap/) lists what is missing, and [issues](https://github.com/gamedev-superpowers/gamedev-superpowers/issues) are open for a wrong fact, a dead link or a demo that misleads.
+The site and the plugin are both built from [`data/`](data), so one fix reaches both.
 
-The site and the plugin are both built from the lessons in [`data/`](data), so one fix reaches both.
-
-Built by [Vinicius Passos](https://vxnx04.github.io), game developer and designer in São Paulo, Brazil — in public, with contributors and their coding agents.
+Built in public by [Vinicius Passos](https://vxnx04.github.io), game developer and designer in São Paulo, Brazil, with contributors and their coding agents.
 
 ## License and credit
 

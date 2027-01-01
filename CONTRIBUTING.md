@@ -1,8 +1,8 @@
 # Contributing
 
-Thanks for helping. This project exists because its author, a game developer and designer, kept hitting gaps in his own technical and historical knowledge and could not find the answers in one place. It is built in public to close those gaps — for him, for the next developer who feels behind, and for the coding agents they work with. That makes corrections from people who have shipped a technique the most valuable contribution of all: if a lesson is wrong, incomplete or folklore, saying so is the help we need most.
+Thanks for helping. This project has one goal: that people learn to make games [the right way](README.md#what-the-right-way-means-here). So the question for every change is whether somebody understands more because of it.
 
-The lessons, the demos, the site and the plugin are all open.
+If you have shipped a technique and a lesson about it is wrong, incomplete or folklore, telling us is the help we need most.
 
 ## With a coding agent
 
@@ -18,21 +18,20 @@ The agent picks something, builds it, checks it and opens a pull request. Read w
 
 | You have | What helps most |
 | --- | --- |
-| Experience with making games | Say where a lesson is wrong, or what it leaves out. An [issue](https://github.com/gamedev-superpowers/gamedev-superpowers/issues/new) is enough |
+| Experience with making games | Say where a lesson is wrong, or what it leaves out. An [issue](https://github.com/gamedev-superpowers/gamedev-superpowers/issues/new/choose) is enough |
 | git and Python | Correct a fact, replace a dead or weak source, make a text clearer, or add a case study, a person or a console |
-| Node and a browser as well | Repair or improve a demo, write a lesson with its demo, or make a page faster or easier to use |
+| Node and a browser as well | Repair a demo that misleads or is hard to follow, write a lesson with its demo, or make a page faster or easier to use |
 | Portuguese, Chinese or Japanese | [Translate a lesson](data/translations/README.md) |
 
 The [open issues](https://github.com/gamedev-superpowers/gamedev-superpowers/issues) have ideas, and a good idea that is not there is welcome too. Look at the [open pull requests](https://github.com/gamedev-superpowers/gamedev-superpowers/pulls) first, so that two people do not do the same work.
 
 ## What we ask
 
+- **Work that teaches.** [Is it good enough?](data/README.md#is-it-good-enough) is the list we hold a lesson or a demo against: true, sourced, one idea, a visible cause, a fair comparison, and when not to use it. The rest of that page says where a fact belongs and how to write it.
 - **Your own words.** Do not copy text from a book, an article or a manual. A short quote with its author is fine.
-- **A source for every claim,** and one that a reader can open. The original is better than a summary of it.
-- **Both sides.** Say when a technique does not fit, and what else solves the same problem.
 - **One thing in each pull request.**
 
-[data/README.md](data/README.md) says where a fact belongs and how to write it. [AGENTS.md](AGENTS.md) is written for agents and is just as useful to you: it has the map of the project, the rules for demos and the commands.
+[AGENTS.md](AGENTS.md) is written for agents and is just as useful to you: it has the map of the project, how to build a demo, and the commands.
 
 ## Before you open it
 

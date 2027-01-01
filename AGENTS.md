@@ -1,6 +1,8 @@
 # Agent guide
 
-GameDev Superpowers teaches how games are made. Its author, Vinicius Passos, is a game developer and designer who started it to close gaps in his own technical and historical knowledge, because the answers were scattered across talks, papers, wikis and dead blogs. The goal is the whole craft in one place, with sources: design, art, programming, graphics, audio, production, marketing and the history of shipped games, starting from what the player sees and saying what each technique costs and when it does not fit. One set of lessons, in `data/`, becomes two products: a website where people read about a technique and switch its demo off to feel what it was doing (https://gamedevsuperpowers.com), and a plugin that coding agents use while they work on a game. Write toward that goal: connect topics instead of isolating them, prefer the original source over a summary, and never claim an effect nobody has measured.
+GameDev Superpowers exists so that people learn to make games [the right way](README.md#what-the-right-way-means-here): the cause before the recipe, the original source, the cost, a demo that shows the cause, and a way to check yourself. Judge every change by whether somebody understands more because of it. The owner, Vinicius Passos, does not care whether a demo is playable, only whether it teaches.
+
+One set of lessons, in `data/`, becomes two products: the website (https://gamedevsuperpowers.com), and a plugin that coding agents use while they work on a game.
 
 ## Where things are
 
@@ -25,7 +27,7 @@ Run the checks for what you changed, once, at the end. Before a pull request, ru
 - **Edit the source, never the output.** The two build scripts write `skills/`, `web/src/generated/` and `web/public/gamedev-superpowers.md`. Commit `skills/` with your change, because CI fails when it does not match `data/`. Git ignores the other two, and the site does not start without them.
 - **Slugs and source ids are permanent.** Links, bookmarks and saved progress point at them.
 - **Never type how many lessons, demos or games there are.** The number is wrong within a week.
-- **Say only what you can show.** Every claim in a lesson has a source, and every number in a commit or a pull request was measured.
+- **Say only what you can show.** Every claim in a lesson has a source, and every number in a commit or a pull request was measured. Never write that the site or the plugin helps people: nobody has measured it yet.
 - **A comment says what the code cannot:** a reason, a unit, a trap. It does not tell how the code came to be.
 - **A commit message is one plain sentence about what changed.** Commits and pull requests carry no line that credits an AI.
 - **Browser tools share the computer with the person who uses it.** Run one browser at a time, start it with `--enable-gpu`, and stop when pages time out. Drawing without the graphics card can take most of the processor for a single page.
@@ -43,8 +45,7 @@ Run the checks for what you changed, once, at the end. Before a pull request, ru
 
 A demo is `Demo.define('<slug>', { h, params, init, update, draw })`. The first lines of `core.js` describe every field.
 
-- **A demo is there to teach.** Somebody who watches it for ten seconds and touches one control should understand the one idea of the lesson, and come away with nothing false. Whether it can be played is beside the point.
-- Run the real algorithm. Where the demo can only show a model of it, set `fidelity: 'model'` and say in `modelNote` what is simplified.
+- **Hold it against [Is it good enough?](data/README.md#is-it-good-enough)** in `data/README.md`, which says what a demo has to teach and how to compare fairly.
 - Any art style is welcome when people would want to show the result to somebody. Give it a clear scene, few things and little text. The explanation belongs in the lesson.
 - Take the header, the controls, the colors and the type from `core.js`. `world.js` has ready scenes and props, and `U.hero` draws our robot, the easy choice for a main character. A new character has to be modeled and animated as well as he is.
 - `play: { controls, tap }` shows the "Play it yourself" button. Use it only when the visitor steers something and feels the difference. When a click just changes the scene, a short `tip` is enough.
@@ -73,4 +74,3 @@ A push to `main` publishes the site to Cloudflare Pages and copies the plugin to
 
 - It is one job, because every job waits for its own machine and downloads the repository again. Steps that do not need each other are under `parallel`.
 - The build keeps the pictures for shared links and draws only those that changed. After a change to `card-image.ts` or the logo, one build draws them all.
-- A pull request that leaves the site alone skips the build of the site.
