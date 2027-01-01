@@ -29,8 +29,8 @@
     h: 320, fidelity: 'model',
     modelNote: 'Integrates a serve at selectable digital timesteps. The original computer represented motion with continuous voltages.',
     tip: 'Tap high or low to change the next arc',
-    params: [range('g', 'Gravity', 1.6, 20, 9.8, 0.2, ' m/s²'), toggle('drag', 'Air drag', true), pick('rate', 'Update rate', ['1 ms reference', '60 Hz', '15 Hz'], '15 Hz'), range('glow', 'Phosphor persistence', 0, 95, 85, 5, '%')],
-    hint: 'The dashed curve is the flight solved in 1 ms steps. Compare the 15 Hz dots with it, then raise the rate. The launcher adjusts speed to aim for the same apex and range without drag. Change gravity to see how long the flight takes.',
+    params: [range('g', 'Gravity', 1.6, 20, 9.8, 0.2, ' m/s²'), toggle('drag', 'Air drag', true), pick('rate', 'Update rate', ['1 ms reference', '60 Hz', '15 Hz'], '15 Hz'), range('glow', 'How long the screen glows', 0, 100, 100, 5, '%')],
+    hint: 'Tap high or low to choose the next serve. The red dashes are the flight in very small steps. The green dots are the same flight in 15 steps a second, and they drift below it. Raise the update rate, and the two paths meet.',
     init(P) { const s = { t: 0, scope: surface(640, 320), dir: 1 }; serve(s, P, 1); return s; },
     update(s, dt, P, I) {
       if (I.mouse.clicked || s.settings !== [P.g, P.drag, P.rate].join()) {
@@ -39,7 +39,7 @@
         s.scope.getContext('2d').clearRect(0, 0, 640, 320);
       }
       s.t += dt; const b = s.b, hz = P.rate === '15 Hz' ? 15 : P.rate === '60 Hz' ? 60 : 0, sc = s.scope.getContext('2d');
-      sc.fillStyle = `rgba(9,26,20,${1 - (P.glow / 100) ** (dt * 60)})`; sc.fillRect(0, 0, 640, 320);
+      sc.fillStyle = `rgba(9,26,20,${1 - (P.glow / 100) ** (dt * 60)})`; if (P.glow < 100) sc.fillRect(0, 0, 640, 320);
       sc.fillStyle = '#7dffa8'; sc.shadowColor = '#5dff8f'; sc.shadowBlur = 8;
       const plot = () => { sc.beginPath(); sc.arc(M(b.x), Y(b.y), hz ? 3.2 : 2.4, 0, 7); sc.fill(); };
       const advance = (h) => {
@@ -52,13 +52,13 @@
       sc.shadowBlur = 0;
       if (Math.abs(b.vy) < 0.4 && b.y < 0.02) s.idle += dt;
       const atBase = (b.vx > 0 && b.x > 22.3) || (b.vx < 0 && b.x < 1.7);
-      if ((atBase && b.y < 2.4 && b.bounces > 0) || b.x < -1 || b.x > 25 || s.idle > 0.6) { s.dir = b.vx > 0 ? -1 : 1; if (s.landed != null) s.prev = { land: s.landed, ideal: s.ideal.land }; serve(s, P, s.dir); }
+      if ((atBase && b.y < 2.4 && b.bounces > 0) || b.x < -1 || b.x > 25 || s.idle > 0.6) { s.dir = b.vx > 0 ? -1 : 1; if (s.landed != null) s.prev = { land: s.landed, ideal: s.ideal.land }; serve(s, P, s.dir); if (P.glow === 100) sc.clearRect(0, 0, 640, 320); }
     },
     draw(c, s, P, W, H) {
       const shot = s.landed != null ? { land: s.landed, ideal: s.ideal.land } : s.prev, error = shot ? (shot.land - shot.ideal) * 100 : null, good = error == null || Math.abs(error) < 15;
       U.clear(c, H);
-      U.lanes(c, H, [{ label: P.rate === '1 ms reference' ? '1 ms reference' : `ball computed ${P.rate.replace(' Hz', '')} times per second`, good, verdict: error == null ? 'in flight' : `lands ${Math.abs(error).toFixed(0)} cm from the 1 ms reference`,
-        caption: `gravity ${P.g.toFixed(1)} m/s²${P.drag ? ' with air drag' : ', no air drag'}; the dashed curve is the 1 ms reference` }], () => {
+      U.lanes(c, H, [{ label: P.rate === '1 ms reference' ? '1 ms reference' : `ball computed ${P.rate.replace(' Hz', '')} times per second`, good, verdict: error == null ? 'in flight' : `lands ${Math.abs(error).toFixed(0)} cm off the true path`,
+        caption: `gravity ${P.g.toFixed(1)} m/s²${P.drag ? ' with air drag' : ', no air drag'}; the dashed curve takes 1,000 steps a second` }], () => {
         c.save();
         c.beginPath(); c.roundRect(16, 36, 608, 264, 24); c.clip();
         c.fillStyle = '#091a14'; c.fillRect(0, 0, W, H);
@@ -66,8 +66,8 @@
         c.fillStyle = C.info + '15';
         for (let x = M(0); x <= M(24); x += 46) c.fillRect(x, 52, 1, 226);
         for (let y = GROUND; y > 52; y -= 46) c.fillRect(M(0), y, M(24) - M(0), 1);
-        U.circle(c, M(s.ideal.land), GROUND, 6, C.accent);
-        if (s.landed != null) U.circle(c, M(s.landed), GROUND, 3, C.good);
+        U.circle(c, M(s.ideal.land), GROUND, 4, C.accent);
+        if (s.landed != null) U.circle(c, M(s.landed), GROUND, 4, C.good);
         c.fillStyle = '#3f9a66';
         c.fillRect(M(0), GROUND, M(24) - M(0), 2); c.fillRect(M(12) - 1, Y(NET), 2, GROUND - Y(NET));
         c.fillStyle = C.accent;
@@ -246,24 +246,24 @@
     h: 300, fidelity: 'model',
     modelNote: 'Models 8-bit tilemap memory savings and per-scanline sprite limits with OAM priority rotation in canvas 2D rather than emulating real PPU hardware registers.',
     params: [range('n', 'Sprites', 4, 20, 16, 1), range('limit', 'Sprites per scanline', 4, 16, 8, 1), toggle('rotate', 'Rotate priority each frame', true), toggle('grid', 'Show tile grid', false), toggle('align', 'Align sprites', false)],
-    tip: 'Point at a tile to light up its copies', hint: 'Left: the background is a grid of tile numbers. Point at a tile to light up every copy of it. Right: a line can only show a few sprites and drops the rest. Align them and switch rotation off. Drag the red-outlined sprite away from the row to free a slot.',
+    tip: 'Point at a tile to light up its copies', hint: 'Left: the background is a grid of tile numbers. Point at a tile to light up every copy of it. Right: where more than eight sprites share a line, the rest are left out (pale). Align them all, and then switch the rotation off. Drag the red-outlined sprite away from the row to free a slot.',
     init: () => ({ t: 0, frame: 0, acc: 0 }),
     update(s, dt) { s.t += dt; s.acc += dt; while (s.acc >= 1 / 60) { s.acc -= 1 / 60; s.frame++; } },
     draw(c, s, P, W, H, I) {
       const unique = new Set(MAP.m).size, cells = MAP.w * MAP.h, bitmap = (MAP.w * 8 * MAP.h * 8 * 2) / 8, tilemap = cells + unique * 16;
       const zoom = 2, tall = 8, rows = Math.ceil((H - 56) / (8 * zoom));
-      const sprites = Array.from({ length: P.n }, (_, i) => ({ i, x: Math.round(8 + ((i * 37 + s.t * (18 + (i % 5) * 7)) % 136)), y: P.align ? 58 : Math.round(58 + Math.sin(s.t * 1.1 + i * 0.5) * 6), color: [C.accent, C.pink, C.info, C.good, C.violet][i % 5] }));
+      const sprites = Array.from({ length: P.n }, (_, i) => ({ i, x: Math.round((i * 152 / P.n + s.t * 9) % 152), y: P.align ? 58 : Math.round(58 + Math.sin(s.t * 1.1 + i * 0.5) * 6), color: [C.accent, C.pink, C.info, C.good, C.violet][i % 5] }));
       if (I.mouse.inside && I.mouse.x > 320) { sprites[0].x = U.clamp(Math.floor((I.mouse.x - 320) / zoom) - 4, 0, 150); sprites[0].y = U.clamp(Math.floor((I.mouse.y - 28) / zoom) - 4, 0, 114); }
-      const start = P.rotate ? s.frame % P.n : 0, order = sprites.map((_, k) => sprites[(start + k) % P.n]), crowded = [], lost = new Set(), spans = [];
+      const start = P.rotate ? s.frame % P.n : 0, order = sprites.map((_, k) => sprites[(start + k) % P.n]), crowded = [], lost = new Set(), spans = [], gone = [];
       for (let y = 0; y < 122; y++) {
         const on = order.filter((sprite) => y >= sprite.y && y < sprite.y + tall);
         if (on.length > P.limit) crowded.push(y);
-        on.forEach((sprite, k) => (k < P.limit ? spans.push([sprite, y]) : lost.add(sprite.i)));
+        on.forEach((sprite, k) => { if (k < P.limit) spans.push([sprite, y]); else { lost.add(sprite.i); gone.push([sprite, y]); } });
       }
       U.clear(c, H);
       U.pair(c, H, [
         { label: 'background made of tiles', good: true, verdict: `${unique} tiles, ${tilemap} bytes`, caption: `patterns plus indices, excluding palettes. The same map stored as a bitmap takes ${bitmap.toLocaleString('en-US')} bytes` },
-        { label: `sprites, ${P.limit} per line`, good: null, verdict: !lost.size ? 'every sprite is visible' : `${lost.size} sprites lose rows this frame`, verdictGood: !lost.size, caption: 'lines with too many sprites drop the rest; rotating the order spreads the loss over time' },
+        { label: `at most ${P.limit} sprites on a line`, good: null, verdict: !lost.size ? 'every sprite is visible' : `${lost.size} sprites are cut`, verdictGood: !lost.size, caption: 'the pale parts are what the chip left out, and a real screen shows nothing there. Rotating the order shares the loss, so it looks like blinking' },
       ], (c, w, y0, y1, i) => {
         c.save(); c.imageSmoothingEnabled = false;
         if (i === 0) {
@@ -279,7 +279,8 @@
           c.fillStyle = `${C.bad}40`; crowded.forEach((y) => c.fillRect(0, y0 + y * zoom, w, zoom));
           c.strokeStyle = C.accent; c.lineWidth = 1.5;
           c.strokeRect(sprites[0].x * zoom - 2, y0 + sprites[0].y * zoom - 2, 20, 20);
-          spans.forEach(([sprite, y]) => { c.fillStyle = sprite.color; [...CRIT[y - sprite.y]].forEach((key, x) => { if (key !== '.') c.fillRect((sprite.x + x) * zoom, y0 + y * zoom, zoom, zoom); }); });
+          const row = ([sprite, y], color) => { c.fillStyle = color; [...CRIT[y - sprite.y]].forEach((key, x) => { if (key !== '.') c.fillRect((sprite.x + x) * zoom, y0 + y * zoom, zoom, zoom); }); };
+          gone.forEach((g) => row(g, `${C.ink}30`)); spans.forEach((g) => row(g, g[0].color));
         }
         c.restore();
       });
