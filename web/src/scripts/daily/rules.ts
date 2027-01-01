@@ -50,6 +50,8 @@ export const GUESSES = 6;
 export const HINTS = 3;
 export const MISS_COST = 12;
 export const HINT_COST = 10;
+export const MIN_YEAR = 1972;
+export const MAX_YEAR = 2026;
 const NEAR_YEARS = 3;
 
 export const FACT_ORDER: Fact[] = ['year', 'kinds', 'themes', 'view', 'players', 'studio', 'series'];
@@ -100,11 +102,54 @@ export function verdict(guess: Game, answer: Game, fact: Fact): Verdict {
 /** The parts of a fact to show. */
 export const shown = parts;
 
-/** The fact the next hint opens. It skips what a guess has already matched. */
+export type Known =
+  | { sure: (string | number)[] }
+  | { a: number; b: number; near: boolean; any: boolean }
+  | { part: (string | number)[]; maybe: (string | number)[]; out: (string | number)[] };
+
+/** What every guess and opened fact says about the answer, together. */
+export function known(run: Run, answer: Game, fact: Fact, find: (name: string) => Game): Known {
+  const tried = run.guesses.filter((name): name is string => name !== null).map(find);
+  const rows = tried.map((guess): [Game, Verdict] => [guess, verdict(guess, answer, fact)]);
+  if (run.hints?.includes(fact) || run.won || rows.some(([, result]) => result === 'same')) return { sure: parts(answer, fact) };
+  if (fact === 'year') {
+    let a = MIN_YEAR;
+    let b = MAX_YEAR;
+    let near = false;
+    for (const [guess, result] of rows) {
+      const newer = answer.year > guess.year;
+      if (result === 'near') {
+        near = true;
+        a = Math.max(a, newer ? guess.year + 1 : guess.year - NEAR_YEARS);
+        b = Math.min(b, newer ? guess.year + NEAR_YEARS : guess.year - 1);
+      } else if (newer) a = Math.max(a, guess.year + NEAR_YEARS + 1);
+      else b = Math.min(b, guess.year - NEAR_YEARS - 1);
+    }
+    return a === b ? { sure: [a] } : { a, b, near, any: rows.length > 0 };
+  }
+  if (fact === 'players') {
+    const fits = ['Solo', 'Together', 'Both'].filter((players) =>
+      rows.every(([guess, result]) => verdict(guess, { ...answer, players }, fact) === result),
+    );
+    if (fits.length === 1) return { sure: parts({ ...answer, players: fits[0] }, fact) };
+    return { part: [], maybe: [], out: rows.filter(([, result]) => result === 'other').flatMap(([guess]) => parts(guess, fact)) };
+  }
+  const out = new Set(rows.filter(([, result]) => result === 'other').flatMap(([guess]) => parts(guess, fact)));
+  const sure = new Set<string | number>();
+  const maybe = new Set<string | number>();
+  for (const [guess, result] of rows) {
+    if (result !== 'near') continue;
+    const left = parts(guess, fact).filter((value) => !out.has(value));
+    for (const value of left) (left.length === 1 ? sure : maybe).add(value);
+  }
+  for (const value of sure) maybe.delete(value);
+  return { part: [...sure], maybe: [...maybe], out: [...out].filter(Boolean) };
+}
+
+/** The fact the next hint opens. It skips anything already known for sure. */
 export function nextHint(run: Run, answer: Game, find: (name: string) => Game) {
-  const guesses = run.guesses.filter((name) => name !== null).map(find);
-  if ((run.hints?.length ?? 0) >= HINTS) return undefined;
-  return HINT_ORDER.find((fact) => !run.hints?.includes(fact) && !guesses.some((guess) => verdict(guess, answer, fact) === 'same'));
+  if ((run.hints?.length ?? 0) >= HINTS || finished(run)) return undefined;
+  return HINT_ORDER.find((fact) => !('sure' in known(run, answer, fact, find)));
 }
 
 export function stats(runs: Runs, day: number) {

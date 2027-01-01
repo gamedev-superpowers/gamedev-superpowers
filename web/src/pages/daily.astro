@@ -1,32 +1,93 @@
 ---
 import Base from '../layouts/Base.astro';
-import { addresses, calendar } from '../lib/daily';
+import { addresses, calendar, sharp } from '../lib/daily';
+import { fill } from '../lib/fill';
 import { url } from '../lib/site';
 import { pageLanguage, words } from '../lib/translations';
+import { GUESSES, HINT_COST } from '../scripts/daily/rules';
 import '../styles/daily.css';
 
 const { language, t: { daily: page } } = pageLanguage(Astro.url.pathname);
+const client = words(language).client.daily;
+const hearts = Array.from({ length: GUESSES });
 ---
 
 <Base
   title={page.title}
   description={page.description}
 >
-  <section
-    class="container daily"
+  <div
+    class="daily"
     data-daily
     data-lessons={url('lessons/')}
     data-covers={url('covers/')}
     {...addresses(language)}
+    {...sharp}
     {...calendar}
   >
-    <div data-view>
-      <div class="daily-top"></div>
-      <h1>{words(language).client.daily.heading}</h1>
-      <div class="daily-loading skeleton"></div>
-    </div>
-    <p class="visually-hidden" role="status"></p>
-  </section>
+    <section class="daily-table">
+      <div class="daily-desk">
+        <div class="daily-bar">
+          <div class="daily-day" role="group" aria-label={client.days}>
+            <button type="button" data-go-day="-1" aria-label={client.older} disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <b data-day-label></b>
+            <button type="button" data-go-day="1" aria-label={client.newer} disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+          <div class="daily-lives" role="img" data-lives>
+            {hearts.map(() => (
+              <svg viewBox="0 0 13 11" aria-hidden="true">
+                <path d="M2 0h3v1h1v1h1V1h1V0h3v1h1v1h1v3h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5V9H4V8H3V7H2V6H1V5H0V2h1V1h1z" />
+                <path d="M2 1h3v1h1v1h1V2h1V1h3v1h1v3h-1v1h-1v1H9v1H8v1H7v1H6V9H5V8H4V7H3V6H2V5H1V2h1z" />
+                <path d="M2 2h2v1H3v1H2z" />
+              </svg>
+            ))}
+          </div>
+          <p class="daily-pts"><b data-pts>100</b> {client.points}</p>
+        </div>
+
+        <div class="daily-cards" data-cards aria-label={client.secrets}></div>
+
+        <div class="daily-side">
+          <div data-play>
+            <h1 set:html={client.heading} />
+            <p class="daily-say" data-say role="status"></p>
+            <form class="daily-form" data-form autocomplete="off">
+              <input
+                type="text"
+                data-guess
+                placeholder={client.name}
+                aria-label={client.name}
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="daily-menu"
+                aria-autocomplete="list"
+                spellcheck="false"
+                enterkeyhint="go"
+              />
+              <button type="submit" class="btn btn-lg" data-go>{client.skip}</button>
+              <ul class="daily-menu" id="daily-menu" role="listbox" aria-label={client.games} data-menu hidden></ul>
+            </form>
+            <ol class="daily-tries" data-tries aria-label={client.yourGuesses}></ol>
+            <div class="daily-know">
+              <div class="daily-cap">
+                <h2>{client.whatYouKnow}</h2>
+                <button type="button" class="daily-hint" data-hint>{client.hint} <span>{fill(client.hintCost, { points: HINT_COST })}</span></button>
+              </div>
+              <dl data-know></dl>
+            </div>
+          </div>
+          <div class="daily-end" data-end hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="daily-after" data-after hidden></section>
+    <p class="visually-hidden" role="status" data-status></p>
+  </div>
 </Base>
 
 <script>
@@ -35,7 +96,7 @@ const { language, t: { daily: page } } = pageLanguage(Astro.url.pathname);
 
   document.querySelectorAll<HTMLElement>('[data-daily]').forEach((root) => {
     mountDaily(root).catch(() => {
-      root.querySelector('[data-view]')!.textContent = words.daily.failed;
+      root.querySelector('[data-say]')!.textContent = words.daily.failed;
     });
   });
 </script>
