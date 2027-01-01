@@ -211,7 +211,7 @@
           const bx = ARENA_X + i * slot + (slot - bw) / 2;
           c.fillStyle = col; c.fillRect(Math.round(bx), BAR_BASE - bh, bw, bh);
         }
-        U.text(c, 'time since that client\'s last update · 1.5 s bar', ARENA_X, BAR_BASE + 19, C.mute, 10);
+        U.text(c, U.phone ? 'since last update' : 'time since that client\'s last update · 1.5 s bar', ARENA_X, BAR_BASE + 19, C.mute, 10);
         U.text(c, '1 s = stale', ARENA_X + ARENA_W_PX, BAR_BASE + 19, C.mute, 10, 'right');
       });
       s.stats = m;
