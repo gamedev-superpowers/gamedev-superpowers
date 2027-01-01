@@ -753,12 +753,16 @@
   // ---------- Dynamic difficulty adjustment ----------
   define('dynamic-difficulty-adjustment', {
     h: 380, play: { controls: '← → to dodge (both lanes follow you)', tap: 'steer' },
-    hint: 'Two copies of a dodging game get the same player. The top one follows a fixed difficulty ramp; the bottom one watches how often you get hit and quietly adjusts how many rocks fall. The graph is rocks per second over time, with your hits marked.',
+    hint: 'Two copies of a dodging game get the same player. The top one follows a fixed difficulty ramp; the bottom one watches how often you get hit and quietly adjusts how many rocks fall. The graph is rocks per second over the last 40 seconds, and every white mark is a hit. Lower the bot skill, or play badly yourself: only the bottom line comes down.',
     params: [
       { k: 'skill', label: 'Bot skill (when you are not playing)', min: 0, max: 1, step: 0.05, v: 0.45 },
       { k: 'target', label: 'Adjusting lane aims for a hit every', min: 3, max: 20, step: 1, v: 8, unit: ' s' },
     ],
-    init: () => ({ t: 0, L: [0, 1].map(() => ({ x: 200, vx: 0, rocks: [], rate: 1, spawn: 0.5, hits: [], hist: [], since: 0, flash: 0, react: 0, goal: 200, fx: [] })) }),
+    init(P) {
+      const S = { t: 0, L: [0, 1].map(() => ({ x: 200, vx: 0, rocks: [], rate: 1, spawn: 0.5, hits: [], hist: [], since: 0, flash: 0, react: 0, goal: 200, fx: [] })) };
+      for (let k = 0; k < 45 * 60; k++) this.update(S, 1 / 60, P, { auto: true, keys: new Set() }); // at the start both lanes are equally easy, so begin where they have parted
+      return S;
+    },
     update(S, dt, P, I) {
       S.t += dt;
       const dir = (I.keys.has('ArrowRight') ? 1 : 0) - (I.keys.has('ArrowLeft') ? 1 : 0);
