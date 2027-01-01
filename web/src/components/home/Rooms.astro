@@ -1,0 +1,441 @@
+---
+// One card for each part of the site, and each card moves like what is behind it.
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import { puzzles, puzzlesIn } from '../../lib/daily';
+import { areasIn } from '../../lib/learn';
+import { getPath } from '../../lib/paths';
+import { url } from '../../lib/site';
+import { pageLanguage } from '../../lib/translations';
+
+const { language, t: { home, site } } = pageLanguage(Astro.url.pathname);
+
+const CLIPS = ['design', 'feel', 'see', 'art', 'code', 'physics', 'rendering', 'performance', 'net', 'sell', 'history'];
+const areas = areasIn(language).map((area) => ({ ...area, clip: CLIPS[area.number - 1] }));
+const parts = [areas.at(-1)!, ...areas.slice(0, -1)];
+
+const games = ['platformer', 'cozy-game', 'horror-game', 'action-game', 'puzzle-game', 'party-game', 'rpg', 'racing-game', 'card-game'].map((id) => {
+  const { name } = getPath(id, language);
+  const inside = name.startsWith('RPG') ? name : name[0].toLowerCase() + name.slice(1);
+  return { id, name: inside };
+});
+const [makeBefore, makeAfter] = home.make.split('{game}');
+
+// The height on the shelf, next to the other machines and not to scale.
+const SHELF: Record<string, number> = {
+  'game-boy': 9.75, snes: 7.25, 'nintendo-64': 6.9, playstation: 6.75, dreamcast: 7.25, gamecube: 8.25,
+  'steam-deck': 5.9, 'magnavox-odyssey': 6.25, 'atari-2600': 7.5, vectrex: 10.5, nes: 7.75, genesis: 6.4,
+};
+const photos = import.meta.glob<{ default: ImageMetadata }>('../../assets/consoles/*.webp', { eager: true });
+const shelf = await Promise.all(
+  Object.entries(SHELF).map(async ([slug, height]) => {
+    const src = photos[`../../assets/consoles/${slug}.webp`].default;
+    const width = Math.round((height * 16 * src.width) / src.height);
+    return { height, image: await getImage({ src, width: width * 2, quality: 82 }), width };
+  }),
+);
+
+const example = puzzles.findIndex(({ game }) => game === 'Crash Bandicoot');
+const secret = (language === 'en' ? puzzles : puzzlesIn(language))[example].secrets[0].text.replace(/\*(.+?)\*/, '<b>$1</b>');
+---
+
+<section class="rooms" aria-labelledby="rooms-title" data-rooms>
+  <h2 id="rooms-title" set:html={home.rooms} />
+  <div class="grid">
+    <article class="big" data-handbook data-clips={url('home/parts/')}>
+      <div class="art"></div>
+      <div class="say">
+        <h3><a class="all" href={url('handbook/')}>{site.handbook}</a></h3>
+        <p>{home.handbookText}</p>
+        <div class="parts">
+          {parts.map(({ number, name, clip }) => <a href={url(`handbook/#part-${number}`)} data-clip={clip} data-part={number}>{name}</a>)}
+        </div>
+      </div>
+    </article>
+
+    <article data-studio>
+      <div class="art painting">
+        <img src={url('art/paintings/girl-pearl.webp')} alt={home.painting} loading="lazy" />
+        <span class="loupe"></span>
+      </div>
+      <div class="say">
+        <h3><a class="all" href={url('art/')}>{site.art}</a></h3>
+        <p>{home.artText}</p>
+      </div>
+    </article>
+
+    <article data-games>
+      <div class="art covers">
+        {games.map(({ id }, index) => <img src={url(`paths/${id}.webp`)} alt="" loading="lazy" data-active={index === 0 || undefined} />)}
+      </div>
+      <div class="say">
+        <h3>
+          <a class="all" href={getPath('platformer').url} aria-label={site.courses}>
+            {makeBefore}<span class="names">{games.map(({ name }, index) => <em data-active={index === 0 || undefined}>{name}</em>)}</span>{makeAfter}
+          </a>
+        </h3>
+        <p>{home.coursesText}</p>
+      </div>
+    </article>
+
+    <article>
+      <div class="art shelf">
+        <ul>
+          {[false, true].map((again) => shelf.map(({ height, width, image }) => (
+            <li aria-hidden={again || undefined}><img src={image.src} width={width} height={Math.round(height * 16)} alt="" loading="lazy" style={`--h: ${height}`} /></li>
+          )))}
+        </ul>
+      </div>
+      <div class="say">
+        <h3><a class="all" href={url('library/')}>{site.library}</a></h3>
+        <p class="links">
+          <a href={url('library/#built')}>{home.built}</a>
+          <a href={url('library/#sold')}>{home.sold}</a>
+          <a href={url('library/#consoles')}>{site.consoles}</a>
+        </p>
+      </div>
+    </article>
+
+    <article>
+      <div class="art deck">
+        <i></i><i></i><i></i><i></i>
+        <div class="secret"><p set:html={secret} /><small>{home.secret}</small></div>
+      </div>
+      <div class="say">
+        <h3><a class="all" href={url('daily/')}>{site.daily}</a></h3>
+        <p>{home.dailyText}</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<script>
+  import { mountRooms } from '../../scripts/home/rooms';
+
+  mountRooms(document.querySelector<HTMLElement>('[data-rooms]')!);
+</script>
+
+<style>
+  .rooms {
+    width: min(100% - 2 * var(--page-gutter), var(--home-width));
+    margin-inline: auto;
+    padding-top: var(--space-8);
+  }
+
+  h2 {
+    margin-bottom: var(--space-6);
+    font-size: var(--home-heading);
+    line-height: var(--leading-display);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    grid-auto-rows: var(--home-row);
+    gap: var(--home-gap);
+  }
+
+  article {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    border: var(--size-hairline) solid transparent;
+    border-radius: var(--radius-panel);
+    background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--edge) border-box;
+    box-shadow: var(--drop);
+    overflow: hidden;
+    transition: translate var(--duration-slow) var(--ease-out);
+  }
+
+  article:hover {
+    translate: 0 calc(-1 * var(--switch-gap));
+  }
+
+  article::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--home-shine);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-slow);
+  }
+
+  article:hover::after {
+    opacity: 1;
+  }
+
+  .big {
+    grid-row: span 2;
+  }
+
+  .art {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    margin-bottom: calc(-1 * var(--space-5));
+    overflow: hidden;
+    mask-image: var(--home-art-fade);
+  }
+
+  .art > img,
+  .art :global(video) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .art :global(video) {
+    opacity: 0;
+    transition: opacity var(--duration-enter);
+  }
+
+  .art :global(video[data-active]) {
+    opacity: 1;
+  }
+
+  .say {
+    position: relative;
+    padding: 0 var(--space-5) var(--space-5);
+  }
+
+  h3 {
+    font-size: var(--home-name);
+    line-height: var(--leading-heading);
+  }
+
+  h3 a {
+    text-decoration: none;
+  }
+
+  .all::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--home-row-big)) 0 0;
+    z-index: var(--layer-content);
+  }
+
+  .say p {
+    margin-top: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    line-height: var(--leading-snug);
+  }
+
+  .big .say {
+    padding: 0 var(--space-6) var(--space-6);
+  }
+
+  .big h3 {
+    font-size: var(--home-name-big);
+  }
+
+  .big p {
+    font-size: var(--text-lead);
+  }
+
+  .parts,
+  .links {
+    position: relative;
+    z-index: var(--layer-content);
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+  }
+
+  .parts {
+    gap: var(--space-2);
+    margin: var(--space-4) calc(-1 * var(--space-1)) 0;
+  }
+
+  .parts a {
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-control-inner);
+    box-shadow: inset 0 0 0 var(--size-hairline) var(--color-line);
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+    transition: color var(--duration-fast), background-color var(--duration-fast), box-shadow var(--duration-fast);
+  }
+
+  .parts a:is(:hover, [data-active]) {
+    background: color-mix(in srgb, var(--part) 24%, var(--panel));
+    box-shadow: inset 0 0 0 var(--size-hairline) color-mix(in srgb, var(--part) 62%, transparent);
+    color: var(--color-text);
+  }
+
+  .links {
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .links a:hover {
+    color: var(--color-text);
+  }
+
+  .painting img {
+    object-position: 50% 24%;
+  }
+
+  .loupe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--home-loupe);
+    height: var(--home-loupe);
+    border-radius: var(--radius-full);
+    background-repeat: no-repeat;
+    box-shadow: var(--home-loupe-ring);
+  }
+
+  .covers img {
+    opacity: 0;
+    transition: opacity var(--duration-enter);
+  }
+
+  .covers img[data-active] {
+    opacity: 1;
+    animation: near var(--duration-tab) linear both;
+  }
+
+  @keyframes near {
+    to { scale: 1.1; }
+  }
+
+  .names {
+    display: inline-grid;
+  }
+
+  .names em {
+    grid-area: 1 / 1;
+    opacity: 0;
+    translate: 0 0.35em;
+    white-space: nowrap;
+    transition: opacity var(--duration-slow), translate var(--duration-slow) var(--ease-out);
+  }
+
+  .names em[data-active] {
+    opacity: 1;
+    translate: none;
+  }
+
+  .shelf {
+    background: var(--home-shelf);
+  }
+
+  .shelf ul {
+    position: absolute;
+    bottom: 24%;
+    left: 0;
+    display: flex;
+    align-items: flex-end;
+    width: max-content;
+    animation: parade var(--home-parade) linear infinite;
+  }
+
+  .shelf li {
+    margin-right: var(--space-6);
+  }
+
+  .shelf img {
+    width: auto;
+    max-width: none;
+    height: calc(var(--h) * var(--home-shelf-unit));
+    -webkit-box-reflect: below var(--size-hairline) var(--home-reflection);
+  }
+
+  article:hover .shelf ul {
+    animation-play-state: paused;
+  }
+
+  @keyframes parade {
+    to { translate: -50%; }
+  }
+
+  .deck {
+    margin-bottom: var(--space-4);
+    background: var(--home-deck);
+    mask-image: none;
+  }
+
+  .deck i,
+  .secret {
+    position: absolute;
+    top: var(--space-5);
+    left: 50%;
+    width: var(--home-card);
+    height: min(var(--home-card-height), 100% - var(--space-6));
+    border-radius: var(--radius-control);
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  .deck i {
+    --turn: -21deg;
+    background: var(--home-card-back) url('../../assets/home-card-back.svg') center no-repeat;
+    box-shadow: var(--home-card-back-edge);
+    transform: translateX(-50%) rotate(var(--turn));
+    transform-origin: 50% 118%;
+  }
+
+  .deck i:nth-child(2) { --turn: -10deg; }
+  .deck i:nth-child(3) { --turn: 20deg; }
+  .deck i:nth-child(4) { --turn: 9deg; }
+
+  .secret {
+    top: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--space-4) var(--space-3);
+    background: var(--home-card-face);
+    box-shadow: var(--home-card-shadow);
+    transform: translateX(-50%) rotate(-3deg);
+  }
+
+  .secret p {
+    color: var(--home-card-ink);
+    font-size: var(--home-card-text);
+    font-weight: var(--weight-strong);
+    line-height: var(--leading-heading);
+    letter-spacing: var(--tracking-heading);
+  }
+
+  .secret :global(b) {
+    color: var(--home-card-red);
+    font-weight: inherit;
+  }
+
+  .secret small {
+    color: var(--home-card-small);
+    font-size: var(--text-tiny);
+    font-weight: var(--weight-strong);
+  }
+
+  article:hover .deck i {
+    transform: translateX(-50%) rotate(calc(var(--turn) * 1.35));
+  }
+
+  article:hover .secret {
+    transform: translateX(-50%) translateY(calc(-1 * var(--space-2))) rotate(-1deg);
+  }
+
+  @media (width < 64rem) {
+    .grid { grid-template-columns: 1fr 1fr; }
+
+    .big {
+      grid-row: auto;
+      grid-column: 1 / -1;
+      min-height: var(--home-row-big);
+    }
+
+    .grid { grid-auto-rows: minmax(var(--home-row), auto); }
+  }
+
+  @media (width <= 44rem) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .big .say { padding: 0 var(--space-5) var(--space-5); }
+  }
+</style>

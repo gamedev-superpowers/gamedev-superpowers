@@ -1,9 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import type { Puzzle } from '../scripts/daily/rules';
 import { translations } from './handbook';
 import { url } from './site';
 
 const data: { launch: string; days: Puzzle[] } = JSON.parse(readFileSync('../data/daily.json', 'utf8'));
+const sharpFolder = new URL('../../public/daily/sharp/', import.meta.url);
+const sharpClips = existsSync(sharpFolder)
+  ? readdirSync(sharpFolder)
+      .filter((name) => name.endsWith('.mp4'))
+      .map((name) => name.slice(0, -4))
+      .sort()
+  : [];
 
 export const puzzles = data.days;
 
@@ -31,6 +38,12 @@ export const addresses = (language: string) => ({
   'data-puzzles': url(language === 'en' ? 'daily/' : `${language}/daily/`),
   'data-names': Object.keys(gameNames(language)).length ? url(`${language}/daily/names.json`) : undefined,
 });
+
+/** Clips filmed at 4:3 for the cards. Any clip absent from this list falls back to the 5:2 clips in public/daily/. */
+export const sharp = {
+  'data-sharp-base': url('daily/sharp/'),
+  'data-sharp': sharpClips.join(','),
+};
 
 /** Midnight UTC of day 1, and how many days there are before the games come round again. */
 export const calendar = { 'data-launch': data.launch, 'data-count': String(puzzles.length) };
