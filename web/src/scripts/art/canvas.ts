@@ -116,3 +116,8 @@ export function createFigure(inner: HTMLElement, left: string, right: string) {
   }
   return fig;
 }
+
+/** Puts the reason where the page tells what to do. */
+export function sayFailed(root: HTMLElement) {
+  root.querySelector('[data-art-ask] p, .art-how p')!.textContent = root.dataset.failed!;
+}
