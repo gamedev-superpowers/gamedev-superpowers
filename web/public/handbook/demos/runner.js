@@ -46,6 +46,7 @@
     def.prepare?.(P);
     tuned[slug] = P;
     const fidelity = fidelityOf(def), [fidelityLabel, fidelityTitle] = FIDELITY[fidelity];
+    if (def.play) host.dataset.tap = def.play.tap; // demo.css lets a finger steer these instead of scrolling the page
     const playable = Boolean(def.play);
     // A page can show a demo as something to watch. Playing it is then an offer, not the point.
     const takeOver = 'watch' in host.dataset ? 'Play it yourself' : 'Take control';
