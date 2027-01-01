@@ -277,24 +277,27 @@
   define('risk-reward', {
     h: 400, fidelity: 'model',
     modelNote: 'Simulates player path choices using a prospect-theory loss-aversion utility curve (λ) and a logistic choice rule rather than live player telemetry.',
-    hint: 'A simulated player picks a path again and again. Losing hurts about twice as much as winning feels good.',
-    params: [{ k: 'lambda', label: 'Loss aversion λ', min: 1, max: 3, step: 0.25, v: 2.25 }, { k: 'mult', label: 'Bottom: risky payoff vs safe', min: 1, max: 3, step: 0.1, v: 1.8, unit: '×' }, { k: 'bank', label: 'Bottom: bank progress (can only lose the last part)', type: 'bool', v: true }],
-    init: () => ({ t: 0, k: 0, run: [null, null], log: [[], []] }),
-    setup(i, P) { return i ? { mult: P.mult, loss: P.bank ? 10 : 30 } : { mult: 1.1, loss: 30 }; },
-    feel(i, P) { const c = this.setup(i, P), p = 0.5, win = (10 * c.mult) / p; return p * win - P.lambda * (1 - p) * c.loss * 0.5; },
+    hint: 'A simulated player picks a side again and again, and every square is one choice. Half of the risky runs fall. In both lanes the chest pays more on average than the coins. Set the first slider to 1, so that a loss weighs no more than a gain, and watch the top lane.',
+    params: [{ k: 'lambda', label: 'A loss hurts this much more than a gain', min: 1, max: 3, step: 0.25, v: 2.25, unit: '×' }, { k: 'mult', label: 'Bottom: risky pays on average', min: 1, max: 3, step: 0.1, v: 1.8, unit: '×' }, { k: 'bank', label: 'Bottom: a checkpoint halves the loss', type: 'bool', v: true }],
+    init: () => ({ t: 0, k: 0, run: [null, null], log: [[], []], key: '' }),
+    // Half of the risky runs win. The chest holds what makes the average, falls included, `mult` times the safe 10.
+    setup(i, P) { const mult = i ? P.mult : 1.1, loss = i && P.bank ? 5 : 10; return { mult, loss, win: Math.round(20 * mult + loss) }; },
+    feel(i, P) { const c = this.setup(i, P); return 0.5 * c.win - P.lambda * 0.5 * c.loss; },
+    choose(S, i, P) { const c = this.setup(i, P), risky = U.hash(S.k, i, 13) < 1 / (1 + Math.exp((10 - this.feel(i, P)) / 3)), win = U.hash(S.k, i, 29) < 0.5; S.k++; return { t0: S.t, risky, win, score: risky ? (win ? c.win : -c.loss) : 10 }; },
     update(S, dt, P) {
       S.t += dt;
-      [0, 1].forEach((i) => { let r = S.run[i]; if (!r) { const fv = this.feel(i, P), pr = 1 / (1 + Math.exp(-(fv - 10) / 4)), risky = U.hash(S.k, i, 41) < pr, win = U.hash(S.k, i, 42) < 0.5, c = this.setup(i, P);
-          r = S.run[i] = { t0: S.t, risky, win, score: risky ? (win ? (10 * c.mult) / 0.5 : -c.loss * 0.5) : 10 }; S.k++; }
+      const key = `${P.lambda} ${P.mult} ${P.bank}`;
+      if (key !== S.key) { S.key = key; S.k = 0; S.run = [null, null]; S.log = [0, 1].map((i) => Array.from({ length: 30 }, () => this.choose(S, i, P))); } // new rules show their result at once
+      [0, 1].forEach((i) => { const r = S.run[i] ||= this.choose(S, i, P);
         if (S.t - r.t0 > 1.6) { S.log[i].push(r); if (S.log[i].length > 30) S.log[i].shift(); S.run[i] = null; } });
     },
     draw(ctx, S, P, W, H) {
       const stats = (i) => { const log = S.log[i]; return log.length ? { risky: Math.round((100 * log.filter((r) => r.risky).length) / log.length), score: log.reduce((sum, r) => sum + r.score, 0) / log.length } : { risky: 0, score: 0 }; };
-      const a = stats(0), b = stats(1), fair = b.risky >= 30 && b.risky <= 85;
+      const a = stats(0), b = stats(1), fair = b.risky >= 30 && b.risky <= 95;
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'the risk pays a little more', good: false, verdict: `${a.risky}% take the risk`, caption: 'losing hurts more than that, so almost everyone plays safe (blue)' },
-        { label: `the risk pays ${P.mult}×${P.bank ? ' and the checkpoint holds' : ''}`, good: true, verdict: `${b.risky}% take the risk`, verdictGood: fair, caption: 'now it is a real choice: green runs won, pink runs fell' },
+        { label: 'the risk pays 1.1× on average', good: false, verdict: `${a.risky}% take the risk`, caption: P.lambda > 1.5 ? 'it is the better deal, but the fall weighs more than the extra coins, so most runs play safe (blue)' : 'without the fear of a loss, many more runs take the better deal' },
+        { label: `the risk pays ${P.mult}×${P.bank ? ', and a fall costs less' : ''}`, good: true, verdict: `${b.risky}% take the risk`, verdictGood: fair, caption: 'green runs won, pink runs fell, and people still come back for the chest' },
       ], (ctx, w, h, i) => {
         const run = S.run[i], set = this.setup(i, P), scene = 440, ground = h - 42, start = 168, safe = 66, risky = 384;
         U.world(ctx, 0, 0, scene, h, { theme: 'cavern', line: ground, ground: true, seed: 4 });
@@ -304,8 +307,8 @@
         const u = run ? U.clamp((S.t - run.t0) / 1.1, 0, 1) : 0, done = run && u >= 1, opened = done && run.risky && run.win;
         U.glow(ctx, risky, ground - 14, 26 + set.mult * 14, C.yellow, opened ? 0.9 : 0.35);
         U.prop(ctx, opened ? 'chestOpen' : 'chest', risky, ground, 18 + set.mult * 8);
-        U.tag(ctx, safe, ground - 58, 'safe +10', C.blue);
-        U.tag(ctx, risky, ground - 58, `risky +${((10 * set.mult) / 0.5).toFixed(0)}`, C.accent);
+        U.tag(ctx, safe, ground - 58, 'always +10', C.blue);
+        U.tag(ctx, risky, ground - 58, `+${set.win} or −${set.loss}`, C.accent);
         if (i && P.bank) U.prop(ctx, 'flag', start - 24, ground, 26);
         if (run) {
           const fell = run.risky && !run.win && u > 0.62, target = run.risky ? (fell ? 290 : risky - 34) : safe + 30, travel = fell ? 0.62 : u;
