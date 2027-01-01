@@ -3,6 +3,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const repository = 'gamedev-superpowers/gamedev-superpowers';
 export const repositoryUrl = `https://github.com/${repository}`;
 
+export const authorUrl = 'https://x.com/vinithegamedev';
+
 export const url = (path = '') => `${base}/${path}`;
 export const casePageUrl = (slug: string) => url(`case-studies/${slug}/`);
 export const launchPageUrl = (slug: string) => url(`case-studies/marketing/${slug}/`);

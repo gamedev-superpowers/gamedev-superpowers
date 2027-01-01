@@ -26,7 +26,8 @@ export async function mountLearnHub(root: HTMLElement) {
     const target =
       lastSlug && !done.has(lastSlug) ? lastSlug : [...route.slice(from), ...route.slice(0, from)].find((slug) => !done.has(slug));
     const lesson = catalog.lessons.find(({ slug }) => slug === target);
-    if (!lesson) return;
+    // The course on this page shows its own next lesson.
+    if (!lesson || root.querySelector(`[data-course-route] [data-lesson-slug="${lesson.slug}"]`)) return;
 
     const { step } = lessonMemory(lesson.slug);
     const at = path?.following ? route.indexOf(lesson.slug) : -1;

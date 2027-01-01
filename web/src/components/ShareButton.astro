@@ -1,0 +1,212 @@
+---
+// A button that opens a card with what will be sent and where to send it.
+import { fill } from '../lib/fill';
+import { places } from '../lib/share';
+import { pageLanguage } from '../lib/translations';
+
+interface Props {
+  title: string;
+  line: string;
+  image: string;
+  /** The address to share, when it is not this page. */
+  path?: string;
+}
+
+const { title, line, image, path = Astro.url.pathname } = Astro.props;
+const { t: { share } } = pageLanguage(Astro.url.pathname);
+const address = new URL(path, Astro.site).href;
+---
+
+<button class="btn" type="button" popovertarget="share" aria-haspopup="dialog" data-share-open>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5 12 3.5l4 4M5 13v6.5h14V13" /></svg>
+  {share.open}
+</button>
+<div class="share" id="share" popover role="dialog" tabindex="-1" aria-label={fill(share.title, { title })} data-share={address} data-title={title} data-line={line}>
+  <div class="sent">
+    <img src={image} alt="" loading="lazy" />
+    <p><strong>{title}</strong>{line}</p>
+  </div>
+  <ul>
+    {places({ title, line, address, email: share.email }).map(({ id, name, href, icon }) => (
+      <li>
+        <a href={href} target="_blank" rel="noopener">
+          <span class="mark" data-place={id}>
+            {icon
+              ? <svg class="full" viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>
+              : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5h18v13H3zM3.5 6.5 12 13l8.5-6.5" /></svg>}
+          </span>
+          {name}
+        </a>
+      </li>
+    ))}
+  </ul>
+  <div class="link">
+    <input readonly aria-label={share.link} value={address} />
+    <button class="btn btn-solid" type="button" data-share-copy>{share.copy}</button>
+  </div>
+  <button class="btn more" type="button" data-share-more hidden>{share.more}</button>
+</div>
+
+<script>
+  import { mountShare } from '../scripts/share';
+
+  document.querySelectorAll<HTMLElement>('[data-share]').forEach(mountShare);
+</script>
+
+<style>
+  svg {
+    width: var(--space-4);
+    height: var(--space-4);
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+
+  .full {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .share {
+    position: fixed;
+    inset: auto;
+    width: var(--size-share);
+    margin: 0;
+    padding: var(--space-3);
+    border: var(--size-hairline) solid var(--color-line-strong);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    box-shadow: var(--glint), var(--drop);
+    color: var(--color-text);
+  }
+
+  .share:focus {
+    outline: 0;
+  }
+
+  .share:popover-open {
+    animation: rise var(--duration-slow) var(--ease-out);
+  }
+
+  .sent {
+    overflow: hidden;
+    border: var(--size-hairline) solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+  }
+
+  .sent img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1.91;
+    object-fit: cover;
+  }
+
+  .sent p {
+    padding: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    line-height: var(--leading-snug);
+  }
+
+  .sent strong {
+    display: block;
+    color: var(--color-text);
+    font-size: var(--text-body);
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+    margin-block: var(--space-3);
+  }
+
+  li a {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-1);
+    border-radius: var(--radius-control);
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    text-decoration: none;
+    transition: background-color var(--duration-fast);
+  }
+
+  li a:hover {
+    background: var(--color-surface-raised);
+  }
+
+  .mark {
+    display: grid;
+    place-items: center;
+    width: var(--size-share-mark);
+    height: var(--size-share-mark);
+    border-radius: var(--radius-full);
+    background: var(--brand);
+    box-shadow: var(--share-ring);
+    color: var(--lens-ink);
+    transition: transform var(--duration-slow) var(--ease-out);
+  }
+
+  li a:hover .mark {
+    transform: scale(1.07);
+  }
+
+  [data-place='x'] { --brand: var(--brand-x); }
+  [data-place='bluesky'] { --brand: var(--brand-bluesky); }
+  [data-place='reddit'] { --brand: var(--brand-reddit); }
+  [data-place='linkedin'] { --brand: var(--brand-linkedin); }
+  [data-place='whatsapp'] { --brand: var(--brand-whatsapp); }
+  [data-place='mail'] { --brand: var(--brand-mail); }
+
+  .link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1);
+    border: var(--size-hairline) solid var(--color-line-strong);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+  }
+
+  .link input {
+    flex: 1;
+    min-width: 0;
+    padding-inline: var(--space-2) 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    text-overflow: ellipsis;
+  }
+
+  .more {
+    width: 100%;
+    margin-top: var(--space-2);
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0.3;
+      transform: translateY(var(--motion-slide));
+    }
+  }
+
+  @media (width < 40rem) {
+    .share {
+      inset: auto 0 0;
+      width: 100%;
+      max-width: none;
+      padding: var(--space-4) var(--space-4) var(--space-5);
+      border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    }
+
+    .share::backdrop {
+      background: var(--color-scrim);
+    }
+  }
+</style>
