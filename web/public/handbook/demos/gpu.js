@@ -345,7 +345,7 @@
     h: 340,
     hint: 'The same crates drawn two ways. Calls come from this frame. The CPU time is a moving average of renderer submission time.',
     params: [{ k: 'n', label: 'Crates', min: 50, max: 3000, step: 50, v: 400 }],
-    init: () => ({ t: 0, ms: [null, null] }),
+    init: () => ({ t: 0, ms: [null, null], words: [] }),
     update(S, dt) {
       S.t += dt;
     },
@@ -402,11 +402,13 @@
           caption: 'One call repeats the crate at every transform in the instance buffer.',
         },
       ];
+      // phone.js writes the strips before it draws the views, so it shows the count of the frame before
+      lanes.forEach((lane, i) => (lane.verdict = S.words[i]));
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
         const info = GL.render(ctx, g.scenes[i], g.cam, 0, 0, w, h);
         if (!info) return;
         S.ms[i] = S.n === P.n ? ema(S.ms[i], info.submit) : null;
-        lanes[i].verdict =
+        lanes[i].verdict = S.words[i] =
           `${fmt(info.calls)} calls` + (S.ms[i] == null ? '' : ` · ${S.ms[i].toFixed(2)} ms CPU average`);
         if (i) S.n = P.n;
       });

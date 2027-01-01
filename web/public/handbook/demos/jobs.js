@@ -107,14 +107,14 @@
   define('multithreading', {
     h: 372,
     fidelity: 'model',
-    modelNote: 'The spatial-grid and all-pairs neighbor counts are computed live each frame, while the multi-core worker Gantt timeline models dispatch, per-test costs, and join stalls on a single JS thread rather than real OS threads.',
-    tip: 'Tap a ship to inspect its neighbors. Turn off the grid to isolate the effect of extra workers.',
-    hint: 'Yellow lines mark neighbors in range. Both searches count actual distance tests. The timing model charges 2 µs per test, 35 µs per ship and 0.28 ms per job. Purple sets up the work, blue is 3 ms of independent work, pink is waiting and green is worker time. Try tiny batches or one large batch.',
+    modelNote: 'The tests are counted live. The times are a model, not real threads: 2 µs for a test, 35 µs for a ship, 0.28 ms to start a job and 3 ms of other work on the main thread.',
+    tip: 'Tap a ship to inspect its neighbors',
+    hint: 'Both sides test the same pairs of ships. On the left one worker does it all while the main thread waits (pink). On the right the work is cut into jobs (green) for several workers, and the main thread does its own work (blue) first. Set 96 ships per job and the extra workers have nothing to take. Then switch on the grid: testing fewer pairs saves more than any worker.',
     params: [
       { k: 'n', label: 'Ships', min: 16, max: 160, step: 8, v: 96, reset: true },
       { k: 'workers', label: 'Workers', min: 1, max: 4, step: 1, v: 3 },
       { k: 'batch', label: 'Ships per job', min: 1, max: 96, step: 1, v: 12 },
-      { k: 'grid', label: 'Spatial grid', type: 'bool', v: true },
+      { k: 'grid', label: 'Spatial grid', type: 'bool', v: false },
       { k: 'overlap', label: 'Wait late', type: 'bool', v: true },
     ],
     init(P) {
@@ -145,9 +145,9 @@
         schedule(P.grid ? search(s.fleet, s.focus, true) : all, P.workers, P.batch, P.grid, P.overlap)];
       const extent = Math.ceil(Math.max(22, ...runs.map(r => r.total + 1)));
       U.pair(c, H, runs.map((r, i) => ({
-        label: i ? (P.grid ? 'Grid' : 'All pairs') + ' · ' + r.jobs.length + (r.jobs.length === 1 ? ' job' : ' jobs') : 'All pairs · one job, wait now',
+        label: i ? r.jobs.length + (r.jobs.length === 1 ? ' job' : ' jobs') + (P.grid ? ' and a grid' : '') + (P.overlap ? ', wait late' : ', wait now') : 'One job, wait now',
         good: r.total <= budget,
-        verdict: 'Model · ' + r.total.toFixed(1) + ' ms · ' + (r.total <= budget ? 'within budget' : 'late'),
+        verdict: r.total.toFixed(1) + ' ms, ' + (r.total <= budget ? 'in time' : 'too late'),
         caption: i ? 'Each free worker takes another batch. The main thread needs every result before swapping buffers.' :
           'The main thread waits for a single worker to scan every pair before doing its own work.',
       })), (ctx, w, top, bottom, i) => {

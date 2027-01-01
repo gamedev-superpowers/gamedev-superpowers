@@ -342,21 +342,27 @@
     }
     return sum;
   }
-  function temporalState() {
+  function shipPixels() {
     const c = surface(36, 28);
     U.prop(c, 'ship', 18, 28, 28);
-    const sprite = c.getImageData(0, 0, 36, 28).data;
+    return c.getImageData(0, 0, 36, 28).data;
+  }
+
+  function temporalState() {
+    const sprite = shipPixels();
     const history = () => ({
       old: new Float32Array(N), next: new Float32Array(N), trail: 0, flicker: 0,
     });
     return {
-      x: 20, dx: 0, frame: 0, dir: 1, sprite, layers: [history(), history()],
+      x: 110, dx: 0, frame: 0, dir: 1, sprite, layers: [history(), history()],
       prev: new Float32Array(N), sample: new Float32Array(N),
       buf: surface(TW, TH), img: new ImageData(TW, TH),
     };
   }
 
   function sampleFrame(S, P, dt) {
+    // The picture of the ship may still be on its way when the demo starts.
+    if (!S.sprite.some((v, i) => i % 4 === 3 && v)) S.sprite = shipPixels();
     const old = S.x, step = S.dir * P.speed * dt * 60;
     S.x = clamp(S.x + step, 3, TW-39);
     S.dx = Math.round(S.x) - Math.round(old);
@@ -435,9 +441,9 @@
 
   define('temporal-reprojection', {
     h: 320,
-    hint: 'Each frame samples a different subpixel. The upper view reuses the same screen pixel. The lower follows the ship and rejects uncovered history. Trail counts pixels beyond the ship above 8% brightness. Tighten the 3×3 clip margin to erase ghosts and watch the fence change more between frames. Velocity excludes jitter.',
+    hint: 'Both views mix a little of each new frame into the old ones, which keeps the thin fence smooth. Above, the old color comes from the same spot on the screen, so the moving ship turns into a ghost. Below, a motion vector says where the ship was. Set the clip margin to 0: the ghost goes away, and the fence starts to flicker. Set the history to 0 to see one raw frame.',
     params: [
-      { k: 'motion', label: 'Ship vectors below', type: 'bool', v: true },
+      { k: 'motion', label: 'Motion vectors (lower view)', type: 'bool', v: true },
       { k: 'speed', label: 'Speed at 60 Hz', min: 0, max: 10, step: .5, v: 3, unit: ' px/frame' },
       { k: 'history', label: 'History weight', min: 0, max: .98, step: .01, v: .93 },
       { k: 'clip', label: 'Clip margin', min: 0, max: 1, step: .01, v: .6 },
@@ -454,10 +460,10 @@
       const lanes = S.layers.map((l, i) => {
         const tracked = i && P.motion;
         return {
-          label: tracked ? 'Reproject + reject uncovered pixels' : 'No ship vector', good: !!tracked,
+          label: tracked ? 'Reads the old frame where the ship was' : 'Reads the old frame at the same spot', good: !!tracked,
           verdict: P.velocity ? 'speed ' + (tracked ? Math.abs(S.dx) : 0) + ' px/frame' :
-            'trail ' + l.trail + ' px · fence Δ ' + l.flicker.toFixed(1) + ' / 255',
-          caption: tracked ? 'History follows the ship. The background stays put.' : 'Old samples stay at their screen coordinates.',
+            'ghost ' + l.trail + ' px long',
+          caption: (tracked ? 'The history follows the ship, and what the ship uncovers starts again.' : 'Old samples stay where they were, so the ship smears.') + ' The fence changes by ' + l.flicker.toFixed(1) + ' of 255 from frame to frame.',
         };
       });
       U.lanes(ctx, H, lanes, (c, w, h, i) => drawResolve(c, S, S.layers[i], P.velocity, i && P.motion ? S.dx : 0));

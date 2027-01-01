@@ -425,27 +425,28 @@
   // ---------- Attack phases and cancel windows ----------
   define('attack-phases-and-cancel-windows', {
     h: 350, play: { controls: 'Space to swing, ← to dodge, → to step in', tap: 'Space' },
-    hint: 'Every attack has three phases: a wind-up you can read, a few frames where the blade can hit, and a recovery where you are open. The strip at the bottom records them for you and for the brute. Turn the cancel window off and try to swing and still dodge.',
+    hint: 'Every attack has three phases: a wind-up you can read, a few frames where the blade can hit, and a recovery where you are open. The strip at the bottom records them for you and for the brute. Now turn the cancel window off: a swing that starts late in the brute\'s wind-up can no longer be left, and the hits you take go up.',
     params: [
       { k: 'startup', label: 'Your wind-up (startup)', min: 30, max: 400, step: 10, v: 130, unit: ' ms' },
       { k: 'recovery', label: 'Your recovery', min: 100, max: 800, step: 10, v: 420, unit: ' ms' },
       { k: 'cancel', label: 'Dodge can cancel recovery', type: 'bool', v: true },
       { k: 'windup', label: 'Brute wind-up (telegraph)', min: 120, max: 900, step: 10, v: 520, unit: ' ms' },
     ],
-    init: () => ({ t: 0, p: { x: 270, st: 'idle', tt: 0, inv: 0, flash: 0, kb: 0 }, e: { x: 400, st: 'idle', tt: 1.2, flash: 0, kb: 0 }, hits: 0, taken: 0, stop: 0, fx: [], hp: [], he: [], react: 0, buffered: 0 }),
+    init: () => ({ t: 0, p: { x: 270, st: 'idle', tt: 0, inv: 0, flash: 0, kb: 0 }, e: { x: 400, st: 'idle', tt: 1.2, flash: 0, kb: 0, n: 0 }, hits: 0, taken: 0, stop: 0, fx: [], hp: [], he: [], buffered: 0 }),
     update(S, dt, P, I) {
       const p = S.p, e = S.e, A = 0.06, su = P.startup / 1000, re = P.recovery / 1000;
+      const rules = [P.startup, P.recovery, P.cancel, P.windup].join(); if (rules !== S.rules) { S.rules = rules; S.hits = S.taken = 0; } // new rules, new count
       U.fx.step(S.fx, dt); p.flash -= dt; e.flash -= dt;
       if (S.stop > 0) { S.stop -= dt; S.hp.push(S.hp.at(-1) ?? 0); S.he.push(S.he.at(-1) ?? 0); return; }
       S.t += dt;
       // input
       let atk = false, dodge = false, step = 0;
       if (I.auto) {
-        S.react -= dt;
-        const threat = e.st === 'windup' && e.tt < 0.28 + 0.05;
-        if (threat && S.react <= 0) { dodge = true; S.react = 0.3; }
-        if (e.st !== 'windup' && e.st !== 'strike' && e.x - p.x < 100 && Math.random() < dt * 3) atk = true;
-        if (e.st === 'windup' && e.tt > P.windup / 1000 * 0.6 && Math.random() < dt * 2) atk = true; // greedy swings: punished without a cancel
+        // It sees the wind-up after 0.3 s, and dodges as late as it can. In two of three wind-ups it has already decided on one more swing.
+        const since = P.windup / 1000 - e.tt, near = e.x - p.x < 100;
+        if (e.st === 'windup' && since > 0.3 && e.tt < 0.17) dodge = true;
+        if (e.st === 'windup' && e.n % 3 && e.greed !== e.n && e.tt < 0.38 && near) { atk = true; e.greed = e.n; }
+        if ((e.st === 'idle' || e.st === 'recover') && near && Math.random() < dt * 3) atk = true;
         step = e.x - p.x > 95 ? 1 : 0;
       } else { atk = I.pressed.has('Space'); dodge = I.pressed.has('ArrowLeft') || I.pressed.has('ArrowDown'); step = I.keys.has('ArrowRight') ? 1 : 0; }
       if (atk) S.buffered = 0.12; else S.buffered -= dt;
@@ -465,7 +466,7 @@
       p.x = U.clamp(p.x - p.kb * dt, 60, e.x - 60); p.kb = approach(p.kb, 0, 600 * dt);
       // brute
       e.tt -= dt; e.x = U.clamp(e.x + e.kb * dt, 380, 470); e.kb = approach(e.kb, 0, 700 * dt);
-      if (e.st === 'idle' && e.tt <= 0) { e.st = 'windup'; e.tt = P.windup / 1000; }
+      if (e.st === 'idle' && e.tt <= 0) { e.st = 'windup'; e.tt = P.windup / 1000; e.n++; }
       else if (e.st === 'windup') { if (e.x > 400) e.x -= 60 * dt; if (e.tt <= 0) { e.st = 'strike'; e.tt = 0.12; e.landed = false; } }
       else if (e.st === 'strike') {
         if (!e.landed && e.x - p.x < 120 && p.inv <= 0) { e.landed = true; S.taken++; p.flash = 0.1; p.kb = 220; S.stop = 0.08; if (p.st !== 'dodge') { p.st = 'idle'; p.tt = 0; } U.fx.add(S.fx, p.x + 8, 236, 12, { speed: 200, spread: 2, dir: -0.6, life: 0.35, color: C.bad, r: 2.2, g: 500 }); }
@@ -474,7 +475,7 @@
       if (e.st === 'idle' && e.x < 400) e.x += 40 * dt;
       const code = { idle: 0, startup: 1, active: 2, recovery: 3, dodge: 4 }[p.st];
       S.hp.push(code === 3 && P.cancel ? 5 : code); S.he.push({ idle: 0, windup: 1, strike: 2, recover: 3 }[e.st]);
-      if (S.hp.length > 150) S.hp.shift(); if (S.he.length > 150) S.he.shift();
+      while (S.hp.length > 150) S.hp.shift(); while (S.he.length > 150) S.he.shift();
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
@@ -506,9 +507,10 @@
         U.blade(ctx, p.x + 10, ground - 18, ang, 70);
         if (ps === 'active') U.burst(ctx, p.x + 70, ground - 28, 18, C.ink, 6, S.t * 8);
         U.fx.draw(ctx, S.fx);
+        [['wind-up', C.yellow], ['can hit', C.bad], [P.cancel ? 'recovery you can leave' : 'recovery, locked in', P.cancel ? C.good : C.mute], ['dodge', C.info]].forEach(([words, color], k) => U.tag(ctx, 14, 48 + k * (U.phone ? 26 : 20), words, color, 'left'));
         // frame strip: you on top, the brute below
         const x0 = 70, cw = (w - 90) / 150;
-        const colP = [C.line, C.accent, C.bad, C.mute, C.info, C.good], colE = [C.line, C.accent, C.bad, C.mute];
+        const colP = [C.line, C.yellow, C.bad, C.mute, C.info, C.good], colE = [C.line, C.yellow, C.bad, C.mute];
         U.panel(ctx, 10, 280, w - 20, 54);
         U.text(ctx, 'you', 20, 300, C.ink, 10); U.text(ctx, 'brute', 20, 322, C.ink, 10);
         S.hp.forEach((c, k) => { ctx.fillStyle = colP[c]; const hh = c ? 12 : 3; ctx.fillRect(x0 + k * cw, 302 - hh, Math.max(1, cw - 0.5), hh); });

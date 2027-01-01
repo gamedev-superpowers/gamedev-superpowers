@@ -320,7 +320,7 @@
     h: 320,
     params: [range('cols', 'Screen columns', 16, 400, 200, 8), range('fov', 'Field of view', 40, 110, 76, 2, '°'), toggle('fix', 'Correct fisheye', true), toggle('face', 'Face a flat wall', false)],
     play: { controls: 'W/S or arrows · hold sides to turn', tap: 'steer' },
-    hint: 'Point across the view to trace one column. The red cells show its DDA steps. Face a flat wall and disable correction to see the edges shrink. Hold the top center to walk.',
+    hint: 'Point across the view to pick one column. On the map its ray crosses the red squares until it meets a wall, and the yellow strip in the view is what that ray drew: short when the wall is far, tall when it is close. Then turn on Face a flat wall and switch the correction off: the flat wall bulges. Hold the top center to walk.',
     init: () => ({ t: 0, clock: 0, x: 2.5, y: 8.5, a: 0, image: masonry() }),
     update(s, dt, P, I) {
       s.clock += dt;
@@ -352,7 +352,7 @@
       const ray = rays[probe];
       const crossing = Math.floor(s.clock * 6) % path.length;
       U.clear(c, H);
-      U.lanes(c, H, [{ label: `Grid DDA · ${path.length} crossings`, good: P.fix, verdict: `ray ${ray.len.toFixed(2)} · forward ${ray.dist.toFixed(2)}`,
+      U.lanes(c, H, [{ label: `One ray, ${path.length} ${path.length === 1 ? 'square' : 'squares'} checked`, good: P.fix, verdict: `ray ${ray.len.toFixed(2)} · forward ${ray.dist.toFixed(2)}`,
         caption: 'Point across the wall to pick a ray. The white dot steps across each grid line. Wall height uses ' + (P.fix ? 'forward depth.' : 'total ray length.') }], () => {
         c.save(); c.beginPath(); c.rect(0, 28, 400, 280); c.clip();
         c.fillStyle = C.grid; c.fillRect(0, 28, 400, 140);
@@ -368,6 +368,9 @@
           c.fillRect(left, top, width, height); c.globalAlpha = 1;
         });
         c.fillStyle = C.accent; c.fillRect((probe + .5) * 400 / P.cols - 1, 28, 3, 13);
+        // The strip that this one ray put on the screen.
+        const tall = Math.min(280, f / (P.fix ? ray.dist : ray.len)), strip = Math.max(3, 400 / P.cols);
+        c.fillStyle = C.yellow; c.fillRect((probe + .5) * 400 / P.cols - strip / 2, 168 - tall / 2, strip, tall);
         c.restore();
         c.save(); c.translate(408, 56);
         GRID.forEach((row, j) => row.forEach((value, i) => {

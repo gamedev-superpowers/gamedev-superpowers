@@ -246,19 +246,20 @@
   });
 
   // ---------- Invincibility frames ----------
+  const HIT = 10; // the same damage for both, so that only the number of hits differs
   define('invincibility-frames', {
-    h: H2, hint: 'The player walks into a spike trap. Strip: every damage event over the run; red bars are invincibility windows.',
+    h: H2, hint: 'Both walk into the same spikes, and a hit costs 10 health in both. At the top every frame of contact is a hit. Below, the first hit starts a short time in which nothing can hurt the player. Set that time to 0 and see what is left of it.',
     params: [{ k: 'dur', label: 'Invincibility', min: 0, max: 1.5, step: 0.05, v: 0.75, unit: ' s' }, { k: 'hz', label: 'Blink rate', min: 0, max: 20, step: 1, v: 10, unit: ' Hz' }, { k: 'knock', label: 'Knockback', min: 0, max: 500, step: 10, v: 260, unit: ' px/s' }],
     init: () => ({ p: [0, 1].map(() => ({ x: 200, vx: 0, hp: 100, inv: 0, pops: [], t: 0, done: 0, ev: [], invs: [], hurt: 0, run: 0 })) }),
     update(S, dt, P) {
       S.p.forEach((p, i) => {
+        p.pops.forEach((q) => { q.a += dt; q.y -= 30 * dt; }); p.pops = p.pops.filter((q) => q.a < 0.8);
         if (p.done > 0) { p.done -= dt; if (p.done <= 0) Object.assign(p, { x: 200, vx: 0, hp: 100, inv: 0, pops: [], t: 0, ev: [], invs: [], hurt: 0 }); return; }
         p.t += dt; p.vx += (80 - p.vx) * Math.min(1, 5 * dt); p.x += p.vx * dt; p.inv -= dt; p.hurt -= dt; p.run += Math.abs(p.vx) * dt * 0.12;
         if (Math.abs(p.x - 330) < 22) {
-          if (i === 0) { p.hp -= 1.2; p.ev.push(p.t); p.hurt = 0.05; if (Math.random() < 0.06) p.pops.push({ x: p.x, y: 56, a: 0, v: '-1' }); }
-          else if (p.inv <= 0) { p.hp -= 15; p.inv = P.dur; p.vx = -P.knock; p.hurt = 0.1; p.pops.push({ x: p.x, y: 56, a: 0, v: '-15' }); p.ev.push(p.t); p.invs.push([p.t, p.t + P.dur]); }
+          if (i === 0) { p.hp -= HIT; p.ev.push(p.t); p.hurt = 0.05; p.pops.push({ x: p.x + 34 + (p.ev.length % 5) * 32, y: 42 + Math.floor(p.ev.length / 5) * 16, a: 0, v: `-${HIT}` }); if (p.hp <= 0) { p.done = 2.6; p.hurt = -0.1; } }
+          else if (p.inv <= 0) { p.hp -= HIT; p.inv = P.dur; p.vx = -P.knock; p.hurt = 0.1; p.pops.push({ x: p.x, y: 56, a: 0, v: `-${HIT}` }); p.ev.push(p.t); p.invs.push([p.t, p.t + P.dur]); }
         }
-        p.pops.forEach((q) => { q.a += dt; q.y -= 30 * dt; }); p.pops = p.pops.filter((q) => q.a < 0.8);
         if (p.t > 3.2 || p.x > 440) p.done = 1;
       });
     },
@@ -270,11 +271,11 @@
         return {
           label: i ? `safe for ${P.dur} s after a hit` : 'damage on every frame', good: !!i,
           verdict: p.ev.length ? `${p.ev.length} hit${p.ev.length === 1 ? '' : 's'}, ${Math.max(0, Math.round(p.hp))} health left` : null, verdictGood: fair,
-          caption: i ? 'one hit, a push away from the spikes and time to react' : 'one mistake and the player is gone',
+          caption: i ? 'a hit pushes the player away from the spikes, and then there is time to react' : 'one mistake and the player is gone',
         };
       });
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
-        const p = S.p[i], safe = p.inv > 0, hidden = safe && P.hz > 0 && Math.floor(p.inv * P.hz * 2) % 2 === 0;
+        const p = S.p[i], dead = p.hp <= 0, safe = p.inv > 0 && !dead, hidden = safe && P.hz > 0 && Math.floor(p.inv * P.hz * 2) % 2 === 0;
         U.world(ctx, 0, 0, w, h, { theme: 'castle', line: ground, ground: true });
         U.torch(ctx, 240, 96, S.p[0].t);
         U.torch(ctx, 480, 96, S.p[0].t + 3);
@@ -283,6 +284,7 @@
 
         if (safe) U.glow(ctx, p.x, ground - 15, 34, C.accent, 0.8);
         U.shadow(ctx, p.x, ground, 0, 20);
+        if (dead) U.tag(ctx, p.x, ground - 46, 'no health left', C.bad);
         if (!hidden) U.hero(ctx, p.x, ground, { h: 34, color: safe ? C.accent : C.info, face: p.vx < 0 ? -1 : 1, run: p.run, flash: p.hurt > 0, hurt: p.hurt > -0.15 });
         if (safe) U.tag(ctx, p.x, ground - 46, 'invulnerable', C.accent);
         p.pops.forEach((pop) => U.text(ctx, pop.v, pop.x + 16, pop.y + 22, C.bad, 15, 'center', U.MONO));
@@ -300,7 +302,7 @@
         U.strip(ctx, 60, 154, 520, {
           from: 0, to: 3.2, tick: 0.25, fmt: (t) => `${t}`, unit: 's', now: p.t,
           bars: p.invs.map(([a, b], k) => ({ t0: a, t1: b, label: k ? null : 'invincible', color: C.accent })),
-          marks: p.ev.map((t, k) => ({ t, color: C.bad, small: i === 0, label: k ? null : i ? '-15' : 'damage every frame', align: 'right' })),
+          marks: p.ev.map((t, k) => ({ t, color: C.bad, small: i === 0, label: k ? null : i ? `-${HIT}` : 'damage every frame', align: 'right' })),
         });
       });
     },

@@ -108,6 +108,7 @@
         }
         ctx.fillStyle = C.line; ctx.fillRect(left, h - 57, span, 2);
         ctx.fillStyle = C.bad; ctx.fillRect(X(lane.tell) - 1, top - 14, 2, h - 57 - top + 14);
+        const early = lane.tell < 0.45; U.text(ctx, 'the hit', X(lane.tell) + (early ? -6 : 6), top + 22, C.bad, 11, early ? 'right' : 'left'); U.text(ctx, 'when 60 players react', left, h - 41, C.mute, 11);
         if (t >= 0 && t < 1) { ctx.fillStyle = C.ink; ctx.fillRect(X(t) - 1, top - 12, 2, 22); }
       });
     },

@@ -857,7 +857,7 @@ void main(){
       const f = done[n - 1];
       if (f && X(f.m0) > x0) {
         const y = yd + 34; ctx.strokeStyle = C.ink; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(f.m0), y0 + 6); ctx.lineTo(X(f.m0), y); ctx.lineTo(X(f.p), y); ctx.lineTo(X(f.p), yd + 20); ctx.stroke(); ctx.setLineDash([]);
-        U.tag(ctx, (X(f.m0) + X(f.p)) / 2, y + 2, `frame ${f.i % 100}: ${(f.p - f.m0).toFixed(0)} ms from input to screen`, C.ink);
+        U.tag(ctx, U.clamp((X(f.m0) + X(f.p)) / 2, 110, W - (U.phone ? 150 : 112)), y + 18, `frame ${f.i % 100}: ${(f.p - f.m0).toFixed(0)} ms from input to screen`, C.ink);
       }
       ctx.fillStyle = C.ink; ctx.fillRect(x1 - 1, y0, 2, yd + 22 - y0);
     },
@@ -1178,8 +1178,10 @@ uniform sampler2D img, rate; uniform float ev, full, overlay;
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); float r=full>.5?1.:floor(texelFetch(rate,p/8,0).g*4.+.5);
   ivec2 q=(p/int(r))*int(r)+int(r)/2;
-  vec3 c=srgb(aces(texelFetch(img,q,0).rgb*ev));
-  if(overlay>.5&&full<.5){ vec3 t=r>3.?c_bad:r>1.?c_yellow:vec3(0.); if(r>1.) c=mix(c,t,.35); ivec2 e=p%8; if(e.x==0||e.y==0) c*=.75; }
+  vec4 me=texelFetch(img,p,0), s=texelFetch(img,q,0);
+  if(abs(me.a-s.a)>.15*abs(me.a)) s=me; // another surface: the hardware shades each one in the block on its own, so its edge stays sharp
+  vec3 c=srgb(aces(s.rgb*ev));
+  if(overlay>.5&&full<.5){ vec3 t=r>3.?c_accent:r>1.?c_yellow:vec3(0.); if(r>1.) c=mix(c,t,.35); ivec2 e=p%8; if(e.x==0||e.y==0) c*=.75; }
   o=vec4(c,1.);
 }`;
   define('variable-rate-shading', {
@@ -1187,7 +1189,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'The rate image and the coarse shading are computed by real fragment shaders, but WebGL has no VRS hardware: each coarse pixel copies one shaded sample, so you see the result and the share of work saved, not a measured speedup.',
     tip: 'Drag to wipe between full rate and VRS',
-    hint: 'Left of the line every pixel runs the pixel shader. Right of the line the screen is cut into 8 x 8 tiles and each tile picks a shading rate: flat sky and soft floor get one shade per 2 x 2 or 4 x 4 pixels, edges and texture detail keep one per pixel. Geometry edges stay sharp because the depth buffer is still full resolution; only the shading is coarse. Turn on the overlay: yellow tiles shade at 2 x 2, red at 4 x 4.',
+    hint: 'Left of the line every pixel runs the pixel shader. Right of the line the screen is cut into 8 x 8 tiles and each tile picks a shading rate: flat sky and soft floor get one shade per 2 x 2 or 4 x 4 pixels, edges and texture detail keep one per pixel. Geometry edges stay sharp because the depth buffer is still full resolution; only the shading is coarse. In the overlay, yellow tiles run it once for 2 x 2 pixels and red ones once for 4 x 4. Switch the overlay off and try to see where the picture got coarser.',
     params: [
       { k: 'mode', label: 'Rate from', type: 'select', options: ['image contrast', 'distance from center (foveated)', 'everything at 2 x 2'], v: 'image contrast' },
       { k: 'thresh', label: 'Contrast threshold', min: 0.01, max: 0.2, step: 0.005, v: 0.08 },
@@ -1203,13 +1205,14 @@ void main(){
       fx.pass(fx.program('r2scene', R.SCENE), R.sceneUniforms(c, c, S.t * 0.6, S.t * 0.6, { mirror: 1 }), A, w, h);
       const mode = ['image contrast', 'distance from center (foveated)', 'everything at 2 x 2'].indexOf(P.mode);
       fx.pass(fx.program('r2vrsTile', VRS_TILE), { img: A, thresh: P.thresh, mode, ev: 0.9, focus: [0.5, 0.5] }, T, T.w, T.h);
-      if (S.frame % 8 === 1) S.work = R.readMean(fx, 'r2vrsRead', T, T.w, T.h)[0];
-      U.lanes(ctx, H, [{ label: `rate from ${P.mode} · 8 × 8 tiles`, good: S.work < 0.7, verdict: `pixel shader runs for ${Math.round(S.work * 100)}% of pixels`,
+      if (S.frame % 8 === 1) S.work = R.readMean(fx, 'r2vrsRead', T, T.w, T.h)[0] || S.work; // 0 while the shader is still being built
+      U.lanes(ctx, H, [{ label: `rate from ${P.mode} · 8 × 8 tiles`, good: S.work < 0.7, verdict: S.work < 1 ? `pixel shader runs for ${Math.round(S.work * 100)}% of pixels` : '',
         caption: mode === 0 ? 'Only flat, low-contrast tiles are coarsened, so the saving depends on the scene. Raise the threshold to save more and watch where it starts to show.' :
           mode === 1 ? 'Foveated: full rate in the middle where the eye looks, coarse at the edges. Built for VR headsets with eye tracking.' : 'A fixed 2 x 2 rate everywhere saves 75% of the shading and blurs every texture: what a lower render resolution with sharp edges looks like.' }], () => {});
       const prog = fx.program('r2vrsOut', VRS_OUT), base = { img: A, rate: T, ev: 0.9, overlay: P.overlay ? 1 : 0 };
       R.drawWipe(ctx, fx, w, h, 0, R.TOP, W, viewH, S.split, () => fx.pass(prog, { ...base, full: 1 }, null, w, h), () => fx.pass(prog, { ...base, full: 0 }, null, w, h));
       R.splitLine(ctx, S.split * W, R.TOP, viewH, 'full rate', 'variable rate');
+      if (P.overlay) [['one per 2 × 2', C.yellow], ['one per 4 × 4', C.accent]].forEach(([words, color], k) => U.tag(ctx, W - 10, H - R.FOOT - 34 + k * 22, words, color, 'right'));
     },
   });
 
@@ -1250,7 +1253,7 @@ void main(){
       U.lanes(ctx, H, [
         { label: `${outFps} frames per second on screen`, good: outFps >= 60, verdict: P.gen ? `${P.fps} rendered + ${P.fps} generated` : `${P.fps} rendered`,
           caption: 'Filled: rendered. Hollow: generated. The faint ring is the true path.' },
-        { label: 'when each frame is made and shown', good: realLat < 60, verdict: `input to screen ${realLat.toFixed(0)} ms`,
+        { label: 'when each frame is made and shown', good: realLat < 60, verdict: `input to screen ${realLat.toFixed(0)} ms` + (P.gen ? `, ${(2 * T + q).toFixed(0)} without` : ''),
           caption: P.gen ? 'Frame generation adds half a rendered frame plus its own cost to the delay, so it feels like the rendered rate, not the shown rate.' : 'Without generation the newest frame goes to the screen as soon as the GPU finishes it.' },
       ], (c, w, h, i) => {
         if (i === 0) {
@@ -1701,7 +1704,7 @@ void main(){ vec2 d=uv-ball.xy; d.x*=res.x/res.y; float l=length(d); if(l>ball.z
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
       const R = bwPasses(P), bus = BUS[P.bus], ms = R.total / (bus * 1e9) * 1000, share = ms / 16.67;
-      const MB = (b) => (b / 1048576).toFixed(0);
+      const MB = (b) => (b / 1e6).toFixed(0);
       U.lanes(ctx, H, [
         { label: 'bytes moved per frame', good: null, verdict: `${MB(R.total)} MB · ${(R.total * 60 / 1e9).toFixed(1)} GB/s at 60 fps`,
           caption: `${(R.px / 1e6).toFixed(1)} million pixels × ${R.g} bytes of G-buffer, plus every read and write of the ${R.hdr}-byte HDR target.` },
@@ -1722,7 +1725,8 @@ void main(){ vec2 d=uv-ball.xy; d.x*=res.x/res.y; float l=length(d); if(l>ball.z
         let x = x0; for (const p of R.L) { const pw = Math.min(p.b / (bus * 1e9) * 1000 * scale, x1 - x); if (pw <= 0) break; c.fillStyle = p.hue; c.fillRect(x, y, Math.max(1, pw - 1), 34); x += pw; }
         const sweep = x0 + ((S.t * 0.6) % 1) * (x1 - x0); c.fillStyle = 'rgba(243,239,224,0.4)'; c.fillRect(sweep, y - 4, 1, 42);
         for (let m = 0; m <= 16; m += 4) { U.text(c, `${m} ms`, x0 + m * scale, y + 52, C.mute, 10, m ? 'center' : 'left'); c.fillStyle = C.line; c.fillRect(x0 + m * scale, y + 36, 1, 4); }
-        U.text(c, 'everything else: geometry, shading, shadows', Math.min(x + 8, x1 - 230), y + 22, C.mute, 10);
+        const rest = U.phone ? 'time left' : 'time left for everything else'; c.font = U.font(10.6, 500);
+        if (x1 - x > c.measureText(rest).width * (U.phone ? 1.5 : 1) + 16) U.text(c, rest, x + 8, y + 22, C.mute, 10);
       });
     },
   });

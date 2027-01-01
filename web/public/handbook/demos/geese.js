@@ -248,7 +248,7 @@
   }
 
   // ---------------------------------------------------------------- running it
-  const TOUR = [{ tokens: ALL, gap: 0, lively: true, long: 11 }, { tokens: 2, gap: 0.5, lively: true, long: 10 }, { tokens: 8, gap: 0, lively: true, long: 10 }, { tokens: 8, gap: 0.5, lively: true, long: 16 }, { tokens: 8, gap: 0.5, lively: false, long: 9 }];
+  const TOUR = [{ tokens: ALL, gap: 0, lively: true, long: 6 }, { tokens: 2, gap: 0.5, lively: true, long: 10 }, { tokens: 8, gap: 0, lively: true, long: 10 }, { tokens: 8, gap: 0.5, lively: true, long: 16 }, { tokens: 8, gap: 0.5, lively: false, long: 9 }];
   define('melee-enemy-behaviour', {
     h: H, params: [],
     hint: 'Turn the umbrella toward the bird that is about to peck. A gold ring means a bird holds attack tokens, a red ring fills up until the peck lands. Drag the white handle to give the birds more or fewer tokens, drag the gap to keep pecks apart in time, and switch what the birds without tokens do. The strip shows the pecks that are coming.',

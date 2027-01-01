@@ -528,10 +528,10 @@
   const isOpen = (v) => v === OPEN, maybe = (v) => v !== WALL;
   const RULES = [
     { k: 'walls', name: (P) => `${MIN_WALLS} to ${P.walls} walls` },
-    { k: 'reach', name: () => 'key and exit in reach' },
-    { k: 'pocket', name: () => 'no sealed pockets' },
-    { k: 'route', name: (P) => `${P.steps}+ steps by the key` },
-    { k: 'skip', name: () => 'no exit without key', on: (P) => P.skip },
+    { k: 'reach', name: () => U.phone ? 'in reach' : 'key and exit in reach' },
+    { k: 'pocket', name: () => U.phone ? 'no pockets' : 'no sealed pockets' },
+    { k: 'route', name: (P) => U.phone ? `${P.steps}+ steps` : `${P.steps}+ steps by the key` },
+    { k: 'skip', name: () => U.phone ? 'key needed' : 'no exit without key', on: (P) => P.skip },
   ];
   // The first rule a finished level breaks, or null. Written apart from the solver, so it can check the solver.
   function breaks(cell, key, P) {
