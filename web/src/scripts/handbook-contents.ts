@@ -166,7 +166,7 @@ function mountSearch(root: HTMLElement, chapters: HTMLElement[]) {
 
 /** A topic comes alive under the pointer. Its picture is the first frame of the clip, so the start is not a cut. */
 function mountTopics(topics: HTMLElement) {
-  if (!matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) return;
+  if (!matchMedia('(hover: hover)').matches) return;
   topics.querySelectorAll<HTMLElement>('.hb-topic').forEach((topic) => {
     const video = topic.querySelector('video');
     const covers = [...topic.querySelectorAll('img')];

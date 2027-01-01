@@ -4,7 +4,6 @@ import { loadScript } from './pixel-kit';
 // One WebGL context and one model draw every cartridge. Each canvas keeps its last frame at rest.
 const REST = { yaw: -0.4, pitch: 0.09, lift: 0 };
 const VIEW = 4.3 * 1.24;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 const moving = new Set();
 let studio;
 let frame = 0;
@@ -251,10 +250,6 @@ function tick(now) {
     let energy = 0;
     for (const axis of ['yaw', 'pitch', 'lift']) {
       const gap = item.goal[axis] - item.pose[axis];
-      if (still.matches) {
-        item.pose[axis] = item.goal[axis];
-        continue;
-      }
       item.speed[axis] += (gap * 130 - item.speed[axis] * 17) * step;
       item.pose[axis] += item.speed[axis] * step;
       energy += Math.abs(gap) + Math.abs(item.speed[axis]) * 0.1;

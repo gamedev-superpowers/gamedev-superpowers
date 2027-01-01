@@ -16,12 +16,11 @@ const DEAL_DELAY_MS = 60;
 const FOCUS_STEPS = [14, 20, 32, 64, 128, 600];
 const FOCUS_MS = 170;
 
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escape = (text: string) => String(text).replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
 const plain = (text: string) => text.replaceAll('*', '');
 const mark = (text: string) => escape(text).replace(/\*(.+?)\*/g, '<mark>$1</mark>');
 const bold = (text: string) => escape(text).replace(/\*(.+?)\*/g, '<b>$1</b>');
-const wait = (ms: number) => new Promise((done) => setTimeout(done, still ? 0 : ms));
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const t = site.daily;
 const plural = (count: number, forms: string[]) => put(forms[count === 1 ? 0 : 1], { count });
 const nameOf = (game: Game) => game.local ?? game.name;
@@ -37,7 +36,7 @@ const CHECK = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 const WAVE = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-label="${escape(t.maybe)}"><path d="M2.5 9.6c1.8-3.4 3.6-3.4 5.5-1.6s3.7 1.8 5.5-1.6"/></svg>`;
 
 function countTo(node: HTMLElement, from: number, to: number) {
-  if (still || from === to) {
+  if (from === to) {
     node.textContent = String(to);
     return;
   }
@@ -223,7 +222,7 @@ export async function mountDaily(root: HTMLElement) {
       }
       const video = card.querySelector('video');
       if (video) {
-        if (at === index && !still) void video.play().catch(() => {});
+        if (at === index) void video.play().catch(() => {});
         else video.pause();
       }
     });
@@ -462,7 +461,7 @@ export async function mountDaily(root: HTMLElement) {
 
     const art = new Image();
     art.onload = async () => {
-      for (const step of fresh && !still ? FOCUS_STEPS : [FOCUS_STEPS.at(-1)!]) {
+      for (const step of fresh ? FOCUS_STEPS : [FOCUS_STEPS.at(-1)!]) {
         if (!box.isConnected) return;
         canvas.width = step;
         canvas.height = Math.round((step * art.naturalHeight) / art.naturalWidth);
@@ -519,10 +518,6 @@ export async function mountDaily(root: HTMLElement) {
     if (run.guesses.length === COVER) sayEl.textContent = t.lastGuess;
     else if (last) sayEl.innerHTML = lessonOf(last);
     else sayEl.textContent = t.intro;
-    if (still) {
-      lay(run.guesses.length);
-      return;
-    }
     cards.forEach((card, index) => {
       card.style.setProperty('--x', `${table.clientWidth * 0.7}px`);
       card.style.setProperty('--y', '-60px');

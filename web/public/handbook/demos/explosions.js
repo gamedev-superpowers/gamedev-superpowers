@@ -684,7 +684,7 @@
     const reach = Math.hypot(EYE[0] - AIM[0], EYE[2] - AIM[2]) * zoom, base = Math.atan2(EYE[0] - AIM[0], EYE[2] - AIM[2]), a = base + yaw, rise = Math.atan2(EYE[1] - AIM[1], reach) + pitch, side = 0.26 * smooth(0, 0.9, Math.abs(yaw)), look = [lerp(AIM[0], ROBOT_X, side), AIM[1] + 1.1 * smooth(0.8, 4, t), lerp(AIM[2], walk(t), side)];
     let eye = [look[0] + Math.sin(a) * Math.cos(rise) * reach, Math.max(0.5, AIM[1] + Math.sin(rise) * reach), look[2] + Math.cos(a) * Math.cos(rise) * reach];
     // the shock wave shakes the camera when it gets there
-    const hit = t - 0.30, jolt = P.shock && hit > 0 && !calm ? Math.exp(-hit * 4.2) * smooth(0, 0.03, hit) : 0;
+    const hit = t - 0.30, jolt = P.shock && hit > 0 ? Math.exp(-hit * 4.2) * smooth(0, 0.03, hit) : 0;
     eye = eye.map((v, k) => v + 0.22 * jolt * U.noise1(t * 19, 11 + k));
     const back = eye.map((v, k) => v - look[k]), l = Math.hypot(...back); back.forEach((v, k) => { back[k] = v / l; });
     const roll = 0.035 * jolt * U.noise1(t * 16, 31), level = Math.hypot(back[0], back[2]), r0 = [back[2] / level, 0, -back[0] / level], u0 = [back[1] * r0[2], back[2] * r0[0] - back[0] * r0[2], -back[1] * r0[0]];

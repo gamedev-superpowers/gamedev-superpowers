@@ -91,16 +91,15 @@ const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f'’
 export function mountLibrary(root: HTMLElement) {
   const data = JSON.parse(root.querySelector('[data-library-data]')!.textContent!) as LibraryData;
   const text = words.library;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cover = (slug: string) => `${data.coversBase}${slug}.webp`;
   const num = (value: number) => value.toLocaleString(data.tag);
 
   mountRooms(root);
   mountSearch(root, data, text.nothingFound, cover);
   mountGames(root, data.games, text, cover);
-  mountLaunches(root, data, text, cover, num, still);
-  mountConsoles(root, data.consoles, text, data.tag, num, still);
-  mountBroken(root, still);
+  mountLaunches(root, data, text, cover, num);
+  mountConsoles(root, data.consoles, text, data.tag, num);
+  mountBroken(root);
   mountPeople(root, data.people);
   mountBooks(root, data.books, text);
 }
@@ -348,7 +347,6 @@ function mountLaunches(
   text: typeof words.library,
   cover: (slug: string) => string,
   num: (value: number) => string,
-  still: boolean,
 ) {
   const room = root.querySelector<HTMLElement>('[data-room="sold"]')!;
   const list = room.querySelector<HTMLUListElement>('.lib-list')!;
@@ -524,7 +522,7 @@ function mountLaunches(
     svg.innerHTML = out;
     svg.setAttribute('aria-label', `${current.game}: ${points.map((point, idx) => `${current.points[idx][0]} ${num(point.v)}`).join(', ')}`);
     dots = [...svg.querySelectorAll<SVGCircleElement>('.dot')].map((el, idx) => ({ el, ...points[idx] }));
-    box.classList.toggle('is-draw', fresh && !still);
+    box.classList.toggle('is-draw', fresh);
     aim(fresh ? -1 : hot);
   };
 
@@ -546,7 +544,7 @@ function mountLaunches(
       clip.poster = `${base}.webp`;
       clip.src = `${base}.mp4`;
       clip.hidden = false;
-      if (!still) clip.play().catch(() => {});
+      clip.play().catch(() => {});
     } else {
       clip.removeAttribute('src');
       clip.hidden = true;
@@ -579,7 +577,7 @@ function mountLaunches(
 
   new IntersectionObserver(
     ([entry]) => {
-      if (entry.isIntersecting && !still && clip.src) clip.play().catch(() => {});
+      if (entry.isIntersecting && clip.src) clip.play().catch(() => {});
       else clip.pause();
     },
     { rootMargin: '60px' },
@@ -595,7 +593,6 @@ function mountConsoles(
   text: typeof words.library,
   tag: string,
   num: (value: number) => string,
-  still: boolean,
 ) {
   const room = root.querySelector<HTMLElement>('[data-room="consoles"]')!;
   const stage = room.querySelector<HTMLElement>('.lib-stage')!;
@@ -727,7 +724,7 @@ function mountConsoles(
   };
 
   const run = () => {
-    position += (goal - position) * (still ? 1 : 0.16);
+    position += (goal - position) * 0.16;
     if (Math.abs(goal - position) < 0.002 && !held) {
       position = goal;
       place();
@@ -819,7 +816,7 @@ function mountConsoles(
   place();
 }
 
-function mountBroken(root: HTMLElement, still: boolean) {
+function mountBroken(root: HTMLElement) {
   const videos = [...root.querySelectorAll<HTMLVideoElement>('[data-room="broken"] video')];
   const observer = new IntersectionObserver(
     (entries) => {
@@ -830,7 +827,7 @@ function mountBroken(root: HTMLElement, still: boolean) {
           continue;
         }
         if (!video.src && video.dataset.src) video.src = video.dataset.src;
-        if (!still) video.play().catch(() => {});
+        video.play().catch(() => {});
       }
     },
     { rootMargin: '60px' },

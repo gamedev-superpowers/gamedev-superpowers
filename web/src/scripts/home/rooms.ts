@@ -5,8 +5,6 @@ const ZOOM = 2.3;
 const SPOTS = [[0.62, 0.54], [0.46, 0.39], [0.6, 0.28], [0.38, 0.51]];
 const LOOK_MS = 3600;
 
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** Runs `step` again and again while the element is on the screen. */
 function whileSeen(element: Element, step: () => void, ms: number) {
   let timer = 0;
@@ -14,7 +12,7 @@ function whileSeen(element: Element, step: () => void, ms: number) {
   const stop = () => clearInterval(timer);
   const start = () => {
     stop();
-    if (visible && !still) timer = window.setInterval(step, ms);
+    if (visible) timer = window.setInterval(step, ms);
   };
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
@@ -35,7 +33,7 @@ function mountHandbook(card: HTMLElement) {
     let clip = clips.get(index);
     if (!clip) {
       const address = `${card.dataset.clips}${parts[index].dataset.clip}`;
-      clip = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: still ? 'none' : 'auto', poster: `${address}.webp`, src: `${address}.mp4` });
+      clip = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, preload: 'auto', poster: `${address}.webp`, src: `${address}.mp4` });
       clips.set(index, clip);
       stage.append(clip);
       // Without this the new picture would appear at once instead of fading in.
@@ -46,7 +44,7 @@ function mountHandbook(card: HTMLElement) {
       if (other !== index) video.pause();
     }
     parts.forEach((part, other) => part.toggleAttribute('data-active', other === index));
-    if (!still) clip.play().catch(() => {});
+    clip.play().catch(() => {});
   }
 
   const cycle = whileSeen(stage, () => show((shown + 1) % parts.length), PART_MS);
@@ -117,7 +115,7 @@ function mountStudio(card: HTMLElement) {
   new ResizeObserver(draw).observe(art);
   new IntersectionObserver(([entry]) => {
     const was = visible;
-    visible = entry.isIntersecting && !still;
+    visible = entry.isIntersecting;
     if (visible && !was) requestAnimationFrame(wander);
   }).observe(art);
   card.addEventListener('pointermove', (event) => {

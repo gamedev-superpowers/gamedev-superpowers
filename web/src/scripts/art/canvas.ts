@@ -4,7 +4,6 @@ import type { Drill, Picture } from './types';
 export const DRILL_WIDTH = 320;
 const TALL_SCENES = ['card', 'poster'];
 export const drillHeight = (drill: Drill) => (TALL_SCENES.includes(drill.scene) ? 350 : 260);
-export const prefersCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function make<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,

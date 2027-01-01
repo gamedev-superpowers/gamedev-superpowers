@@ -33,6 +33,7 @@ Run the checks for what you changed, once, at the end. Before a pull request, ru
 ## The site
 
 - Colors, type, spacing and sizes are tokens in `web/src/styles/tokens.css`. `npm run check` rejects a value written by hand.
+- The site moves for everybody, also where the system asks for reduced motion. Only the bright flashes in the demos get softer there.
 - No colored bar along one side of a card, a note or a menu item.
 - Several workers draw the pages, and each gets its own copy of what `getStaticPaths` returns. So a page finds its lesson or its game by slug. `===` and `indexOf` against a list fail without an error.
 - The build draws the picture that a shared link shows, from `web/src/lib/cards.ts`. A new section needs an entry there, or it shows the one of the home page. On the dev server it is at `/og/lessons/coyote-time.jpg`.

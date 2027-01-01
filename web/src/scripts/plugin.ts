@@ -6,8 +6,6 @@ const COPIED_FOR = 6000;
 const LETTER = 18;
 const TYPING_REST = 160;
 
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** The command of each agent, and the button that copies it and calls the lightning. */
 export function mountGet(section: HTMLElement) {
   const tabs = [...section.querySelectorAll<HTMLButtonElement>('[role=tab]')];
@@ -17,7 +15,7 @@ export function mountGet(section: HTMLElement) {
   const label = button.querySelector('span')!;
   const status = section.querySelector<HTMLElement>('[role=status]')!;
   const before = [label.textContent, status.textContent];
-  const storm = still ? undefined : mountStorm(section.querySelector('canvas')!, section.querySelector('.plug-robot img')!);
+  const storm = mountStorm(section.querySelector('canvas')!, section.querySelector('.plug-robot img')!);
   let timer = 0;
 
   const say = (name: string | null, text: string | null, done = false) => {
@@ -55,7 +53,7 @@ export function mountGet(section: HTMLElement) {
     try {
       await navigator.clipboard.writeText(command.textContent!);
       say(words.site.copied, words.plugin.pasteNow, true);
-      storm?.();
+      storm();
     } catch {
       // Without the clipboard the command is at least selected.
       getSelection()?.selectAllChildren(command);
@@ -182,10 +180,6 @@ export function mountTry(section: HTMLElement) {
       clearInterval(typing);
       clearTimeout(rest);
       examples.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
-      if (still) {
-        input.value = question;
-        return void ask();
-      }
       let length = 0;
       input.value = '';
       typing = window.setInterval(() => {

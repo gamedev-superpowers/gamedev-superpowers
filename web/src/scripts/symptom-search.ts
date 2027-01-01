@@ -101,8 +101,6 @@ export function mountSymptomSearch(root: HTMLElement) {
     syncSuggestions();
   };
 
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   const typeSuggestion = (index: number, length = 0) => {
     const button = suggestions[index];
     const text = button.textContent!;
@@ -111,11 +109,6 @@ export function mountSymptomSearch(root: HTMLElement) {
       other.toggleAttribute('data-active', active);
       other.setAttribute('aria-pressed', String(active));
     });
-    if (reducedMotion) {
-      input.value = text;
-      update();
-      return;
-    }
     input.value = text.slice(0, length);
     if (length === 0 && !list.children.length) update(text);
     if (length < text.length) {
