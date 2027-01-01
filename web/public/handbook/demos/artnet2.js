@@ -1053,7 +1053,7 @@
   // =====================================================================================
   define('vr-ui', {
     h: 340, fidelity: 'live-sim',
-    hint: 'Top: seen from the side, a label floats in front of the player. What matters is the angle it covers, not its size in meters. The dim band is the middle distance that is too far to touch and awkwardly near for a pointer. Below, the menu title uses the estimated pixel count for its font size, enlarged for inspection. The preview caps at 128 pixels. Icons and map stay fixed for reference.',
+    hint: 'Top: seen from the side, a label floats in front of the player. What matters is the angle it covers, not its size in meters. The dim band is the middle distance that is too far to touch and awkwardly near for a pointer. Below, the menu title uses the estimated pixel count for its font size, enlarged for inspection. The preview caps at 128 pixels. The second line is the same text, put 4 m away.',
     params: [range('dist', 'Panel distance', 0.3, 5, 1.2, 0.1, ' m'), range('size', 'Text height', 5, 120, 24, 1, ' mm'), range('ppd', 'Headset pixels per degree', 10, 40, 20, 1)],
     init: () => ({}),
     update() {},
@@ -1077,28 +1077,23 @@
           U.shape(c,x-4,44,8,72,C.bg,C.info);
           c.fillStyle=C.yellow; c.fillRect(x-4,76-half,8,2*half);
           U.tag(c,x,42,P.dist.toFixed(1)+' m',C.yellow);
+          if(P.dist<3.6||P.dist>4.4){ c.globalAlpha=.45; U.shape(c,X(4)-4,44,8,72,C.bg,C.info); c.globalAlpha=1; }
           for(let k=0;k<=5;k++) U.text(c,k+' m',X(k),150,C.ink,12,'center');
           return;
         }
         // Render the whole label at headset resolution before scaling the inspection window.
-        const em=Math.min(128,Math.max(1,Math.round(px)));
-        const cv=pad('vrui',em*10,em*2), g=cv.getContext('2d');
-        g.fillStyle='#183137'; g.fillRect(0,0,cv.width,cv.height);
-        g.font='bold '+em+'px sans-serif'; g.textBaseline='middle'; g.textAlign='center';
-        g.fillStyle=C.ink; g.fillText('Inventory · Map',5*em,em);
-        U.shape(c,18,38,410,118,'#183137',C.info);
+        U.shape(c,18,36,604,122,'#183137',C.info);
         c.imageSmoothingEnabled=false;
-        c.drawImage(cv,22,40,400,80);
-        for(let k=0;k<6;k++){
-          U.shape(c,40+k*63,110,50,37,C.bg,C.line);
-          U.prop(c,k%2?'rock':'coin',65+k*63,142,26);
-        }
-        U.shape(c,445,38,176,118,C.grid,C.line);
-        for(let j=0;j<7;j++) for(let k=0;k<11;k++){
-          const land=Math.sin(j*.9)+Math.cos(k*.8)>-.5;
-          c.fillStyle=land?'#577957':'#345267'; c.fillRect(451+k*15,44+j*15,15,15);
-        }
-        U.prop(c,'flag',533,108,44);
+        const far=(2*Math.atan(P.size/8000)*180)/Math.PI*P.ppd;
+        [[px,P.dist],[far,4]].forEach(([tall,away],row)=>{
+          const em=Math.min(128,Math.max(1,Math.round(tall)));
+          const cv=pad('vrui'+row,em*10,em*2), g=cv.getContext('2d');
+          g.fillStyle='#183137'; g.fillRect(0,0,cv.width,cv.height);
+          g.font='bold '+em+'px sans-serif'; g.textBaseline='middle'; g.textAlign='center';
+          g.fillStyle=C.ink; g.fillText('Inventory · Map',5*em,em);
+          c.drawImage(cv,26,38+row*59,290,58);
+          U.text(c,`at ${away.toFixed(1)} m: ${tall.toFixed(1)} px`,346,72+row*59,tall<10?C.bad:C.good,14);
+        });
       });
     },
   });
