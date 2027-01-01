@@ -32,6 +32,7 @@ Query the platform's native sample rate and buffer size and use them (Android Au
 - **Unity:** Set Project Settings > Audio > DSP Buffer Size (Best latency, Good latency, Best performance) and test on each device; schedule music with AudioSettings.dspTime.
 - **Unreal:** Adjust the platform's audio callback buffer size in Project Settings > Platforms > (platform) > Audio, and use Quartz for sample-accurate scheduling.
 - **Godot:** Set audio/driver/output_latency in Project Settings and read AudioServer.get_output_latency() to compensate timing.
+- **Web:** A page stays silent until the player acts: an AudioContext made earlier is suspended, so call resume() in the first click or key press. Phaser does this by itself, and sound.locked says whether it still waits. Keep latencyHint at interactive, the default, and read baseLatency and outputLatency for the real delay. Decode sounds while loading, and schedule with start(time) on the clock of currentTime. Docs: [Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices), [AudioContext](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/AudioContext).
 
 ## Traps
 

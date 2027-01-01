@@ -28,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://gamedevsuperpowers.com"
-ENGINES = (("unity", "Unity"), ("unreal", "Unreal"), ("godot", "Godot"))
+ENGINES = (("unity", "Unity"), ("unreal", "Unreal"), ("godot", "Godot"), ("web", "Web"))
 VARIANTS = ("no-hook", "map", "method-only")
 # Sections written for a person reading the website. Every other section reaches the agent.
 HUMAN_SECTIONS = {"Implementation example", "Why it matters today", "Timeline", "Common myths", "Practice", "With an artist’s eye"}
@@ -117,7 +117,7 @@ def lesson_page(lesson, cases, recipes):
         "the outcome this game needs. Handle every cause of the complaint, including causes this design does not cover, "
         "and let the project's conventions and engine overrule it.",
         lesson["prompt"],
-        "\n".join(f"- **{label}:** {lesson['engines'][key]}" for key, label in ENGINES),
+        "\n".join(f"- **{label}:** {lesson['engines'][key]}" for key, label in ENGINES if key in lesson["engines"]),
     ]
     if sections.get("Common mistakes"):
         parts += ["## Traps", sections["Common mistakes"]]

@@ -53,6 +53,7 @@ Sweep fast objects instead of testing positions: cast a ray or shape from the pr
 - **Unity:** Rigidbody.collisionDetectionMode = ContinuousDynamic (sweep) or ContinuousSpeculative, which also covers spin and kinematic bodies but can stop at an edge it would have missed. Move the body with forces or MovePosition, because setting its Transform skips the sweep. For projectiles, Physics.Raycast/SphereCast from last to current position instead of a rigidbody.
 - **Unreal:** BodyInstance > Use CCD (bUseCCD). For kinematic movement use SetActorLocation(..., bSweep=true) or a SweepSingleByChannel.
 - **Godot:** RigidBody3D.continuous_cd = true (RigidBody2D has Cast Ray and Cast Shape). For bullets, move by hand in _physics_process and query first: PhysicsDirectSpaceState3D.cast_motion for a shape, intersect_ray for a point. A RayCast3D or ShapeCast3D node needs force_raycast_update or force_shapecast_update after you change its target in the same step.
+- **Web:** Rapier sweeps fast dynamic bodies against fixed colliders by itself. Against moving bodies it does not, until you call setCcdEnabled(true) on the RigidBodyDesc or enableCcd(true) on the body, so keep that for bullets and the like. Two bodies that both have it can still miss each other. For a shot without travel time, cast a ray. Docs: [Rapier CCD](https://rapier.rs/docs/user_guides/javascript/rigid_body_ccd).
 
 ## Traps
 

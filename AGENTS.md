@@ -56,7 +56,7 @@ A demo is `Demo.define('<slug>', { h, params, init, update, draw })`. The first 
 
 ## The plugin
 
-`gamedev` is `data/gamedev/` and the agent fields of every lesson. `game-verify` is `data/verify/` as it stands. [design/skill-evidence.md](design/skill-evidence.md) has the studies behind these choices.
+`gamedev` is `data/gamedev/` and the agent fields of every lesson, where `engines` takes an optional `web` note. `game-verify` is `data/verify/` as it stands. [design/skill-evidence.md](design/skill-evidence.md) has the studies behind these choices.
 
 - **The method comes before the lessons.** `SKILL.md` asks the agent to read the project, state the outcome and list the causes, and only then to search. An agent that opens a lesson first makes that lesson its whole plan.
 - **`SKILL.md` stays short,** because it is loaded whole every time. Detail belongs in `research.md` or a lesson.

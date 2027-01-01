@@ -313,7 +313,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("query", help="Symptom, technique, or problem description")
     parser.add_argument("--top", type=int, default=5, help="Number of lessons to return (default 5)")
-    parser.add_argument("--engine", choices=("unity", "unreal", "godot"), help="Include engine notes in ranking and output")
+    parser.add_argument("--engine", choices=("unity", "unreal", "godot", "web"), help="Include the notes for it in ranking and output. Few lessons have one for the web")
     parser.add_argument("--sources", action="store_true", help="Include primary sources and verified authoring-time facts")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     args = parser.parse_args()

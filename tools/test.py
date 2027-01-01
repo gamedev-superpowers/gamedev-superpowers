@@ -130,6 +130,7 @@ def server_answers():
         (("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}), '"protocolVersion": "2025-11-25"'),
         (("tools/list", {}), "readOnlyHint"),
         (call("search_lessons", query="a câmera treme"), "lessons/"),
+        (call("search_lessons", query="draw calls", engine="web"), "   Web: Three.js"),
         (call("read_lesson", slug="coyote-time"), "# Coyote time"),
         (call("read_lesson", slug="coyote-tme"), "Close: coyote-time"),
         (call("measuring_recipes"), "# Game verify"),

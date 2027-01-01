@@ -42,6 +42,7 @@ Choose a format per texture and platform. Desktop and consoles: BC7 for color, B
 - **Unity:** Texture Import Settings, one override per platform: DXT1 for opaque color, BC7 for color with alpha, ASTC on mobile. The Normal map type picks its own format. Check the format of the built texture in the Memory Profiler.
 - **Unreal:** Compression Settings: Default for color, BC7 for clean gradients or alpha, Normalmap for normals, Masks for packed data, UserInterface2D for icons. Check the cooked format and resident size on the target device.
 - **Godot:** Import as VRAM Compressed, which becomes S3TC, BPTC or ETC2 by platform; turn on High Quality for BPTC or ASTC. Turn on Import ETC2 ASTC in the project settings before a mobile export. Use Lossless for pixel art.
+- **Web:** A PNG or JPG is small to download and full size in graphics memory. Ship KTX2 files with Basis Universal: KTX2Loader in Three.js turns them into a format that the device supports. Call setTranscoderPath and detectSupport(renderer) before you load. In plain WebGL, ask for each WEBGL_compressed_texture extension, since desktop and phone support different ones. Docs: [KTX2Loader](https://threejs.org/docs/#examples/en/loaders/KTX2Loader), [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
 
 ## In VR
 

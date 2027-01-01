@@ -39,6 +39,7 @@ Cut the delay in this order and measure after each step. 1. Read input at the st
 - **Unity:** QualitySettings.maxQueuedFrames is 2 by default on PC. Set it to 1 and check that the frame rate holds. It works in Direct3D 11, Direct3D 12 and Vulkan only.
 - **Unreal:** r.GTSyncType 1 syncs the game thread with the RHI thread, and 2 with the swap chain flip where the platform supports it. r.OneFrameThreadLag 0 removes one frame of lag and can cost frame rate. The NVIDIA Reflex plugin adds a low-latency mode and its markers.
 - **Godot:** Set rendering/rendering_device/vsync/swapchain_image_count to 2 if the game always holds the refresh rate; otherwise it falls to half. Input.use_accumulated_input = false delivers every mouse event instead of one per frame. A higher physics tick rate shortens the delay of physics-driven movement.
+- **Web:** Read pointer events when they arrive and apply them in the next requestAnimationFrame. Browsers merge several moves into one pointermove: getCoalescedEvents() returns them all, for drawing or a gesture. pointerrawupdate comes sooner and more often, so keep its listener tiny. getContext(type, { desynchronized: true }) asks for a canvas that skips the wait for the event loop. It is a hint, so measure it. Docs: [pointerrawupdate](https://developer.mozilla.org/en-US/docs/Web/API/Element/pointerrawupdate_event), [getContext](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext).
 
 ## Traps
 

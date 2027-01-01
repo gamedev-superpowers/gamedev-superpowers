@@ -30,7 +30,7 @@ A new lesson needs its slug in `chapters.json`, an entry in each of the four fil
 | File | Fields |
 | --- | --- |
 | `human.json` | `slug`, `num`, `name`, `title`, `level`, `tagline`, `text`, `sections`, `related`, and the optional `brain` (why it works on a player, with a source) and `family` (the variants of a technique, compared) |
-| `agent.json` | `prompt`, `symptoms`, `engines`, `vr`, `avoid`, `verify`, `terms`, and the optional `levers` and `bar` |
+| `agent.json` | `prompt`, `symptoms`, `engines`, `vr`, `avoid`, `verify`, `terms`, and the optional `levers` and `bar`. `engines` needs `unity`, `unreal` and `godot`, and takes an optional `web` |
 | `refs.json` | The sources. One has `"first": true`, the one to open first |
 | `questions.json` | A `question`, three `answers` with the right one first, a `why`, and the optional `practice` list with more of them |
 
@@ -57,6 +57,10 @@ If `text` reads like a specification ("Integrate the ball every step"), or `prom
 | `intro` | Has played games | One idea, and something to see and feel. No mathematics beyond arithmetic |
 | `core` | Can write a game loop | The standard technique, its cost, the usual mistakes, notes for the engines |
 | `deep` | Wants the internals | Hardware numbers, papers, whole code, how it fails. Usually has a long read |
+
+### A note for the web
+
+Write `engines.web` only where a browser game differs or a library already does the job. Check it against the documentation of the browser or the library, and end it with a link to that page. A lesson without one shows nothing, which is better than a guess.
 
 ### Levers and the bar
 

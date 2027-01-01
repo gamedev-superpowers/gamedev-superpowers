@@ -40,6 +40,7 @@ Use nearest sampling. For a viewport that fits the base image, take the floor of
 - **Unity:** URP: add the Pixel Perfect Camera component, set Reference Resolution and Assets Pixels Per Unit to the art, Grid Snapping to Upscale Render Texture and Crop Frame to add the border. Sprites need Filter Mode Point and Compression None.
 - **Unreal:** Render to a fixed-size target and present with nearest sampling at whole multiples.
 - **Godot:** Project Settings > Display > Window > Stretch: Mode = viewport, Scale Mode = integer. Set Rendering > Textures > Default Texture Filter to Nearest.
+- **Web:** Give the canvas the resolution of the art, scale it with CSS to a whole multiple, and set image-rendering: pixelated. Pixels come out uneven when devicePixelRatio is not a whole number, which browser zoom also causes, so choose a size that is a whole number of device pixels for each art pixel. On a 2D canvas that scales while drawing, set imageSmoothingEnabled = false. Phaser: pixelArt: true in the game config. Docs: [Crisp pixel art](https://developer.mozilla.org/en-US/docs/Games/Techniques/Crisp_pixel_art_look).
 
 ## Traps
 

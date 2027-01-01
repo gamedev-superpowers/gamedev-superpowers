@@ -29,7 +29,7 @@ INSTRUCTIONS = (
     "A lesson completes that list and does not replace it. Measure the result with measuring_recipes."
 )
 LONGEST = 40_000  # characters in one answer; above the longest page today, so that it only stops an accident
-ENGINES = ["unity", "unreal", "godot"]
+ENGINES = ["unity", "unreal", "godot", "web"]
 
 TOOLS = [
     {
@@ -41,7 +41,7 @@ TOOLS = [
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "In English, such as \"the jump feels floaty\" or \"rollback netcode\""},
-                "engine": {"type": "string", "enum": ENGINES, "description": "Adds the notes for this engine"},
+                "engine": {"type": "string", "enum": ENGINES, "description": "Adds the notes for it, where a lesson has them"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 5},
             },
             "required": ["query"],
