@@ -413,7 +413,7 @@
     const { x, y, w, h } = GRAPH, top = y + 12, tall = h - 12, k = tall / PORT, bar = w / 187;
     ctx.fillStyle = C.bg2; ctx.fillRect(x, y, w, h);     S.log.forEach((v, i) => { const a = Math.min(tall, v.edge * k), b = Math.min(tall, v.all * k) - a, left = x + w - (S.log.length - i) * bar; ctx.fillStyle = C.info; ctx.fillRect(left, y + h - b, bar + 0.3, b); ctx.fillStyle = v.whole ? C.yellow : C.accent; ctx.fillRect(left, y + h - b - a, bar + 0.3, a); });
     ctx.fillStyle = C.mute; for (let i = 0; i < w; i += 8) ctx.fillRect(x + i, y + h - WHOLE * k, 4, 1);
-    U.text(ctx, `${S.said.toLocaleString('en-US')} bytes for each picture`, x, y - 11, C.ink, 15); U.text(ctx, 'whole screen: 32,000', x + w, y - 11, C.mute, 12.5, 'right');
+    U.text(ctx, `${S.said.toLocaleString('en-US')} bytes for each picture`, x, y - 11, C.ink, 15); U.text(ctx, U.phone ? 'of 32,000' : 'whole screen: 32,000', x + w, y - 11, C.mute, 12.5, 'right');
   }
   function steps(ctx, x, y, label, at, flash) { // sixteen places inside a tile: only leaving it costs anything
     U.text(ctx, label, x, y - 8, C.ink, 13.5); const w = 10.4;
@@ -427,7 +427,7 @@
     const g = S.up.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(S.screen.c, 0, 0, SW * n, SH * n);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(S.up, 0, 0, VIEW.w, VIEW.h);
     memory(ctx, S, P); graph(ctx, S); U.text(ctx, 'Memory: 4 planes of 64 KB', MEM.x, 17, C.ink, 14);
-    steps(ctx, GRAPH.x, 452, 'Steps inside a tile, across', S.show.x % TILE, S.crossX); steps(ctx, GRAPH.x + 192, 452, 'and down', S.show.y % TILE, S.crossY);
+    steps(ctx, GRAPH.x, 452, U.phone ? 'Steps across' : 'Steps inside a tile, across', S.show.x % TILE, S.crossX); steps(ctx, GRAPH.x + 192, 452, 'and down', S.show.y % TILE, S.crossY);
     let left = GRAPH.x; for (const [color, label] of [[C.accent, 'new strip'], [C.info, U.phone ? 'sprites' : 'sprites, moving tiles'], [C.yellow, 'whole screen']]) { ctx.fillStyle = color; ctx.fillRect(left, 485, 10, 10); U.text(ctx, label, left + 15, 495, C.mute, 13); left += 30 + ctx.measureText(label).width * (U.phone ? 1.4 : 1); }
     const says = P.draws === DRAWS[1] ? ['Every picture copies the whole screen again, so the game shows about five a second.', C.bad] : !P.repair ? ['Nothing puts the background back under the sprites, so they leave their old pictures behind.', C.bad]
       : P.card === CARDS[1] ? ['This card does not wrap. When a screen crosses the end of the 64 KB, the monitor shows whatever lies behind it.', C.bad] : S.copied > 0 ? ['The end of memory: the game copies the whole screen to the other end, and stops for a moment.', C.yellow]
