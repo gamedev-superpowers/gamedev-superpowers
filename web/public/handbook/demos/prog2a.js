@@ -259,7 +259,7 @@
   }
   function polygons(gjkView) {
     return lab('Drag the amber box and change its angle',
-      gjkView ? 'Left shows the shapes. Right shows the difference space. The triangle is the GJK simplex, the green outline is EPA and the cross is zero.'
+      gjkView ? 'Right: every point of one box minus every point of the other. The cross is zero. When it lies inside, the boxes share a point. GJK finds the triangle around it, and EPA grows the outline to the shortest way out. Drag the boxes apart and watch the cross leave.'
         : 'The shortest exit or widest gap chooses the axis. Colored bars show both shadows on that axis. Drag the boxes apart until a gap opens.',
       [range('angle','Rotation',-90,90,34,1,'°')],
       (c,s,p,h) => {
@@ -269,8 +269,8 @@
         const r = gjkView ? gjk(a,b) : sat(a,b);
         const hit = gjkView ? r.hit : r.depth >= 0;
         const result = r.failed ? 'Iteration limit' : hit ? 'Exit ' + r.depth.toFixed(1) + ' px' : 'Separate';
-        pair(c,h,[['Convex pair',result],[gjkView ? 'GJK → EPA' : 'Axis projections',
-          gjkView ? (r.k || 24) + ' supports  ·  ' + (r.j || 0) + ' expansions' : abs(r.depth).toFixed(1) + (hit ? ' px to exit' : ' px gap')]], i => {
+        pair(c,h,[['Convex pair',result],[gjkView ? 'Their difference' : 'Axis projections',
+          gjkView ? r.failed ? 'Not sure yet' : hit ? 'Zero inside: touching' : 'Zero outside: apart' : abs(r.depth).toFixed(1) + (hit ? ' px to exit' : ' px gap')]], i => {
           U.gridBg(c,320,h,24);
           if (!i) {
             poly(c,a,C.info); poly(c,b,C.accent); target(c,...center);
@@ -379,7 +379,7 @@
 
   // Two perpendicular half-spaces, expanded by the character radius.
   function slide(goal, stop) {
-    let x=[45,76], v=sub(goal,x);
+    let x=[120,64], v=sub(goal,x);
     const path=[x];
     for(let k=0;k<3;k++) {
       let t=1, axis=-1;
@@ -393,10 +393,10 @@
     return path;
   }
   define('kinematic-controller', lab('Drag the destination around either room',
-    'Both controllers try one long move. Green spends the remaining tangential distance, including a second hit at the corner.',
-    [range('radius','Guide ring opacity',0,100,55,5,'%')],
+    'Both robots try the same long move to the target behind the wall. Pink stays where it first touched. Green drops only the part that points into the wall and slides on with the rest.',
+    [],
     (c,s,p,h)=>{
-      const goal=s.point??[245+31*sin(s.t),176+85*sin(s.t*1.6)];
+      const goal=s.point??[285+10*sin(s.t),165+60*sin(s.t*1.6)];
       const paths=[true,false].map(stop=>slide(goal,stop));
       pair(c,h,paths.map((path,i)=>[i?'Collide and slide':'Stop on first contact', round(len(sub(path.at(-1),goal)))+' px from goal']),i=>{
         U.field(c,0,28,320,h-56,{kind:'grass',seed:3});
@@ -405,7 +405,7 @@
         const color=i?C.good:C.bad;
         paths[i].forEach((v,j)=>{ if(j) line(c,paths[i][j-1],v,color,5); });
         const [x,y]=paths[i].at(-1);
-        c.globalAlpha=p.radius/100; circle(c,x,y,18,C.bg,C.ink); c.globalAlpha=1;
+        c.globalAlpha=.55; circle(c,x,y,18,C.bg,C.ink); c.globalAlpha=1;
         hero(c,x,y+15,{h:32,color});
       });
     },(s,dt,p,m)=>{if(down(m))s.point=[clamp(m.x%320,22,298),clamp(m.y,50,267)];}));
@@ -456,42 +456,65 @@
     return b;
   }
   define('friction-restitution',lab('Drag vertically to set the release height',
-    'The faint path is the same nonrotating block with no friction. The bright path uses your two contact settings.',
-    [range('mu','Friction',0,.8,.18,.01),range('e','Restitution',0,1,.72,.01)],
+    'Two blocks get the same throw and the same bounce. Only the green one has friction, so each landing takes some of its speed. Set friction to 0 and they move as one. Set the bounce to 0 and both stay down.',
+    [range('mu','Friction',0,.8,.18,.01),range('e','Restitution (bounce)',0,1,.72,.01)],
     (c,s,p,h)=>{
       const t=s.t%3.3, blocks=[0,p.mu].map(f=>blockFlight(t,f,p.e,s.height??62));
-      panel(c,h,'Sliding block',round(blocks[1].vx)+' px/s along floor',()=>{
+      panel(c,h,'Same throw, same bounce',round(blocks[1].vx/1.67)+'% of its sideways speed left',()=>{
         outdoors(c,640,239,0,'city');
         blocks.forEach((b,i)=>{
           const color=i?C.good:C.ink; c.globalAlpha=i?1:.45;
           b.path.forEach(v=>circle(c,...v,2.5,color));
           crate(c,b.x,b.y,0,40,34,color); c.globalAlpha=1;
+          if(i||b.x-blocks[1].x>95)U.tag(c,b.x,b.y-28,i?'friction '+p.mu.toFixed(2):'no friction',color);
         });
       });
     },(s,dt,p,m)=>{if(down(m)){s.t=0;s.height=clamp(m.y,49,219);}}));
 
-  define('physics-joints',lab('Pull the hanging weight and release',
-    'A rigid rod pivots about the pin. The two rays are angular stops. The red target shows the requested point even beyond reach.',
+  // A rod with a weight at one end and nothing else: two points that keep their distance and fall.
+  const ROD=132, free=a=>{ const pin=[160,61]; return [pin,add(pin,rot([0,ROD],a))].map(x=>({x,old:x})); };
+  function fall(ends,h) {
+    ends.forEach((b,i)=>{
+      const v=mul(sub(b.x,b.old),.998); b.old=b.x; b.x=add(add(b.x,v),[0,900*h*h]);
+      const floor=i?269:283; if(b.x[1]>floor){ b.x=[b.x[0],floor]; b.old=[lerp(b.old[0],b.x[0],.2),floor]; }
+    });
+    const [a,b]=ends, d=sub(b.x,a.x), fix=(1-ROD/(len(d)||1));
+    a.x=add(a.x,mul(d,fix*.85)); b.x=sub(b.x,mul(d,fix*.15)); // the weight is the heavy end
+  }
+  define('physics-joints',lab('Pull a hanging weight and release',
+    'Both start as the same rod with the same weight. On the right a hinge holds the top of the rod on the red pin, so the weight can only swing. Pull either weight: the right one follows you only along its arc. The two lines are where the hinge has to stop.',
     [range('limit','Hinge limit',10,90,57,1,'°'),range('drag','Angular damping',0,3,.38,.01)],
     (c,s,p,h)=>{
-      panel(c,h,'Revolute joint',round(s.a*180/PI)+'°  ·  '+s.v.toFixed(2)+' rad/s',()=>{
-        outdoors(c,640,287,0,'night');
-        U.wall(c,210,28,220,24);
-        const at=a=>add([320,61],rot([0,184],a));
-        for(const sign of [-1,1])line(c,[320,61],at(sign*p.limit*PI/180),C.mute);
-        list(45,i=>circle(c,...at((i/22-1)*p.limit*PI/180),2,C.mute));
-        const x=at(s.a); line(c,[320,61],x,C.ink,7);
-        planet(c,320,61,12,C.accent); planet(c,...x,25,C.info);
+      pair(c,h,[['No joint','Can move anywhere','nothing ties the rod to the wall, so it falls'],['Hinge joint','Can only turn','one point of the rod has to stay on the pin']],i=>{
+        outdoors(c,320,287,0,'night');
+        U.wall(c,90,28,140,24);
+        const at=a=>add([160,61],rot([0,ROD],a));
+        if(i){
+          for(const sign of [-1,1])line(c,[160,61],at(sign*p.limit*PI/180),C.mute);
+          list(45,k=>circle(c,...at((k/22-1)*p.limit*PI/180),2,C.mute));
+        }
+        const [top,x]=i?[[160,61],at(s.a)]:s.free.map(b=>b.x);
+        line(c,top,x,C.ink,7);
+        circle(c,160,61,10,i?C.accent:C.bg2,C.accent);
+        planet(c,...x,18,i?C.good:C.bad);
         if(s.drag)target(c,...s.drag);
       });
-    },(s,dt,p,m)=>fixed(s,dt,120,h=>{
-      s.drag=down(m)?[m.x,m.y]:null;
-      const lim=p.limit*PI/180;
-      s.v+=h*(-8*sin(s.a)-p.drag*s.v);
-      if(s.drag) { s.a=Math.atan2(320-m.x,max(0,m.y-61)); s.v=0; }
-      s.a+=h*s.v;
-      if(abs(s.a)>lim){ s.a=clamp(s.a,-lim,lim); if(s.a*s.v>0)s.v=0; }
-    }),()=>({t:0,a:-.96,v:0})));
+    },(s,dt,p,m)=>{
+      if(!s.mine&&s.t>5){ s.t=0; s.a=-.96; s.v=0; s.free=free(-.96); }
+      if(down(m))s.mine=true;
+      fixed(s,dt,120,h=>{
+        s.drag=down(m)?[clamp(m.x%320,18,302),clamp(m.y,46,269)]:null;
+        const lim=p.limit*PI/180;
+        s.v+=h*(-8*sin(s.a)-p.drag*s.v);
+        if(s.drag) {
+          s.a=Math.atan2(160-s.drag[0],max(0,s.drag[1]-61)); s.v=0;
+          s.free=free(0).map(b=>({x:add(b.x,sub(s.drag,[160,61+ROD]))})).map(b=>({x:b.x,old:b.x}));
+        } else fall(s.free,h);
+        s.a+=h*s.v;
+        if(abs(s.a)>lim){ s.a=clamp(s.a,-lim,lim); if(s.a*s.v>0)s.v=0; }
+      });
+    },()=>({t:0,a:-.96,v:0,free:free(-.96)}),
+    model('The hinge is solved as one angle, so its pin never opens a gap. A physics engine moves two free bodies and then closes the gap, which is why its joints give a little.')));
 
   // Connected components of a graph of horizontally sliding carts.
   function groups(n,edges) {
@@ -550,41 +573,52 @@
       });
     },()=>({t:0,next:0,carts:list(8,()=>({x:0,v:0,idle:10,awake:false}))})));
 
+  // Speeds first, then a separate pass that moves overlapping boxes apart, as in Box2D 2.
+  // With that correction in the speeds, a warm start would store it too, and the stack would hop.
   function stackStep(bodies,h,passes,warm) {
     const impulse=(i,d)=>{bodies[i].v+=d; if(i)bodies[i-1].v-=d;};
+    const gap=i=>bodies[i].y-(i?bodies[i-1].y+24:0);
     bodies.forEach((b,i)=>{
       b.v-=600*h;
-      b.gap=b.y-(i?bodies[i-1].y+24:0);
+      b.gap=gap(i);
       if(!warm||b.gap>.1)b.lambda=0;
+      b.kept=b.lambda;
       impulse(i,b.lambda);
     });
     for(let k=0;k<passes;k++)bodies.forEach((b,i)=>{
       if(b.gap>.1)return;
       const rel=b.v-(i?bodies[i-1].v:0);
-      const correction=-.2*min(0,b.gap+.03)/h;
-      const next=max(0,b.lambda+(correction-rel)/(i?2:1));
+      const next=max(0,b.lambda-rel/(i?2:1));
       impulse(i,next-b.lambda); b.lambda=next;
     });
     bodies.forEach(b=>{b.y+=h*b.v;});
+    for(let k=0;k<passes;k++)bodies.forEach((b,i)=>{
+      const move=max(0,-.6*(gap(i)+.03))/(i?2:1);
+      b.y+=move; if(i)bodies[i-1].y-=move;
+    });
   }
   define('stacking-stability',lab('Tap to drop the top box',
-    'Every crate weighs the same. Both stacks use the same iteration budget. The horizontal notch marks the ideal top.',
-    [range('passes','Passes',1,12,2),{...range('count','Boxes',3,8,7),reset:true}],
+    'Every crate weighs the same, and both towers get the same passes. A bar is the push under a crate. Green was kept from the last tick, pink had to be found again. On the left the passes start from zero every tick and run out too early, so the tower sinks below the line. Add passes and watch it rise.',
+    [range('passes','Passes',2,12,2),{...range('count','Boxes',3,8,7),reset:true}],
     (c,s,p,h)=>{
-      pair(c,h,s.stacks.map((bs,i)=>[i?'Warm start':'Cold start',
-        'Worst overlap '+max(0,...bs.map(b=>-b.gap)).toFixed(2)+' px']),i=>{
+      pair(c,h,s.stacks.map((bs,i)=>[i?'Warm start: from the last push':'Cold start: from zero',
+        'Sinks '+max(0,(p.count-1)*24-bs.at(-1).y).toFixed(1)+' px',
+        i?'the last answer is almost right, so a few passes are enough':'the passes run out before the weight is carried down to the floor']),i=>{
         outdoors(c,320,280,0,'lab');
         const y=280-p.count*24;
-        line(c,[56,y],[264,y],C.ink);
+        line(c,[40,y],[290,y],C.ink);
+        U.text(c,i?'kept from last tick':'found every tick',310,y-10,i?C.good:C.bad,12,'right');
         s.stacks[i].forEach((b,j)=>{
-          crate(c,160,268-b.y,0,82,24,i?C.good:C.bad);
-          U.bar(c,213,275-b.y,70,5,b.lambda/(p.count*10),C.accent);
+          const top=280-b.y-24;
+          crate(c,135,top+12,0,82,24,i?C.good:C.bad);
+          U.bar(c,190,top+9,100,6,b.lambda/(p.count*10),C.bad);
+          c.fillStyle=C.good; c.fillRect(190,top+9,100*min(b.kept,b.lambda)/(p.count*10),6);
         });
       });
     },(s,dt,p,m)=>{
       if(m.clicked) s.stacks.forEach(bs=>{bs.at(-1).y=(bs.length-1)*24+26;bs.at(-1).v=0;});
       fixed(s,dt,60,h=>s.stacks.forEach((bs,i)=>stackStep(bs,h,p.passes,i)));
-    },p=>({t:0,stacks:list(2,()=>list(p.count,j=>({y:j*24,v:0,lambda:0,gap:0})))}),{h:344}));
+    },p=>({t:0,stacks:list(2,()=>list(p.count,j=>({y:j*24,v:0,lambda:0,kept:0,gap:0})))}),{h:344}));
 
   // PBD, XPBD and jelly share prediction and a distance constraint.
   const particle=(x,y,w=1)=>({x:[x,y],v:[0,0],w});
@@ -629,14 +663,15 @@
     s.grab??=s.points.filter(p=>p.w).reduce((a,b)=>distance(a)<distance(b)?a:b);
   }
   define('position-based-dynamics',lab('Pull and release either weight',
-    'A single distance spring under gravity. PBD repeats a fractional correction. XPBD remembers each correction within the substep. Compare stretch as you change passes.',
+    'Both springs carry the same weight and should stretch to the dashed ring. PBD corrects again in every pass, so more passes make it stiffer and it stops short. XPBD remembers what it already corrected and reaches the ring with any number of passes. Move the passes to 1 and back.',
     [range('passes','Passes',1,12,5),range('soft','Compliance',.005,.055,.035,.005,' m/N'),range('hz','Tick rate',30,120,60,30,' Hz')],
     (c,s,p,h)=>{
-      pair(c,h,s.nets.map(({edges:[e]},i)=>[i?'XPBD':'Relaxed PBD',
-        (len(sub(e.a.x,e.b.x))-e.rest).toFixed(1)+' cm stretch']),i=>{
+      pair(c,h,s.nets.map(({edges:[e]},i)=>[i?'XPBD':'PBD',
+        (len(sub(e.a.x,e.b.x))-e.rest).toFixed(1)+' of '+(981*p.soft).toFixed(1)+' cm']),i=>{
         outdoors(c,320,291,0,'lab');
         const [a,b]=s.nets[i].points;
         circle(c,...a.x,102,null,C.mute);
+        c.setLineDash([6,5]); circle(c,...a.x,102+981*p.soft,null,C.ink); c.setLineDash([]);
         line(c,a.x,b.x,i?C.good:C.accent,6);
         planet(c,...a.x,10,C.ink); planet(c,...b.x,19,i?C.good:C.accent);
       });
@@ -670,12 +705,12 @@
     return {points,cells,edges,t:0,nx};
   }
   define('soft-bodies',lab('Grab a corner and squeeze the jelly against the floor',
-      'The press squeezes a 2D mesh. Area stands in for volume. Teal cells are near rest, violet cells shrink, yellow cells stretch and pink cells invert. Disable area preservation to see the difference.',
+      'The press squeezes two copies of one 2D mesh. The filled jelly also keeps the area of every triangle, so it bulges out at the sides. The dashed pink outline starts from the same shape at every press and has only the springs: watch how much area it loses. In 3D the same rule keeps the volume.',
       [toggle('brace','Preserve area'),range('passes','Constraint passes',1,9,4)],
       (c,s,p,h)=>{
-        const ratio=s.cells.reduce((n,e)=>n+area(e.tri),0)/s.cells.reduce((n,e)=>n+e.rest,0);
-        panel(c,h,'Soft body  ·  signed triangles',
-          round(ratio*100)+'% area  ·  '+s.cells.filter(e=>area(e.tri)<0).length+' inverted',()=>{
+        const kept=m=>round(100*m.cells.reduce((n,e)=>n+area(e.tri),0)/m.cells.reduce((n,e)=>n+e.rest,0))+'%';
+        panel(c,h,p.brace?'Springs and area preservation':'Springs only',
+          kept(s)+' of its area left',()=>{
             outdoors(c,640,281,0,'lab');
             for(const x of [185,430]){
               shape(c,x,28,25,s.press-40,C.line);
@@ -683,15 +718,16 @@
             }
             shape(c,149,s.press-17,342,17,C.accent);
             for(let x=156;x<480;x+=22)line(c,[x,s.press-3],[x+8,s.press-14],C.bg,6);
-            c.setLineDash([4,4]); c.strokeStyle=C.ink; c.strokeRect(208,125,224,156); c.setLineDash([]);
-            U.text(c,'Rest area',18,66,C.ink,13);
-            U.text(c,round(ratio*100)+'%',18,95,C.info,24);
+            U.text(c,'Area left',18,66,C.ink,13);
+            U.text(c,kept(s),18,95,C.info,24);
+            if(p.brace){
+              U.text(c,'Springs only',622,66,C.ink,13,'right');
+              U.text(c,kept(s.plain),622,95,C.bad,24,'right');
+            }
             ['Shrunk','At rest','Stretched','Inverted'].forEach((label,k)=>{
               circle(c,24,140+k*27,5,[C.violet,C.teal,C.yellow,C.bad][k]);
               U.text(c,label,38,145+k*27,C.ink,13);
             });
-            U.tag(c,563,62,p.brace?'Area locked':'Free area',p.brace?C.good:C.accent);
-
             s.cells.forEach(({tri,rest})=>{
               const strain=area(tri)/rest-1;
               const color=strain < -1?C.bad:U.mix(C.teal,strain<0?C.violet:C.yellow,min(1,abs(strain)*4));
@@ -701,19 +737,33 @@
             s.points.forEach((b,i)=>{
               if(i<s.nx||i>=s.points.length-s.nx||i%s.nx===0||i%s.nx===s.nx-1)circle(c,...b.x,3,C.ink,C.bg);
             });
+            if(p.brace){
+              const {points,nx}=s.plain,rows=points.length/nx;
+              const rim=[...list(nx,x=>x),...list(rows-1,y=>(y+2)*nx-1),
+                ...list(nx-1,x=>rows*nx-2-x),...list(rows-2,y=>(rows-2-y)*nx)];
+              c.beginPath(); rim.forEach(i=>c.lineTo(...points[i].x)); c.closePath();
+              c.setLineDash([7,5]); c.lineWidth=3; c.strokeStyle=C.bad; c.stroke(); c.setLineDash([]);
+            }
             if(s.grab)target(c,...s.grab.x);
           });
       },(s,dt,p,m)=>{
         grab(s,m);
         fixed(s,dt,90,h=>{
           s.press=68+94*(.5-.5*cos(s.t*2));
-          solve(s,h,{passes:p.passes,drag:3,force:[0,680],compliance:.002,
-            volume:p.brace,grab:s.grab,goal:s.goal,floor:281});
-          for(const b of s.points)if(b.x[0]>149&&b.x[0]<491&&b.x[1]<s.press){
-            b.x[1]=s.press; b.v[1]=max(0,b.v[1]);
+          // the springs alone never unfold again, so each press gets a fresh copy
+          if(floor(s.t/PI)!==s.round){
+            s.round=floor(s.t/PI); s.plain=jellyMesh();
+            s.plain.points.forEach((b,i)=>{b.x=s.points[i].x; b.v=s.points[i].v;});
+          }
+          for(const mesh of [s,s.plain]){
+            solve(mesh,h,{passes:p.passes,drag:3,force:[0,680],compliance:.002,
+              volume:mesh===s&&p.brace,grab:s.grab&&mesh.points[s.points.indexOf(s.grab)],goal:s.goal,floor:281});
+            for(const b of mesh.points)if(b.x[0]>149&&b.x[0]<491&&b.x[1]<s.press){
+              b.x[1]=s.press; b.v[1]=max(0,b.v[1]);
+            }
           }
         });
-      },jellyMesh));
+      },()=>({...jellyMesh(),plain:jellyMesh()})));
 
   // Local shoulder and elbow tracks, with keys every 400 ms.
   const waves = [

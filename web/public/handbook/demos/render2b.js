@@ -305,7 +305,7 @@ void main(){
         caption: 'Click anything to rack focus to it. Open the aperture (smaller f-number) or use a longer lens and the blur grows.' }], () => {});
       const g = fx.program('r2gather', GATHER), base = { coc: CO, img: A, samples: P.samples, maxR, ev: 0.9 };
       drawWipe(ctx, fx, w, h, 0, TOP, W, viewH, S.split, () => fx.pass(g, { ...base, naive: 1 }, null, w, h), () => fx.pass(g, { ...base, naive: 0 }, null, w, h));
-      splitLine(ctx, S.split * W, TOP, viewH, 'own circle only', 'scatter as gather');
+      splitLine(ctx, S.split * W, TOP, viewH, 'color leaks at edges', 'edges kept');
       const fx0 = S.fuv[0] * W, fy0 = TOP + (1 - S.fuv[1]) * viewH;
       ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; ctx.strokeRect(fx0 - 7, fy0 - 7, 14, 14); ctx.lineWidth = 1;
     },
@@ -345,7 +345,7 @@ void main(){
     float t=mix(-1.,1.,(float(i)+j+1.)/(samples+1.));
     vec2 Y=X+vN*t*.5; float d=length(Y-X);
     vec3 vy3=texelFetch(vel,ivec2(clamp(Y,vec2(0.),res-1.)),0).rgb; float lY=min(length(vy3.rg*shutter),K), zY=vy3.b;
-    float f=zcmp(zX,zY), b=zcmp(zY,zX);
+    float f=zcmp(zY,zX), b=zcmp(zX,zY); // f: the sample is in front. Depth grows away from the camera here, unlike in the paper
     float a=f*cone(d,lY)+b*cone(d,lX)+cyl(d,lY)*cyl(d,lX)*2.;
     sum+=a*texture(img,Y/res).rgb; w+=a;
   }
@@ -355,10 +355,10 @@ void main(){
     h: 310,
     fidelity: 'live-gpu',
     tip: 'Drag to wipe between the two',
-    hint: 'The camera pans and the cross spins. Each frame writes a velocity buffer (how far every pixel moved since the last frame, in pixels) next to the color. Left: blur each pixel along its own velocity. The spinning cross smears inside its own outline, but the blur stops dead at its silhouette, because the background pixels around it are not moving. Right: McGuire\'s reconstruction filter. It takes the largest velocity in each 8 x 8 tile and its neighbors, then gathers along that, with depth tests deciding who covers whom. Now the cross smears out over the background as a real shutter would.',
+    hint: 'The camera pans and the cross spins. Each frame writes a velocity buffer (how far every pixel moved since the last frame, in pixels) next to the color. Left: blur each pixel along its own velocity. The spinning cross smears inside its own outline, but the blur stops dead at its silhouette, because the background pixels around it are not moving. Right: McGuire\'s reconstruction filter. It takes the largest velocity in each 12 x 12 tile and its neighbors, then gathers along that, with depth tests deciding who covers whom. Now the cross smears out over the background as a real shutter would.',
     params: [
       { k: 'shutter', label: 'Shutter angle', min: 0, max: 360, step: 15, v: 180, unit: '°' },
-      { k: 'spin', label: 'Spin speed', min: 0, max: 30, step: 1, v: 18, unit: ' rad/s' },
+      { k: 'spin', label: 'Spin speed', min: 0, max: 30, step: 1, v: 24, unit: ' rad/s' },
       { k: 'pan', label: 'Camera pan', min: 0, max: 2, step: 0.1, v: 0.5 },
       { k: 'samples', label: 'Taps per pixel', min: 4, max: 32, step: 1, v: 15 },
     ],
@@ -367,8 +367,8 @@ void main(){
     draw(ctx, S, P, W, H) {
       const fx = needGL(ctx, W, H); if (!fx) return;
       U.clear(ctx, H); S.frame++;
-      const viewH = H - TOP - FOOT, w = W / 2, h = viewH / 2, dt = 1 / 60, Kt = 12;
-      const camAt = (t) => { const x = Math.sin(t * 0.8) * 0.6 * P.pan; return { cp: [x + 0.2, 1.0, 0.4], ct: [0.35 + Math.sin(t * 0.8 + 0.6) * 1.6 * P.pan, 0.8, -6] }; };
+      const viewH = H - TOP - FOOT, w = W / 2, h = viewH / 2, dt = 1 / 60, Kt = 12, SPIN_Z = -3.4; // where the scene shader puts the cross
+      const camAt = (t) => { const x = Math.sin(t * 0.8) * 0.6 * P.pan; return { cp: [x + 0.2, 1.0, SPIN_Z + 2.2], ct: [0.35 + Math.sin(t * 0.8 + 0.6) * 1.6 * P.pan, 0.8, -6] }; };
       const c = camAt(S.t), pc = camAt(S.t - dt), spin = S.t * P.spin, pspin = (S.t - dt) * P.spin;
       const sc = fx.program('r2scene', SCENE), A = fx.target('r2mbA', w, h), V = fx.target('r2mbV', w, h);
       const u = sceneUniforms(c, pc, spin, pspin, { mirror: 0 });
@@ -377,12 +377,12 @@ void main(){
       const T1 = fx.target('r2mbT', tw, th), N1 = fx.target('r2mbN', tw, th);
       fx.pass(fx.program('r2tile', TILEMAX), { vel: V, K: Kt, shutter: sh }, T1, tw, th);
       fx.pass(fx.program('r2nbr', NEIGHBOR), { tile: T1 }, N1, tw, th);
-      const tip = (P.spin * 0.75 * sh / 60) * (h / (2 * 0.48 * 3.8)) * 2;
+      const tip = (P.spin * 0.75 * sh / 60) * (h / (2 * 0.48 * 2.2)) * 2;
       U.lanes(ctx, H, [{ label: `shutter ${P.shutter}° · ${Kt}×${Kt} tiles`, good: true, verdict: `cross tips move ~${tip.toFixed(1)} px per exposure`,
         caption: 'A 180° shutter blurs over half the frame time, like film. 0° is a still, 360° blurs the whole frame. The blur is capped at one tile (12 px here).' }], () => {});
       const r = fx.program('r2recon', RECON), base = { img: A, vel: V, nmax: N1, samples: P.samples, shutter: sh, K: Kt, ev: 0.9, frame: S.frame % 64 };
       drawWipe(ctx, fx, w, h, 0, TOP, W, viewH, S.split, () => fx.pass(r, { ...base, naive: 1 }, null, w, h), () => fx.pass(r, { ...base, naive: 0 }, null, w, h));
-      splitLine(ctx, S.split * W, TOP, viewH, 'own velocity', 'tile max + depth');
+      splitLine(ctx, S.split * W, TOP, viewH, 'moving pixels only', 'neighbors too');
     },
   });
 
