@@ -1,71 +1,28 @@
 ---
-import { repository, repositoryUrl, url } from '../lib/site';
+import { repository, url } from '../lib/site';
 import { pageLanguage } from '../lib/translations';
-import Button from './Button.astro';
+import Command from './Command.astro';
 
 const { t: { contribute } } = pageLanguage(Astro.url.pathname);
 const prompt = `Help build GameDev Superpowers: read ${Astro.site ? new URL('join.txt', Astro.site).href : url('join.txt')} and pick a contribution that fits this machine.`;
 ---
 
-<div class="camp">
-  <canvas class="scene" data-camp aria-hidden="true"></canvas>
-  <div class="container contribute" id="contribute">
-    <h2>{contribute.title}</h2>
-    <p class="lead">
-      {contribute.text}
-    </p>
-    <div class="actions">
-      <div class="anchor">
-        <button type="button" class="btn btn-primary" data-join={prompt} aria-expanded="false" aria-controls="join-card">
-          {contribute.button}
-        </button>
-        <div class="card" id="join-card" role="status" hidden>
-          <p class="title">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"></path></svg>
-            <span data-join-title>{contribute.copied}</span>
-          </p>
-          <code lang="en">{prompt}</code>
-          <p class="note">
-            {contribute.note}
-          </p>
-        </div>
-      </div>
-      <Button href={`${repositoryUrl}/blob/main/CONTRIBUTING.md`} variant="secondary">{contribute.how}</Button>
-    </div>
+<section class="camp" id="contribute" aria-labelledby="contribute-title" data-camp={url('home/')}>
+  <canvas class="scene" aria-hidden="true"></canvas>
+  <div class="container inside">
+    <h2 id="contribute-title" set:html={contribute.title} />
+    <p>{contribute.text}</p>
+    <div class="line"><Command text={prompt} /></div>
     <div class="people" data-contributors={repository} hidden>
       <span>{contribute.builtBy}</span>
       <ul></ul>
     </div>
   </div>
-</div>
+  <span class="seat" data-seat hidden>{contribute.seat}</span>
+</section>
 
 <script>
-  import { words } from '../scripts/words';
   import { mountCamp } from '../scripts/scenes/camp';
-
-  document.querySelectorAll<HTMLButtonElement>('[data-join]').forEach((button) => {
-    const card = document.getElementById(button.getAttribute('aria-controls')!)!;
-    const title = card.querySelector('[data-join-title]')!;
-    const close = () => {
-      card.hidden = true;
-      button.setAttribute('aria-expanded', 'false');
-    };
-
-    button.addEventListener('click', async (event) => {
-      event.stopPropagation();
-      try {
-        await navigator.clipboard.writeText(button.dataset.join!);
-        title.textContent = words.site.lineCopied;
-      } catch {
-        title.textContent = words.site.copyLine;
-      }
-      card.hidden = false;
-      button.setAttribute('aria-expanded', 'true');
-    });
-    card.addEventListener('click', (event) => event.stopPropagation());
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', (event) => event.key === 'Escape' && close());
-  });
 
   interface Contributor {
     login: string;
@@ -94,144 +51,95 @@ const prompt = `Help build GameDev Superpowers: read ${Astro.site ? new URL('joi
     return people;
   };
 
-  document.querySelectorAll<HTMLElement>('.camp').forEach(async (camp) => {
-    const addCamper = mountCamp(camp.querySelector<HTMLCanvasElement>('[data-camp]')!);
-    const block = camp.querySelector<HTMLElement>('[data-contributors]')!;
-    const people = await loadContributors(block.dataset.contributors!).catch(() => []);
-    if (!people.length) return;
-    const list = block.querySelector('ul')!;
+  async function fill(section: HTMLElement) {
+    const block = section.querySelector<HTMLElement>('[data-contributors]')!;
+    const seat = section.querySelector<HTMLElement>('[data-seat]')!;
+    const [camp, people] = await Promise.all([
+      mountCamp(section.querySelector('canvas')!, section.dataset.camp!, seat),
+      loadContributors(block.dataset.contributors!).catch(() => []),
+    ]);
+    seat.hidden = false;
     for (const person of people) {
+      const camper = camp.join(person.login);
+      const link = Object.assign(document.createElement('a'), { href: person.html_url, title: person.login });
+      link.append(Object.assign(new Image(32, 32), { src: `${person.avatar_url}&s=64`, alt: person.login }));
+      for (const type of ['pointerenter', 'focus']) link.addEventListener(type, () => camp.point(camper));
+      for (const type of ['pointerleave', 'blur']) link.addEventListener(type, () => camp.point(-1));
       const item = document.createElement('li');
-      const link = document.createElement('a');
-      const avatar = document.createElement('img');
-      link.href = person.html_url;
-      link.title = person.login;
-      avatar.src = `${person.avatar_url}&s=64`;
-      avatar.alt = person.login;
-      avatar.loading = 'lazy';
-      link.append(avatar);
       item.append(link);
-      list.append(item);
-      addCamper(link);
+      block.querySelector('ul')!.append(item);
     }
-    block.hidden = false;
-  });
+    block.hidden = people.length === 0;
+  }
+
+  // Its pictures are at the end of a long page, so they wait until somebody comes near.
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    fill(entry.target as HTMLElement).catch(console.error);
+  }, { rootMargin: '600px' }).observe(document.querySelector('[data-camp]')!);
 </script>
 
 <style>
   .camp {
     position: relative;
-    isolation: isolate;
-    min-height: var(--camp-height);
-    background: var(--scene-camp);
+    height: var(--home-camp);
+    margin-top: var(--home-section);
+    background: var(--home-terminal);
     color: var(--color-text);
     color-scheme: dark;
-  }
-
-  .camp canvas {
-    z-index: var(--layer-behind);
-  }
-
-  .contribute {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: center;
-    padding-top: var(--space-7);
-    padding-bottom: calc(var(--space-8) * 2);
     text-align: center;
+    overflow: hidden;
+  }
+
+  :global([data-theme='light']) .camp {
+    background: none;
+    mask-image: var(--home-camp-fade);
+  }
+
+  .inside {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    padding-top: var(--size-gap);
   }
 
   h2 {
-    font: var(--weight-strong) var(--section-title) / var(--leading-heading) var(--font-sans);
-    letter-spacing: var(--tracking-heading);
-    text-wrap: balance;
+    font-size: var(--home-heading);
+    line-height: var(--leading-display);
   }
 
-  .lead {
+  p {
     max-width: var(--size-prose);
-    color: var(--color-text);
+    margin-top: var(--space-4);
+    color: var(--color-on-banner-muted);
+    font-size: var(--text-lead);
     text-wrap: balance;
   }
 
-  .actions {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    justify-content: center;
-    margin-top: var(--space-2);
-  }
-
-
-  .card {
-    position: absolute;
-    bottom: calc(100% + var(--space-3));
-    left: 50%;
-    z-index: var(--layer-popover);
-    display: grid;
-    gap: var(--space-3);
-    width: min(var(--size-popover), calc(100vw - 2 * var(--page-gutter)));
-    padding: var(--space-4);
-    border: var(--size-hairline) solid var(--color-line);
-    border-radius: var(--radius-panel);
-    background: var(--color-surface);
-    box-shadow: var(--shadow-panel);
-    text-align: left;
-    translate: -50% 0;
-    animation: join-card-rise var(--duration-slow) var(--ease-out);
-  }
-
-  .card[hidden] {
-    display: none;
-  }
-
-  .title {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-weight: var(--weight-strong);
-  }
-
-  .title svg {
-    width: var(--size-icon);
-    height: var(--size-icon);
-    fill: none;
-    stroke: var(--color-positive);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  code {
-    display: block;
-    padding: var(--space-3);
+  .line {
+    width: min(100%, var(--home-line));
+    margin-top: var(--space-5);
     border-radius: var(--radius-control);
-    background: var(--color-surface-raised);
-    font-size: var(--text-small);
-    line-height: var(--leading-body);
-    overflow-wrap: anywhere;
-    user-select: all;
+    background: var(--home-line-glass);
+    backdrop-filter: var(--glass-blur);
   }
 
-  .note {
-    color: var(--color-text-muted);
-    font-size: var(--text-small);
+  .line :global(.command) {
+    background: none;
   }
 
   .people {
     display: flex;
-    min-width: 0;
-    max-width: 100%;
-    white-space: nowrap;
-    gap: var(--space-3);
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
     align-items: center;
-    margin-top: var(--space-3);
-    color: var(--color-text-muted);
+    justify-content: center;
+    margin-top: var(--space-4);
+    color: var(--color-on-banner);
     font-size: var(--text-small);
-  }
-
-  .people[hidden] {
-    display: none;
+    font-weight: var(--weight-medium);
+    text-shadow: var(--map-shadow);
   }
 
   ul {
@@ -239,33 +147,35 @@ const prompt = `Help build GameDev Superpowers: read ${Astro.site ? new URL('joi
     flex-wrap: wrap;
     gap: var(--space-1);
     justify-content: center;
-    max-height: calc(2 * var(--size-avatar) + var(--space-1) + var(--space-2));
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding: var(--space-1);
-    margin: 0;
-    list-style: none;
   }
 
-  ul :global(a),
   ul :global(img) {
     display: block;
     width: var(--size-avatar);
     height: var(--size-avatar);
     border-radius: var(--radius-full);
-    background: var(--color-surface-raised);
+    transition: translate var(--duration-fast) var(--ease-out);
   }
 
-  @keyframes join-card-rise {
-    from {
-      opacity: 0;
-      translate: -50% var(--space-2);
-    }
+  ul :global(a:hover img) {
+    translate: 0 calc(-1 * var(--space-1));
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .card {
-      animation: none;
-    }
+  .seat {
+    position: absolute;
+    bottom: var(--home-seat-rise);
+    left: var(--seat, 50%);
+    padding: var(--space-half) var(--space-2);
+    border-radius: var(--radius-control-inner);
+    background: var(--home-seat);
+    color: var(--home-seat-ink);
+    font-size: var(--text-tiny);
+    font-weight: var(--weight-strong);
+    white-space: nowrap;
+    translate: -50%;
+  }
+
+  @media (width <= 44rem) {
+    .camp { height: var(--home-camp-tall); }
   }
 </style>
