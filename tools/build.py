@@ -670,7 +670,7 @@ out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / "handbook.json").write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
 # The page of the plugin runs the plugin's own search, so its words and its index come from the plugin.
 skill = ROOT / "skills/gamedev"
-spec = importlib.util.spec_from_file_location("find", skill / "scripts/find.py")
+spec = importlib.util.spec_from_file_location("find", ROOT / "data/gamedev/find.py")
 find = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(find)
 checks = {c["slug"]: first_sentences(c.get("verify", "")) for c in concepts}
@@ -679,6 +679,7 @@ plugin = {
     "portuguese": sorted(find.PORTUGUESE),
     "synonyms": find.SYNONYMS,
     "weights": find.FIELDS,
+    "near": find.NEAR,
     "lessons": [
         {
             "slug": e["slug"],

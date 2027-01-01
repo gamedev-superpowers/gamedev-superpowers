@@ -23,6 +23,8 @@ export interface PluginIndex {
   portuguese: string[];
   synonyms: Record<string, string[]>;
   weights: Record<Field, number>;
+  /** A lesson is shown when it scores at least this share of the best one. */
+  near: number;
   lessons: PluginLesson[];
 }
 
@@ -46,6 +48,12 @@ function stem(text: string) {
 const wordsOf = (text: string): string[] =>
   text.toLowerCase().replaceAll('’', "'").normalize('NFKD').replace(/\p{M}/gu, '').replace(/'(s|t|re|ve|ll|m|d)\b/g, '').match(/[a-z0-9]+/g) ?? [];
 
+/** The words that stand side by side, small words too: "where to go" says more than "go". */
+const pairsOf = (text: string) => {
+  const stems = wordsOf(text).map(stem);
+  return new Set(stems.slice(1).map((word, index) => `${stems[index]} ${word}`));
+};
+
 const sum = <T>(items: T[], value: (item: T) => number) => items.reduce((total, item) => total + value(item), 0);
 
 function tally(tokens: string[]) {
@@ -54,7 +62,7 @@ function tally(tokens: string[]) {
   return { counts, total: tokens.length };
 }
 
-export function createSearch({ stopwords, portuguese, synonyms, weights, lessons }: PluginIndex) {
+export function createSearch({ stopwords, portuguese, synonyms, weights, near, lessons }: PluginIndex) {
   const stop = new Set(stopwords);
   const foreign = new Set(portuguese);
   const meanings = new Map(Object.entries(synonyms));
@@ -63,6 +71,7 @@ export function createSearch({ stopwords, portuguese, synonyms, weights, lessons
   /** In how many lessons a word stands: in what the lesson is about, and anywhere. */
   const told = new Map<string, number>();
   const seen = new Map<string, number>();
+  const paired = new Map<string, number>();
   const raise = (map: Map<string, number>, tokens: Set<string>) => tokens.forEach((token) => map.set(token, (map.get(token) ?? 0) + 1));
 
   const entries = lessons.map((lesson) => {
@@ -75,7 +84,9 @@ export function createSearch({ stopwords, portuguese, synonyms, weights, lessons
     const subject = new Set([...fields.name.counts.keys(), ...fields.terms.counts.keys(), ...fields.asks.counts.keys()]);
     raise(told, subject);
     raise(seen, new Set([...subject, ...fields.body.counts.keys()]));
-    return { lesson, fields, lines: lesson.asks.map((line) => new Set(tokenize(line))) };
+    const lines = lesson.asks.map((line) => ({ tokens: new Set(tokenize(line)), pairs: pairsOf(line) }));
+    raise(paired, new Set(lines.flatMap(({ pairs }) => [...pairs])));
+    return { lesson, fields, lines };
   });
   const sizes = Object.fromEntries(FIELDS.map((field) => [field, sum(entries, ({ fields }) => fields[field].total) / entries.length || 1])) as Record<Field, number>;
 
@@ -89,7 +100,7 @@ export function createSearch({ stopwords, portuguese, synonyms, weights, lessons
   function concepts(query: string) {
     const found = new Map<string, Map<string, number>>();
     for (const word of wordsOf(query)) {
-      if (!meanings.has(word) && (stop.has(word) || foreign.has(word) || word.length < 2)) continue;
+      if (!meanings.has(word) && (stop.has(word) || foreign.has(word) || word.length < 2 || /^\d+$/.test(word))) continue;
       const forms = new Map([[stem(word), 1]]);
       for (const other of meanings.get(word) ?? []) if (!forms.has(stem(other))) forms.set(stem(other), 0.8);
       if (!found.has(stem(word))) found.set(stem(word), forms);
@@ -103,6 +114,7 @@ export function createSearch({ stopwords, portuguese, synonyms, weights, lessons
       weight: Math.max(...[...forms].map(([token, share]) => weigh(token) * (told.has(token) ? share : 0.3))),
     }));
     const total = sum(wanted, ({ weight }) => weight);
+    const together = new Map([...pairsOf(query)].filter((pair) => paired.has(pair)).map((pair) => [pair, Math.log(entries.length / paired.get(pair)!)]));
     const plain = ` ${wordsOf(query).join(' ')} `;
 
     return entries
@@ -124,16 +136,20 @@ export function createSearch({ stopwords, portuguese, synonyms, weights, lessons
           return best > 0;
         });
         if (!score) return [];
-        const line = Math.max(
-          0,
-          ...lines.map((tokens) => sum(held, ({ forms, weight }) => ([...forms.keys()].some((token) => tokens.has(token)) ? weight : 0)) / (total + 0.25 * tokens.size)),
-        );
-        score = score * (0.35 + (0.65 * matched) / total) + 0.8 * total * line ** 2;
+        let line = 0;
+        let close = 0;
+        for (const { tokens, pairs } of lines) {
+          const said = sum(held, ({ forms, weight }) => weight * Math.max(0, ...[...forms].map(([token, share]) => (tokens.has(token) ? share : 0))));
+          line = Math.max(line, said / (total + 0.25 * tokens.size));
+          close = Math.max(close, sum([...pairs], (pair) => together.get(pair) ?? 0));
+        }
+        score = score * (0.35 + (0.65 * matched) / total) + 0.4 * total * line ** 2 + 0.1 * Math.min(close, total);
         if (plain.includes(` ${wordsOf(lesson.name).join(' ')} `)) score += total;
         return score >= 0.1 * total ? [{ lesson, score, share: score / total }] : [];
       })
       .sort((a, b) => b.score - a.score || (a.lesson.slug < b.lesson.slug ? -1 : 1))
-      .slice(0, top);
+      .slice(0, top)
+      .filter(({ score }, _, [best]) => score >= near * best.score);
   };
 }
 

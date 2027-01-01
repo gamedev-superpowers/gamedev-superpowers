@@ -20,7 +20,7 @@ Research is not a ritual. A lookup that would not change what you build is waste
 
 ## When no lesson covers the subject
 
-The search always prints its closest matches, and they look useful. Compare their names with the noun in the request: a search for a wall that breaks into pieces returns modular kits, and none of the first matches is about destruction. Nearby lessons help with parts of the work. They do not say what makes this subject good.
+The search prints its closest matches also when none is about the subject, and they look useful. Compare their names with the noun in the request: a search for a stock market returns market research and paid ads, and none of the matches is about trading. Nearby lessons help with parts of the work. They do not say what makes this subject good.
 
 This matters when quality is the point: a new effect, system or feature that a player will judge. A first version from memory runs, and you cannot see what it lacks, because what you do not know about does not feel like a gap. The steps below make the gap visible. They fit in a short note, and most of the time goes to one or two sources.
 
@@ -28,7 +28,7 @@ This matters when quality is the point: a new effect, system or feature that a p
 2. **Write two or three questions whose answers would change the plan.** "How do shipped games break walls?" is too wide. "Are the pieces cut before the game runs or at the hit?", "Who decides the result online?" and "What removes the pieces again?" each choose a design.
 3. **Open one primary source before building:** somebody who shipped this subject, or the paper the method comes from. Add a reference implementation if you will write the method yourself. A tutorial, a summary or a search result is a way to find the source and not a replacement for it. Look at the end of a good article for its references: the one that several articles share is usually the origin.
 4. **Compare with your plan.** Write down at least one thing the source does that your plan left out, and either add it or say why this game does not need it. If the source changes nothing, check that it is about your subject and not about a neighbor.
-5. **Record what you could not confirm** in the table below. An unconfirmed number may still be the best start, as long as it is marked and something tests it.
+5. **Record what you could not confirm** in the table below. An unconfirmed number may still be the best start, as long as it is marked and something tests it. The rows are an example, from a wall that breaks.
 6. **Test the riskiest line small, before building the rest.** Take the claim that would cost most if it were wrong. Build only that, in an empty scene or a script, in the simplest look, at the real camera distance and with the real count. Decide beforehand what result would make you drop the idea. Then build the full version on what survived.
 
 | Claim | Status | Where | Test |
@@ -48,7 +48,7 @@ Players and designers describe a sensation. Sources are indexed by technique. Th
 - "Units clump in doorways" is local avoidance and flow fields, not pathfinding.
 - "Other players teleport on a bad connection" is snapshot interpolation, client prediction and lag compensation.
 
-Write two or three candidate names before searching. Ask what a paper or a conference talk on this would be titled, and what the engine calls it in its documentation. `python scripts/find.py "<the complaint in English>"` (or `python3`) and [translator.md](translator.md) do this translation for common complaints. Start with a short, broad query, read what the field calls the problem, then narrow. A long specific query on the first try returns little.
+Write two or three candidate names before searching. Ask what a paper or a conference talk on this would be titled, and what the engine calls it in its documentation. `python scripts/find.py "<the complaint in English>"` (or `python3`, with the path to this skill in front) and [translator.md](translator.md) do this translation for common complaints. Start with a short, broad query, read what the field calls the problem, then narrow. A long specific query on the first try returns little.
 
 ## 2. Check in this order
 
