@@ -1,0 +1,113 @@
+---
+// One course: what it is stays in place, and its lessons run beside it in order. Above it are the kinds of course and the courses of this kind.
+import PathCard from './PathCard.astro';
+import PathCover from './PathCover.astro';
+import ShareButton from './ShareButton.astro';
+import { fill } from '../lib/fill';
+import { lessonMinutes, stillUrl } from '../lib/handbook';
+import { stripMarks } from '../lib/markdown';
+import { formatMinutes, getPath, pathShelvesIn, studyPathData, titleParts } from '../lib/paths';
+import { url } from '../lib/site';
+import { langUrl, lessonAddress, lessonOrFallback, pageLanguage, words } from '../lib/translations';
+import '../styles/courses.css';
+
+interface Props {
+  id: string;
+}
+
+const ROUND = 5;
+
+const { id } = Astro.props;
+const { language, t: { pathPage: text } } = pageLanguage(Astro.url.pathname);
+const { course, resume } = words(language).client;
+// The first shelf is for beginners. Making a whole game comes after the crafts it needs.
+const [start, games, ...crafts] = pathShelvesIn(language);
+const shelves = [start, ...crafts, games];
+const shelf = shelves.find(({ paths }) => paths.some((path) => path.id === id))!;
+const path = getPath(id, language);
+const [upright, slanted] = titleParts(path, language);
+const lessons = path.lessons.map((slug) => lessonOrFallback(language, slug));
+const address = (of: string) => langUrl(language, of === start.paths[0].id ? 'learn/' : `learn/${of}/`);
+const data = { ...studyPathData(path), lessons: studyPathData(path).lessons.map((lesson, index) => ({ ...lesson, name: lessons[index].name })) };
+---
+
+<div class="course-page" data-course data-shelf={shelf.id}>
+  <div class="course-top">
+    <nav class="course-kinds" aria-label={text.kinds} data-course-row>
+      {shelves.map(({ id: kind, name, paths }) => (
+        <a href={address(paths[0].id)} data-shelf={kind} aria-current={kind === shelf.id ? 'true' : undefined}>{name}</a>
+      ))}
+    </nav>
+    <div class="course-find" data-course-find>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5l3.5 3.5" /></svg>
+      <input
+        type="search"
+        placeholder={text.search}
+        aria-label={text.search}
+        autocomplete="off"
+        role="combobox"
+        aria-expanded="false"
+        aria-controls="course-hits"
+        data-entries={langUrl(language, 'search.json')}
+        data-pictures={url('paths/')}
+      />
+      <div class="course-hits" id="course-hits" role="listbox" aria-label={text.courses} hidden></div>
+    </div>
+  </div>
+  {shelf.paths.length > 1 && (
+    <nav class="course-picks" aria-label={text.courses} data-course-row>
+      {shelf.paths.map((item) => <a href={address(item.id)} aria-current={item.id === id ? 'page' : undefined}>{item.name}</a>)}
+      <a href={`${langUrl(language, 'learn/build/')}?from=${id}`}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>{text.own}</a>
+    </nav>
+  )}
+  <slot />
+  <section class="course">
+    <header>
+      <div>
+        <h1>{upright}{slanted && <> <em>{slanted}</em></>}</h1>
+        <p class="course-about">{shelf.id === start.id && `${path.pitch} `}{path.description}</p>
+        <p class="course-actions">
+          <a class="btn btn-solid btn-lg" href={lessonAddress(language, lessons[0].slug)} data-course-start>
+            <span>{course.start}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <ShareButton title={path.title} line={path.pitch} image={url(`paths/${id}.webp`)} path={langUrl(language, `learn/${id}/`)} />
+        </p>
+        <p class="course-far">
+          <progress class="meter" data-progress-of={path.lessons.join(' ')} aria-label={words(language).page.resume.progress} hidden></progress>
+          <span data-course-place>{fill(text.about, { time: formatMinutes(Math.round(path.minutes / ROUND) * ROUND) })}</span>
+        </p>
+      </div>
+      <div class="course-film">
+        <PathCover path={path} live eager />
+        <div class="course-peek" data-course-peek aria-hidden="true"></div>
+      </div>
+    </header>
+    <ol class="course-route" data-course-route>
+      {lessons.map((lesson, index) => (
+        <li data-lesson-slug={lesson.slug} data-still={stillUrl(lesson.slug)}>
+          <button type="button" aria-pressed="false" aria-label={fill(course.mark, { name: lesson.name })}>
+            <span>{index + 1}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+          </button>
+          <a href={lessonAddress(language, lesson.slug)}>
+            <strong>{lesson.name}</strong>
+            <span>{stripMarks(lesson.tagline)}</span>
+            <small>{fill(resume.minutes, { count: lessonMinutes(lesson) })}</small>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+  <section class="course-next" aria-labelledby="after">
+    <h2 id="after" set:html={text.whereNext} />
+    <ul>{path.next.map((next) => <li><PathCard path={getPath(next, language)} /></li>)}</ul>
+  </section>
+  <script type="application/json" data-course-data set:html={JSON.stringify(data).replaceAll('<', '\\u003c')} />
+</div>
+
+<script>
+  import { mountCoursePage } from '../scripts/course-page';
+
+  mountCoursePage(document.querySelector<HTMLElement>('[data-course]')!);
+</script>

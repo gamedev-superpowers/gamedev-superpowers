@@ -58,6 +58,14 @@ export function formatMinutes(minutes: number, unit = 'min') {
   return [hours && `${hours} h`, rest && `${rest} ${unit}`].filter(Boolean).join(' ');
 }
 
+/** The title in two parts, of which the second is set slanted: "Make" and "a platformer". Chinese and Japanese have no slant. */
+export function titleParts(path: CuratedPath, language: string): [string, string] {
+  if (language === 'zh' || language === 'ja') return [path.title, ''];
+  const words = path.title.split(' ');
+  const upright = words.length < 4 || path.title !== path.name ? 1 : words.length - 2;
+  return [words.slice(0, upright).join(' '), words.slice(upright).join(' ')];
+}
+
 /** What a lesson page needs to follow a path: see StudyPath in scripts/progress.ts. */
 export function studyPathData(path: CuratedPath) {
   return {
