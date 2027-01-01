@@ -63,7 +63,7 @@
       const spread = Math.max(...dens[0]) / Math.min(...dens[0]);
       U.pair(ctx, h, [
         { label: `${n} × ${n} for every prop`, good: false, verdict: `${spread.toFixed(0)}× apart, ${mb[0]} MB`, caption: 'the same file size on a can and on a wall: one is wasted, the other is starved' },
-        { label: `${Q.target} pixels for every meter`, good: true, verdict: `all alike, ${mb[1]} MB`, caption: Q.target < 128 ? 'even, and too coarse for a camera this close' : 'about the same memory, moved from the can to the wall' },
+        { label: `${Q.target} pixels for every meter`, good: Q.target >= 96, verdict: `all alike, ${mb[1]} MB`, caption: Q.target < 128 ? 'even, and too coarse for a camera this close' : 'about the same memory, moved from the can to the wall' },
       ], (c, w, top, _b, i) => {
         if (!S.set) { c.fillStyle = '#2a2422'; c.fillRect(0, top, w, VIEW); return; }
         S.views.forEach((v, k) => { v.g.visible = k === i; }); R.draw(c, S.set.scene, S.cam, 0, top, w, VIEW);

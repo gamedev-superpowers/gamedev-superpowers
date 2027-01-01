@@ -39,9 +39,10 @@
   define('tile-reuse', {
     h: 280, fidelity: 'live-sim', tip: 'Point at the level or at a pattern to see where it is used',
     hint: 'Every framed square shows the same stored pattern. Lower the budget and watch which things borrow the wrong picture first: the ones that appear only once, such as the hero.',
-    params: [{ k: 'budget', label: 'Patterns you may store', min: 8, max: 48, step: 2, v: 48, reset: true }, { k: 'flip', label: 'Mirrored copies are free', type: 'bool', v: false, reset: true }],
+    params: [{ k: 'budget', label: 'Patterns you may store', min: 8, max: 48, step: 2, v: 48 }, { k: 'flip', label: 'Mirrored copies are free', type: 'bool', v: false }],
     init: pack, update(S, dt) { S.t += dt; },
     draw(ctx, S, Q, _, h, I) {
+      const key = `${Q.budget}|${Q.flip}`; if (S.key !== key) { const t = S.t; Object.assign(S, pack(Q), { key, t }); }
       const m = I?.mouse, n = S.count.length, lost = S.exact - n, full = CELLS * 32, bytes = n * 32 + CELLS * (Q.flip ? 2 : 1); let id = S.tour[Math.floor(S.t / 1.3) % S.tour.length] ?? 0;
       if (m?.inside && m.y >= 28 && m.y < 252) { if (m.x < 320) id = S.cells[Math.min(CELLS - 1, Math.floor(m.x / 16) + COLS * Math.floor((m.y - 28) / 16))][0]; else { const k = Math.floor((m.x - 336) / 36) + 8 * Math.floor((m.y - 34) / 36); if (m.x >= 336 && m.x < 624 && k >= 0 && k < n) id = k; } }
       const frame = (c, x, y, s) => { c.strokeStyle = C.bg; c.lineWidth = 4; c.strokeRect(x + 1, y + 1, s - 2, s - 2); c.strokeStyle = C.accent; c.lineWidth = 2; c.strokeRect(x + 1, y + 1, s - 2, s - 2); };

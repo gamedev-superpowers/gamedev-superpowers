@@ -57,7 +57,7 @@
         maps ||= sheet();
         if (!S.set) { S.set = R.stage({ wall: '#39335e', floor: '#4a4468', power: 3.1, from: [5, 7.5, 7], sun: '#ffd0a0', reach: 6.5, map: 2048, glow: 0.7, top: '#8c84d0', low: '#4a3550', panels: [[-7, 6, 7, 6, 6, 3, '#ffc890'], [8, 4, 4, 3, 8, 2.4, '#9cb4ff']] }); S.set.scene.fog.near = 16; S.set.scene.fog.far = 32; S.cam = R.lens(27, [5, 4, 12], [0, 2.9, 0]); }
         if (S.floors !== Q.floors) { S.floors = Q.floors; if (S.shop) { S.set.scene.remove(S.shop.g); R.free(S.shop.g); } S.shop = shop(Q.floors); S.set.scene.add(S.shop.g); S.set.scene.updateMatrixWorld(true); }
-        const a = 0.44 + Math.sin(S.t * 0.35) * 0.16, high = 3.9 + Q.floors * 1.22, far = 4.6 + high * 1.5; S.cam.position.set(Math.sin(a) * far, high * 0.62, Math.cos(a) * far); S.cam.lookAt(0, high * 0.47, 0); S.cam.updateMatrixWorld(); S.cam.aspect = 320 / VIEW; S.cam.updateProjectionMatrix();
+        const a = 0.44 + Math.sin(S.t * 0.35) * 0.16, high = 3.9 + Q.floors * 1.22, far = 4.1 + high * 1.68; S.cam.position.set(Math.sin(a) * far, high * 0.62, Math.cos(a) * far); S.cam.lookAt(0, high * 0.47, 0); S.cam.updateMatrixWorld(); S.cam.aspect = 320 / VIEW; S.cam.updateProjectionMatrix();
         if (m?.inside) {
           if (m.x >= box[0] && m.x < box[0] + box[2] * 0.9 && m.y >= box[1] && m.y < box[1] + box[2]) { const y = ((m.y - box[1]) / box[2]) * SIZE; hot = TRIM.findIndex((t) => y >= t.y && y < t.y + t.h); }
           else if (m.x > 320 && m.y > 28 && m.y < 28 + VIEW) { // the nearest piece under the pointer

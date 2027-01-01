@@ -16,7 +16,7 @@
   define('beveled-edges', {
     h: 332, fidelity: 'live-gpu',
     hint: 'Same boxes, same lamp, same camera. Follow the thin bright lines on the right: each one is an edge that catches the lamp. Then move the camera away until the edge is thinner than a pixel, and the work is lost.',
-    params: [{ k: 'width', label: 'Width of the edge', min: 2, max: 50, step: 2, v: 18, unit: ' mm' }, { k: 'strips', label: 'Strips across the edge', min: 2, max: 8, step: 2, v: 4 }, { k: 'far', label: 'Camera distance', min: 3.4, max: 20, step: 0.2, v: 4.2, unit: ' m' }],
+    params: [{ k: 'width', label: 'Width of the edge', min: 2, max: 50, step: 2, v: 18, unit: ' mm' }, { k: 'strips', label: 'Strips across the edge', min: 2, max: 8, step: 2, v: 4 }, { k: 'far', label: 'Camera distance', min: 3.4, max: 14, step: 0.2, v: 4.2, unit: ' m' }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },
     dispose(S) { S.crates?.forEach(R.free); },
@@ -26,7 +26,8 @@
       if (T && GL.ok()) {
         if (!S.set) { S.set = R.stage({ wall: '#1b2733', floor: '#2a3a46', power: 4.2, reach: 2, glow: 0.75, top: '#86a8c2', low: '#39332f', panels: [[-5, 5, 3, 1.2, 5, 11], [6, 4, 2, 0.8, 6, 5, '#8fc8ff'], [0, 8, -2, 7, 1, 4]] }); S.cam = R.lens(LENS, [0, 0, 1]); S.crates = [crate(0), null]; S.set.scene.add(S.crates[0]); }
         const key = `${Q.width}|${Q.strips}`; if (S.key !== key) { S.key = key; if (S.crates[1]) { S.set.scene.remove(S.crates[1]); R.free(S.crates[1]); } S.crates[1] = crate(Q.width / 1000, Q.strips); S.set.scene.add(S.crates[1]); }
-        const a = Math.sin(S.t * 0.7) * 1.25, turn = -0.62 + Math.sin(S.t * 0.35) * 0.22; S.set.key.position.set(Math.sin(a) * 4.5 - 0.6, 4, Math.cos(a) * 3.6); S.cam.position.set(0, Q.far * 0.36, Q.far * 0.93); S.cam.lookAt(0, 0.56, 0);
+        const a = Math.sin(S.t * 0.7) * 1.25, turn = -0.62 + Math.sin(S.t * 0.35) * 0.22; S.set.key.position.set(Math.sin(a) * 4.5 - 0.6, 4, Math.cos(a) * 3.6); S.cam.position.set(0, Q.far * 0.36, Q.far * 0.93); S.cam.lookAt(0, 0.56, 0); S.set.scene.fog.near = Q.far + 3; S.set.scene.fog.far = Q.far + 11; // the haze stays behind the crate
+       
         S.tris = S.crates.map(R.triangles);
       }
       U.pair(ctx, h, [
