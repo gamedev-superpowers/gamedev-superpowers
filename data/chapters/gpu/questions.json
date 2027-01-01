@@ -47,13 +47,31 @@
   "why": "16 groups are 1024 threads, so the last 24 have no number. A barrier waits for every thread of its group, and a group always starts with all 64. Let those threads add 0 and go on to the barrier.",
   "practice": [
    {
-    "question": "Why does reducing in shared memory and calling one atomicAdd per 64-thread workgroup beat calling atomicAdd from every thread?",
+    "question": "A shader counts visible trees on the GPU. Each of 100,000 threads adds 1 to the same counter in memory, and it is slow. What makes it faster without changing the result?",
     "answers": [
-     "It cuts global atomic contention 64x by reducing in fast on-chip workgroup memory first",
-     "Hardware compute pipelines cap global atomicAdd throughput to one instruction per workgroup",
-     "Workgroup shared memory automatically orders writes from index 0 to N without barrier stalls"
+     "Let each group of 64 count for itself, then add its total once",
+     "Let each thread add 64 at a time, and let the others skip it",
+     "Let all threads add at once, and do not wait for each other"
     ],
-    "why": "If every thread atomically updates one global counter, thousands of lanes serialize on a single cache line. Reducing locally in shared memory emits one global atomic per group."
+    "why": "Threads that change the same place in memory have to take turns. A group has fast memory of its own, so 64 threads can agree on one number, and only one of them goes to the counter. Without taking turns, additions get lost."
+   },
+   {
+    "question": "You move the update of 300 butterflies from the CPU to a compute shader and read their positions back for the game logic. The frame gets longer. Why?",
+    "answers": [
+     "Starting the job and waiting for the answer cost more than the loop",
+     "Each butterfly needs its own group of threads, and most stay empty",
+     "The GPU works through butterflies one by one, as the CPU did before"
+    ],
+    "why": "Three hundred items are little work for a CPU. The GPU is good at many thousands, as long as the results stay there. Waiting for an answer stops the CPU until the GPU has caught up. Many butterflies fit into one group."
+   },
+   {
+    "question": "Your shader works on 1,000 particles in groups of 64. You start 1000 / 64 = 15 groups, rounded down. What will you see?",
+    "answers": [
+     "The last 40 particles never move",
+     "The last 24 particles move twice",
+     "All particles move, but more slowly"
+    ],
+    "why": "Fifteen groups are 960 threads. Round up to 16 groups, and let the 24 threads without a particle do nothing. They would only move something twice if they wrote outside their own places."
    }
   ]
  },
