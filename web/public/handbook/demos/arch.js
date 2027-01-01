@@ -459,7 +459,7 @@
   // ---------- Loot tables and pity (PRD) ----------
   const prdC = (p) => { let lo = 0, hi = p; for (let it = 0; it < 60; it++) { const c = (lo + hi) / 2; let e = 0, miss = 1; for (let n = 1; n < 1000; n++) { const q = Math.min(1, c * n); e += n * miss * q; miss *= 1 - q; if (miss < 1e-12) break; } (1 / e > p ? (hi = c) : (lo = c)); } return (lo + hi) / 2; };
   define('loot-tables-and-pity', {
-    h: 440, hint: '10,000 players try 40 times each. The second row starts with a low chance that grows after every miss and goes back down after a drop, as in Warcraft III and Dota 2.',
+    h: 440, hint: '10,000 players open 40 chests each. Every block counts players by the longest run of misses they had in those 40 tries. Both rows give out about the same number of drops. The second one starts with a low chance that grows after every miss and goes back down after a drop, as in Warcraft III and Dota 2.',
     params: [{ k: 'p', label: 'Drop chance', min: 5, max: 50, step: 1, v: 25, unit: ' %' }, { k: 'bad', label: 'Count as “brutal” from', min: 5, max: 25, step: 1, v: 10, unit: ' misses in a row' }],
     init: () => ({ t: 0, key: '' }),
     update(S, dt, P) { S.t += dt; const key = `${P.p}`; if (key !== S.key) { S.key = key; S.c = prdC(P.p / 100); S.res = null; S.done = 0; }
@@ -472,8 +472,8 @@
       if (!S.res) return;
       const stats = S.res.map((r) => ({ rate: (r.hits / Math.max(1, r.tries)) * 100, unlucky: (r.hist.slice(P.bad).reduce((a, b) => a + b, 0) / Math.max(1, S.done)) * 100 }));
       const lanes = [
-        { label: `${P.p}% chance every time`, good: false, verdict: `${stats[0].unlucky.toFixed(1)}% wait ${P.bad} tries or more`, caption: 'fair on paper, but many players get a very long dry streak' },
-        { label: 'the chance grows after every miss', good: true, verdict: `${stats[1].unlucky.toFixed(1)}% wait ${P.bad} tries or more`, caption: 'about the same number of drops in the end, without the terrible streaks' },
+        { label: `${P.p}% chance every time`, good: false, verdict: `${stats[0].unlucky.toFixed(0)}% of players miss ${P.bad} in a row`, caption: `${stats[0].rate.toFixed(1)}% of all tries drop something, but over 40 tries many players meet a very long dry streak` },
+        { label: 'the chance grows after every miss', good: true, verdict: `${stats[1].unlucky.toFixed(0)}% of players miss ${P.bad} in a row`, caption: `${stats[1].rate.toFixed(1)}% of all tries drop something, almost the same, without the terrible streaks` },
       ];
       const bins = 30, peak = Math.max(1, ...S.res.flatMap((r) => r.hist.slice(0, bins)));
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
@@ -494,7 +494,7 @@
         }
         ctx.fillStyle = C.line; ctx.fillRect(left, base, w - left - 14, 2);
         ctx.fillStyle = C.bad; ctx.fillRect(left + P.bad * width - 1, 46, 2, base - 46);
-        U.text(ctx, 'longest losing streak', w - 14, 64, C.mute, 10, 'right');
+        U.text(ctx, 'longest losing streak in 40 tries', w - 14, 64, C.mute, 10, 'right');
         U.text(ctx, `${S.done.toLocaleString('en')} players`, w - 14, 48, C.ink, 11, 'right');
       });
     },
@@ -535,8 +535,8 @@
 
   // ---------- Stat modifiers ----------
   define('stat-modifiers', {
-    h: 420, hint: 'Forty bonuses come and go over one minute, sped up here. When all of them are gone, the speed should be 5.00 again.',
-    params: [{ k: 'round', label: 'Round stored value to 2 decimals (top)', type: 'bool', v: true }, { k: 'speed', label: 'Playback speed', min: 1, max: 8, step: 1, v: 4, unit: '×' }],
+    h: 420, hint: 'The same bonuses come and go in both lanes. The dashed line is the base speed, and the thin green line on top is the speed the hero should have. Watch the two lines drift apart. Turn the rounding off: the top still ends wrong, because the bonuses leave in another order than they came.',
+    params: [{ k: 'round', label: 'Round stored value to 2 decimals (top)', type: 'bool', v: true }, { k: 'speed', label: 'Playback speed', min: 1, max: 8, step: 1, v: 6, unit: '×' }],
     init: () => { const r = U.rng(21), mods = []; for (let k = 0; k < 40; k++) { const t0 = r() * 50, dur = 2 + r() * 8, mult = r() < 0.6; mods.push({ t0, t1: t0 + dur, mult, v: mult ? (r() < 0.5 ? 0.7 + r() * 0.25 : 1.1 + r() * 0.4) : (r() < 0.5 ? -1 : 1) * (0.25 + r() * 1.25) }); } return { t: 0, mods }; },
     update(S, dt, P) { S.t += dt * P.speed; if (S.t > 80) S.t = 0; },
     draw(ctx, S, P, W, H) {
@@ -558,7 +558,7 @@
       const now = Math.min(end, S.t), index = Math.min(series[0].length - 1, Math.floor(now / step)), over = now >= end, final = series[0][series[0].length - 1];
       const highest = Math.max(...series.flat()) * 1.05, active = S.mods.filter((mod) => mod.t0 <= now && now < mod.t1);
       const lanes = [
-        { label: 'change the number directly', good: false, verdict: over ? `ends at ${final.toFixed(2)}, not 5` : `now ${series[0][index].toFixed(2)}`, caption: 'rounding leaves the speed wrong forever after the bonuses end' },
+        { label: 'change the number directly', good: false, verdict: over ? `ends at ${final.toFixed(2)}, not 5` : `${series[0][index].toFixed(2)}, should be ${series[1][index].toFixed(2)}`, caption: '(5 + 1) × 1.5 = 9. Take the 1 away first and divide after: 8 ÷ 1.5 = 5.33, and the base is gone' },
         { label: 'keep a list and add it up again', good: true, verdict: over ? 'ends at 5.00' : `now ${series[1][index].toFixed(2)}`, caption: 'the speed always comes from the base and the bonuses active now' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
@@ -581,6 +581,7 @@
           const x = left + (k / (values.length - 1)) * width;
           ctx.fillStyle = color + '38'; ctx.fillRect(x, y(values[k]), width / values.length + 0.5, bottom - y(values[k]));
           ctx.fillStyle = color; ctx.fillRect(x, y(values[k]) - 1, width / values.length + 1, 3);
+          if (!i) { ctx.fillStyle = C.good; ctx.fillRect(x, y(series[1][k]) - 1, width / values.length + 1, 2); }
         }
         ctx.fillStyle = C.line; ctx.fillRect(left, bottom, width, 2);
       });
@@ -589,16 +590,15 @@
 
   // ---------- Balancing with simulation ----------
   define('balancing-with-simulation', {
-    h: 440, hint: 'Eight units, and each one beats another. After every round the designer changes the unit that looks most wrong. The green band is a win rate from 45% to 55%.',
+    h: 440, hint: 'Each pillar is the true win rate of a unit, and the green band is fair. The white bar is what the test measured, and after every round the designer corrects each unit by that bar. Above, the bars jump around the pillars, so fair units get changed too. Raise the number of playtest games and the bars settle down.',
     params: [{ k: 'games', label: 'Playtest games per unit (top)', min: 5, max: 200, step: 5, v: 20 }, { k: 'lr', label: 'Nudge size', min: 0.1, max: 1, step: 0.05, v: 0.5 }],
     init: () => ({ t: 0, it: 0, key: '' }),
     update(S, dt, P) {
       S.t += dt; const key = `${P.games}|${P.lr}`;
-      if (key !== S.key || S.it > 30) { S.key = key; S.it = 0; S.acc = 0; const r = U.rng(31); const pw = Array.from({ length: 8 }, () => (r() - 0.5) * 2.4); S.p = [pw.slice(), pw.slice()]; S.r = U.rng(5); S.solved = [null, null]; S.out10 = [null, null]; }
-      S.acc += dt; if (S.acc < 0.6) return; S.acc = 0; S.it++;
-      for (let m = 0; m < 2; m++) { const wr = this.wr(S.p[m]); const est = m ? wr : wr.map((w) => { let s = 0; for (let g = 0; g < P.games; g++) if (S.r() < w) s++; return s / P.games; });
-        let worst = 0; est.forEach((e, k) => { if (Math.abs(e - 0.5) > Math.abs(est[worst] - 0.5)) worst = k; }); S.p[m][worst] -= (est[worst] - 0.5) * P.lr * 4;
-        const after = this.wr(S.p[m]); if (S.solved[m] == null && after.every((w) => Math.abs(w - 0.5) <= 0.05)) S.solved[m] = S.it; if (S.it === 10) S.out10[m] = Math.max(...after.map((w) => Math.abs(w - 0.5))); }
+      if (key !== S.key || S.it > 30) { S.key = key; S.it = 0; S.acc = 0; const r = U.rng(31); const pw = Array.from({ length: 8 }, () => (r() - 0.5) * 2.4); S.p = [pw.slice(), pw.slice()]; S.r = U.rng(5); S.est = null; }
+      S.acc -= dt; if (S.acc > 0) return; S.acc = 0.9; S.it++;
+      if (S.est) S.p.forEach((p, m) => S.est[m].forEach((e, k) => { p[k] -= (e - 0.5) * P.lr * 4; }));
+      S.est = S.p.map((p, m) => { const games = m ? 10000 : P.games; return this.wr(p).map((w) => { let wins = 0; for (let g = 0; g < games; g++) if (S.r() < w) wins++; return wins / games; }); });
     },
     wr(p) { return p.map((pi, i) => { let s = 0; for (let j = 0; j < 8; j++) { if (j === i) continue; const rps = j === (i + 1) % 8 ? 0.8 : j === (i + 7) % 8 ? -0.8 : 0; s += 1 / (1 + Math.exp(-(pi - p[j] + rps))); } return s / 7; }); },
     draw(ctx, S, P, W, H) {
@@ -606,10 +606,10 @@
       if (!S.p) return;
       const names = ['Knight', 'Archer', 'Mage', 'Rogue', 'Golem', 'Healer', 'Lancer', 'Bomber'];
       const colors = [C.blue, C.good, C.violet, C.mute, C.accent, C.pink, C.teal, C.bad];
-      const verdict = (m) => (S.solved[m] != null ? `balanced after ${S.solved[m]} iterations ✓` : `iteration ${S.it}: not balanced yet`);
+      const fair = S.p.map((p) => this.wr(p).filter((w) => Math.abs(w - 0.5) <= 0.05).length), verdict = (m) => `round ${S.it}: ${fair[m]} of 8 fair`, slack = 100 / Math.sqrt(P.games);
       const lanes = [
-        { label: `tuned after ${P.games} matches`, good: false, verdict: verdict(0), verdictGood: S.solved[0] != null, caption: 'with 20 games, a 50% unit shows up anywhere between 30% and 70%; the designer chases noise' },
-        { label: 'tuned after 10,000 simulated matches', good: true, verdict: verdict(1), verdictGood: S.solved[1] != null, caption: 'the simulation says which unit is really off; playtests are then spent on feel' },
+        { label: `tuned after ${P.games} matches`, good: false, verdict: verdict(0), verdictGood: fair[0] === 8, caption: `in ${P.games} games a fair unit can measure anywhere from ${Math.max(0, Math.round(50 - slack))}% to ${Math.min(100, Math.round(50 + slack))}%, so the designer chases luck` },
+        { label: 'tuned after 10,000 simulated matches', good: true, verdict: verdict(1), verdictGood: fair[1] === 8, caption: 'what the simulation measures is what is there, so every correction helps; playtests are then spent on feel' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
         const rates = this.wr(S.p[i]), base = h - 38, column = w / 8, y = (v) => base - ((U.clamp(v, 0.2, 0.8) - 0.2) / 0.6) * 92 - 4;
@@ -619,10 +619,11 @@
           const x = (k + 0.5) * column, balanced = Math.abs(rate - 0.5) <= 0.05, top = y(rate);
           U.wall(ctx, x - 24, top, 48, h - top, balanced ? C.good : C.bad);
           U.hero(ctx, x, top, names[k] === 'Golem' ? { kind: 'brute', h: 34, color: colors[k] } : { h: 30, color: colors[k] });
+          ctx.fillStyle = C.bg; ctx.fillRect(x - 33, y(S.est[i][k]) - 3, 66, 6); ctx.fillStyle = C.ink; ctx.fillRect(x - 32, y(S.est[i][k]) - 2, 64, 4);
           U.panel(ctx, x - 22, base - 2, 44, 16);
           U.text(ctx, `${(rate * 100).toFixed(0)}%`, x, base + 10, balanced ? C.good : C.bad, 11, 'center');
         });
-        U.text(ctx, '45–55%', w / 2, y(0.55) - 4, C.good, 10, 'center');
+        ctx.fillStyle = C.ink; ctx.fillRect(14, 42, 20, 4); U.tag(ctx, 40, 46, i ? 'measured in 10,000 matches' : `measured in ${P.games} matches`, C.ink, 'left');
       });
     },
   });

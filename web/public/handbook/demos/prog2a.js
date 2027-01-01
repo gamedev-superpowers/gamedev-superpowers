@@ -740,15 +740,18 @@
     });
   }
   define('keyframe-animation',lab('Scrub the timeline or change the high wave weight',
-    'The dots are authored keys. The pale arms show the source poses. The solid arm mixes their joint angles at the red playhead.',
+    'An animator set the poses at the large dots. The game works out every small dot between them. Turn on "Hold between keys" and the small dots are gone: the arm jumps from pose to pose. The pale arms are a low and a high wave, and the solid arm is the mix of the two.',
     [toggle('play','Play'),toggle('hold','Hold between keys',false),range('weight','High wave',0,100,65,1,'%')],
     (c,s,p,h)=>{
       const poses=waves.map(clip=>sample(clip,s.u,p.hold));
-      const pose=mix(...poses,p.weight/100);
-      panel(c,h,'Two waves  ·  '+round(1600*s.u)+' ms','Shoulder '+round(pose[0])+'°  ·  elbow '+round(pose[1])+'°',()=>{
+      const pose=mix(...poses,p.weight/100), from=min(floor(s.u*4),3), share=s.u*4-from;
+      const tip=u=>arm(mix(...waves.map(clip=>sample(clip,u,p.hold)),p.weight/100))[2];
+      panel(c,h,'5 saved poses, 96 pictures',p.hold?'holds pose '+(from+1):round(100*share)+'% of the way from pose '+(from+1)+' to '+(from+2),()=>{
         outdoors(c,640,257,0,'lab');
         hero(c,247,257,{h:162,color:C.info});
         for(const a of poses){ c.globalAlpha=.32;links(c,arm(a),C.ink,8);c.globalAlpha=1; }
+        for(let k=0;k<=96;k++)circle(c,...tip(k/96),2,C.yellow);
+        for(let k=0;k<5;k++){circle(c,...tip(k/4),9,C.bg);circle(c,...tip(k/4),7,C.yellow);}
         links(c,arm(pose),C.good,16);
         track(c,s.u,284,4);
       });
@@ -781,7 +784,7 @@
     return {chain,iterations,error:residual()};
   }
   define('chain-ik',lab('Drag either target outside the reach arc',
-    'Each solve begins at the same pose. Outside the arc both solvers extend all three links toward the handle and report the remaining gap.',
+    'The thin chains are the steps of one solve. 0 is the pose it starts from, 1 is the chain after one pass, and the thick chain is the result. The red line is the gap that is left. Raise the pass limit and watch it shrink. Outside the circle the arm is too short, and no pass helps.',
     [range('passes','Pass limit',1,20,2)],
     (c,s,p,h)=>{
       const goal=s.goal??[190+73*cos(1.7*s.t),136+64*sin(2*s.t)];
@@ -791,6 +794,10 @@
         outdoors(c,320,248,0,'lab');
         circle(c,66,222,177,null,C.mute);
         U.wall(c,29,222,74,26);
+        list(min(rows[i].iterations,5),k=>reach(goal,k,!!i).chain).forEach((chain,k)=>{
+          c.globalAlpha=.55;chain.slice(1).forEach((v,j)=>line(c,chain[j],v,C.ink,2));c.globalAlpha=1;
+          U.tag(c,...add(chain[3],[0,-8]),''+k,C.ink);
+        });
         links(c,rows[i].chain,i?C.violet:C.teal);
         line(c,rows[i].chain[3],goal,C.bad,3); target(c,...goal);
       });
@@ -894,6 +901,7 @@
           for(const a of keys)circle(c,...add([242,172],rot([0,L],-a)),i?4:2,color);
           c.globalAlpha=i?1:.48;blade(c,keys[j],L,color);c.globalAlpha=1;
         });
+        U.text(c,'how far the tip is off',410,256,C.ink,11);
         errors.forEach((e,i)=>U.bar(c,410+3*i,241,2,1,1,C.line));
         errors.forEach((e,i)=>{
           const height=e*.12;
@@ -914,31 +922,32 @@
       velocity+(6*u*(u-1)*a+(3*u*u-4*u+1)*b)/s.duration];
   }
   define('inertialization',lab('Tap repeatedly to interrupt a blend',
-    'Both arms switch to the new clip immediately. Green adds a fading correction. Dots trace the last half second of tip motion.',
+    'Both arms change to the new clip at the same moment. The left one is there at once, so it jumps. The pale arm on the right is the new clip, and the green arm starts where the old one was and closes the distance. The dots trace the last half second.',
     [range('duration','Correction',.1,1.5,.75,.05,' s')],
     (c,s,p,h)=>{
       const poses=[swing(s.t,s.high),corrected(s)];
-      pair(c,h,poses.map(([a,v],i)=>[i?'Pose + velocity offset':'Hard cut',
-        round(a*180/PI)+'°  ·  '+round(v*180/PI)+'°/s']),i=>{
+      const left=1-clamp((s.t-s.start)/s.duration,0,1);
+      pair(c,h,[['Hard cut','jumped '+round(s.jump)+'° in one frame'],['New clip plus a fading offset','no jump  ·  '+round(100*left)+'% of the time left']],i=>{
         outdoors(c,320,258,0,'lab');
         const color=i?C.good:C.bad;
         hero(c,86,258,{h:149,color});
         s.paths[i].forEach(a=>circle(c,...add([125,165],rot([0,105],-a)),3,color));
-        const a=poses[i][0];
-        links(c,[[125,165],... [52,105].map(l=>add([125,165],rot([0,l],-a)))],color);
+        const pose=a=>[[125,165],...[52,105].map(l=>add([125,165],rot([0,l],-a)))];
+        if(i&&left){c.globalAlpha=.4;links(c,pose(poses[0][0]),C.ink,8);c.globalAlpha=1;}
+        links(c,pose(poses[i][0]),color);
         if(i)U.bar(c,36,272,248,6,1-(s.t-s.start)/s.duration,C.good);
       });
     },(s,dt,p,m)=>{
       if(m.clicked||s.t>=s.next){
-        const [a,v]=corrected(s);
+        const [a,v]=corrected(s), [cut]=swing(s.t,s.high);
         s.high=!s.high;
         const [a1,v1]=swing(s.t,s.high);
-        Object.assign(s,{start:s.t,duration:p.duration,offset:a-a1,speed:v-v1,next:s.t+1.8});
+        Object.assign(s,{jump:abs(a1-cut)*180/PI,start:s.t,duration:p.duration,offset:a-a1,speed:v-v1,next:s.t+1.8});
       }
       [swing(s.t,s.high),corrected(s)].forEach(([a],i)=>{
         s.paths[i].push(a); if(s.paths[i].length>30)s.paths[i].shift();
       });
-    },()=>({t:0,high:false,next:.35,start:0,duration:1,offset:0,speed:0,paths:[[],[]]})));
+    },()=>({t:0,high:false,next:.35,start:0,duration:1,offset:0,speed:0,jump:0,paths:[[],[]]})));
 
   // Fit output weights of a Gaussian radial basis network by ridge regression.
   // All three networks train once, on synthetic strides from 1 to 3 m/s.
@@ -994,17 +1003,26 @@
     for(const x of [158,175])shape(c,x,99,5,11,color);
   }
   define('learned-motion-matching',lab('Drag to change speed, including beyond 3 m/s',
-    'Both sides follow the same phase clock. Training covers 1–3 m/s. Red rings mark the nearest recorded feet. Longer gaps between projections expose accumulated step errors.',
+    'The left side keeps all 90 recordings and searches for the nearest one, which lights up. The right side has no recordings. Project turns the speed into a state, step moves the state on, decode turns it into feet. The red rings are the recorded feet. Reproject less often, or drag past 3 m/s, and the feet leave the rings.',
     [range('period','Reproject every',1,100,30,1,' ticks')],
     (c,s,p,h)=>{
       const feet=gait.decode(s.state), ref=s.nearest.feet;
       const error=max(...[0,2].map(j=>hypot(feet[j]-ref[j],feet[j+1]-ref[j+1])));
-      pair(c,h,[['90 recorded samples',s.speed.toFixed(1)+' m/s  ·  '+(s.speed>3?'outside training':'in range')],
-        ['Project → step → decode',s.age+' steps  ·  '+error.toFixed(1)+' px foot difference']],i=>{
+      pair(c,h,[['Search 90 recordings',s.speed.toFixed(1)+' m/s  ·  '+(s.speed>3?'outside training':'in range')],
+        ['Three networks, no recordings','feet '+error.toFixed(1)+' px off after '+s.age+' steps']],i=>{
           outdoors(c,320,257,s.distance,'city');
           for(let k=0;k<8;k++)shape(c,k*48-s.distance%48,262,22,4,C.mute);
           walker(c,i?feet:ref,i?C.good:C.info);
           if(i)for(const j of [0,2])circle(c,160+ref[j],251-ref[j+1],11,null,C.accent);
+          shape(c,24,36,272,34,C.bg);
+          if(i)['project','step','decode'].forEach((name,k)=>{
+            const on=k===2||(k?s.age>0:s.age<6);
+            shape(c,30+k*89,41,82,24,on?C.good:C.bg2);U.text(c,name,71+k*89,57,on?C.bg:C.mute,12,'center');
+          });
+          else gait.samples.forEach((row,k)=>{
+            const on=row===s.nearest, x=34+(k%18)*14.2, y=40+floor(k/18)*5.6;
+            c.fillStyle=on?C.yellow:C.info+'88';c.fillRect(x-(on?2:0),y-(on?2:0),on?14:10,on?8:3.6);
+          });
           U.bar(c,34,280,252,5,(s.speed-1)/3,s.speed>3?C.bad:C.good);
         });
     },(s,dt,p,m)=>{
