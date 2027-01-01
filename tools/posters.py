@@ -2,8 +2,7 @@
 
 Usage: python tools/posters.py [--only SLUG[,SLUG...]] [--sheet OUT.png]
        python tools/posters.py --paths [--only PATH[,PATH...]] [--sheet OUT.png]
-Writes web/public/posters/SLUG.webp. Run it for a demo you added or changed the look of. The one on the arcade PC of the
-home page also gets web/public/images/arcade.webp, the picture for a device that cannot run it.
+Writes web/public/posters/SLUG.webp. Run it for a demo you added or changed the look of.
 --paths writes the covers of the learning paths instead, web/public/paths/PATH.webp: the part of the demo that "frame"
 names in data/paths.json. A demo you save also gets its covers saved again.
 --sheet also saves all of them on one picture, to look at. Needs Playwright, Pillow and Edge or Chromium.
@@ -26,8 +25,6 @@ COVER_WIDTH = 640
 MOMENTS = {"smooth-damping": 1.9, "dot-product": 0.5, "first-read": 0.7, "deformable-snow": 1.2, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9}
 # The same for the covers of paths, by path.
 COVER_MOMENTS = {"platformer": 12, "shooter": 2.5, "racing-game": 9}
-# The first demo in web/src/scripts/arcade-cartridges.ts, set up and cropped as it is there.
-ARCADE = {"slug": "juice-and-feedback-layers", "state": {"px": 215}, "frame": [155, 50, 392, 288]}
 # `part` is a piece of the demo to cut out, and `scale` how much larger than its 640 pixels the demo is drawn for that.
 DRAW = """async ([slug, seconds, width, often, part, scale = 1]) => {
   const { defs, art } = Demo, def = defs[slug];
@@ -102,8 +99,6 @@ def main():
             slugs = only or page.evaluate("Object.keys(Demo.defs).filter((slug) => slug !== 'one-scene')")
             for slug in slugs:
                 save(OUT / f"{slug}.webp", slug, options.width)
-            if ARCADE["slug"] in slugs:
-                save(ROOT / "web/public/images/arcade.webp", ARCADE["slug"], ARCADE["frame"][2], ARCADE)
             covers = [key for key, path in paths.items() if path["cover"] in slugs]
         for key in covers:
             x, y, width = paths[key]["frame"]

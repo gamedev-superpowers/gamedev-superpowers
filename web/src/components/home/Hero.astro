@@ -1,0 +1,333 @@
+---
+// The first screen: an old computer that plays four demos, each with its technique on and off.
+import { lessonAddress, pageLanguage } from '../../lib/translations';
+import { authorUrl, url } from '../../lib/site';
+import { fill } from '../../lib/fill';
+import SuperButton from '../SuperButton.astro';
+
+const { language, t: { home } } = pageLanguage(Astro.url.pathname);
+const DEMOS = [
+  { id: 'light', slug: 'lighting-for-readability-and-mood' },
+  { id: 'blast', slug: 'explosions-fire-and-smoke' },
+  { id: 'mode7', slug: 'mode-7' },
+  { id: 'rain', slug: 'weather-effects' },
+] as const;
+const demos = DEMOS.map(({ id, slug }) => {
+  const [name, on, off] = home.demos[id];
+  return { id, name, href: lessonAddress(language, slug), on: [fill(home.isOn, { name }), on], off: [fill(home.isOff, { name }), off] };
+});
+---
+
+<section class="hero" data-hero>
+  <div class="machine" role="img" aria-label={home.computer}><canvas data-computer={url('home/')}></canvas></div>
+  <div class="inside">
+    <h1 set:html={home.headline} />
+    <p class="intro">{home.intro}</p>
+    <div class="actions">
+      <a class="btn btn-solid btn-lg" href={url('handbook/')}>{home.openHandbook} <span aria-hidden="true">→</span></a>
+      <SuperButton href="#install" label={home.getPlugin} large />
+    </div>
+    <p class="by">{home.free}<br /><Fragment set:html={fill(home.madeBy, { name: `<a href="${authorUrl}">Vinicius Passos</a>` })} /></p>
+  </div>
+  <div class="dock">
+    <div class="cartridges" role="group" aria-label={home.demo}>
+      {demos.map(({ id, name, href, on, off }, index) => (
+        <button type="button" aria-pressed={index === 0 ? 'true' : 'false'} data-demo={JSON.stringify({ href, on, off })}>
+          <img src={url(`home/demo-${id}.webp`)} width="196" height="128" alt="" />
+          <span>{name}</span>
+          <i></i>
+        </button>
+      ))}
+    </div>
+    <button class="flip" type="button" aria-pressed="true" data-flip>
+      <i></i>
+      <span><b>{demos[0].on[0]}</b> <small>{demos[0].on[1]}</small></span>
+    </button>
+    <a class="btn btn-secondary" href={demos[0].href} data-open>{home.lesson} <span aria-hidden="true">→</span></a>
+  </div>
+</section>
+
+<script>
+  import { mountHero } from '../../scripts/home/hero';
+
+  mountHero(document.querySelector<HTMLElement>('[data-hero]')!);
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--home-hero);
+    padding-block: var(--space-6) var(--home-dock-room);
+    overflow: hidden;
+  }
+
+  .machine {
+    position: absolute;
+    top: 50%;
+    right: var(--home-pc-right);
+    width: var(--home-pc);
+    aspect-ratio: 1000 / 720;
+    background: url('../../assets/home-computer.webp') center / 100% 100%;
+    transform: translateY(-54%);
+  }
+
+  :global([data-theme='light']) .machine {
+    background-image: url('../../assets/home-computer-day.webp');
+  }
+
+  canvas {
+    width: 100%;
+    height: 100%;
+    background-color: var(--paper);
+    opacity: 0;
+    transition: opacity var(--duration-slow);
+  }
+
+  canvas[data-ready] {
+    opacity: 1;
+  }
+
+  .inside {
+    position: relative;
+    width: min(100% - 2 * var(--page-gutter), var(--home-width));
+    margin-inline: auto;
+    pointer-events: none;
+  }
+
+  .inside > * {
+    pointer-events: auto;
+    width: fit-content;
+  }
+
+  h1 {
+    font-size: var(--home-title);
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .intro {
+    max-width: var(--home-lead-width);
+    margin-top: var(--space-5);
+    color: var(--color-text-muted);
+    font-size: var(--home-lead);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+
+  .by {
+    margin-top: var(--space-6);
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+  }
+
+  .by :global(a) {
+    color: var(--color-text);
+    font-weight: var(--weight-medium);
+  }
+
+  .dock {
+    position: absolute;
+    right: max(var(--page-gutter), calc(50% - var(--home-width) / 2));
+    bottom: var(--space-6);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
+    border: var(--size-hairline) solid transparent;
+    border-radius: var(--radius-panel);
+    background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--edge) border-box;
+    box-shadow: var(--drop);
+  }
+
+  .cartridges {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .cartridges button {
+    position: relative;
+    width: var(--home-cartridge);
+    height: var(--home-cartridge-height);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-control);
+    background: var(--color-stage);
+    color: var(--home-label);
+    overflow: hidden;
+  }
+
+  .cartridges button[aria-pressed='true'] {
+    box-shadow: var(--home-cartridge-glow);
+  }
+
+  .cartridges img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.62;
+    transition: opacity var(--duration-fast), scale var(--duration-enter) var(--ease-out);
+  }
+
+  .cartridges :is(button:hover, [aria-pressed='true']) img {
+    opacity: 1;
+    scale: 1.06;
+  }
+
+  .cartridges span {
+    position: absolute;
+    inset: auto 0 0;
+    padding: var(--space-4) var(--space-2) var(--space-2);
+    background: var(--home-label-veil);
+    font-size: var(--text-tiny);
+    font-weight: var(--weight-strong);
+    line-height: var(--leading-display);
+    text-align: left;
+  }
+
+  .cartridges i {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--switch-gap);
+    background: var(--home-clock);
+    opacity: 0;
+  }
+
+  .cartridges [aria-pressed='true'] i {
+    opacity: 1;
+  }
+
+  .cartridges i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--color-accent);
+    transform: scaleX(var(--done, 0));
+    transform-origin: left;
+  }
+
+  .flip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--size-control-large);
+    padding: 0 var(--space-1);
+    border: none;
+    background: none;
+    text-align: left;
+  }
+
+  .flip i {
+    position: relative;
+    flex: none;
+    width: var(--space-7);
+    height: calc(var(--space-7) * 0.56);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-raised);
+    box-shadow: inset 0 0 0 var(--size-hairline) var(--color-control-line);
+    transition: background var(--duration-fast), box-shadow var(--duration-fast);
+  }
+
+  .flip i::after {
+    content: '';
+    position: absolute;
+    top: var(--switch-gap);
+    left: var(--switch-gap);
+    height: calc(100% - 2 * var(--switch-gap));
+    aspect-ratio: 1;
+    border-radius: var(--radius-full);
+    background: var(--home-label);
+    box-shadow: var(--shadow-subtle);
+    transition: translate var(--duration-fast) var(--ease-out);
+  }
+
+  .flip[aria-pressed='true'] i {
+    background: var(--lens);
+    box-shadow: var(--lens-shadow);
+  }
+
+  .flip[aria-pressed='true'] i::after {
+    translate: calc(var(--space-7) * 0.44);
+  }
+
+  .flip span {
+    flex: 0 1 var(--home-says);
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    line-height: var(--leading-tight);
+  }
+
+  .flip b {
+    display: block;
+    color: var(--color-text);
+    font-weight: var(--weight-strong);
+  }
+
+  .flip small {
+    font-size: var(--text-small);
+  }
+
+  @media (width <= 78rem) {
+    .dock { gap: var(--space-3); }
+    .cartridges button { width: var(--home-cartridge-small); }
+  }
+
+  @media (width < 64rem) {
+    .hero {
+      justify-content: flex-start;
+      min-height: 0;
+      padding-block: var(--space-2) var(--space-6);
+    }
+
+    .machine {
+      position: relative;
+      inset: auto;
+      width: 100%;
+      max-width: var(--home-width);
+      margin: 0 auto calc(-1 * var(--space-5));
+      transform: none;
+    }
+
+    .dock {
+      position: relative;
+      inset: auto;
+      width: fit-content;
+      max-width: calc(100% - 2 * var(--page-gutter));
+      margin: 0 auto var(--space-6);
+    }
+
+    .flip { min-width: 0; }
+    .inside { order: 1; }
+  }
+
+  @media (width <= 44rem) {
+    .machine {
+      width: 128%;
+      margin: 0 0 calc(-1 * var(--space-3)) -14%;
+    }
+
+    .dock {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      width: auto;
+      margin-inline: var(--page-gutter);
+      padding: var(--space-2);
+    }
+
+    .cartridges { width: 100%; }
+    .cartridges button { flex: 1; width: 0; }
+    .flip { flex: 1; }
+    .flip span { flex: 1; }
+    .actions > :global(*) { flex: 1; }
+    .actions { width: 100%; }
+  }
+</style>

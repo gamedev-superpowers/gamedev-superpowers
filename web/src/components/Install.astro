@@ -1,97 +1,345 @@
 ---
-import { totals } from '../lib/handbook';
-import { fill } from '../lib/fill';
-import { repository, url } from '../lib/site';
-import { pageLanguage } from '../lib/translations';
+// The plugin: how to install it, and three complaints worked through the way an agent does with it.
+import { stillUrl } from '../lib/handbook';
+import { repository, repositoryUrl, url } from '../lib/site';
+import { lessonOrFallback, pageLanguage } from '../lib/translations';
 import Command from './Command.astro';
-import SkillRack from './SkillRack.astro';
 import Tabs from './Tabs.astro';
 
-const { t: { install } } = pageLanguage(Astro.url.pathname);
+const { language, t: { install } } = pageLanguage(Astro.url.pathname);
 const targets = [
-  {
-    name: 'Claude Code',
-    note: install.claudeNote,
-    commands: [`/plugin install gamedev-superpowers --marketplace ${repository}`],
-  },
-  {
-    name: 'Codex',
-    note: install.codexNote,
-    commands: [`codex plugin marketplace add ${repository}`, 'codex plugin add gamedev-superpowers@gamedev-superpowers'],
-  },
-  {
-    name: install.otherAgents,
-    note: install.otherNote,
-    commands: [`npx skills add ${repository}`],
-  },
+  { name: 'Claude Code', command: `/plugin install gamedev-superpowers --marketplace ${repository}` },
+  { name: 'Codex', command: `codex plugin marketplace add ${repository}\ncodex plugin add gamedev-superpowers@gamedev-superpowers` },
+  { name: install.otherAgents, command: `npx skills add ${repository}` },
 ];
+// What each run shows is the advice and the check of its lesson, in short.
+const LESSONS = ['jump-arcs-from-height-and-time', 'tunneling', 'input-buffering'];
+const runs = install.runs.map((run, index) => ({ ...run, lesson: lessonOrFallback(language, LESSONS[index]) }));
 ---
 
-<section class="container section" id="install">
-  <div class="layout">
+<section class="plugin" id="install">
+  <div class="panel">
     <div class="copy">
-      <p class="kicker">{install.kicker}</p>
       <h2 set:html={install.title} />
-      <p class="lead">
-        {fill(install.text, { lessons: totals.lessons, chapters: totals.chapters })}
-      </p>
-      <div class="commands">
-        <Tabs id="install" label={install.choose} tabs={targets.map(({ name }) => name)} />
+      <p>{install.text}</p>
+      <a class="btn btn-secondary" href={`${repositoryUrl}-plugin#readme`}>{install.how} <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="terminal" data-terminal>
+      <img class="robot" src={url('home/robot-sit.webp')} width="259" height="355" alt="" loading="lazy" data-robot />
+      <div class="tabs"><Tabs id="install" label={install.choose} tabs={targets.map(({ name }) => name)} /></div>
+      <div class="panels commands">
+        {targets.map(({ command }, index) => (
+          <div role="tabpanel" id={`install-panel-${index}`} aria-labelledby={`install-tab-${index}`} data-active={index === 0 || undefined}>
+            <Command text={command} />
+          </div>
+        ))}
+      </div>
+      <div class="log">
         <div class="panels">
-          {targets.map(({ note, commands }, index) => (
-            <div class="panel" role="tabpanel" id={`install-panel-${index}`} aria-labelledby={`install-tab-${index}`} data-active={index === 0 || undefined}>
-              <p>{note}</p>
-              {commands.map((text) => <Command text={text} />)}
+          {runs.map(({ ask, steps, check, lesson }, index) => (
+            <div class="run" data-run data-active={index === 0 || undefined}>
+              <p class="ask"><span data-ask>{ask}</span><i></i></p>
+              <div class="lesson" data-step>
+                <img src={stillUrl(lesson.slug)} width="768" height="480" alt="" loading="lazy" />
+                <p>{install.reads} <b>{lesson.name}</b></p>
+              </div>
+              <ul>
+                {steps.map(([name, text]) => <li data-step><u></u><b>{name}</b> <span>{text}</span></li>)}
+              </ul>
+              <p class="check" data-step><u></u><span><b>{install.checks}</b> {check}</span></p>
             </div>
           ))}
         </div>
+        <div class="examples" role="group" aria-label={install.example}>
+          {runs.map(({ ask }, index) => <button type="button" aria-pressed={index === 0 ? 'true' : 'false'} aria-label={ask} data-example><i></i></button>)}
+        </div>
       </div>
-      <a class="roadmap link-quiet" href={url('roadmap/')}>{install.roadmap}</a>
     </div>
-    <SkillRack />
   </div>
 </section>
 
+<script>
+  import { mountTerminal } from '../scripts/home/terminal';
+
+  mountTerminal(document.querySelector<HTMLElement>('[data-terminal]')!);
+</script>
+
 <style>
-  .layout {
+  .plugin {
+    width: min(100% - 2 * var(--page-gutter), var(--home-width));
+    margin-inline: auto;
+    padding-top: var(--home-section);
+  }
+
+  .panel {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
     gap: var(--space-7);
     align-items: center;
+    padding: var(--space-8) var(--space-7) var(--space-7);
+    border: var(--size-hairline) solid transparent;
+    border-radius: var(--console-radius);
+    background: var(--home-panel) padding-box, linear-gradient(var(--panel), var(--panel)) padding-box, var(--edge) border-box;
+    box-shadow: var(--drop);
   }
 
-  .copy,
-  .panel {
-    display: grid;
-    gap: var(--space-3);
+  h2 {
+    font-size: var(--home-heading);
+    line-height: var(--leading-display);
   }
 
-  .roadmap { font-size: var(--text-small); width: fit-content; }
+  .copy p {
+    max-width: var(--home-lead-width);
+    margin-block: var(--space-4) var(--space-6);
+    color: var(--color-text-muted);
+    font-size: var(--text-lead);
+  }
+
+  /* A terminal is dark in both themes. */
+  .terminal {
+    position: relative;
+    border: var(--size-hairline) solid transparent;
+    border-radius: var(--radius-panel);
+    background: linear-gradient(var(--home-terminal), var(--home-terminal)) padding-box, var(--home-terminal-edge) border-box;
+    box-shadow: var(--drop);
+    color: var(--color-text);
+    color-scheme: dark;
+  }
+
+  .robot {
+    position: absolute;
+    right: var(--space-6);
+    bottom: calc(100% - var(--space-6));
+    width: var(--home-robot);
+    height: auto;
+    pointer-events: none;
+  }
+
+  .robot[data-hop] {
+    animation: hop var(--duration-enter) var(--ease-out);
+  }
+
+  @keyframes hop {
+    30% { transform: translateY(var(--home-hop)) rotate(3deg); }
+    62% { transform: none; }
+    78% { transform: translateY(calc(var(--home-hop) / 4)); }
+  }
+
+  .tabs {
+    padding: var(--space-3);
+    border-bottom: var(--size-hairline) solid var(--color-line);
+  }
 
   .commands {
-    min-width: 0;
-    margin-top: var(--space-3);
-    padding: var(--space-4);
-    background: var(--glass);
-    border: var(--size-hairline) solid var(--glass-edge);
-    border-radius: var(--radius-panel);
+    padding: var(--space-3) var(--space-3) 0;
   }
 
-  .panel {
-    align-content: start;
-    padding-top: var(--space-4);
+  .commands > :not([data-active]) {
+    display: none;
   }
 
-  .panel:not([data-active]) { display: none; }
+  .log {
+    padding: var(--space-4) var(--space-5);
+  }
 
-  .panel p {
+  .ask {
+    display: flex;
+    align-items: center;
+    min-height: var(--home-ask);
+    font-family: var(--font-code);
+    font-size: var(--text-body);
+  }
+
+  .ask::before {
+    content: '>';
+    margin-right: var(--space-3);
+    color: var(--color-accent);
+  }
+
+  .ask span {
+    white-space: pre-wrap;
+  }
+
+  .ask i {
+    width: var(--space-2);
+    height: var(--space-4);
+    margin-left: var(--space-1);
+    background: var(--color-accent);
+    opacity: 0;
+  }
+
+  .run[data-typing] .ask i {
+    opacity: 1;
+  }
+
+  .run[data-typing='waiting'] .ask i {
+    animation: blink var(--duration-scene) steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  .lesson {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+    padding: var(--space-2);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    box-shadow: inset 0 0 0 var(--size-hairline) var(--color-line);
+  }
+
+  .lesson img {
+    width: var(--home-still);
+    height: auto;
+    border-radius: var(--radius-control-inner);
+  }
+
+  .lesson p {
     color: var(--color-text-muted);
     font-size: var(--text-small);
+    line-height: var(--leading-tight);
   }
 
-  @media (max-width: 62rem) {
-    .layout {
+  .lesson b {
+    display: block;
+    color: var(--color-text);
+    font-size: var(--text-lead);
+    font-weight: var(--weight-strong);
+  }
+
+  ul {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+
+  li,
+  .check {
+    display: grid;
+    grid-template-columns: var(--home-tick) var(--home-cause) minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: baseline;
+    color: var(--color-text-muted);
+    font-size: var(--text-small);
+    line-height: var(--leading-snug);
+  }
+
+  .check {
+    grid-template-columns: var(--home-tick) minmax(0, 1fr);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--size-hairline) solid var(--color-line);
+  }
+
+  :is(li, .check) b {
+    color: var(--color-text);
+    font-weight: var(--weight-strong);
+  }
+
+  u {
+    align-self: start;
+    display: block;
+    width: var(--home-tick);
+    height: var(--home-tick);
+    border-radius: var(--radius-full);
+    background: var(--home-terminal-done);
+  }
+
+  u::before {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--home-terminal-tick);
+    clip-path: polygon(24% 52%, 32% 43%, 44% 56%, 68% 29%, 76% 37%, 44% 72%);
+  }
+
+  /* While it plays, a step waits below, then turns, then gets its tick. */
+  .run[data-playing] [data-step] {
+    opacity: 0;
+    translate: 0 var(--space-2);
+  }
+
+  .run[data-playing] [data-step][data-state] {
+    opacity: 1;
+    translate: none;
+    transition: opacity var(--duration-slow), translate var(--duration-slow) var(--ease-out);
+  }
+
+  .run[data-playing] [data-state='busy'] u {
+    background: conic-gradient(var(--color-accent) 25%, var(--color-line-strong) 0);
+    mask: radial-gradient(circle, transparent 54%, currentcolor 58%);
+    animation: turn var(--duration-scene) linear infinite;
+  }
+
+  .run[data-playing] [data-state='busy'] u::before {
+    visibility: hidden;
+  }
+
+  .run[data-playing] [data-state='done'] u {
+    animation: pop var(--duration-slow) var(--ease-pop);
+  }
+
+  @keyframes turn {
+    to { rotate: 1turn; }
+  }
+
+  @keyframes pop {
+    from { scale: 0.4; }
+  }
+
+  .examples {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .examples button {
+    flex: 1;
+    padding: var(--space-2) 0;
+    border: none;
+    background: none;
+  }
+
+  .examples i {
+    display: block;
+    height: var(--switch-gap);
+    border-radius: var(--radius-full);
+    background: linear-gradient(var(--color-accent), var(--color-accent)) no-repeat 0 0 / calc(var(--done, 0) * 100%) 100% var(--color-line-strong);
+  }
+
+  .examples button:hover i {
+    background-color: var(--color-control-line);
+  }
+
+  @media (width < 64rem) {
+    .panel {
       grid-template-columns: minmax(0, 1fr);
+      gap: var(--size-gap);
     }
+  }
+
+  @media (width <= 44rem) {
+    .plugin { padding-top: var(--space-8); }
+
+    .panel {
+      padding: var(--space-6) var(--space-3) var(--space-3);
+    }
+
+    .copy { padding-inline: var(--space-2); }
+
+    .robot {
+      right: var(--space-2);
+      bottom: calc(100% - var(--space-2));
+      width: var(--home-robot-small);
+    }
+
+    .log { padding-inline: var(--space-4); }
+
+    li { grid-template-columns: var(--home-tick) minmax(0, 1fr); }
+    li span { grid-column: 2; margin-top: calc(-1 * var(--space-2)); }
   }
 </style>
