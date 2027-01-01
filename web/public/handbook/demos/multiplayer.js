@@ -33,15 +33,15 @@
   }
 
   timeline('rpc-replication', 6, [range('join', 'Player joins at', 0, 4, 2.5, 0.1, ' s'), range('open', 'Gate opens at', 0.5, 3, 1.5, 0.1, ' s')],
-    'The two marks on the line are the gate opening and the player joining. Make the player join first and both pictures work.', (c, t, p) => {
+    'The blue robot is in the match when the gate opens, and a second player joins later. Watch the gate change as the picture switches to the screen of the new player. Then let that player join before the gate opens, and both ways work.', (c, t, p) => {
       const joined = t >= p.join, fired = t >= p.open;
-      const lanes = [0, 1].map((i) => ({ missed: joined && p.join > p.open && !i, open: joined && fired && (i || p.join <= p.open) }));
-      const verdict = ({ missed, open }) => (!joined ? 'waiting for the player' : missed ? 'never saw the gate open' : open ? 'the gate is open' : 'the gate is still closed');
+      const lanes = [0, 1].map((i) => ({ missed: joined && p.join > p.open && !i, open: fired && (!joined || i || p.join <= p.open) }));
+      const verdict = ({ missed, open }) => (missed ? 'never got the message' : open ? 'the gate is open' : 'the gate is closed');
       U.lanes(c, H, [
         { label: 'send one message', good: false, verdict: verdict(lanes[0]), verdictGood: lanes[0].missed ? false : null, caption: 'whoever joins later never hears about the gate' },
-        { label: 'share the state of the gate', good: true, verdict: verdict(lanes[1]), verdictGood: lanes[1].open ? true : null, caption: 'a late player is told how the world looks right now' },
+        { label: 'share the state of the gate', good: true, verdict: verdict(lanes[1]), verdictGood: joined && lanes[1].open ? true : null, caption: 'a late player is told how the world looks right now' },
       ], (c, w, h, i) => {
-        const { open, missed } = lanes[i], ground = h - 46, gate = 400, start = Math.max(p.join, i || p.join <= p.open ? p.open : 99);
+        const { open, missed } = lanes[i], ground = h - 46, gate = 400, start = p.open;
         U.world(c, 0, 28, w, h - 28, { theme: 'castle', line: ground - 28, ground: true, seed: 3 });
         U.torch(c, 250, ground - 34, t); U.torch(c, 540, ground - 34, t + 2);
         const lift = open ? U.clamp((t - start) * 2, 0, 1) : 0;
@@ -51,12 +51,18 @@
         for (let k = 0; k < 4; k++) box(c, gate - 30, ground - 66 + k * 20 - lift * 66, 60, 3, missed ? coral : '#8b98a0');
         c.restore();
         U.wall(c, gate - 46, ground - 90, 92, 14);
+        const inside = 330 + U.clamp((t - p.open - 0.4) * 1.3, 0, 1) * 250, going = inside > 330 && inside < 580;
+        U.shadow(c, inside, ground); U.hero(c, inside, ground, { h: 38, color: U.C.blue, run: going ? inside * 0.12 : null });
+        U.tag(c, 12, 46, joined ? 'the screen of the new player' : 'the screen of a player inside', joined ? (missed ? coral : lilac) : U.C.blue, 'left');
         if (joined) {
-          const walk = U.clamp((t - p.join) * 1.1, 0, 1), pass = open ? U.clamp((t - Math.max(start + 0.4, p.join + 0.9)) * 0.7, 0, 1) : 0, x = 60 + walk * 270 + pass * 220;
+          const walk = U.clamp((t - p.join) * 1.1, 0, 1), pass = open ? U.clamp((t - Math.max(start + 0.4, p.join + 0.9)) * 0.7, 0, 1) : 0, x = 60 + walk * 225 + pass * 245;
           U.shadow(c, x, ground); U.hero(c, x, ground, { h: 38, color: missed ? coral : i ? lilac : mint, run: (walk < 1) || (pass > 0 && pass < 1) ? x * 0.12 : null, hurt: missed && walk === 1 });
           if (missed && walk === 1) U.text(c, '?', x, ground - 46, ink, 16, 'center', U.MONO);
         }
-        clock(c, h - 26, t / 6, [p.open / 6, p.join / 6], i ? lilac : coral);
+        clock(c, h - 22, t / 6, [p.open / 6, p.join / 6], i ? lilac : coral);
+        const first = p.open <= p.join;
+        U.text(c, 'gate opens', 20 + p.open * 100 + (first ? 4 : -4), h - 31, ink, 10, first ? 'right' : 'left');
+        U.text(c, U.phone ? 'joins' : 'second player joins', 20 + p.join * 100 + (first ? -4 : 4), h - 31, ink, 10, first ? 'left' : 'right');
       });
     });
 
