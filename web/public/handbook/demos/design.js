@@ -116,19 +116,20 @@
   // ---------- Fitts's law ----------
   define('fitts-law', {
     h: 400, fidelity: 'model',
-    modelNote: 'Simulates cursor travel and overshoot using the Fitts’s law index-of-difficulty formula rather than recording your own pointer movements.',
+    modelNote: 'Simulates cursor travel and overshoot using the Fitts’s law index-of-difficulty formula rather than recording your own pointer movements. Faster moves land less exactly, and how much less is made up.',
     hint: 'A simulated hand moves from the center to each button. The time follows Fitts’s law: far and small targets are slower, and a miss costs a correction.',
     params: [{ k: 'w', label: 'Top: button size', min: 10, max: 60, step: 2, v: 16, unit: ' px' }, { k: 'd', label: 'Top: distance', min: 80, max: 280, step: 10, v: 250, unit: ' px' },
       { k: 'assist', label: 'Bottom: target magnetism', type: 'bool', v: true }],
-    init: () => ({ t: 0, k: 0, mv: [null, null], log: [[], []] }),
+    init: () => ({ t: 0, k: 0, mv: [null, null], log: [[], []], key: '' }),
     setup(i, P) { return i ? { w: 46, d: 120 } : { w: P.w, d: P.d }; },
-    update(S, dt, P) {
-      S.t += dt;
-      [0, 1].forEach((i) => { const c = this.setup(i, P); let m = S.mv[i];
-        if (!m) { const ang = U.hash(S.k, i, 5) * Math.PI * 2, tx = Math.cos(ang) * c.d, ty = Math.sin(ang) * c.d * 0.45, ID = Math.log2(c.d / c.w + 1), mt = 0.1 + 0.15 * ID;
-          const sd = 0.06 * c.d, lx = tx + sd * gauss(S.k, i + 1), ly = ty + sd * 0.6 * gauss(S.k, i + 7); let miss = Math.abs(lx - tx) > c.w / 2 || Math.abs(ly - ty) > c.w * 0.35;
+    aim(S, i, P) { const c = this.setup(i, P), ang = U.hash(S.k, i, 5) * Math.PI * 2, tx = Math.cos(ang) * c.d, ty = Math.sin(ang) * c.d * 0.45, ID = Math.log2(c.d / c.w + 1), mt = 0.1 + 0.15 * ID;
+          const sd = 0.015 * c.d / mt, lx = tx + sd * gauss(S.k, i + 1), ly = ty + sd * 0.6 * gauss(S.k, i + 7); let miss = Math.abs(lx - tx) > c.w / 2 || Math.abs(ly - ty) > c.w * 0.35;
           if (i && P.assist && Math.hypot(lx - tx, ly - ty) < c.w) miss = false;
-          m = S.mv[i] = { t0: S.t, tx, ty, lx, ly, mt, miss, total: mt + (miss ? 0.1 + 0.15 * Math.log2(Math.hypot(lx - tx, ly - ty) / (c.w / 2) + 1) + 0.15 : 0), ID }; S.k++; }
+          S.k++; return { t0: S.t, tx, ty, lx, ly, mt, miss, total: mt + (miss ? 0.1 + 0.15 * Math.log2(Math.hypot(lx - tx, ly - ty) / (c.w / 2) + 1) + 0.15 : 0), ID }; },
+    update(S, dt, P) {
+      S.t += dt; const key = `${P.w} ${P.d} ${P.assist}`;
+      if (key !== S.key) { S.key = key; S.k = 180; S.mv = [null, null]; S.log = [0, 1].map((i) => Array.from({ length: 20 }, () => this.aim(S, i, P))); } // 20 moves that miss about as often as thousands of them do
+      [0, 1].forEach((i) => { const m = S.mv[i] ||= this.aim(S, i, P);
         if (S.t - m.t0 > m.total + 0.35) { S.log[i].push(m); if (S.log[i].length > 20) S.log[i].shift(); S.mv[i] = null; } });
     },
     draw(ctx, S, P, W, H) {
@@ -136,7 +137,7 @@
       const a = stats(0), b = stats(1), names = ['sword', 'flask', 'shield', 'key', 'heart', 'bolt'];
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'small and far buttons', good: false, verdict: `${a.t} ms per click, ${a.miss}% missed`, caption: 'the hand must slow down, and it often goes too far' },
+        { label: 'small and far buttons', good: false, verdict: `${a.t} ms per click, ${a.miss}% missed`, caption: 'the hand needs longer, and it still goes too far now and then' },
         { label: 'big and near buttons', good: true, verdict: `${b.t} ms per click, ${b.miss}% missed`, verdictGood: b.t < a.t, caption: 'the same task in one quick movement' },
       ], (ctx, w, h, i) => {
         const scene = 430, sx = 0.7, sy = 0.56, cx = scene / 2, cy = h / 2 + 4, m = S.mv[i], set = this.setup(i, P), tone = i ? C.good : C.accent;
