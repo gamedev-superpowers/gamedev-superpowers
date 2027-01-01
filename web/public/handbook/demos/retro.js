@@ -1,4 +1,4 @@
-// One indexed island, viewed as a palette, a sheet of patterns and a bank of camera angles.
+// An indexed island baked from a bank of camera angles, and a dithered planet.
 (() => {
   const { U, define } = window.Demo;
   const { C } = U;
@@ -6,8 +6,6 @@
   // Ink, rock, grass, sand, sky, clouds, tower, roof, then deep water and three cycling highlights.
   const day = ['#192643', '#4a4c60', '#956454', '#295446', '#589047', '#adcb59', '#f7cb82', '#629bd0',
     '#a6dcea', '#fff7cd', '#c04440', '#ff7952', '#246298', '#288bb9', '#44c6cf', '#aaf2dc'];
-  const night = ['#100f24', '#2d2546', '#553c61', '#143146', '#215563', '#4a9190', '#bb8191', '#1a214c',
-    '#383671', '#ffde89', '#942b59', '#eb6376', '#151e46', '#243675', '#315d93', '#64bfcf'];
   const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const threshold = (x, y) => (bayer[(x & 3) + (y & 3) * 4] + 0.5) / 16;
   const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -115,35 +113,6 @@
     return pixels;
   }
 
-  define('palette-tricks', {
-    h: 308, tip: 'Point at a swatch to find every pixel using it',
-    hint: 'Both pictures read the same bytes. Change the second palette or stop the three sea highlights from rotating.',
-    params: [{ k: 'night', label: 'Night palette on the right', type: 'bool', v: true },
-      { k: 'rate', label: 'Cycle speed', min: 0, max: 12, step: 1, v: 5, unit: ' slots/s' }],
-    init: () => ({ t: 0, pixels: island(0.55), surfaces: [canvas(W, H), canvas(W, H)] }),
-    update(s, dt) { s.t += dt; },
-    draw(c, s, P, w, h, I) {
-      const m = I?.mouse, hover = m?.inside && m.y >= 252 && m.y < 280 ? Math.floor((m.x % 320) / 20) : -1;
-      U.clear(c, h);
-      U.pair(c, h, [
-        { label: 'one index per pixel', verdict: '17,920 indices · 16 colors', caption: 'each square below is one entry in the color table' },
-        { label: P.night ? 'swap to night' : 'same palette', good: true, verdict: '0 indices rewritten', caption: 'only the last three entries rotate to move the waves' },
-      ], (ctx, width, top, bottom, i) => {
-        const base = i && P.night ? night : day, pal = base.slice(), phase = s.t * P.rate;
-        if (i) for (let j = 0; j < 3; j++) {
-          const a = (j + Math.floor(phase)) % 3;
-          pal[13 + j] = U.mix(base[13 + a], base[13 + (a + 1) % 3], phase % 1);
-        }
-        const active = pal.map((color, j) => hover < 0 ? color : hover === j ? C.ink : U.mix(color, C.bg, 0.75));
-        U.blit(ctx, paint(s.surfaces[i], s.pixels, active), 0, top, width, 224);
-        pal.forEach((color, j) => {
-          ctx.fillStyle = color; ctx.fillRect(j * 20 + 1, 258, 18, 16);
-          if (hover === j || (i && j >= 13 && P.rate)) { ctx.fillStyle = hover === j ? C.ink : C.info; ctx.fillRect(j * 20, 276, 20, 2); }
-        });
-      });
-    },
-  });
-
   // In the four-color mode the top two bits of a map entry select a palette.
   // Two tiles with different colors can then share the same two-bit pattern.
   const sets = [[0, 7, 8, 9], [0, 12, 13, 15], [0, 3, 4, 5], [0, 10, 11, 9]];
@@ -189,71 +158,6 @@
   const error = colors.map(a => colors.map(b => a.reduce((sum, v, k) => sum + (v - b[k]) ** 2, 0)));
   const paletteCosts = sets.map(set => error.map(row => Math.min(...set.map(id => row[id]))));
   const paletteSlots = sets.map((set, p) => error.map((row, i) => set.findIndex(id => row[id] === paletteCosts[p][i])));
-  // Keep the most used tiles. Approximate each remaining pattern by its nearest
-  // representative in RGB, abandoning comparisons as soon as they lose.
-  function squeeze(P) {
-    const bank = library(), source = pack(island(P.angle * Math.PI / 180), bank);
-    const order = bank.tiles.map((_, i) => i).sort((a, b) => bank.uses[b] - bank.uses[a]);
-    const tiles = order.slice(0, P.budget).map(i => bank.tiles[i]), lookup = [];
-    order.forEach((id, rank) => {
-      if (rank < tiles.length) { lookup[id] = rank; return; }
-      let best = Infinity;
-      const a = bank.tiles[id];
-      tiles.forEach((b, j) => {
-        let cost = 0;
-        for (let k = 0; k < 64 && cost < best; k++) cost += error[a[k]][b[k]];
-        if (cost < best) { best = cost; lookup[id] = j; }
-      });
-    });
-    const map = source.map(id => lookup[id]), uses = tiles.map(() => 0);
-    map.forEach(id => uses[id]++);
-    const sheet = canvas(16 * 9, 12 * 9), indices = new Uint8Array(sheet.width * sheet.height).fill(255);
-    tiles.forEach((tile, j) => {
-      const start = j % 16 * 9 + Math.floor(j / 16) * 9 * sheet.width;
-      for (let y = 0; y < 8; y++) indices.set(tile.subarray(y * 8, y * 8 + 8), start + y * sheet.width);
-    });
-    paint(sheet, indices, day);
-    return { t: 0, map, uses, sheet, exact: order.length, picture: unpack(map, tiles),
-      repeated: tiles.map((_, i) => i).filter(i => uses[i] > 1 && tiles[i].some(color => color !== tiles[i][0])) };
-  }
-
-  define('tile-reuse', {
-    h: 280, tip: 'Point at the picture or the tile sheet to trace a pattern',
-    hint: 'Each outlined square reads the same 8 × 8 pattern. Cut the budget until details start borrowing the wrong tile.',
-    params: [{ k: 'budget', label: 'Tile budget', min: 16, max: 192, step: 8, v: 192, reset: true },
-      { k: 'angle', label: 'View', min: 0, max: 360, step: 15, unit: '°', v: 30, reset: true }],
-    init: squeeze,
-    update(s, dt) { s.t += dt; },
-    draw(c, s, P, w, h, I) {
-      const m = I?.mouse, count = s.uses.length, bytes = count * 32 + CELLS;
-      let id = s.repeated[Math.floor(s.t / 1.3) % s.repeated.length] ?? 0;
-      if (m?.inside && m.y >= 28 && m.y < 252) {
-        if (m.x < 320) id = s.map[Math.floor(m.x / 16) + COLS * Math.floor((m.y - 28) / 16)];
-        else if (m.x >= 336 && m.x < 624 && m.y >= 32) {
-          const j = Math.floor((m.x - 336) / 18) + 16 * Math.floor((m.y - 32) / 18);
-          if (j < count) id = j;
-        }
-      }
-      const outline = (ctx, x, y) => {
-        ctx.fillStyle = C.accent + '55'; ctx.fillRect(x, y, 16, 16);
-        ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, 14, 14);
-      };
-      U.clear(c, h);
-      U.pair(c, h, [
-        { label: '280 tiles on screen', verdict: '8,960 bytes as a 4-bit bitmap', caption: `the highlighted pattern appears ${s.uses[id]} time${s.uses[id] === 1 ? '' : 's'}` },
-        { label: `${s.exact} unique patterns`, good: count === s.exact, verdict: `${count} stored + map · ${bytes.toLocaleString('en-US')} bytes`,
-          caption: count === s.exact ? '32 bytes per pattern plus one byte per square' : `${s.exact - count} patterns replaced by their closest match` },
-      ], (ctx, width, top, bottom, i) => {
-        if (i) {
-          U.blit(ctx, s.sheet, 16, 32, 288, 216); outline(ctx, 16 + id % 16 * 18, 32 + Math.floor(id / 16) * 18);
-        } else {
-          U.blit(ctx, s.picture, 0, top, width, 224);
-          s.map.forEach((j, index) => { if (j === id) outline(ctx, index % COLS * 16, top + Math.floor(index / COLS) * 16); });
-        }
-      });
-    },
-  });
-
   // Bake at most one new view per tick. All angle counts use subsets of the
   // same 32 directions. Each bank stores 16-bit references into one tile pool.
   function bake(bank, index) {

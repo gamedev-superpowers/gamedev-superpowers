@@ -5,13 +5,6 @@
   const paper = (c, W, h, col = [0.94, 0.018, 85]) => { c.fillStyle = css(col); c.fillRect(0, 0, W, h); };
   const low = (c, x, y, w, h, n, fn) => { const s = U.surface(n, Math.round((n * h) / w)), q = s.getContext('2d', { willReadFrequently: true }); fn(q, s.width, s.height); c.imageSmoothingEnabled = false; c.drawImage(s, x, y, w, h); c.imageSmoothingEnabled = true; return s; };
 
-  define('pixel-clusters', {
-    hint: 'Switch between directional and pillow shading. Same colors, same outline. Then look at the curve and find its dent.',
-    h: 340, params: [select('m', 'Shading', [['pillow', 'Pillow'], ['light', 'Directional']]), toggle('l', 'Mark the dent')],
-    note: (P) => `${P.m === 'pillow' ? 'Pillow: the shade follows the outline and the light comes from nowhere. It is a cushion.' : 'Directional: the clusters follow a light at the upper left. It is a ball.'} Right: the upper curve has step lengths that jump about, the lower one changes evenly.`,
-    draw(c, S, P, W, h) { paper(c, W, h, [0.3, 0.03, 265]); Kit.orb(c, 34, 42, 256, 32, Kit.ramp(28, 6, { shift: 50, C: 0.15 }), P.m); const px = 12, run = (steps, y0) => { let x = 0, y = 0; steps.forEach((n, i) => { const bad = P.l && y0 < 100 && (i === 2 || i === 4); c.fillStyle = bad ? INK.mark : css([0.92, 0.04, 90]); for (let k = 0; k < n; k++) c.fillRect(350 + (x + k) * px, y0 + y * px, px - 1, px - 1); x += n; y++; }); }; run([7, 4, 1, 4, 1, 2, 1, 1], 44); run([7, 4, 3, 2, 2, 1, 1, 1], 206); U.text(c, 'dented', 350, 168, { size: 14, w: 600 }); U.text(c, 'clean', 350, 330, { size: 14, w: 600 }); } });
-
-
   const BAY = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
   function ditherTo(q, w, h, cols, m) { const im = q.getImageData(0, 0, w, h), d = im.data, L = new Float32Array(w * h), n = cols.length; for (let i = 0; i < L.length; i++) L[i] = clamp((U.toOk(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]).L - cols[0][0]) / (cols[n - 1][0] - cols[0][0])) * (n - 1); const R = U.rng(1), rgb = cols.map((k) => U.rgb(...k)); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let v = L[i]; if (m === 'bayer') v += BAY[(y % 8) * 8 + (x % 8)] / 64 - 0.5; if (m === 'noise') v += R() - 0.5; const k = clamp(Math.round(v), 0, n - 1); if (m === 'fs') { const e = v - k; if (x + 1 < w) L[i + 1] += (e * 7) / 16; if (y + 1 < h) { if (x) L[i + w - 1] += (e * 3) / 16; L[i + w] += (e * 5) / 16; if (x + 1 < w) L[i + w + 1] += e / 16; } } [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]] = rgb[k]; } q.putImageData(im, 0, 0); }
   Kit.ditherTo = ditherTo;
