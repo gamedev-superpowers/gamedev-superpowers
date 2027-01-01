@@ -1,5 +1,5 @@
 // Paintings gallery room: circular painter's lens over each masterwork and a 24-painting filmstrip.
-import { animationLoop, make, prefersCalm } from './canvas';
+import { animationLoop, make } from './canvas';
 
 interface PaintingItem {
   id: string;
@@ -43,7 +43,6 @@ export function mountPaintings(root: HTMLElement) {
   const textEl = root.querySelector<HTMLElement>('[data-p-text]')!;
   const stealEl = root.querySelector<HTMLElement>('[data-p-steal]')!;
   const lessonsEl = root.querySelector<HTMLElement>('[data-p-lessons]')!;
-  const calm = prefersCalm();
 
   let at = 0;
   let view: PaintingItem['view'] = list[0]?.view ?? 'edges';
@@ -121,7 +120,7 @@ export function mountPaintings(root: HTMLElement) {
       if (btn) {
         film.scrollTo({
           left: btn.offsetLeft + btn.offsetWidth / 2 - film.clientWidth / 2,
-          behavior: calm ? 'auto' : 'smooth',
+          behavior: 'smooth',
         });
       }
     }
@@ -145,11 +144,9 @@ export function mountPaintings(root: HTMLElement) {
     }, 1200);
   });
 
-  if (!calm) {
-    animationLoop(pic, (t) => {
-      if (!touched) putLens(0.5 + 0.26 * Math.sin(t * 0.42), 0.42 + 0.2 * Math.sin(t * 0.63 + 1));
-    });
-  }
+  animationLoop(pic, (t) => {
+    if (!touched) putLens(0.5 + 0.26 * Math.sin(t * 0.42), 0.42 + 0.2 * Math.sin(t * 0.63 + 1));
+  });
 
   filmButtons.forEach((btn, idx) => btn.addEventListener('click', () => select(idx, true, true)));
   film.addEventListener('keydown', (event) => {

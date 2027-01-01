@@ -20,7 +20,7 @@ export function mountHero(hero: HTMLElement) {
   let computer: Computer | undefined;
   let demo = 0;
   let on = true;
-  let auto = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let auto = true;
 
   function show() {
     const [title, text] = demos[demo][on ? 'on' : 'off'];

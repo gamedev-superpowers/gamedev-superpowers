@@ -107,7 +107,6 @@ function hat(brush: Brush, { hat: kind, shade }: Camper) {
 export async function mountCamp(canvas: HTMLCanvasElement, folder: string, seat: HTMLElement): Promise<Camp> {
   const [crew, ground, ...trees] = await Promise.all(['campers', 'camp-ground', ...FAR_TREES].map((name) => loadImage(`${folder}${name}.webp`)));
   const screen = canvas.getContext('2d')!;
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const campers: Camper[] = [];
   const fire = layer(FIRE_WIDTH, FIRE_HEIGHT);
   const body = layer(CELL, CELL);
@@ -322,7 +321,7 @@ export async function mountCamp(canvas: HTMLCanvasElement, folder: string, seat:
   }
 
   function tick(ms: number) {
-    if (!visible || still) return;
+    if (!visible) return;
     requestAnimationFrame(tick);
     if (ms - last < FRAME_MS) return;
     const dt = Math.min(0.1, (ms - last) / 1000);

@@ -5,7 +5,6 @@
   const { C, clamp, lerp } = U;
   const { T } = GL;
   const W = U.W, STAGE = 400, H = 524;
-  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const TAU = Math.PI * 2;
 
   // ---------------------------------------------------------------- the world, in units. Ten units of height fill every screen
@@ -866,7 +865,7 @@
       }
     });
     // Sprites are served in order and the order turns every frame, so what does not fit is a different one each time.
-    const all = things(S), rest = all.slice(1), turn = calm || !rest.length ? 0 : S.tick % rest.length, order = [all[0], ...rest.slice(turn), ...rest.slice(0, turn)];
+    const all = things(S), rest = all.slice(1), turn = !rest.length ? 0 : S.tick % rest.length, order = [all[0], ...rest.slice(turn), ...rest.slice(0, turn)];
     const lines = new Uint8Array(m.h + 1), shots = new Uint8Array(m.h + 1), limit = free || !m.perLine ? 999 : m.perLine;
     let lost = 0;
     for (const { kind, frame, x, y, shot } of order) {
@@ -940,7 +939,7 @@
     const x = Math.round(X(S.x)), y = Math.round(Y(S.y)), up = Math.sin(S.flap) > 0;
     [[-2, 0], [-1, 0], [0, 0], [1, 0], [2, -1], ...(up ? [[0, -1], [-1, -2], [0, -2]] : [[0, 1], [-1, 1], [-1, 2]])].forEach(([dx, dy]) => on(x + dx, y + dy));
     S.balloons.forEach((b) => { on(X(b.x), Y(b.y)); on(Math.round(X(b.x)), Math.round(Y(b.y)) - 1); });
-    S.flames.forEach((f) => { if (S.tick % 8 < 5 || calm) on(X(f.x), Y(f.y)); });
+    S.flames.forEach((f) => { if (S.tick % 8 < 5) on(X(f.x), Y(f.y)); });
     S.bursts.forEach((b) => { if (b.age < 0.3) [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dx, dy]) => on(X(b.x) + dx, Y(b.y) + dy)); });
     S.fade ||= new Float32Array(n * n);
     g.fillStyle = '#98a08e'; g.fillRect(0, 0, w, w);
@@ -988,7 +987,7 @@
     for (const f of S.flames) stroke('flame', [[f.x + 0.25, f.y], [f.x - 0.05, f.y + 0.15], [f.x - 0.45, f.y], [f.x - 0.05, f.y - 0.15], [f.x + 0.25, f.y]]);
     for (const b of S.bursts) for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, r = 0.2 + b.age * 1.6; stroke('flame', [[b.x + Math.cos(a) * r, b.y + Math.sin(a) * r], [b.x + Math.cos(a) * (r + 0.25 - b.age * 0.4), b.y + Math.sin(a) * (r + 0.25 - b.age * 0.4)]]); }
     S.lines = count;
-    const dim = lift.obj || calm ? 1 : 1 - clamp((count - 150) / 420, 0, 0.45) * (0.6 + 0.4 * Math.sin(S.t * 34));
+    const dim = lift.obj ? 1 : 1 - clamp((count - 150) / 420, 0, 0.45) * (0.6 + 0.4 * Math.sin(S.t * 34));
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#04050a'; g.fillRect(0, 0, w, h);
     g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round';
     for (const [ink, path] of groups) { g.strokeStyle = ink; for (const [wide, light] of [[11, 0.05], [5, 0.14], [1.7, 0.95]]) { g.lineWidth = (wide * h) / 560; g.globalAlpha = light * dim; g.stroke(path); } }

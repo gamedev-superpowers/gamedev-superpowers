@@ -218,7 +218,7 @@ export async function mountComputer(canvas: HTMLCanvasElement, onTime: (time: nu
   }
 
   const film = document.createElement('video');
-  const moves = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  const moves = !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   if (moves) {
     film.muted = film.loop = film.playsInline = true;
     film.src = `${base}pc-film.mp4`;

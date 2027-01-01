@@ -51,8 +51,6 @@ interface World {
   lessons: string[];
 }
 
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = '') => {
   const node = document.createElement(tag);
   node.className = className;
@@ -159,7 +157,7 @@ export function mountLessonMap(map: HTMLElement, chapters: HTMLElement[]) {
     follows = true;
     arrange();
     camera = goal();
-    if (!calm.matches) track.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
+    track.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
     map.dispatchEvent(new CustomEvent('chapter', { detail: world.id }));
   }
 
@@ -208,8 +206,8 @@ export function mountLessonMap(map: HTMLElement, chapters: HTMLElement[]) {
     from = pose().x;
     hero = target;
     follows = true;
-    bumps = bump && !calm.matches;
-    started = calm.matches ? -Infinity : performance.now();
+    bumps = bump;
+    started = performance.now();
     clearTimeout(bumping);
     if (!bumps) return;
     bumping = window.setTimeout(() => {
@@ -257,7 +255,7 @@ export function mountLessonMap(map: HTMLElement, chapters: HTMLElement[]) {
   mountPixelCanvas(canvas, (kit) => ({
     update(dt) {
       if (drag?.moved) return;
-      if (follows) camera += (goal() - camera) * (calm.matches ? 1 : 1 - (1 - FOLLOW) ** dt);
+      if (follows) camera += (goal() - camera) * (1 - (1 - FOLLOW) ** dt);
       else {
         camera = limit(camera + speed * dt);
         speed *= GLIDE ** dt;
@@ -268,7 +266,7 @@ export function mountLessonMap(map: HTMLElement, chapters: HTMLElement[]) {
 
   function paintWorld(kit: PixelKit, context: CanvasRenderingContext2D) {
     if (!width || !height) return;
-    const time = calm.matches ? 0 : performance.now() / 1000;
+    const time = performance.now() / 1000;
     const line = height - FLOOR;
     const scroll = Math.round(camera);
     const seen = world.stops.filter(({ x }) => x > scroll - CELL && x < scroll + width + CELL);

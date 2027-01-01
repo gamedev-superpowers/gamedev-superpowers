@@ -1,7 +1,7 @@
 // Art studio hub (seven animated doors) and the Train your eye practice room.
 import { loadEngine } from '../pixel-kit';
 import { fill, words } from '../words';
-import { animationLoop, DRILL_WIDTH, drillHeight, make, onResize, paintCanvas, prefersCalm, shuffle } from './canvas';
+import { animationLoop, DRILL_WIDTH, drillHeight, make, onResize, paintCanvas, shuffle } from './canvas';
 import { drillRecord, flawSize, nextDrill, readPlanWeeks, recordPair, topicProgress } from './memory';
 import type { Drill, Outcome, Topic } from './types';
 
@@ -26,7 +26,6 @@ export async function mountArtStudio(root: HTMLElement) {
   const hub = root.querySelector<HTMLElement>('[data-art-hub]')!;
   const practice = root.querySelector<HTMLElement>('[data-art-practice]')!;
   const switcher = root.querySelector<HTMLElement>('[data-art-switch]')!;
-  const calm = prefersCalm();
   const text = words.art;
 
   const params = new URLSearchParams(location.search);
@@ -98,14 +97,12 @@ export async function mountArtStudio(root: HTMLElement) {
     let termStep = 0;
     const paintTerm = () => termSpans.forEach((span, index) => span.classList.toggle('on', index === termStep % termSpans.length));
     paintTerm();
-    if (!calm) {
-      setInterval(() => {
-        if (!hub.hidden && !document.hidden) {
-          termStep++;
-          paintTerm();
-        }
-      }, 2300);
-    }
+    setInterval(() => {
+      if (!hub.hidden && !document.hidden) {
+        termStep++;
+        paintTerm();
+      }
+    }, 2300);
   }
 
   // Load the procedural art engine for the hub doors and the Practice room.
@@ -153,20 +150,18 @@ export async function mountArtStudio(root: HTMLElement) {
     redrawDoors();
     addEventListener('resize', redrawDoors);
     void document.fonts.ready.then(redrawDoors);
-    if (!calm) {
-      setInterval(() => {
-        if (!hub.hidden && !document.hidden) {
-          nPair++;
-          drawPair();
-        }
-      }, 3200);
-      setInterval(() => {
-        if (!hub.hidden && !document.hidden) {
-          nFix++;
-          drawGrow();
-        }
-      }, 1300);
-    }
+    setInterval(() => {
+      if (!hub.hidden && !document.hidden) {
+        nPair++;
+        drawPair();
+      }
+    }, 3200);
+    setInterval(() => {
+      if (!hub.hidden && !document.hidden) {
+        nFix++;
+        drawGrow();
+      }
+    }, 1300);
   }
 
   // Practice room
@@ -191,7 +186,7 @@ export async function mountArtStudio(root: HTMLElement) {
 
     const pool = (): Drill[] =>
       drills.filter((d) => {
-        if (topic === 'all') return !(calm && d.anim);
+        if (topic === 'all') return true;
         const track = drillTopics.find((t) => t.id === topic)?.drills;
         return d.track === track;
       });
@@ -228,7 +223,7 @@ export async function mountArtStudio(root: HTMLElement) {
 
     const scrollTopIfNeeded = () => {
       if (duelEl.getBoundingClientRect().top < 64) {
-        scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+        scrollTo({ top: 0, behavior: 'smooth' });
       }
     };
 
@@ -288,7 +283,7 @@ export async function mountArtStudio(root: HTMLElement) {
       };
       draw();
       const stopResize = onResize(() => draw(), duelEl);
-      const stopLoop = d.anim && !calm ? animationLoop(duelEl, draw) : () => {};
+      const stopLoop = d.anim ? animationLoop(duelEl, draw) : () => {};
       stop = () => {
         stopResize();
         stopLoop();

@@ -1,7 +1,7 @@
 // Fix it room: step-by-step repair bench with an animated wipe divider and step thumbnail strip.
 import { loadEngine } from '../pixel-kit';
 import { fill, words } from '../words';
-import { createFigure, createWipe, make, paintCanvas, prefersCalm, type WipeElement } from './canvas';
+import { createFigure, createWipe, make, paintCanvas, type WipeElement } from './canvas';
 
 interface FixStep {
   title: string;
@@ -30,7 +30,6 @@ export async function mountFix(root: HTMLElement) {
   const nextBtn = root.querySelector<HTMLButtonElement>('[data-fix-next]')!;
   const stripEl = root.querySelector<HTMLElement>('[data-f-strip]')!;
   const text = words.art;
-  const calm = prefersCalm();
 
   await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
   const { repairs } = window.ArtKit!;
@@ -46,8 +45,8 @@ export async function mountFix(root: HTMLElement) {
   const sweep = (n: number) => {
     cancelAnimationFrame(ride);
     if (!view) return;
-    if (!n || calm) {
-      view.set(n ? 7 : 0);
+    if (!n) {
+      view.set(0);
       return;
     }
     const target = view;

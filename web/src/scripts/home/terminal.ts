@@ -7,7 +7,6 @@ export function mountTerminal(terminal: HTMLElement) {
   const robot = terminal.querySelector<HTMLElement>('[data-robot]')!;
   const asks = runs.map((run) => run.querySelector('[data-ask]')!);
   const words = asks.map((ask) => ask.textContent!);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let turn = 0;
   let visible = false;
   let started = false;
@@ -64,12 +63,9 @@ export function mountTerminal(terminal: HTMLElement) {
   buttons.forEach((button, index) =>
     button.addEventListener('click', () => {
       delete robot.dataset.hop;
-      if (!still) return void play(index);
-      show(index);
-      setDone(index, 1);
+      void play(index);
     }),
   );
-  if (still) return setDone(0, 1);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (!visible || started) return;

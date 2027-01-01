@@ -1,7 +1,7 @@
 // What looks wrong? room: 16 visual problem cards opening into interactive before/after comparisons.
 import { loadEngine } from '../pixel-kit';
 import { fill, words } from '../words';
-import { animationLoop, createFigure, createWipe, DRILL_WIDTH, drillHeight, make, paintCanvas, prefersCalm } from './canvas';
+import { animationLoop, createFigure, createWipe, DRILL_WIDTH, drillHeight, make, paintCanvas } from './canvas';
 import type { Drill } from './types';
 
 interface FlawCause {
@@ -35,7 +35,6 @@ export async function mountFlaws(root: HTMLElement) {
   const checkLabel = root.dataset.checkLabel ?? 'Check it';
   const fixLabel = root.dataset.fixLabel ?? 'Fix it';
   const text = words.art;
-  const calm = prefersCalm();
 
   await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
   const drills = window.ArtKit!.drills;
@@ -96,7 +95,7 @@ export async function mountFlaws(root: HTMLElement) {
         paintCanvas(canvasB, DRILL_WIDTH, h, pics.good, t);
       };
       draw(0.6);
-      if (!calm) stopDetail = animationLoop(seeEl, draw);
+      stopDetail = animationLoop(seeEl, draw);
     } else {
       const wipe = createWipe(DRILL_WIDTH, h, pics.bad, pics.good, text.wrongOrFixed);
       seeEl.replaceChildren(createFigure(make('div', { className: 'art-fit' }, wipe), text.wrong, text.fixed));

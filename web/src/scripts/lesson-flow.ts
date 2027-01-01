@@ -228,8 +228,7 @@ export function mountLesson(root: HTMLElement) {
 
   function go(index: number, target: HTMLElement | null = null) {
     transition?.skipTransition();
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still || !document.startViewTransition) return show(index, target);
+    if (!document.startViewTransition) return show(index, target);
     root.dataset.direction = index < current ? 'back' : 'next';
     transition = document.startViewTransition(() => show(index, target));
     // A skipped transition rejects; the step itself has already changed.
