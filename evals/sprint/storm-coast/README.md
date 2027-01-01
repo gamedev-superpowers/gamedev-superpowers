@@ -74,7 +74,7 @@ A sum of 24 waves passes. So does a `sea.height` that leaves out the sideways mo
 
 ```
 python -X utf8 evals/sprint/storm-coast/probe.py PROJECT [group,group]     # about a minute
-python -X utf8 tools/run_sprint.py verify evals/sprint/storm-coast --parallel 1
+python -X utf8 evals/run_sprint.py verify evals/sprint/storm-coast --parallel 1
 ```
 
 Two checks run side by side and each opens its own browsers, so that the computer stays usable. Keep `--parallel` at 1, because `cost` needs the graphics card for itself.
