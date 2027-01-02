@@ -469,10 +469,9 @@
   // ---------- Voice limiting ----------
   const VT = { gun: { pri: 2, life: 0.45, loud: 0.9, lim: 4, c: C.accent }, step: { pri: 1, life: 0.3, loud: 0.35, lim: 3, c: C.blue }, debris: { pri: 1, life: 1.1, loud: 0.5, lim: 2, c: C.violet }, boom: { pri: 3, life: 2.4, loud: 1.4, lim: 3, c: C.bad } };
   define('voice-limiting', {
-    h: 420, hint: 'Every burst is a sound. Faint corners mark sounds the game follows but does not play. Can you still read what the robot says? Choose a lane under Listen and try to follow the voice by ear.',
+    h: 420, hint: 'Every burst is a sound. Faint corners mark sounds the game follows but does not play. Can you still read what the robot says?',
     params: [{ k: 'rate', label: 'Sounds per second', min: 5, max: 80, step: 5, v: 40 }, { k: 'budget', label: 'Real voice budget', min: 4, max: 64, step: 4, v: 16 },
-      { k: 'lim', label: 'Instance limit per sound', min: 1, max: 10, step: 1, v: 3 }, { k: 'duck', label: 'Protect + duck for dialogue', type: 'bool', v: true },
-      { k: 'hear', label: 'Listen', type: 'select', options: ['off', 'top lane', 'bottom lane'], v: 'off' }],
+      { k: 'lim', label: 'Instance limit per sound', min: 1, max: 10, step: 1, v: 3 }, { k: 'duck', label: 'Protect + duck for dialogue', type: 'bool', v: true }],
     init: () => ({ t: 0, acc: 0, ev: [], id: 0 }),
     update(S, dt, P) {
       S.t += dt; S.acc += dt * P.rate;
@@ -487,33 +486,7 @@
       const pw = (L, duck) => L.reduce((s, e) => s + (e.g * duck) ** 2, 0), dlg = 0.55 ** 2;
       const top = pw(S.ev, 1), bot = pw(S.ev.filter((e) => e.real), P.duck ? 0.5 : 1);
       S.mix = [10 * Math.log10(top + dlg), 10 * Math.log10(bot + (P.duck || P.budget > 1 ? dlg : 0))]; S.snr = [10 * Math.log10(dlg / Math.max(1e-6, top)), P.duck || P.budget > 1 ? 10 * Math.log10(dlg / Math.max(1e-6, bot)) : -40];
-      this.play(S, P);
     },
-    play(S, P) {
-      if (P.hear === 'off') { deafen(this); return; }
-      const e = ears(this); if (!e) return;
-      const now = e.ac.currentTime, bottom = P.hear.startsWith('bottom');
-      e.out.gain.value = 0.14;
-      for (const v of S.ev) {
-        if (v.ear !== e) {
-          v.ear = e; v.bus = e.ac.createGain(); v.bus.gain.value = 0; v.bus.connect(e.out);
-          const gain = v.loud / (1 + v.d / 40), high = 0.8 + U.hash(v.id, 14) * 0.4;
-          if (v.type === 'gun') ping(e, v.bus, now, { dur: 0.45, gain: gain * 1.6, filter: 'bandpass', cut: 1400 * high });
-          else if (v.type === 'step') ping(e, v.bus, now, { dur: 0.12, gain: gain * 1.6, cut: 500 * high });
-          else if (v.type === 'debris') for (let k = 0; k < 5; k++) ping(e, v.bus, now + k * 0.17 * high, { dur: 0.1, gain: gain * 1.4, filter: 'bandpass', cut: 2600 * high + k * 300, q: 4 });
-          else ping(e, v.bus, now, { dur: 2, gain: gain * 2.4, cut: 190 * high });
-        }
-        v.bus.gain.setTargetAtTime(bottom ? (v.real ? (P.duck ? 0.5 : 1) : 0) : 1, now, 0.01);
-      }
-      // The robot says its line again and again, one vowel for each syllable.
-      if (S.say == null || S.say < now - 0.3) S.say = now;
-      while (S.say < now + 0.1) {
-        const k = (S.syl = (S.syl ?? -1) + 1) % 7;
-        if (k < 5 && !(bottom && !P.duck && P.budget <= 1)) for (const [cut, gain] of [[[420, 480, 600, 420, 760][k], 2.6], [[1900, 1700, 1100, 2000, 1250][k], 1.6]]) ping(e, e.out, S.say, { hz: [190, 215, 205, 185, 165][k], wave: 'sawtooth', dur: 0.24, gain, filter: 'bandpass', cut, q: 6 });
-        S.say += 0.2;
-      }
-    },
-    dispose() { deafen(this); },
     gain(S, e) { const age = S.t - e.t0, env = e.type === 'boom' ? Math.exp(-age * 1.4) : e.type === 'debris' ? Math.exp(-age * 2) : Math.exp(-age * 7); return e.loud * env / (1 + e.d / 40); },
     draw(ctx, S, P, W, H) {
       const total = S.ev.length, real = S.ev.filter((e) => e.real).length, snr = S.snr || [0, 0], better = snr[1] > snr[0] + 3;
