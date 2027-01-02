@@ -114,57 +114,6 @@
   });
 
   // =====================================================================================
-  // ART: color and value hierarchy
-  // =====================================================================================
-  const SCN = { w: 160, h: 108 };
-  function hierScene(S, hold, mono) {
-    const cv = pad('hier' + hold.toFixed(2) + mono, SCN.w, SCN.h), c = cv.getContext('2d'), { w, h } = SCN;
-    const bg = (hue, sat, l) => { const s2 = sat * (1 - 0.8 * hold), l2 = 0.46 + (l - 0.46) * (1 - 0.65 * hold); return hsl2rgb(hue, s2, l2); };
-    const put = (rgb, x, y, ww, hh) => { c.fillStyle = rgb2hex(rgb); c.fillRect(Math.round(x), Math.round(y), ww, hh); };
-    for (let y = 0; y < 62; y++) put(bg(190 - y * 0.6, 0.75, 0.82 - y * 0.004), 0, y, w, 1);
-    for (let x = 0; x < w; x++) { const hh = 40 + Math.sin(x * 0.07) * 6 + Math.sin(x * 0.19 + 1) * 3; put(bg(150, 0.6, 0.62), x, hh, 1, 70 - hh); }
-    for (let k = 0; k < 11; k++) { const tx = ((k * 37) % 170) - 6, th = 22 + ((k * 13) % 14), hue = [95, 330, 45, 120][k % 4];
-      put(bg(28, 0.5, 0.3), tx + 4, 74 - th * 0.3, 3, th * 0.3 + 2);
-      for (let r = 0; r < th * 0.75; r++) { const ww = Math.round(2 + (r / (th * 0.75)) * 10); put(bg(hue, 0.95, 0.55 + ((r + k) % 3) * 0.08), tx + 5 - ww / 2 + 1, 74 - th + r, ww, 1); } }
-    for (let y = 72; y < h; y++) put(bg(80, 0.85, 0.5 + ((y * 7) % 5) * 0.04), 0, y, w, 1);
-    for (let k = 0; k < 40; k++) put(bg([60, 300, 20][k % 3], 1, 0.6), (k * 29) % w, 74 + ((k * 17) % 30), 2, 1);
-    const base = c.getImageData(0, 0, w, h).data;
-    // actors keep their saturation and are designed to contrast
-    const px = 30 + ((Math.sin(S.t * 0.6) + 1) / 2) * 90, actors = [
-      { name: 'player', x: px, y: 84, w: 8, h: 12, rgb: hsl2rgb(195, 0.85, 0.6), dark: hsl2rgb(215, 0.7, 0.22) },
-      { name: 'enemy', x: 124, y: 88 + Math.round(Math.abs(Math.sin(S.t * 3)) * -3), w: 10, h: 8, rgb: hsl2rgb(5, 0.9, 0.52), dark: hsl2rgb(350, 0.8, 0.2) },
-      { name: 'coin', x: 70, y: 66, w: Math.max(1, Math.round(5 * Math.abs(Math.cos(S.t * 3)))), h: 6, rgb: hsl2rgb(48, 1, 0.62), dark: hsl2rgb(30, 0.9, 0.3) },
-    ];
-    for (const a of actors) {
-      let sum = 0, n = 0; for (let y = Math.max(0, a.y - 6); y < Math.min(h, a.y + a.h + 6); y++) for (let x = Math.max(0, Math.round(a.x) - 6); x < Math.min(w, Math.round(a.x) + a.w + 6); x++) { const i = (y * w + x) * 4; sum += Lstar([base[i], base[i + 1], base[i + 2]]); n++; }
-      a.dL = Math.abs(Lstar(a.rgb) - sum / n);
-      put(a.dark, a.x - 1, a.y - 1, a.w + 2, a.h + 2); put(a.rgb, a.x, a.y, a.w, a.h);
-      if (a.name === 'player') { put([250, 250, 240], a.x + 2, a.y + 2, 4, 3); put(a.dark, a.x + 3, a.y + 3, 1, 1); put(a.dark, a.x + 5, a.y + 3, 1, 1); }
-      if (a.name === 'enemy') { put([255, 245, 230], a.x + 2, a.y + 2, 2, 2); put([255, 245, 230], a.x + 6, a.y + 2, 2, 2); }
-    }
-    let m = 0, m2 = 0, cnt = 0; for (let i = 0; i < base.length; i += 16) { const L = Lstar([base[i], base[i + 1], base[i + 2]]); m += L; m2 += L * L; cnt++; }
-    const spread = Math.sqrt(Math.max(0, m2 / cnt - (m / cnt) ** 2));
-    if (mono) { const img = c.getImageData(0, 0, w, h), d = img.data; for (let i = 0; i < d.length; i += 4) { const g2 = gray([d[i], d[i + 1], d[i + 2]]); d[i] = d[i + 1] = d[i + 2] = g2[0]; } c.putImageData(img, 0, 0); }
-    return { cv, actors, spread };
-  }
-  define('color-value-hierarchy', {
-    h: 300, fidelity: 'live-sim', hint: 'The same level twice. On the left the background is as saturated and contrasty as the characters. On the right it is held back: less saturation and a narrower range of light and dark. The header measures how far the faintest character stands apart from what is behind it, in lightness (ΔL*).',
-    params: [range('hold', 'Hold the background back', 0, 1, 0.75, 0.05), toggle('mono', 'Grayscale view', false)],
-    init: () => ({ t: 0 }),
-    update(S, dt) { S.t += dt; },
-    draw(ctx, S, P, W, H) {
-      const scenes = [hierScene(S, 0, P.mono), hierScene(S, P.hold, P.mono)];
-      const weak = scenes.map((sc) => sc.actors.reduce((a, b) => (a.dL < b.dL ? a : b)));
-      U.clear(ctx, H);
-      U.pair(ctx, H, scenes.map((sc, i) => ({
-        label: i ? 'background held back' : 'everything at full strength', good: weak[i].dL >= 20,
-        verdict: `faintest: ${weak[i].name}, ΔL* ${Math.round(weak[i].dL)}`,
-        caption: i ? `background lightness spread ${sc.spread.toFixed(0)}: the eye goes to the characters first` : `background lightness spread ${sc.spread.toFixed(0)}: leaves and flowers compete with the characters`,
-      })), (c, w, top, bottom, i) => blitPad(c, scenes[i].cv, 0, top, w, bottom - top));
-    },
-  });
-
-  // =====================================================================================
   // ART: timing and spacing
   // =====================================================================================
   const EASE = { 'ease in and out': (u) => u * u * (3 - 2 * u), 'ease out (fast start)': (u) => 1 - (1 - u) ** 3, 'ease in (slow start)': (u) => u ** 3 };
