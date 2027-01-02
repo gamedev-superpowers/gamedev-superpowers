@@ -4,6 +4,7 @@
   const { U, define } = window.Demo;
   const { C } = U, W = U.W, H = 384;
   const PX = 20;            // pixels for one degree of view
+  const LABELS = 294;       // top of the three labels
   const TURN = 30;          // degrees a second at full tilt
   const CX = 320, CY = 190, STICK = { x: 574, y: 324, r: 42 };
   const DELAY = 12, TICK = 1 / 60; // the computer's thumb reacts 12 ticks late, 0.2 s
@@ -34,12 +35,12 @@
   const help = (S, P, auto) => { const n = auto ? S.stage : 3; return [n > 0 ? P.friction : 0, n > 1 ? P.follow : 0, n > 2 ? P.bend : 0]; };
 
   function tick(S, P, I) {
-    const g = S.gnome, dt = TICK, edge = 12.5;
+    const g = S.gnome, dt = TICK, [left, right] = lawn(P);
     // the gnome changes its mind every second or so
     if ((g.think -= dt) <= 0) { g.think = 0.7 + S.rnd() * 0.9; g.want = (S.rnd() < 0.72 ? -Math.sign(g.want) : Math.sign(g.want)) * (1.3 + S.rnd() * 1.3); }
     g.v += (g.want - g.v) * (1 - Math.exp(-6 * dt));
     const spin = deg(g.v / P.far); g.x += spin * dt;
-    if (Math.abs(g.x) > edge) { g.x = Math.sign(g.x) * edge; g.want = -Math.sign(g.x) * Math.abs(g.want); }
+    if (g.x < left || g.x > right) { g.x = U.clamp(g.x, left, right); g.want = -Math.sign(g.x) * Math.abs(g.want); }
     g.run += Math.abs(g.v) * dt * 5; g.y = (feet(P) - CY) / PX - size(P) * 1.05 - Math.abs(Math.sin(g.run)) * size(P) * 0.16;
 
     let sx, sy;
@@ -74,6 +75,8 @@
   }
 
   const feet = (P) => 215 + 900 / P.far;
+  // How far the gnome may run, in degrees. Up close its feet reach down to the labels on the left and the stick on the right.
+  const lawn = (P) => [LABELS, 282].map((top, i) => (feet(P) + 4 < top ? 12.5 : (i ? 212 : 190) / PX - size(P) * 1.1) * (i ? 1 : -1));
 
   define('aim-assist', {
     h: H,
@@ -146,11 +149,11 @@
       U.text(ctx, `Missed ${n[0]}`, 612, 62, '#f7e6cf', 14, 'right');
 
       [['Slowdown', friction], ['Tracking', follow], ['Bending', bend]].forEach(([name, on], i) => {
-        const y = 276 + i * 34; ctx.globalAlpha = on ? 1 : 0.62;
-        ctx.fillStyle = '#26351f88'; ctx.beginPath(); ctx.roundRect(17, y + 3, 112, 28, 14); ctx.fill();
-        ctx.fillStyle = on ? '#ffc95e' : '#40503a'; ctx.beginPath(); ctx.roundRect(15, y, 112, 28, 14); ctx.fill();
-        ctx.fillStyle = on ? '#fff6dc' : '#6d7d66'; ctx.beginPath(); ctx.arc(30, y + 14, 8, 0, 7); ctx.fill();
-        U.text(ctx, name, 44, y + 19, on ? '#4a2c05' : '#dfe8d6', 13); ctx.globalAlpha = 1;
+        const y = LABELS + i * 28; ctx.globalAlpha = on ? 1 : 0.62;
+        ctx.fillStyle = '#26351f88'; ctx.beginPath(); ctx.roundRect(17, y + 3, 112, 24, 12); ctx.fill();
+        ctx.fillStyle = on ? '#ffc95e' : '#40503a'; ctx.beginPath(); ctx.roundRect(15, y, 112, 24, 12); ctx.fill();
+        ctx.fillStyle = on ? '#fff6dc' : '#6d7d66'; ctx.beginPath(); ctx.arc(28, y + 12, 7, 0, 7); ctx.fill();
+        U.text(ctx, name, 42, y + 17, on ? '#4a2c05' : '#dfe8d6', 13); ctx.globalAlpha = 1;
       });
 
       const { x, y, r: R } = STICK, kx = x + S.stick[0] * 26, ky = y + S.stick[1] * 26;

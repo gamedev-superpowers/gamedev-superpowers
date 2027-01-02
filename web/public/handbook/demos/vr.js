@@ -394,7 +394,7 @@
             gy = h - 30,
             gh = h - 94,
             max = Math.max(60, ...S.cams.flatMap((q) => q.flow));
-          U.text(ctx, 'edge-of-view motion (°/s)', gx, 44, C.mute, 9);
+          U.text(ctx, U.phone ? 'edge, °/s' : 'edge-of-view motion (°/s)', gx, 44, C.mute, 9);
           ctx.fillStyle = C.grid;
           ctx.fillRect(gx, gy, gw, 1);
           ctx.strokeStyle = i ? C.good : C.bad;

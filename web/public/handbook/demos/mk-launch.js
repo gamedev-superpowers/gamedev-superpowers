@@ -130,7 +130,7 @@
           [[base(k), C.blue], [sales ? saleAt(k) : 0, C.yellow], [updates ? updateAt(k) : 0, C.violet]].forEach(([v, color]) => { const h = tall(v); if (h <= 0) return; c.fillStyle = color + a; c.fillRect(x + 0.6, y - h, step - 1.2, h); y -= h; });
         }
         // Week one is far taller than the rest, so its column is cut.
-        c.fillStyle = C.bg; c.fillRect(x0 - 2, top + 34, step + 4, 5); U.text(c, 'week one is much taller', x0 + 12, top + 22, C.mute, 11);
+        c.fillStyle = C.bg; c.fillRect(x0 - 2, top + 34, step + 4, 5); U.text(c, U.phone ? 'taller' : 'week one is much taller', x0 + 12, top + 22, C.mute, 11);
         c.fillStyle = C.line; c.fillRect(x0, floor, x1 - x0, 2);
         if (updates) UPDATES.forEach((u, k) => {
           const seen = u <= now, x = x0 + (u + 0.5) * step, y = floor - tall(at(u)) - 12 + (seen ? 0 : 6), ok = paid[k] > 0, color = !seen ? C.line : ok ? C.good : C.bad;

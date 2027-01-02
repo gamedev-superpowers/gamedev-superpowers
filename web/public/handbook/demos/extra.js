@@ -8,9 +8,9 @@
 
   // ---------- Network interpolation ----------
   define('network-interpolation', {
-    h: 360, hint: 'A robot run by another player. Its position arrives a few times per second, and some messages get lost (pink dots). The outline is where it really is.',
-    params: [{ k: 'rate', label: 'Server send rate', min: 5, max: 60, step: 1, v: 20, unit: ' Hz' }, { k: 'delay', label: 'Extra buffer', min: 0, max: 300, step: 10, v: 100, unit: ' ms' },
-      { k: 'jitter', label: 'Network jitter', min: 0, max: 120, step: 5, v: 40, unit: ' ms' }, { k: 'loss', label: 'Packet loss', min: 0, max: 40, step: 1, v: 8, unit: '%' }, { k: 'extra', label: 'Extrapolate when starved', type: 'bool', v: true }],
+    h: 360, hint: 'A robot run by another player. Each white dot is a position that arrived, pink ones got lost, and the outline is where the robot really is now. Turn the buffer down to 0, and the bottom robot runs out of positions too.',
+    params: [{ k: 'rate', label: 'Server send rate', min: 5, max: 60, step: 1, v: 25, unit: ' Hz' }, { k: 'delay', label: 'Extra buffer', min: 0, max: 300, step: 10, v: 100, unit: ' ms' },
+      { k: 'jitter', label: 'Network jitter', min: 0, max: 120, step: 5, v: 20, unit: ' ms' }, { k: 'loss', label: 'Packet loss', min: 0, max: 40, step: 1, v: 2, unit: '%' }, { k: 'extra', label: 'Extrapolate when starved', type: 'bool', v: true }],
     init: () => ({ t: 0, snaps: [], next: 0, seq: 0, lanes: [0, 1].map(() => ({ p: null, trail: [], pops: [], stalls: [] })) }),
     truth: (t) => [320 + 240 * Math.sin(t * 0.9) * Math.cos(t * 0.23), 85 + 34 * Math.sin(t * 2.1)],
     update(S, dt, P) {

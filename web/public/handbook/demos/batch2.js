@@ -79,7 +79,7 @@
     fidelity: 'playable',
     modelNote: 'Live 60 Hz client/server movement and jump simulation running in this tab with simulated RTT, stochastic packet loss, an unacknowledged input queue, and live rewind-and-replay reconciliation.',
     play: { controls: 'A/D or ←/→ to move, Space/W to jump', tap: 'steer' },
-    hint: 'Press A/D or arrow keys to move and Space/W to jump (or watch the auto-demo). The outline is the latest authoritative server snapshot. Raise RTT or Packet loss to watch the unacked input queue grow and rewind+replay reconciliation correct divergences.',
+    hint: 'All three robots get the same keys. The outline is the last position the server sent, and it is always old. Watch who moves as soon as a key lights up, and who gets pulled back to the outline. Raise the round trip to make the difference bigger.',
     params: [
       { k: 'rtt', label: 'Round trip (RTT)', min: 20, max: 400, step: 10, v: 160, unit: ' ms' },
       { k: 'loss', label: 'Packet loss', min: 0, max: 40, step: 2, v: 6, unit: '%' },
@@ -161,12 +161,12 @@
           for (const p of S.pend) st = stepAvatar(st, p.d, p.jump);
           S.reconciles++;
           S.lastReplayed = S.pend.length;
-          const ex = shownX - st.x, ey = shownY - st.y;
+          const ex = shownX - st.x, ey = shownY - st.y, off = Math.hypot(S.L[2].x - st.x, S.L[2].y - st.y);
           S.L[2].x = st.x; S.L[2].y = st.y; S.L[2].vy = st.vy;
           S.L[2].ox = ex; S.L[2].oy = ey;
           if (Math.hypot(ex, ey) > 1.5) {
             S.corrections++;
-            S.L[2].j.push({ t: S.t, from: shownX, to: st.x });
+            S.L[2].j.push({ t: S.t, from: shownX, to: st.x, off });
           }
         }
         const decay = P.smooth ? Math.exp(-DT / (P.smooth / 1000)) : 0;
@@ -177,16 +177,16 @@
       }
     },
     draw(ctx, S, P, W, H, I) {
-      const worst = (lane) => Math.round(lane.j.reduce((most, k) => Math.max(most, Math.abs(k.from - k.to)), 0));
+      const pulls = (lane) => { const n = lane.j.filter((k) => (k.off ?? Math.abs(k.from - k.to)) >= 4).length; return `pulled back ${n === 1 ? 'once' : `${n} times`} in 4 s`; }; // less than 4 px goes unseen
       const lag = Math.round(P.rtt + 500 / P.rate), d = S.lastD, manual = I && !I.auto;
       U.lanes(ctx, H, [
-        { label: 'wait for the server', good: false, verdict: `${lag} ms late${P.loss ? ` · ${P.loss}% loss` : ''}`, caption: 'nothing moves or jumps until the server snapshot returns' },
-        { label: 'predict, no reconciliation', good: false, verdict: `snaps back up to ${worst(S.L[1])} px`, caption: 'stale server snapshots overwrite local motion and cause rubber-banding' },
+        { label: 'wait for the server', good: false, verdict: `moves ${lag} ms late`, caption: 'the robot moves only when the answer of the server is back' },
+        { label: 'move at once, then obey the server', good: false, verdict: pulls(S.L[1]), caption: 'every answer is already old, so it drags the robot back to where it was' },
         {
-          label: 'predict + rewind & replay reconciliation',
+          label: 'move at once, then replay the newest keys',
           good: true,
-          verdict: `unacked ${S.pend.length} · reconciles ${S.reconciles} (${S.corrections} fixed)`,
-          caption: 'rewinds to each authoritative snapshot and replays every unacknowledged input in order',
+          verdict: pulls(S.L[2]),
+          caption: 'it starts from the old answer and runs every key pressed since then again, so only real surprises move it, like a hit by a monster',
         },
       ], (ctx, w, h, i) => {
         const ground = h - 30, lane = S.L[i];
@@ -225,7 +225,7 @@
         if (i === 2) {
           // Live unacked input queue bar + rewind/replay HUD
           const q = S.pend.length, maxBars = 24;
-          U.tag(ctx, 10, 44, `unacked queue: ${q} · replayed: ${S.lastReplayed}`, C.info, 'left');
+          U.tag(ctx, 10, 44, U.phone ? `${q} steps to replay` : `${q} steps the server has not answered yet`, C.info, 'left');
           for (let k = 0; k < Math.min(q, maxBars); k++) {
             ctx.fillStyle = k < 10 ? C.info : k < 18 ? C.accent : C.bad;
             ctx.fillRect(10 + k * 6, 56, 4, 6);
