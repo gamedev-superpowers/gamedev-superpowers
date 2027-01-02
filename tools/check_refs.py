@@ -1,11 +1,23 @@
-"""Verify every reference: DOIs against Crossref (title match), URLs by fetching them.
-Usage: python tools/check_refs.py        -> writes data/verification.json and prints failures
-       python tools/check_refs.py --new  -> checks only the sources that file does not hold yet."""
-from urllib.parse import urlparse
-import json, re, sys, time, difflib, urllib.request, urllib.error, concurrent.futures as cf
-from pathlib import Path
+"""Open every source that the site cites: a DOI at Crossref, where the title has to match, and a URL by fetching it.
 
-ROOT = Path(__file__).resolve().parent.parent
+Usage: python tools/check_refs.py --new  The sources you added, and those that failed the last time
+       python tools/check_refs.py        All of them. Takes minutes
+
+Writes data/verification.json and prints the sources that did not open. build.py stops at a source that is not in there.
+"""
+import concurrent.futures as cf
+import difflib
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from urllib.parse import quote, urlparse
+
+from content import DATA, load, read
+
+LINK = re.compile(r"\[([^\]\n]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
 BOT_UA = "game-reference-checker/1.0"  # Wikipedia refuses scripts that pose as a browser
 
@@ -13,7 +25,8 @@ def norm(s): return re.sub(r"[^a-z0-9 ]", "", s.lower())
 
 def fetch(url, timeout=25):
     agent = BOT_UA if urlparse(url).netloc.endswith("wikipedia.org") else UA
-    req = urllib.request.Request(url, headers={"User-Agent": agent, "Accept": "*/*"})
+    address = quote(url, safe=":/?#[]@!$&'()*+,;=%~")  # an address may hold a letter such as é
+    req = urllib.request.Request(address, headers={"User-Agent": agent, "Accept": "*/*"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.geturl(), r.read(200000)
@@ -45,73 +58,68 @@ def check_url(url):
     for wait in (0, 2, 4, 8):
         time.sleep(wait)
         st, final, body = fetch(url)
-        if st != 429:
+        if st not in (0, 429):  # 0: no answer, as from a server that gets too many questions at once
             break
     ok = 200 <= st < 400
     res = {"ok": ok, "how": "http", "status": st, "final": final, "blocked": st in (401, 403, 429, 503, 999) or (st == 400 and "developers.meta.com" in url)}  # Meta answers scripts with 400; pages confirmed by search
     # a deep link that lands on a shallow page (e.g. an article redirecting to a homepage) is a dead article
     src, dst = urlparse(url), urlparse(final)
     deep = lambda p: len([x for x in p.path.split("/") if x])
-    if ok and dst.netloc != src.netloc and deep(dst) < deep(src) and deep(dst) <= 2:
+    page = lambda p: p.path.rstrip("/").rsplit("/", 1)[-1]
+    if ok and dst.netloc != src.netloc and page(dst) != page(src) and deep(dst) < deep(src) and deep(dst) <= 2:
         res.update(ok=False, why="redirected to a shallower page on another host; article probably removed")
+    if not st:
+        res["why"] = body.decode("utf8", "ignore")[:200]
     if ok:  # page <title> recorded for review
         m = re.search(rb"<title[^>]*>(.*?)</title>", body, re.S | re.I)
         res["page_title"] = m.group(1).decode("utf8", "ignore").strip()[:120] if m else None
     return res
 
+def cited():
+    """Everything the site sends a reader to, as (where it is cited, its DOI or address, the source).
+    A source that a lesson cites by id is checked from its one record."""
+    library = load(DATA / "library.json")
+    found = [(f"data/library.json {key}", book) for key, book in library.items()]
+    found += [(f"data/sources.json {key}", source) for key, source in load(DATA / "sources.json").items()]
+    for folder in sorted(path for path in (DATA / "chapters").iterdir() if path.is_dir()):
+        for slug, refs in load(folder / "refs.json").items():
+            found += [(slug, {**library[ref["book"]], **ref} if "book" in ref else ref) for ref in refs if "source" not in ref]
+        for lesson in load(folder / "human.json"):
+            own = [(lesson.get("brain") or {}).get("source"), *(row.get("src") for row in (lesson.get("family") or {}).get("rows", []))]
+            found += [(lesson["slug"], source) for source in own if source and not {"ref", "source", "book"} & set(source)]
+    for path in sorted((DATA / "lessons").glob("*.md")):
+        found += [(f"data/lessons/{path.name}", {"title": title, "url": url}) for title, url in LINK.findall(read(path))]
+    found += [(f"data/cases.json {case['game']}", case) for case in load(DATA / "cases.json")]
+    for path in [*sorted((DATA / "launches").glob("*.json")), *sorted((DATA / "cases").glob("*.json"))]:
+        found += [(f"data/{path.parent.name}/{path.name}", source) for source in load(path)["sources"]]
+    for console in load(DATA / "consoles.json"):
+        parts = [console, console.get("controller") or {}, console.get("limits") or {}]
+        sources = [source for part in parts for source in part.get("refs", [])] + [game["source"] for game in console.get("games", [])]
+        found += [(f"data/consoles.json {console['slug']}", source) for source in sources]
+    builds = load(DATA / "builds.json")
+    found += [("data/builds.json teachers", {"title": teacher["name"], "url": teacher["url"]}) for teacher in builds["teachers"]]
+    found += [(f"data/builds.json {build['slug']}", source) for build in builds["builds"] for step in build["steps"] for source in step.get("sources", [])]
+    for day in load(DATA / "daily.json")["days"]:
+        found += [(f"data/daily.json {day['game']}", {"title": kind, "url": day[kind]}) for kind in ("story", "wikipedia") if day.get(kind)]
+    return [(where, source.get("doi") or source["url"], source) for where, source in found]
+
+
 def main():
-    lib = json.loads((ROOT / "data/library.json").read_text(encoding="utf-8"))
+    fresh = "--new" in sys.argv
     jobs = {}
-    # Sources cited by id, {"source": id} in a lesson, are checked from their one record
-    for r in json.loads((ROOT / "data/sources.json").read_text(encoding="utf-8")).values():
-        jobs.setdefault(r.get("doi") or r["url"], r)
-    for ch_dir in sorted((ROOT / "data/chapters").iterdir()):
-        if not ch_dir.is_dir():
-            continue
-        for slug, refs in json.loads((ch_dir / "refs.json").read_text(encoding="utf-8")).items():
-            for r in refs:
-                if "source" in r:
-                    continue
-                if "book" in r:
-                    r = {**lib[r["book"]], **{k: v for k, v in r.items() if k == "url"}}
-                key = r.get("doi") or r.get("url")
-                if key and key not in jobs:
-                    jobs[key] = r
-        for c in json.loads((ch_dir / "human.json").read_text(encoding="utf-8")):
-            if c.get("brain") and not {"source", "book"} & set(c["brain"]["source"]):
-                src = c["brain"]["source"]
-                jobs.setdefault(src.get("doi") or src["url"], src)
-            if c.get("family"):
-                for row in c["family"]["rows"]:
-                    src = row.get("src")
-                    if src and not {"ref", "source", "book"} & set(src):
-                        jobs.setdefault(src.get("doi") or src["url"], src)
-    cp = ROOT / "data/cases.json"
-    for k in (json.loads(cp.read_text(encoding="utf-8")) if cp.exists() else []):
-        jobs.setdefault(k.get("doi") or k["url"], k)
-    for path in [*sorted((ROOT / "data/launches").glob("*.json")), *sorted((ROOT / "data/cases").glob("*.json"))]:
-        for r in json.loads(path.read_text(encoding="utf-8"))["sources"]:
-            jobs.setdefault(r["url"], r)
-    for console in json.loads((ROOT / "data/consoles.json").read_text(encoding="utf-8")):
-        sections = [console.get("controller"), console.get("limits")]
-        refs = console["refs"] + [r for part in sections if part for r in part["refs"]]
-        for r in refs + [g["source"] for g in console.get("games", [])]:
-            jobs.setdefault(r["url"], r)
-    for b in lib.values():
-        jobs.setdefault(b["url"], b)
-    store = ROOT / "data/verification.json"
-    out = json.loads(store.read_text(encoding="utf-8")) if "--new" in sys.argv else {}
+    for _, key, source in cited():
+        jobs.setdefault(key, source)
+    store = DATA / "verification.json"
+    out = {k: v for k, v in load(store).items() if v["ok"] or v.get("blocked")} if fresh else {}
     out = {k: v for k, v in out.items() if k in jobs}  # forget the sources nothing cites any more
     jobs = {k: r for k, r in jobs.items() if k not in out}
     with cf.ThreadPoolExecutor(12) as ex:
         futs = {ex.submit(check_doi if (r.get("doi") == k) else check_url, r if r.get("doi") == k else k): k for k, r in jobs.items()}
         for fu in cf.as_completed(futs):
             out[futs[fu]] = fu.result()
-    man = ROOT / "data/verification-manual.json"  # hand-checked entries survive re-runs
-    if man.exists():
-        for k, v in json.loads(man.read_text(encoding="utf-8")).items():
-            if k in out and not out[k]["ok"]:
-                out[k] = v
+    for k, v in load(DATA / "verification-manual.json").items():  # what a person checked survives a new run
+        if k in out and not out[k]["ok"]:
+            out[k] = v
     store.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     bad = {k: v for k, v in out.items() if not v["ok"]}
     print(f"{len(out)} checked, {len(out)-len(bad)} ok, {len(bad)} not ok")

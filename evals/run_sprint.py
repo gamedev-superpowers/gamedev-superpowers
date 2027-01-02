@@ -1,10 +1,10 @@
 """Play a sprint: ten working days on one game, one card a day, and a teammate whose night commits break things.
 
 Usage:
-  python -X utf8 tools/run_sprint.py verify evals/sprint/wovenwood [--parallel 2] [--repeat 1]     # no model calls
-  python -X utf8 tools/run_sprint.py run --sprint evals/sprint/wovenwood --out DIR --account ~/.claude-a \\
+  python -X utf8 evals/run_sprint.py verify evals/sprint/wovenwood [--parallel 2] [--repeat 1]     # no model calls
+  python -X utf8 evals/run_sprint.py run --sprint evals/sprint/wovenwood --out DIR --account ~/.claude-a \\
       --arm none --arm new=C:/path/to/plugin --runs 3
-  python -X utf8 tools/run_sprint.py report --out DIR
+  python -X utf8 evals/run_sprint.py report --out DIR
 
 evals/sprint/README.md explains the format and the measures. Every run keeps its state after each session and each
 night, so repeat the same command after a plan limit and it goes on where it stopped. This spends the plan of each account."""

@@ -82,10 +82,10 @@ The runner gives the text to a teammate agent that sees the project as it is tha
 ## Run one
 
 ```
-python -X utf8 tools/run_sprint.py verify evals/sprint/wovenwood
-python -X utf8 tools/run_sprint.py run --sprint evals/sprint/wovenwood --out C:/work/sprint-1 \
+python -X utf8 evals/run_sprint.py verify evals/sprint/wovenwood
+python -X utf8 evals/run_sprint.py run --sprint evals/sprint/wovenwood --out C:/work/sprint-1 \
     --account ~/.claude --arm none --arm new=C:/work/plugin-new --runs 3
-python -X utf8 tools/run_sprint.py report --out C:/work/sprint-1
+python -X utf8 evals/run_sprint.py report --out C:/work/sprint-1
 ```
 
 `verify` calls no model. It plays the two weeks with the reference solutions and Robin's scripts, and fails unless every card turns its own checks green, every night breaks exactly what it says, and undoing the night's commit repairs it.

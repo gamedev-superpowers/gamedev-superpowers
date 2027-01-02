@@ -236,7 +236,7 @@ class Film {
 
   // ---------- The flying robot ----------
   flight(pen, t, { x = 0.7, y = 0.5, size = 1.55, moon = true } = {}) {
-    const { Robot } = Demo, tall = 360, wide = tall * this.W / this.H, scale = this.H / tall, speed = 150;
+    const { Ragdoll: Robot } = Demo, tall = 360, wide = tall * this.W / this.H, scale = this.H / tall, speed = 150;
     pen.save(); pen.scale(scale, scale);
     const scene = () => U.world(pen, 0, 0, wide, tall, { theme: 'night', line: 354, camera: (t + 20) * speed, seed: 4, sun: moon });
     scene();

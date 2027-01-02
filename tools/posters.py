@@ -16,8 +16,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-PAGE = (ROOT / "tools/demo-test.html").as_uri()
+from browser import ROOT, launch, open_demos
+
 OUT = ROOT / "web/public/posters"
 COVERS = ROOT / "web/public/paths"
 COVER_WIDTH = 640
@@ -75,19 +75,12 @@ def main():
     failed = []
     pictures = {}
     with sync_playwright() as playwright:
-        args = ["--allow-file-access-from-files", "--enable-gpu"]
-        try:
-            browser = playwright.chromium.launch(channel="msedge" if sys.platform == "win32" else None, args=args)
-        except Exception:
-            browser = playwright.chromium.launch(args=args)
-        page = browser.new_page()
-        page.goto(f"{PAGE}#none")
-        page.wait_for_function("window.DONE", timeout=60000)
-        page.evaluate("document.fonts.ready")
+        browser = launch(playwright)
+        page = open_demos(browser)
 
         def save(file, slug, width, part=None, scale=1, moment=None):
             try:
-                seconds = options.at or moment or MOMENTS.get(slug, 3)
+                seconds = options.at if options.at is not None else moment or MOMENTS.get(slug, 3)
                 pictures[file] = base64.b64decode(page.evaluate(DRAW, [slug, seconds, width, slug in MOMENTS, part, scale]))
                 file.write_bytes(pictures[file])
             except Exception as error:
