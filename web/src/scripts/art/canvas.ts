@@ -2,8 +2,8 @@
 import type { Drill, Picture } from './types';
 
 export const DRILL_WIDTH = 320;
-const TALL_SCENES = ['card', 'poster'];
-export const drillHeight = (drill: Drill) => (TALL_SCENES.includes(drill.scene) ? 350 : 260);
+export const DRILL_HEIGHT = 260;
+export const drillHeight = (_drill: Drill) => DRILL_HEIGHT;
 
 export function make<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,
