@@ -201,7 +201,8 @@ export interface Lesson {
   terms?: string[];
   /** In a translation the title stays English, as the name of the section, and `shown` is what a reader sees. */
   sections: [title: string, body: string, shown?: string][];
-  engines: Record<'unity' | 'unreal' | 'godot', string>;
+  /** A note for the web only where browser games differ or a library does the job. */
+  engines: Record<'unity' | 'unreal' | 'godot', string> & { web?: string };
   vr?: string;
   avoid?: string;
   verify?: string;
@@ -771,6 +772,7 @@ export function agentBrief(lesson: Lesson): string {
     `Unity: ${lesson.engines.unity}`,
     `Unreal: ${lesson.engines.unreal}`,
     `Godot: ${lesson.engines.godot}`,
+    lesson.engines.web && `Web: ${lesson.engines.web}`,
     lesson.vr && `If the game targets VR: ${lesson.vr}`,
     pitfalls && `Pitfalls: ${pitfalls}`,
     lesson.avoid && `Before building it, check it fits: ${lesson.avoid}`,

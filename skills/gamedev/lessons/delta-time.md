@@ -57,6 +57,7 @@ Write speeds in units per second and multiply by the frame's duration once, when
 - **Unity:** Time.deltaTime in Update (and it returns fixedDeltaTime inside FixedUpdate). Time.maximumDeltaTime clamps big frames. Time.unscaledDeltaTime ignores timeScale.
 - **Unreal:** DeltaSeconds in Tick. FMath::FInterpTo/VInterpTo take dt but are not exactly frame-rate independent at low frame rates; for exact smoothing use the exp form.
 - **Godot:** `delta` in _process / _physics_process. Use `lerp(a, b, 1.0 - exp(-k * delta))`.
+- **Web:** requestAnimationFrame passes a timestamp in milliseconds. Subtract the last one and divide by 1000, because the callback follows the refresh rate of the screen. Most browsers stop calling it in a hidden tab, so clamp the first step after the return. In Three.js, Timer with timer.connect(document) leaves the hidden time out. Docs: [requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [Timer](https://threejs.org/docs/#api/en/core/Timer).
 
 ## Traps
 

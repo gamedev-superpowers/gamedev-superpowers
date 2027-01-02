@@ -12,9 +12,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-COPIED = ("skills", "hooks", "assets", ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin", ".agents", "LICENSE")
+COPIED = ("skills", "hooks", "assets", ".claude-plugin", ".codex-plugin", ".antigravity-plugin", ".cursor-plugin", ".agents", "gemini-extension.json", "LICENSE")
 OPENAI = ("skills", "assets", "LICENSE")
 CODEX = ".codex-plugin/plugin.json"
+MANIFESTS = (".claude-plugin/plugin.json", CODEX, ".cursor-plugin/plugin.json", ".antigravity-plugin/plugin.json", "gemini-extension.json")
 
 
 def load(path):
@@ -35,14 +36,12 @@ def write_folder(folder):
         else:
             shutil.copy2(source, folder / name)
     shutil.copy2(ROOT / "tools/plugin-readme.md", folder / "README.md")
-    claude = load(".claude-plugin/plugin.json")
-    gemini = {key: claude[key] for key in ("name", "version", "description")}
-    (folder / "gemini-extension.json").write_text(dump(gemini), encoding="utf-8", newline="\n")
 
 
 def write_zip(target):
     manifest = load(CODEX)
     del manifest["hooks"]
+    del manifest["mcpServers"]  # nobody has confirmed that the directory takes a server that runs on the machine
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(CODEX, dump(manifest))
         for name in OPENAI:
@@ -61,7 +60,7 @@ def main():
     assert ROOT != args.folder.resolve() and args.folder.resolve() not in ROOT.parents, "Give a folder of its own"
     assert not args.folder.exists() or (args.folder / "gemini-extension.json").exists(), f"{args.folder} is not a packaged plugin"
 
-    versions = {path: load(path)["version"] for path in (".claude-plugin/plugin.json", CODEX)}
+    versions = {path: load(path)["version"] for path in MANIFESTS}
     assert len(set(versions.values())) == 1, f"The manifests disagree on the version: {versions}"
     write_folder(args.folder)
     if args.openai:

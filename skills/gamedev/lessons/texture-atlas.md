@@ -43,6 +43,7 @@ Pack sprites that appear together within the target texture limit. Save each rec
 - **Unity:** Sprite Atlas asset (V2); check batches in the Frame Debugger. Texture2DArray for 3D tiling textures.
 - **Unreal:** Paper2D Sprite Sheets / atlas groups; for 3D, Texture2DArray or virtual textures.
 - **Godot:** AtlasTexture, or import a sprite sheet and use Sprite2D region; TileSet atlases for tiles.
+- **Web:** Phaser: this.load.atlas(key, image, json), then name the frame when you add a sprite. PixiJS: load a spritesheet through Assets. It batches sprites from up to 16 textures, depending on the hardware, so a few atlases are as good as one. An atlas also saves requests. Docs: [Phaser atlas loader](https://docs.phaser.io/api-documentation/class/loader-loaderplugin#atlas), [PixiJS performance tips](https://pixijs.com/8.x/guides/concepts/performance-tips).
 
 ## Traps
 

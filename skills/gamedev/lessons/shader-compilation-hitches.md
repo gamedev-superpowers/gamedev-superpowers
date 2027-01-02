@@ -55,6 +55,7 @@ Collect every pipeline state the game uses (record during playtests or use the e
 - **Unity:** Record a GraphicsStateCollection (PSO tracing) in play sessions, ship it, and call WarmUp during loading and complete its returned job handle before relying on the pipelines; ShaderVariantCollection.WarmUp for older pipelines; strip unused variants to keep the list small.
 - **Unreal:** r.PSOPrecaching=1 plus a bundled PSO cache recorded with -logPSO and r.ShaderPipelineCache.Enabled; check with `stat PSOPrecache` (r.PSOPrecache.Validation=2). Advanced Shader Delivery on DX12 since UE 5.8.4.
 - **Godot:** Godot 4.4+ Forward+ and Mobile can use ubershaders during background specialization. Exercise the required rendering features before loading most meshes. Godot 4.5+ can also bake shaders into the export (export preset > Shader Baker > Enabled), which shortens the first start but does not remove hitches. Profile first draws separately on Compatibility.
+- **Web:** Three.js: await renderer.compileAsync(scene, camera) behind the loading screen, with every material and light in the scene that will appear later. It uses KHR_parallel_shader_compile. In plain WebGL, start all compiles and links first, then poll COMPLETION_STATUS_KHR, because asking for COMPILE_STATUS or LINK_STATUS waits until the work is done. Docs: [compileAsync](https://threejs.org/docs/#api/en/renderers/WebGLRenderer.compileAsync), [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
 
 ## Traps
 

@@ -6,7 +6,8 @@ Usage:
 
 Two skills are written:
   gamedev      The method (data/gamedev/SKILL.md), the research guide, one page per lesson,
-               the complaint translator, symptom pages, goals, build guides and a local search.
+               the complaint translator, symptom pages, goals, build guides, a local search and
+               an MCP server that gives the lessons to apps without skills.
   game-verify  data/verify/ copied as it is: measurement recipes and per-engine runners.
 
 Variants exist to measure one design decision at a time. They need --plugin-dir or --out,
@@ -27,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE = "https://gamedevsuperpowers.com"
-ENGINES = (("unity", "Unity"), ("unreal", "Unreal"), ("godot", "Godot"))
+ENGINES = (("unity", "Unity"), ("unreal", "Unreal"), ("godot", "Godot"), ("web", "Web"))
 VARIANTS = ("no-hook", "map", "method-only")
 # Sections written for a person reading the website. Every other section reaches the agent.
 HUMAN_SECTIONS = {"Implementation example", "Why it matters today", "Timeline", "Common myths", "Practice", "With an artist’s eye"}
@@ -116,7 +117,7 @@ def lesson_page(lesson, cases, recipes):
         "the outcome this game needs. Handle every cause of the complaint, including causes this design does not cover, "
         "and let the project's conventions and engine overrule it.",
         lesson["prompt"],
-        "\n".join(f"- **{label}:** {lesson['engines'][key]}" for key, label in ENGINES),
+        "\n".join(f"- **{label}:** {lesson['engines'][key]}" for key, label in ENGINES if key in lesson["engines"]),
     ]
     if sections.get("Common mistakes"):
         parts += ["## Traps", sections["Common mistakes"]]
@@ -433,7 +434,11 @@ def build_gamedev(data, output, variants):
     write(folder / "map.md", "# Lesson map\n\nEvery lesson by area. A slug is the file `lessons/<slug>.md`.\n\n" + slug_map(chapters) + "\n")
 
     write(folder / "data" / "index.json", json.dumps(search_index(lessons, translator), ensure_ascii=False, separators=(",", ":")) + "\n")
-    write(folder / "scripts" / "find.py", (source / "find.py").read_text(encoding="utf-8").replace("\r\n", "\n"))
+    version = load(".claude-plugin/plugin.json")["version"]
+    for name in ("find.py", "mcp_server.py", "mcp-server", "mcp-server.cmd"):
+        script = folder / "scripts" / name
+        write(script, (source / name).read_text(encoding="utf-8").replace("\r\n", "\n").replace("{{version}}", version))
+    (folder / "scripts/mcp-server").chmod(0o755)  # agents start it by its path
 
     guides = load("data/builds.json")
     lesson_link = lambda slug: f"[{by_slug[slug]['name']}](../lessons/{slug}.md)"
@@ -496,6 +501,8 @@ def write_plugin(plugin_dir, name, variants):
         fields["name"] = name
         if "no-hook" in variants:
             del fields["hooks"]
+        if "method-only" in variants:
+            del fields["mcpServers"]
         write(plugin_dir / manifest, json.dumps(fields, indent=2, ensure_ascii=False) + "\n")
     shutil.copytree(ROOT / "assets", plugin_dir / "assets", dirs_exist_ok=True)
     shutil.rmtree(plugin_dir / "hooks", ignore_errors=True)

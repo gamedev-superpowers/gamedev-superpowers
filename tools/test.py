@@ -2,7 +2,8 @@
 
 Usage:
   python tools/test.py           All of them, under two minutes
-  python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, and the hook stays quiet outside games
+  python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, the MCP server answers,
+                                 and the hook stays quiet outside games
   python tools/test.py site      Every kind of page opens without a script error, and the search in the header finds the right one,
                                  in English and in other languages. Build web/ first
   python tools/test.py demos     Every demo runs, with and without its art loaded, at every setting
@@ -33,6 +34,8 @@ QUESTIONS = {
     "the game feels different on my friend's 144Hz laptop": {"fixed-timestep", "delta-time"},
     "short freezes every few seconds while fighting": {"garbage-collection-hitches", "object-pooling"},
     "white road lines flicker far away": {"z-fighting"},
+    "the AI is too dumb and predictable": {"utility-ai", "behavior-trees"},
+    "how much should I charge for my game": {"pricing-and-discounts"},
     "pixel art looks blurry when the camera moves": {"pixel-scaling", "subpixel-animation"},
     "add water to the lake": {"water-shading", "ocean-waves"},
     "add a day night cycle": {"atmospheric-scattering"},
@@ -113,8 +116,45 @@ def picture_answers():
                 yield f"pictures: {command} says {said.strip()[-200:]}"
 
 
+def server_answers():
+    """Talks to the MCP server the way a client does, started by the command that the plugins name."""
+    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".cursor-plugin/plugin.json", "gemini-extension.json"):
+        command = json.loads((ROOT / manifest).read_text(encoding="utf-8"))["mcpServers"]["lessons"]["command"]
+        if not (ROOT / re.sub(r"^(\$\{\w+\}|\.)/", "", command)).is_file():
+            yield f"server: {manifest} starts {command}, which does not exist"
+
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+    call = lambda tool, **arguments: ("tools/call", {"name": tool, "arguments": arguments})
+    wanted = [
+        (("server/discover", {"_meta": meta}), "2026-07-28"),
+        (("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}), '"protocolVersion": "2025-11-25"'),
+        (("tools/list", {}), "readOnlyHint"),
+        (call("search_lessons", query="a câmera treme"), "lessons/"),
+        (call("search_lessons", query="draw calls", engine="web"), "   Web: Three.js"),
+        (call("read_lesson", slug="coyote-time"), "# Coyote time"),
+        (call("read_lesson", slug="coyote-tme"), "Close: coyote-time"),
+        (call("measuring_recipes"), "# Game verify"),
+        (call("measuring_recipes", page="feel"), "jump_stats.py"),
+        (call("no_such_tool"), "-32602"),
+        (("no/such/method", {}), "-32601"),
+    ]
+    messages = [{"jsonrpc": "2.0", "id": number, "method": method, "params": params} for number, ((method, params), _) in enumerate(wanted)]
+    messages.insert(2, {"jsonrpc": "2.0", "method": "notifications/initialized"})
+    lines = "".join(json.dumps(message, ensure_ascii=False) + "\n" for message in messages) + "not json\n"
+    start = ROOT / "skills/gamedev/scripts" / ("mcp-server.cmd" if os.name == "nt" else "mcp-server")
+    done = subprocess.run([str(start)], input=lines.encode("utf-8"), capture_output=True, timeout=30)
+    answers = [json.loads(line) for line in done.stdout.decode("utf-8").splitlines()]
+    if done.returncode or len(answers) != len(wanted) + 1 or answers[-1]["error"]["code"] != -32700:
+        yield f"server: {len(answers)} answers to {len(wanted) + 1} messages. {done.stderr.decode('utf-8', 'replace').strip()[-200:]}"
+        return
+    for number, ((method, params), part) in enumerate(wanted):
+        said = json.dumps(answers[number], ensure_ascii=False)
+        if answers[number]["id"] != number or part not in said:
+            yield f"server: {method} {params.get('name', '')} says {said[:200]}"
+
+
 def plugin():
-    failures = [*search_answers(), *picture_answers()]
+    failures = [*search_answers(), *picture_answers(), *server_answers()]
     git = Path(subprocess.run(["git", "--exec-path"], capture_output=True, text=True).stdout.strip())
     shell = next((str(folder / "bin/sh.exe") for folder in git.parents if (folder / "bin/sh.exe").exists()), "sh")
     for name, text, talks in (("project.godot", "", True), ("default.project.json", '{"tree": {"$className": "DataModel"}}', True),
@@ -125,7 +165,7 @@ def plugin():
                                   env={**os.environ, "CLAUDE_PROJECT_DIR": folder}).stdout
         if bool(said.strip()) != talks:
             failures.append(f"hook: {'says nothing' if talks else 'speaks'} in a folder with {name} {text}".rstrip())
-    return failures, f"{len(QUESTIONS) + len(WITHOUT)} questions, {len(PICTURES)} picture scripts and the hook"
+    return failures, f"{len(QUESTIONS) + len(WITHOUT)} questions, {len(PICTURES)} picture scripts, the MCP server and the hook"
 
 
 async def browser(playwright):

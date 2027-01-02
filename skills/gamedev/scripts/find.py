@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Search the GameDev Superpowers lessons by symptom, technique or other name. Standard library only.
 
-Usage (from the skill folder):
+Usage, from any folder, with the path to this one in front:
   python scripts/find.py "bullets pass through walls"
   python scripts/find.py "rough metal looks dark" --sources
   python scripts/find.py "pixel art shimmers" --engine godot --top 5
@@ -30,6 +30,7 @@ if in into is it its just kind like lot make makes making many me more most much
 out over please really right she should so some still stuff than that the their them then there these they thing things
 this those through to too two up us use very want was way we what when where which while who why will with would you your
 don doesn didn isn aren won ll ve re im dont doesnt cant add game games feel feels look looks looking
+nobody somebody someone anybody anyone everybody everyone people know knows keep keeps always never sometimes
 """.split())
 
 # Everyday words, and Portuguese, for the words the lessons use. A word counts once, however many it stands for.
@@ -40,14 +41,15 @@ SYNONYMS = {
     boring dull = flat monotonous repetitive
     pretty prettier beautiful nicer = appealing composition mood
     weak weightless = weight impact weightless
-    floaty = floaty gravity arc
+    floaty = floaty apex arc
     slippery ice icy = slide friction acceleration
     unfair = unfair telegraph forgiveness
     laggy lag lags = lag latency stutter
     janky = jitter stutter snap
     stutter stutters choppy = stutter hitch jitter
     freeze freezes hang hangs = freeze hitch stall
-    fps slow = slow performance budget
+    slow = slow performance budget
+    fps framerate = fps frame rate
     see seen visible notice spot = readable visible silhouette
     walk walks walking run = walk move
     npc npcs = npc agent crowd
@@ -65,6 +67,22 @@ SYNONYMS = {
     menu screen = menu interface
     swing = swing attack
     sword punch = sword melee
+    gun guns shoot shooting = gun weapon shot
+    ai = ai enemy npc
+    dumb stupid = dumb stupid predictable
+    cheating cheater cheaters hacker hackers = cheat hack
+    gold coins money = money currency economy
+    empty lifeless dead = empty lifeless flat
+    confusing confused confuses = confusing unclear
+    jagged blocky pixelated = jagged blocky aliasing
+    sick nausea dizzy = sick sickness nausea
+    hot overheats overheating = hot heat thermal
+    charge price cost costs = price cost
+    internet = internet online network
+    language languages german french spanish japanese chinese = language translated localization
+    monitor monitors ultrawide = monitor ultrawide resolution
+    roguelike roguelikes = roguelike roguelite
+    corrupt corrupted = corrupt corruption
     car cars = car vehicle
     save saves = save
     conversation conversations = dialogue
@@ -144,6 +162,8 @@ PORTUGUESE = set("de do da dos das em na no nos nas os um uma que com por para t
 
 # How much a word counts, by where it stands in a lesson.
 FIELDS = {"name": 4.0, "terms": 3.0, "asks": 3.0, "body": 0.8}
+# A lesson is shown when it scores at least this share of the best one.
+NEAR = 0.45
 
 
 def stem(word):
@@ -170,12 +190,18 @@ def concepts(query):
     """The words of a query that say something, each with the other words it may stand for."""
     found = {}
     for word in words_of(query):
-        if word in SYNONYMS or not (word in STOPWORDS or word in PORTUGUESE or len(word) < 2):
+        if word in SYNONYMS or not (word in STOPWORDS or word in PORTUGUESE or len(word) < 2 or word.isdigit()):
             forms = {stem(word): 1.0}
             for other in SYNONYMS.get(word, ()):
                 forms.setdefault(stem(other), 0.8)
             found.setdefault(stem(word), forms)
     return list(found.values())
+
+
+def pairs(text):
+    """The words that stand side by side, small words too: "where to go" says more than "go"."""
+    stems = [stem(word) for word in words_of(text)]
+    return set(zip(stems, stems[1:]))
 
 
 class Index:
@@ -192,10 +218,11 @@ class Index:
                 "asks": tokenize(" ".join(lines)),
                 "body": tokenize(" ".join(body)),
             }
-            self.lessons.append(({name: Counter(tokens) for name, tokens in fields.items()}, [set(tokenize(line)) for line in lines]))
-        self.sizes = {name: sum(f[name].total() for f, _ in self.lessons) / len(entries) or 1 for name in FIELDS}
+            self.lessons.append(({name: Counter(tokens) for name, tokens in fields.items()}, [(set(tokenize(line)), pairs(line)) for line in lines]))
+        self.sizes = {name: sum(sum(f[name].values()) for f, _ in self.lessons) / len(entries) or 1 for name in FIELDS}
         self.told = Counter(t for f, _ in self.lessons for t in set(f["name"]) | set(f["terms"]) | set(f["asks"]))
         self.seen = Counter(t for f, _ in self.lessons for t in set().union(*f.values()))
+        self.paired = Counter(pair for _, lines in self.lessons for pair in set().union(*(two for _, two in lines)))
 
     def weight(self, token):
         """How telling a word is. A word that no lesson is about says little, however rare it is."""
@@ -206,6 +233,7 @@ class Index:
     def search(self, query, top=5):
         wanted = [(forms, max(self.weight(t) * (w if self.told[t] else 0.3) for t, w in forms.items())) for forms in concepts(query)]
         total = sum(weight for _, weight in wanted)
+        together = {pair: math.log(len(self.entries) / self.paired[pair]) for pair in pairs(query) if self.paired[pair]}
         plain = " ".join(words_of(query))
         results = []
         for entry, (fields, lines) in zip(self.entries, self.lessons):
@@ -214,7 +242,7 @@ class Index:
             for forms, weight in wanted:
                 best = 0.0
                 for token, share in forms.items():
-                    count = sum(boost * fields[name][token] / (0.4 + 0.6 * fields[name].total() / self.sizes[name])
+                    count = sum(boost * fields[name][token] / (0.4 + 0.6 * sum(fields[name].values()) / self.sizes[name])
                                 for name, boost in FIELDS.items() if fields[name][token])
                     best = max(best, share * count / (count + 2.0))
                 if best:
@@ -223,15 +251,21 @@ class Index:
                     held.append((forms, weight))
             if not score:
                 continue
-            # The whole complaint in one line of a lesson is worth more than its words spread over the page.
-            line = max((sum(w for forms, w in held if forms.keys() & tokens) / (total + 0.25 * len(tokens)) for tokens in lines), default=0)
-            score = score * (0.35 + 0.65 * matched / total) + 0.8 * total * line ** 2
+            # The whole complaint in one line of a lesson is worth more than its words spread over the page,
+            # and words that stand side by side in both say more than the same words apart.
+            line = close = 0.0
+            for tokens, two in lines:
+                said = sum(w * max(share for t, share in forms.items() if t in tokens) for forms, w in held if forms.keys() & tokens)
+                line = max(line, said / (total + 0.25 * len(tokens)))
+                close = max(close, sum(together[pair] for pair in two & together.keys()))
+            score = score * (0.35 + 0.65 * matched / total) + 0.4 * total * line ** 2 + 0.1 * min(close, total)
             if f" {' '.join(words_of(entry['name']))} " in f" {plain} ":
                 score += total
             if score >= 0.1 * total:  # less than that is one common word
                 results.append((score, score / total, entry))
         results.sort(key=lambda r: (-r[0], r[2]["slug"]))
-        return results[:top]
+        # Filling up the list with lessons that share one word sends the reader to the wrong page.
+        return [r for r in results[:top] if r[0] >= NEAR * results[0][0]]
 
 
 def search(query, entries, top=5, engine=None):
@@ -244,11 +278,42 @@ def covered(results):
     return bool(results) and results[0][1] >= 0.5
 
 
+def describe(results, engine=None, sources=False):
+    """The results as text. The MCP server gives the same."""
+    if not results:
+        return "No lesson matches. Search again in English, in the field's words. If that finds nothing, research the subject itself (research.md)."
+    if covered(results):
+        out = ["Closest lessons. Is one of these names the thing you are building or fixing? If not, there is no lesson on it: "
+               "use these for parts of the job, and research the subject itself first (research.md)."]
+    else:
+        out = ["PROBABLY NO LESSON ON THIS. Try once more in English, in the field's words. If the names below are still about other things, "
+               "open a source on how a shipped game built it before you write code (research.md). They may help with parts of the job."]
+    for rank, (score, _, e) in enumerate(results, 1):
+        out.append(f"{rank}. {e['name']}: {e['path']} [score {score:.2f}]")
+        if e.get("symptoms"):
+            out.append(f"   Symptoms: {'; '.join(e['symptoms'][:3])}")
+        if e.get("avoid"):
+            out.append(f"   Not when: {e['avoid']}")
+        if e.get("levers"):
+            out.append(f"   Levers: {'; '.join(lever.split(':')[0] for lever in e['levers'])}")
+        if e.get("tells"):
+            out.append(f"   First-try signs: {' | '.join(e['tells'])}")
+        if engine and e.get("engines", {}).get(engine):
+            out.append(f"   {engine.capitalize()}: {e['engines'][engine]}")
+        if sources:
+            for ref in e.get("refs", [])[:2]:
+                details = ", ".join(str(ref[k]) for k in ("by", "year") if ref.get(k))
+                out.append(f"   Source: {ref['title']} ({details}): {ref['url']}")
+                out += [f"     Verified fact: {fact}" for fact in ref.get("facts", [])]
+    out.append("Several of these can apply to one complaint. Open the page for what you will build.")
+    return "\n".join(out)
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("query", help="Symptom, technique, or problem description")
     parser.add_argument("--top", type=int, default=5, help="Number of lessons to return (default 5)")
-    parser.add_argument("--engine", choices=("unity", "unreal", "godot"), help="Include engine notes in ranking and output")
+    parser.add_argument("--engine", choices=("unity", "unreal", "godot", "web"), help="Include the notes for it in ranking and output. Few lessons have one for the web")
     parser.add_argument("--sources", action="store_true", help="Include primary sources and verified authoring-time facts")
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     args = parser.parse_args()
@@ -280,35 +345,9 @@ def main():
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return
 
-    if not results:
-        print("No lesson matches. Search again in English, in the field's words. If that finds nothing, research the subject itself (research.md).")
-        return
-
-    if found:
-        print("Closest lessons. Is one of these names the thing you are building or fixing? If not, there is no lesson on it: "
-              "use these for parts of the job, and research the subject itself first (research.md).")
-    else:
-        print("PROBABLY NO LESSON ON THIS. Try once more in English, in the field's words. If the names below are still about other things, "
-              "open a source on how a shipped game built it before you write code (research.md). They may help with parts of the job.")
-    for rank, (score, _, e) in enumerate(results, 1):
-        print(f"{rank}. {e['name']}: {e['path']} [score {score:.2f}]")
-        if e.get("symptoms"):
-            print(f"   Symptoms: {'; '.join(e['symptoms'][:3])}")
-        if e.get("avoid"):
-            print(f"   Not when: {e['avoid']}")
-        if e.get("levers"):
-            print(f"   Levers: {'; '.join(lever.split(':')[0] for lever in e['levers'])}")
-        if e.get("tells"):
-            print(f"   First-try signs: {' | '.join(e['tells'])}")
-        if args.engine and e.get("engines", {}).get(args.engine):
-            print(f"   {args.engine.capitalize()}: {e['engines'][args.engine]}")
-        if args.sources and e.get("refs"):
-            for ref in e["refs"][:2]:
-                details = ", ".join(str(ref[k]) for k in ("by", "year") if ref.get(k))
-                print(f"   Source: {ref['title']} ({details}): {ref['url']}")
-                for fact in ref.get("facts", []):
-                    print(f"     Verified fact: {fact}")
-    print("Several of these can apply to one complaint. Open the page for what you will build.")
+    print(describe(results, args.engine, args.sources))
+    if results:
+        print(f"The pages are in {INDEX_PATH.parent.parent}")
 
 
 if __name__ == "__main__":

@@ -59,6 +59,7 @@ Keep per-frame managed allocation near zero in gameplay code: reuse buffers and 
 - **Unity:** Enable Incremental GC (Player Settings); find allocations with the Profiler's GC Alloc column; pool objects; keep automatic collection enabled unless a bounded memory test justifies manual control.
 - **Unreal:** Before enabling experimental incremental reachability, convert GC-visible UObject reference properties to TObjectPtr and review threading limits. Incremental reachability (gc.AllowIncrementalReachability=1, gc.IncrementalReachabilityTimeLimit) and gc.TimeBetweenPurgingPendingKillObjects; GEngine->PauseGarbageCollection() / ResumeGarbageCollection() in UE 5.8+; pool actors; check `stat uobjects` and the GC entries in Insights.
 - **Godot:** GDScript uses reference counting, so there is no periodic collector; watch for reference cycles. C# scripts use the .NET GC: avoid per-frame allocations and pool nodes.
+- **Web:** JavaScript stops while the browser collects, and a game cannot choose the moment. Allocate nothing per frame: reuse vectors and arrays, and avoid new objects, closures, map, filter and spread in the loop. Phaser groups reuse objects through getFirstDead. In Chrome, a heap that goes up and down like a saw in a Performance recording shows the collections, and Allocation sampling in the Memory panel names the functions. Docs: [Fix memory problems](https://developer.chrome.com/docs/devtools/memory-problems).
 
 ## Traps
 

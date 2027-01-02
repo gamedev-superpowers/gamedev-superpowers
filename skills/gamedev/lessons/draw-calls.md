@@ -54,6 +54,7 @@ Within each pass, group compatible visible objects by mesh, submesh, material an
 - **Unity:** GPU Resident Drawer (Unity 6, URP or HDRP, Forward+ or Deferred+) for many copies of a mesh; SRP Batcher for different meshes with the same shader variant; Graphics.RenderMeshInstanced from code. Static Batching merges static props but is off by default in projects created in Unity 6.7. The Frame Debugger says why a batch broke and why the GPU Resident Drawer left an object out.
 - **Unreal:** Instanced Static Mesh / HISM components; auto-instancing of identical static meshes; Nanite for high-poly geometry. `stat scenerendering` for draw counts.
 - **Godot:** Forward+ draws identical opaque meshes that share a material as instances by itself. Use MultiMeshInstance3D for thousands of copies and split it by area, because all of its instances are culled together. 2D batching is automatic.
+- **Web:** Three.js: InstancedMesh for many copies of one geometry and material, BatchedMesh for different geometries with one material. After setMatrixAt, set instanceMatrix.needsUpdate = true. Read renderer.info.render.calls after a frame. PixiJS batches sprites by itself: a change of object type or blend mode starts a new batch, so group them in the drawing order. Docs: [InstancedMesh](https://threejs.org/docs/#api/en/objects/InstancedMesh), [PixiJS performance tips](https://pixijs.com/8.x/guides/concepts/performance-tips).
 
 ## Traps
 

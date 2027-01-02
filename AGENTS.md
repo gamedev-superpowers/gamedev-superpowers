@@ -56,14 +56,15 @@ A demo is `Demo.define('<slug>', { h, params, init, update, draw })`. The first 
 
 ## The plugin
 
-`gamedev` is `data/gamedev/` and the agent fields of every lesson. `game-verify` is `data/verify/` as it stands. [design/skill-evidence.md](design/skill-evidence.md) has the studies behind these choices.
+`gamedev` is `data/gamedev/` and the agent fields of every lesson, where `engines` takes an optional `web` note. `game-verify` is `data/verify/` as it stands. [design/skill-evidence.md](design/skill-evidence.md) has the studies behind these choices.
 
 - **The method comes before the lessons.** `SKILL.md` asks the agent to read the project, state the outcome and list the causes, and only then to search. An agent that opens a lesson first makes that lesson its whole plan.
 - **`SKILL.md` stays short,** because it is loaded whole every time. Detail belongs in `research.md` or a lesson.
 - **The description decides whether the skill is used,** and it is in the context of every session. Write it in the third person with words that people type. The limit is 1,024 characters. The frontmatter holds only `name` and `description`, because some loaders refuse more.
 - **Give the reason for a rule instead of capital letters.** Models apply strong words too widely.
+- **The MCP server is a door to the same files.** `mcp_server.py` uses the search of `find.py`, and `mcp-server` starts it with the Python it finds. Every session carries the descriptions of its tools, so keep them few and short.
 - **The hook runs at the start of every session.** It looks at files and nothing else: no network, no writing, and no word outside a game project. It is not called `hooks.json`, because Gemini CLI loads that name and cannot find its path.
-- **People keep the version they installed** until `version` changes in both `plugin.json` files. Raise it when a change should reach them.
+- **People keep the version they installed** until `version` changes. Raise it in every `plugin.json` and in `gemini-extension.json` when a change should reach them, and run `python tools/build_skills.py`, because the MCP server says it too.
 
 `python tools/build_skills.py --plugin-dir <folder> --variant no-hook` builds the plugin with one thing changed, to measure what that thing is worth.
 

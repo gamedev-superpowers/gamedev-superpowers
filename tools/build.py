@@ -162,6 +162,7 @@ for stage in curriculum:
                 src = resolve(h["brain"]["source"], slug, f"{key}/human.json {slug} brain")
                 h["brain"] = {**h["brain"], "source": complete(src)}
 
+            assert {"unity", "unreal", "godot"} <= set(a["engines"]) <= {"unity", "unreal", "godot", "web"}, f"{slug}: engines needs unity, unreal and godot, and may have web"
             concept = {
                 **h,
                 "prompt": a["prompt"],
@@ -670,7 +671,7 @@ out_dir.mkdir(parents=True, exist_ok=True)
 (out_dir / "handbook.json").write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
 # The page of the plugin runs the plugin's own search, so its words and its index come from the plugin.
 skill = ROOT / "skills/gamedev"
-spec = importlib.util.spec_from_file_location("find", skill / "scripts/find.py")
+spec = importlib.util.spec_from_file_location("find", ROOT / "data/gamedev/find.py")
 find = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(find)
 checks = {c["slug"]: first_sentences(c.get("verify", "")) for c in concepts}
@@ -679,6 +680,7 @@ plugin = {
     "portuguese": sorted(find.PORTUGUESE),
     "synonyms": find.SYNONYMS,
     "weights": find.FIELDS,
+    "near": find.NEAR,
     "lessons": [
         {
             "slug": e["slug"],
@@ -734,8 +736,8 @@ for c in concepts:
         byline = ", ".join(str(x) for x in (r.get("by"), r.get("year")) if x)
         md.append(f"- {star}[{r['title']}]({r['url']}) — {byline}{where}. {r['why']}")
     md.append("\n**Engines**\n")
-    for k in ("unity", "unreal", "godot"):
-        md.append(f"- {k.title()}: {c['engines'][k]}")
+    for k, note in c["engines"].items():
+        md.append(f"- {k.title()}: {note}")
     if c.get("family"):
         md.append("\n**Technique family** (" + c["family"]["intro"] + ")\n")
         for row in c["family"]["rows"]:
