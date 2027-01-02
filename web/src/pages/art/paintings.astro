@@ -10,24 +10,28 @@ const {
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
 const { paintings } = artDataIn(language);
-const viewOrder = ['gray', 'values', 'blur', 'edges', 'grid', 'mirror'] as const;
+const toolOrder = ['plain', 'close', 'gray', 'values', 'blur', 'edges', 'grid', 'mirror'] as const;
+const learnOrder = ['light', 'color', 'composition', 'shape', 'place', 'night', 'character', 'crowd', 'motion', 'story', 'material', 'fear'] as const;
 const first = paintings[0];
-const payload = paintings.map((p) => ({
-  id: p.id,
-  title: p.title,
-  artist: p.artist,
-  year: p.year,
-  ask: p.ask,
-  text: p.text,
-  steal: p.steal,
-  view: p.view,
-  width: p.width,
-  height: p.height,
-  source: p.source,
-  license: p.license,
-  src: url(`art/paintings/${p.id}.webp`),
-  lessons: p.lessons.map((slug) => ({ name: lessonOrFallback(language, slug).name, href: lessonAddress(language, slug) })),
-}));
+const payload = {
+  paintings: paintings.map((p) => ({
+    id: p.id,
+    title: p.title,
+    artist: p.artist,
+    year: p.year,
+    ask: p.ask,
+    choices: p.choices,
+    points: p.points,
+    steal: p.steal,
+    ar: p.width / p.height,
+    source: p.source,
+    license: p.license,
+    src: url(`art/paintings/${p.id}.webp`),
+    small: url(`art/paintings/small/${p.id}.webp`),
+    lessons: p.lessons.map((slug) => ({ name: lessonOrFallback(language, slug).name, href: lessonAddress(language, slug) })),
+  })),
+  words: { next: t.nextPoint, use: t.inYourGame, turn: t.nextPainting, youSaid: t.youSaid, hints: Object.fromEntries(toolOrder.map((id) => [id, t.views[id][1]])) },
+};
 ---
 
 <Base title={t.paintingsTitle} description={t.paintingsDesc}>
@@ -36,77 +40,126 @@ const payload = paintings.map((p) => ({
   <section class="art-wall art-room" data-art-paintings>
     <h1 class="visually-hidden">{t.paintingsHeading}</h1>
     <div class="art-glow" data-art-glow aria-hidden="true"></div>
-    <div class="art-how art-w">
-      <p>{t.paintingsHow}</p>
-    </div>
 
     <div class="art-w">
-      <div class="art-study">
+      <div class="art-study" data-art-study data-stage="look" style={`--ar: ${first.width / first.height}`}>
         <div class="art-hang">
           <div class="art-frame">
-            <div class="art-pic" data-art-pic style={`--ar: ${first.width / first.height}`}>
-              <img src={url(`art/paintings/${first.id}.webp`)} alt={`${first.title}, ${first.artist}`} />
+            <div class="art-pic" data-art-pic style={`background-image: url(${url(`art/paintings/small/${first.id}.webp`)})`}>
+              {/* Lazy, so that the script below can take the address away before the first painting loads in vain. */}
+              <img src={url(`art/paintings/${first.id}.webp`)} alt={`${first.title}, ${first.artist}`} loading="lazy" />
+              <script is:inline>
+                if (location.hash.length > 1) document.querySelector('[data-art-pic] img').removeAttribute('src');
+              </script>
               <canvas class="art-lens" data-art-lens aria-hidden="true"></canvas>
-              <span class="art-rim" aria-hidden="true"></span>
+              <span class="art-rim" aria-hidden="true"><b data-p-num></b></span>
+              <span class="art-guess" data-p-guess aria-hidden="true" hidden>{t.yourGuess}</span>
             </div>
           </div>
         </div>
 
-        <div class="art-note-card">
-          <h2 data-p-title>{first.title}</h2>
-          <p class="art-soft" data-p-by>
-            {first.artist}, {first.year}. <a class="art-under" href={first.source}>{first.license}</a>
-          </p>
-          <p class="art-q" data-p-ask>{first.ask}</p>
-          <button class="btn btn-secondary" type="button" data-p-look>{t.iLooked}</button>
-          <div class="art-more" data-p-more hidden>
-            <p data-p-text>{first.text}</p>
-            <h3>{t.stealThis}</h3>
-            <p data-p-steal>{first.steal}</p>
-            <p class="art-links" data-p-lessons>
-              {first.lessons.map((slug) => (
-                <a class="art-under" href={lessonAddress(language, slug)}>{lessonOrFallback(language, slug).name}</a>
-              ))}
+        <div class="art-label">
+          <div>
+            <h2 data-p-title tabindex="-1">{first.title}</h2>
+            <p data-p-by>
+              {first.artist}, {first.year}. <a class="art-under" href={first.source}>{first.license}</a>
             </p>
           </div>
+          <div class="art-turn">
+            <span data-p-count>1 / {paintings.length}</span>
+            <button class="btn btn-secondary btn-sm" type="button" data-p-turn="-1" aria-label={t.previousPainting}>
+              <span aria-hidden="true">←</span>
+            </button>
+            <button class="btn btn-secondary btn-sm" type="button" data-p-turn="1" aria-label={t.nextPainting}>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
 
-          <div class="art-views" role="group" aria-label={t.lookThrough}>
-            {viewOrder.map((id) => (
-              <button type="button" data-view={id} aria-pressed={id === first.view ? 'true' : 'false'}>
-                {t.views[id][0]}
-              </button>
-            ))}
-            <label>
-              <input type="checkbox" data-art-whole />
-              <span>{t.wholePicture}</span>
-            </label>
+        <div class="art-note-card">
+          <div class="art-moment">
+            <p class="art-q" data-p-ask>{first.ask}</p>
+
+            <div data-p-look>
+              <p class="art-tap" data-p-tap>{t.tapHint}</p>
+              <div class="art-answers" data-p-answers role="group" aria-label={t.answers} hidden></div>
+              <button class="art-skip" type="button" data-p-show>{t.showMe}</button>
+            </div>
+
+            <div data-p-see hidden>
+              <p class="art-said" data-p-said hidden></p>
+              <ol class="art-points" data-p-points>
+                {first.points.map((point) => <li>{point.text}</li>)}
+              </ol>
+            </div>
+
+            <div class="art-use" data-p-use hidden>
+              <h3>{t.inYourGame}</h3>
+              <p data-p-steal>{first.steal}</p>
+              <p class="art-links" data-p-lessons>
+                {first.lessons.map((slug) => (
+                  <a class="art-under" href={lessonAddress(language, slug)}>{lessonOrFallback(language, slug).name}</a>
+                ))}
+              </p>
+            </div>
+          </div>
+
+          <div class="art-steps" data-p-steps hidden>
+            <button class="btn btn-secondary btn-sm" type="button" data-p-back aria-label={t.back}>
+              <span aria-hidden="true">←</span>
+            </button>
+            <div class="art-numbers" data-p-numbers role="group" aria-label={t.points}></div>
+            <button class="btn btn-secondary btn-sm" type="button" data-p-next>
+              <span data-p-next-label>{t.nextPoint}</span> <span aria-hidden="true">→</span>
+            </button>
+            <p class="art-keys-hint">{t.arrowHint}</p>
+          </div>
+          <p class="visually-hidden" aria-live="polite" data-p-live></p>
+
+          <div class="art-tools" data-p-tools>
+            <div class="art-tools-head">
+              <h3 id="art-tools">{t.lookThrough}</h3>
+              <div class="art-scope" role="group" aria-label={t.scope}>
+                <button type="button" data-whole="" aria-pressed="true">{t.lens}</button>
+                <button type="button" data-whole="1" aria-pressed="false">{t.wholePicture}</button>
+              </div>
+            </div>
+            <div class="art-thumbs" role="group" aria-labelledby="art-tools">
+              {toolOrder.map((id) => (
+                <button type="button" data-tool={id} aria-pressed={id === 'plain' ? 'true' : 'false'}>
+                  <canvas width="176" height="132" aria-hidden="true"></canvas>
+                  {t.views[id][0]}
+                </button>
+              ))}
+            </div>
+            <p class="art-hint" data-p-hint>{t.views.plain[1]}</p>
           </div>
         </div>
       </div>
     </div>
 
-    <ul class="art-film" role="listbox" aria-label={t.allPaintings} data-art-film>
-      {paintings.map((p, index) => (
-        <li>
-          <button
-            type="button"
-            role="option"
-            aria-selected={index === 0 ? 'true' : 'false'}
-            tabindex={index === 0 ? 0 : -1}
-            title={`${p.title}, ${p.artist}`}
-          >
-            <img
-              src={url(`art/paintings/${p.id}.webp`)}
-              width={p.width}
-              height={p.height}
-              alt={`${p.title}, ${p.artist}`}
-              loading="lazy"
-              decoding="async"
-            />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <div class="art-w art-collection">
+      <h2 id="art-learn">{t.learnHeading}</h2>
+      <div class="art-learn" role="group" aria-labelledby="art-learn">
+        <button type="button" data-learn="" aria-pressed="true">{t.learnAll}</button>
+        {learnOrder.map((id) => (
+          <button type="button" data-learn={id} aria-pressed="false">{t.learn[id]}</button>
+        ))}
+      </div>
+      <ul class="art-hung" data-art-hung>
+        {paintings.map((p, index) => (
+          <li data-about={p.learn.join(' ')}>
+            <a href={`#${p.id}`} aria-current={index === 0 ? 'true' : undefined}>
+              <span>
+                <img src={url(`art/paintings/small/${p.id}.webp`)} width={p.width} height={p.height} alt="" loading="lazy" decoding="async" />
+              </span>
+              <b>{p.title}</b>
+              <small>{p.artist}</small>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
 
     <svg class="visually-hidden" aria-hidden="true">
       <filter id="art-values" color-interpolation-filters="sRGB">

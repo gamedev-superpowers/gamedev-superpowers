@@ -141,4 +141,7 @@ What a source is worth to this lesson stays in the lesson: `why`, `where` (the p
 - **A person** (`people.json`) has to match a source, a book or a case study here.
 - **A project** (`builds.json`) is a list of steps, and every step ends in a check. Run a starter file before you add it, and say in its `plain` what it does.
 - **A day of the Daily** (`daily.json`) is one game and five secrets, each with a lesson and a clip of a demo. Take a secret from a place where the makers say it, and set `weak` on one that only Wikipedia has.
-- **A painting** (`art/paintings.json`) has to be in the public domain.
+- **A painting** (`art/paintings.json`) is in the public domain everywhere: its maker died before 1957 and it was published before 1931, or its owner released it as CC0. `tools/paintings.py` fetches the picture and says how to add one.
+  - `ask` is a question that makes somebody look for ten seconds. People answer on the painting, or with `choices`, two or three short answers, where a place is no answer.
+  - `points` are two to four things to see, one at a time, and the first one answers the question. `x` and `y` are the place as parts of the width and the height. `view` is the tool that shows it: `close`, `gray`, `values`, `blur`, `edges`, `mirror` or `grid`. `whole` puts the tool over all of the picture. Look at every point on the page, because a mark beside the thing it talks about is worse than none.
+  - `steal` is one thing to do in a game today, and `learn` lists the filters of the wall it belongs to.
