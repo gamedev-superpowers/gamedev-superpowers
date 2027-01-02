@@ -708,8 +708,8 @@
   }
   const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
   define('upscaling', {
-    h: 500, hint: 'All three start from the same small picture. Watch the cables and the towers. The last one adds up many frames, which is the idea behind DLSS, FSR 2 and TSR.',
-    params: [{ k: 'scale', label: 'Render scale', min: 0.33, max: 1, step: 0.01, v: 0.5 }, { k: 'sharp', label: 'Spatial sharpening', min: 0, max: 2, step: 0.05, v: 1 }, { k: 'speed', label: 'Camera pan', min: 0, max: 120, step: 5, v: 20, unit: ' px/s' }, { k: 'ball', label: 'Moving ball', type: 'bool', v: true }, { k: 'clamp', label: 'History clamp (anti-ghosting)', type: 'bool', v: true }],
+    h: 500, hint: 'All three start from the same small picture. Watch the cables: stretched, they break into dashes, and sharpening only makes the dashes crisper. The last one adds up many frames, each shifted by part of a pixel, so the cables are whole again. That is the idea behind DLSS, FSR 2 and TSR. Switch off "Forget what was hidden" and the ball drags old pixels behind it.',
+    params: [{ k: 'scale', label: 'Render scale', min: 0.33, max: 1, step: 0.01, v: 0.5 }, { k: 'sharp', label: 'Spatial sharpening', min: 0, max: 2, step: 0.05, v: 1 }, { k: 'speed', label: 'Camera pan', min: 0, max: 120, step: 5, v: 20, unit: ' px/s' }, { k: 'ball', label: 'Moving ball', type: 'bool', v: true }, { k: 'clamp', label: 'Forget what was hidden', type: 'bool', v: true }],
     init: () => ({ t: 0, pan: 0, ball: 300, frame: 0, hist: null, err: [null, null], low: null }),
     update(S, dt, P) {
       S.acc = (S.acc || 0) + dt; if (S.img && S.acc < 1 / 30) return; dt = Math.min(S.acc, 1 / 20); S.acc = 0; // heavy per-pixel work: 30 updates a second
@@ -733,11 +733,16 @@
         const o = (y * NW + x) * 3, lx = Math.min(lw - 1, Math.floor((x + 0.5) * s - jx)), ly = Math.min(lh - 1, Math.floor((y + 0.5) * s - jy));
         const sx = (Math.max(0, lx) + 0.5 + jx) / s - (x + 0.5), sy = (Math.max(0, ly) + 0.5 + jy) / s - (y + 0.5), wgt = Math.exp(-(sx * sx + sy * sy) / 0.35), li = (Math.max(0, ly) * lw + Math.max(0, lx)) * 3;
         const onBall = (x + 0.5 - S.ball) ** 2 + (y + 0.5 - BALL_Y) ** 2 < 196, px = x + (onBall ? -dBall : dPan);
-        if (!prev || px < 0 || px >= NW - 1) { hist[o] = lj[li]; hist[o + 1] = lj[li + 1]; hist[o + 2] = lj[li + 2]; continue; }
+        // where the ball was a moment ago, the old picture shows the ball and not what is behind it
+        const hidden = P.clamp && !onBall && (px + 0.5 - pBall) ** 2 + (y + 0.5 - BALL_Y) ** 2 < 240;
+        if (!prev || hidden || px < 1 || px >= NW - 3) { hist[o] = lj[li]; hist[o + 1] = lj[li + 1]; hist[o + 2] = lj[li + 2]; continue; }
         const x0 = Math.floor(px), a = px - x0, k0 = (y * NW + x0) * 3, k1 = k0 + 3;
-        for (let c = 0; c < 3; c++) { let hv = prev[k0 + c] * (1 - a) + prev[k1 + c] * a;
-          if (P.clamp) { let mn = 9, mx = -9; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const qx = U.clamp(lx + i, 0, lw - 1), qy = U.clamp(ly + j, 0, lh - 1), v = lj[(qy * lw + qx) * 3 + c]; if (v < mn) mn = v; if (v > mx) mx = v; } hv = U.clamp(hv, mn, mx); }
-          hist[o + c] = hv + (lj[li + c] - hv) * Math.min(1, 0.1 + 0.25 * wgt * wgt); }
+        // The old picture is read with a cubic curve, because a straight blend would blur it a little more on every frame.
+        // A new sample counts more the closer it fell to the middle of this pixel.
+        for (let c = 0; c < 3; c++) {
+          const A = prev[k0 - 3 + c], B = prev[k0 + c], D = prev[k1 + c], E = prev[k1 + 3 + c];
+          const hv = U.clamp(B + 0.5 * a * (D - A + a * (2 * A - 5 * B + 4 * D - E + a * (3 * (B - D) + E - A))), Math.min(B, D), Math.max(B, D));
+          hist[o + c] = hv + (lj[li + c] - hv) * (0.02 + 0.25 * wgt * wgt); }
       }
       S.hist = { s, d: hist }; S.img = [up, sp, hist]; S.lw = lw; S.lh = lh;
       if (f % 10 === 0) { const ref = new Float32Array(NW * NH * 3), tmp = new Float32Array(3);
@@ -751,7 +756,7 @@
       U.lanes(ctx, H, [
         { label: `${pct}% of the pixels, stretched`, good: false, verdict: error(e[0]), caption: 'thin cables break up, because the small image never saw them' },
         { label: 'stretched, then sharpened', good: null, verdict: error(e[1]), verdictGood: spOk, caption: P.sharp > 1.4 ? 'too much sharpening brings halos and stair steps' : 'edges look crisper, but what was lost stays lost' },
-        { label: 'many shifted frames added up', good: true, verdict: error(e[2]), verdictGood: tOk, caption: P.clamp ? 'old frames are limited to nearby new colors, which removes most ghosts' : 'without a limit the ball leaves a ghost behind it' },
+        { label: 'many shifted frames added up', good: true, verdict: error(e[2]), verdictGood: tOk, caption: P.clamp ? 'old pixels are thrown away where the ball has just uncovered something' : 'old pixels are never thrown away, so the ball leaves a ghost behind it' },
       ], (ctx, w, h, i) => {
         const im = S.img[i]; for (let k = 0, o = 0; k < im.length; k += 3, o += 4) { id.data[o] = linToSrgb(im[k]) * 255; id.data[o + 1] = linToSrgb(im[k + 1]) * 255; id.data[o + 2] = linToSrgb(im[k + 2]) * 255; id.data[o + 3] = 255; }
         c.getContext('2d').putImageData(id, 0, 0); ctx.imageSmoothingEnabled = false; ctx.drawImage(c, 0, 28); ctx.imageSmoothingEnabled = true;
@@ -762,7 +767,7 @@
   // ---------- Render scale and dynamic resolution ----------
   // GPU cost model: fixed part + per-pixel part × scale². The scene load follows a scripted calm → fight → calm loop.
   define('render-scale', {
-    h: 480, hint: 'Left: what the player sees. Right: GPU time per frame, with the budget as a dashed line and the render scale as the yellow line. A heavy fight starts and ends. The GPU timer reports two frames late, as real ones do.',
+    h: 480, fidelity: 'model', modelNote: 'The GPU times are a model: 1.4 ms that never changes, and the rest grows with the number of pixels. The three ways to choose the scale run as written.', hint: 'Left: what the player sees. Right: GPU time per frame, with the budget as a dashed line and the render scale as the yellow line. A heavy fight starts and ends. The GPU timer reports two frames late, as real ones do.',
     params: [{ k: 'hz', label: 'Target', type: 'select', options: ['72 Hz (13.9 ms)', '90 Hz (11.1 ms)', '120 Hz (8.3 ms)'], v: '90 Hz (11.1 ms)' },
       { k: 'peak', label: 'Heavy scene at native', min: 8, max: 30, step: 0.5, v: 17, unit: ' ms' },
       { k: 'minScale', label: 'Minimum scale', min: 0.4, max: 1, step: 0.05, v: 0.6 },
@@ -804,7 +809,8 @@
         U.world(pen, 0, 0, view, tall, { theme: 'city', line: ground, ground: true });
         U.hero(pen, 60, ground, { h: 32, color: C.info, run: fight ? time * 12 : undefined });
         if (fight) { U.hero(pen, 160 + (1 - fight) * 90, ground, { h: 52, kind: 'brute', color: C.pink, face: -1 }); U.glow(pen, 106, ground - 30, 44, C.accent, fight * (0.6 + 0.3 * Math.sin(time * 14))); U.burst(pen, 106, ground - 30, 14 + 5 * Math.sin(time * 14), C.yellow); }
-        small.width = Math.max(8, Math.round((view / 2) * lane.scale * lane.scale)); small.height = Math.max(8, Math.round((tall / 2) * lane.scale * lane.scale));
+        // the scene is pixel art with pixels two wide, so half the view is its full resolution
+        small.width = Math.round((view / 2) * lane.scale); small.height = Math.round((tall / 2) * lane.scale);
         small.getContext('2d').drawImage(full, 0, 0, small.width, small.height);
         if (lane.scale > 0.99) U.blit(c, full, 0, 28, view, tall); else c.drawImage(small, 0, 28, view, tall);
         lane.hist.forEach((frame, k) => { const height = (Math.min(frame.gpu, limit) / limit) * (base - 40); c.fillStyle = frame.miss ? C.bad : '#3f5a58'; c.fillRect(left + k * step, base - height, Math.ceil(step), height); });

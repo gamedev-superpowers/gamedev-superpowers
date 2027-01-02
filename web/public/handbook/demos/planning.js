@@ -21,6 +21,8 @@
     });
     return { blocks, ship: t, lost: blocks.reduce((sum, b) => sum + (b.gone ? b.len : 0), 0) };
   }
+  // What the demo shows until somebody takes over: the whole list, one cut, two cuts, and the same two cuts made too late.
+  const TOUR = [{ out: [], cut: 0 }, { out: [1], cut: 0 }, { out: [1, 3], cut: 0 }, { out: [1, 3], cut: 20 }], STAY = 2.8;
   const weeks = (n) => `${n} ${n === 1 ? 'week' : 'weeks'}`;
   const trayX = (blocks, k) => LEFT + blocks.filter((b) => b.gone && b.k < k).reduce((x, b) => x + b.full * SCALE + 8, 0);
   const inside = (m, x, y, w) => m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + TALL;
@@ -36,15 +38,20 @@
   define('scope-and-cutting', {
     h: 300, tip: 'Drag a feature out of the schedule, or back in',
     fidelity: 'model', modelNote: 'One team builds one feature at a time. The features and their lengths are examples.',
-    hint: 'Drag features down until the game ships before the deadline. Then move the week of the cut to the right: the later you decide, the less each cut gives back.',
+    hint: 'Watch the same two features leave the plan in week 0, and then in week 20, when the time for one of them is already spent. Now drag features down yourself until the game ships before the deadline, and move the week of the cut to the right.',
     params: [
       { k: 'due', label: 'Deadline', min: 16, max: 48, step: 1, v: 30, unit: ' weeks' },
       { k: 'slip', label: 'Real time for each planned week', min: 1, max: 1.6, step: 0.1, v: 1.3, unit: ' weeks' },
       { k: 'cut', label: 'Cuts are made in week', min: 0, max: 40, step: 1, v: 0 },
     ],
-    init: () => ({ t: 0, out: new Set([1]), held: null, was: false }),
+    init: () => ({ t: 0, out: new Set(), held: null, was: false, own: false, set: null }),
     update(S, dt, P, I) {
       S.t += dt;
+      const now = [P.due, P.slip, P.cut].join(); S.set ??= now;
+      if (!S.own && now !== S.set && !S.out.size) S.out = new Set([1, 3]); // so that the slider has a cut to move
+      if (I.mouse.down || now !== S.set) S.own = true;
+      S.step = S.own ? null : TOUR[Math.floor(S.t / STAY) % TOUR.length];
+      if (S.step) S.out = new Set(S.step.out);
       const m = I.mouse, { blocks } = schedule(P, S.out);
       if (m.down && !S.was) {
         const b = blocks.find((x) => !x.fixed && (x.gone ? inside(m, trayX(blocks, x.k), TRAY, x.full * SCALE) : inside(m, LEFT + x.from * SCALE, ROW, x.len * SCALE)));
@@ -56,7 +63,7 @@
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const { blocks, ship, lost } = schedule(P, S.out), spare = P.due - ship, fits = spare >= 0, n = Math.abs(Math.round(spare));
+      const cut = S.step?.cut ?? P.cut, { blocks, ship, lost } = schedule({ ...P, cut }, S.out), spare = P.due - ship, fits = spare >= 0, n = Math.abs(Math.round(spare));
       const lane = {
         label: `ships in week ${Math.round(ship)}`, good: fits, verdict: fits ? (n ? `${weeks(n)} to spare` : 'just in time') : `${weeks(Math.max(1, n))} late`,
         caption: lost > 0.5 ? `${weeks(Math.round(lost))} went into features that were cut later, and no cut brings them back` : fits ? 'whole features went, and the weeks for finishing stayed in the plan' : 'the blocks do not get shorter: take one out, or move the deadline',
@@ -75,7 +82,8 @@
         c.fillStyle = C.line; c.fillRect(LEFT, base, SPAN * SCALE, 1);
         for (let k = 0; k <= SPAN; k += 10) U.text(c, k ? String(k) : 'week 0', LEFT + k * SCALE, base + 16, C.mute, 11, k ? 'center' : 'left');
         c.fillStyle = fits ? C.good : C.bad; c.beginPath(); c.moveTo(end, ROW - 4); c.lineTo(end - 6, ROW - 14); c.lineTo(end + 6, ROW - 14); c.fill();
-        U.text(c, 'cut', LEFT, TRAY - 10, C.mute, 12);
+        U.text(c, S.out.size ? `cut in week ${cut}` : 'nothing is cut', LEFT, TRAY - 10, S.out.size ? C.ink : C.mute, 12);
+        if (cut > 0 && S.out.size) { const x = LEFT + cut * SCALE; c.setLineDash([3, 3]); c.strokeStyle = C.yellow; c.beginPath(); c.moveTo(x, ROW - 18); c.lineTo(x, TRAY - 6); c.stroke(); c.setLineDash([]); U.text(c, 'the cut', x, ROW - 24, C.yellow, 12, 'center'); }
         c.setLineDash([3, 3]); c.strokeStyle = C.line; c.strokeRect(LEFT - 8.5, TRAY - 5.5, SPAN * SCALE + 16, TALL + 11); c.setLineDash([]);
         for (const b of blocks) if (b.gone && S.held?.k !== b.k) card(c, trayX(blocks, b.k), TRAY, b.full * SCALE, b.color, b.name, true);
         if (S.held) { const b = blocks[S.held.k]; card(c, S.held.x - S.held.dx, S.held.y - S.held.dy, b.full * SCALE, b.color, b.name); }
@@ -129,6 +137,8 @@
         const line = (pts, key, color, wide) => { c.beginPath(); for (const p of pts) c.lineTo(X(p.t), Y(p[key])); c.strokeStyle = color; c.lineWidth = wide; c.stroke(); c.lineWidth = 1; };
         c.globalAlpha = 0.35; line(path, 'known', C.bad, 1.5); line(path, 'done', C.good, 1.5); c.globalAlpha = 1;
         line(seen, 'known', C.bad, 2.5); line(seen, 'done', C.good, 2.5);
+        const at = (share) => path[Math.round((path.length - 1) * share)], a = at(0.02), b = at(0.28);
+        U.text(c, 'the list', X(a.t), Y(at(0.14).known) - 8, C.bad, 12); U.text(c, 'done', X(b.t) + 8, Y(b.done) + 20, C.good, 12);
         c.fillStyle = C.line; c.fillRect(x0, y0, x1 - x0, 1);
         for (let k = 0; k <= LONGEST; k += 10) U.text(c, k ? String(k) : 'week 0', X(k), y0 + 18, C.mute, 11, k ? 'center' : 'left');
         const mark = (t, label, color, y) => { c.setLineDash([3, 3]); c.strokeStyle = color; c.beginPath(); c.moveTo(X(t), y + 6); c.lineTo(X(t), y0); c.stroke(); c.setLineDash([]); U.text(c, label, X(t), y, color, 12, 'center'); };

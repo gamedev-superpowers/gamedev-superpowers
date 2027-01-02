@@ -221,16 +221,21 @@
     }
     return { segs, count, skipped, solidsegs };
   }
+  const TOUR = 7; // seconds of walking between two slow frames
   define('doom-renderer', {
     h: 320,
     // At most 32 segs face the eye in this plan, before clipping to the field of view.
-    params: [range('step', 'Seg limit (0 = full frame)', 0, 32, 0), toggle('fade', 'Distance colormap', true)],
+    params: [range('step', 'Walls drawn (0 = all)', 0, 32, 0), toggle('fade', 'Distance colormap', true)],
     play: { controls: 'WASD or arrows · hold a side to turn', tap: 'steer' },
-    hint: 'Walk up the stripes. Set the limit to 1, then step right through the projected edges. Red traces the tree to the current room and marks the edge on the map. When the seg count reaches the total, the frame is complete. Return to zero to resume the tour. At 0 the tour cycles highlights over a complete frame. Hold the top or bottom center to walk.',
-    init: () => ({ tree: build(rooms), planes: new Map(), frame: buffer(W, H), x: 1.3, y: 6, a: 0, t: 0 }),
+    hint: 'Watch the frame being built: the nearest wall comes first, and the green line under the picture grows as columns close. A wall behind closed columns is skipped. To do it yourself, set the limit to 1 and raise it one by one. Red shows the current wall on the map and its way through the tree. Set the limit back to 0 to walk.',
+    init: () => ({ tree: build(rooms), planes: new Map(), frame: buffer(W, H), x: 1.3, y: 6, a: 0, t: 0, built: 0, rest: 0 }),
     update(s, dt, P, I) {
+      if (!I.auto || P.step) { s.built = 0; s.rest = TOUR; }
       if (I.auto) {
         if (P.step) return;
+        // Left alone, the view stands still while the frame is built wall by wall. Then the walk goes on for a while.
+        if (s.rest <= 0) { s.built += dt * 3.5; if (s.built > (s.total || 21) + 4) { s.built = 0; s.rest = TOUR; } return; }
+        s.rest -= dt;
         s.t += dt;
         s.x = 6.6 - 5.3 * Math.cos(s.t * .46); s.y = 6 + .42 * Math.sin(s.t * .78);
         s.a = Math.PI * (1 + Math.tanh(-5 * Math.sin(s.t * .46 + .32))) / 2 + .22 * Math.cos(s.t);
@@ -246,13 +251,14 @@
       if (free(s.x, y)) s.y = y;
     },
     draw(c, s, P, w, h) {
-      const { segs, count, skipped, solidsegs } = render(s, P);
-      const index = P.step ? count - 1 : Math.floor(s.t * 2) % count, focus = segs[index];
+      const slow = s.built > 0, { segs, count, skipped, solidsegs } = render(s, slow ? { ...P, step: 1 + Math.floor(s.built) } : P);
+      s.total = segs.length;
+      const index = P.step || slow ? count - 1 : Math.floor(s.t * 2) % count, focus = segs[index];
       U.clear(c, h);
       const kind = !focus.visible ? 'hidden' : focus.next ? 'opening' : 'solid';
-      U.lanes(c, h, [{ label: `BSP · seg ${index + 1}/${segs.length} · ${kind}`, good: null,
-        caption: 'Red follows one branch to a room and wall. The bar above the view marks its projected width. Green below marks sealed columns.',
-        verdict: `${skipped} hidden wall columns skipped`, verdictGood: true }], () => {
+      U.lanes(c, h, [{ label: `wall ${index + 1} of ${segs.length}, ${kind === 'hidden' ? 'hidden: skipped' : kind === 'opening' ? 'an opening' : 'solid'}`, good: null,
+        caption: slow ? 'The walls are drawn from near to far. The green line marks the columns that are closed: nothing behind them is drawn.' : 'The tree finds this order again from every new place. Red follows one branch to a room and a wall, and the bar above the view shows how wide that wall is on the screen.',
+        verdict: `${skipped} hidden columns skipped`, verdictGood: true }], () => {
         s.frame.show(c, 0, 28);
         c.fillStyle = C.accent;
         c.fillRect(focus.start * 2, 28, (focus.end - focus.start) * 2, 3);

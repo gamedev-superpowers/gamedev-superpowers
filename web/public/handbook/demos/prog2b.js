@@ -54,25 +54,25 @@
     return { cols, coins };
   }
   function chunkLevel(seed) {
-    const r = U.rng(seed * 131 + 7), cols = [2, 2], coins = [];
-    let h = 2, bag = [], used = 0, hard = 0;
+    const r = U.rng(seed * 131 + 7), cols = [2, 2], coins = [], seams = [];
+    let h = 2, bag = [], used = 0, hard = 0, wasHard = false;
     while (cols.length < COLS - 2) {
       if (!bag.length) bag = shuffle(CHUNKS.map((_, i) => i), r);
       let pick = -1;
       for (let k = 0; k < bag.length; k++) {
         const ch = CHUNKS[bag[k]];
-        if (ch.d.every((d) => d === 'g' || (h + d >= 1 && h + d <= 6))) { pick = bag.splice(k, 1)[0]; break; }
+        if (!(ch.hard && wasHard) && ch.d.every((d) => d === 'g' || (h + d >= 1 && h + d <= 6))) { pick = bag.splice(k, 1)[0]; break; }
       }
       const ch = pick < 0 ? CHUNKS[0] : CHUNKS[pick];
       if (pick < 0) bag.shift();
-      used++; if (ch.hard) hard++;
-      const start = cols.length;
+      used++; wasHard = !!ch.hard; if (ch.hard) hard++;
+      const start = cols.length; seams.push(start);
       ch.d.forEach((d) => cols.push(d === 'g' ? 0 : h + d));
       ch.coin.forEach((k) => coins.push([start + k, (cols[start + k] || h) + 2]));
       h = cols[cols.length - 1];
     }
     while (cols.length < COLS) cols.push(h);
-    return { cols: cols.slice(0, COLS), coins: coins.filter(([c]) => c < COLS), used, hard };
+    return { cols: cols.slice(0, COLS), coins: coins.filter(([c]) => c < COLS), used, hard, seams };
   }
   // A jump can climb 2 tiles over a gap of up to 2, or 1 tile over a gap of 3; anything wider is impossible.
   function jumps(cols) {
@@ -89,7 +89,7 @@
   const lostCoin = (cols, [c, y]) => y <= cols[c] || y > Math.max(...cols.slice(Math.max(0, c - 2), c + 3)) + 4;
   define('designed-randomness', {
     h: 330, tip: 'Click for the next seed',
-    hint: 'Both levels come from the same seed. Top: a dice roll for every column. Bottom: a dice roll between small hand-made chunks, drawn from a shuffle bag. The robot runs until it meets a jump it cannot make.',
+    hint: 'Both levels come from the same seed. Top: a dice roll for every column. Bottom: a dice roll between small hand-made chunks, drawn from a shuffle bag. Each stretch of colored ground is one chunk. The robot runs until it meets a jump it cannot make.',
     params: [range('seed', 'Seed', 1, 99, 7), range('gap', 'Pit chance (top level)', 0, 0.4, 0.2, 0.02)],
     init: () => ({ bump: 0, t: 0, key: '' }),
     update(S, dt, P, I) {
@@ -108,7 +108,7 @@
       const [a, b] = S.lv;
       U.lanes(ctx, H, [
         { label: `seed ${S.seed}: a dice roll for every column`, good: false, verdict: `${a.fails} impossible jump${a.fails === 1 ? '' : 's'} · ${a.lost} lost coin${a.lost === 1 ? '' : 's'}`, verdictGood: !a.fails && !a.lost, caption: 'nothing stops the dice from rolling a six-tile wall next to a pit, or a coin inside the ground' },
-        { label: `seed ${S.seed}: a dice roll between hand-made chunks`, good: true, verdict: `${b.fails} impossible jump${b.fails === 1 ? '' : 's'} · ${b.lost} lost coin${b.lost === 1 ? '' : 's'}`, verdictGood: !b.fails && !b.lost, caption: `${b.used} chunks from a shuffle bag of ${CHUNKS.length}: the hard pit appears ${b.hard} time${b.hard === 1 ? '' : 's'}, never twice in a row by luck` },
+        { label: `seed ${S.seed}: a dice roll between hand-made chunks`, good: true, verdict: `${b.fails} impossible jump${b.fails === 1 ? '' : 's'} · ${b.lost} lost coin${b.lost === 1 ? '' : 's'}`, verdictGood: !b.fails && !b.lost, caption: `${b.used} chunks from a shuffle bag of ${CHUNKS.length}: the hard pit appears ${b.hard} time${b.hard === 1 ? '' : 's'}, and a rule keeps two of them apart` },
       ], (c, w, h, li) => {
         const lv = S.lv[li], ground = h - 14, top = (col) => ground - lv.cols[col] * TILE;
         U.world(c, 0, HEADER, w, h - HEADER, { theme: li ? 'dusk' : 'dawn', line: ground - HEADER, ground: false });
@@ -126,6 +126,12 @@
           if (lost) { c.strokeStyle = C.bad; c.lineWidth = 2; c.strokeRect(x - 8, yy - 15, 16, 18); c.lineWidth = 1; }
         });
         lv.hops.forEach((hp) => { if (!hp.ok) { const x0 = hp.i * TILE + TILE, x1 = hp.j * TILE; c.fillStyle = C.bad + '44'; c.fillRect(x0, HEADER + 4, Math.max(4, x1 - x0), ground - HEADER - 4); } });
+        // the ground of each chunk in its own color, with a line where the next one begins
+        (lv.seams || []).forEach((start, k) => {
+          const end = Math.min(COLS, lv.seams[k + 1] ?? COLS - 2), color = k % 2 ? C.yellow : C.info;
+          for (let col = start; col < end; col++) if (lv.cols[col]) { c.fillStyle = color + '59'; c.fillRect(col * TILE, top(col) + 4, TILE, h - top(col) - 4); }
+          c.fillStyle = color; c.fillRect(start * TILE, ground - 2 * TILE, 2, h - ground + 2 * TILE);
+        });
         // the runner: walks hop by hop at 7 columns per second, stops at the first impossible hop
         const speed = 7, total = lv.hops.reduce((s, hp) => s + (hp.j - hp.i), 0);
         let budget = (S.t * speed) % (total / 1 + 14), x = TILE / 2, y = top(0), stuck = null;
@@ -293,20 +299,20 @@
       if (!S.cv) { S.cv = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = mw; cv.height = mh; return cv; }); }
       const imgs = S.cv.map((cv) => cv.getContext('2d').createImageData(mw, mh));
       const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-      const tones = BIOME_TONES.map(hex), view = P.view[1];
+      const tones = BIOME_TONES.map(hex), view = P.view.includes('edges') ? 'edge' : P.view.slice(0, 2);
       for (let y = 0, at = 0; y < mh; y++) for (let x = 0; x < mw; x++, at += 4) {
         const r = nearest(x + 0.5, y + 0.5), tone = tones[Math.floor(U.hash(r.id[0], r.id[1], P.seed + 3) * tones.length)];
         const edge = r.d2 - r.d1 < 1.2 ? 0.55 : 1;
         imgs[0].data[at] = tone[0] * edge; imgs[0].data[at + 1] = tone[1] * edge; imgs[0].data[at + 2] = tone[2] * edge; imgs[0].data[at + 3] = 255;
-        let v = view === '2' ? (r.d2 - r.d1) / (cs * 0.5) : view === '1' ? r.d1 / (cs * 0.75) : r.d2 / cs;
-        v = U.clamp(v, 0, 1); if (view === '2') v = Math.pow(v, 0.45);
+        let v = view === 'edge' ? (r.d2 - r.d1) / (cs * 0.5) : view === 'F1' ? r.d1 / (cs * 0.75) : r.d2 / cs;
+        v = U.clamp(v, 0, 1); if (view === 'edge') v = Math.pow(v, 0.45);
         imgs[1].data[at] = 40 + 200 * v; imgs[1].data[at + 1] = 46 + 190 * v; imgs[1].data[at + 2] = 52 + 160 * v; imgs[1].data[at + 3] = 255;
       }
       S.cv.forEach((cv, k) => cv.getContext('2d').putImageData(imgs[k], 0, 0));
       const nSites = P.cells * Math.ceil(mh / cs), pr = nearest(...S.probe);
       U.pair(ctx, H, [
-        { label: `Voronoi regions, ${nSites} sites`, good: null, verdict: `brute force: ${nSites} distance tests per pixel`, verdictGood: false, caption: 'each pixel belongs to its nearest site; borders sit where two sites are equally close' },
-        { label: `Worley noise: ${P.view}`, good: true, verdict: 'grid: 9 distance tests per pixel', verdictGood: true, caption: `one site per grid square, so only the 3×3 squares around a pixel can hold its nearest site; here F1 = ${pr.d1.toFixed(1)}, F2 = ${pr.d2.toFixed(1)}` },
+        { label: `Voronoi regions, ${nSites} sites`, good: null, verdict: 'the color tells which site is nearest', verdictGood: null, caption: 'each pixel belongs to its nearest site; borders sit where two sites are equally close' },
+        { label: `Worley noise: ${P.view}`, good: null, verdict: view === 'edge' ? 'dark where two sites are equally near' : view === 'F1' ? 'dark close to a site' : 'dark where two sites are close', verdictGood: null, caption: `9 distance tests per pixel instead of ${nSites}: with one site per square, only the 3×3 squares around a pixel count; here F1 = ${pr.d1.toFixed(1)}, F2 = ${pr.d2.toFixed(1)}` },
       ], (c, w, y0, y1, i) => {
         c.imageSmoothingEnabled = false; c.drawImage(S.cv[i], 0, y0, mw * 2, mh * 2);
         for (let j = -1; j < gh; j++) for (let k = -1; k <= P.cells; k++) { const [sx, sy] = site(k, j); if (sx < 0 || sy < 0 || sx > mw || sy > mh) continue; c.fillStyle = C.bg; c.fillRect(sx * 2 - 3, y0 + sy * 2 - 3, 6, 6); c.fillStyle = C.ink; c.fillRect(sx * 2 - 2, y0 + sy * 2 - 2, 4, 4); }
