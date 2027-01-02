@@ -26,10 +26,10 @@
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const held = Math.round(P.ms + 1000 / 60), readable = P.ms >= 40;
+      const readable = P.ms >= 40;
       const lanes = [
-        { label: 'no hit stop', good: false, verdict: 'contact lasts 1 frame', caption: 'the blade passes through before you can see it land' },
-        { label: `both freeze for ${P.ms} ms`, good: true, verdict: readable ? `contact lasts ${held} ms` : `only ${held} ms, too short to see`, verdictGood: readable,
+        { label: 'no hit stop', good: false, verdict: 'the hit is held for 0 ms', caption: 'the blade passes through before you can see it land' },
+        { label: `both freeze for ${P.ms} ms`, good: true, verdict: readable ? `the hit is held for ${P.ms} ms` : `held for ${P.ms} ms, too short to see`, verdictGood: readable,
           caption: P.ms > 160 ? 'this long feels like lag, so keep heavy hits under 150 ms' : 'the red marks are frozen frames: the fighters stop, the sparks do not' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
@@ -132,13 +132,13 @@
 
   // ---------- Screen shake ----------
   define('screen-shake', {
-    h: H2, tip: 'Click to add a heavy hit', hint: 'Two light hits, then a heavy one. Right: the camera’s x offset over time, with the hits marked. Click to add a heavy hit.',
+    h: H2, tip: 'Click to add a heavy hit', hint: 'Two light hits, then a heavy one. Both cameras get the same hits. Every hit raises one number, the trauma, and time drains it. The graph shows how far the camera is from its place.',
     params: [{ k: 'add', label: 'Trauma per light hit', min: 0.05, max: 1, step: 0.05, v: 0.3 }, { k: 'decay', label: 'Decay', min: 0.2, max: 3, step: 0.1, v: 1, unit: ' /s' },
       { k: 'max', label: 'Max offset', min: 0, max: 40, step: 1, v: 16, unit: ' px' }, { k: 'freq', label: 'Noise frequency', min: 2, max: 40, step: 1, v: 12, unit: ' Hz' }],
-    init: () => ({ tr: 0, t: 0, cyc: 0, n: 0, hist: [[], []], hits: [], marks: [], flash: 0, sparks: [] }),
+    init: () => ({ tr: 0, t: 0, cyc: 0, n: 0, hist: [[], []], hits: [], marks: [], flash: 0, sparks: [], light: 0, heavy: 0 }),
     update(S, dt, P, I) {
       S.t += dt; S.n++; const prev = S.cyc; S.cyc = (S.cyc + dt) % 3.6;
-      const hit = (amt, name) => { S.tr = Math.min(1, S.tr + amt); S.hits.push({ t: S.t, name }); S.marks.push({ n: S.n, name }); S.flash = 0.08; U.fx.add(S.sparks, 250, 84, name === 'HEAVY' ? 22 : 9, { speed: name === 'HEAVY' ? 260 : 160, dir: -2.4, spread: 1.6, life: 0.4, color: C.accent }); };
+      const hit = (amt, name) => { if (name === 'light' && S.tr < 0.01) S.light = Math.min(1, amt); S.tr = Math.min(1, S.tr + amt); if (name === 'HEAVY') S.heavy = S.tr; S.hits.push({ t: S.t, name }); S.marks.push({ n: S.n, name }); S.flash = 0.08; U.fx.add(S.sparks, 250, 84, name === 'HEAVY' ? 22 : 9, { speed: name === 'HEAVY' ? 260 : 160, dir: -2.4, spread: 1.6, life: 0.4, color: C.accent }); };
       const at = (x, amt, name) => { if (prev < x && S.cyc >= x) hit(amt, name); };
       at(0.4, P.add, 'light'); at(0.9, P.add, 'light'); at(1.8, 0.6 + P.add, 'HEAVY');
       if (I.mouse.clicked) hit(0.6 + P.add, 'HEAVY');
@@ -151,9 +151,10 @@
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
       if (!S.off) return;
+      const sizes = (power) => (S.light ? `light hit ${Math.round(100 * S.light ** power)}%` : '') + (S.heavy ? ` · heavy ${Math.round(100 * S.heavy ** power)}%` : '');
       const lanes = [
-        { label: 'a random jump every frame', good: false, verdict: 'every hit buzzes', caption: 'a light hit shakes almost as much as a heavy one' },
-        { label: 'a smooth sway that fades', good: true, verdict: 'heavy hits feel heavy', caption: 'small hits stay small, and big ones sway' },
+        { label: 'a random jump every frame', good: false, verdict: sizes(1), caption: 'a new random spot on every frame looks like a glitch, and light hits shake a lot too' },
+        { label: 'a smooth sway that fades', good: true, verdict: sizes(2), caption: 'the strength is the trauma squared, so a light hit barely shows, and smooth noise makes the camera sway' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
         const [ox, oy, tilt] = S.off[i], view = 416, ground = 134, color = i ? C.good : C.bad;
@@ -183,7 +184,7 @@
         });
         S.hist[i].forEach((v, k) => { ctx.fillStyle = color; const y = U.clamp(v * 1.9, -40, 40); ctx.fillRect(left + (k / 150) * width, middle - Math.max(0, y), 2, Math.max(2, Math.abs(y))); });
         const shake = i ? S.tr * S.tr : S.tr;
-        U.text(ctx, `shake ${shake.toFixed(2)}`, left, 152, C.ink, 10);
+        U.text(ctx, `strength ${Math.round(shake * 100)}%`, left, 152, C.ink, 10);
         U.bar(ctx, left, 158, width, 6, shake, C.accent);
       });
     },
@@ -310,13 +311,13 @@
 
   // ---------- Acceleration and friction ----------
   define('acceleration-and-friction', {
-    h: H2, play: { controls: '← → or hold a side to run', tap: 'steer' }, hint: 'Scripted input: hold →, release, hold ←, tap →. Ticks on the floor mark where input was released and where the body stopped. Right: velocity over time, with the input underneath.',
+    h: H2, play: { controls: '← → or hold a side to run', tap: 'steer' }, hint: 'Both robots get the same buttons: hold →, let go, hold ←, let go, then two short taps. The graph shows the speed, with the buttons under it. Straight walls mean the speed jumps; slopes mean it builds up and runs out.',
     params: [{ k: 'max', label: 'Max speed', min: 50, max: 400, step: 10, v: 220, unit: ' px/s' }, { k: 'ta', label: 'Time to full speed', min: 0.01, max: 1, step: 0.01, v: 0.15, unit: ' s' },
       { k: 'ts', label: 'Time to stop', min: 0.01, max: 1, step: 0.01, v: 0.1, unit: ' s' }, { k: 'turn', label: 'Reverse braking ×', min: 1, max: 4, step: 0.1, v: 2 }],
     init: () => ({ t: 0, inp: 0, ih: [], p: [0, 1].map(() => ({ x: 120, v: 0, a: 0, hist: [], rel: null, stop: null, run: 0, dust: [], face: 1 })) }),
     update(S, dt, P, I) {
       S.t += dt; const c = S.t % 4.4;
-      const inp = I.auto ? (c < 1.0 ? 1 : c < 1.8 ? 0 : c < 2.6 ? -1 : c < 2.8 ? 1 : 0) : (I.keys.has('ArrowRight') ? 1 : 0) - (I.keys.has('ArrowLeft') ? 1 : 0);
+      const inp = I.auto ? (c < 0.7 ? 1 : c < 1.4 ? 0 : c < 2.1 ? -1 : c < 2.8 ? 0 : c < 2.9 ? 1 : c < 3.5 ? 0 : c < 3.6 ? -1 : 0) : (I.keys.has('ArrowRight') ? 1 : 0) - (I.keys.has('ArrowLeft') ? 1 : 0);
       const released = S.inp !== 0 && inp === 0; S.inp = inp; S.ih.push(inp); if (S.ih.length > 200) S.ih.shift();
       S.p.forEach((p, i) => {
         const v0 = p.v;

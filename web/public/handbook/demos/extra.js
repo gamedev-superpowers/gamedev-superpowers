@@ -64,78 +64,81 @@
     },
   });
 
-  // ---------- Behavior trees and utility AI ----------
-  // One guard per lane in the same world: an enemy wanders in and out; fighting costs health, cover heals it.
-  const COVER_X = 44;
+  // ---------- Behavior trees ----------
+  // The same guard and the same three rules twice. The top tree asks again only when an action has ended, the bottom one on every tick.
+  const COVER_X = 44, TICK = 0.1, KEEP = 10;
   define('behavior-trees', {
-    h: 380, hint: 'A guard fights, hides or patrols. The strip shows the last 10 seconds, so a guard that cannot decide looks striped.',
-    params: [{ k: 'enter', label: 'Retreat below health', min: 0.1, max: 0.6, step: 0.05, v: 0.35 }, { k: 'gap', label: 'Return above (+ gap)', min: 0, max: 0.4, step: 0.05, v: 0.25 },
-      { k: 'bonus', label: 'Utility: bonus for current action', min: 0, max: 0.4, step: 0.02, v: 0 }, { k: 'noise', label: 'Perception noise', min: 0, max: 0.2, step: 0.01, v: 0.12 }],
-    init: () => ({ t: 0, tick: 0, k: 0, ex: 260, L: [0, 1].map(() => ({ x: 170, hp: 1, act: 2, hist: [], sw: [], st: {}, sc: [0, 0, 0], dir: 1, fx: [], swing: 0 })) }),
+    h: 400, hint: 'Both guards have the same three rules, most urgent first. Watch the marks: the lower tree is read from the top on every tick, so an urgent rule can stop what the guard is doing. The upper guard finishes his action first. Pink in the strip is time in which a more urgent rule fit and nobody asked.',
+    params: [{ k: 'enter', label: 'Health is low below', min: 0.1, max: 0.6, step: 0.05, v: 0.35 }, { k: 'gap', label: 'Heals this much more', min: 0, max: 0.4, step: 0.05, v: 0.25 }],
+    init: () => ({ t: 0, tick: 0, ex: 420, L: [0, 1].map(() => ({ x: 150, hp: 1, act: 2, ended: true, rows: ['', '', ''], hist: [], dir: 1, face: 1, fx: [], swing: 0, down: 0, falls: [] })) }),
+    rules(A, S, P) { const back = Math.min(0.95, P.enter + P.gap); return [A.act === 0 ? A.hp < back : A.hp < P.enter, Math.abs(S.ex - A.x) < 74, true]; },
     update(S, dt, P) {
-      S.t += dt; S.tick += dt; S.ex = 215 + 95 * Math.sin(S.t * 0.32) + 12 * Math.sin(S.t * 1.7);
-      if (S.tick >= 0.1) { S.tick -= 0.1; const k = S.k++;
+      S.t += dt; S.tick += dt;
+      // a brute walks in, stays for eight seconds and leaves again
+      const u = S.t % 14; S.ex = u < 2 ? U.lerp(420, 205, u / 2) : u < 10 ? 205 : u < 12 ? U.lerp(205, 420, (u - 10) / 2) : 420;
+      if (S.tick >= TICK) {
+        S.tick -= TICK;
         S.L.forEach((A, i) => {
-          const n = (s) => (U.hash(k, s + i * 7) - 0.5) * 2 * P.noise, dist = Math.abs(S.ex - A.x) / 10 + n(2) * 15, hp = U.clamp(A.hp + n(1), 0, 1), atCover = Math.abs(A.x - COVER_X) < 6;
-          let pick;
-          if (i === 0) { // Selector( Sequence(low?, cover, heal), Sequence(enemy near?, attack), patrol )
-            const low = A.act === 1 ? hp < Math.min(0.95, P.enter + P.gap) : hp < P.enter, near = dist < (A.act === 0 ? 9 : 7);
-            A.st = { root: 'run', s1: low ? 'run' : 'fail', c1: low ? 'ok' : 'fail', a1: low ? (atCover ? 'ok' : 'run') : 'idle', h1: low && atCover ? 'run' : 'idle',
-              s2: low ? 'idle' : near ? 'run' : 'fail', c2: low ? 'idle' : near ? 'ok' : 'fail', a2: !low && near ? 'run' : 'idle', p: !low && !near ? 'run' : 'idle' };
-            pick = low ? 1 : near ? 0 : 2;
-          } else {
-            const sc = [dist < 14 ? (1 - dist / 14) * 0.75 + hp * 0.25 : 0, (1 - hp) * 0.95, 0.3];
-            A.sc = sc.map((s, j) => s + (j === A.act ? P.bonus : 0)); pick = A.sc.indexOf(Math.max(...A.sc));
+          const fit = this.rules(A, S, P), best = fit.indexOf(true);
+          if (!A.down && (i || A.ended)) { // read the rules from the top; the first one that fits wins, the ones below it are never asked
+            if (best !== A.act) A.act = best;
+            A.rows = fit.map((ok, k) => (k > best ? '' : ok ? 'yes' : 'no')); A.ended = false;
           }
-          if (pick !== A.act) { A.act = pick; A.sw.push(S.t); }
-          A.hist.push(A.act); if (A.hist.length > 100) A.hist.shift(); A.sw = A.sw.filter((x) => S.t - x < 10);
+          A.late = !A.down && best < A.act;
+          A.hist.push([A.down ? -1 : A.act, A.late]); if (A.hist.length > KEEP / TICK) A.hist.shift();
+          A.falls = A.falls.filter((t) => S.t - t < 30);
         });
       }
       S.L.forEach((A) => {
-        let tgt; if (A.act === 0) tgt = S.ex - 26 * Math.sign(S.ex - A.x || 1); else if (A.act === 1) tgt = COVER_X; else { if (A.x > 230) A.dir = -1; if (A.x < 130) A.dir = 1; tgt = A.x + A.dir * 40; }
-        const d = tgt - A.x, sp = (A.act === 1 ? 95 : 60) * dt; A.moving = Math.abs(d) > 1; if (A.moving) { A.x += Math.sign(d) * Math.min(sp, Math.abs(d)); A.face = Math.sign(d); }
-        const close = Math.abs(S.ex - A.x) < 34;
-        if (A.act === 0 && close) { A.hp -= 0.11 * dt; A.swing += dt; if (A.swing > 0.45) { A.swing = 0; U.fx.add(A.fx, (A.x + S.ex) / 2, -24, 6, { speed: 120, life: 0.3, color: C.accent }); } } else A.swing = 0;
-        if (A.act === 1 && Math.abs(A.x - COVER_X) < 6) { A.hp += 0.14 * dt; if (Math.random() < dt * 8) U.fx.add(A.fx, A.x + (Math.random() - 0.5) * 14, -12, 1, { speed: 25, dir: -Math.PI / 2, spread: 0.4, life: 0.7, color: C.good, g: -20 }); }
-        A.hp = U.clamp(A.hp, 0.02, 1); U.fx.step(A.fx, dt);
+        U.fx.step(A.fx, dt);
+        if (A.down > 0) { A.down -= dt; if (A.down <= 0) Object.assign(A, { x: 150, hp: 1, act: 2, ended: true, dir: 1 }); return; }
+        const goal = A.act === 1 ? S.ex - 30 : A.act === 0 ? COVER_X : A.dir > 0 ? 190 : 100;
+        const d = goal - A.x, step = (A.act === 0 ? 95 : 45) * dt; A.moving = Math.abs(d) > 1;
+        if (A.moving) { A.x += Math.sign(d) * Math.min(step, Math.abs(d)); A.face = Math.sign(d); }
+        else if (A.act === 2) { A.dir *= -1; A.ended = true; }
+        const near = Math.abs(S.ex - A.x) < 74, close = Math.abs(S.ex - A.x) < 44;
+        if (A.act === 1 && !near) A.ended = true;
+        if (close) { A.hp -= 0.2 * dt; A.swing += dt; if (A.swing > 0.45) { A.swing = 0; U.fx.add(A.fx, (A.x + S.ex) / 2, -24, 6, { speed: 120, life: 0.3, color: C.accent }); } } else A.swing = 0;
+        if (A.act === 0 && !A.moving) { A.hp += 0.2 * dt; if (Math.random() < dt * 8) U.fx.add(A.fx, A.x + (Math.random() - 0.5) * 14, -12, 1, { speed: 25, dir: -Math.PI / 2, spread: 0.4, life: 0.7, color: C.good, g: -20 }); if (A.hp >= Math.min(0.95, P.enter + P.gap)) A.ended = true; }
+        A.hp = Math.min(1, A.hp); if (A.hp <= 0) { A.hp = 0; A.down = 2; A.falls.push(S.t); }
       });
     },
     draw(ctx, S, P, W, H) {
-      const switches = S.L.map((guard) => guard.sw.length), back = Math.min(0.95, P.enter + P.gap), tones = [C.bad, C.info, C.violet], names = ['fight', 'hide and heal', 'patrol'], changes = (count) => `${count} change${count === 1 ? '' : 's'} of mind in 10 s`;
+      const late = S.L.map((A) => A.hist.filter((h) => h[1]).length * TICK), tones = [C.info, C.yellow, C.violet], names = [U.phone ? 'hide' : 'hide and heal', 'fight', 'patrol'], asks = ['health low?', 'enemy near?', 'otherwise'];
+      const said = (A, k) => (A.falls.length ? `knocked out ${A.falls.length}× in 30 s` : late[k] ? `late for ${late[k].toFixed(1)} s` : 'never late');
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'behavior tree: first rule that fits', good: true, verdict: changes(switches[0]), verdictGood: switches[0] <= 5, caption: P.gap < 0.05 ? 'with no gap between hiding and returning, the guard flips at the line' : `hides below ${Math.round(P.enter * 100)}% health and returns above ${Math.round(back * 100)}%; the gap keeps it steady` },
-        { label: 'utility AI: highest score wins', good: P.bonus > 0, verdict: changes(switches[1]), verdictGood: switches[1] <= 5, caption: P.bonus ? 'the running action gets a bonus, so noise no longer flips it' : 'two close scores and a little noise make the guard hesitate' },
+        { label: 'asks again when an action ends', good: false, verdict: said(S.L[0], 0), verdictGood: !S.L[0].falls.length && !late[0], caption: 'he walks his patrol to the end while the brute hits him, and fights on when he should hide' },
+        { label: 'asks from the top on every tick', good: true, verdict: said(S.L[1], 1), verdictGood: !S.L[1].falls.length && !late[1], caption: P.gap < 0.05 ? 'without extra healing he leaves cover at once and comes straight back' : 'an urgent rule stops the action that is running' },
       ], (c, w, h, i) => {
         const guard = S.L[i], view = 350, ground = h - 36, left = view + 18, room = w - left - 12;
         U.world(c, 0, 28, view, h - 28, { theme: 'castle', line: ground - 28, ground: true });
         U.wall(c, COVER_X - 30, ground - 46, 16, 46);
-        const dir = Math.sign(S.ex - guard.x) || 1;
-        const close = Math.abs(S.ex - guard.x) < 38;
-        const fighting = guard.act === 0 && close;
-        const phase = fighting ? U.clamp(guard.swing / 0.45, 0, 1) : 0;
+        const dir = Math.sign(S.ex - guard.x) || 1, near = Math.abs(S.ex - guard.x) < 44 && !guard.down, fighting = near && guard.act === 1;
+        const phase = near ? U.clamp(guard.swing / 0.45, 0, 1) : 0, strike = phase > 0.56 && phase < 0.78;
         const slash = phase < 0.45 ? U.lerp(-2.1, -2.35, phase / 0.45) : phase < 0.72 ? U.lerp(-2.35, 0.75, (phase - 0.45) / 0.27) : U.lerp(0.75, -2.1, (phase - 0.72) / 0.28);
-        const strike = fighting && phase > 0.56 && phase < 0.78;
-        U.hero(c, S.ex + (strike ? dir * 3 : 0), ground, { h: 48, kind: 'brute', color: C.violet, face: -dir, lean: strike ? dir * 0.16 : 0, flash: fighting && phase > 0.58 && phase < 0.68 });
+        c.save(); c.beginPath(); c.rect(0, 28, view, h - 28); c.clip();
+        const bx = S.ex - (strike ? dir * 6 : 0);
+        U.hero(c, bx, ground, { h: 48, kind: 'brute', color: C.bad, face: near || S.t % 14 < 10 ? -1 : 1, lean: strike ? -dir * 0.16 : 0 });
         c.save(); c.translate(0, ground); U.fx.draw(c, guard.fx); c.restore();
         U.shadow(c, guard.x, ground, 0, 22);
-        const gx = guard.x + (strike ? dir * 4 : 0);
-        U.hero(c, gx, ground, { h: 34, color: tones[guard.act], face: guard.act === 0 ? dir : guard.face || 1, ...(guard.moving && { run: S.t * 12 }), lean: fighting ? dir * (strike ? 0.18 : -0.1) : 0, hurt: fighting && guard.swing > 0.36 });
-        if (fighting) {
-          const handX = gx + dir * 7, handY = ground - 14, ang = dir > 0 ? slash : Math.PI - slash;
-          U.blade(c, handX, handY, ang, 30, { grip: tones[0] });
-          if (strike) U.burst(c, (gx + S.ex) / 2, ground - 22, 12, C.accent, 6, S.t * 8);
-        }
+        const gx = guard.x + (strike && fighting ? dir * 4 : 0);
+        if (guard.down) { c.save(); c.translate(gx, ground - 6); c.rotate(-Math.PI / 2); U.hero(c, 0, 14, { h: 34, color: C.mute, hurt: true }); c.restore(); }
+        else U.hero(c, gx, ground, { h: 34, color: tones[guard.act], face: fighting ? dir : guard.face, ...(guard.moving && { run: S.t * 12 }), lean: fighting ? dir * (strike ? 0.18 : -0.1) : 0, hurt: near && guard.swing > 0.36 });
+        if (fighting) { U.blade(c, gx + dir * 7, ground - 14, dir > 0 ? slash : Math.PI - slash, 30, { grip: tones[1] }); if (strike) U.burst(c, (gx + S.ex) / 2, ground - 22, 12, C.accent, 6, S.t * 8); }
         c.fillStyle = C.bg; c.fillRect(guard.x - 18, ground - 46, 36, 6); c.fillStyle = guard.hp > P.enter ? C.good : C.bad; c.fillRect(guard.x - 17, ground - 45, 34 * guard.hp, 4);
-        const order = i ? [0, 1, 2] : [1, 0, 2], rules = ['enemy near', 'health low', 'otherwise'];
-        order.forEach((act, row) => {
-          const y = 36 + row * 32, on = act === guard.act, score = U.clamp(guard.sc[act] / 1.4, 0, 1);
-          U.shape(c, left, y, room, 26, on ? U.mix(tones[act], C.bg, 0.6) : C.bg2);
-          if (i) { c.fillStyle = U.mix(tones[act], C.bg, on ? 0.3 : 0.65); c.fillRect(left, y + 2, room * score, 22); }
-          U.text(c, names[act], left + 10, y + 17, on || i ? C.ink : C.mute, 11.5);
-          U.text(c, i ? guard.sc[act].toFixed(2) : rules[act], left + room - 10, y + 17, on ? C.ink : C.mute, 11, 'right');
+        c.restore();
+        // the tree: one row per rule, most urgent on top
+        const fit = this.rules(guard, S, P);
+        asks.forEach((ask, k) => {
+          const y = 36 + k * 33, on = !guard.down && guard.act === k, missed = !guard.down && k < guard.act && fit[k], mark = missed ? 'not asked' : guard.rows[k], tint = missed ? C.bad : on ? tones[k] : C.line;
+          U.shape(c, left, y, room, 27, on ? U.mix(tones[k], C.bg, 0.65) : C.bg2, tint);
+          U.text(c, ask, left + 10, y + 18, on || missed ? C.ink : C.mute, 11.5);
+          U.text(c, mark || '–', left + 128, y + 18, missed ? C.bad : mark === 'yes' ? C.good : C.mute, 11.5, 'center');
+          U.text(c, names[k], left + room - 10, y + 18, on ? C.ink : C.mute, 11.5, 'right');
         });
-        guard.hist.forEach((act, k) => { c.fillStyle = tones[act]; c.fillRect(left + ((k + 100 - guard.hist.length) / 100) * room, h - 34, room / 100 + 0.5, 12); });
+        const n = KEEP / TICK, cell = room / n;
+        guard.hist.forEach(([act, behind], k) => { const x = left + (k + n - guard.hist.length) * cell; c.fillStyle = act < 0 ? C.line : tones[act]; c.fillRect(x, h - 38, cell + 0.5, 10); if (behind) { c.fillStyle = C.bad; c.fillRect(x, h - 27, cell + 0.5, 6); } });
       });
     },
   });

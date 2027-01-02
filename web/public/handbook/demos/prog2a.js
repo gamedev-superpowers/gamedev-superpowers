@@ -1102,10 +1102,11 @@
 
   // Route two bindings into one action. The pointer pads can latch for touch.
   define('input-actions',lab('Tap each pad to toggle it, or hold Space and X',
-    'Turn on both pads, then turn them off in the same order. The upper runner spends a jump per binding. The lower runner spends one per combined press.',
+    'Both robots get the same two buttons. Hold the left one down, then the right one as well, and count the jumps.',
     [toggle('bind','Bind the second pad to jump')],
     (c,s,p,h)=>{
-      U.lanes(c,h,s.lanes.map((a,i)=>({label:i?'Combined action':'Separate buttons',verdict:a.count+' jumps'})),
+      U.lanes(c,h,s.lanes.map((a,i)=>({label:i?'both buttons mean one action: jump':'every button makes him jump',good:!!i,verdict:a.count+(a.count===1?' jump':' jumps'),
+        caption:i?'he jumps when the first button goes down, and the second adds nothing':'the second button starts another jump, although the first is still down'})),
         (ctx,w,hh,i)=>{
           outdoors(c,w,138);
           const a=s.lanes[i];
@@ -1117,6 +1118,7 @@
             shape(c,x-44,y,88,113-y,s.held[j]?color:C.mute,C.bg2);
             if(!j||p.bind)arrow(c,x,y-5,x,y-32,color,4);
             else line(c,[x-12,y-15],[x+12,y-15],C.mute,4);
+            U.text(c,s.held[j]?'held':j?'button 2':'button 1',x,142,C.ink,12,'center');
           }
         });
     },(s,dt,p,m,input)=>{
@@ -1186,7 +1188,7 @@
     }
   }
   define('save-migrations',lab('Tap an inventory slot to load it after a patch',
-    'The top row is the historical inventory. A direct lookup reads today’s reordered catalog. Migration uses the original catalog, then adds quantity. Future versions stay untouched.',
+    'The save holds a number, and the item list was sorted after the player saved. Compare the three rows: the middle one should show the same item as the top one.',
     [option('version','Fixture',['v1 slot','v2 key','v3 zero count','v4 unknown','Bad slot'])],
     (c,s,p,h)=>{
       const slot=s.slot??[2,1,0][floor(s.t/2)%3];
@@ -1196,9 +1198,10 @@
       const raw=JSON.parse(bytes), migrated=migrate(bytes);
       const naive={key:raw.key??today[raw.slot],count:raw.count||1};
       const rows=[{key:catalog[slot]},naive,migrated];
-      U.lanes(c,h,rows.map((a,i)=>({label:['Historical catalog','Read as current','Migrate and validate'][i],
-        verdict:i===0?'Saved slot '+(raw.slot??slot):a?.key?a.key+' × '+a.count:i===1?'Invalid item':'Rejected  ·  bytes preserved',
-        verdictGood:i===0?undefined:i===2||!!migrated&&a.key===migrated.key&&a.count===migrated.count})),
+      U.lanes(c,h,rows.map((a,i)=>({label:['what the player saved','looked up in today’s list','turned into a name first'][i],good:[null,false,true][i],
+        caption:['in the old list, every item had this place','the list was sorted since, so the same number means another item','the old list says which item the number meant, and the name keeps its meaning'][i],
+        verdict:i===0?'saved as number '+(raw.slot??slot):a?.key?a.key+' × '+a.count:i===1?'Invalid item':'Rejected  ·  bytes preserved',
+        verdictGood:i===0?null:i===2||!!migrated&&a.key===migrated.key&&a.count===migrated.count})),
         (ctx,w,hh,i)=>{
           U.gridBg(c,w,hh,24);
           const keys=i?today:catalog;
@@ -1230,15 +1233,20 @@
     return 'Budget exhausted';
   }
   define('script-vm',lab('Tap to toggle a self-jump in the upper patrol',
-    'Each block is an instruction. The red outline is the next program counter. Blue moves, purple waits and green jumps. A pink jump loops to itself. Each guard has its own budget.',
+    'Each block is one instruction, and the outlined one comes next. Both guards share the list, but each keeps its own place in it. When the upper jump turns pink it leads back to itself: that guard is stuck, and the lower one walks on.',
     [range('budget','Instructions per tick',1,12,4),range('hz','Tick rate',1,12,4,1,' Hz')],
     (c,s,p,h)=>{
-      U.lanes(c,h,s.guards.map((a,i)=>({label:'Guard '+(i+1)+'  ·  PC '+a.pc,
-        verdict:a.status+'  ·  '+a.used+'/'+p.budget+' instructions',verdictGood:a.status!=='Budget exhausted'})),
+      U.lanes(c,h,s.guards.map((a,i)=>{
+        const stuck=a.status==='Budget exhausted',broken=!i&&s.loop;
+        return {label:broken?'this script jumps to itself forever':'this script is right',good:!broken,
+          verdict:stuck?'stopped after '+a.used+' instructions':a.status==='Waiting'?'waits, and reads nothing':'read '+a.used+' and then paused',verdictGood:!stuck,
+          caption:broken?'without the limit of '+p.budget+' per tick, this loop would freeze the whole game':'at a wait the guard stops reading, and later goes on from the same block'};
+      }),
         (ctx,w,hh,i)=>{
           const a=s.guards[i];
           outdoors(c,640,135,0,'night');U.wall(c,348,39,30,96);
           hero(c,a.x,135,{h:62,color:i?C.good:C.info,face:a.dir});
+          shape(c,394,44,236,80,C.bg);
           patrol.forEach(([op],j)=>{
             const color=op==='MOVE'?C.info:op==='WAIT'?C.violet:!i&&s.loop?C.bad:C.good;
             const x=403+44*j;
@@ -1247,6 +1255,7 @@
             if(op==='WAIT')for(const d of [11,21])shape(c,x+d,78,5,24,color);
             else if(op==='MOVE')arrow(c,x+17-11*patrol[j][1],90,x+17+11*patrol[j][1],90,color,4);
             else {circle(c,x+17,90,10,null,color);arrow(c,x+25,84,x+14,80,color,3);}
+            U.text(c,op.toLowerCase(),x+17,58,C.ink,11,'center');
           });
         });
     },(s,dt,p,m)=>{

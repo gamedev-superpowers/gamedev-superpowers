@@ -6,86 +6,71 @@
     U.text(ctx, label, x + w / 2, y + h / 2 + size * 0.36, color, size, 'center');
   };
 
-  // ---------- ECS: objects scattered in memory vs packed arrays (measured) ----------
-  // Timing: both loops really run in this tab every frame (V8 object graph vs Float32Array).
-  // Cache-line strip: a model of the same loop in native code, with 64-byte L1 lines.
-  // AoS entity, 64 bytes: the movement pass reads 16 (px, py, vx, vy) and drags the rest through the cache.
-  const ECS_FIELDS = [['px', 4, 1], ['py', 4, 1], ['vx', 4, 1], ['vy', 4, 1], ['hp', 4, 0], ['flags', 4, 0], ['name*', 8, 0], ['ai*', 8, 0], ['mesh*', 8, 0], ['material*', 8, 0], ['pad', 8, 0]];
-  const ECS_LINE = 64, ECS_HOT = 16, ECS_STREAMS = ['px[]', 'py[]', 'vx[]', 'vy[]'];
-  const ecsBytes = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${(b / 1024).toFixed(b >= 10240 ? 0 : 1)} KB` : `${b} B`);
-  const ecsAddr = (k, n) => '0x' + (0x7f2000 + Math.floor(U.hash(k, 77) * Math.max(n, 4096)) * ECS_LINE).toString(16); // shuffled heap: each entity on its own line, far from the last
+  // ---------- ECS: entities are columns of data, systems are loops over the columns that have what they need ----------
+  const KINDS = [['position', C.info], ['speed', C.violet], ['health', C.good], ['burning', C.yellow]];
+  const SYSTEMS = [['Move', [0, 1]], ['Burn', [2, 3]], ['Draw', [0]]];
+  const ecsWorld = () => [[1, 1, 1, 0], [1, 1, 1, 0], [1, 0, 1, 0], [1, 0, 1, 0], [1, 1, 0, 0], [1, 0, 0, 0]].map((has, id) => has.map((on, k) => (on ? ecsData(k, id) : null)));
+  const ecsData = (kind, id) => [{ x: 0 }, { v: [26, -18, 20, 30, 34, 16][id] }, { left: 100 }, { time: 6 }][kind];
+  const ECS_SHOW = [[2.5, 3, 1], [7.5, 2, 3], [12.5, 0, 1], [16.5, 1, 3]]; // what the demo changes by itself: seconds, entity, component
   define('entity-component-system', {
-    h: 380,
-    fidelity: 'model',
-    modelNote: 'The ms timings are live: both movement loops run in this tab (V8 pointer-chased objects vs Float32Array). The cache-line strips model how the same loop touches native 64-byte L1 lines; JS engines lay out objects differently.',
-    hint: 'Both rows run the same movement update in your browser and time it; only where the data lives differs. Each strip shows the cache lines the loop pulls in. Top: one entity is one 64-byte struct at a random heap address, and the update reads 16 of its bytes. Bottom: positions and velocities sit in four packed arrays, so one line carries 16 entities’ worth of one field and every byte fetched is used.',
-    params: [{ k: 'n', label: 'Entities', min: 1000, max: 200000, step: 1000, v: 60000 }, { k: 'rate', label: 'Strip speed', min: 1, max: 30, step: 1, v: 8, unit: ' entities/s' }],
-    init: () => ({ t: 0, n: 0, ms: [0, 0], k: 0 }),
-    update(S, dt, P) {
-      S.t += dt; S.k = (S.k + dt * P.rate) % 160;
-      if (S.n !== P.n) { const r = U.rng(4), objs = []; S.px = new Float32Array(P.n); S.py = new Float32Array(P.n); S.vx = new Float32Array(P.n); S.vy = new Float32Array(P.n); const junk = [];
-        for (let k = 0; k < P.n; k++) { const x = r() * 616, y = r() * 130, a = r() * 6.283, s = 10 + r() * 40; S.px[k] = x; S.py[k] = y; S.vx[k] = Math.cos(a) * s; S.vy[k] = Math.sin(a) * s;
-          const pos = { x, y }; junk.push({ pad: [k, k, k] }); const vel = { x: S.vx[k], y: S.vy[k] }; objs.push({ id: k, pos, vel, hp: 100, name: 'e' + k }); }
-        for (let k = objs.length - 1; k > 0; k--) { const j = (r() * (k + 1)) | 0; [objs[k], objs[j]] = [objs[j], objs[k]]; } S.objs = objs; S.junk = junk; S.n = P.n; S.ms = [0, 0]; }
-      const d = Math.min(dt, 0.05);
-      let t0 = performance.now(); for (const o of S.objs) { const p = o.pos, v = o.vel; p.x += v.x * d; p.y += v.y * d; if (p.x < 0 || p.x > 616) v.x = -v.x; if (p.y < 0 || p.y > 130) v.y = -v.y; } const a = performance.now() - t0;
-      t0 = performance.now(); const { px, py, vx, vy } = S; for (let k = 0; k < S.n; k++) { px[k] += vx[k] * d; py[k] += vy[k] * d; if (px[k] < 0 || px[k] > 616) vx[k] = -vx[k]; if (py[k] < 0 || py[k] > 130) vy[k] = -vy[k]; } const b = performance.now() - t0;
-      S.ms = [S.ms[0] ? U.lerp(S.ms[0], a, 0.08) : a, S.ms[1] ? U.lerp(S.ms[1], b, 0.08) : b];
+    h: 400, fidelity: 'model', tip: 'Tap a cell to add or remove that data',
+    modelNote: 'The three systems really run over this table, and they do so on every frame. The bright outline walks through them slowly so that you can follow. What each storage does to memory is in the lesson about data-oriented design.',
+    hint: 'Every column is one thing in the game, and all it has is a number and some data. A system walks along the table and works on each column that has the data it needs. Tap the empty “speed” cell of the crate: nobody changed the code, and now it moves.',
+    params: [{ k: 'pace', label: 'Walk through the systems', min: 0.5, max: 3, step: 0.25, v: 1, unit: '×' }],
+    init: () => ({ t: 0, walk: 0, E: ecsWorld(), flash: [], mine: false }),
+    cell: (id, k) => [104 + id * 88, 184 + k * 34, 82, 28],
+    swap(S, id, k) { S.E[id][k] = S.E[id][k] ? null : ecsData(k, id); S.flash.push({ id, k, t: S.t }); },
+    update(S, dt, P, I) {
+      const before = S.t % 21; S.t += dt; S.walk += dt * P.pace; const now = S.t % 21;
+      if (I.mouse.clicked) for (let id = 0; id < 6; id++) for (let k = 0; k < 4; k++) { const [x, y, w, h] = this.cell(id, k); if (I.mouse.x >= x && I.mouse.x < x + w + 6 && I.mouse.y >= y - 3 && I.mouse.y < y + h + 3) { S.mine = true; this.swap(S, id, k); } }
+      if (!S.mine) { if (now < before) S.E = ecsWorld(); ECS_SHOW.forEach(([at, id, k]) => { if (before < at && now >= at) this.swap(S, id, k); }); }
+      S.flash = S.flash.filter((f) => S.t - f.t < 1.4);
+      // the systems: each asks only whether the data is there
+      for (const [pos, speed] of S.E) if (pos && speed) { pos.x += speed.v * dt; if (Math.abs(pos.x) > 24) { pos.x = 24 * Math.sign(pos.x); speed.v *= -1; } }
+      for (const thing of S.E) { const [, , health, fire] = thing; if (health && fire) { health.left = Math.max(0, health.left - 14 * dt); fire.time -= dt; if (fire.time <= 0) thing[3] = null; } }
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const ratio = S.ms[0] / Math.max(S.ms[1], 0.001), k = Math.floor(S.k), done = k + 1;
-      const aosLines = done, soaLines = ECS_STREAMS.length * Math.ceil(done / 16), used = done * ECS_HOT;
-      const lanes = [
-        { label: `${P.n.toLocaleString('en')} entities as objects (AoS, pointer-chased)`, good: false, verdict: `${S.ms[0].toFixed(2)} ms per update · ${ecsBytes(P.n * ECS_LINE)} through L1`,
-          caption: `measured in V8: each entity is three heap objects at shuffled addresses. Modeled natively: ${ECS_HOT} of every ${ECS_LINE} bytes fetched are used (25%).` },
-        { label: 'the same data as packed arrays (SoA)', good: true, verdict: `${S.ms[1].toFixed(2)} ms, ${ratio.toFixed(1)}× faster · ${ecsBytes(P.n * ECS_HOT)} through L1`,
-          caption: 'measured: four Float32Arrays walked in order. Modeled: 16 floats per line, 100% of fetched bytes used, and the hardware prefetcher sees the next line coming.' },
-      ];
-      U.lanes(ctx, H, lanes, (c, w, h, i) => {
-        U.world(c, 0, 0, w, h, { theme: 'space', line: h, seed: 2, sun: false });
-        c.fillStyle = C.bg + 'c0'; c.fillRect(0, 28, w, h - 40);
-        const x0 = 12, bw = (w - 24) / ECS_LINE;
-        // one cache line, byte by byte
-        U.text(c, i ? 'one 64-byte cache line of px[]: 16 entities' : 'one 64-byte cache line = one entity struct', x0, 43, C.ink, 10);
-        if (!i) {
-          let at = 0;
-          ECS_FIELDS.forEach(([name, size, hot]) => {
-            const x = x0 + at * bw; c.fillStyle = hot ? C.good : C.line; c.fillRect(x + 0.5, 49, size * bw - 1, 18);
-            U.text(c, name, x + (size * bw) / 2, 62, hot ? C.bg : C.mute, 8, 'center', U.MONO); at += size;
-          });
-        } else {
-          for (let s = 0; s < 16; s++) { const x = x0 + s * 4 * bw; c.fillStyle = C.good; c.fillRect(x + 0.5, 49, 4 * bw - 1, 18); U.text(c, `px${s}`, x + 2 * bw, 62, C.bg, 8, 'center', U.MONO); }
-        }
-        // the lines the loop has pulled into L1, in loop order
-        if (!i) {
-          const shown = 9, gap = 6, lw = (w - 24 - gap * (shown - 1)) / shown;
-          U.text(c, 'L1 fills in loop order (bright = bytes the update uses)', x0, 84, C.mute, 9);
-          for (let j = 0; j < shown; j++) {
-            const e = k - (shown - 1 - j); if (e < 0) continue;
-            const x = x0 + j * (lw + gap), newest = e === k;
-            c.fillStyle = C.grid; c.fillRect(x, 90, lw, 16); c.fillStyle = C.good; c.fillRect(x, 90, lw * (ECS_HOT / ECS_LINE), 16);
-            if (newest) { c.strokeStyle = C.ink; c.strokeRect(x - 0.5, 89.5, lw + 1, 17); }
-            U.text(c, ecsAddr(e, P.n), x + lw / 2, 118, newest ? C.ink : C.mute, 8, 'center', U.MONO);
-            U.text(c, `e${e}`, x + lw / 2, 130, C.mute, 8, 'center', U.MONO);
+      const each = 2.4, turn = Math.floor(S.walk / each) % SYSTEMS.length, along = Math.min(5, Math.floor((S.walk % each) / 0.34)), [name, needs] = SYSTEMS[turn];
+      const fits = S.E.map((thing) => needs.every((k) => thing[k])), many = fits.filter(Boolean).length;
+      U.lanes(ctx, H, [{ label: 'six things, and the data they have', good: null, verdict: `${name} works on ${many} of 6`, caption: `${name} needs ${needs.map((k) => KINDS[k][0]).join(' and ')}. It does not know what a robot or a crate is.` }], (c, w, h) => {
+        const ground = 156;
+        U.world(c, 0, 28, w, 142, { theme: 'dusk', line: ground - 28, ground: true });
+        S.E.forEach(([pos, speed, health, fire], id) => {
+          const [x0, , cw] = this.cell(id, 0), middle = x0 + cw / 2;
+          if (pos) {
+            const x = middle + pos.x, dead = health && health.left <= 0, run = speed ? { run: S.t * 11 } : {};
+            U.shadow(c, x, ground, 0, 30);
+            if (id === 0) U.hero(c, x, ground, { h: 46, color: dead ? C.mute : C.info, face: speed && speed.v < 0 ? -1 : 1, hurt: !!fire || dead, ...run });
+            else if (id === 1) U.hero(c, x, ground, { h: 50, kind: 'brute', color: dead ? C.mute : C.bad, face: speed && speed.v < 0 ? -1 : 1, hurt: !!fire || dead, ...run });
+            else U.prop(c, ['', '', 'tree', 'crate', 'ship', 'rock'][id], x, ground - (id === 4 ? 14 : 0), [0, 0, 72, 34, 34, 26][id]);
+            if (health) { c.fillStyle = C.bg; c.fillRect(x - 18, ground - 84, 36, 6); c.fillStyle = health.left > 35 ? C.good : C.bad; c.fillRect(x - 17, ground - 83, 0.34 * health.left, 4); }
+            if (fire && health) for (let k = 0; k < 14; k++) { const u = (S.t * 1.6 + U.hash(k, id)) % 1; c.fillStyle = u < 0.35 ? '#fff3cf' : u < 0.7 ? C.yellow : '#e0562f'; c.globalAlpha = 1 - u * 0.7; c.fillRect(Math.round((x + (U.hash(id, k) - 0.5) * 30 * (1 - u * 0.5)) / 2) * 2, Math.round((ground - 6 - u * 46) / 2) * 2, 4, 4); c.globalAlpha = 1; }
           }
-        } else {
-          const line = Math.floor(k / 16), first = Math.max(0, line - 5), shown = 7, lx = 52, lw = (w - lx - 12 - 4 * (shown - 1)) / shown;
-          ECS_STREAMS.forEach((name, r) => {
-            const y = 78 + r * 14; U.text(c, name, x0, y + 10, C.mute, 9, 'left', U.MONO);
-            for (let j = 0; j < shown; j++) {
-              const L = first + j, x = lx + j * (lw + 4);
-              for (let s = 0; s < 16; s++) { const e = L * 16 + s; c.fillStyle = L > line ? C.grid : e < k ? C.good : e === k ? C.ink : U.mix(C.good, C.bg, 0.6); c.fillRect(x + (s * lw) / 16, y, lw / 16 - 0.5, 11); }
-            }
+          U.tag(c, middle, 46, `#${id}`, C.ink);
+        });
+        c.fillStyle = C.bg; c.fillRect(0, 170, w, h - 170);
+        KINDS.forEach(([label, color], k) => {
+          const on = needs.includes(k), [, y, , ch] = this.cell(0, k);
+          U.text(c, label, 92, y + 18, on ? color : C.mute, 12, 'right');
+          S.E.forEach((thing, id) => {
+            const [x, , cw] = this.cell(id, k), d = thing[k], lit = on && fits[id], flash = S.flash.find((f) => f.id === id && f.k === k);
+            U.shape(c, x, y, cw, ch, d ? U.mix(color, C.bg, lit ? 0.5 : 0.78) : C.bg2, flash ? C.ink : lit && d ? color : C.line);
+            if (d) U.text(c, [d.x != null && `x ${Math.round(d.x)}`, d.v != null && (d.v > 0 ? `→ ${d.v}` : `← ${-d.v}`), d.left != null && Math.ceil(d.left), d.time != null && `${Math.ceil(d.time)} s`][k], x + cw / 2, y + 18, lit || !on ? C.ink : C.mute, 11, 'center');
           });
-          U.text(c, `0x7f2000 + 64·n: sequential, line ${line} of each array`, lx, 142, C.mute, 8, 'left', U.MONO);
-        }
-        const lines = i ? soaLines : aosLines, fetched = lines * ECS_LINE;
-        U.text(c, `${done} entities → ${lines} lines, ${fetched} B fetched, ${used} B used (${Math.round((100 * used) / fetched)}%)`, x0, 160, i ? C.good : C.bad, 10, 'left', U.MONO);
-        U.text(c, i ? `${P.n.toLocaleString('en')} entities: ${(P.n / 4).toLocaleString('en')} lines per update` : `${P.n.toLocaleString('en')} entities: ${P.n.toLocaleString('en')} lines per update, 1 cache miss each`, x0, 173, C.mute, 9, 'left', U.MONO);
+        });
+        // the loop, slowed down: one column after the other
+        const [x, y, cw] = this.cell(along, 0); c.strokeStyle = fits[along] ? C.ink : C.mute; c.lineWidth = 2; if (!fits[along]) c.setLineDash([4, 4]); c.strokeRect(x - 2, y - 4, cw + 4, 4 * 34 + 2); c.setLineDash([]); c.lineWidth = 1;
+        U.text(c, 'systems', 92, 348, C.mute, 12, 'right');
+        SYSTEMS.forEach(([label, want], k) => {
+          const on = k === turn, sx = 104 + k * 176;
+          U.shape(c, sx, 330, 170, 28, on ? U.mix(C.ink, C.bg, 0.75) : C.bg2, on ? C.ink : C.line);
+          U.text(c, U.phone ? label : `${label}: ${want.map((q) => KINDS[q][0]).join(' + ')}`, sx + 85, 348, on ? C.ink : C.mute, 11.5, 'center');
+        });
       });
     },
   });
+
 
   // ---------- Component composition vs inheritance ----------
   const TRAITS = ['renders', 'collides', 'damageable', 'flies'], TC = [C.blue, C.teal, C.bad, C.violet];
@@ -141,7 +126,7 @@
   });
 
   // ---------- Event bus ----------
-  const SYS = ['UI', 'Audio', 'Achievements', 'Analytics', 'Save', 'Music'];
+  const SYS = ['UI', 'Audio', 'Trophies', 'Analytics', 'Save', 'Music'];
   function curve(ctx, x1, y1, x2, y2, col, lw = 1.2) {
     const mx = (x1 + x2) / 2;
     ctx.strokeStyle = col; ctx.lineWidth = lw;
@@ -154,26 +139,26 @@
   define('event-bus', {
     h: 460,
     fidelity: 'model',
-    modelNote: 'An animated model of three dispatch strategies (direct calls, immediate events, queued events); the call order is real, but no engine or timing is involved.', hint: 'The robot dies and six systems must know. Follow the red squares.',
-    params: [{ k: 'rate', label: 'Events per second', min: 0.2, max: 2, step: 0.1, v: 0.5 }],
+    modelNote: 'An animated model of three ways to pass on news (direct calls, an event heard at once, an event that waits). The order of the calls is real, the time they take is not.', hint: 'The robot is knocked out, and other systems have to know. Raise the number of systems: only the first robot needs a new line of code for each one. Then watch when the news arrives.',
+    params: [{ k: 'n', label: 'Systems that want to know', min: 1, max: 6, step: 1, v: 6 }, { k: 'rate', label: 'Events per second', min: 0.2, max: 2, step: 0.1, v: 0.4 }],
     init: () => ({ t: 0 }),
     update(S, dt) { S.t += dt; },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const period = 1 / P.rate, phase = (S.t % period) / period;
+      const period = 1 / P.rate, phase = (S.t % period) / period, calls = (n) => `the robot’s code makes ${n} call${n === 1 ? '' : 's'}`;
       const lanes = [
-        { label: 'the game calls each system', good: false, verdict: 'knows 6 systems', caption: 'a new system means changing the gameplay code again' },
-        { label: 'one announcement, heard at once', good: false, verdict: 'calls inside calls', caption: 'a listener can announce something else before the first one is finished' },
-        { label: 'announcements wait in a line', good: true, verdict: 'one at a time', caption: 'everything is handled in order at the end of the frame' },
+        { label: 'the robot calls each system', good: P.n === 1, verdict: calls(P.n), caption: 'every new system means another line in the code of the robot' },
+        { label: 'one announcement, heard at once', good: true, verdict: calls(1), caption: 'the systems signed up by themselves. They run right away, in the middle of what the robot was doing' },
+        { label: 'one announcement that waits in line', good: true, verdict: calls(1), caption: 'the systems run at the end of the frame, when nothing else is half done' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
-        const direct = i === 0, queued = i === 2, color = [C.bad, C.accent, C.good][i], middle = h / 2 - 2;
-        const hub = direct ? [104, middle] : [264, middle], start = [0, 1 / 6, 0.48][i], speed = direct ? 3 : 4;
-        const spots = SYS.map((_, k) => [342 + (k % 3) * 98, middle - 22 + Math.floor(k / 3) * 44]);
-        const dead = phase < 0.5, reached = (phase - start) * speed > 1 && phase < start + 0.45;
+        const direct = i === 0, queued = i === 2, color = direct && P.n > 1 ? C.bad : C.good, middle = h / 2 + 2;
+        const hub = direct ? [104, middle] : [268, middle], start = [0.08, 0.2, 0.62][i], speed = 6;
+        const spots = SYS.map((_, k) => [342 + (k % 3) * 98, middle - 22 + Math.floor(k / 3) * 44]).slice(0, P.n);
+        const dead = phase > 0.04 && phase < 0.9, reached = (phase - start) * speed > 1 && phase < 0.9;
 
         spots.forEach(([x, y]) => curve(ctx, ...hub, x, y, reached ? color : C.line, 2));
-        if (!direct) curve(ctx, 104, middle, 176, middle, C.accent, 2);
+        if (!direct) curve(ctx, 104, middle, 180, middle, C.accent, 2);
         const pulse = (from, to, u, tint) => {
           if (u < 0 || u > 1) return;
           const [x, y] = curvePt(...from, ...to, u);
@@ -181,19 +166,16 @@
           ctx.fillStyle = tint; ctx.fillRect(x - 4, y - 4, 8, 8);
         };
         spots.forEach((spot) => pulse(hub, spot, (phase - start) * speed, color));
-        if (!direct) pulse([104, middle], [176, middle], phase * 6, C.accent);
+        if (!direct) pulse([104, middle], [180, middle], (phase - 0.08) * 9, C.accent);
 
         U.hero(ctx, 62, middle + 26, { h: 44, color: C.accent, hurt: dead });
-        if (!direct) box(ctx, 176, middle - 16, 88, 32, queued ? 'event queue' : 'event bus', C.info, C.bg, C.info, 11);
-        if (queued) for (let k = 0; k < 3; k++) { ctx.fillStyle = phase > 0.16 && phase < 0.48 + k * 0.03 ? C.accent : C.line; ctx.fillRect(194 + k * 20, middle + 22, 14, 8); }
-        if (i === 1) {
-          const depth = phase < 1 / 6 ? 1 : phase < 0.45 ? 2 : phase < 0.7 ? 3 : 1;
-          for (let k = 0; k < depth; k++) { ctx.fillStyle = [C.accent, C.info, C.bad][k]; ctx.fillRect(176 + k * 30, middle + 22, 26, 8); }
-        }
-        SYS.forEach((name, k) => box(ctx, spots[k][0], spots[k][1] - 13, 88, 26, name, reached ? color : C.line, reached ? U.mix(color, C.bg, 0.75) : C.bg2, C.ink, 10.5));
+        if (!direct) box(ctx, 180, middle - 16, 88, 32, queued ? 'event queue' : 'event bus', C.info, C.bg, C.info, 11);
+        if (queued && phase > 0.2 && phase < 0.62) U.text(ctx, 'waits for the end of the frame', 224, middle + 36, C.accent, 11, 'center');
+        spots.forEach(([x, y], k) => box(ctx, x, y - 13, 88, 26, SYS[k], reached ? color : C.line, reached ? U.mix(color, C.bg, 0.75) : C.bg2, C.ink, 10.5));
       });
     },
   });
+
 
   // ---------- Command pattern: replay ----------
   const RDT = 1 / 60, KICKS = [[30, -1], [95, 1], [160, -1], [240, 1], [330, -1], [420, 1], [500, -1]];
@@ -204,13 +186,13 @@
       const dt = mode ? RDT * (1 + (r2() - 0.5) * 2 * jitter) : RDT; t += dt;
       while (k < KICKS.length && (mode ? t >= KICKS[k][0] * RDT : out.length >= KICKS[k][0])) { kick(KICKS[k][1], mode ? Math.random : r); k++; }
       b.vy += 600 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 1 - 0.3 * dt;
-      if (b.y > 120) { b.y = 120; b.vy *= -0.8; } if (b.x < 24 || b.x > 612) { b.vx *= -1; b.x = U.clamp(b.x, 24, 612); }
+      if (b.y > 120) { b.y = 120; b.vy *= -0.8; } if (b.y < 40) { b.y = 40; b.vy *= -0.5; } if (b.x < 24 || b.x > 612) { b.vx *= -1; b.x = U.clamp(b.x, 24, 612); }
       out.push([b.x, b.y]);
     }
     return out;
   }
   define('command-pattern', {
-    h: 400, hint: 'A robot with seven recorded button presses, played twice. The outline is the first run.',
+    h: 400, hint: 'Seven button presses were recorded. Both robots get the same seven again. The white outline is the first run, so watch which robot stays inside it.',
     params: [{ k: 'jit', label: 'Frame-time jitter during replay', min: 0, max: 0.6, step: 0.05, v: 0.25 }],
     init: () => ({ t: 0, key: '' }),
     update(S, dt, P) { S.t += dt; const key = String(P.jit); if (key !== S.key || S.t > 10) { S.key = key; S.t = 0; S.orig = simRun(600, 0, 0, 77); S.rep = [simRun(600, 1, P.jit, 5 + ((Math.random() * 1000) | 0)), simRun(600, 0, 0, 77)]; } },
@@ -219,7 +201,7 @@
       const now = Math.min(599, Math.floor((S.t / 10) * 600));
       const error = S.rep.map((run) => Math.hypot(run[now][0] - S.orig[now][0], run[now][1] - S.orig[now][1]));
       const lanes = [
-        { label: 'play the recording again', good: false, verdict: `${Math.round(error[0])} px off`, caption: 'tiny differences in time and luck grow into another story' },
+        { label: 'same buttons, new frame times, new luck', good: false, verdict: `${Math.round(error[0])} px off`, caption: 'tiny differences in time and luck grow into another story' },
         { label: 'same buttons, same step, same luck', good: true, verdict: `${error[1].toFixed(1)} px off`, caption: 'the same button on the same step gives the same jump: that makes replays and undo possible' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
