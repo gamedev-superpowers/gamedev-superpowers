@@ -39,6 +39,8 @@ def open_film(playwright, kind):
         page.add_script_tag(url=(ROOT / script).as_uri())
         if script.endswith("/core.js"):
             page.add_script_tag(url=(FILM / "takes.js").as_uri())
+        elif script.endswith("/ragdoll.js"):
+            page.evaluate("Demo.Ragdoll = Demo.Robot")  # the flying robot. robot.js comes later and takes the name
     page.add_script_tag(url=(FILM / "film.js").as_uri())
     page.evaluate("""async ({ kind, mark, sharpness }) => {
       Demo.art.sharpen(sharpness);

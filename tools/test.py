@@ -1,7 +1,7 @@
 """The tests of this repository. Each checks something a visitor or an agent would notice.
 
 Usage:
-  python tools/test.py           All of them, under two minutes
+  python tools/test.py           All of them. Takes a few minutes
   python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, and the hook stays quiet outside games
   python tools/test.py site      Every kind of page opens without a script error, and the search in the header finds the right one,
                                  in English and in other languages. Build web/ first
