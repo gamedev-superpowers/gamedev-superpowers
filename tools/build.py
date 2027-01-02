@@ -96,6 +96,7 @@ def resolve(r, slug, place):
             "bookId": r["book"],
             **{k: v for k, v in r.items() if k in LESSON_FIELDS},
         }
+    assert isinstance(r.get("facts", []), list), f"{place}: 'facts' is a list with one fact in each entry"
     if "source" not in r:
         written.append((slug, place, r))
         return dict(r)
