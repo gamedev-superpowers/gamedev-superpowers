@@ -29,11 +29,11 @@
     },
     noiseBuf(ac) { if (!AU._n) { const n = ac.sampleRate, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; AU._n = b; } return AU._n; },
     // filtered noise burst: footsteps, impacts, hats
-    hit(ac, dest, t, { dur = 0.08, freq = 1800, q = 1.2, gain = 0.4, type = 'bandpass', rate = 1, attack = 0.002 } = {}) {
+    hit(ac, dest, t, { dur = 0.08, freq = 1800, q = 1.2, gain = 0.4, type = 'bandpass', rate = 1, attack = 0.002, from = Math.random() * 0.5 } = {}) {
       const s = ac.createBufferSource(); s.buffer = AU.noiseBuf(ac); s.playbackRate.value = rate;
       const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
       const g = ac.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-      s.connect(f).connect(g).connect(dest); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+      s.connect(f).connect(g).connect(dest); s.start(t, from); s.stop(t + dur + 0.02);
     },
     // pitched note with a simple envelope
     tone(ac, dest, t, freq, dur, { type = 'triangle', gain = 0.15, attack = 0.005, glide = 0 } = {}) {
@@ -95,9 +95,11 @@
   const snd = () => toggle('sound', 'Sound on', false);
   function playStep(ac, dest, t, surf, variant, semis, gainDb) {
     const s = SURF[surf][2], k = VAR[variant % VAR.length], rate = 2 ** (semis / 12), g = s.gain * 10 ** (gainDb / 20);
-    AU.hit(ac, dest, t, { freq: s.freq * k * rate, q: s.q, dur: s.dur * (2 - k) * 0.9, gain: g, rate });
+    // Each sound is its own stretch of the noise, like a recording: the same pick must come out identical.
+    const from = 0.02 + (surf * 8 + variant) * 0.035;
+    AU.hit(ac, dest, t, { freq: s.freq * k * rate, q: s.q, dur: s.dur * (2 - k) * 0.9, gain: g, rate, from });
     if (surf === 2) AU.tone(ac, dest, t, 170 * k * rate, 0.07, { type: 'sine', gain: g * 0.5 });
-    if (surf === 1) AU.hit(ac, dest, t + 0.012 * k, { freq: 5200 * k, q: 5, dur: 0.025, gain: g * 0.4 });
+    if (surf === 1) AU.hit(ac, dest, t + 0.012 * k, { freq: 5200 * k, q: 5, dur: 0.025, gain: g * 0.4, from });
   }
   define('sound-variation', {
     h: 330, fidelity: 'live-sim', modelNote: 'Footsteps are synthesized from filtered noise rather than recorded samples; the selection logic (surface switch, no-repeat random pick, pitch and volume spread) is the real thing.',
@@ -128,9 +130,9 @@
       ], (c, w, h, i) => {
         const gy = h - 46;
         c.fillStyle = '#1f2c33'; c.fillRect(0, 28, w, h - 40);
-        SURF.forEach((s, k) => { c.fillStyle = i ? s[1] : '#6b6f68'; c.fillRect(k * 214, gy, 214, 8); });
-        const rx = (S.t * 88) % 640, bob = Math.abs(Math.sin(S.t * Math.PI / 0.38)) * 3;
-        c.fillStyle = C.ink; c.fillRect(rx - 7, gy - 30 - bob, 14, 18); c.fillStyle = C.accent; c.fillRect(rx - 4, gy - 26 - bob, 8, 4); c.fillStyle = C.ink; c.fillRect(rx - 6, gy - 12, 4, 12 - bob / 2); c.fillRect(rx + 2, gy - 12 + bob / 2, 4, 12 - bob / 2);
+        SURF.forEach((s, k) => { c.fillStyle = s[1]; c.fillRect(k * 214, gy, 214, 8); U.text(c, s[0], k * 214 + 107, 48, C.mute, 11, 'center'); });
+        const rx = (S.t * 88) % 640;
+        U.hero(c, rx, gy, { h: 40, color: i ? C.good : C.bad, run: S.t * 8 });
         S.steps[i].forEach((s) => { const age = S.t - s.at; if (age > 7) return; const hh = 10 + (s.semis + 4) * 3; c.globalAlpha = U.clamp(1 - age / 7, 0.15, 1); c.fillStyle = i ? `hsl(${(s.v * 47 + s.surf * 120) % 360},60%,62%)` : C.bad; c.fillRect(s.x - 3, gy + 12, 6, hh); c.globalAlpha = 1; });
         if (P.sound && (P.listen === 'one sound') === (i === 0)) U.tag(c, w - 40, 46, '♪ on', C.accent);
       });
@@ -140,16 +142,19 @@
   // =====================================================================================
   // AUDIO: mixing, ducking and sidechain
   // =====================================================================================
-  const LINES = [[0.8, 2.7], [4.1, 6.1]], BOOMS = [3.3, 6.7], LOOP = 8;
-  const voiceOn = (t) => LINES.some(([a, b]) => t >= a && t < b);
+  const BOOMS = [3.3, 6.7], LOOP = 8;
+  // Two spoken lines of five words each, with a short silence between the words.
+  const WORDS = [0.8, 4.1].flatMap((t) => [0.34, 0.2, 0.42, 0.3, 0.25].map((long) => { const word = [t, t + long]; t += long + 0.09; return word; }));
+  const voiceOn = (t) => WORDS.some(([a, b]) => t >= a && t < b);
   define('audio-ducking', {
     h: 340, fidelity: 'live-sim', modelNote: 'Music and the voice are synthesized; the ducking is a real envelope with attack and release that drives the music bus gain.',
-    hint: 'Eight seconds of a level: music plays, a character speaks two lines and two explosions go off. The yellow line is the music level, the blue band is the voice. Top: everything at its authored volume. Bottom: while the voice plays, the music bus is pulled down (ducked) and eased back after the line ends. Turn the sound on and switch lanes to hear the words come forward.',
+    hint: 'Eight seconds of a level: music plays, a character speaks two lines and two explosions go off. The yellow line is the music level, the blue band is the voice. Top: everything at its authored volume. Bottom: while the voice plays, the music bus is pulled down (ducked) and eased back after the line ends. Set the release to 50 ms and the music jumps up in every gap between two words. Turn the sound on and switch lanes to hear the words come forward.',
     params: [snd(), pick('listen', 'Listen to', ['no ducking', 'ducking'], 'ducking'), range('depth', 'Duck depth', 0, 18, 9, 1, ' dB'), range('release', 'Release', 50, 1500, 450, 50, ' ms')],
-    init: () => ({ t: 0, g: 1, hist: [] }),
+    init: () => ({ t: 0, duck: 0, g: 1, hist: [] }),
     update(S, dt, P) {
-      S.t += dt; const lt = S.t % LOOP, on = voiceOn(lt), target = on ? 10 ** (-P.depth / 20) : 1, tau = on ? 0.06 : P.release / 1000 / 3;
-      S.g += (target - S.g) * (1 - Math.exp(-dt / tau));
+      S.t += dt; const lt = S.t % LOOP, on = voiceOn(lt);
+      S.duck = on ? S.duck + (P.depth - S.duck) * (1 - Math.exp(-dt / 0.04)) : Math.max(0, S.duck - (P.depth / (P.release / 1000)) * dt);
+      S.g = 10 ** (-S.duck / 20);
       S.hist.push({ t: S.t, on, g: S.g, boom: BOOMS.some((b) => Math.abs(lt - b) < dt / 2 + 1e-6) }); while (S.hist.length && S.t - S.hist[0].t > 6) S.hist.shift();
       if (!P.sound) { AU.drop(S, 'mus', 'vox'); return; }
       const ac = AU.get(), mus = AU.bus(S, 'mus'), vox = AU.bus(S, 'vox'); if (!ac || !mus) return;
@@ -158,7 +163,7 @@
       AU.sequence(S, ac, 0.18, (time, k) => {
         AU.tone(ac, mus, time, notes[k % 8], 0.5, { type: 'sawtooth', gain: 0.07 }); if (k % 4 === 0) AU.tone(ac, mus, time, 110, 0.7, { type: 'triangle', gain: 0.16 });
         const lt2 = (S.t + (time - ac.currentTime)) % LOOP;
-        if (voiceOn(lt2)) [0, 0.09].forEach((o, j) => { const f = (k + j) % 3 === 0 ? 700 : (k + j) % 3 === 1 ? 1150 : 480, src = ac.createOscillator(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.type = 'sawtooth'; src.frequency.value = 150 + ((k * 7 + j * 3) % 5) * 9; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 5; g.gain.setValueAtTime(0, time + o); g.gain.linearRampToValueAtTime(0.5, time + o + 0.015); g.gain.exponentialRampToValueAtTime(0.001, time + o + 0.08); src.connect(bp).connect(g).connect(vox); src.start(time + o); src.stop(time + o + 0.1); });
+        [0, 0.09].forEach((o, j) => { if (!voiceOn(lt2 + o) || !voiceOn(lt2 + o + 0.06)) return; const f = (k + j) % 3 === 0 ? 700 : (k + j) % 3 === 1 ? 1150 : 480, src = ac.createOscillator(), bp = ac.createBiquadFilter(), g = ac.createGain(); src.type = 'sawtooth'; src.frequency.value = 150 + ((k * 7 + j * 3) % 5) * 9; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 5; g.gain.setValueAtTime(0, time + o); g.gain.linearRampToValueAtTime(0.5, time + o + 0.015); g.gain.exponentialRampToValueAtTime(0.001, time + o + 0.08); src.connect(bp).connect(g).connect(vox); src.start(time + o); src.stop(time + o + 0.1); });
         if (BOOMS.some((b) => lt2 >= b && lt2 < b + 0.18)) AU.hit(ac, mus, time, { freq: 120, q: 0.6, dur: 0.6, gain: 0.7, type: 'lowpass' });
       });
     },
@@ -175,6 +180,7 @@
         [0, -6, -12, -18].forEach((d) => { c.fillStyle = C.grid; c.fillRect(20, Y(d), w - 40, 1); });
         S.hist.forEach((p) => { if (p.on) { c.fillStyle = C.info + '55'; c.fillRect(X(p.t), Y(voiceDb) - 4, 2.5, 8); } if (p.boom) { c.fillStyle = C.bad; c.fillRect(X(p.t) - 1, Y(0), 3, Y(-18) - Y(0)); } });
         c.strokeStyle = C.yellow; c.lineWidth = 2; c.beginPath(); S.hist.forEach((p, k) => { const y = Y(musDb + (i ? db(p.g) : 0)); k ? c.lineTo(X(p.t), y) : c.moveTo(X(p.t), y); }); c.stroke();
+        [['voice', C.info], ['music', C.yellow], ['explosion', C.bad]].forEach(([name, color], k) => U.tag(c, 28 + k * 62, bot - 8, name, color, 'left'));
         if (P.sound && (P.listen === 'ducking') === (i === 1)) U.tag(c, w - 40, 46, '♪ on', C.accent);
       });
     },

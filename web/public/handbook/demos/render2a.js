@@ -241,7 +241,7 @@
         const [values,panels]=options.setup(s,p);
         s.args.set(values);
         GL.render(c,s.scene,s.cam,0,28,w,h-56,'noaa');
-        U.pair(c,h,panels,()=>{});
+        U.pair(c,h,panels,(g,w,t,b)=>options.paint?.(g,s,w,t,b));
       },...options
     };
   }
@@ -382,19 +382,21 @@
       float even=.25+right*args.z*.3125*(1.5*u*u-.5);
       col=sky*max(0.,even+right*.5*u)+paint*max(0.,even-right*.5*u);
     }`,{
-    tip:'Drag the blue source around the sphere',hint:'Two opposite colored lights projected onto diffuse spherical harmonics. Turn off the quadratic band to see what four coefficients retain.',
+    tip:'Drag the teal lamp around the sphere',hint:'Two lamps circle a white ball, and a probe stores their light. On the left it keeps only the average color, so the ball is flat and nobody can tell where the lamps are. On the right it keeps a few numbers more, and the ball is teal on one side and pink on the other. Turn off the quadratic band to see what four numbers keep.',
+    paint(g,s,w,t,b){const a=Math.atan2(s.args[1],s.args[0]),y=(t+b)/2;point(g,w/2+119*Math.cos(a),y-119*Math.sin(a),C.info);point(g,w/2-119*Math.cos(a),y+119*Math.sin(a),C.bad);},
     params:[toggle('last','Include the quadratic band',true)],
     setup(s,p){return [[s.x==null?Math.cos(s.t):motion(s),(s.y==null?Math.sin(s.t):(156-s.y)/128),+p.last,0],
-      [panel('Average only','1 coefficient per color','Direction disappears in the mean.'),panel('Directional diffuse',(p.last?9:4)+' coefficients per color','Blue and orange arrive from opposite directions.')]];}
+      [panel('One average color','1 number per color','The two lamps mix into one color, and the direction is lost.',false),panel('Light stored by direction',(p.last?9:4)+' numbers per color','Each side of the ball gets the light of its own lamp.',true)]];}
   }));
 
   // Directional moments for a slice through the end of a thin partition.
   define('dynamic-gi',{
     h:340,tip:'Drag the lamp across the wall',
     fidelity:'model',modelNote:'A 2D slice uses four probes, explicit wall intersections and a variance bound. It isolates DDGI visibility and history, without Lumen scene tracing.',
-    hint:'The white line separates the rooms. Watch the bright patch cross it with and without distance weighting.',
+    hint:'The white line is a wall, and the four squares are probes that remember light. Look at the dark room, right beside the wall: above, light from the other side shines through. Below, each probe knows how far the wall is and keeps out of the other room. Raise the history weight and the old light stays after the lamp has left.',
     params:[slider('history','History weight',0,.99,.92,.01)],
-    init:()=>({t:0,probes:[23,54,74,105].map(x=>({x,y:12,v:0}))}),
+    // A phone writes the results before it draws the picture, so it gets those of the last frame.
+    init:()=>({t:0,said:['',''],probes:[23,54,74,105].map(x=>({x,y:12,v:0}))}),
     update(s,dt,p,I){
       drag(s,dt,p,I);
       s.lamp=64+motion(s)*43;
@@ -405,9 +407,9 @@
     },
     draw(c,s,p,w,h){
       const colors=Array.from({length:101},(_,i)=>mix(C.bg2,C.accent,i/100));
-      const panels=[panel('Distance only','','Cross-wall samples leak into the dark room.',false),panel('Distance + visibility','','Blocker statistics reduce the weight.',true)];
+      const panels=[panel('Probes that ignore the wall',s.said[0],'A spot takes light from the nearest probes, also from those behind the wall.',false),panel('Probes that know how far the wall is',s.said[1],'A probe counts less for a spot that lies farther away than its wall.',true)];
       U.lanes(c,h,panels,(g,w,h,i)=>{
-        let leak=0;
+        let leak=0,cells=0;
         for(let y=0;y<26;y++) for(let x=.5;x<128;x++){
           let sum=0,total=0;
           for(const q of s.probes){
@@ -427,13 +429,13 @@
             sum+=weight*q.v;total+=weight;
           }
           const value=sum/(total||1);
-          if((x<64)!==(s.lamp<64)&&y<16)leak=Math.max(leak,value);
+          if((x<64)!==(s.lamp<64)&&Math.abs(x-64)<32&&y<16){leak+=value;cells++;}
           rect(g,x*5-2.5,28+y*5,5,5,colors[Math.round(100*value)]);
         }
         rect(g,317,28,6,115,C.ink);
         for(const q of s.probes){rect(g,q.x*5-6,82,12,12,C.bg);rect(g,q.x*5-4,84,8,8,colors[Math.round(100*q.v)]);}
         point(g,s.lamp*5,53,C.yellow);
-        panels[i].verdict='Dark room peak '+Math.round(leak*100)+'%';
+        panels[i].verdict=s.said[i]='beside the wall: '+(100*leak/cells).toFixed(1)+'% light';
       });
     }
   });
@@ -460,24 +462,26 @@
   }
   define('bvh-construction',{
     h:400,tip:'Drag sideways to move the vertical ray',
-    hint:'The cubes all have depth ten. Each lane tests the same ray against the two child boxes, then against all cubes in hit boxes. A miss skips a whole group. The estimate weights each child count by its share of the parent surface area. The actual count depends on the ray.',
+    hint:'A ray tests every cube in each box it passes through and skips the rest. Above, both boxes hold 24 cubes, but the right one is mostly empty space that many rays cross. Below, the cut is where the estimated cost is lowest, so a big box holds few cubes and some rays meet no box at all. Single rays on the left side are dearer below. The average over every ray is what counts.',
     params:[slider('bins','SAH bins per axis',2,24,8)],
     init(){
       const r=U.rng(91);
       const items=Array.from({length:48},(_,k)=>({x:k<35?40+r()*170:k<39?264+r()*56:421+r()*168,y:74+r()*78})).sort((a,b)=>a.x-b.x);
-      return {t:0,items};
+      return {t:0,items,said:['','']};
     },update:drag,
     draw(c,s,p,w,h){
       const x=s.x??(320+255*Math.sin(s.t*1.45));
       if(s.bins!==p.bins){s.groups=split(s.items,p.bins);s.bins=p.bins;}
-      const panels=s.groups.map((list,i)=>panel(i?'Binned surface area cost':'Equal counts','','Both rays test the same cubes in different groupings.'));
+      const panels=s.groups.map((list,i)=>panel(i?'Cut where the cost is lowest':'Cut into equal halves',s.said[i],i?'big boxes are hit often, so they should hold few cubes':'the large box is hit often, and every hit tests half of the cubes',!!i));
       U.clear(c,h);
       U.lanes(c,h,panels,(g,w,h,i)=>{
         U.gridBg(g,w,h,20);
         const root=bounds(s.items);
         const cost=s.groups[i].reduce((n,b)=>n+b.area*b.list.length/root.area,0);
-        U.text(g,'Estimated tests   '+cost.toFixed(1),320,48,C.ink,13,'center');
-        let tests=0,hits=0;
+        let all=0;
+        for(let at=root.x;at<root.x+root.w;at++)for(const b of s.groups[i])if(at>=b.x&&at<=b.x+b.w)all+=b.list.length;
+        U.text(g,'estimated cost '+cost.toFixed(1),320,48,C.ink,13,'center');
+        let tests=0;
         s.groups[i].forEach(({x:x0,y,w,h,list},k)=>{
           const inside=x>=x0&&x<=x0+w, col=k?C.info:C.accent;
           g.strokeStyle=col;g.lineWidth=inside?3:1;g.strokeRect(x0,y,w,h);
@@ -485,14 +489,13 @@
           if(inside){tests+=list.length;rect(g,x0,y,w,h,col+'22');}
           for(const a of list){
             const hit=inside&&Math.abs(a.x-x)<=5;
-            if(hit)hits++;
             rect(g,a.x-5,a.y-5,10,10,hit?C.yellow:inside?col:col+'77');
             rect(g,a.x-5,a.y+2,10,3,C.bg+'55');
           }
         });
         rect(g,x-1,56,2,106,C.yellow);point(g,x,57,C.yellow);
         U.glow(g,x,109,40,C.yellow,.2);
-        panels[i].verdict=tests+' primitive tests · '+hits+' hits';
+        panels[i].verdict=s.said[i]=(all/root.w).toFixed(1)+' tests on average · this ray '+tests;
       });
     }
   });
@@ -501,7 +504,7 @@
   // All proposals have support everywhere. Re-evaluate the old winner at the new time.
   define('restir',{
     h:312,tip:'Drag the bright source along the arcade',
-    hint:'One visibility test per pixel in each view. The vertical post blocks some paths. Each retained sample represents a stream of proposals.',
+    hint:'A row of lamps lights a floor, and one of them is very bright. Every pixel may test only one lamp for shadow. On the left it picks any lamp, so most pixels test a weak one and the picture is grainy. On the right it weighs several lamps, keeps the best pick and compares it with the one from the last frame. Turn the reuse off and the grain comes back.',
     params:[slider('m','Fresh candidates',1,16,6),toggle('reuse','Temporal reuse',true)],
     init(){
       const lights=Array.from({length:32},(_,i)=>({x:2+2.45*i,power:i%4===0?1:.13}));
@@ -533,7 +536,7 @@
           data[n*4]=14+235*a;data[n*4+1]=22+172*a;data[n*4+2]=24+92*a;data[n*4+3]=255;
         }
       }
-      U.pair(c,h,[panel('Uniform light','1 candidate · 1 shadow test','A single choice can miss the dominant light.'),panel('Weighted reservoir',history[0].m+' represented · 1 shadow test','The selected light receives the reservoir normalization.')],(g,w,t,b,i)=>{
+      U.pair(c,h,[panel('Pick any lamp','1 lamp looked at · 1 shadow test','Most pixels test a weak lamp and miss the bright one.',false),panel('Keep the best pick',history[0].m+' lamps looked at · 1 shadow test','The pick stands for all the lamps it was compared with, so the average stays right.',true)],(g,w,t,b,i)=>{
         s.images[i].putImageData(out[i],0,0);U.blit(g,s.images[i].canvas,0,t,w,b-t);
         rect(g,132,t+64,56,7,C.bg);
         lights.forEach(l=>rect(g,l.x*4-2,t,4,6,l.power>=1?C.ink:C.line));
