@@ -61,7 +61,7 @@
 
   // A deliberately slow loop. Draw reads the completed image, never the pending pose.
   define('anatomy-of-a-frame', lab('Hold either side to change direction',
-    'Red is sampled input. The green outline is the new pose. The solid runner moves only when the render stage finishes.',
+    'The game does three jobs for every picture, here in slow motion. The green outline is where the hero already is after the second job. You see him move only when the third one is done.',
     [range('hz', 'Display', 30, 120, 60, 30, ' Hz'), range('slow', 'Slowdown', 10, 120, 60, 5, '×')],
     (c, s, p, h) => {
       const phase = min(2, floor(3 * s.phase));
@@ -69,6 +69,7 @@
         'Frame ' + s.frame + '  ·  ' + (1000 / p.hz).toFixed(2) + ' ms', () => {
           outdoors(c, 640, 238);
           for (let i = 0; i < 3; i++) U.bar(c, 26 + i * 198, 267, 190, 12, 3 * s.phase - i, [C.accent, C.good, C.info][i]);
+          ['read the buttons', 'move the world', 'draw the picture'].forEach((name, i) => U.text(c, name, 121 + i * 198, 298, floor(3 * s.phase) === i ? C.ink : C.mute, 13, 'center'));
           prop(c, 'flag', s.goal, 238, 68);
           hero(c, s.image, 238, { h: 68, face: s.dir, run: s.frame * 2 });
           hero(c, s.x, 238, { h: 68, face: s.dir, ghost: true, color: C.good, run: s.frame * 2 });
@@ -110,7 +111,7 @@
     return { shown, previous, dropped, repeats, queue };
   }
   define('frame-pacing', lab('Drag to scrub the display clock',
-    'Each block below the runner is a queued image. Compare FIFO with a mailbox or a mid-scan buffer switch. The clock loops after one simulated second.',
+    'The faint runner is where the game already is, and the solid one is the picture you see. Every finished picture that waits in line puts you further behind. Choose Immediate to see a torn picture instead.',
     [option('mode', 'Compare FIFO with', ['Mailbox', 'Immediate']), range('cost', 'Render time', 5, 35, 10, 1, ' ms')],
     (c, s, p, h) => {
       const now = s.now, rows = ['FIFO', p.mode].map(mode => ({ mode, ...present(mode, now, p.cost) }));
@@ -127,18 +128,22 @@
             c.save(); c.beginPath(); c.rect(0, 28, w, cut - 28); c.clip(); view(r.previous); c.restore();
             line(c, [0, cut], [640, cut], C.accent, 1);
           }
+          const ahead = 60 + now * .5 + (now - r.shown) * .45; // the camera of the shown picture, the place of the game
+          hero(c, ahead, 122, { h: 52, run: now * .02, color: C.ink, alpha: .4 });
+          U.text(c, 'game now', ahead, 62, C.ink, 12, 'center');
           r.queue.forEach((_, j) => shape(c, 20 + j * 35, 131, 30, 10, C.accent));
+          U.text(c, r.queue.length ? 'waiting for the screen' : 'nothing is waiting', r.queue.length ? 24 + r.queue.length * 35 : 20, 141, C.mute, 12);
         });
     }, (s, dt, p, m) => { s.now = down(m) ? clamp(m.x / 640, 0, 1) * 1000 : (s.t * 135) % 1000; },
     tick, model('Simulates completion and refresh events with three FIFO slots. The immediate view shows the most recent scan split, not a real display capture.')));
 
   define('physics-interpolation', lab('Drag the platform through the scene',
-    'The faint outlines mark two completed ticks. Compare the latest pose with a blend between them.',
+    'Both robots stand on the same physics, which takes only a few steps a second. The faint outlines are its last two steps. The upper robot waits and jumps, the lower one is drawn on the way from one to the other.',
     [range('hz', 'Simulation', 2, 30, 5, 1, ' Hz')],
     (c, s, p, h) => {
       const u = s.acc * p.hz;
-      U.lanes(c, h, [{ label: 'Hold latest tick', verdict: round(s.x) + ' px' },
-        { label: 'Blend previous → current', verdict: round(100 * u) + '%  ·  ' + round(lerp(s.prev, s.x, u)) + ' px' }],
+      U.lanes(c, h, [{ label: 'draw the newest step', good: false, verdict: 'waits, then jumps' },
+        { label: 'draw between the last two steps', good: true, verdict: round(100 * u) + '% of the way' }],
         (ctx, w, height, i) => {
           outdoors(c, w, 143, 0, 'night');
           const x = i ? lerp(s.prev, s.x, u) : s.x;
@@ -150,7 +155,7 @@
     }), () => ({ t: 0, prev: 320, x: 320, clock: 0 })));
 
   define('input-latency', lab('Drag the red target and watch both sights follow',
-    'The strip adds sampling wait, CPU time, queued work, GPU work and scanout to screen center. The white ring is the displayed aim.',
+    'The white sight is what you see, and it trails the target. The strip below adds up the wait from the mouse to the screen, and the pink part is frames waiting in line. Take the line away and the sight catches up.',
     [range('queue', 'Queued frames', 0, 5, 3), range('hz', 'Refresh', 60, 240, 120, 30, ' Hz'), range('gpu', 'GPU', 2, 16, 7, 1, ' ms')],
     (c, s, p, h) => {
       const period = 1000 / p.hz;
@@ -158,7 +163,7 @@
         const parts = [period / 2, 3, n * max(period, p.gpu), p.gpu, period / 2];
         return { parts, total: parts.reduce((a, b) => a + b) };
       });
-      U.lanes(c, h, rows.map((r, i) => ({ label: i ? 'No queued frames' : 'Buffered aim', verdict: r.total.toFixed(1) + ' ms  ·  6× slow motion' })),
+      U.lanes(c, h, rows.map((r, i) => ({ label: i ? 'No frame waits' : `${p.queue} ${p.queue === 1 ? 'frame waits' : 'frames wait'} in line`, verdict: r.total.toFixed(1) + ' ms  ·  6× slow motion' })),
         (ctx, w, height, i) => {
           const r = rows[i], x = s.history.findLast(a => a.time <= s.t - r.total * .006)?.x ?? s.history[0].x;
           outdoors(c, w, 120, 0, 'city');
@@ -168,9 +173,11 @@
           let start = 16;
           r.parts.forEach((ms, j) => {
             const width = ms * 5;
-            if (ms) shape(c, start, 130, width, 11, [C.info, C.blue, C.bad, C.good, C.violet][j]);
+            if (ms) shape(c, start, 127, width, 17, [C.info, C.blue, C.bad, C.good, C.violet][j]);
+            if (j === 2 && width > 100) U.text(c, 'waiting in line', start + width / 2, 140, C.bg, 12, 'center');
             start += width + 2;
           });
+          U.text(c, 'on screen', start + 6, 140, C.ink, 12);
         });
     }, (s, dt, p, m) => {
       s.x = down(m) ? clamp(m.x, 25, 615) : 320 + 243 * sin(2.4 * s.t);
@@ -179,12 +186,12 @@
     }, () => ({ t: 0, history: [] }), model('Illustrative delay budget with average sampling wait and fixed CPU time. No hardware latency is measured.')));
 
   define('simulation-determinism', lab('Drag the contested coin',
-    'Both actors claim a coin on the same tick. Replay B traverses storage backwards. Toggle the stable tie rule and compare the winners.',
-    [toggle('stable', 'Resolve by actor ID', false)],
+    'The same race, played twice. Both runners reach the coin at the same moment, and the game gives it to the one it looks at first. Turn on the rule for a tie and both races end the same.',
+    [toggle('stable', 'Resolve by actor ID (green wins a tie)', false)],
     (c, s, p, h) => {
       const u = min(1, s.t % 3 / 1.8);
       const winners = [[0, 1], [1, 0]].map(order => (p.stable ? order.sort() : order)[0]);
-      U.lanes(c, h, winners.map((winner, i) => ({ label: i ? 'Replay B  ·  reversed order' : 'Replay A  ·  creation order',
+      U.lanes(c, h, winners.map((winner, i) => ({ label: i ? 'second time, violet is checked first' : 'first time, green is checked first',
         verdict: u < 1 ? 'tick ' + floor(108 * u) : 'tick 108  ·  ' + (winner ? 'violet' : 'green') + ' wins', verdictGood: u < 1 || winners[0] === winners[1] })),
         (ctx, w, height, i) => {
           outdoors(c, w, 131);
@@ -1061,11 +1068,11 @@
     },()=>({t:0,pad:[false,false],held:[false,false],lanes:list(2,()=>({count:0,time:1}))})));
 
   define('camera-system',lab('Drag the runner across the flag and back',
-    'The boss shot activates past the flag. The upper view cuts immediately. The lower view starts each handoff at the last displayed view. The bar tracks the blend.',
+    'Past the flag, the shot of the boss becomes more important than the shot that follows the runner. The upper camera jumps to it. The lower one moves over, and when you turn back halfway it starts from the picture you see. The bar shows how far the move is.',
     [range('duration','Blend time',.1,2,1,.1,' s'),range('priority','Boss priority',5,25,20)],
     (c,s,p,h)=>{
       const views=[s.winner.x,s.camera];
-      U.lanes(c,h,views.map((x,i)=>({label:i?'Rebased blend':'Hard cut',verdict:s.winner.name+'  ·  camera '+round(x)+' px'})),
+      U.lanes(c,h,views.map((x,i)=>({label:i?'move over to the new shot':'cut to the new shot',good:!!i,verdict:s.winner.id?'the boss has the camera':'the runner has the camera'})),
         (ctx,w,hh,i)=>{
           const x=views[i];
           outdoors(c,640,131,x,'night');

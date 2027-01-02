@@ -90,7 +90,7 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
     h: 300,
     fidelity: 'live-gpu',
     tip: 'Drag across the sky to move the sun',
-    hint: 'Both skies march the same cloud field through a 1.5-4 km slab. The left one uses Beer-Lambert light only: smoky, flat, no rim. The right one adds the Henyey-Greenstein phase function (bright silver lining toward the sun) and the powder term (darker edges that face it), with jittered steps. Turn on "update 1 of 16 pixels" to see how games afford it.',
+    hint: 'Look at the cloud edges near the sun. On the left light only fades on its way through the cloud, so the cloud looks like smoke. On the right it also scatters forward, toward you, and the rims glow. Drag the sun behind a cloud to compare. Updating one pixel in 16 is how games pay for it.',
     params: [
       { k: 'steps', label: 'Steps per ray', min: 8, max: 64, step: 1, v: 28 },
       { k: 'cover', label: 'Coverage', min: 0.2, max: 0.95, step: 0.01, v: 0.36 },
@@ -122,9 +122,9 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
       fx.pass(prog, { ...common, nice: 1, jitter: 1, frame: S.frame, amort: P.amort ? 1 : 0, full, prev: B }, A, w, h);
       const per = P.amort ? P.steps / 16 : P.steps;
       U.pair(ctx, H, [
-        { label: "Beer's law only", good: false, verdict: `${P.steps} even steps · flat, smoky`,
+        { label: 'light only fades', good: false, verdict: 'flat, like smoke',
           caption: 'Light only fades with depth. Clouds turn into gray smoke with no bright rim, and even steps leave bands.' },
-        { label: 'phase + powder', good: true, verdict: P.amort ? `${per.toFixed(1)} steps per pixel each frame` : `${P.steps} jittered steps · silver lining`,
+        { label: 'light also scatters forward', good: true, verdict: P.amort ? `${per.toFixed(1)} steps per pixel each frame` : 'bright rims near the sun',
           caption: P.amort ? 'Each frame marches one pixel in 16 and keeps the rest. Move the sun fast and the stale pixels show: that is what reprojection fixes.' : 'Forward scattering makes the rims toward the sun glow; the powder term darkens edges that face it.' },
       ], (c, width, t, b, i) => {
         fx.pass(show, { img: i ? A : L }, null, w, h);
@@ -251,6 +251,18 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
     }
   }
 
+  // The same water straight from above, 1.5 m per cell. Near the horizon a repeat is smaller than a pixel, here it is plain.
+  const MAP_W = 72, MAP_H = 28, MAP_TONES = ['#0e2f3f', '#2b4d5d', '#5f8c96', '#f3efe0'].map((h) => hex(h).map((v) => v * 255));
+  function mapSea(img, ox, oy, casc, grid) {
+    const v = new Float32Array(MAP_W * MAP_H); let sum = 0;
+    for (let i = 0; i < v.length; i++) { for (const c of casc) v[i] += sample(c, 'h', (i % MAP_W) * 1.5, Math.floor(i / MAP_W) * 1.5); sum += v[i] * v[i]; }
+    const sd = Math.sqrt(sum / v.length) || 1, every = Math.round(casc[0].L / 1.5);
+    for (let i = 0; i < v.length; i++) {
+      const x = i % MAP_W, y = Math.floor(i / MAP_W), edge = grid && ((x && x % every === 0) || (y && y % every === 0));
+      img.data.set(edge ? [242, 115, 31] : MAP_TONES[U.clamp(Math.floor(v[i] / sd / 0.9 + 2), 0, 3)], ((oy + y) * img.width + ox + x) * 4);
+    }
+  }
+
   function gerstner(x0, t, s) {
     const waves = [[190, 0], [97, 1.7], [53, 4.1]];
     let X = x0, Y = 0, J = 1, Ys = 0;
@@ -266,7 +278,7 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
     h: 360,
     fidelity: 'live-sim',
     modelNote: 'Computes live Gerstner wave profiles and a real 64×64 2D IFFT Tessendorf Phillips-spectrum ocean on the CPU, rendered via software ray-plane shading.',
-    hint: 'Top: three Gerstner waves. Each water point moves in a circle, so crests sharpen and troughs flatten; the dotted line is the same waves as plain sines. Push steepness past 1 and the Jacobian goes negative: the crest folds into a loop. Bottom: a live 64 x 64 Tessendorf FFT ocean. One patch tiled repeats visibly; cascades of different sizes break the pattern. Foam marks where the surface compresses (Jacobian below about 0.4).',
+    hint: 'Top: water moves in circles, which pulls it together at the crest. So the wave gets a sharper top and a wider valley than the dotted sine. Push the steepness past 1 and the crest folds into a loop. Bottom: a sea computed from a wind. The small maps show it from above: on the left the same square comes back again and again.',
     params: [
       { k: 's', label: 'Gerstner steepness', min: 0, max: 1.6, step: 0.05, v: 0.85 },
       { k: 'wind', label: 'Wind speed (m/s)', min: 4, max: 20, step: 1, v: 11 },
@@ -289,10 +301,10 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
       for (let x0 = -40; x0 < W + 40; x0 += 1) { const g = gerstner(x0, S.t, P.s); minJ = Math.min(minJ, g.J); if (g.J < 0) folded++; n++; }
       const fold = folded > 0;
       const lanes = [
-        { label: 'Gerstner waves', good: !fold, verdict: fold ? `Jacobian < 0 on ${Math.round(folded / n * 100)}% · crests loop` : `min Jacobian ${minJ.toFixed(2)} · ${minJ < 0.4 ? 'foam at crests' : 'calm'}`,
+        { label: 'Gerstner waves', good: !fold, verdict: fold ? 'too steep: the crests fold over' : minJ < 0.5 ? 'sharp crests, wide troughs' : 'round, like a sine',
           caption: fold ? 'Too steep: the points overtake each other, the surface folds into a loop and its normals flip.' : 'Points orbit in circles: sharp crests, wide troughs. The dotted line shows plain sines with the same height.' },
-        { label: 'FFT ocean, 64 x 64', good: true, verdict: `one 24 m patch vs 3 cascades (171, 24, 6.3 m)`,
-          caption: 'Left: one patch repeats every 24 m, and the pattern shows in the distance. Right: three patch sizes with no common period.' },
+        { label: 'FFT ocean', good: true, verdict: 'one 24 m patch repeats, three sizes do not',
+          caption: 'Left: one patch repeats every 24 m, as the map from above shows. Right: three patch sizes with no common period.' },
       ];
       U.lanes(ctx, H, lanes, (c, w, h, i) => {
         if (i === 0) {
@@ -311,7 +323,8 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
             if (foam[k]) { c.fillStyle = C.ink; c.fillRect(k * 2, y0, 2, 4); if (U.hash(k, Math.floor(S.t * 8)) < 0.5) c.fillRect(k * 2, y0 - 2 - Math.floor(U.hash(k, 3) * 3) * 2, 2, 2); }
           }
           c.fillStyle = C.ink;
-          for (let x = 0; x < w; x += 6) { const g = gerstner(x, S.t, 0); c.fillRect(x, Math.round((sea - g.Ys - 10) / 2) * 2, 2, 2); }
+          for (let x = 0; x < w; x += 6) { const g = gerstner(x, S.t, 0); c.fillRect(x, Math.round((sea - g.Ys) / 2) * 2, 2, 2); }
+          for (let k = 0; k < 4; k++) c.fillRect(14 + k * 6, 44, 2, 2); U.text(c, 'the same waves as plain sines', 42, 49, C.bg, 12);
           c.fillStyle = C.bad; for (const [x, y] of loops) c.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, 2, 2);
           // orbiting tracers
           for (const x0 of [150, 330, 500]) {
@@ -329,10 +342,12 @@ void main(){ vec3 c=texelFetch(img,ivec2(gl_FragCoord.xy),0).rgb; c=srgb(aces(c*
           const lw = 160, lh = Math.floor((h - 40) / 2);
           if (!S.img || S.img.height !== lh) { S.img = new ImageData(lw * 2, lh); S.cv = document.createElement('canvas'); S.cv.width = lw * 2; S.cv.height = lh; }
           S.img.rows = null; shadeSea(S.img, 0, lw, lh, S.one, S.t, P.grid); S.img.rows = null; shadeSea(S.img, lw, lw, lh, S.many, S.t, P.grid);
+          const top = lh - MAP_H - 3; mapSea(S.img, 4, top, S.one, P.grid); mapSea(S.img, lw + 4, top, S.many, P.grid);
           S.cv.getContext('2d').putImageData(S.img, 0, 0);
           U.blit(c, S.cv, 0, 28, w, lh * 2);
           c.fillStyle = C.bg; c.fillRect(w / 2 - 1, 28, 2, lh * 2);
-          U.tag(c, 70, 46, 'one patch, tiled', C.bad); U.tag(c, w / 2 + 64, 46, '3 cascades', C.good);
+          U.tag(c, 70, 46, 'one patch, repeated', C.bad); U.tag(c, w / 2 + 64, 46, 'three sizes', C.good);
+          for (const x of [44, w / 2 + 44]) U.tag(c, x, 28 + top * 2 - 7, 'from above', C.ink);
         }
       });
     },
