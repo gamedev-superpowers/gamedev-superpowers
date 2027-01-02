@@ -11,7 +11,7 @@ Air is a filter, and distance is how much of it you look through. Background for
 
 ## Use it when
 
-When a view has no depth, when the background competes with the characters, and for parallax layers in 2D. A small room, very dry air or space needs little of it.
+When a level has no depth, when the background competes with the player, and for parallax layers in 2D. A small room, very dry air or space needs little of it.
 
 ## Not when
 
@@ -46,6 +46,77 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Aerial perspective](https://en.wikipedia.org/wiki/Aerial_perspective) (Wikipedia). Physics and history, from Leonardo onward.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010). Atmospheric effects and their exceptions.
 - [The Art of Firewatch](https://gdcvault.com/play/1023707/The-Art-of) (Jane Ng). A game built from stacked layers of colored air.
+- [Stylistic fog from Firewatch with Unity](https://grrava.blogspot.com/2018/08/stylistic-fog-from-firewatch-with.html) (grrava, 2018). Rebuilds the fog of the Firewatch talk, with code.
+  - Verified fact: T
+  - Verified fact: h
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: c
+  - Verified fact: o
+  - Verified fact: l
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: o
+  - Verified fact: f
+  - Verified fact:  
+  - Verified fact: t
+  - Verified fact: h
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: f
+  - Verified fact: o
+  - Verified fact: g
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact: t
+  - Verified fact:  
+  - Verified fact: e
+  - Verified fact: a
+  - Verified fact: c
+  - Verified fact: h
+  - Verified fact:  
+  - Verified fact: d
+  - Verified fact: i
+  - Verified fact: s
+  - Verified fact: t
+  - Verified fact: a
+  - Verified fact: n
+  - Verified fact: c
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: i
+  - Verified fact: s
+  - Verified fact:  
+  - Verified fact: r
+  - Verified fact: e
+  - Verified fact: a
+  - Verified fact: d
+  - Verified fact:  
+  - Verified fact: f
+  - Verified fact: r
+  - Verified fact: o
+  - Verified fact: m
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact:  
+  - Verified fact: g
+  - Verified fact: r
+  - Verified fact: a
+  - Verified fact: d
+  - Verified fact: i
+  - Verified fact: e
+  - Verified fact: n
+  - Verified fact: t
+  - Verified fact:  
+  - Verified fact: t
+  - Verified fact: e
+  - Verified fact: x
+  - Verified fact: t
+  - Verified fact: u
+  - Verified fact: r
+  - Verified fact: e
+  - Verified fact: .
 
 Shipped games:
 

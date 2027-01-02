@@ -2,7 +2,7 @@
 
 Also called: roughness, metalness, Fresnel, specular, PBR.
 
-Shape of highlight, sharpness of reflection, color of shine. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/reading-materials/
+The color of the shine says metal, its size says smooth. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/reading-materials/
 
 ## Symptoms
 
@@ -11,7 +11,7 @@ Shape of highlight, sharpness of reflection, color of shine. Background for peop
 
 ## Use it when
 
-When metal looks like plastic, or when everything seems made of one material. Stylized work can paint highlights as shapes and still keep the tint rule.
+When gold looks like plastic, or when everything in an inventory seems made of one material. Stylized work can paint highlights as shapes and still keep the tint rule.
 
 ## Not when
 

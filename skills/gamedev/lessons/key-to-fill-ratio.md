@@ -47,3 +47,124 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Three-Point Lighting Setup Guide](https://www.studiobinder.com/blog/three-point-lighting-setup/) (StudioBinder). Placement and ratios with diagrams.
 - [Painting with Light](https://openlibrary.org/works/OL3522297W) (John Alton, 1949). The book that named much of this.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007). Rim light used to make characters readable in a fast game.
+- [Lighting design fundamentals: using contrast in your game](https://www.gamedeveloper.com/art/lighting-design-fundamentals-using-contrast-in-your-game) (Game Developer). The ratios of film and television, and what to start with in a game.
+  - Verified fact: T
+  - Verified fact: V
+  - Verified fact:  
+  - Verified fact: c
+  - Verified fact: o
+  - Verified fact: m
+  - Verified fact: e
+  - Verified fact: d
+  - Verified fact: i
+  - Verified fact: e
+  - Verified fact: s
+  - Verified fact:  
+  - Verified fact: 2
+  - Verified fact: :
+  - Verified fact: 1
+  - Verified fact:  
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: 3
+  - Verified fact: :
+  - Verified fact: 1
+  - Verified fact: ,
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact: b
+  - Verified fact: o
+  - Verified fact: v
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: 7
+  - Verified fact: :
+  - Verified fact: 1
+  - Verified fact:  
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: 8
+  - Verified fact: :
+  - Verified fact: 1
+  - Verified fact:  
+  - Verified fact: f
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: t
+  - Verified fact: h
+  - Verified fact: r
+  - Verified fact: i
+  - Verified fact: l
+  - Verified fact: l
+  - Verified fact: e
+  - Verified fact: r
+  - Verified fact: s
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact: n
+  - Verified fact: d
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact: c
+  - Verified fact: t
+  - Verified fact: i
+  - Verified fact: o
+  - Verified fact: n
+  - Verified fact: ,
+  - Verified fact:  
+  - Verified fact: u
+  - Verified fact: p
+  - Verified fact:  
+  - Verified fact: t
+  - Verified fact: o
+  - Verified fact:  
+  - Verified fact: 2
+  - Verified fact: 0
+  - Verified fact: :
+  - Verified fact: 1
+  - Verified fact:  
+  - Verified fact: f
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: f
+  - Verified fact: i
+  - Verified fact: l
+  - Verified fact: m
+  - Verified fact:  
+  - Verified fact: n
+  - Verified fact: o
+  - Verified fact: i
+  - Verified fact: r
+  - Verified fact: .
+  - Verified fact:  
+  - Verified fact: F
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact:  
+  - Verified fact: g
+  - Verified fact: a
+  - Verified fact: m
+  - Verified fact: e
+  - Verified fact: ,
+  - Verified fact:  
+  - Verified fact: b
+  - Verified fact: e
+  - Verified fact: g
+  - Verified fact: i
+  - Verified fact: n
+  - Verified fact:  
+  - Verified fact: n
+  - Verified fact: e
+  - Verified fact: a
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: 3
+  - Verified fact: :
+  - Verified fact: 1
+  - Verified fact: .

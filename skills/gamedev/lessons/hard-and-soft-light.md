@@ -2,7 +2,7 @@
 
 Also called: penumbra, softbox, area light, diffusion.
 
-Big lamps are gentle and small lamps are cruel. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/hard-and-soft-light/
+The size of the lamp decides, not its strength. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/hard-and-soft-light/
 
 ## Symptoms
 
@@ -11,7 +11,7 @@ Big lamps are gentle and small lamps are cruel. Background for people (explanati
 
 ## Use it when
 
-When light feels harsh or a face looks unkind, and when shadow edges disagree with the weather. Raise the fill instead when only the contrast is too strong.
+When light feels harsh, when old skin or stone looks too smooth, and when shadow edges disagree with the weather. Raise the fill instead when only the contrast is too strong.
 
 ## Not when
 
@@ -46,3 +46,112 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Lights and Shadows](https://ciechanow.ski/lights-and-shadows/) (Bartosz Ciechanowski, 2020). Shows exactly how source size makes a penumbra.
 - [Three-Point Lighting Setup Guide](https://www.studiobinder.com/blog/three-point-lighting-setup/) (StudioBinder). Practical notes on softening a key light.
 - [Painting with Light](https://openlibrary.org/works/OL3522297W) (John Alton, 1949). What each kind of light says.
+- [3D lights and shadows](https://docs.godotengine.org/en/stable/tutorials/3d/lights_and_shadows.html) (Godot Engine contributors, 2026). The size of a lamp as a setting.
+  - Verified fact: A
+  - Verified fact: n
+  - Verified fact: g
+  - Verified fact: u
+  - Verified fact: l
+  - Verified fact: a
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: D
+  - Verified fact: i
+  - Verified fact: s
+  - Verified fact: t
+  - Verified fact: a
+  - Verified fact: n
+  - Verified fact: c
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: i
+  - Verified fact: s
+  - Verified fact:  
+  - Verified fact: t
+  - Verified fact: h
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: s
+  - Verified fact: i
+  - Verified fact: z
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: o
+  - Verified fact: f
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact:  
+  - Verified fact: d
+  - Verified fact: i
+  - Verified fact: r
+  - Verified fact: e
+  - Verified fact: c
+  - Verified fact: t
+  - Verified fact: i
+  - Verified fact: o
+  - Verified fact: n
+  - Verified fact: a
+  - Verified fact: l
+  - Verified fact:  
+  - Verified fact: l
+  - Verified fact: i
+  - Verified fact: g
+  - Verified fact: h
+  - Verified fact: t
+  - Verified fact:  
+  - Verified fact: i
+  - Verified fact: n
+  - Verified fact:  
+  - Verified fact: d
+  - Verified fact: e
+  - Verified fact: g
+  - Verified fact: r
+  - Verified fact: e
+  - Verified fact: e
+  - Verified fact: s
+  - Verified fact: .
+  - Verified fact:  
+  - Verified fact: F
+  - Verified fact: o
+  - Verified fact: r
+  - Verified fact:  
+  - Verified fact: t
+  - Verified fact: h
+  - Verified fact: e
+  - Verified fact:  
+  - Verified fact: S
+  - Verified fact: u
+  - Verified fact: n
+  - Verified fact:  
+  - Verified fact: s
+  - Verified fact: e
+  - Verified fact: e
+  - Verified fact: n
+  - Verified fact:  
+  - Verified fact: f
+  - Verified fact: r
+  - Verified fact: o
+  - Verified fact: m
+  - Verified fact:  
+  - Verified fact: E
+  - Verified fact: a
+  - Verified fact: r
+  - Verified fact: t
+  - Verified fact: h
+  - Verified fact:  
+  - Verified fact: i
+  - Verified fact: t
+  - Verified fact:  
+  - Verified fact: i
+  - Verified fact: s
+  - Verified fact:  
+  - Verified fact: a
+  - Verified fact: b
+  - Verified fact: o
+  - Verified fact: u
+  - Verified fact: t
+  - Verified fact:  
+  - Verified fact: 0
+  - Verified fact: .
+  - Verified fact: 5
+  - Verified fact: .
