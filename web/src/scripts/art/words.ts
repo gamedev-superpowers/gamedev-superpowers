@@ -5,6 +5,8 @@ interface WordItem {
   anchor: string;
   term: string;
   text: string;
+  game: string;
+  picture: string;
   lessonName: string;
   lessonHref: string;
 }
@@ -14,6 +16,8 @@ export function mountWords(root: HTMLElement) {
   const queryInput = root.querySelector<HTMLInputElement>('[data-d-q]')!;
   const termEl = root.querySelector<HTMLElement>('[data-d-term]')!;
   const textEl = root.querySelector<HTMLElement>('[data-d-text]')!;
+  const gameEl = root.querySelector<HTMLElement>('[data-d-game]')!;
+  const pictureEl = root.querySelector<HTMLImageElement>('[data-d-picture]')!;
   const lessonEl = root.querySelector<HTMLAnchorElement>('[data-d-lesson]')!;
   const cloudEl = root.querySelector<HTMLElement>('[data-d-cloud]')!;
 
@@ -22,6 +26,8 @@ export function mountWords(root: HTMLElement) {
     btn.setAttribute('aria-current', 'true');
     termEl.textContent = word.term;
     textEl.textContent = word.text;
+    gameEl.textContent = word.game;
+    pictureEl.src = word.picture;
     lessonEl.textContent = word.lessonName;
     lessonEl.href = word.lessonHref;
   };
@@ -37,7 +43,7 @@ export function mountWords(root: HTMLElement) {
     btn.addEventListener('pointerenter', activate);
     btn.addEventListener('focus', activate);
     cloudEl.append(btn, ' ');
-    return [word, btn, `${word.term} ${word.text}`.toLowerCase()] as const;
+    return [word, btn, `${word.term} ${word.text} ${word.game}`.toLowerCase()] as const;
   });
 
   queryInput.addEventListener('input', () => {

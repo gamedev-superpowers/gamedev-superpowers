@@ -1,8 +1,8 @@
-// Art studio hub (seven animated doors) and the Train your eye practice room.
+// Switches between the hub of the Art studio and the Train your eye practice room, and runs the practice.
 import { loadEngine } from '../pixel-kit';
 import { fill, words } from '../words';
 import { animationLoop, DRILL_WIDTH, drillHeight, make, onResize, paintCanvas, shuffle } from './canvas';
-import { drillRecord, flawSize, nextDrill, readPlanWeeks, recordPair, topicProgress } from './memory';
+import { drillRecord, flawSize, nextDrill, recordPair, topicProgress } from './memory';
 import type { Drill, Outcome, Topic } from './types';
 
 interface StudioData {
@@ -10,12 +10,9 @@ interface StudioData {
   everything: string;
   topics: Topic[];
   lessons: Record<string, { name: string; href: string }>;
-  landscapeHeight: number;
-  landscapeSteps: number;
 }
 
 const ROUND = 12;
-const SHOW_DRILLS = ['values-flat', 'no-contact', 'card-align', 'black-shadow', 'atmosphere'];
 const YES_ICON =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>';
 const NO_ICON =
@@ -32,7 +29,9 @@ export async function mountArtStudio(root: HTMLElement) {
   const initialTopic = data.topics.some(({ id, drills }) => drills && id === params.get('topic')) ? params.get('topic')! : 'all';
   let inPractice = location.hash === '#practice' || params.has('topic');
 
+  let openPractice = () => {};
   const syncMode = () => {
+    if (inPractice) openPractice();
     hub.hidden = inPractice;
     practice.hidden = !inPractice;
     switcher.hidden = !inPractice;
@@ -65,104 +64,21 @@ export async function mountArtStudio(root: HTMLElement) {
     inPractice = false;
     history.pushState(null, '', data.basePath);
     syncMode();
-    syncDial();
   });
   addEventListener('hashchange', () => {
     inPractice = location.hash === '#practice' || new URLSearchParams(location.search).has('topic');
     syncMode();
-    if (!inPractice) syncDial();
   });
   addEventListener('popstate', () => {
     inPractice = location.hash === '#practice' || new URLSearchParams(location.search).has('topic');
     syncMode();
-    if (!inPractice) syncDial();
   });
 
-  // Sync the Twelve weeks dial preview immediately (no canvas needed).
-  const dialItems = [...hub.querySelectorAll<HTMLElement>('[data-art-dial] i')];
-  const syncDial = () => {
-    const weeks = readPlanWeeks();
-    let nextWeek = 1;
-    while (weeks.includes(nextWeek) && nextWeek <= 12) nextWeek++;
-    dialItems.forEach((item, index) => {
-      const week = index + 1;
-      item.className = weeks.includes(week) ? 'did' : week === nextWeek ? 'now' : '';
-    });
-  };
-  syncDial();
-
-  // Animate the cycling Words preview immediately.
-  const termSpans = [...hub.querySelectorAll<HTMLElement>('[data-art-terms] span')];
-  if (termSpans.length) {
-    let termStep = 0;
-    const paintTerm = () => termSpans.forEach((span, index) => span.classList.toggle('on', index === termStep % termSpans.length));
-    paintTerm();
-    setInterval(() => {
-      if (!hub.hidden && !document.hidden) {
-        termStep++;
-        paintTerm();
-      }
-    }, 2300);
-  }
-
-  // Load the procedural art engine for the hub doors and the Practice room.
+  // Only the practice draws pictures, so the hub does not load the engine.
+  if (!inPractice) await new Promise<void>((open) => (openPractice = open));
   await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
-  const { drills, repairs } = window.ArtKit!;
+  const { drills } = window.ArtKit!;
   const byId = Object.fromEntries(drills.map((d) => [d.id, d]));
-
-  // Hub live canvas previews
-  {
-    const [pairA, pairB] = [...hub.querySelectorAll<HTMLCanvasElement>('[data-art-pair-preview] canvas')];
-    const [swapA, swapB] = [...hub.querySelectorAll<HTMLCanvasElement>('[data-art-swap-preview] canvas')];
-    const grow = hub.querySelector<HTMLCanvasElement>('[data-art-grow-preview]')!;
-    const show = SHOW_DRILLS.map((id) => byId[id]).filter((d): d is Drill => Boolean(d && drillHeight(d) === 260));
-    let nPair = 0;
-    let nFix = 0;
-
-    const drawPair = () => {
-      const d = show[nPair % show.length];
-      if (!d || !pairA || !pairB) return;
-      const p = d.make(11 + nPair, 1);
-      const side = nPair % 2;
-      paintCanvas(pairA, DRILL_WIDTH, 260, side ? p.good : p.bad, 0.6);
-      paintCanvas(pairB, DRILL_WIDTH, 260, side ? p.bad : p.good, 0.6);
-    };
-    const drawSwap = () => {
-      const d = byId['hue-soup'];
-      if (!d || !swapA || !swapB) return;
-      const p = d.make(7, 1);
-      paintCanvas(swapA, DRILL_WIDTH, 260, p.bad, 0.6);
-      paintCanvas(swapB, DRILL_WIDTH, 260, p.good, 0.6);
-    };
-    const drawGrow = () => {
-      if (!grow || !repairs.landscape) return;
-      const stepIndex = nFix % data.landscapeSteps;
-      paintCanvas(grow, 360, data.landscapeHeight, (ctx, w, h) => repairs.landscape(ctx, w, h, stepIndex));
-    };
-    const redrawDoors = () => {
-      if (hub.hidden) return;
-      drawPair();
-      drawSwap();
-      drawGrow();
-      syncDial();
-    };
-
-    redrawDoors();
-    addEventListener('resize', redrawDoors);
-    void document.fonts.ready.then(redrawDoors);
-    setInterval(() => {
-      if (!hub.hidden && !document.hidden) {
-        nPair++;
-        drawPair();
-      }
-    }, 3200);
-    setInterval(() => {
-      if (!hub.hidden && !document.hidden) {
-        nFix++;
-        drawGrow();
-      }
-    }, 1300);
-  }
 
   // Practice room
   {

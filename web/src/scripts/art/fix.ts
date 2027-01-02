@@ -1,28 +1,17 @@
-// Fix it room: step-by-step repair bench with an animated wipe divider and step thumbnail strip.
-import { loadEngine } from '../pixel-kit';
-import { fill, words } from '../words';
-import { createFigure, createWipe, make, paintCanvas, type WipeElement } from './canvas';
-
-interface FixStep {
-  title: string;
-  text: string;
-  lessonName: string | null;
-  lessonHref: string | null;
-}
+// Fix it room: a weak picture that gets one repair at a time, each next to the picture before it.
+import { words } from '../words';
+import { make } from './canvas';
+import { createWipe, withSides } from './wipe';
 
 interface FixItem {
   id: string;
   label: string;
-  height: number;
-  steps: FixStep[];
+  steps: { title: string; text: string; picture: string; lessonName: string | null; lessonHref: string | null }[];
 }
 
-const FIX_WIDTH = 360;
-
-export async function mountFix(root: HTMLElement) {
+export function mountFix(root: HTMLElement) {
   const fixes = JSON.parse(root.querySelector('[data-art-fix-data]')!.textContent!) as FixItem[];
   const picksEl = root.querySelector<HTMLElement>('[data-f-picks]')!;
-  const seeEl = root.querySelector<HTMLElement>('[data-f-see]')!;
   const titleEl = root.querySelector<HTMLElement>('[data-f-title]')!;
   const textEl = root.querySelector<HTMLElement>('[data-f-text]')!;
   const lessonEl = root.querySelector<HTMLElement>('[data-f-lesson]')!;
@@ -31,111 +20,66 @@ export async function mountFix(root: HTMLElement) {
   const stripEl = root.querySelector<HTMLElement>('[data-f-strip]')!;
   const text = words.art;
 
-  await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
-  const { repairs } = window.ArtKit!;
+  const wipe = createWipe(text.beforeOrAfter);
+  const figure = withSides(wipe, '', '');
+  const [leftEl, rightEl] = figure.querySelectorAll<HTMLElement>('.art-sides span');
+  root.querySelector('[data-f-see]')!.replaceChildren(figure);
 
   let current = fixes[0];
   let step = 0;
-  let far = 0;
-  let view: WipeElement | undefined;
-  let ride = 0;
 
-  const drawStep = (n: number) => (ctx: CanvasRenderingContext2D, w: number, h: number) => repairs[current.id](ctx, w, h, n);
-
-  const sweep = (n: number) => {
-    cancelAnimationFrame(ride);
-    if (!view) return;
-    if (!n) {
-      view.set(0);
-      return;
-    }
-    const target = view;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 850);
-      target.set(100 - 93 * (1 - (1 - t) ** 3));
-      if (t < 1) ride = requestAnimationFrame(tick);
-    };
-    target.set(100);
-    ride = requestAnimationFrame(tick);
-    target.onpointerdown = () => cancelAnimationFrame(ride);
-  };
-
-  const go = (n: number) => {
+  const go = async (n: number) => {
     step = n;
-    far = Math.max(far, n);
-    const s = current.steps[n];
-    const last = n === current.steps.length - 1;
-    titleEl.textContent = s.title;
-    textEl.textContent = s.text;
-    if (s.lessonName && s.lessonHref) {
-      lessonEl.replaceChildren(make('a', { className: 'art-under', href: s.lessonHref, textContent: s.lessonName }));
-    } else {
-      lessonEl.replaceChildren();
-    }
+    const { steps } = current;
+    const { title, text: why, picture, lessonName, lessonHref } = steps[n];
+    const last = n === steps.length - 1;
+    titleEl.textContent = title;
+    textEl.textContent = why;
+    lessonEl.replaceChildren(...(lessonHref ? [make('a', { className: 'art-under', href: lessonHref, textContent: lessonName! })] : []));
     backBtn.disabled = n === 0;
     nextBtn.textContent = last ? text.startAgain : n ? text.nextStep : text.startFixing;
+    stripEl.querySelectorAll('button').forEach((btn, i) => {
+      if (i === n) btn.setAttribute('aria-current', 'step');
+      else btn.removeAttribute('aria-current');
+    });
+    const thumb = stripEl.children[n] as HTMLElement;
+    stripEl.scrollLeft = thumb.offsetLeft - (stripEl.clientWidth - thumb.offsetWidth) / 2;
 
-    const sideSpans = seeEl.querySelectorAll<HTMLElement>('.art-sides span');
-    if (sideSpans[0]) sideSpans[0].textContent = n ? text.whereStarted : '';
-    if (sideSpans[1]) sideSpans[1].textContent = n ? text.now : '';
+    // Each step shows the one thing it changed. The last one shows the whole way.
+    leftEl.textContent = n ? (last ? text.whereStarted : text.stepBefore) : '';
+    rightEl.textContent = n ? text.now : '';
+    await wipe.show(n ? steps[last ? 0 : n - 1].picture : picture, n ? picture : undefined);
+    if (n && step === n) wipe.sweep();
+  };
 
-    view?.draw(drawStep(0), drawStep(n));
-    view?.classList.toggle('shut', n === 0);
-    sweep(n);
-
+  const open = (item: FixItem) => {
+    current = item;
+    picksEl.querySelectorAll('button').forEach((btn, i) => btn.setAttribute('aria-pressed', String(fixes[i] === item)));
     stripEl.replaceChildren(
-      ...current.steps.map((item, i) => {
-        const btn = make('button', { type: 'button' }, String(i + 1));
-        btn.setAttribute('aria-label', i <= far ? item.title : fill(text.stepNumber, { at: i + 1 }));
-        btn.title = i <= far ? item.title : '';
-        if (i === n) btn.setAttribute('aria-current', 'step');
-        btn.addEventListener('click', () => go(i));
-        if (i <= far) {
-          const c = make('canvas');
-          btn.append(c);
-          requestAnimationFrame(() => paintCanvas(c, FIX_WIDTH, current.height, drawStep(i)));
-        }
+      ...item.steps.map(({ title, picture }, i) => {
+        const btn = make('button', { type: 'button', title }, make('img', { src: picture, alt: '', decoding: 'async' }), make('i', { textContent: String(i + 1) }));
+        btn.setAttribute('aria-label', title);
+        btn.addEventListener('click', () => void go(i));
         return make('li', {}, btn);
       }),
     );
-  };
-
-  const open = (item: FixItem, updateHash: boolean) => {
-    cancelAnimationFrame(ride);
-    view?.destroy();
-    current = item;
-    far = 0;
-    picksEl.querySelectorAll<HTMLButtonElement>('button').forEach((btn, idx) => {
-      btn.setAttribute('aria-pressed', String(fixes[idx] === item));
-    });
-    view = createWipe(FIX_WIDTH, item.height, drawStep(0), drawStep(0), text.beforeOrAfter);
-    seeEl.replaceChildren(createFigure(make('div', { className: 'art-fit' }, view), ' ', ' '));
-    go(0);
-    if (updateHash) history.replaceState(null, '', `#${item.id}`);
+    void go(0);
   };
 
   picksEl.replaceChildren(
     ...fixes.map((item) => {
       const btn = make('button', { type: 'button', textContent: item.label });
-      btn.addEventListener('click', () => open(item, true));
+      btn.addEventListener('click', () => {
+        open(item);
+        history.replaceState(null, '', `#${item.id}`);
+      });
       return btn;
     }),
   );
+  nextBtn.addEventListener('click', () => void go(step === current.steps.length - 1 ? 0 : step + 1));
+  backBtn.addEventListener('click', () => void go(step - 1));
 
-  nextBtn.addEventListener('click', () => go(step === current.steps.length - 1 ? 0 : step + 1));
-  backBtn.addEventListener('click', () => go(step - 1));
-
-  const openFromHash = () => {
-    const id = location.hash.slice(1);
-    const match = fixes.find((f) => f.id === id);
-    open(match ?? fixes[0], false);
-  };
-
+  const openFromHash = () => open(fixes.find(({ id }) => id === location.hash.slice(1)) ?? fixes[0]);
   addEventListener('hashchange', openFromHash);
-  void document.fonts.ready.then(() => {
-    view?.draw();
-    stripEl.querySelectorAll<HTMLCanvasElement>('canvas').forEach((c, i) => paintCanvas(c, FIX_WIDTH, current.height, drawStep(i)));
-  });
   openFromHash();
 }
