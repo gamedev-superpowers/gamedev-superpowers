@@ -648,46 +648,6 @@
     },
   });
 
-  // ---------- Gamma vs linear ----------
-  define('gamma-linear', {
-    h: 340, tip: 'Move the pointer over the wall to move the lamps', hint: 'Left: two lamps on a wall; hover to move them. Right: a blend from red to green. Colors are stored in a curve made for the eye, so adding or mixing them directly gives a wrong result.',
-    params: [{ k: 'power', label: 'Light intensity', min: 0.2, max: 1.5, step: 0.05, v: 0.85 }, { k: 'sep', label: 'Light separation', min: 10, max: 140, step: 5, v: 64, unit: ' px' }],
-    init: () => ({ t: 0 }),
-    update(S, dt) { S.t += dt; },
-    // 190 px of wall with two lamps, then a 130 px blend, in the color space of the lane.
-    build(P, linear, gap) {
-      const width = 320, height = 65, image = new ImageData(width, height), encode = (value) => (linear ? linToSrgb(Math.min(1, value)) : Math.min(1, value)), wall = [0.62, 0.5, 0.52].map((value) => (linear ? srgbToLin(value) : value));
-      const lamps = [[95 - gap, [1, 0.72, 0.4]], [95 + gap, [0.45, 0.75, 1]]];
-      for (let y = 0, at = 0; y < height; y++) for (let x = 0; x < width; x++, at += 4) {
-        let color = [0, 0, 0];
-        if (x < 189) {
-          const course = Math.floor(y / 8), seam = y % 8 === 7 || (x + (course % 2) * 8) % 16 === 15;
-          lamps.forEach(([cx, tint]) => { const light = Math.max(0, 1 - (Math.hypot(x - cx, y - 32) / 46) ** 2) * P.power * (linear ? 1.7 : 1.1); color = color.map((value, k) => value + light * tint[k]); });
-          color = color.map((value, k) => encode((value + 0.12) * wall[k] * (seam ? 0.6 : 1)));
-        } else if (x > 190) {
-          const mix = (Math.floor((x - 191) / 8) + 0.5) / 17, ends = [[0.9, 0.2, 0.16], [0.2, 0.78, 0.3]].map((end) => end.map((value) => (linear ? srgbToLin(value) : value)));
-          color = ends[0].map((value, k) => encode(U.lerp(value, ends[1][k], Math.min(1, mix))));
-        } else color = [0.051, 0.078, 0.075];
-        image.data.set([...color.map((value) => value * 255), 255], at);
-      }
-      return image;
-    },
-    draw(ctx, S, P, W, H, I) {
-      const mouse = I?.mouse, gap = mouse?.inside && mouse.x < 380 ? U.clamp(Math.abs(mouse.x - 190) * 0.5, 4, 70) : P.sep * (0.55 + 0.45 * Math.cos(S.t * 0.8)) * 0.5;
-      const key = `${P.power}|${Math.round(gap * 2)}`, middle = [srgbToLin(0.5), 0.5].map((value) => Math.round(value * 0.9278 * 100));
-      if (this._key !== key) { this._key = key; this._images = [this.build(P, false, gap), this.build(P, true, gap)]; }
-      const canvas = (this._canvas ||= Object.assign(document.createElement('canvas'), { width: 320, height: 65 }));
-      U.clear(ctx, H);
-      U.lanes(ctx, H, [
-        { label: 'add and mix the stored colors', good: false, verdict: `middle of the blend: ${middle[0]}% light`, caption: 'the blend turns to mud in the middle and the lamps burn out where they meet' },
-        { label: 'decode to light, work, encode again', good: true, verdict: `middle of the blend: ${middle[1]}% light`, caption: 'light adds up the way it does in a real room' },
-      ], (c, w, h, i) => {
-        canvas.getContext('2d').putImageData(this._images[i], 0, 0);
-        U.blit(c, canvas, 0, 28, w, h - 40);
-      });
-    },
-  });
-
   // ---------- Occlusion culling (top-down, a 1D depth buffer) ----------
   define('occlusion-culling', {
     h: 400, hint: 'A town from above, with the camera at the bottom. Green lamps are visible, red ones are drawn for nothing and gray ones are skipped.',

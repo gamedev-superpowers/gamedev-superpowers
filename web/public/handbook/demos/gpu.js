@@ -116,13 +116,13 @@
         H,
         [
           {
-            label: 'one big picture at every distance',
+            label: 'One big picture at every distance',
             good: false,
             verdict: 'flickers far away',
             caption: 'far away, one pixel covers many details and picks one of them at random',
           },
           {
-            label: 'smaller copies for the distance',
+            label: 'Smaller copies for the distance',
             good: true,
             verdict: '33% more memory',
             caption: P.tint
@@ -295,48 +295,6 @@
           U.tag(ctx, 45, 125, i ? 'Normals' : 'Color');
         },
       );
-    },
-  });
-
-  // ---------- PBR maps ----------
-  define('pbr-maps', {
-    h: 320, tip: 'Drag the sphere to orbit, double-click to reset', hint: 'Turn a map off to see what it was doing. Without the metal map, the chips turn back into paint.',
-    params: [{ k: 'useR', label: 'Roughness map', type: 'bool', v: true }, { k: 'useM', label: 'Metallic map', type: 'bool', v: true }, { k: 'rough', label: 'Roughness (when the map is off)', min: 0, max: 1, step: 0.05, v: 0.5 },
-      { k: 'metal', label: 'Metallic (when the map is off)', min: 0, max: 1, step: 0.05, v: 0 }, { k: 'env', label: 'Environment lighting', type: 'bool', v: true }],
-    init: () => ({ t: 0 }), update(S, dt, P, I) { S.t += dt; GL.orbitInput(S, I, [0, 0, 420, 320]); },
-    scene: Demo.art.inParts(function* () {
-      const w = 512, h = 256, chip = new Uint8Array(w * h);
-      for (let y = 0; y < h; y++, yield) for (let x = 0; x < w; x++) { const n = U.vnoise(x / 22, y / 22, 5) * 0.65 + U.vnoise(x / 6, y / 6, 6) * 0.35; chip[y * w + x] = n > 0.66 || (Math.abs(((x * 0.6 + y) % 90) - 45) < 0.8 && U.vnoise(x / 40, y / 40, 7) > 0.5) ? 1 : 0; }
-      const paint = (fn, srgb) => GL.canvasTex(w, h, (c) => { const img = c.createImageData(w, h); for (let k = 0; k < w * h; k++) { const v = fn(chip[k], k); img.data.set([v[0], v[1], v[2], 255], k * 4); } c.putImageData(img, 0, 0); }, { srgb });
-      const nz = (k) => U.hash(k % w, Math.floor(k / w), 2) * 20;
-      const maps = { albedo: paint((m, k) => (m ? [200, 200, 206] : [168 + nz(k), 64, 40]), true) }; yield;
-      maps.rough = paint((m, k) => { const v = m ? 40 + nz(k) : 150 + nz(k); return [v, v, v]; }, false); yield;
-      maps.metal = paint((m) => (m ? [255, 255, 255] : [0, 0, 0]), false); yield;
-      const r = GL.get(); let env = null;
-      if (r) { const oven = new T.PMREMGenerator(r), room = new T.RoomEnvironment(), bake = () => oven.fromScene(room, 0.04); let dry; yield GL.compiled(r, () => { dry = bake(); }); dry?.dispose(); env = GL.now(bake).texture; }
-      const scene = new T.Scene(); scene.background = new T.Color(C.bg); const sun = new T.DirectionalLight('#ffffff', 2.2); sun.position.set(3, 2.5, 3); scene.add(sun);
-      const mat = new T.MeshStandardMaterial({ map: maps.albedo }), ball = new T.Mesh(new T.SphereGeometry(1, 96, 48), mat); scene.add(ball);
-      const cam = new T.PerspectiveCamera(30, 1.4, 0.1, 50); cam.position.set(0, 0.4, 4.3); cam.lookAt(0, 0, 0);
-      return { scene, mat, ball, maps, env, cam };
-    }),
-    draw(ctx, S, P, W, H) {
-      U.clear(ctx, H); const g = this.scene(); if (!g) return; const m = g.mat, r = GL.get();
-      m.roughnessMap = P.useR ? g.maps.rough : null; m.metalnessMap = P.useM ? g.maps.metal : null; m.roughness = P.useR ? 1 : P.rough; m.metalness = P.useM ? 1 : P.metal;
-      const key = `${P.useR}${P.useM}${P.env}`; if (this._key !== key) { m.needsUpdate = true; this._key = key; }
-      g.scene.environment = P.env ? g.env : null; g.ball.rotation.y = S.t * 0.25;
-      GL.orbitCam(g.cam, S, [0, 0, 0], { minElev: -1.2, maxElev: 1.2 });
-      if (r) { const tone = r.toneMapping; r.toneMapping = T.ACESFilmicToneMapping; GL.render(ctx, g.scene, g.cam, 0, 0, 420, H); r.toneMapping = tone; }
-      const maps = [
-        ['color', g.maps.albedo, true, C.bad, 'color: only the paint and the metal, with no shadows painted in'],
-        ['roughness', g.maps.rough, P.useR, C.ink, 'roughness: white is matte, black is polished'],
-        ['metal', g.maps.metal, P.useM, C.info, 'metal: white is bare metal, black is everything else'],
-      ];
-      U.captions = maps.map(([, , , color, caption]) => ({ color, caption }));
-      maps.forEach(([name, texture, on], k) => {
-        const y = 30 + k * 98;
-        ctx.globalAlpha = on ? 1 : 0.2; ctx.drawImage(texture.image, 448, y, 144, 72); ctx.globalAlpha = 1;
-        U.text(ctx, on ? name : `${name} off`, 448, y - 8, on ? C.ink : C.mute, 12);
-      });
     },
   });
 

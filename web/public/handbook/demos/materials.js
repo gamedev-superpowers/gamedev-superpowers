@@ -1,6 +1,6 @@
 // Materials & surfaces. Small CPU shading buffers double as measurement probes.
 (() => {
-  const { U, define, FX } = window.Demo;
+  const { U, define } = window.Demo;
   const { C, clamp, lerp, hash, vnoise, mix } = U;
   const { sin, cos, sqrt, floor, abs, min, max, PI } = Math;
   const sat = x => clamp(x, 0, 1);
@@ -38,207 +38,6 @@
       ctx.fillStyle = C.bg; ctx.fillRect(319, 28, 2, 264);
     });
   }
-
-  function plinth(ctx, t) {
-    U.world(ctx, 0, 0, 320, 264, { theme: 'night', line: 238, sun: false });
-    U.platform(ctx, 0, 238, 320, 26, { open: true });
-    U.platform(ctx, 76, 226, 168, 12);
-    U.shadow(ctx, 160, 228, 12, 112);
-    for (let k = 0; k < 24; k++) {
-      ctx.fillStyle = k % 3 ? C.info : C.yellow;
-      ctx.fillRect(28 + floor(hash(k, 1) * 264), 224 - floor((hash(k, 5) * 80 + t * 10) % 80), 2, 2);
-    }
-  }
-
-  // Integrate the white furnace once. Importance sample D(H) NoH, then
-  // cancel D and include the reflection Jacobian 4 VoH. F = 1 throughout.
-  function visibility(nv, nl, a2) {
-    return .5 / (nl * sqrt(nv * nv * (1 - a2) + a2) + nv * sqrt(nl * nl * (1 - a2) + a2));
-  }
-  function distribution(nh, a2) {
-    const d = nh * nh * (a2 - 1) + 1;
-    return a2 / (PI * d * d);
-  }
-  const fresnel = (f, c) => f + (1 - f) * (1 - c) ** 5;
-  function albedo(nv, r) {
-    const vx = sqrt(1 - nv * nv), a2 = max(.045, r) ** 4;
-    let sum = 0;
-    for (let k = 0; k < 1024; k++) {
-      const u = (k + .5) / 1024, nh = sqrt((1 - u) / (1 + (a2 - 1) * u));
-      const vh = vx * sqrt(1 - nh * nh) * cos(k * 2.39996323) + nv * nh;
-      const nl = 2 * vh * nh - nv;
-      if (nl > 0) sum += visibility(nv, nl, a2) * nl * 4 * vh / nh;
-    }
-    return min(1, sum / 1024);
-  }
-  let furnace;
-  function bakeFurnace() {
-    const strip = buffer(320, 46), means = [];
-    for (let b = 0; b < 5; b++) {
-      const E = Array.from({ length: 65 }, (_, k) => albedo(max(.01, k / 64), b / 4));
-      let energy = 0, count = 0;
-      for (let x = -21; x <= 21; x++) for (let y = -21; y <= 21; y++) {
-        const z2 = 1 - (x * x + y * y) / 441;
-        if (z2 < 0) continue;
-        const e = E[Math.round(sqrt(z2) * 64)], j = ((23 + y) * 320 + 32 + 64 * b + x) * 4;
-        for (let c = 0; c < 3; c++) strip.data[j + c] = ink[c] * sqrt(e);
-        strip.data[j + 3] = 255; energy += e; count++;
-      }
-      means.push(energy / count);
-    }
-    strip.upload();
-    return { strip, means };
-  }
-
-  // Local half-vector slopes on a moving, corrugated surface. Widen alpha
-  // with a capped estimate of the footprint variance across the pixel.
-  function glints(S, P) {
-    const out = S.balls.data, phase = S.t * 4, hot = [0, 0];
-    for (let y = 0; y < 80; y++) for (let x = 0; x < 80; x++) {
-      const u = (x - 39.5) / 39, v = (y - 39.5) / 39, zz = 1 - u * u - v * v;
-      if (zz <= 0) continue;
-      const z = sqrt(zz), a = x * 3.8 + phase + 9 * z, b = y * 4.3 - phase * .7 + 4 * sin(a);
-      const dx = .2 * sin(a), dy = .2 * sin(b);
-      for (let i = 0; i < 2; i++) {
-        // Integrate the sinusoid over one pixel (sinc), and transfer
-        // unresolved slope variance into the GGX distribution.
-        const filtered = i && P.aa;
-        const nx = u + dx * (filtered ? .498 : 1), ny = v + dy * (filtered ? .389 : 1);
-        const inv = 1 / sqrt(nx * nx + ny * ny + zz);
-        const nv = z * inv, nl = max(0, (-.48 * nx - .64 * ny + .6 * z) * inv);
-        const vh = sqrt(.8), nh = (nl + nv) / (2 * vh);
-        const a2 = min(1, P.rough ** 4 + (filtered ? .032 : 0));
-        const spec = nl > 0 ? distribution(nh, a2) * visibility(nv, nl, a2) * fresnel(.7, vh) * nl : 0;
-        if (spec > 2) hot[i]++;
-        const j = (y * 160 + i * 80 + x) * 4;
-        const base = .075 + .42 * max(0, -.4 * u - .8 * v + .3 * z);
-        for (let c = 0; c < 3; c++) {
-          out[j + c] = gold[c] * sqrt(base + .8 * spec) + sky[c] * (1 - z) ** 3;
-        }
-        out[j + 3] = 255;
-      }
-    }
-    S.balls.upload();
-    return hot;
-  }
-
-  define('microfacet-brdf', {
-    h: 374,
-    fidelity: 'live-sim',
-    modelNote: 'Integrates the GGX white-furnace albedo numerically on the CPU and shades live moving bumpy spheres with real GGX distribution, Smith visibility, and specular AA.',
-    params: [menu('energy', 'White furnace', ['Alternate', 'Single bounce', 'Compensated']),
-      slider('rough', 'Bumpy ball roughness', .15, .05, .6, .01), toggle('aa', 'Specular AA on right', true)],
-    hint: 'Roughness runs from 0 to 1 in quarter steps. Each number is mean reflected energy in a uniform white furnace. Compensation returns the missing light. Below, count the pixels where the moving GGX highlight exceeds twice the incident radiance.',
-    init() { furnace ||= bakeFurnace(); return { t: 0, balls: buffer(160, 80) }; },
-    tip: 'Drag sideways to scrub the moving normal pattern',
-    update(S, dt, P, I) {
-      if (I.mouse.down) S.t = I.mouse.x * 6 / 640;
-      else S.t += dt;
-    },
-    draw(ctx, S, P, W, H) {
-      const comp = P.energy === 'Alternate' ? S.t % 6 > 2.8 : P.energy === 'Compensated';
-      const hot = glints(S, P);
-      U.clear(ctx, H);
-      U.lanes(ctx, H, [{ label: comp ? 'White furnace · compensated' : 'White furnace · single bounce',
-        verdict: 'Roughest metal returns ' + pct(comp ? 1 : furnace.means[4]), good: comp }], () => {
-        ctx.fillStyle = C.ink; ctx.fillRect(0, 28, W, 92);
-        if (!comp) furnace.strip.draw(ctx, 0, 28);
-        furnace.means.forEach((e, i) => {
-          const x = 64 + 128 * i;
-          ctx.fillStyle = C.bg; ctx.fillRect(x - 1, 116, 2, 4);
-          U.text(ctx, 'r ' + (i / 4).toFixed(2) + '  ·  ' + pct(comp ? e * (1 + (1 / e - 1)) : e), x, 136, C.ink, 11, 'center');
-        });
-        ctx.save(); ctx.translate(0, 146);
-        U.lanes(ctx, H - 146, [{ label: 'GGX · moving normals', verdict: 'Hot pixels   ' + hot.join('  →  '), verdictGood: P.aa }], () => {
-          U.world(ctx, 0, 28, W, 188, { theme: 'city', sun: false, line: 188 });
-          for (let i = 0; i < 2; i++) {
-            const x = i * 320;
-            U.tag(ctx, x + 10, 46, i && P.aa ? 'Filtered' : 'Raw', i && P.aa ? C.info : C.ink, 'left');
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(S.balls.cv, i * 80, 0, 80, 80, x + 80, 40, 160, 160);
-            U.shadow(ctx, x + 160, 208, 18, 128);
-          }
-        });
-        ctx.restore();
-      });
-    },
-  });
-
-  // Anisotropic GGX axes lie in the tangent plane. The two interference
-  // paths through a film of index 1.3 are sampled at three wavelengths.
-  const enamel = rgb(C.teal), velvet = rgb(C.pink), waves = [650, 530, 460];
-  function shadeLobes(S, P) {
-    const data = S.image.data, angle = S.angle ?? S.t * .72;
-    const lx = .8 * sin(angle - 1.3), ly = -.51, lz = sqrt(1 - lx * lx - ly * ly);
-    const vh = sqrt((1 + lz) / 2), hx = lx / (2 * vh), hy = ly / (2 * vh);
-    const active = name => P.solo === 'Combined' ? P[name] : P.solo === name;
-    const coat = active('Coat'), sheen = active('Sheen'), film = active('Film'), aniso = active('Anisotropy');
-    const ca = cos(angle), sa = sin(angle), ax = aniso ? .57 : .115, ay = .115;
-    let energy = 0, n = 0;
-    for (let y = 0; y < 92; y++) for (let x = 0; x < 92; x++) {
-      const u = (x - 45.5) / 46, v = (y - 45.5) / 46, z2 = 1 - u * u - v * v;
-      if (z2 <= 0) continue;
-      const z = sqrt(z2), nl = max(0, u * lx + v * ly + z * lz);
-      const nh = sat(u * hx + v * hy + z * vh);
-      const tx = (hx - nh * u) / sqrt(1 - u * u), ty = (z * hy - v * vh) / sqrt(1 - u * u);
-      const vis = visibility(z, nl, ay * ay);
-      const fc = coat ? fresnel(.04, z) : 0;
-      const fiber = sheen ? .7 * (1 - z) ** 2 : 0;
-      const charlie = sheen ? (4 / PI) * (1 - nh * nh) ** 3 * nl / max(.01, z + nl - z * nl) : 0;
-      const top = coat ? distribution(nh, .0016) * fresnel(.04, vh) * nl / (4 * vh * vh) : 0;
-      const path = 2 * P.nm * sqrt(1.69 - 1 + z2);
-      // The direct beam crosses the coat on both the incoming and outgoing paths.
-      const under = coat && P.scale ? (1 - fresnel(.04, nl)) * (1 - fc) : 1;
-      // Separate smooth-coat test under uniform illumination. The cosine-weighted
-      // mean of Schlick (1 - mu)^5 is 1/21. Omit internal interreflection.
-      const entry = 1 - (.04 + .96 / 21);
-      energy += fc + (coat && P.scale ? entry * (1 - fc) : 1);
-      n++;
-      for (let i = 0; i < 2; i++) {
-        const D = i && aniso ? 1 / (PI * ax * ay * (((ca * tx + sa * ty) / ax) ** 2 +
-          ((ca * ty - sa * tx) / ay) ** 2 + nh * nh) ** 2) : distribution(nh, ay * ay);
-        const gloss = D * vis * fresnel(.17, vh) * nl;
-        const j = (y * 184 + x + 92 * i) * 4;
-        for (let c = 0; c < 3; c++) {
-          const tint = i && film ? .14 + .86 * (.5 + .5 * cos(2 * PI * path / waves[c])) : 1;
-          const base = (enamel[c] / 255) ** 2 * (.09 + .77 * nl) + .54 * gloss + .13 * (1 - z) ** 4;
-          const lower = base * tint * (1 - (i ? fiber : 0)) + (i ? (fiber + charlie) * (velvet[c] / 255) ** 2 : 0);
-          const reflection = .18 + .68 * smooth((.38 - v - .4 * z) * 6);
-          const light = i ? lower * under + top + fc * reflection : lower;
-          data[j + c] = sqrt(light) * ink[c];
-        }
-        data[j + 3] = 255;
-      }
-    }
-    S.image.upload();
-    return energy / n;
-  }
-
-  define('material-lobes', {
-    h: 304,
-    fidelity: 'model',
-    modelNote: 'Live GGX shading with a three-wavelength film approximation. The separate white-base test uses a smooth coat with no internal reflections.',
-    tip: 'Drag sideways to sweep the lamp and rotate the brushed finish',
-    params: [menu('solo', 'Preview', ['Combined', 'Coat', 'Sheen', 'Anisotropy', 'Film']),
-      toggle('Coat', 'Clear coat', true), toggle('Sheen', 'Sheen', true), toggle('Anisotropy', 'Anisotropy', true),
-      toggle('Film', 'Thin film', true), slider('nm', 'Film thickness (nm)', 360, 100, 400, 5),
-      toggle('scale', 'Attenuate both coat crossings', true)],
-    hint: 'Preview one effect on the teal enamel or combine the checked layers. Watch the sharp coat reflection, pink fiber rim, rotating streak and film colors. Disable attenuation and watch the smooth coat plus white base return more than 100%.',
-    init: () => ({ t: 0, image: buffer(184, 92) }),
-    update(S, dt, P, I) {
-      S.t += dt;
-      if (I.mouse.down) S.angle = (I.mouse.x / 640 - .5) * 2 * PI;
-    },
-    draw(ctx, S, P) {
-      const energy = shadeLobes(S, P);
-      compare(ctx, 'Material lobes', 'Coat + white base  ' + pct(energy) + ' returned', ['Bare enamel', P.solo], i => {
-        plinth(ctx, S.t);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(S.image.cv, i * 92, 0, 92, 92, 68, 34 + 4 * Math.round(sin(S.t * 2)), 184, 184);
-      }, energy < 1.001);
-    },
-  });
-
 
   // An elf portrait. The face, nose and thin ears supply different depth
   // and transmission to the same screen-space filter. Hair and eyes are
@@ -378,7 +177,7 @@
     },
     draw(ctx, S, P) {
       const peak = lightFace(S, P);
-      compare(ctx, 'Subsurface scattering', 'Peak ear transmission  ' + pct(peak), ['Plain diffuse', P.mode], i => {
+      compare(ctx, 'The same face and lamp', `${pct(peak)} of the light comes through the ear`, ['All light bounces off', P.mode], i => {
         U.world(ctx, 0, 0, 320, 264, { theme: 'city', sun: false, line: 270 });
         U.glow(ctx, S.x * 2, S.y * 2, 88, C.accent, 1);
         ctx.imageSmoothingEnabled = false;
@@ -392,98 +191,6 @@
       });
     },
   });
-
-
-  // One orthographic ray per texel, shared by both views. All coordinates
-  // below are in object space, including the normal used to weight the axes.
-  const BRICKS = `
-uniform float turn, sharpness, mode, debugAxis, checker;
-vec3 material(vec2 p, out vec3 n){
-  p*=vec2(2.15,4.3);
-  if(checker>.5) {
-    n=vec3(0.,0.,1.);
-    return mix(c_line,c_ink,mod(floor(p.x*2.)+floor(p.y),2.));
-  }
-  p.x+=.5*mod(floor(p.y),2.);
-  vec2 f=fract(p), e=min(f,1.-f)*vec2(2.,1.);
-  float h=min(e.x,e.y);
-  vec2 slope=sign(f-.5)*(1.-smoothstep(vec2(.03),vec2(.14),e));
-  n=normalize(vec3(slope*.74,1.));
-  float fleck=hash(floor(p*vec2(36.,18.)));
-  vec3 clay=mix(c_bad,c_accent,.14+.42*hash(floor(p)));
-  clay*=.61+.29*hash(floor(p)+9.)+.09*fleck;
-  return mix(c_grid,clay,smoothstep(.015,.065,h));
-}
-vec3 reorient(vec3 detail,vec3 base, float s){
-  if(mode>2.5) return vec3(base.xy+detail.xy,base.z*detail.z);
-  return vec3(detail.xy,detail.z*s);
-}
-void main(){
-  vec2 pixel=(vec2(fract(uv.x*2.),uv.y)-.5)*vec2(160.,132.)/37.;
-  float c=cos(turn),s=sin(turn);
-  mat3 R=mat3(vec3(c,0.,s),vec3(.34*s,.9404,-.34*c),vec3(-.9404*s,.34,.9404*c));
-  vec3 ray=R[2], p=R*vec3(pixel,1.65);
-  vec3 q;
-  for(int j=0;j<12;j++){
-    q=max(abs(p)-.67,0.);
-    float d=length(q)-.29;
-    if(d<.001) break;
-    p-=ray*d;
-  }
-  if(length(q)>.30){o=vec4(0.);return;}
-  vec3 N=normalize(q*sign(p));
-  vec3 light=R*normalize(vec3(-.65,.86,.5));
-  if(uv.x<.5){
-    vec3 topN;
-    vec3 top=material(p.xz,topN);
-    o=vec4(top*(.36+.84*max(0.,dot(N,light))),1.);
-    return;
-  }
-  vec3 w=pow(abs(N),vec3(sharpness)); w/=w.x+w.y+w.z;
-  vec3 sg=sign(N), a,b,d;
-  vec3 cx=material(p.zy*vec2(sg.x,1.),a);
-  vec3 cy=material(p.xz*vec2(sg.y,1.),b);
-  vec3 cz=material(p.xy*vec2(sg.z,1.),d);
-  vec3 col=cx*w.x+cy*w.y+cz*w.z;
-  vec3 n=N;
-  if(mode>.5){
-    if(mode<1.5) n=normalize(a*w.x+b*w.y+d*w.z);
-    else{
-      a.x*=sg.x;b.x*=sg.y;d.x*=sg.z;
-      n=normalize(reorient(a,N.zyx,sg.x).zyx*w.x+
-        reorient(b,N.xzy,sg.y).xzy*w.y+reorient(d,N,sg.z)*w.z);
-    }
-  }
-  if(debugAxis>.5) col=c_bad*w.x+c_good*w.y+c_blue*w.z;
-  float diffuse=.36+.84*max(0.,dot(n,light));
-  vec3 shade=col*diffuse+c_violet*.12*(1.-max(0.,dot(n,ray)));
-  o=vec4(shade,1.);
-}`;
-  const normalModes = ['Off', 'Naive', 'Swizzle', 'Whiteout'];
-  define('triplanar-mapping', {
-    h: 304, fidelity: 'live-gpu', tip: 'Drag sideways to turn the block.',
-    params: [slider('sharp', 'Sharpness', 4, 1, 12, 1), toggle('axis', 'Debug axes'), toggle('check', 'Checker'),
-      menu('normal', 'Normal map', normalModes, 'Whiteout')],
-    hint: 'One overhead projection stretches down near-vertical faces. The right block blends three projections with normalized powers of the surface normal. Red, green and blue show X, Y and Z weights. Try a flat checker to see which normal methods preserve the bevel.',
-    init: () => ({ t: 0, yaw: .45 }),
-    update(S, dt, P, I) {
-      tick(S, dt);
-      if (I.mouse.down && S.prev != null) S.yaw += (I.mouse.x - S.prev) / 80;
-      else if (I.auto) S.yaw += dt * .43;
-      S.prev = I.mouse.down ? I.mouse.x : null;
-    },
-    draw(ctx, S, P, W, H) {
-      if (!FX.init()) return FX.none(ctx, W, H);
-      const mode = normalModes.indexOf(P.normal);
-      FX.pass(FX.program('material-projection', BRICKS), { turn: S.yaw, sharpness: P.sharp, mode,
-        debugAxis: +P.axis, checker: +P.check }, null, 320, 132);
-      compare(ctx, 'Triplanar mapping', 'Samples per map   1  →  3', ['Top down', P.axis ? 'Axis weights' : 'Triplanar'], i => {
-        plinth(ctx, S.t);
-        FX.copy(ctx, 320, 132, -320 * i, 0, 640, 264);
-      });
-    },
-  });
-
 
   // Paired swatches use the very same texels. Bake a slightly staggered
   // stone path and wind-blown sand, retaining height separately from light.
@@ -540,7 +247,7 @@ void main(){
         }
       }
       S.strip.upload();
-      U.lanes(ctx, H, ['Linear cross-fade', 'Height blend'].map((label, i) => ({
+      U.lanes(ctx, H, ['Mixed by the painted amount', 'The higher one wins'].map((label, i) => ({
         label, good: !!i, verdict: pct(counts[i] / height.length) + ' mixed pixels',
       })), (c, w, h, i) => {
         c.imageSmoothingEnabled = false;
@@ -625,7 +332,7 @@ void main(){
         }
       }
       S.ground.upload();
-      compare(ctx, 'Breaking repetition', 'Texture samples   1  →  ' + costs[P.mode], ['Repeat', P.mode], i => {
+      compare(ctx, 'The same small picture of sand', `${costs[P.mode]} ${costs[P.mode] > 1 ? 'reads' : 'read'} for each pixel on the right`, ['Repeat', P.mode], i => {
         U.world(ctx, 0, 0, 320, 90, { theme: 'desert', line: 78 });
         S.ground.draw(ctx, -320 * i, 76);
         U.prop(ctx, 'rock', 24, 87, 24); U.prop(ctx, 'rock', 54, 84, 13);
