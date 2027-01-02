@@ -197,7 +197,10 @@ def english_art():
             for fl in load(art_dir / "flaws.json")
         ],
         "paintings": {
-            p["id"]: {k: p[k] for k in ("title", "year", "ask", "text", "steal")}
+            p["id"]: {
+                **{k: p[k] for k in ("title", "year", "ask", "choices", "steal") if k in p},
+                "points": [point["text"] for point in p["points"]],
+            }
             for p in load(art_dir / "paintings.json")
         },
         "plan": [{k: w[k] for k in ("name", "exercise", "check")} for w in load(art_dir / "plan.json")],
