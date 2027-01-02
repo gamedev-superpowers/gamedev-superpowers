@@ -57,7 +57,7 @@ const shelf: CardArt = {
   ].map(getCase),
 };
 
-const home: Card = { title: 'How games actually work', line: 'Play with every technique, then read how it is built.', art: { kind: 'pc' } };
+const home: Card = { title: 'How games actually work', line: 'Change the demo, see the cause, then read what it costs.', art: { kind: 'pc' } };
 
 const sections: Record<string, Card> = {
   home,
