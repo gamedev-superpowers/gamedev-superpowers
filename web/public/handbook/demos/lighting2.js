@@ -209,7 +209,7 @@
   const shapes = ['Window', 'Tube', 'Sphere'];
   define('area-lights', {
     h: 312,
-    hint: 'Look at the mirror floor. Spread a fixed amount of light over more pixels and the peak falls. The meter counts mirror samples before bloom. Switch to an emissive mesh to separate seeing a bright surface in a mirror from lighting the wall through global illumination.',
+    hint: 'Look at the mirror floor. Spread a fixed amount of light over more pixels and the peak falls. The line below each view counts the pixels of the lamp in the mirror and how bright they are. Switch to an emissive mesh to separate seeing a bright surface in a mirror from lighting the wall through global illumination.',
     params: [
       { k: 'shape', label: 'Emitter', type: 'select', options: ['Cycle', ...shapes, 'Point'], v: 'Cycle' },
       { k: 'size', label: 'Source size', min: .25, max: 1.25, step: .05, v: 1 },
@@ -225,7 +225,7 @@
         S.key = shape + P.size;
       }
       const lit = !P.mesh || P.gi;
-      const result = l => l.pixels + ' px · peak ' + l.peak.toFixed(1);
+      const result = l => 'Mirror image: ' + l.pixels + (l.pixels === 1 ? ' pixel, ' : ' pixels, ') + (l.peak < 10 ? l.peak.toFixed(1) : Math.round(l.peak)) + '× white';
       U.pair(ctx, H, [
         { label: 'Point light', good: false, verdict: result(S.point), caption: 'A smooth floor reflects a single bright dot.' },
         { label: shape + (P.mesh ? ' mesh' + (P.gi ? ' + GI' : '') : ' light'), good: lit && shape !== 'Point', verdict: result(S.lamp),
@@ -292,7 +292,7 @@
   const presets = ['Sun', 'Office', 'Moon', 'Manual'];
   define('light-units', {
     h: 296,
-    hint: 'Both views share a camera. Watch the EV100 change from 14.6 outdoors to 8.5 indoors. Each meter shows the 18% card before clipping, in linear light at neutral white. One stop halves the reading. Try moonlight at EV −4, or move an 800 lm bulb from one metre to two. Kelvin changes the lamp tint.',
+    hint: 'Both views share a camera. Watch the EV100 change from 14.6 outdoors to 8.5 indoors. Each room has a gray card that should sit near 18% of white. Over 100% it turns white, and close to 0% it is black. One stop halves the number. Try moonlight at EV −4, or move an 800 lm bulb from one metre to two. Kelvin changes the lamp tint.',
     params: [
       { k: 'camera', label: 'Camera', type: 'select', options: ['Tour', ...presets], v: 'Tour' },
       { k: 'ev', label: 'EV100', min: -6, max: 18, step: .1, v: 14.6 },
@@ -317,7 +317,7 @@
         return {
           label: (i ? P.lamp : P.sky) + (i || !arbitrary ? ' · ' + (i && bulb ? lux[i].toFixed(1) : lux[i]) + ' lx' : ''),
           good: card >= .035 && card < .5,
-          verdict: 'EV ' + ev.toFixed(1) + ' · 18% card ' + (card < .001 ? '<0.001' : card.toFixed(card >= 100 ? 0 : 3)),
+          verdict: 'EV ' + ev.toFixed(1) + ' · gray card at ' + (card < .001 ? 'under 0.1' : card < .1 ? (card * 100).toFixed(1) : Math.round(card * 100)) + '% of white',
           caption: i ? bulb ? 'Twice the distance gives a quarter of the lux.' : 'The office gets 500 lux at the card.' :
             arbitrary ? 'An arbitrary sun breaks the daylight ratio.' : 'Both cameras use the same exposure.',
         };
