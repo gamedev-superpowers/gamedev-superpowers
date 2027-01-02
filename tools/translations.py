@@ -192,7 +192,7 @@ def english_art():
             {
                 "name": fl["name"],
                 "area": fl["area"],
-                "causes": [{"cause": c["cause"], "check": c["check"], "fix": c["fix"]} for c in fl["causes"]],
+                "causes": [{k: c[k] for k in ("cause", "see", "check", "fix")} for c in fl["causes"]],
             }
             for fl in load(art_dir / "flaws.json")
         ],
@@ -203,7 +203,7 @@ def english_art():
             }
             for p in load(art_dir / "paintings.json")
         },
-        "plan": [{k: w[k] for k in ("name", "exercise", "check")} for w in load(art_dir / "plan.json")],
+        "plan": [{k: w[k] for k in ("name", "exercise", "time", "make", "check")} for w in load(art_dir / "plan.json")],
         "processes": {
             pr["id"]: {
                 "name": pr["name"],
@@ -213,7 +213,7 @@ def english_art():
             }
             for pr in load(art_dir / "processes.json")
         },
-        "words": {w["term"]: {"term": w["term"], "text": w["text"]} for w in load(art_dir / "words.json")},
+        "words": {w["term"]: {k: w[k] for k in ("term", "text", "game")} for w in load(art_dir / "words.json")},
     }
 
 

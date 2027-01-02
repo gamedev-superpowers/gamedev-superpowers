@@ -318,11 +318,11 @@ export interface Translation {
   art?: {
     topics?: Record<string, string>;
     fixes?: Record<string, { name: string; steps: { title: string; text: string }[] }>;
-    flaws?: { name: string; area: string; causes: { cause: string; check: string; fix: string }[] }[];
+    flaws?: { name: string; area: string; causes: { cause: string; see?: string; check: string; fix: string }[] }[];
     paintings?: Record<string, TranslatedPainting>;
-    plan?: { name: string; exercise: string; check: string }[];
+    plan?: { name: string; exercise: string; time?: string; make?: string; check: string }[];
     processes?: Record<string, { name: string; text: string; time: string; steps: { title: string; text: string }[] }>;
-    words?: Record<string, { term?: string; text: string }>;
+    words?: Record<string, { term?: string; text: string; game?: string }>;
   };
   books?: Record<string, string>;
   people?: Record<string, { role: string; bio: string }>;

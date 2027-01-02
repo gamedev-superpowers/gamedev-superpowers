@@ -1,7 +1,7 @@
 ---
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { FIX_ORDER } from '../../lib/art';
+import { studioPicture } from '../../lib/art';
 import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
 import '../../styles/art.css';
 
@@ -9,33 +9,26 @@ const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
-const { fixes } = artDataIn(language);
 
-const shortLabel = (name: string) => {
-  if (language === 'en') return name.replace(/^An? /, '').replace(/^./, (c) => c.toUpperCase());
-  if (language === 'pt-br') return name.replace(/^Uma? /, '').replace(/^./, (c) => c.toUpperCase());
-  return name;
-};
-
-const ordered = FIX_ORDER.map((id) => fixes.find((f) => f.id === id)!).filter(Boolean);
-const payload = ordered.map((fix) => ({
+const fixes = artDataIn(language).fixes.map((fix) => ({
   id: fix.id,
-  label: shortLabel(fix.name),
-  height: fix.height,
-  steps: fix.steps.map((step) => ({
+  // "A level" becomes "Level" on its button.
+  label: fix.name.replace(/^(An?|Uma?) (.)/, (_, _article, first: string) => first.toUpperCase()),
+  steps: fix.steps.map((step, index) => ({
     title: step.title,
     text: step.text,
-    lessonName: step.lesson ? lessonOrFallback(language, step.lesson).name : null,
-    lessonHref: step.lesson ? lessonAddress(language, step.lesson) : null,
+    picture: studioPicture(`fix-${fix.id}-${index}`),
+    lessonName: step.lesson && lessonOrFallback(language, step.lesson).name,
+    lessonHref: step.lesson && lessonAddress(language, step.lesson),
   })),
 }));
-const first = payload[0];
+const first = fixes[0].steps[0];
 ---
 
 <Base title={t.fixTitle} description={t.fixDesc}>
   <ArtTabs current="fix" />
 
-  <section class="art-w art-room" data-art-fix data-failed={t.loadFailedBody}>
+  <section class="art-w art-room" data-art-fix>
     <h1 class="visually-hidden">{t.fixHeading}</h1>
     <div class="art-how">
       <p>{t.fixHow}</p>
@@ -45,8 +38,8 @@ const first = payload[0];
     <div class="art-bench">
       <div class="art-see" data-f-see></div>
       <div class="art-tell" aria-live="polite">
-        <h2 data-f-title>{first.steps[0].title}</h2>
-        <p data-f-text>{first.steps[0].text}</p>
+        <h2 data-f-title>{first.title}</h2>
+        <p data-f-text>{first.text}</p>
         <p class="art-fix-lesson" data-f-lesson></p>
         <div class="art-acts">
           <button class="btn btn-secondary" type="button" data-fix-back disabled>{t.back}</button>
@@ -57,19 +50,13 @@ const first = payload[0];
 
     <ol class="art-strip" aria-label={t.stepsLabel} data-f-strip></ol>
 
-    <script type="application/json" data-art-fix-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
+    <script type="application/json" data-art-fix-data set:html={JSON.stringify(fixes).replaceAll('<', '\\u003c')} />
   </section>
 </Base>
 
 <script>
   import { mountFix } from '../../scripts/art/fix';
-  import { sayFailed } from '../../scripts/art/canvas';
 
   const root = document.querySelector<HTMLElement>('[data-art-fix]');
-  if (root) {
-    mountFix(root).catch((error) => {
-      console.error(error);
-      sayFailed(root);
-    });
-  }
+  if (root) mountFix(root);
 </script>

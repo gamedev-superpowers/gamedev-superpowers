@@ -390,12 +390,12 @@ function translatedPainting(p: Painting, tr: TranslatedPainting | undefined): Pa
 
 export function artDataIn(language: string) {
   const topics = readArtJson<{ id: string; name: string; drills?: string; chapters: string[]; lessons?: string[] }[]>('topics');
-  const fixes = readArtJson<{ id: string; name: string; height: number; steps: { title: string; text: string; lesson: string | null }[] }[]>('fixes');
-  const flaws = readArtJson<{ name: string; area: string; causes: { cause: string; check: string; fix: string; lesson: string }[] }[]>('flaws');
+  const fixes = readArtJson<{ id: string; name: string; steps: { title: string; text: string; lesson: string | null }[] }[]>('fixes');
+  const flaws = readArtJson<{ name: string; area: string; causes: { cause: string; see: string; check: string; fix: string; lesson: string; picture: string }[] }[]>('flaws');
   const paintings = readArtJson<Painting[]>('paintings');
-  const plan = readArtJson<{ week: number; name: string; lessons: string[]; exercise: string; check: string }[]>('plan');
-  const processes = readArtJson<{ id: string; name: string; text: string; time: string; steps: { title: string; text: string; lesson: string }[] }[]>('processes');
-  const wordsList = readArtJson<{ term: string; text: string; lesson: string }[]>('words');
+  const plan = readArtJson<{ week: number; name: string; lessons: string[]; exercise: string; time: string; make: string; check: string; picture: string }[]>('plan');
+  const processes = readArtJson<{ id: string; name: string; text: string; time: string; steps: { title: string; text: string; lesson: string; picture: string }[] }[]>('processes');
+  const wordsList = readArtJson<{ term: string; text: string; game: string; lesson: string; picture?: string }[]>('words');
 
   if (language === 'en') return { topics, fixes, flaws, paintings, plan, processes, words: wordsList };
   const tr = translations[language]?.art;
@@ -414,7 +414,8 @@ export function artDataIn(language: string) {
         : fl;
     }),
     paintings: paintings.map((p) => translatedPainting(p, tr.paintings?.[p.id])),
-    plan: plan.map((w, i) => (tr.plan?.[i] ? { ...w, ...tr.plan[i] } : w)),
+    // A week is one exercise: half of it in another language would tell people to do two different things.
+    plan: plan.map((w, i) => (tr.plan?.[i]?.make ? { ...w, ...tr.plan[i] } : w)),
     processes: processes.map((pr) => {
       const tpr = tr.processes?.[pr.id];
       return tpr
@@ -423,7 +424,7 @@ export function artDataIn(language: string) {
     }),
     words: wordsList.map((w) => {
       const tw = tr.words?.[w.term];
-      return tw ? { ...w, term: tw.term ?? w.term, text: tw.text } : w;
+      return tw ? { ...w, ...tw } : w;
     }),
   };
 }
@@ -457,6 +458,7 @@ const STATIC_PAGES = [
   'art/paintings/',
   'art/process/',
   'art/words/',
+  'art/xray/',
   'case-studies/',
   'case-studies/marketing/',
   'people/',

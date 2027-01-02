@@ -1,57 +1,65 @@
 ---
 import ArtTabs from '../../components/ArtTabs.astro';
 import Base from '../../layouts/Base.astro';
-import { artAnchor, artStillUrl, FLAW_VISUALS } from '../../lib/art';
-import { artDataIn, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
+import { artAnchor, studioPicture } from '../../lib/art';
+import { artDataIn, langUrl, lessonAddress, lessonOrFallback, pageLanguage } from '../../lib/translations';
 import '../../styles/art.css';
 
 const {
   language,
   t: { art: t },
 } = pageLanguage(Astro.url.pathname);
-const { flaws } = artDataIn(language);
 const englishFlaws = artDataIn('en').flaws;
-
-const payload = flaws.map((flaw, index) => {
-  const visual = FLAW_VISUALS[index] ?? { cover: 0, drills: [] };
-  return {
-    anchor: artAnchor(englishFlaws[index]?.name ?? flaw.name),
-    name: flaw.name,
-    cover: visual.cover,
-    causes: flaw.causes.map((cause, cIndex) => ({
-      cause: cause.cause,
-      check: cause.check,
-      fix: cause.fix,
-      drill: visual.drills[cIndex] ?? null,
-      lessonName: lessonOrFallback(language, cause.lesson).name,
-      lessonHref: lessonAddress(language, cause.lesson),
-      still: artStillUrl(cause.lesson),
-    })),
-  };
-});
+const flaws = artDataIn(language).flaws.map((flaw, index) => ({
+  anchor: artAnchor(englishFlaws[index].name),
+  name: flaw.name,
+  causes: flaw.causes.map(({ cause, see, check, fix, lesson, picture }) => ({
+    cause,
+    see,
+    check,
+    fix,
+    moves: picture.startsWith('move-'),
+    bad: studioPicture(`${picture}-bad`),
+    good: studioPicture(`${picture}-good`),
+    lessonName: lessonOrFallback(language, lesson).name,
+    lessonHref: lessonAddress(language, lesson),
+  })),
+}));
 ---
 
 <Base title={t.flawsTitle} description={t.flawsDesc}>
   <ArtTabs current="flaws" />
 
-  <section class="art-w art-room" data-art-flaws data-failed={t.loadFailedBody} data-check-label={t.checkLabel} data-fix-label={t.fixLabel}>
+  <section class="art-w art-room" data-art-flaws data-check-label={t.checkLabel} data-fix-label={t.fixNowLabel}>
     <h1 class="visually-hidden">{t.flawsHeading}</h1>
 
     <div data-w-pick>
       <div class="art-how">
         <p>{t.flawsHow}</p>
+        <a class="art-under" href={langUrl(language, 'art/xray/')}>{t.flawsNotSure}</a>
       </div>
-      <ul class="art-signs" data-w-signs></ul>
+      <ul class="art-signs">
+        {flaws.map((flaw, index) => (
+          <li>
+            <a href={`#${flaw.anchor}`} data-w-sign>
+              <span class="art-thumb">
+                <img src={flaw.causes[0].bad} alt="" width="880" height="550" loading={index < 8 ? 'eager' : 'lazy'} decoding="async" />
+              </span>
+              <b>{flaw.name}</b>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
 
     <div data-w-one hidden>
       <div class="art-how">
-        <button class="btn btn-secondary btn-sm" type="button" data-w-back>
+        <a class="btn btn-secondary btn-sm" href={langUrl(language, 'art/flaws/')} data-w-back>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
           {t.allProblems}
-        </button>
+        </a>
         <p>{t.flawsCompareHow}</p>
       </div>
       <article class="art-cure">
@@ -63,19 +71,13 @@ const payload = flaws.map((flaw, index) => {
       </article>
     </div>
 
-    <script type="application/json" data-art-flaws-data set:html={JSON.stringify(payload).replaceAll('<', '\\u003c')} />
+    <script type="application/json" data-art-flaws-data set:html={JSON.stringify(flaws).replaceAll('<', '\\u003c')} />
   </section>
 </Base>
 
 <script>
   import { mountFlaws } from '../../scripts/art/flaws';
-  import { sayFailed } from '../../scripts/art/canvas';
 
   const root = document.querySelector<HTMLElement>('[data-art-flaws]');
-  if (root) {
-    mountFlaws(root).catch((error) => {
-      console.error(error);
-      sayFailed(root);
-    });
-  }
+  if (root) mountFlaws(root);
 </script>
