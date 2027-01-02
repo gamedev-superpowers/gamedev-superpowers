@@ -145,7 +145,7 @@
         editor(c, MON.x, MON.y, 1);
         const r = close ? [MON.x + 66 + 44, MON.y + 20, 130, 130] : [MON.x, MON.y, MON.w, MON.h];
         c.save(); c.strokeStyle = C.accent; c.lineWidth = 2; c.setLineDash([7, 5]); c.lineDashOffset = -S.t * 14; c.strokeRect(r[0], r[1], r[2], r[3]); c.restore();
-        U.circle(c, MON.x + 5, MON.y + MON.h + 32, 5, S.t % 1 < 0.6 ? C.accent : C.line); U.text(c, close ? 'recording the action' : 'recording everything', MON.x + 17, MON.y + MON.h + 36, C.mute, 12);
+        if (close || !U.phone) { U.circle(c, MON.x + 5, MON.y + MON.h + 32, 5, S.t % 1 < 0.6 ? C.accent : C.line); U.text(c, close ? 'recording the action' : 'recording everything', MON.x + 17, MON.y + MON.h + 36, C.mute, 12); }
         U.arrow(c, 392, 158, 432, 158, C.accent, 2.5);
         // the phone
         U.shape(c, CELL.x, CELL.y, CELL.w, CELL.h, '#1d2123', C.ink); c.fillStyle = C.line; c.fillRect(CELL.x + CELL.w / 2 - 16, CELL.y + 6, 32, 3);
@@ -160,7 +160,7 @@
         if (P.post === 'a question' && close) [['A', 0.42, C.info], ['B', 0.58, C.yellow]].forEach(([name, part, col], i) => { c.fillStyle = C.grid; c.fillRect(px, by + i * 20, mw, 15); c.fillStyle = col + '88'; c.fillRect(px, by + i * 20, mw * part * U.clamp((S.t % 5) / 1.5, 0, 1), 15); U.text(c, name, px + 6, by + 12 + i * 20, C.ink, 11); });
         else for (let i = 0; i < 2; i++) { U.circle(c, px + 8, by + 7 + i * 20, 6, close ? [C.yellow, C.violet][i] : C.line); c.fillStyle = C.line; c.fillRect(px + 20, by + 4 + i * 20, [82, 54][i], 6); }
         // what a screen reader says
-        U.text(c, 'alt text, read aloud to people who cannot see the clip', 24, 324, C.mute, 11.5);
+        U.text(c, U.phone ? 'alt text, for people who cannot see it' : 'alt text, read aloud to people who cannot see the clip', 24, 324, C.mute, 11.5);
         U.text(c, post.alt, 24, 344, C.ink, 12.5);
         if (!close) U.text(c, `12 px editor text arrives at ${hud} px`, MON.x + MON.w, MON.y + MON.h + 36, C.bad, 12, 'right');
       });

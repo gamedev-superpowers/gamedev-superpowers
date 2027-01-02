@@ -11,7 +11,7 @@ Where you put the four edges is a decision about meaning. Background for people 
 
 ## Use it when
 
-For cutscenes, screenshots, capsules in many shapes, portraits and room cameras. A security camera or a documentary look may break the rules on purpose.
+For store capsules in many shapes, cutscenes, screenshots, portraits and room cameras. A security camera or a documentary look may break the habits on purpose.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Choose shot size from story intent. Keep lead room of about 1.5-2x on the side o
 
 ## Traps
 
-Fitting everything in, so nothing is important. Cropping at the ankles. Placing a face looking straight into the near edge.
+Fitting everything in, so nothing is important. Cropping at the ankles. A face that looks straight into the near edge without a reason. One image squeezed into every capsule.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Photographer's Eye](https://openlibrary.org/works/OL15178362W) (Michael Freeman, 2007). A whole book on what the frame does.
 - [Framed Ink](https://designstudiopress.com/products/framed-ink) (Marcos Mateu-Mestre, 2010). Shot sizes and what they say.
 - [Understanding Comics](https://openlibrary.org/works/OL276032W) (Scott McCloud, 1993). Panel shape and pacing.
+- [Store Graphical Assets (Steamworks Documentation)](https://partner.steamgames.com/doc/store/assets/standard) (Valve). The shapes and sizes that one game needs for its store page.

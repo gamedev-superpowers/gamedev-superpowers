@@ -81,7 +81,7 @@
     play: { controls: 'tap a villager to vote them out', tap: 'steer' },
     fidelity: 'model', modelNote: 'Real players argue, bluff and read faces. Here a villager who saw the wolf always says so, a wolf invents a sighting just as often, and everybody else follows one of the speakers.',
     params: [
-      { k: 'sight', label: 'Chance to see the wolf', min: 0, max: 0.6, step: 0.05, v: 0.2, unit: '' },
+      { k: 'sight', label: 'Chance to see the wolf', min: 0, max: 0.4, step: 0.05, v: 0.2, unit: '' },
       { k: 'players', label: 'Villagers', min: 4, max: 10, step: 1, v: 8, unit: '' },
       { k: 'wolves', label: 'Wolves', min: 1, max: 2, step: 1, v: 2, unit: '' },
     ],

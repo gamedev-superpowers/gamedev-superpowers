@@ -61,7 +61,7 @@
 
   // A deliberately slow loop. Draw reads the completed image, never the pending pose.
   define('anatomy-of-a-frame', lab('Hold either side to change direction',
-    'Red is sampled input. The green outline is the new pose. The solid runner moves only when the render stage finishes.',
+    'The game does three jobs for every picture, here in slow motion. The green outline is where the hero already is after the second job. You see him move only when the third one is done.',
     [range('hz', 'Display', 30, 120, 60, 30, ' Hz'), range('slow', 'Slowdown', 10, 120, 60, 5, '×')],
     (c, s, p, h) => {
       const phase = min(2, floor(3 * s.phase));
@@ -69,6 +69,7 @@
         'Frame ' + s.frame + '  ·  ' + (1000 / p.hz).toFixed(2) + ' ms', () => {
           outdoors(c, 640, 238);
           for (let i = 0; i < 3; i++) U.bar(c, 26 + i * 198, 267, 190, 12, 3 * s.phase - i, [C.accent, C.good, C.info][i]);
+          ['read the buttons', 'move the world', 'draw the picture'].forEach((name, i) => U.text(c, name, 121 + i * 198, 298, floor(3 * s.phase) === i ? C.ink : C.mute, 13, 'center'));
           prop(c, 'flag', s.goal, 238, 68);
           hero(c, s.image, 238, { h: 68, face: s.dir, run: s.frame * 2 });
           hero(c, s.x, 238, { h: 68, face: s.dir, ghost: true, color: C.good, run: s.frame * 2 });
@@ -110,7 +111,7 @@
     return { shown, previous, dropped, repeats, queue };
   }
   define('frame-pacing', lab('Drag to scrub the display clock',
-    'Each block below the runner is a queued image. Compare FIFO with a mailbox or a mid-scan buffer switch. The clock loops after one simulated second.',
+    'The faint runner is where the game already is, and the solid one is the picture you see. Every finished picture that waits in line puts you further behind. Choose Immediate to see a torn picture instead.',
     [option('mode', 'Compare FIFO with', ['Mailbox', 'Immediate']), range('cost', 'Render time', 5, 35, 10, 1, ' ms')],
     (c, s, p, h) => {
       const now = s.now, rows = ['FIFO', p.mode].map(mode => ({ mode, ...present(mode, now, p.cost) }));
@@ -127,18 +128,22 @@
             c.save(); c.beginPath(); c.rect(0, 28, w, cut - 28); c.clip(); view(r.previous); c.restore();
             line(c, [0, cut], [640, cut], C.accent, 1);
           }
+          const ahead = 60 + now * .5 + (now - r.shown) * .45; // the camera of the shown picture, the place of the game
+          hero(c, ahead, 122, { h: 52, run: now * .02, color: C.ink, alpha: .4 });
+          U.text(c, 'game now', ahead, 62, C.ink, 12, 'center');
           r.queue.forEach((_, j) => shape(c, 20 + j * 35, 131, 30, 10, C.accent));
+          U.text(c, r.queue.length ? 'waiting for the screen' : 'nothing is waiting', r.queue.length ? 24 + r.queue.length * 35 : 20, 141, C.mute, 12);
         });
     }, (s, dt, p, m) => { s.now = down(m) ? clamp(m.x / 640, 0, 1) * 1000 : (s.t * 135) % 1000; },
     tick, model('Simulates completion and refresh events with three FIFO slots. The immediate view shows the most recent scan split, not a real display capture.')));
 
   define('physics-interpolation', lab('Drag the platform through the scene',
-    'The faint outlines mark two completed ticks. Compare the latest pose with a blend between them.',
+    'Both robots stand on the same physics, which takes only a few steps a second. The faint outlines are its last two steps. The upper robot waits and jumps, the lower one is drawn on the way from one to the other.',
     [range('hz', 'Simulation', 2, 30, 5, 1, ' Hz')],
     (c, s, p, h) => {
       const u = s.acc * p.hz;
-      U.lanes(c, h, [{ label: 'Hold latest tick', verdict: round(s.x) + ' px' },
-        { label: 'Blend previous → current', verdict: round(100 * u) + '%  ·  ' + round(lerp(s.prev, s.x, u)) + ' px' }],
+      U.lanes(c, h, [{ label: 'draw the newest step', good: false, verdict: 'waits, then jumps' },
+        { label: 'draw between the last two steps', good: true, verdict: round(100 * u) + '% of the way' }],
         (ctx, w, height, i) => {
           outdoors(c, w, 143, 0, 'night');
           const x = i ? lerp(s.prev, s.x, u) : s.x;
@@ -150,7 +155,7 @@
     }), () => ({ t: 0, prev: 320, x: 320, clock: 0 })));
 
   define('input-latency', lab('Drag the red target and watch both sights follow',
-    'The strip adds sampling wait, CPU time, queued work, GPU work and scanout to screen center. The white ring is the displayed aim.',
+    'The white sight is what you see, and it trails the target. The strip below adds up the wait from the mouse to the screen, and the pink part is frames waiting in line. Take the line away and the sight catches up.',
     [range('queue', 'Queued frames', 0, 5, 3), range('hz', 'Refresh', 60, 240, 120, 30, ' Hz'), range('gpu', 'GPU', 2, 16, 7, 1, ' ms')],
     (c, s, p, h) => {
       const period = 1000 / p.hz;
@@ -158,7 +163,7 @@
         const parts = [period / 2, 3, n * max(period, p.gpu), p.gpu, period / 2];
         return { parts, total: parts.reduce((a, b) => a + b) };
       });
-      U.lanes(c, h, rows.map((r, i) => ({ label: i ? 'No queued frames' : 'Buffered aim', verdict: r.total.toFixed(1) + ' ms  ·  6× slow motion' })),
+      U.lanes(c, h, rows.map((r, i) => ({ label: i ? 'No frame waits' : `${p.queue} ${p.queue === 1 ? 'frame waits' : 'frames wait'} in line`, verdict: r.total.toFixed(1) + ' ms  ·  6× slow motion' })),
         (ctx, w, height, i) => {
           const r = rows[i], x = s.history.findLast(a => a.time <= s.t - r.total * .006)?.x ?? s.history[0].x;
           outdoors(c, w, 120, 0, 'city');
@@ -168,9 +173,11 @@
           let start = 16;
           r.parts.forEach((ms, j) => {
             const width = ms * 5;
-            if (ms) shape(c, start, 130, width, 11, [C.info, C.blue, C.bad, C.good, C.violet][j]);
+            if (ms) shape(c, start, 127, width, 17, [C.info, C.blue, C.bad, C.good, C.violet][j]);
+            if (j === 2 && width > 100) U.text(c, 'waiting in line', start + width / 2, 140, C.bg, 12, 'center');
             start += width + 2;
           });
+          U.text(c, 'on screen', start + 6, 140, C.ink, 12);
         });
     }, (s, dt, p, m) => {
       s.x = down(m) ? clamp(m.x, 25, 615) : 320 + 243 * sin(2.4 * s.t);
@@ -179,12 +186,12 @@
     }, () => ({ t: 0, history: [] }), model('Illustrative delay budget with average sampling wait and fixed CPU time. No hardware latency is measured.')));
 
   define('simulation-determinism', lab('Drag the contested coin',
-    'Both actors claim a coin on the same tick. Replay B traverses storage backwards. Toggle the stable tie rule and compare the winners.',
-    [toggle('stable', 'Resolve by actor ID', false)],
+    'The same race, played twice. Both runners reach the coin at the same moment, and the game gives it to the one it looks at first. Turn on the rule for a tie and both races end the same.',
+    [toggle('stable', 'Resolve by actor ID (green wins a tie)', false)],
     (c, s, p, h) => {
       const u = min(1, s.t % 3 / 1.8);
       const winners = [[0, 1], [1, 0]].map(order => (p.stable ? order.sort() : order)[0]);
-      U.lanes(c, h, winners.map((winner, i) => ({ label: i ? 'Replay B  ·  reversed order' : 'Replay A  ·  creation order',
+      U.lanes(c, h, winners.map((winner, i) => ({ label: i ? 'second time, violet is checked first' : 'first time, green is checked first',
         verdict: u < 1 ? 'tick ' + floor(108 * u) : 'tick 108  ·  ' + (winner ? 'violet' : 'green') + ' wins', verdictGood: u < 1 || winners[0] === winners[1] })),
         (ctx, w, height, i) => {
           outdoors(c, w, 131);
@@ -259,7 +266,7 @@
   }
   function polygons(gjkView) {
     return lab('Drag the amber box and change its angle',
-      gjkView ? 'Left shows the shapes. Right shows the difference space. The triangle is the GJK simplex, the green outline is EPA and the cross is zero.'
+      gjkView ? 'Right: every point of one box minus every point of the other. The cross is zero. When it lies inside, the boxes share a point. GJK finds the triangle around it, and EPA grows the outline to the shortest way out. Drag the boxes apart and watch the cross leave.'
         : 'The shortest exit or widest gap chooses the axis. Colored bars show both shadows on that axis. Drag the boxes apart until a gap opens.',
       [range('angle','Rotation',-90,90,34,1,'°')],
       (c,s,p,h) => {
@@ -269,8 +276,8 @@
         const r = gjkView ? gjk(a,b) : sat(a,b);
         const hit = gjkView ? r.hit : r.depth >= 0;
         const result = r.failed ? 'Iteration limit' : hit ? 'Exit ' + r.depth.toFixed(1) + ' px' : 'Separate';
-        pair(c,h,[['Convex pair',result],[gjkView ? 'GJK → EPA' : 'Axis projections',
-          gjkView ? (r.k || 24) + ' supports  ·  ' + (r.j || 0) + ' expansions' : abs(r.depth).toFixed(1) + (hit ? ' px to exit' : ' px gap')]], i => {
+        pair(c,h,[['Convex pair',result],[gjkView ? 'Their difference' : 'Axis projections',
+          gjkView ? r.failed ? 'Not sure yet' : hit ? 'Zero inside: touching' : 'Zero outside: apart' : abs(r.depth).toFixed(1) + (hit ? ' px to exit' : ' px gap')]], i => {
           U.gridBg(c,320,h,24);
           if (!i) {
             poly(c,a,C.info); poly(c,b,C.accent); target(c,...center);
@@ -379,7 +386,7 @@
 
   // Two perpendicular half-spaces, expanded by the character radius.
   function slide(goal, stop) {
-    let x=[45,76], v=sub(goal,x);
+    let x=[120,64], v=sub(goal,x);
     const path=[x];
     for(let k=0;k<3;k++) {
       let t=1, axis=-1;
@@ -393,10 +400,10 @@
     return path;
   }
   define('kinematic-controller', lab('Drag the destination around either room',
-    'Both controllers try one long move. Green spends the remaining tangential distance, including a second hit at the corner.',
-    [range('radius','Guide ring opacity',0,100,55,5,'%')],
+    'Both robots try the same long move to the target behind the wall. Pink stays where it first touched. Green drops only the part that points into the wall and slides on with the rest.',
+    [],
     (c,s,p,h)=>{
-      const goal=s.point??[245+31*sin(s.t),176+85*sin(s.t*1.6)];
+      const goal=s.point??[285+10*sin(s.t),165+60*sin(s.t*1.6)];
       const paths=[true,false].map(stop=>slide(goal,stop));
       pair(c,h,paths.map((path,i)=>[i?'Collide and slide':'Stop on first contact', round(len(sub(path.at(-1),goal)))+' px from goal']),i=>{
         U.field(c,0,28,320,h-56,{kind:'grass',seed:3});
@@ -405,7 +412,7 @@
         const color=i?C.good:C.bad;
         paths[i].forEach((v,j)=>{ if(j) line(c,paths[i][j-1],v,color,5); });
         const [x,y]=paths[i].at(-1);
-        c.globalAlpha=p.radius/100; circle(c,x,y,18,C.bg,C.ink); c.globalAlpha=1;
+        c.globalAlpha=.55; circle(c,x,y,18,C.bg,C.ink); c.globalAlpha=1;
         hero(c,x,y+15,{h:32,color});
       });
     },(s,dt,p,m)=>{if(down(m))s.point=[clamp(m.x%320,22,298),clamp(m.y,50,267)];}));
@@ -456,42 +463,65 @@
     return b;
   }
   define('friction-restitution',lab('Drag vertically to set the release height',
-    'The faint path is the same nonrotating block with no friction. The bright path uses your two contact settings.',
-    [range('mu','Friction',0,.8,.18,.01),range('e','Restitution',0,1,.72,.01)],
+    'Two blocks get the same throw and the same bounce. Only the green one has friction, so each landing takes some of its speed. Set friction to 0 and they move as one. Set the bounce to 0 and both stay down.',
+    [range('mu','Friction',0,.8,.18,.01),range('e','Restitution (bounce)',0,1,.72,.01)],
     (c,s,p,h)=>{
       const t=s.t%3.3, blocks=[0,p.mu].map(f=>blockFlight(t,f,p.e,s.height??62));
-      panel(c,h,'Sliding block',round(blocks[1].vx)+' px/s along floor',()=>{
+      panel(c,h,'Same throw, same bounce',round(blocks[1].vx/1.67)+'% of its sideways speed left',()=>{
         outdoors(c,640,239,0,'city');
         blocks.forEach((b,i)=>{
           const color=i?C.good:C.ink; c.globalAlpha=i?1:.45;
           b.path.forEach(v=>circle(c,...v,2.5,color));
           crate(c,b.x,b.y,0,40,34,color); c.globalAlpha=1;
+          if(i||b.x-blocks[1].x>95)U.tag(c,b.x,b.y-28,i?'friction '+p.mu.toFixed(2):'no friction',color);
         });
       });
     },(s,dt,p,m)=>{if(down(m)){s.t=0;s.height=clamp(m.y,49,219);}}));
 
-  define('physics-joints',lab('Pull the hanging weight and release',
-    'A rigid rod pivots about the pin. The two rays are angular stops. The red target shows the requested point even beyond reach.',
+  // A rod with a weight at one end and nothing else: two points that keep their distance and fall.
+  const ROD=132, free=a=>{ const pin=[160,61]; return [pin,add(pin,rot([0,ROD],a))].map(x=>({x,old:x})); };
+  function fall(ends,h) {
+    ends.forEach((b,i)=>{
+      const v=mul(sub(b.x,b.old),.998); b.old=b.x; b.x=add(add(b.x,v),[0,900*h*h]);
+      const floor=i?269:283; if(b.x[1]>floor){ b.x=[b.x[0],floor]; b.old=[lerp(b.old[0],b.x[0],.2),floor]; }
+    });
+    const [a,b]=ends, d=sub(b.x,a.x), fix=(1-ROD/(len(d)||1));
+    a.x=add(a.x,mul(d,fix*.85)); b.x=sub(b.x,mul(d,fix*.15)); // the weight is the heavy end
+  }
+  define('physics-joints',lab('Pull a hanging weight and release',
+    'Both start as the same rod with the same weight. On the right a hinge holds the top of the rod on the red pin, so the weight can only swing. Pull either weight: the right one follows you only along its arc. The two lines are where the hinge has to stop.',
     [range('limit','Hinge limit',10,90,57,1,'°'),range('drag','Angular damping',0,3,.38,.01)],
     (c,s,p,h)=>{
-      panel(c,h,'Revolute joint',round(s.a*180/PI)+'°  ·  '+s.v.toFixed(2)+' rad/s',()=>{
-        outdoors(c,640,287,0,'night');
-        U.wall(c,210,28,220,24);
-        const at=a=>add([320,61],rot([0,184],a));
-        for(const sign of [-1,1])line(c,[320,61],at(sign*p.limit*PI/180),C.mute);
-        list(45,i=>circle(c,...at((i/22-1)*p.limit*PI/180),2,C.mute));
-        const x=at(s.a); line(c,[320,61],x,C.ink,7);
-        planet(c,320,61,12,C.accent); planet(c,...x,25,C.info);
+      pair(c,h,[['No joint','Can move anywhere','nothing ties the rod to the wall, so it falls'],['Hinge joint','Can only turn','one point of the rod has to stay on the pin']],i=>{
+        outdoors(c,320,287,0,'night');
+        U.wall(c,90,28,140,24);
+        const at=a=>add([160,61],rot([0,ROD],a));
+        if(i){
+          for(const sign of [-1,1])line(c,[160,61],at(sign*p.limit*PI/180),C.mute);
+          list(45,k=>circle(c,...at((k/22-1)*p.limit*PI/180),2,C.mute));
+        }
+        const [top,x]=i?[[160,61],at(s.a)]:s.free.map(b=>b.x);
+        line(c,top,x,C.ink,7);
+        circle(c,160,61,10,i?C.accent:C.bg2,C.accent);
+        planet(c,...x,18,i?C.good:C.bad);
         if(s.drag)target(c,...s.drag);
       });
-    },(s,dt,p,m)=>fixed(s,dt,120,h=>{
-      s.drag=down(m)?[m.x,m.y]:null;
-      const lim=p.limit*PI/180;
-      s.v+=h*(-8*sin(s.a)-p.drag*s.v);
-      if(s.drag) { s.a=Math.atan2(320-m.x,max(0,m.y-61)); s.v=0; }
-      s.a+=h*s.v;
-      if(abs(s.a)>lim){ s.a=clamp(s.a,-lim,lim); if(s.a*s.v>0)s.v=0; }
-    }),()=>({t:0,a:-.96,v:0})));
+    },(s,dt,p,m)=>{
+      if(!s.mine&&s.t>5){ s.t=0; s.a=-.96; s.v=0; s.free=free(-.96); }
+      if(down(m))s.mine=true;
+      fixed(s,dt,120,h=>{
+        s.drag=down(m)?[clamp(m.x%320,18,302),clamp(m.y,46,269)]:null;
+        const lim=p.limit*PI/180;
+        s.v+=h*(-8*sin(s.a)-p.drag*s.v);
+        if(s.drag) {
+          s.a=Math.atan2(160-s.drag[0],max(0,s.drag[1]-61)); s.v=0;
+          s.free=free(0).map(b=>({x:add(b.x,sub(s.drag,[160,61+ROD]))})).map(b=>({x:b.x,old:b.x}));
+        } else fall(s.free,h);
+        s.a+=h*s.v;
+        if(abs(s.a)>lim){ s.a=clamp(s.a,-lim,lim); if(s.a*s.v>0)s.v=0; }
+      });
+    },()=>({t:0,a:-.96,v:0,free:free(-.96)}),
+    model('The hinge is solved as one angle, so its pin never opens a gap. A physics engine moves two free bodies and then closes the gap, which is why its joints give a little.')));
 
   // Connected components of a graph of horizontally sliding carts.
   function groups(n,edges) {
@@ -550,41 +580,52 @@
       });
     },()=>({t:0,next:0,carts:list(8,()=>({x:0,v:0,idle:10,awake:false}))})));
 
+  // Speeds first, then a separate pass that moves overlapping boxes apart, as in Box2D 2.
+  // With that correction in the speeds, a warm start would store it too, and the stack would hop.
   function stackStep(bodies,h,passes,warm) {
     const impulse=(i,d)=>{bodies[i].v+=d; if(i)bodies[i-1].v-=d;};
+    const gap=i=>bodies[i].y-(i?bodies[i-1].y+24:0);
     bodies.forEach((b,i)=>{
       b.v-=600*h;
-      b.gap=b.y-(i?bodies[i-1].y+24:0);
+      b.gap=gap(i);
       if(!warm||b.gap>.1)b.lambda=0;
+      b.kept=b.lambda;
       impulse(i,b.lambda);
     });
     for(let k=0;k<passes;k++)bodies.forEach((b,i)=>{
       if(b.gap>.1)return;
       const rel=b.v-(i?bodies[i-1].v:0);
-      const correction=-.2*min(0,b.gap+.03)/h;
-      const next=max(0,b.lambda+(correction-rel)/(i?2:1));
+      const next=max(0,b.lambda-rel/(i?2:1));
       impulse(i,next-b.lambda); b.lambda=next;
     });
     bodies.forEach(b=>{b.y+=h*b.v;});
+    for(let k=0;k<passes;k++)bodies.forEach((b,i)=>{
+      const move=max(0,-.6*(gap(i)+.03))/(i?2:1);
+      b.y+=move; if(i)bodies[i-1].y-=move;
+    });
   }
   define('stacking-stability',lab('Tap to drop the top box',
-    'Every crate weighs the same. Both stacks use the same iteration budget. The horizontal notch marks the ideal top.',
-    [range('passes','Passes',1,12,2),{...range('count','Boxes',3,8,7),reset:true}],
+    'Every crate weighs the same, and both towers get the same passes. A bar is the push under a crate. Green was kept from the last tick, pink had to be found again. On the left the passes start from zero every tick and run out too early, so the tower sinks below the line. Add passes and watch it rise.',
+    [range('passes','Passes',2,12,2),{...range('count','Boxes',3,8,7),reset:true}],
     (c,s,p,h)=>{
-      pair(c,h,s.stacks.map((bs,i)=>[i?'Warm start':'Cold start',
-        'Worst overlap '+max(0,...bs.map(b=>-b.gap)).toFixed(2)+' px']),i=>{
+      pair(c,h,s.stacks.map((bs,i)=>[i?'Warm start: from the last push':'Cold start: from zero',
+        'Sinks '+max(0,(p.count-1)*24-bs.at(-1).y).toFixed(1)+' px',
+        i?'the last answer is almost right, so a few passes are enough':'the passes run out before the weight is carried down to the floor']),i=>{
         outdoors(c,320,280,0,'lab');
         const y=280-p.count*24;
-        line(c,[56,y],[264,y],C.ink);
+        line(c,[40,y],[290,y],C.ink);
+        U.text(c,i?'kept from last tick':'found every tick',310,y-10,i?C.good:C.bad,12,'right');
         s.stacks[i].forEach((b,j)=>{
-          crate(c,160,268-b.y,0,82,24,i?C.good:C.bad);
-          U.bar(c,213,275-b.y,70,5,b.lambda/(p.count*10),C.accent);
+          const top=280-b.y-24;
+          crate(c,135,top+12,0,82,24,i?C.good:C.bad);
+          U.bar(c,190,top+9,100,6,b.lambda/(p.count*10),C.bad);
+          c.fillStyle=C.good; c.fillRect(190,top+9,100*min(b.kept,b.lambda)/(p.count*10),6);
         });
       });
     },(s,dt,p,m)=>{
       if(m.clicked) s.stacks.forEach(bs=>{bs.at(-1).y=(bs.length-1)*24+26;bs.at(-1).v=0;});
       fixed(s,dt,60,h=>s.stacks.forEach((bs,i)=>stackStep(bs,h,p.passes,i)));
-    },p=>({t:0,stacks:list(2,()=>list(p.count,j=>({y:j*24,v:0,lambda:0,gap:0})))}),{h:344}));
+    },p=>({t:0,stacks:list(2,()=>list(p.count,j=>({y:j*24,v:0,lambda:0,kept:0,gap:0})))}),{h:344}));
 
   // PBD, XPBD and jelly share prediction and a distance constraint.
   const particle=(x,y,w=1)=>({x:[x,y],v:[0,0],w});
@@ -629,14 +670,15 @@
     s.grab??=s.points.filter(p=>p.w).reduce((a,b)=>distance(a)<distance(b)?a:b);
   }
   define('position-based-dynamics',lab('Pull and release either weight',
-    'A single distance spring under gravity. PBD repeats a fractional correction. XPBD remembers each correction within the substep. Compare stretch as you change passes.',
+    'Both springs carry the same weight and should stretch to the dashed ring. PBD corrects again in every pass, so more passes make it stiffer and it stops short. XPBD remembers what it already corrected and reaches the ring with any number of passes. Move the passes to 1 and back.',
     [range('passes','Passes',1,12,5),range('soft','Compliance',.005,.055,.035,.005,' m/N'),range('hz','Tick rate',30,120,60,30,' Hz')],
     (c,s,p,h)=>{
-      pair(c,h,s.nets.map(({edges:[e]},i)=>[i?'XPBD':'Relaxed PBD',
-        (len(sub(e.a.x,e.b.x))-e.rest).toFixed(1)+' cm stretch']),i=>{
+      pair(c,h,s.nets.map(({edges:[e]},i)=>[i?'XPBD':'PBD',
+        (len(sub(e.a.x,e.b.x))-e.rest).toFixed(1)+' of '+(981*p.soft).toFixed(1)+' cm']),i=>{
         outdoors(c,320,291,0,'lab');
         const [a,b]=s.nets[i].points;
         circle(c,...a.x,102,null,C.mute);
+        c.setLineDash([6,5]); circle(c,...a.x,102+981*p.soft,null,C.ink); c.setLineDash([]);
         line(c,a.x,b.x,i?C.good:C.accent,6);
         planet(c,...a.x,10,C.ink); planet(c,...b.x,19,i?C.good:C.accent);
       });
@@ -670,12 +712,12 @@
     return {points,cells,edges,t:0,nx};
   }
   define('soft-bodies',lab('Grab a corner and squeeze the jelly against the floor',
-      'The press squeezes a 2D mesh. Area stands in for volume. Teal cells are near rest, violet cells shrink, yellow cells stretch and pink cells invert. Disable area preservation to see the difference.',
+      'The press squeezes two copies of one 2D mesh. The filled jelly also keeps the area of every triangle, so it bulges out at the sides. The dashed pink outline starts from the same shape at every press and has only the springs: watch how much area it loses. In 3D the same rule keeps the volume.',
       [toggle('brace','Preserve area'),range('passes','Constraint passes',1,9,4)],
       (c,s,p,h)=>{
-        const ratio=s.cells.reduce((n,e)=>n+area(e.tri),0)/s.cells.reduce((n,e)=>n+e.rest,0);
-        panel(c,h,'Soft body  ·  signed triangles',
-          round(ratio*100)+'% area  ·  '+s.cells.filter(e=>area(e.tri)<0).length+' inverted',()=>{
+        const kept=m=>round(100*m.cells.reduce((n,e)=>n+area(e.tri),0)/m.cells.reduce((n,e)=>n+e.rest,0))+'%';
+        panel(c,h,p.brace?'Springs and area preservation':'Springs only',
+          kept(s)+' of its area left',()=>{
             outdoors(c,640,281,0,'lab');
             for(const x of [185,430]){
               shape(c,x,28,25,s.press-40,C.line);
@@ -683,15 +725,16 @@
             }
             shape(c,149,s.press-17,342,17,C.accent);
             for(let x=156;x<480;x+=22)line(c,[x,s.press-3],[x+8,s.press-14],C.bg,6);
-            c.setLineDash([4,4]); c.strokeStyle=C.ink; c.strokeRect(208,125,224,156); c.setLineDash([]);
-            U.text(c,'Rest area',18,66,C.ink,13);
-            U.text(c,round(ratio*100)+'%',18,95,C.info,24);
+            U.text(c,'Area left',18,66,C.ink,13);
+            U.text(c,kept(s),18,95,C.info,24);
+            if(p.brace){
+              U.text(c,'Springs only',622,66,C.ink,13,'right');
+              U.text(c,kept(s.plain),622,95,C.bad,24,'right');
+            }
             ['Shrunk','At rest','Stretched','Inverted'].forEach((label,k)=>{
               circle(c,24,140+k*27,5,[C.violet,C.teal,C.yellow,C.bad][k]);
               U.text(c,label,38,145+k*27,C.ink,13);
             });
-            U.tag(c,563,62,p.brace?'Area locked':'Free area',p.brace?C.good:C.accent);
-
             s.cells.forEach(({tri,rest})=>{
               const strain=area(tri)/rest-1;
               const color=strain < -1?C.bad:U.mix(C.teal,strain<0?C.violet:C.yellow,min(1,abs(strain)*4));
@@ -701,19 +744,33 @@
             s.points.forEach((b,i)=>{
               if(i<s.nx||i>=s.points.length-s.nx||i%s.nx===0||i%s.nx===s.nx-1)circle(c,...b.x,3,C.ink,C.bg);
             });
+            if(p.brace){
+              const {points,nx}=s.plain,rows=points.length/nx;
+              const rim=[...list(nx,x=>x),...list(rows-1,y=>(y+2)*nx-1),
+                ...list(nx-1,x=>rows*nx-2-x),...list(rows-2,y=>(rows-2-y)*nx)];
+              c.beginPath(); rim.forEach(i=>c.lineTo(...points[i].x)); c.closePath();
+              c.setLineDash([7,5]); c.lineWidth=3; c.strokeStyle=C.bad; c.stroke(); c.setLineDash([]);
+            }
             if(s.grab)target(c,...s.grab.x);
           });
       },(s,dt,p,m)=>{
         grab(s,m);
         fixed(s,dt,90,h=>{
           s.press=68+94*(.5-.5*cos(s.t*2));
-          solve(s,h,{passes:p.passes,drag:3,force:[0,680],compliance:.002,
-            volume:p.brace,grab:s.grab,goal:s.goal,floor:281});
-          for(const b of s.points)if(b.x[0]>149&&b.x[0]<491&&b.x[1]<s.press){
-            b.x[1]=s.press; b.v[1]=max(0,b.v[1]);
+          // the springs alone never unfold again, so each press gets a fresh copy
+          if(floor(s.t/PI)!==s.round){
+            s.round=floor(s.t/PI); s.plain=jellyMesh();
+            s.plain.points.forEach((b,i)=>{b.x=s.points[i].x; b.v=s.points[i].v;});
+          }
+          for(const mesh of [s,s.plain]){
+            solve(mesh,h,{passes:p.passes,drag:3,force:[0,680],compliance:.002,
+              volume:mesh===s&&p.brace,grab:s.grab&&mesh.points[s.points.indexOf(s.grab)],goal:s.goal,floor:281});
+            for(const b of mesh.points)if(b.x[0]>149&&b.x[0]<491&&b.x[1]<s.press){
+              b.x[1]=s.press; b.v[1]=max(0,b.v[1]);
+            }
           }
         });
-      },jellyMesh));
+      },()=>({...jellyMesh(),plain:jellyMesh()})));
 
   // Local shoulder and elbow tracks, with keys every 400 ms.
   const waves = [
@@ -740,15 +797,18 @@
     });
   }
   define('keyframe-animation',lab('Scrub the timeline or change the high wave weight',
-    'The dots are authored keys. The pale arms show the source poses. The solid arm mixes their joint angles at the red playhead.',
+    'An animator set the poses at the large dots. The game works out every small dot between them. Turn on "Hold between keys" and the small dots are gone: the arm jumps from pose to pose. The pale arms are a low and a high wave, and the solid arm is the mix of the two.',
     [toggle('play','Play'),toggle('hold','Hold between keys',false),range('weight','High wave',0,100,65,1,'%')],
     (c,s,p,h)=>{
       const poses=waves.map(clip=>sample(clip,s.u,p.hold));
-      const pose=mix(...poses,p.weight/100);
-      panel(c,h,'Two waves  ·  '+round(1600*s.u)+' ms','Shoulder '+round(pose[0])+'°  ·  elbow '+round(pose[1])+'°',()=>{
+      const pose=mix(...poses,p.weight/100), from=min(floor(s.u*4),3), share=s.u*4-from;
+      const tip=u=>arm(mix(...waves.map(clip=>sample(clip,u,p.hold)),p.weight/100))[2];
+      panel(c,h,'5 saved poses, 96 pictures',p.hold?'holds pose '+(from+1):round(100*share)+'% of the way from pose '+(from+1)+' to '+(from+2),()=>{
         outdoors(c,640,257,0,'lab');
         hero(c,247,257,{h:162,color:C.info});
         for(const a of poses){ c.globalAlpha=.32;links(c,arm(a),C.ink,8);c.globalAlpha=1; }
+        for(let k=0;k<=96;k++)circle(c,...tip(k/96),2,C.yellow);
+        for(let k=0;k<5;k++){circle(c,...tip(k/4),9,C.bg);circle(c,...tip(k/4),7,C.yellow);}
         links(c,arm(pose),C.good,16);
         track(c,s.u,284,4);
       });
@@ -781,7 +841,7 @@
     return {chain,iterations,error:residual()};
   }
   define('chain-ik',lab('Drag either target outside the reach arc',
-    'Each solve begins at the same pose. Outside the arc both solvers extend all three links toward the handle and report the remaining gap.',
+    'The thin chains are the steps of one solve. 0 is the pose it starts from, 1 is the chain after one pass, and the thick chain is the result. The red line is the gap that is left. Raise the pass limit and watch it shrink. Outside the circle the arm is too short, and no pass helps.',
     [range('passes','Pass limit',1,20,2)],
     (c,s,p,h)=>{
       const goal=s.goal??[190+73*cos(1.7*s.t),136+64*sin(2*s.t)];
@@ -791,6 +851,10 @@
         outdoors(c,320,248,0,'lab');
         circle(c,66,222,177,null,C.mute);
         U.wall(c,29,222,74,26);
+        list(min(rows[i].iterations,5),k=>reach(goal,k,!!i).chain).forEach((chain,k)=>{
+          c.globalAlpha=.55;chain.slice(1).forEach((v,j)=>line(c,chain[j],v,C.ink,2));c.globalAlpha=1;
+          U.tag(c,...add(chain[3],[0,-8]),''+k,C.ink);
+        });
         links(c,rows[i].chain,i?C.violet:C.teal);
         line(c,rows[i].chain[3],goal,C.bad,3); target(c,...goal);
       });
@@ -894,6 +958,7 @@
           for(const a of keys)circle(c,...add([242,172],rot([0,L],-a)),i?4:2,color);
           c.globalAlpha=i?1:.48;blade(c,keys[j],L,color);c.globalAlpha=1;
         });
+        U.text(c,'how far the tip is off',410,256,C.ink,11);
         errors.forEach((e,i)=>U.bar(c,410+3*i,241,2,1,1,C.line));
         errors.forEach((e,i)=>{
           const height=e*.12;
@@ -914,31 +979,32 @@
       velocity+(6*u*(u-1)*a+(3*u*u-4*u+1)*b)/s.duration];
   }
   define('inertialization',lab('Tap repeatedly to interrupt a blend',
-    'Both arms switch to the new clip immediately. Green adds a fading correction. Dots trace the last half second of tip motion.',
+    'Both arms change to the new clip at the same moment. The left one is there at once, so it jumps. The pale arm on the right is the new clip, and the green arm starts where the old one was and closes the distance. The dots trace the last half second.',
     [range('duration','Correction',.1,1.5,.75,.05,' s')],
     (c,s,p,h)=>{
       const poses=[swing(s.t,s.high),corrected(s)];
-      pair(c,h,poses.map(([a,v],i)=>[i?'Pose + velocity offset':'Hard cut',
-        round(a*180/PI)+'°  ·  '+round(v*180/PI)+'°/s']),i=>{
+      const left=1-clamp((s.t-s.start)/s.duration,0,1);
+      pair(c,h,[['Hard cut','jumped '+round(s.jump)+'° in one frame'],['New clip plus a fading offset','no jump  ·  '+round(100*left)+'% of the time left']],i=>{
         outdoors(c,320,258,0,'lab');
         const color=i?C.good:C.bad;
         hero(c,86,258,{h:149,color});
         s.paths[i].forEach(a=>circle(c,...add([125,165],rot([0,105],-a)),3,color));
-        const a=poses[i][0];
-        links(c,[[125,165],... [52,105].map(l=>add([125,165],rot([0,l],-a)))],color);
+        const pose=a=>[[125,165],...[52,105].map(l=>add([125,165],rot([0,l],-a)))];
+        if(i&&left){c.globalAlpha=.4;links(c,pose(poses[0][0]),C.ink,8);c.globalAlpha=1;}
+        links(c,pose(poses[i][0]),color);
         if(i)U.bar(c,36,272,248,6,1-(s.t-s.start)/s.duration,C.good);
       });
     },(s,dt,p,m)=>{
       if(m.clicked||s.t>=s.next){
-        const [a,v]=corrected(s);
+        const [a,v]=corrected(s), [cut]=swing(s.t,s.high);
         s.high=!s.high;
         const [a1,v1]=swing(s.t,s.high);
-        Object.assign(s,{start:s.t,duration:p.duration,offset:a-a1,speed:v-v1,next:s.t+1.8});
+        Object.assign(s,{jump:abs(a1-cut)*180/PI,start:s.t,duration:p.duration,offset:a-a1,speed:v-v1,next:s.t+1.8});
       }
       [swing(s.t,s.high),corrected(s)].forEach(([a],i)=>{
         s.paths[i].push(a); if(s.paths[i].length>30)s.paths[i].shift();
       });
-    },()=>({t:0,high:false,next:.35,start:0,duration:1,offset:0,speed:0,paths:[[],[]]})));
+    },()=>({t:0,high:false,next:.35,start:0,duration:1,offset:0,speed:0,jump:0,paths:[[],[]]})));
 
   // Fit output weights of a Gaussian radial basis network by ridge regression.
   // All three networks train once, on synthetic strides from 1 to 3 m/s.
@@ -994,17 +1060,26 @@
     for(const x of [158,175])shape(c,x,99,5,11,color);
   }
   define('learned-motion-matching',lab('Drag to change speed, including beyond 3 m/s',
-    'Both sides follow the same phase clock. Training covers 1–3 m/s. Red rings mark the nearest recorded feet. Longer gaps between projections expose accumulated step errors.',
+    'The left side keeps all 90 recordings and searches for the nearest one, which lights up. The right side has no recordings. Project turns the speed into a state, step moves the state on, decode turns it into feet. The red rings are the recorded feet. Reproject less often, or drag past 3 m/s, and the feet leave the rings.',
     [range('period','Reproject every',1,100,30,1,' ticks')],
     (c,s,p,h)=>{
       const feet=gait.decode(s.state), ref=s.nearest.feet;
       const error=max(...[0,2].map(j=>hypot(feet[j]-ref[j],feet[j+1]-ref[j+1])));
-      pair(c,h,[['90 recorded samples',s.speed.toFixed(1)+' m/s  ·  '+(s.speed>3?'outside training':'in range')],
-        ['Project → step → decode',s.age+' steps  ·  '+error.toFixed(1)+' px foot difference']],i=>{
+      pair(c,h,[['Search 90 recordings',s.speed.toFixed(1)+' m/s  ·  '+(s.speed>3?'outside training':'in range')],
+        ['Three networks, no recordings','feet '+error.toFixed(1)+' px off after '+s.age+' steps']],i=>{
           outdoors(c,320,257,s.distance,'city');
           for(let k=0;k<8;k++)shape(c,k*48-s.distance%48,262,22,4,C.mute);
           walker(c,i?feet:ref,i?C.good:C.info);
           if(i)for(const j of [0,2])circle(c,160+ref[j],251-ref[j+1],11,null,C.accent);
+          shape(c,24,36,272,34,C.bg);
+          if(i)['project','step','decode'].forEach((name,k)=>{
+            const on=k===2||(k?s.age>0:s.age<6);
+            shape(c,30+k*89,41,82,24,on?C.good:C.bg2);U.text(c,name,71+k*89,57,on?C.bg:C.mute,12,'center');
+          });
+          else gait.samples.forEach((row,k)=>{
+            const on=row===s.nearest, x=34+(k%18)*14.2, y=40+floor(k/18)*5.6;
+            c.fillStyle=on?C.yellow:C.info+'88';c.fillRect(x-(on?2:0),y-(on?2:0),on?14:10,on?8:3.6);
+          });
           U.bar(c,34,280,252,5,(s.speed-1)/3,s.speed>3?C.bad:C.good);
         });
     },(s,dt,p,m)=>{
@@ -1027,10 +1102,11 @@
 
   // Route two bindings into one action. The pointer pads can latch for touch.
   define('input-actions',lab('Tap each pad to toggle it, or hold Space and X',
-    'Turn on both pads, then turn them off in the same order. The upper runner spends a jump per binding. The lower runner spends one per combined press.',
+    'Both robots get the same two buttons. Hold the left one down, then the right one as well, and count the jumps.',
     [toggle('bind','Bind the second pad to jump')],
     (c,s,p,h)=>{
-      U.lanes(c,h,s.lanes.map((a,i)=>({label:i?'Combined action':'Separate buttons',verdict:a.count+' jumps'})),
+      U.lanes(c,h,s.lanes.map((a,i)=>({label:i?'both buttons mean one action: jump':'every button makes him jump',good:!!i,verdict:a.count+(a.count===1?' jump':' jumps'),
+        caption:i?'he jumps when the first button goes down, and the second adds nothing':'the second button starts another jump, although the first is still down'})),
         (ctx,w,hh,i)=>{
           outdoors(c,w,138);
           const a=s.lanes[i];
@@ -1042,6 +1118,7 @@
             shape(c,x-44,y,88,113-y,s.held[j]?color:C.mute,C.bg2);
             if(!j||p.bind)arrow(c,x,y-5,x,y-32,color,4);
             else line(c,[x-12,y-15],[x+12,y-15],C.mute,4);
+            U.text(c,s.held[j]?'held':j?'button 2':'button 1',x,142,C.ink,12,'center');
           }
         });
     },(s,dt,p,m,input)=>{
@@ -1061,11 +1138,11 @@
     },()=>({t:0,pad:[false,false],held:[false,false],lanes:list(2,()=>({count:0,time:1}))})));
 
   define('camera-system',lab('Drag the runner across the flag and back',
-    'The boss shot activates past the flag. The upper view cuts immediately. The lower view starts each handoff at the last displayed view. The bar tracks the blend.',
+    'Past the flag, the shot of the boss becomes more important than the shot that follows the runner. The upper camera jumps to it. The lower one moves over, and when you turn back halfway it starts from the picture you see. The bar shows how far the move is.',
     [range('duration','Blend time',.1,2,1,.1,' s'),range('priority','Boss priority',5,25,20)],
     (c,s,p,h)=>{
       const views=[s.winner.x,s.camera];
-      U.lanes(c,h,views.map((x,i)=>({label:i?'Rebased blend':'Hard cut',verdict:s.winner.name+'  ·  camera '+round(x)+' px'})),
+      U.lanes(c,h,views.map((x,i)=>({label:i?'move over to the new shot':'cut to the new shot',good:!!i,verdict:s.winner.id?'the boss has the camera':'the runner has the camera'})),
         (ctx,w,hh,i)=>{
           const x=views[i];
           outdoors(c,640,131,x,'night');
@@ -1111,7 +1188,7 @@
     }
   }
   define('save-migrations',lab('Tap an inventory slot to load it after a patch',
-    'The top row is the historical inventory. A direct lookup reads today’s reordered catalog. Migration uses the original catalog, then adds quantity. Future versions stay untouched.',
+    'The save holds a number, and the item list was sorted after the player saved. Compare the three rows: the middle one should show the same item as the top one.',
     [option('version','Fixture',['v1 slot','v2 key','v3 zero count','v4 unknown','Bad slot'])],
     (c,s,p,h)=>{
       const slot=s.slot??[2,1,0][floor(s.t/2)%3];
@@ -1121,9 +1198,10 @@
       const raw=JSON.parse(bytes), migrated=migrate(bytes);
       const naive={key:raw.key??today[raw.slot],count:raw.count||1};
       const rows=[{key:catalog[slot]},naive,migrated];
-      U.lanes(c,h,rows.map((a,i)=>({label:['Historical catalog','Read as current','Migrate and validate'][i],
-        verdict:i===0?'Saved slot '+(raw.slot??slot):a?.key?a.key+' × '+a.count:i===1?'Invalid item':'Rejected  ·  bytes preserved',
-        verdictGood:i===0?undefined:i===2||!!migrated&&a.key===migrated.key&&a.count===migrated.count})),
+      U.lanes(c,h,rows.map((a,i)=>({label:['what the player saved','looked up in today’s list','turned into a name first'][i],good:[null,false,true][i],
+        caption:['in the old list, every item had this place','the list was sorted since, so the same number means another item','the old list says which item the number meant, and the name keeps its meaning'][i],
+        verdict:i===0?'saved as number '+(raw.slot??slot):a?.key?a.key+' × '+a.count:i===1?'Invalid item':'Rejected  ·  bytes preserved',
+        verdictGood:i===0?null:i===2||!!migrated&&a.key===migrated.key&&a.count===migrated.count})),
         (ctx,w,hh,i)=>{
           U.gridBg(c,w,hh,24);
           const keys=i?today:catalog;
@@ -1155,15 +1233,20 @@
     return 'Budget exhausted';
   }
   define('script-vm',lab('Tap to toggle a self-jump in the upper patrol',
-    'Each block is an instruction. The red outline is the next program counter. Blue moves, purple waits and green jumps. A pink jump loops to itself. Each guard has its own budget.',
+    'Each block is one instruction, and the outlined one comes next. Both guards share the list, but each keeps its own place in it. When the upper jump turns pink it leads back to itself: that guard is stuck, and the lower one walks on.',
     [range('budget','Instructions per tick',1,12,4),range('hz','Tick rate',1,12,4,1,' Hz')],
     (c,s,p,h)=>{
-      U.lanes(c,h,s.guards.map((a,i)=>({label:'Guard '+(i+1)+'  ·  PC '+a.pc,
-        verdict:a.status+'  ·  '+a.used+'/'+p.budget+' instructions',verdictGood:a.status!=='Budget exhausted'})),
+      U.lanes(c,h,s.guards.map((a,i)=>{
+        const stuck=a.status==='Budget exhausted',broken=!i&&s.loop;
+        return {label:broken?'this script jumps to itself forever':'this script is right',good:!broken,
+          verdict:stuck?'stopped after '+a.used+' instructions':a.status==='Waiting'?'waits, and reads nothing':'read '+a.used+' and then paused',verdictGood:!stuck,
+          caption:broken?'without the limit of '+p.budget+' per tick, this loop would freeze the whole game':'at a wait the guard stops reading, and later goes on from the same block'};
+      }),
         (ctx,w,hh,i)=>{
           const a=s.guards[i];
           outdoors(c,640,135,0,'night');U.wall(c,348,39,30,96);
           hero(c,a.x,135,{h:62,color:i?C.good:C.info,face:a.dir});
+          shape(c,394,44,236,80,C.bg);
           patrol.forEach(([op],j)=>{
             const color=op==='MOVE'?C.info:op==='WAIT'?C.violet:!i&&s.loop?C.bad:C.good;
             const x=403+44*j;
@@ -1172,6 +1255,7 @@
             if(op==='WAIT')for(const d of [11,21])shape(c,x+d,78,5,24,color);
             else if(op==='MOVE')arrow(c,x+17-11*patrol[j][1],90,x+17+11*patrol[j][1],90,color,4);
             else {circle(c,x+17,90,10,null,color);arrow(c,x+25,84,x+14,80,color,3);}
+            U.text(c,op.toLowerCase(),x+17,58,C.ink,11,'center');
           });
         });
     },(s,dt,p,m)=>{

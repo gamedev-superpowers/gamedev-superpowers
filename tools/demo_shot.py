@@ -5,7 +5,7 @@ so a demo can be checked before its lesson exists. For each slug it runs the dem
 with default values, a click and key press, and every parameter at its min and max,
 and reports any exception. Then it saves a film strip at the requested times.
 
-Usage: python tools/demo_shot.py SLUG[,SLUG...] OUT.png [--at 0.5,2,4]
+Usage: python tools/demo_shot.py SLUG[,SLUG...] OUT.png [--at 0.5,2,4] [--big]
 Needs Playwright and Edge or Chromium (pip install playwright).
 """
 import argparse
@@ -14,8 +14,7 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-PAGE = (ROOT / "tools/demo-test.html").as_uri()
+from browser import DEMO_TEST, launch
 
 
 def main():
@@ -26,21 +25,17 @@ def main():
     parser.add_argument("--big", action="store_true", help="capture frames at full 640 px width")
     options = parser.parse_args()
     with sync_playwright() as playwright:
-        args = ["--allow-file-access-from-files", "--enable-gpu", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
-        try:
-            browser = playwright.chromium.launch(channel="msedge" if sys.platform == "win32" else None, args=args)
-        except Exception:
-            browser = playwright.chromium.launch(args=args)
+        browser = launch(playwright, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist")
         page = browser.new_page(viewport={"width": 1400, "height": 900})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        page.goto(f"{PAGE}#{options.slugs}@{options.at}")
+        page.goto(f"{DEMO_TEST}#{options.slugs}@{options.at}")
         page.wait_for_function("window.DONE", timeout=120000)
         page.evaluate("document.fonts.ready")
         log = page.inner_text("#log")
         print(log)
-        missing = [s for s in options.slugs.split(",") if s not in log]
+        missing = [s for s in options.slugs.split(",") if s not in log.split()]
         if missing:
             print("NOT DEFINED:", ", ".join(missing))
         if errors:

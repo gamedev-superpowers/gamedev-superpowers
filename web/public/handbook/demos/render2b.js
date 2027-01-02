@@ -305,7 +305,7 @@ void main(){
         caption: 'Click anything to rack focus to it. Open the aperture (smaller f-number) or use a longer lens and the blur grows.' }], () => {});
       const g = fx.program('r2gather', GATHER), base = { coc: CO, img: A, samples: P.samples, maxR, ev: 0.9 };
       drawWipe(ctx, fx, w, h, 0, TOP, W, viewH, S.split, () => fx.pass(g, { ...base, naive: 1 }, null, w, h), () => fx.pass(g, { ...base, naive: 0 }, null, w, h));
-      splitLine(ctx, S.split * W, TOP, viewH, 'own circle only', 'scatter as gather');
+      splitLine(ctx, S.split * W, TOP, viewH, 'color leaks at edges', 'edges kept');
       const fx0 = S.fuv[0] * W, fy0 = TOP + (1 - S.fuv[1]) * viewH;
       ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; ctx.strokeRect(fx0 - 7, fy0 - 7, 14, 14); ctx.lineWidth = 1;
     },
@@ -345,7 +345,7 @@ void main(){
     float t=mix(-1.,1.,(float(i)+j+1.)/(samples+1.));
     vec2 Y=X+vN*t*.5; float d=length(Y-X);
     vec3 vy3=texelFetch(vel,ivec2(clamp(Y,vec2(0.),res-1.)),0).rgb; float lY=min(length(vy3.rg*shutter),K), zY=vy3.b;
-    float f=zcmp(zX,zY), b=zcmp(zY,zX);
+    float f=zcmp(zY,zX), b=zcmp(zX,zY); // f: the sample is in front. Depth grows away from the camera here, unlike in the paper
     float a=f*cone(d,lY)+b*cone(d,lX)+cyl(d,lY)*cyl(d,lX)*2.;
     sum+=a*texture(img,Y/res).rgb; w+=a;
   }
@@ -355,10 +355,10 @@ void main(){
     h: 310,
     fidelity: 'live-gpu',
     tip: 'Drag to wipe between the two',
-    hint: 'The camera pans and the cross spins. Each frame writes a velocity buffer (how far every pixel moved since the last frame, in pixels) next to the color. Left: blur each pixel along its own velocity. The spinning cross smears inside its own outline, but the blur stops dead at its silhouette, because the background pixels around it are not moving. Right: McGuire\'s reconstruction filter. It takes the largest velocity in each 8 x 8 tile and its neighbors, then gathers along that, with depth tests deciding who covers whom. Now the cross smears out over the background as a real shutter would.',
+    hint: 'The camera pans and the cross spins. Each frame writes a velocity buffer (how far every pixel moved since the last frame, in pixels) next to the color. Left: blur each pixel along its own velocity. The spinning cross smears inside its own outline, but the blur stops dead at its silhouette, because the background pixels around it are not moving. Right: McGuire\'s reconstruction filter. It takes the largest velocity in each 12 x 12 tile and its neighbors, then gathers along that, with depth tests deciding who covers whom. Now the cross smears out over the background as a real shutter would.',
     params: [
       { k: 'shutter', label: 'Shutter angle', min: 0, max: 360, step: 15, v: 180, unit: '°' },
-      { k: 'spin', label: 'Spin speed', min: 0, max: 30, step: 1, v: 18, unit: ' rad/s' },
+      { k: 'spin', label: 'Spin speed', min: 0, max: 30, step: 1, v: 24, unit: ' rad/s' },
       { k: 'pan', label: 'Camera pan', min: 0, max: 2, step: 0.1, v: 0.5 },
       { k: 'samples', label: 'Taps per pixel', min: 4, max: 32, step: 1, v: 15 },
     ],
@@ -367,8 +367,8 @@ void main(){
     draw(ctx, S, P, W, H) {
       const fx = needGL(ctx, W, H); if (!fx) return;
       U.clear(ctx, H); S.frame++;
-      const viewH = H - TOP - FOOT, w = W / 2, h = viewH / 2, dt = 1 / 60, Kt = 12;
-      const camAt = (t) => { const x = Math.sin(t * 0.8) * 0.6 * P.pan; return { cp: [x + 0.2, 1.0, 0.4], ct: [0.35 + Math.sin(t * 0.8 + 0.6) * 1.6 * P.pan, 0.8, -6] }; };
+      const viewH = H - TOP - FOOT, w = W / 2, h = viewH / 2, dt = 1 / 60, Kt = 12, SPIN_Z = -3.4; // where the scene shader puts the cross
+      const camAt = (t) => { const x = Math.sin(t * 0.8) * 0.6 * P.pan; return { cp: [x + 0.2, 1.0, SPIN_Z + 2.2], ct: [0.35 + Math.sin(t * 0.8 + 0.6) * 1.6 * P.pan, 0.8, -6] }; };
       const c = camAt(S.t), pc = camAt(S.t - dt), spin = S.t * P.spin, pspin = (S.t - dt) * P.spin;
       const sc = fx.program('r2scene', SCENE), A = fx.target('r2mbA', w, h), V = fx.target('r2mbV', w, h);
       const u = sceneUniforms(c, pc, spin, pspin, { mirror: 0 });
@@ -377,12 +377,12 @@ void main(){
       const T1 = fx.target('r2mbT', tw, th), N1 = fx.target('r2mbN', tw, th);
       fx.pass(fx.program('r2tile', TILEMAX), { vel: V, K: Kt, shutter: sh }, T1, tw, th);
       fx.pass(fx.program('r2nbr', NEIGHBOR), { tile: T1 }, N1, tw, th);
-      const tip = (P.spin * 0.75 * sh / 60) * (h / (2 * 0.48 * 3.8)) * 2;
+      const tip = (P.spin * 0.75 * sh / 60) * (h / (2 * 0.48 * 2.2)) * 2;
       U.lanes(ctx, H, [{ label: `shutter ${P.shutter}° · ${Kt}×${Kt} tiles`, good: true, verdict: `cross tips move ~${tip.toFixed(1)} px per exposure`,
         caption: 'A 180° shutter blurs over half the frame time, like film. 0° is a still, 360° blurs the whole frame. The blur is capped at one tile (12 px here).' }], () => {});
       const r = fx.program('r2recon', RECON), base = { img: A, vel: V, nmax: N1, samples: P.samples, shutter: sh, K: Kt, ev: 0.9, frame: S.frame % 64 };
       drawWipe(ctx, fx, w, h, 0, TOP, W, viewH, S.split, () => fx.pass(r, { ...base, naive: 1 }, null, w, h), () => fx.pass(r, { ...base, naive: 0 }, null, w, h));
-      splitLine(ctx, S.split * W, TOP, viewH, 'own velocity', 'tile max + depth');
+      splitLine(ctx, S.split * W, TOP, viewH, 'moving pixels only', 'neighbors too');
     },
   });
 
@@ -712,7 +712,7 @@ void main(){
     h: 320,
     fidelity: 'live-gpu',
     tip: 'Drag on the left view to orbit',
-    hint: 'The atlas on the right is real: the tree was rendered once from 64 directions over a half-sphere and packed in an 8 x 8 grid (hemi-octahedral layout). Trees beyond the switch distance are a single camera-facing quad that looks up the atlas cell for the direction you see them from. Orbit and watch the highlighted cell move. A single billboard view turns to face you like a cardboard cutout and looks flat from above; blending the four nearest views hides the jumps between cells.',
+    hint: 'Every tree in the distance is a flat picture. The tree was photographed once from 64 directions, and the frame on the right marks the picture that fits your view. Orbit and watch it move. Then choose the single picture and look from above: it turns to you like a piece of cardboard.',
     params: [
       { k: 'mode', label: 'Far trees', type: 'select', options: MODES, v: MODES[0] },
       { k: 'near', label: 'Switch distance', min: 0, max: 60, step: 1, v: 14, unit: ' m' },
@@ -758,6 +758,7 @@ void main(){
       S.trees.count = nm; S.imps.count = ni; S.trees.instanceMatrix.needsUpdate = S.imps.instanceMatrix.needsUpdate = true;
       S.mat.uniforms.mode.value = mode === 0 ? 2 : mode === 1 ? 1 : 0; S.mat.uniforms.camPos.value.copy(cam.position);
       const bh = H - 2 * TOP;
+      S.acam.right = 1.2 * 319 / bh; S.acam.left = -S.acam.right; S.acam.updateProjectionMatrix(); // square cells, or the frame marks the wrong one
       GL.renderViews(ctx, 0, TOP, W, bh, [[S.scene, cam, 0, 0, 319, bh], [S.ascene, S.acam, 321, 0, 319, bh]]);
       // highlight the atlas cell the center tree uses
       const V = cam.position.clone().sub(new T.Vector3(0, 1.45, 0)).normalize(); let gx, gy;
@@ -767,10 +768,10 @@ void main(){
       if (mode !== 3) { ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.strokeRect(ax + gx * cs, ay + (FR - 1 - gy) * cs, cs, cs); ctx.lineWidth = 1; }
       const meshTris = S.spots.length * treeTris, now = nm * treeTris + ni * 2;
       U.pair(ctx, H, [
-        { label: mode === 3 ? 'every tree a full mesh' : `${nm} meshes near, ${ni} impostors far`, good: mode !== 2 && mode !== 3,
-          verdict: `${now.toLocaleString('en-US')} triangles (all meshes: ${meshTris.toLocaleString('en-US')})`,
+        { label: mode === 3 ? 'every tree a full model' : `${nm} models near, ${ni} pictures far`, good: mode !== 2 && mode !== 3,
+          verdict: `${now.toLocaleString('en-US')} triangles instead of ${meshTris.toLocaleString('en-US')}`,
           caption: mode === 2 ? 'One captured view, turned to face you: fine from the side, flat as cardboard from above.' : mode === 3 ? 'Every tree costs its full triangle count, even when it covers a few pixels.' : 'Far trees are two triangles each and still show the side of the tree you are looking at.' },
-        { label: `atlas · ${FR}×${FR} views of one tree`, good: true, verdict: `${FR * CELL}² texels · cell (${gx}, ${gy}) in use`,
+        { label: `${FR * FR} pictures of one tree`, good: true, verdict: mode === 3 ? 'not used' : 'framed: the view from here',
           caption: 'Each cell is the tree seen from one direction on a half-sphere. The cell with the red frame is the one the center tree shows right now.' },
       ], () => {});
     },
@@ -857,7 +858,7 @@ void main(){
       const f = done[n - 1];
       if (f && X(f.m0) > x0) {
         const y = yd + 34; ctx.strokeStyle = C.ink; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(X(f.m0), y0 + 6); ctx.lineTo(X(f.m0), y); ctx.lineTo(X(f.p), y); ctx.lineTo(X(f.p), yd + 20); ctx.stroke(); ctx.setLineDash([]);
-        U.tag(ctx, (X(f.m0) + X(f.p)) / 2, y + 2, `frame ${f.i % 100}: ${(f.p - f.m0).toFixed(0)} ms from input to screen`, C.ink);
+        U.tag(ctx, U.clamp((X(f.m0) + X(f.p)) / 2, 110, W - (U.phone ? 150 : 112)), y + 18, `frame ${f.i % 100}: ${(f.p - f.m0).toFixed(0)} ms from input to screen`, C.ink);
       }
       ctx.fillStyle = C.ink; ctx.fillRect(x1 - 1, y0, 2, yd + 22 - y0);
     },
@@ -1003,7 +1004,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'A 2D outline stands in for a 3D mesh: the cluster hierarchy, simplification, error bounds and per-cluster LOD cut are computed for real, but on a polyline and with a tree of clusters, where Nanite uses a DAG of triangle clusters.',
     tip: 'Drag on the left view to move the camera',
-    hint: 'The outline has 2,048 segments, cut into clusters of 16. Every level up the hierarchy merges two neighboring clusters and simplifies the pair back down to 16 segments, keeping the shared ends fixed, and records how far the simplified line strays from the original. Each frame, every part of the outline picks the coarsest cluster whose error, projected to the screen from the camera, is under the threshold. Clusters near the camera come from the bottom of the tree, far ones from the top. Turn off locking: clusters simplified on their own move their ends, and cracks open between them.',
+    hint: 'Near the camera the outline is made of fine pieces, and far from it of coarse ones, inside one object. Each piece may be wrong by less than a pixel on screen, so the change does not show. Drag the camera around, or allow a bigger error. Then unlock the ends of the pieces and see the cracks open.',
     params: [
       { k: 'tau', label: 'Error threshold', min: 0.25, max: 8, step: 0.25, v: 1, unit: ' px' },
       { k: 'lock', label: 'Lock shared cluster ends', type: 'bool', v: true },
@@ -1030,9 +1031,9 @@ void main(){
       const gaps = [];
       for (let i = 0; i < order.length; i++) { const a = order[i], b = order[(i + 1) % order.length], pa = a.pts[a.pts.length - 1], pb = b.pts[0]; if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) > 0.01) gaps.push([pa, pb]); }
       U.pair(ctx, H, [
-        { label: `${cut.length} clusters from ${used.size} levels`, good: !gaps.length, verdict: gaps.length ? `${gaps.length} cracks between clusters` : `${segs} of ${N0.toLocaleString('en-US')} segments · worst error ${maxPx.toFixed(2)} px`,
+        { label: `one outline, ${used.size} levels of detail`, good: !gaps.length, verdict: gaps.length ? `${gaps.length} cracks between clusters` : `${segs} of ${N0.toLocaleString('en-US')} segments · off by ${maxPx.toFixed(1)} px at most`,
           caption: gaps.length ? 'Each cluster was simplified alone and moved its ends, so neighbors no longer meet.' : 'Color shows the level each part of the outline came from. Move the camera and the fine clusters follow it.' },
-        { label: 'cluster hierarchy · the cut drawn this frame', good: true, verdict: `level 0 has ${N0 / CS} clusters, the top has 1`,
+        { label: 'which level each piece comes from', good: true, verdict: 'fine at the bottom, coarse at the top',
           caption: 'Each row is one level: 128 clusters at the bottom, 1 at the top. Lit cells are the clusters drawn now; together they cover the outline exactly once.' },
       ], (c, w, t, b, i) => {
         if (i === 0) {
@@ -1041,7 +1042,7 @@ void main(){
           for (const cl of cut) { c.strokeStyle = HUES[cl.k]; c.lineWidth = 2; c.beginPath(); cl.pts.forEach((p, n) => n ? c.lineTo(ox + p[0] * s, oy + p[1] * s) : c.moveTo(ox + p[0] * s, oy + p[1] * s)); c.stroke(); }
           c.lineWidth = 1;
           for (const [a, bb] of gaps) { U.circle(c, ox + (a[0] + bb[0]) / 2 * s, oy + (a[1] + bb[1]) / 2 * s, 4, null, C.bad); }
-          U.circle(c, ox + cx * s, oy + cy * s, 5, C.ink, C.bg);
+          U.circle(c, ox + cx * s, oy + cy * s, 5, C.ink, C.bg); U.text(c, 'camera', ox + cx * s, oy + cy * s + 18, C.ink, 11, 'center');
           return;
         }
         const top = TOP + 14, rowH = (b - top - 8) / CL;
@@ -1098,7 +1099,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'Builds real meshlets (greedy by adjacency, with vertex and triangle limits) and their normal cones in JavaScript, and culls them per frame as a task shader would; the drawing is a 2D canvas, not a mesh-shader pipeline.',
     tip: 'Drag to turn the mesh',
-    hint: 'The torus is 4,608 triangles split into meshlets: small groups of up to 64 vertices and the triangle limit you choose, grown from neighbors so they share vertices. Each meshlet keeps a cone that bounds its normals. Before any vertex is touched, a task shader tests the cone: if every normal in it points away from the camera, the whole meshlet is skipped. Right: the same mesh seen from behind, with skipped meshlets in pink and the ones outside the zoomed view in gray.',
+    hint: 'Each color on the left is a meshlet, a small group of neighboring triangles. On the right you look at the back: the pink groups face away from the camera, so the GPU drops them before it touches a single vertex. Make the groups smaller and more of them can be dropped. Zoom in and the ones outside the picture turn gray and go too.',
     params: [
       { k: 'maxT', label: 'Triangles per meshlet', type: 'select', options: ['32', '64', '124', '256'], v: '124' },
       { k: 'cone', label: 'Cone culling', type: 'bool', v: true },
@@ -1133,16 +1134,16 @@ void main(){
           if (n[2] > 0) continue; list.push({ p, z: (p[0][2] + p[1][2] + p[2][2]) / 3, k, l: 0.45 + 0.55 * Math.max(0, -n[2]) }); } });
         list.sort((a, b) => b.z - a.z);
         for (const tri of list) {
-          const st = state[tri.k], base = st === 1 ? C.bad : st === 2 ? C.line : HUES[(tri.k * 5) % HUES.length];
+          const st = state[tri.k], base = st === 1 ? C.bad : st === 2 ? C.line : side ? (tri.k % 2 ? '#4f7480' : '#45656f') : HUES[(tri.k * 5) % HUES.length]; // from behind, color means skipped and nothing else
           c.fillStyle = base; c.globalAlpha = tri.l * (side && st ? 0.9 : 1);
           c.beginPath(); tri.p.forEach((q, i) => { const x = ox + q[0] * (side ? 84 : scale), y = mid + q[1] * (side ? 84 : scale); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.fill();
         }
         c.globalAlpha = 1;
       };
       U.pair(ctx, H, [
-        { label: `${ML.list.length} meshlets of up to 64 vertices, ${P.maxT} triangles`, good: true, verdict: `${drawnT.toLocaleString('en-US')} of ${M.T.length.toLocaleString('en-US')} triangles reach the rasterizer · ${drawnV.toLocaleString('en-US')} vertices shaded`,
+        { label: `one mesh, cut into ${ML.list.length} groups`, good: true, verdict: `${drawnT.toLocaleString('en-US')} of ${M.T.length.toLocaleString('en-US')} triangles processed`,
           caption: 'Each color is one meshlet. Only meshlets that pass the task-shader tests run their vertices.' },
-        { label: 'the same mesh seen from behind', good: coneN > 0 || !P.cone, verdict: `${coneN} skipped by cone · ${frN} outside the view`,
+        { label: 'the same mesh from behind', good: P.cone, verdict: `${coneN + frN} of ${ML.list.length} groups skipped`,
           caption: P.cone ? 'Pink meshlets face away from the camera and never run a single vertex. Smaller meshlets have tighter cones, so more of them get skipped.' : 'Without cone culling every on-screen meshlet runs, and the back faces are only thrown away one triangle at a time by the rasterizer.' },
       ], (c, w, t, b, i) => {
         if (i === 0) { c.save(); c.beginPath(); c.rect(0, t, w, b - t); c.clip(); drawMesh(c, half, S.yaw, S.pitch, false); c.restore(); return; }
@@ -1178,8 +1179,10 @@ uniform sampler2D img, rate; uniform float ev, full, overlay;
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); float r=full>.5?1.:floor(texelFetch(rate,p/8,0).g*4.+.5);
   ivec2 q=(p/int(r))*int(r)+int(r)/2;
-  vec3 c=srgb(aces(texelFetch(img,q,0).rgb*ev));
-  if(overlay>.5&&full<.5){ vec3 t=r>3.?c_bad:r>1.?c_yellow:vec3(0.); if(r>1.) c=mix(c,t,.35); ivec2 e=p%8; if(e.x==0||e.y==0) c*=.75; }
+  vec4 me=texelFetch(img,p,0), s=texelFetch(img,q,0);
+  if(abs(me.a-s.a)>.15*abs(me.a)) s=me; // another surface: the hardware shades each one in the block on its own, so its edge stays sharp
+  vec3 c=srgb(aces(s.rgb*ev));
+  if(overlay>.5&&full<.5){ vec3 t=r>3.?c_accent:r>1.?c_yellow:vec3(0.); if(r>1.) c=mix(c,t,.35); ivec2 e=p%8; if(e.x==0||e.y==0) c*=.75; }
   o=vec4(c,1.);
 }`;
   define('variable-rate-shading', {
@@ -1187,7 +1190,7 @@ void main(){
     fidelity: 'model',
     modelNote: 'The rate image and the coarse shading are computed by real fragment shaders, but WebGL has no VRS hardware: each coarse pixel copies one shaded sample, so you see the result and the share of work saved, not a measured speedup.',
     tip: 'Drag to wipe between full rate and VRS',
-    hint: 'Left of the line every pixel runs the pixel shader. Right of the line the screen is cut into 8 x 8 tiles and each tile picks a shading rate: flat sky and soft floor get one shade per 2 x 2 or 4 x 4 pixels, edges and texture detail keep one per pixel. Geometry edges stay sharp because the depth buffer is still full resolution; only the shading is coarse. Turn on the overlay: yellow tiles shade at 2 x 2, red at 4 x 4.',
+    hint: 'Left of the line every pixel runs the pixel shader. Right of the line the screen is cut into 8 x 8 tiles and each tile picks a shading rate: flat sky and soft floor get one shade per 2 x 2 or 4 x 4 pixels, edges and texture detail keep one per pixel. Geometry edges stay sharp because the depth buffer is still full resolution; only the shading is coarse. In the overlay, yellow tiles run it once for 2 x 2 pixels and red ones once for 4 x 4. Switch the overlay off and try to see where the picture got coarser.',
     params: [
       { k: 'mode', label: 'Rate from', type: 'select', options: ['image contrast', 'distance from center (foveated)', 'everything at 2 x 2'], v: 'image contrast' },
       { k: 'thresh', label: 'Contrast threshold', min: 0.01, max: 0.2, step: 0.005, v: 0.08 },
@@ -1203,13 +1206,14 @@ void main(){
       fx.pass(fx.program('r2scene', R.SCENE), R.sceneUniforms(c, c, S.t * 0.6, S.t * 0.6, { mirror: 1 }), A, w, h);
       const mode = ['image contrast', 'distance from center (foveated)', 'everything at 2 x 2'].indexOf(P.mode);
       fx.pass(fx.program('r2vrsTile', VRS_TILE), { img: A, thresh: P.thresh, mode, ev: 0.9, focus: [0.5, 0.5] }, T, T.w, T.h);
-      if (S.frame % 8 === 1) S.work = R.readMean(fx, 'r2vrsRead', T, T.w, T.h)[0];
-      U.lanes(ctx, H, [{ label: `rate from ${P.mode} · 8 × 8 tiles`, good: S.work < 0.7, verdict: `pixel shader runs for ${Math.round(S.work * 100)}% of pixels`,
+      if (S.frame % 8 === 1) S.work = R.readMean(fx, 'r2vrsRead', T, T.w, T.h)[0] || S.work; // 0 while the shader is still being built
+      U.lanes(ctx, H, [{ label: `rate from ${P.mode} · 8 × 8 tiles`, good: S.work < 0.7, verdict: S.work < 1 ? `pixel shader runs for ${Math.round(S.work * 100)}% of pixels` : '',
         caption: mode === 0 ? 'Only flat, low-contrast tiles are coarsened, so the saving depends on the scene. Raise the threshold to save more and watch where it starts to show.' :
           mode === 1 ? 'Foveated: full rate in the middle where the eye looks, coarse at the edges. Built for VR headsets with eye tracking.' : 'A fixed 2 x 2 rate everywhere saves 75% of the shading and blurs every texture: what a lower render resolution with sharp edges looks like.' }], () => {});
       const prog = fx.program('r2vrsOut', VRS_OUT), base = { img: A, rate: T, ev: 0.9, overlay: P.overlay ? 1 : 0 };
       R.drawWipe(ctx, fx, w, h, 0, R.TOP, W, viewH, S.split, () => fx.pass(prog, { ...base, full: 1 }, null, w, h), () => fx.pass(prog, { ...base, full: 0 }, null, w, h));
       R.splitLine(ctx, S.split * W, R.TOP, viewH, 'full rate', 'variable rate');
+      if (P.overlay) [['one per 2 × 2', C.yellow], ['one per 4 × 4', C.accent]].forEach(([words, color], k) => U.tag(ctx, W - 10, H - R.FOOT - 34 + k * 22, words, color, 'right'));
     },
   });
 
@@ -1250,7 +1254,7 @@ void main(){
       U.lanes(ctx, H, [
         { label: `${outFps} frames per second on screen`, good: outFps >= 60, verdict: P.gen ? `${P.fps} rendered + ${P.fps} generated` : `${P.fps} rendered`,
           caption: 'Filled: rendered. Hollow: generated. The faint ring is the true path.' },
-        { label: 'when each frame is made and shown', good: realLat < 60, verdict: `input to screen ${realLat.toFixed(0)} ms`,
+        { label: 'when each frame is made and shown', good: realLat < 60, verdict: `input to screen ${realLat.toFixed(0)} ms` + (P.gen ? `, ${(2 * T + q).toFixed(0)} without` : ''),
           caption: P.gen ? 'Frame generation adds half a rendered frame plus its own cost to the delay, so it feels like the rendered rate, not the shown rate.' : 'Without generation the newest frame goes to the screen as soon as the GPU finishes it.' },
       ], (c, w, h, i) => {
         if (i === 0) {
@@ -1313,37 +1317,37 @@ void main(){
     return nW;
   }
   define('gpu-architecture', {
-    h: 330,
+    h: 400,
     fidelity: 'model',
     modelNote: 'A cycle-by-cycle model of one warp scheduler (one issue per cycle, fixed memory latency, register-limited occupancy) with round numbers from current GPUs; it runs in JavaScript and is not a measurement of your GPU.',
-    hint: 'Each row is one warp: 32 threads that run the same instruction together. The scheduler can issue one instruction per cycle, so it hunts for a warp that is not waiting. Every warp loads from memory (orange), then needs that value for its next few math instructions, so it sleeps for hundreds of cycles (dark). With many warps resident, another one is always ready and the math units stay busy (green). Give each thread more registers and fewer warps fit, the gaps open up, and the same code runs slower. That is occupancy.',
+    hint: 'Both halves run the same shader. Each row is one warp, a group of 32 threads. It asks memory for a value, sleeps until the answer comes (dark), then does its math (green). The bar under the rows is what the math units do in total. Give each thread more registers and fewer warps fit, so there is nobody to switch to and the bar turns pink.',
     params: [
-      { k: 'regs', label: 'Registers per thread', min: 24, max: 255, step: 1, v: 32 },
+      { k: 'regs', label: 'Top: registers per thread', min: 24, max: 255, step: 1, v: 96 },
       { k: 'lat', label: 'Memory latency', min: 50, max: 800, step: 10, v: 400, unit: ' cycles' },
       { k: 'alu', label: 'Math instructions per load', min: 1, max: 60, step: 1, v: 24 },
     ],
-    init: () => ({ acc: 0, rr: 0 }),
-    update(S, dt) { S.acc += dt * 700; },
+    init(P) { const S = { L: [0, 1].map(() => ({ acc: HIST, rr: 0 })) }; this.update(S, 0, P); return S; },
+    update(S, dt, P) { S.L.forEach((s, i) => { s.acc += dt * 350; gaSim({ ...P, regs: i ? 32 : P.regs }, s); }); },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const nW = gaSim(P, S), busy = S.hist.length ? S.hist.reduce((a, r) => a + (r.some((v) => v === 1 || v === 4) ? 1 : 0), 0) / S.hist.length : 0;
-      const ideal = Math.min(1, nW * (P.alu + 1) / (P.lat + P.alu + 1));
-      U.lanes(ctx, H, [{ label: `${nW} warps fit (${nW * 32} threads) at ${P.regs} registers each`, good: busy > 0.8,
-        verdict: `math units busy ${Math.round(busy * 100)}% · best possible ${Math.round(ideal * 100)}%`,
-        caption: busy > 0.8 ? 'Enough warps to cover the memory latency: while some wait, others compute.' : `Each warp waits ${P.lat} cycles per load but brings only ${P.alu + 1} instructions of work; ${Math.ceil((P.lat + P.alu + 1) / (P.alu + 1))} warps would hide it. Use fewer registers or do more math per load.` }], () => {});
-      const x0 = 64, x1 = W - 12, y0 = TOP + 14, rowH = Math.min(14, (H - y0 - 64) / MAXW), cw = (x1 - x0) / HIST;
-      const col = [C.bg2, C.good, '#2a3431', C.bg2, C.accent];
-      for (let i = 0; i < MAXW; i++) {
-        const y = y0 + i * rowH;
-        U.text(ctx, i < nW ? `warp ${i}` : '', 12, y + rowH - 3, C.mute, 9);
-        if (i >= nW) { ctx.fillStyle = '#121a18'; ctx.fillRect(x0, y + 1, x1 - x0, rowH - 2); continue; }
-        ctx.fillStyle = col[2]; ctx.fillRect(x0, y + 1, x1 - x0, rowH - 2);
-        S.hist.forEach((r, k) => { const v = r[i]; if (v === 3 || v === 2) return; ctx.fillStyle = col[v]; ctx.fillRect(x0 + k * cw, y + 1, Math.max(1, cw), rowH - 2); });
-      }
-      const yb = y0 + MAXW * rowH + 10;
-      U.text(ctx, 'issue', 12, yb + 10, C.mute, 10);
-      ctx.fillStyle = C.bad; ctx.fillRect(x0, yb, S.hist.length * cw, 12); S.hist.forEach((r, k) => { if (r.some((x) => x === 1 || x === 4)) { ctx.fillStyle = C.good; ctx.fillRect(x0 + k * cw, yb, Math.max(1, cw), 12); } });
-      let lx = x0; [['math', C.good], ['memory load', C.accent], ['waiting', '#2a3431'], ['no slot: registers full', '#121a18'], ['nothing issued', C.bad]].forEach(([n, c]) => { ctx.fillStyle = c; ctx.fillRect(lx, yb + 22, 9, 9); U.text(ctx, n, lx + 14, yb + 30, C.mute, 10); ctx.font = U.font(10.6); lx += ctx.measureText(n).width + 34; });
+      const works = (row) => row.some((v) => v === 1 || v === 4), needed = Math.ceil((P.lat + P.alu + 1) / (P.alu + 1));
+      const lanes = S.L.map((s, i) => {
+        const fit = s.W.length, busy = s.hist.length ? s.hist.filter(works).length / s.hist.length : 0;
+        return { label: `${i ? 32 : P.regs} registers per thread: ${fit} warp${fit === 1 ? '' : 's'} fit`, good: !!i, verdict: `math units busy ${Math.round(busy * 100)}%`, verdictGood: busy > 0.8,
+          caption: busy > 0.8 ? 'while some warps wait for memory, another one is always ready' : `about ${needed} warps would be needed to fill the wait for memory` };
+      });
+      U.lanes(ctx, H, lanes, (c, w, h, i) => {
+        const s = S.L[i], left = U.phone ? 78 : 64, wide = w - 12 - left, cw = wide / HIST, rowH = 7, top = TOP + 8, bar = top + MAXW * rowH + 6;
+        for (let k = 0; k < MAXW; k++) { c.fillStyle = k < s.W.length ? '#2f3d3a' : C.bg2; c.fillRect(left, top + k * rowH, wide, rowH - 1); }
+        c.fillStyle = C.bad; c.fillRect(left, bar, wide, 14);
+        // one rectangle per run of equal cycles, so the picture stays light to draw
+        const run = (at, color, y, tall) => { let from = -1; for (let n = 0; n <= s.hist.length; n++) { const on = n < s.hist.length && at(s.hist[n]); if (on && from < 0) from = n; if (!on && from >= 0) { c.fillStyle = color; c.fillRect(left + from * cw, y, Math.max(color === C.yellow ? 3 : 1.5, (n - from) * cw), tall); from = -1; } } };
+        s.W.forEach((_, k) => { run((row) => row[k] === 1, C.good, top + k * rowH, rowH - 1); run((row) => row[k] === 4, C.yellow, top + k * rowH, rowH - 1); });
+        run(works, C.good, bar, 14);
+        U.text(c, 'warps', left - 8, top + 12, C.mute, 11, 'right'); U.text(c, 'total', left - 8, bar + 11, C.mute, 11, 'right');
+        let x = left;
+        (i ? [['math', C.good], ['asks memory', C.yellow], ['waiting', '#2f3d3a']] : [['no room for a warp', C.bg2], ['nothing to do', C.bad]]).forEach(([name, color]) => { U.shape(c, x, bar + 23, 9, 9, color, C.line); U.text(c, name, x + 14, bar + 32, C.mute, 11); c.font = U.font(11); x += c.measureText(name).width * (U.phone ? 1.6 : 1) + 36; });
+      });
     },
   });
 
@@ -1701,7 +1705,7 @@ void main(){ vec2 d=uv-ball.xy; d.x*=res.x/res.y; float l=length(d); if(l>ball.z
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
       const R = bwPasses(P), bus = BUS[P.bus], ms = R.total / (bus * 1e9) * 1000, share = ms / 16.67;
-      const MB = (b) => (b / 1048576).toFixed(0);
+      const MB = (b) => (b / 1e6).toFixed(0);
       U.lanes(ctx, H, [
         { label: 'bytes moved per frame', good: null, verdict: `${MB(R.total)} MB · ${(R.total * 60 / 1e9).toFixed(1)} GB/s at 60 fps`,
           caption: `${(R.px / 1e6).toFixed(1)} million pixels × ${R.g} bytes of G-buffer, plus every read and write of the ${R.hdr}-byte HDR target.` },
@@ -1722,7 +1726,8 @@ void main(){ vec2 d=uv-ball.xy; d.x*=res.x/res.y; float l=length(d); if(l>ball.z
         let x = x0; for (const p of R.L) { const pw = Math.min(p.b / (bus * 1e9) * 1000 * scale, x1 - x); if (pw <= 0) break; c.fillStyle = p.hue; c.fillRect(x, y, Math.max(1, pw - 1), 34); x += pw; }
         const sweep = x0 + ((S.t * 0.6) % 1) * (x1 - x0); c.fillStyle = 'rgba(243,239,224,0.4)'; c.fillRect(sweep, y - 4, 1, 42);
         for (let m = 0; m <= 16; m += 4) { U.text(c, `${m} ms`, x0 + m * scale, y + 52, C.mute, 10, m ? 'center' : 'left'); c.fillStyle = C.line; c.fillRect(x0 + m * scale, y + 36, 1, 4); }
-        U.text(c, 'everything else: geometry, shading, shadows', Math.min(x + 8, x1 - 230), y + 22, C.mute, 10);
+        const rest = U.phone ? 'time left' : 'time left for everything else'; c.font = U.font(10.6, 500);
+        if (x1 - x > c.measureText(rest).width * (U.phone ? 1.5 : 1) + 16) U.text(c, rest, x + 8, y + 22, C.mute, 10);
       });
     },
   });

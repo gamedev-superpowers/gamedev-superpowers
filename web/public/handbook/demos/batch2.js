@@ -79,7 +79,7 @@
     fidelity: 'playable',
     modelNote: 'Live 60 Hz client/server movement and jump simulation running in this tab with simulated RTT, stochastic packet loss, an unacknowledged input queue, and live rewind-and-replay reconciliation.',
     play: { controls: 'A/D or ←/→ to move, Space/W to jump', tap: 'steer' },
-    hint: 'Press A/D or arrow keys to move and Space/W to jump (or watch the auto-demo). The outline is the latest authoritative server snapshot. Raise RTT or Packet loss to watch the unacked input queue grow and rewind+replay reconciliation correct divergences.',
+    hint: 'All three robots get the same keys. The outline is the last position the server sent, and it is always old. Watch who moves as soon as a key lights up, and who gets pulled back to the outline. Raise the round trip to make the difference bigger.',
     params: [
       { k: 'rtt', label: 'Round trip (RTT)', min: 20, max: 400, step: 10, v: 160, unit: ' ms' },
       { k: 'loss', label: 'Packet loss', min: 0, max: 40, step: 2, v: 6, unit: '%' },
@@ -161,12 +161,12 @@
           for (const p of S.pend) st = stepAvatar(st, p.d, p.jump);
           S.reconciles++;
           S.lastReplayed = S.pend.length;
-          const ex = shownX - st.x, ey = shownY - st.y;
+          const ex = shownX - st.x, ey = shownY - st.y, off = Math.hypot(S.L[2].x - st.x, S.L[2].y - st.y);
           S.L[2].x = st.x; S.L[2].y = st.y; S.L[2].vy = st.vy;
           S.L[2].ox = ex; S.L[2].oy = ey;
           if (Math.hypot(ex, ey) > 1.5) {
             S.corrections++;
-            S.L[2].j.push({ t: S.t, from: shownX, to: st.x });
+            S.L[2].j.push({ t: S.t, from: shownX, to: st.x, off });
           }
         }
         const decay = P.smooth ? Math.exp(-DT / (P.smooth / 1000)) : 0;
@@ -177,16 +177,16 @@
       }
     },
     draw(ctx, S, P, W, H, I) {
-      const worst = (lane) => Math.round(lane.j.reduce((most, k) => Math.max(most, Math.abs(k.from - k.to)), 0));
+      const pulls = (lane) => { const n = lane.j.filter((k) => (k.off ?? Math.abs(k.from - k.to)) >= 4).length; return `pulled back ${n === 1 ? 'once' : `${n} times`} in 4 s`; }; // less than 4 px goes unseen
       const lag = Math.round(P.rtt + 500 / P.rate), d = S.lastD, manual = I && !I.auto;
       U.lanes(ctx, H, [
-        { label: 'wait for the server', good: false, verdict: `${lag} ms late${P.loss ? ` · ${P.loss}% loss` : ''}`, caption: 'nothing moves or jumps until the server snapshot returns' },
-        { label: 'predict, no reconciliation', good: false, verdict: `snaps back up to ${worst(S.L[1])} px`, caption: 'stale server snapshots overwrite local motion and cause rubber-banding' },
+        { label: 'wait for the server', good: false, verdict: `moves ${lag} ms late`, caption: 'the robot moves only when the answer of the server is back' },
+        { label: 'move at once, then obey the server', good: false, verdict: pulls(S.L[1]), caption: 'every answer is already old, so it drags the robot back to where it was' },
         {
-          label: 'predict + rewind & replay reconciliation',
+          label: 'move at once, then replay the newest keys',
           good: true,
-          verdict: `unacked ${S.pend.length} · reconciles ${S.reconciles} (${S.corrections} fixed)`,
-          caption: 'rewinds to each authoritative snapshot and replays every unacknowledged input in order',
+          verdict: pulls(S.L[2]),
+          caption: 'it starts from the old answer and runs every key pressed since then again, so only real surprises move it, like a hit by a monster',
         },
       ], (ctx, w, h, i) => {
         const ground = h - 30, lane = S.L[i];
@@ -225,7 +225,7 @@
         if (i === 2) {
           // Live unacked input queue bar + rewind/replay HUD
           const q = S.pend.length, maxBars = 24;
-          U.tag(ctx, 10, 44, `unacked queue: ${q} · replayed: ${S.lastReplayed}`, C.info, 'left');
+          U.tag(ctx, 10, 44, U.phone ? `${q} steps to replay` : `${q} steps the server has not answered yet`, C.info, 'left');
           for (let k = 0; k < Math.min(q, maxBars); k++) {
             ctx.fillStyle = k < 10 ? C.info : k < 18 ? C.accent : C.bad;
             ctx.fillRect(10 + k * 6, 56, 4, 6);
@@ -320,7 +320,8 @@
 
   // ---------- Data-oriented design ----------
   define('data-oriented-design', {
-    h: 400, hint: 'Every square is one small block of memory. The robot visits what the loop needs to move every object.',
+    h: 400, fidelity: 'model', modelNote: 'The blocks touched and the ones that were ready in time are counted on a small cache of eight lines. The milliseconds are worked out, not measured: about 82 ns for a block from main memory and about 1 ns for one that was fetched ahead.',
+    hint: 'Every square is one small block of memory. The robot visits what the loop needs to move every object. Pink means it had to wait. Make the objects larger and only the top lane changes.',
     params: [{ k: 'n', label: 'Entities', min: 3, max: 6, step: 0.25, v: 5, fmt: (v) => Math.round(10 ** v).toLocaleString('en') }, { k: 'obj', label: 'Object size', type: 'select', options: ['64 B', '128 B', '256 B', '512 B'], v: '256 B' },
       { k: 'heap', label: 'Top lane', type: 'select', options: ['objects scattered on the heap', 'objects packed in one array'], v: 'objects scattered on the heap' }],
     init: () => ({ t: 0, i: 0, acc: 0, cacheA: [], cacheB: [], hitA: 0, missA: 0, hitB: 0, missB: 0, flash: [] }),
@@ -376,6 +377,28 @@
     for (let k = 0; k < len; k++) { const ph = (k / ac.sampleRate) * 2 % 1, env = Math.exp(-ph * 9); ch[k] = ((Math.random() * 2 - 1) * 0.5 + Math.sin(k * 0.05) * 0.4 + Math.sin(k * 0.031) * 0.3) * (0.3 + env * 0.7) * 0.5; }
     const src = ac.createBufferSource(); src.buffer = buf; src.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; const g = ac.createGain(); g.gain.value = 0; src.connect(f).connect(g).connect(ac.destination); src.start();
     return (store._a = { ac, f, g });
+  }
+
+  // A context and a second of white noise for the demos that play many short sounds. Null where there is no audio.
+  function ears(store) {
+    try {
+      if (!store._e || store._e.ac.state === 'closed') {
+        const ac = new (window.AudioContext || window.webkitAudioContext)(), out = ac.createGain(), noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), ch = noise.getChannelData(0);
+        for (let k = 0; k < ch.length; k++) ch[k] = Math.random() * 2 - 1;
+        out.connect(ac.destination); store._e = { ac, out, noise };
+      }
+      if (store._e.ac.state === 'suspended') store._e.ac.resume().catch(() => {});
+      return store._e;
+    } catch (e) { return null; }
+  }
+  const deafen = (store) => { if (store._e) { store._e.ac.close().catch(() => {}); store._e = null; } };
+  // One sound that starts at `at`, peaks at `gain` and fades out in `dur` seconds. Without `hz` it is noise.
+  function ping({ ac, noise }, dest, at, { hz, dur, gain, wave = 'triangle', filter = 'lowpass', cut = 20000, q = 0.7, drop = 1 }) {
+    const src = hz ? ac.createOscillator() : ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    if (hz) { src.type = wave; src.frequency.setValueAtTime(hz, at); if (drop !== 1) src.frequency.exponentialRampToValueAtTime(hz * drop, at + dur); } else { src.buffer = noise; src.loop = true; }
+    f.type = filter; f.frequency.value = cut; f.Q.value = q;
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(gain, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(f).connect(g).connect(dest); src.start(at); src.stop(at + dur + 0.02);
   }
 
   // ---------- Sound occlusion ----------
@@ -498,9 +521,10 @@
   // ---------- Adaptive music ----------
   const intensity = (t) => { const c = t % 30, base = c < 4 ? 0.15 : c < 6 ? 0.15 + (c - 4) * 0.33 : c < 13 ? 0.8 : c < 15 ? 0.8 - (c - 13) * 0.3 : c < 19 ? 0.2 : c < 21 ? 0.62 : c < 24 ? 0.3 : 0.15; return base; };
   define('adaptive-music', {
-    h: 400, hint: 'Time moves to the left. The top curve is how intense the game is, and the colored row is the music that plays.',
+    h: 400, hint: 'Time moves to the left. The top curve is how intense the game is, and the colored row is the music that plays. Choose a lane under Listen: above, the song is cut and starts again in the middle of a bar. Below, instruments join and the melody changes on the bar.',
     params: [{ k: 'bpm', label: 'Tempo', min: 70, max: 170, step: 5, v: 120, unit: ' bpm' }, { k: 'smooth', label: 'Smoothing (bottom)', min: 0, max: 4, step: 0.25, v: 1.5, unit: ' s' },
-      { k: 'hold', label: 'Combat hold (bottom)', min: 0, max: 12, step: 1, v: 6, unit: ' s' }, { k: 'noise', label: 'Raw signal flicker', min: 0, max: 0.4, step: 0.02, v: 0.24 }],
+      { k: 'hold', label: 'Combat hold (bottom)', min: 0, max: 12, step: 1, v: 6, unit: ' s' }, { k: 'noise', label: 'Raw signal flicker', min: 0, max: 0.4, step: 0.02, v: 0.24 },
+      { k: 'hear', label: 'Listen', type: 'select', options: ['off', 'top lane', 'bottom lane'], v: 'off' }],
     init: () => ({ t: 0, sm: 0.15, st: [0, 0], lastCombat: -99, pending: null, hist: [], sw: [] }),
     update(S, dt, P) {
       S.t += dt; const bar = 240 / P.bpm, nk = Math.floor(S.t * 4), raw = U.clamp(intensity(S.t) + (U.hash(nk, 21) - 0.5) * 2 * P.noise, 0, 1);
@@ -512,7 +536,34 @@
       if (S.pending && S.t >= S.pending.at) { S.st[1] = S.pending.to; S.sw.push({ t: S.pending.at, lane: 1, onBar: true }); S.pending = null; }
       const lay = [0.2, 0.45, 0.7].map((e) => U.clamp((S.sm - e) / 0.15, 0, 1));
       S.hist.push({ t: S.t, raw, sm: S.sm, a: S.st[0], b: S.st[1], lay }); while (S.hist.length && S.t - S.hist[0].t > 16) S.hist.shift(); S.sw = S.sw.filter((s) => S.t - s.t < 16);
+      this.play(S, P, lay);
     },
+    // Eighth notes, scheduled a little ahead of the clock of the demo. Above, every cut starts a new song at its first note.
+    play(S, P, lay) {
+      if (P.hear === 'off') { deafen(this); return; }
+      const e = ears(this); if (!e) return;
+      const now = e.ac.currentTime, step = 30 / P.bpm, bottom = P.hear.startsWith('bottom'), song = bottom ? 'layers' : S.st[0] ? 'combat' : 'explore', key = `${song}|${P.bpm}`;
+      e.out.gain.value = 0.5;
+      if (e.key !== key) {
+        e.bus?.forEach((g) => g.gain.setTargetAtTime(0, now, 0.004));
+        e.bus = [0, 1, 2, 3].map(() => { const g = e.ac.createGain(); g.gain.value = 0; g.connect(e.out); return g; });
+        e.start = bottom ? 0 : S.t; e.note = bottom ? Math.ceil(S.t / step) : 0; e.key = key;
+      }
+      (bottom ? [1, ...lay] : [1, 0.6, S.st[0], S.st[0]]).forEach((v, k) => e.bus[k].gain.setTargetAtTime(v, now, 0.02));
+      for (; e.start + e.note * step < S.t + 0.1; e.note++) {
+        const at = Math.max(now, now + e.start + e.note * step - S.t), k = e.note % 8, bar = Math.floor(e.note / 8) % 4;
+        // The melody of the next bar is known a moment before the bar line.
+        const fight = bottom ? (S.pending && S.pending.at <= e.note * step + 1e-6 ? S.pending.to : S.st[1]) : S.st[0];
+        const root = [110, 87.31, 130.81, 98][bar], chord = [1, 1.5, 2, bar ? 2.52 : 2.378];
+        if (fight) ping(e, e.bus[0], at, { hz: root * [1, 1, 2, 1, 1, 2, 1, 1.5][k], wave: 'sawtooth', dur: 0.22, gain: 0.34, cut: 900 });
+        else ping(e, e.bus[0], at, { hz: root * 2 * chord[[0, 1, 2, 3, 2, 3, 2, 1][k]], dur: 0.5, gain: 0.26 });
+        if (k === 0) chord.forEach((c) => ping(e, e.bus[1], at, { hz: root * 2 * c, wave: 'sawtooth', dur: step * 8, gain: 0.05, cut: 1200 }));
+        if (k % 4 === 0) ping(e, e.bus[2], at, { hz: 130, wave: 'sine', drop: 0.35, dur: 0.2, gain: 0.6 });
+        ping(e, e.bus[2], at, { dur: k % 4 === 2 ? 0.16 : 0.04, gain: k % 4 === 2 ? 0.3 : 0.12, filter: 'highpass', cut: k % 4 === 2 ? 1500 : 7000 });
+        if (k === 0 || k === 3 || k === 6) [2, 3].forEach((c) => ping(e, e.bus[3], at, { hz: root * 2 * chord[c], wave: 'sawtooth', dur: 0.3, gain: 0.13, cut: 2200 }));
+      }
+    },
+    dispose() { deafen(this); },
     draw(ctx, S, P, W, H) {
       const bar = 240 / P.bpm, cuts = S.sw.filter((s) => !s.lane), sections = S.sw.filter((s) => s.lane), off = cuts.filter((s) => !s.onBar).length, calm = sections.length <= 4;
       U.clear(ctx, H);

@@ -157,8 +157,8 @@
 
   define('rasterization',{
     h:312,tip:'Drag the top right corner of the cloth',
-    hint:'White squares mark double hits. The diagonal crosses sample centers exactly. Change the depth ratio to see the corner colors redistribute.',
-    params:[toggle('both','Both triangles accept ties',true),slider('depth','Far / near depth',1,8,3,.25)],
+    hint:'Two triangles make one cloth. On the left both of them keep the pixels on the seam, so those are drawn twice (white). On the right each pixel has one owner. Then raise the depth: the far corners move away, and only the right side counts that in when it blends the colors.',
+    params:[toggle('both','Both triangles accept ties',true),slider('depth','How much farther the far corners are',1,8,1,.25)],
     init:start,update:drag,
     draw(c,s,p,w,h){
       const a=[3,2], b=[s.x==null?26+motion(s)*3:clamp((s.x%320)/10,16,31),s.y==null?2:clamp((s.y-28)/10,.5,10)], d=[23,22], e=[3,22];
@@ -169,7 +169,7 @@
         const x=a[0]+(y-a[1])*(d[0]-a[0])/(d[1]-a[1]);
         if(x%1===.5 && triangles.every(q=>weights(q,x,y,true))) doubles++;
       }
-      const panels=[panel('Screen weights',doubles+' samples shaded twice','Shared samples turn white when both edges accept zero.'),panel('Corrected for depth','0 samples shaded twice','Divide by clip w and renormalize. Only one triangle owns the seam.',true)];
+      const panels=[panel(p.both?'both triangles keep the seam':'one owner per pixel',doubles+' pixels drawn twice',p.depth>1?'The colors are blended as if the cloth were flat on the screen.':'On a see-through cloth these pixels show as a bright line.',p.both?false:null),panel(p.depth>1?'one owner, and depth counted':'one owner per pixel','0 pixels drawn twice',p.depth>1?'Each corner is divided by its depth first, so the near ones count for more.':'The top-left rule gives each pixel on the seam to one triangle.',true)];
       U.pair(c,h,panels,(g,w,t,base,i)=>{
         rect(g,0,t,w,base-t,C.bg2);
         for(let y=0;y<25;y++) for(let x=0;x<32;x++){
@@ -187,17 +187,17 @@
 
   define('visibility-buffer',{
     h:312,tip:'Drag the front sail across the back one',
-    hint:'The first pass writes one triangle ID per sample. The second reads that ID, fetches three corners and reconstructs stripes. The totals exclude depth.',
-    params:[slider('bytes','G-buffer bytes per sample',8,32,16,4)],
+    hint:'The first pass writes one number per pixel: which triangle is in front. The second pass reads that number and paints the stripes. The dashed part of the back sail is never painted, because the front sail won there. Move the front sail to hide more of it.',
+    params:[slider('bytes','Bytes per pixel of an ordinary G-buffer',8,32,16,4)],
     init:start,update:drag,
     draw(c,s,p,w,h){
       const x=19+motion(s)*12;
       const triangles=[[[6,4],[55,39],[6,39]],[[x,45],[x+13,8],[x+32,45]]];
-      const ids=new Uint32Array(64*50);
+      const ids=new Uint32Array(64*50); let hidden=0;
       for(let j=0;j<50;j++) for(let i=0;i<64;i++)
-        triangles.forEach((q,k)=>{ if(weights(q,i+.5,j+.5)) ids[j*64+i]=k+1; }); // back to front
-      U.pair(c,h,[panel('Visibility · 32-bit IDs',ids.byteLength+' bytes','Later, nearer geometry overwrites the earlier ID.'),
-        panel('Material resolve','G-buffer alternative · '+ids.length*p.bytes+' bytes','The resolve only shades the winner.')],(g,w,t,b,k)=>{
+        triangles.forEach((q,k)=>{ if(weights(q,i+.5,j+.5)) { if(ids[j*64+i]) hidden++; ids[j*64+i]=k+1; } }); // back to front
+      U.pair(c,h,[panel('first: who is in front?','4 bytes per pixel, not '+p.bytes,'One color is one triangle. Nothing has been painted yet.'),
+        panel('then: paint the winners',hidden+' hidden pixels not painted','An ordinary G-buffer drawn back to front paints those too.',true)],(g,w,t,b,k)=>{
         rect(g,0,t,w,b-t,C.bg2);
         ids.forEach((id,n)=>{
           if(!id)return;
@@ -209,183 +209,7 @@
           }
           rect(g,x*5,t+y*5,5,5,col);
         });
-      });
-    }
-  });
-  // A small authored banner feeds both the block encoder and the residency demos.
-  function banner(k=0,hues=false) {
-    const c=tile(64,64), col=[C.blue,C.teal,C.bad,C.violet,C.accent][k%5];
-    for(let y=0;y<64;y++) rect(c,0,y,64,1,mix(col,C.bg,y/70));
-    // A hue ramp puts more than one line segment of colors in each block, which BC1 cannot store.
-    if(hues) for(let x=0;x<64;x++) rect(c,x,54,1,6,`hsl(${x*5.6},75%,58%)`);
-    for(let j=2;j<62;j+=4) for(let i=2;i<62;i+=4)
-      if((i+j)%8===0) rect(c,i,j,2,2,col+'66');
-    for(const x of [3,59]) rect(c,x,0,2,64,C.ink);
-    for(let y=-22;y<=22;y++) {
-      const a=Math.abs(y), half=Math.floor(a<5?21-2*a:Math.max(1,12-a*.54));
-      rect(c,32-half,32+y,half*2+1,1,C.accent);
-      rect(c,32-half,32+y,half+1,1,C.yellow);
-      if(a<9) rect(c,27+Math.floor(a/2),32+y,10-2*Math.floor(a/2),1,C.ink);
-    }
-    return c.canvas;
-  }
-  const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
-  const pack=a=>((a[0]>>3)<<11)|((a[1]>>2)<<5)|(a[2]>>3);
-  function unpack(v){
-    const r=v>>11,g=(v>>5)&63,b=v&31;
-    return [(r<<3)|(r>>2),(g<<2)|(g>>4),(b<<3)|(b>>2)];
-  }
-  function bc1(src,output) {
-    const image=src.getImageData(0,0,64,64), data=image.data, words=new Uint16Array(1024);
-    let error=0,at=0;
-    for(let y=0;y<64;y+=4) for(let x=0;x<64;x+=4) {
-      const samples=[], offsets=[];
-      let max=-1,a,b;
-      for(let j=0;j<16;j++){
-        const offset=4*((y+(j>>2))*64+x+(j&3)),v=data.subarray(offset,offset+3);
-        samples.push(v); offsets.push(offset);
-        for(const q of samples) if(dist(q,v)>max){max=dist(q,v);a=pack(q);b=pack(v);}
-      }
-      if(b>a) [a,b]=[b,a];
-      if(a===b) { if(a<65535) a++; else b--; }
-      words[at++]=a; words[at++]=b;
-      const lo=unpack(a), hi=unpack(b);
-      const colors=[lo,hi,...[1,2].map(t=>lo.map((v,i)=>Math.round((v*(3-t)+hi[i]*t)/3)))];
-      let selectors=0;
-      samples.forEach((v,j)=>{
-        let best=0;
-        for(let i=1;i<4;i++) if(dist(v,colors[i])<dist(v,colors[best])) best=i;
-        selectors|=best<<(2*j);
-        error=Math.max(error,dist(v,colors[best]));
-      });
-      words[at++]=selectors&65535; words[at++]=selectors>>>16;
-      offsets.forEach((o,j)=>data.set(colors[(selectors>>>(2*j))&3],o));
-    }
-    output.putImageData(image,0,0);
-    return {words,error:Math.round(Math.sqrt(error))};
-  }
-  define('texture-compression',{
-    h:312,tip:'Drag across the banner to shift the block alignment',
-    hint:'Raise the zoom to see 4×4 blocks. Turn on the error view: the hue ramp and the star edge fail because each block keeps only four colors on one line through RGB.',
-    params:[slider('zoom','Zoom',1,4,2),toggle('err','Show error × 8',false),toggle('grid','Outline blocks',true)],
-    init:()=>({t:0,art:banner(0,true),src:tile(64,64),result:tile(64,64),diff:tile(64,64)}),update:drag,
-    draw(c,s,p,w,h){
-      const shift=Math.round(motion(s)*5);
-      if(shift!==s.shift) {
-        s.shift=shift;
-        for(const i of [-64,0,64]) s.src.drawImage(s.art,i+shift,0);
-        s.encode=bc1(s.src,s.result);
-        const a=s.src.getImageData(0,0,64,64), b=s.result.getImageData(0,0,64,64), d=s.diff.createImageData(64,64);
-        let sum=0;
-        for(let i=0;i<a.data.length;i+=4){
-          for(let k=0;k<3;k++){const e=Math.abs(a.data[i+k]-b.data[i+k]);d.data[i+k]=Math.min(255,e*8);sum+=e*e;}
-          d.data[i+3]=255;
-        }
-        s.diff.putImageData(d,0,0);
-        s.psnr=(10*Math.log10(255*255/(sum/(64*64*3)))).toFixed(1);
-      }
-      // Zoom around the star's right point and the hue ramp below it.
-      const z=p.zoom, span=64/z, sx=clamp(40-span/2,0,64-span), sy=clamp(46-span/2,0,64-span);
-      U.pair(c,h,[panel('Original · RGBA8','16,384 bytes','Four bytes per texel.'),panel(p.err?'BC1 error × 8':'Opaque BC1',s.encode.words.byteLength+' bytes · PSNR '+s.psnr+' dB','Eight bytes for each 4×4 block: two endpoints and 2-bit indices.')],(g,w,t,b,i)=>{
-        rect(g,0,t,w,b-t,C.bg2);
-        g.imageSmoothingEnabled=false;
-        g.drawImage(i?(p.err?s.diff.canvas:s.result.canvas):s.src.canvas,sx,sy,span,span,32,t,256,256);
-        const cell=16*z;
-        if(p.grid) for(let n=-(sx%4)*4*z;n<256;n+=cell) if(n>=0){rect(g,32+n,t,1,256,C.bg+'99');}
-        if(p.grid) for(let n=-(sy%4)*4*z;n<256;n+=cell) if(n>=0){rect(g,32,t+n,256,1,C.bg+'99');}
-      });
-    }
-  });
-  function cacheLoad(cache,id,limit,value) {
-    cache.delete(id); cache.set(id,value);
-    while(cache.size>limit) cache.delete(cache.keys().next().value);
-  }
-  define('texture-streaming',{
-    h:312,fidelity:'model',modelNote:'Actual mip images and eviction order, with a simulated fixed upload delay and equal-size high-detail slots.',
-    tip:'Drag between five signs. Wait for fine detail to arrive.',
-    hint:'The dots show resident high mips. Two slots allow a predicted neighbor to load before you reach it.',
-    params:[slider('slots','High mip slots',1,5,2),slider('delay','Upload delay (ms)',60,800,350,10)],
-    init(){
-      const art=Array.from({length:5},(_,i)=>banner(i));
-      const low=art.map(cv=>{const c=tile(8,8);c.imageSmoothingQuality='high';c.drawImage(cv,0,0,8,8);return c.canvas;});
-      return {t:0,art,low,lists:[new Map(),new Map()],jobs:[null,null],last:0,dir:1};
-    },
-    update(s,dt,p,I){
-      drag(s,dt,p,I);
-      const x=s.x==null?2-2*Math.cos(s.t*.95):s.x/160;
-      if(x!==s.last) s.dir=Math.sign(x-s.last);
-      s.last=x;s.id=Math.round(x);
-      s.lists.forEach((list,i)=>{
-        while(list.size>p.slots) list.delete(list.keys().next().value);
-        const id=s.id;
-        if(list.has(id))cacheLoad(list,id,p.slots,true);
-        const want=list.has(id)?(i&&p.slots>1?id+s.dir:-1):id;
-        if(want<0||want>=5||list.has(want)){s.jobs[i]=null;return;}
-        if(s.jobs[i]?.id!==want) s.jobs[i]={id:want,elapsed:0};
-        const job=s.jobs[i];job.elapsed+=dt;
-        if(job.elapsed*1000>=p.delay){cacheLoad(list,want,p.slots,true);s.jobs[i]=null;}
-      });
-    },
-    draw(c,s,p,w,h) {
-      U.pair(c,h,s.lists.map((list,i)=>panel(i?'Prefetch next sign':'On demand','Sign '+(s.id+1)+' · '+(list.has(s.id)?'sharp':'waiting')+' · '+list.size+'/'+p.slots+' slots','The moving bar tracks one upload.',list.has(s.id))),(g,w,t,b,i)=>{
-        rect(g,0,t,w,b-t,C.bg2);
-        for(let k=0;k<5;k++){
-          const loaded=s.lists[i].has(k);
-          U.blit(g,(loaded?s.art:s.low)[k],56+(k-s.last)*224,t+4,208,208);
-          rect(g,78+34*k,252,26,9,loaded?C.good:C.line);
-          if(k===s.id)rect(g,78+34*k,264,26,3,C.ink);
-        }
-        if(s.jobs[i])rect(g,0,277,w*s.jobs[i].elapsed*1000/p.delay,4,C.accent);
-      });
-    }
-  });
-  define('virtual-texturing',{
-    h:312,tip:'Drag to pan the window over the page map',
-    fidelity:'model',modelNote:'A real LRU tile cache reads from a generated atlas. A timer stands in for disk and transfer time.',
-    hint:'Green pages are resident. A yellow frame marks the requested view. Missing tiles use a coarse parent instead of stale data.',
-    params:[slider('slots','Page slots',3,36,14),slider('ms','Time per page (ms)',10,300,70,10)],
-    init(){
-      const fine=tile(512,512),coarse=tile(32,32);
-      for(let i=0;i<64;i++)fine.drawImage(banner((i*3+(i>>3))%5),(i%8)*64,(i>>3)*64);
-      coarse.imageSmoothingQuality='high';coarse.drawImage(fine.canvas,0,0,32,32);
-      return {t:0,time:0,fine:fine.canvas,coarse:coarse.canvas,pages:new Map()};
-    },
-    update(s,dt,p,I){
-      drag(s,dt,p,I);
-      s.u=2.5+motion(s)*2.5;s.v=clamp(s.y==null?2.5+2*Math.cos(s.t*.55):(s.y-28)/51.2,0,5);
-      s.time+=dt;
-      const want=[];
-      for(let j=Math.floor(s.v);j<Math.ceil(s.v+3);j++)for(let i=Math.floor(s.u);i<Math.ceil(s.u+3);i++)want.push(j*8+i);
-      while(s.pages.size>p.slots)s.pages.delete(s.pages.keys().next().value);
-      for(const id of want)if(s.pages.has(id))cacheLoad(s.pages,id,p.slots,s.pages.get(id));
-      if(s.time*1000>=p.ms){
-        s.time=0;
-        const id=want.find(id=>!s.pages.has(id));
-        if(id!=null){
-          const pg=tile(64,64);pg.drawImage(s.fine,id%8*64,(id>>3)*64,64,64,0,0,64,64);
-          cacheLoad(s.pages,id,p.slots,pg.canvas);
-        }
-      }
-      s.want=want;
-    },
-    draw(c,s,p,w,h){
-      const count=s.want.filter(id=>!s.pages.has(id)).length;
-      U.clear(c,h);
-      U.pair(c,h,[panel('Page map',s.pages.size+' of '+p.slots+' slots used','Each framed square is resident.'),panel('Visible detail',count+' missing pages','Coarse parents fill gaps.',count===0)],(g,w,t,b,i)=>{
-        rect(g,0,t,w,b-t,C.bg2);
-        g.save();g.beginPath();g.rect(32,t,256,256);g.clip();
-        if(!i) {
-          g.drawImage(s.fine,32,t,256,256);rect(g,32,t,256,256,C.bg+'99');
-          g.lineWidth=2;g.strokeStyle=C.good;
-          for(const id of s.pages.keys())g.strokeRect(33+id%8*32,t+1+(id>>3)*32,30,30);
-          g.strokeStyle=C.yellow;g.strokeRect(32+s.u*32,t+s.v*32,96,96);
-        }else for(const id of s.want){
-          const x=id%8,y=id>>3,dx=Math.round((x-s.u)*256/3)+32,dy=Math.round((y-s.v)*256/3)+t;
-          g.imageSmoothingEnabled=false;
-          if(s.pages.has(id))g.drawImage(s.pages.get(id),dx,dy,86,86);
-          else g.drawImage(s.coarse,x*4,y*4,4,4,dx,dy,86,86);
-        }
-        g.restore(); // the panel header and result are painted after this
+        if(k) { g.setLineDash([6,5]); line(g,[...triangles[0],triangles[0][0]].map(([x,y])=>[x*5,t+y*5]),C.ink,1.5); g.setLineDash([]); }
       });
     }
   });
@@ -418,74 +242,10 @@
         const [values,panels]=options.setup(s,p);
         s.args.set(values);
         GL.render(c,s.scene,s.cam,0,28,w,h-56,'noaa');
-        U.pair(c,h,panels,()=>{});
+        U.pair(c,h,panels,(g,w,t,b)=>options.paint?.(g,s,w,t,b));
       },...options
     };
   }
-  define('surface-finish',shader(`
-    vec2 xy=p/.805;
-    if(dot(xy,xy)<1.){
-      vec3 n=vec3(xy,sqrt(1.-dot(xy,xy))),v=vec3(0,0,1),l=normalize(vec3(args.xy,1.));
-      vec3 h=normalize(l+v);
-      float nl=max(0.,dot(n,l)),nv=max(.001,n.z),nh=max(0.,dot(n,h));
-      float a=pow(mix(.23,args.z,right),2.),a2=a*a,den=nh*nh*(a2-1.)+1.;
-      float D=a2/(3.141593*den*den);
-      float V=.5/max(.0001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
-      float metal=args.w*right;
-      vec3 f0=mix(vec3(.04),paint,metal),F=f0+(1.-f0)*pow(1.-max(dot(h,v),0.),5.);
-      vec3 brdf=(1.-metal)*(1.-F)*paint/3.141593+D*V*F;
-      col=brdf*nl*3.+.055*paint+sky*.12*pow(1.-nv,3.);
-      col=col/(1.+col);
-    }`,{
-    tip:'Drag the lamp in two dimensions',hint:'The left finish stays at 0.23. Match its highlight with the roughness slider, then switch the right sphere to metal.',
-    params:[slider('rough','Right roughness',.1,1,.46,.01),toggle('metal','Right sphere is metal',false)],
-    setup(s,p){return [[motion(s)*2,s.y==null?.6:(156-s.y)/80,p.rough,+p.metal],
-      [panel('Polished paint','Roughness 0.23','Both spheres share one white lamp.'),panel(p.metal?'Metal':'Paint','Roughness '+p.rough.toFixed(2),'Roughness changes the width of the highlight.')]];}
-  }));
-  define('hair-shading',shader(`
-    float x=p.x+.19*sin(p.y*3.),id=floor(x*115.);
-    float seed=fract(sin(id*13.31)*437.51);
-    float fiber=x+.012*sin(20.*p.y+seed);
-    if(abs(fiber)<.71-.17*p.y*p.y){
-      float slope=.75*p.y+.16*sin(x*6.)+.08*seed;
-      float theta=slope-args.x;
-      float R=exp(-pow(abs(theta+.11)/.074,2.));
-      float TRT=exp(-pow(abs(theta-.23)/.135,2.))*exp(-args.y*2.);
-      float strand=.5+.5*seed;
-      col=strand*(1.-fiber*fiber)*(.26*paint+R*.8+right*TRT*paint*2.);
-    }`,{
-    fidelity:'model',modelNote:'Two shifted longitudinal lobes approximate front-lit R and TRT. This slice omits azimuthal scattering and transmission through the back.',
-    tip:'Drag vertically to sweep the lamp',hint:'Increase absorption to suppress the tinted secondary reflection.',
-    params:[slider('absorb','Pigment absorption',0,2,.45,.05)],
-    setup(s,p){return [[s.y==null?.33*motion(s):(156-s.y)/240,p.absorb,0,0],
-      [panel('Surface reflection','One band','The surface path avoids the pigment.'),panel('Surface + internal reflection',Math.round(100*Math.exp(-2*p.absorb))+'% internal transmission factor','The secondary band crosses pigment twice.')]];}
-  }));
-  define('eye-shading',shader(`
-    vec2 xy=p/.86;
-    if(dot(xy,xy)<1.){
-      vec3 n=vec3(xy,sqrt(1.-dot(xy,xy))),v=vec3(0.,0.,1.);
-      vec3 l=normalize(vec3(args.y,.63,1.)),axis=vec3(sin(args.x),0.,cos(args.x));
-      vec3 ray=refract(-v,n,1./1.376);
-      float t=(args.z-dot(n,axis))/min(-.001,dot(ray,axis));
-      vec3 hit=n+t*ray-axis*args.z;
-      vec2 iris=mix(xy-vec2(axis.x,0.),vec2(dot(hit,vec3(axis.z,0.,-axis.x)),hit.y),right);
-      float r=length(iris),a=atan(iris.y,iris.x);
-      col=vec3(.83,.78,.66);
-      if(r<.47 && (right<.5||t>=0.)){
-        float fibers=.52+.14*cos(51.*a+5.*r)+.2*cos(83.*a-10.*r);
-        col=sky*fibers*(1.-smoothstep(.38,.47,r));
-        if(r<.185)col=bg*.38;
-      }
-      col*=.18+.83*max(dot(n,l),0.);
-      float glint=mix(1.-smoothstep(.058,.074,length(iris-vec2(-.16,.2))),pow(max(0.,dot(n,normalize(l+v))),240.),right);
-      col+=glint*1.5;
-    }`,{
-    fidelity:'model',modelNote:'The right eye refracts a ray through one spherical interface into a flat iris. It omits the lens, lids and non-spherical corneal shape.',
-    tip:'Drag sideways to turn both eyes',hint:'Move the lamp while holding the gaze. Watch which glint follows the lamp.',
-    params:[slider('light','Lamp position',-2,2,-.7,.05),slider('depth','Iris plane radius',.6,.88,.8,.01)],
-    setup(s,p){return [[motion(s)*.53,p.light,p.depth,0],
-      [panel('Painted catchlight','Attached to iris','The dot follows the painted pupil.',false),panel('Corneal reflection','Separate reflected and refracted rays','The glint responds to the lamp.',true)]];}
-  }));
 
   // Practical split scheme (Zhang et al. 2006): blend logarithmic and uniform split distances.
   function splits(n,f,count,lambda){
@@ -623,19 +383,21 @@
       float even=.25+right*args.z*.3125*(1.5*u*u-.5);
       col=sky*max(0.,even+right*.5*u)+paint*max(0.,even-right*.5*u);
     }`,{
-    tip:'Drag the blue source around the sphere',hint:'Two opposite colored lights projected onto diffuse spherical harmonics. Turn off the quadratic band to see what four coefficients retain.',
+    tip:'Drag the teal lamp around the sphere',hint:'Two lamps circle a white ball, and a probe stores their light. On the left it keeps only the average color, so the ball is flat and nobody can tell where the lamps are. On the right it keeps a few numbers more, and the ball is teal on one side and pink on the other. Turn off the quadratic band to see what four numbers keep.',
+    paint(g,s,w,t,b){const a=Math.atan2(s.args[1],s.args[0]),y=(t+b)/2;point(g,w/2+119*Math.cos(a),y-119*Math.sin(a),C.info);point(g,w/2-119*Math.cos(a),y+119*Math.sin(a),C.bad);},
     params:[toggle('last','Include the quadratic band',true)],
     setup(s,p){return [[s.x==null?Math.cos(s.t):motion(s),(s.y==null?Math.sin(s.t):(156-s.y)/128),+p.last,0],
-      [panel('Average only','1 coefficient per color','Direction disappears in the mean.'),panel('Directional diffuse',(p.last?9:4)+' coefficients per color','Blue and orange arrive from opposite directions.')]];}
+      [panel('One average color','1 number per color','The two lamps mix into one color, and the direction is lost.',false),panel('Light stored by direction',(p.last?9:4)+' numbers per color','Each side of the ball gets the light of its own lamp.',true)]];}
   }));
 
   // Directional moments for a slice through the end of a thin partition.
   define('dynamic-gi',{
     h:340,tip:'Drag the lamp across the wall',
     fidelity:'model',modelNote:'A 2D slice uses four probes, explicit wall intersections and a variance bound. It isolates DDGI visibility and history, without Lumen scene tracing.',
-    hint:'The white line separates the rooms. Watch the bright patch cross it with and without distance weighting.',
+    hint:'The white line is a wall, and the four squares are probes that remember light. Look at the dark room, right beside the wall: above, light from the other side shines through. Below, each probe knows how far the wall is and keeps out of the other room. Raise the history weight and the old light stays after the lamp has left.',
     params:[slider('history','History weight',0,.99,.92,.01)],
-    init:()=>({t:0,probes:[23,54,74,105].map(x=>({x,y:12,v:0}))}),
+    // A phone writes the results before it draws the picture, so it gets those of the last frame.
+    init:()=>({t:0,said:['',''],probes:[23,54,74,105].map(x=>({x,y:12,v:0}))}),
     update(s,dt,p,I){
       drag(s,dt,p,I);
       s.lamp=64+motion(s)*43;
@@ -646,9 +408,9 @@
     },
     draw(c,s,p,w,h){
       const colors=Array.from({length:101},(_,i)=>mix(C.bg2,C.accent,i/100));
-      const panels=[panel('Distance only','','Cross-wall samples leak into the dark room.',false),panel('Distance + visibility','','Blocker statistics reduce the weight.',true)];
+      const panels=[panel('Probes that ignore the wall',s.said[0],'A spot takes light from the nearest probes, also from those behind the wall.',false),panel('Probes that know how far the wall is',s.said[1],'A probe counts less for a spot that lies farther away than its wall.',true)];
       U.lanes(c,h,panels,(g,w,h,i)=>{
-        let leak=0;
+        let leak=0,cells=0;
         for(let y=0;y<26;y++) for(let x=.5;x<128;x++){
           let sum=0,total=0;
           for(const q of s.probes){
@@ -668,13 +430,13 @@
             sum+=weight*q.v;total+=weight;
           }
           const value=sum/(total||1);
-          if((x<64)!==(s.lamp<64)&&y<16)leak=Math.max(leak,value);
+          if((x<64)!==(s.lamp<64)&&Math.abs(x-64)<32&&y<16){leak+=value;cells++;}
           rect(g,x*5-2.5,28+y*5,5,5,colors[Math.round(100*value)]);
         }
         rect(g,317,28,6,115,C.ink);
         for(const q of s.probes){rect(g,q.x*5-6,82,12,12,C.bg);rect(g,q.x*5-4,84,8,8,colors[Math.round(100*q.v)]);}
         point(g,s.lamp*5,53,C.yellow);
-        panels[i].verdict='Dark room peak '+Math.round(leak*100)+'%';
+        panels[i].verdict=s.said[i]='beside the wall: '+(100*leak/cells).toFixed(1)+'% light';
       });
     }
   });
@@ -701,24 +463,26 @@
   }
   define('bvh-construction',{
     h:400,tip:'Drag sideways to move the vertical ray',
-    hint:'The cubes all have depth ten. Each lane tests the same ray against the two child boxes, then against all cubes in hit boxes. A miss skips a whole group. The estimate weights each child count by its share of the parent surface area. The actual count depends on the ray.',
+    hint:'A ray tests every cube in each box it passes through and skips the rest. Above, both boxes hold 24 cubes, but the right one is mostly empty space that many rays cross. Below, the cut is where the estimated cost is lowest, so a big box holds few cubes and some rays meet no box at all. Single rays on the left side are dearer below. The average over every ray is what counts.',
     params:[slider('bins','SAH bins per axis',2,24,8)],
     init(){
       const r=U.rng(91);
       const items=Array.from({length:48},(_,k)=>({x:k<35?40+r()*170:k<39?264+r()*56:421+r()*168,y:74+r()*78})).sort((a,b)=>a.x-b.x);
-      return {t:0,items};
+      return {t:0,items,said:['','']};
     },update:drag,
     draw(c,s,p,w,h){
       const x=s.x??(320+255*Math.sin(s.t*1.45));
       if(s.bins!==p.bins){s.groups=split(s.items,p.bins);s.bins=p.bins;}
-      const panels=s.groups.map((list,i)=>panel(i?'Binned surface area cost':'Equal counts','','Both rays test the same cubes in different groupings.'));
+      const panels=s.groups.map((list,i)=>panel(i?'Cut where the cost is lowest':'Cut into equal halves',s.said[i],i?'big boxes are hit often, so they should hold few cubes':'the large box is hit often, and every hit tests half of the cubes',!!i));
       U.clear(c,h);
       U.lanes(c,h,panels,(g,w,h,i)=>{
         U.gridBg(g,w,h,20);
         const root=bounds(s.items);
         const cost=s.groups[i].reduce((n,b)=>n+b.area*b.list.length/root.area,0);
-        U.text(g,'Estimated tests   '+cost.toFixed(1),320,48,C.ink,13,'center');
-        let tests=0,hits=0;
+        let all=0;
+        for(let at=root.x;at<root.x+root.w;at++)for(const b of s.groups[i])if(at>=b.x&&at<=b.x+b.w)all+=b.list.length;
+        U.text(g,'estimated cost '+cost.toFixed(1),320,48,C.ink,13,'center');
+        let tests=0;
         s.groups[i].forEach(({x:x0,y,w,h,list},k)=>{
           const inside=x>=x0&&x<=x0+w, col=k?C.info:C.accent;
           g.strokeStyle=col;g.lineWidth=inside?3:1;g.strokeRect(x0,y,w,h);
@@ -726,14 +490,13 @@
           if(inside){tests+=list.length;rect(g,x0,y,w,h,col+'22');}
           for(const a of list){
             const hit=inside&&Math.abs(a.x-x)<=5;
-            if(hit)hits++;
             rect(g,a.x-5,a.y-5,10,10,hit?C.yellow:inside?col:col+'77');
             rect(g,a.x-5,a.y+2,10,3,C.bg+'55');
           }
         });
         rect(g,x-1,56,2,106,C.yellow);point(g,x,57,C.yellow);
         U.glow(g,x,109,40,C.yellow,.2);
-        panels[i].verdict=tests+' primitive tests · '+hits+' hits';
+        panels[i].verdict=s.said[i]=(all/root.w).toFixed(1)+' tests on average · this ray '+tests;
       });
     }
   });
@@ -742,7 +505,7 @@
   // All proposals have support everywhere. Re-evaluate the old winner at the new time.
   define('restir',{
     h:312,tip:'Drag the bright source along the arcade',
-    hint:'One visibility test per pixel in each view. The vertical post blocks some paths. Each retained sample represents a stream of proposals.',
+    hint:'A row of lamps lights a floor, and one of them is very bright. Every pixel may test only one lamp for shadow. On the left it picks any lamp, so most pixels test a weak one and the picture is grainy. On the right it weighs several lamps, keeps the best pick and compares it with the one from the last frame. Turn the reuse off and the grain comes back.',
     params:[slider('m','Fresh candidates',1,16,6),toggle('reuse','Temporal reuse',true)],
     init(){
       const lights=Array.from({length:32},(_,i)=>({x:2+2.45*i,power:i%4===0?1:.13}));
@@ -774,7 +537,7 @@
           data[n*4]=14+235*a;data[n*4+1]=22+172*a;data[n*4+2]=24+92*a;data[n*4+3]=255;
         }
       }
-      U.pair(c,h,[panel('Uniform light','1 candidate · 1 shadow test','A single choice can miss the dominant light.'),panel('Weighted reservoir',history[0].m+' represented · 1 shadow test','The selected light receives the reservoir normalization.')],(g,w,t,b,i)=>{
+      U.pair(c,h,[panel('Pick any lamp','1 lamp looked at · 1 shadow test','Most pixels test a weak lamp and miss the bright one.',false),panel('Keep the best pick',history[0].m+' lamps looked at · 1 shadow test','The pick stands for all the lamps it was compared with, so the average stays right.',true)],(g,w,t,b,i)=>{
         s.images[i].putImageData(out[i],0,0);U.blit(g,s.images[i].canvas,0,t,w,b-t);
         rect(g,132,t+64,56,7,C.bg);
         lights.forEach(l=>rect(g,l.x*4-2,t,4,6,l.power>=1?C.ink:C.line));

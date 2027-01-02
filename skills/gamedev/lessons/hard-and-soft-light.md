@@ -2,7 +2,7 @@
 
 Also called: penumbra, softbox, area light, diffusion.
 
-Big lamps are gentle and small lamps are cruel. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/hard-and-soft-light/
+The size of the lamp decides, not its strength. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/hard-and-soft-light/
 
 ## Symptoms
 
@@ -11,7 +11,7 @@ Big lamps are gentle and small lamps are cruel. Background for people (explanati
 
 ## Use it when
 
-When light feels harsh or a face looks unkind, and when shadow edges disagree with the weather. Raise the fill instead when only the contrast is too strong.
+When light feels harsh, when old skin or stone looks too smooth, and when shadow edges disagree with the weather. Raise the fill instead when only the contrast is too strong.
 
 ## Not when
 
@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Lights and Shadows](https://ciechanow.ski/lights-and-shadows/) (Bartosz Ciechanowski, 2020). Shows exactly how source size makes a penumbra.
 - [Three-Point Lighting Setup Guide](https://www.studiobinder.com/blog/three-point-lighting-setup/) (StudioBinder). Practical notes on softening a key light.
 - [Painting with Light](https://openlibrary.org/works/OL3522297W) (John Alton, 1949). What each kind of light says.
+- [3D lights and shadows](https://docs.godotengine.org/en/stable/tutorials/3d/lights_and_shadows.html) (Godot Engine contributors, 2026). The size of a lamp as a setting.
+  - Verified fact: Angular Distance is the size of a directional light in degrees. For the Sun seen from Earth it is about 0.5.

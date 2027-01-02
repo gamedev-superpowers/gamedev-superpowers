@@ -46,3 +46,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Steal Like an Artist](https://openlibrary.org/works/OL16489931W) (Austin Kleon, 2012). "Creativity is subtraction", a short chapter.
 - [Palette List](https://lospec.com/palette-list) (Lospec, ongoing). Palettes built around hard limits.
 - [The Art of The Witness](https://gdcvault.com/play/1020552/The-Art-of-The-Witness) (Luis Antonio, 2014). A small team that chose simplicity.
+- [Classic Game Postmortem - Another World](https://www.youtube.com/watch?v=JFaOYYSxSEA) (Eric Chahi, 2011). Sixteen colors, and a palette that took a week.
+  - Verified fact: The first palette took a full week, and the skin color of the hero is also used for the sunset.
+- [Return of the Obra Dinn](https://en.wikipedia.org/wiki/Return_of_the_Obra_Dinn) (Wikipedia). A limit chosen freely, decades after the machines that had it.
+  - Verified fact: Its 1-bit look is inspired by games on early Macintosh computers.
+- [Game Boy](https://en.wikipedia.org/wiki/Game_Boy) (Wikipedia). The screen behind the four greens.
+  - Verified fact: The screen shows four shades.

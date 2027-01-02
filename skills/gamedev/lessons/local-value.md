@@ -11,7 +11,7 @@ A white cup in shadow can be darker than a black cup in the sun. Background for 
 
 ## Use it when
 
-When painted textures or lit props look flat, when white objects glow in shadow, and when you pick colors from photos. Flat graphic styles can drop light and shadow families altogether.
+When painted props look flat, when white objects glow in the shadow, and when you pick colors from a photo. Flat styles can leave out light and shadow. On an overcast day or in a bright white room the shadows are weak, and then white stays lighter than black everywhere.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Treat displayed value as reflectance times illumination. Keep all shadow-side va
 
 ## Traps
 
-Painting reflected light in the shadow as bright as the lit side. Shading with pure black over a color. Making shadows on a white object almost white.
+Painting the light that bounces into a shadow as bright as the lit side. Shading every color with pure black. Making the shadows of a white object almost white. Painting shadows into a texture that the engine will light again, so that they count twice.
 
 ## In VR
 
@@ -44,5 +44,6 @@ Brightness adapts over the whole view. Judge light and shadow families after a m
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [The Dimensions of Colour: specular and diffuse reflection](http://www.huevaluechroma.com/021.php) (David Briggs). How reflectance and light combine, explained for painters.
+- [Question about Lights and Darks](https://gurneyjourney.blogspot.com/2015/10/question-about-lights-and-darks.html) (James Gurney, 2015). The two rules for lights and shadows, and when the second one fails.
 - [Tonal value](https://www.handprint.com/HP/WCL/color11.html) (Bruce MacEvoy, handprint). Judging value in context.
 - [Checker shadow illusion](https://en.wikipedia.org/wiki/Checker_shadow_illusion) (Wikipedia, after Edward Adelson). The illusion that proves your brain edits brightness.

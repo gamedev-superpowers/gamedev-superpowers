@@ -14,7 +14,7 @@ Make the exit easy to spot even in grayscale. Background for people (explanation
 
 ## Use it when
 
-Use a value study when players walk past an important landmark.
+When players walk past a landmark, a door or a pickup, and when a screenshot looks busy or flat. In a hidden-object game or a maze, the search is the point, so do not solve it for the player.
 
 ## Not when
 
@@ -58,6 +58,7 @@ Check contrast after headset exposure and tone mapping.
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Dota 2 Workshop — Character Art Guide](https://help.steampowered.com/en/faqs/view/0688-7692-4D5A-1935) (Valve, Value gradient; Value patterning). Compare large value groups and areas of emphasis.
+- [Connecting Visuals to Gameplay at Valve](https://cdn.fastly.steamstatic.com/apps/valve/2008/MIGS08_ConnectingVisualsToGameplay.pdf) (Jason Mitchell, 2008, Page 57, Lighting for Darkness). Lights that lead the player through a dark level.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010, Chapter 2, Light and Form & Value Grouping). James Gurney's classic demonstration that clear light/dark value masses carry readability before color.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007, Section 4.3, Texture Painting). Explains why the world uses mostly muted colors and little fine detail: so that lightness can lead the eye to what matters.
 - [Segregation of Form, Color, Movement, and Depth: Anatomy, Physiology, and Perception](https://doi.org/10.1126/science.3283936) (Margaret Livingstone, David Hubel, 1988, Magnocellular vs parvocellular pathways). Explains why human vision reads depth, motion and figure-ground primarily from luminance contrast rather than hue.

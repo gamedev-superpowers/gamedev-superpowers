@@ -495,7 +495,7 @@
     h: 400,
     fidelity: 'live-gpu',
     modelNote: 'Both lanes render live in WebGL; the coverage percentage is a CPU estimate from mirrored sample points and the camera frustum (no GPU readback), so it ignores occlusion.',
-    hint: 'Tilt the camera down to lose the treetops. The percentage is how much of the water finds its reflection on the screen.',
+    hint: 'Watch the treetops in the upper lake while the camera tilts down. They go missing as soon as they leave the top of the picture, and the lower lake keeps them. The percentage is how much of the reflection can be found on the screen.',
     params: [
       { k: 'auto', label: 'Tilt automatically', type: 'bool', v: true },
       { k: 'pitch', label: 'Camera pitch', min: 5, max: 55, step: 1, v: 22, unit: '°' },
@@ -627,7 +627,7 @@
       const g = this.scene(),
         r = GL.get();
       if (!r) return;
-      const pitch = P.auto ? 11 + Math.sin(S.t * 0.63) * 5 : P.pitch;
+      const pitch = P.auto ? 17 + Math.sin(S.t * 0.63) * 12 : P.pitch;
       g.cam.fov = P.fov;
       g.cam.aspect = W / (H / 2);
       g.cam.position.set(0.27 * Math.sin(S.t * 0.46), 1.56, 6.65);
@@ -663,7 +663,7 @@
           ? `Camera pitch · ${pitch.toFixed(0)}°`
           : S.coverage == null
             ? 'No mirror hits'
-            : `≈ ${S.coverage}% of hits on screen`;
+            : `${S.coverage}% of the reflection is on the screen`;
       });
     },
   });

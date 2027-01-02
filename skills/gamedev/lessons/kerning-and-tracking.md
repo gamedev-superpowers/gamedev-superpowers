@@ -44,5 +44,7 @@ Give small text a little extra spacing, since blur from the lenses closes the ga
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Kern Type: the kerning game](https://type.method.ac/) (Mark MacKay). A quick game that gives you a score.
+- [Letterspacing](https://practicaltypography.com/letterspacing.html) (Matthew Butterick). Why capitals get 5 to 12% and lowercase gets none.
+- [Control video game](https://fontsinuse.com/uses/48689/control-video-game) (Fonts In Use). The single joined pair in the logo of Control.
 - [The Elements of Typographic Style](https://openlibrary.org/works/OL854086W) (Robert Bringhurst, 1992). The rules for spacing capitals and figures.
 - [Thinking with Type](https://openlibrary.org/works/OL2969855W) (Ellen Lupton, 2004). Kerning and tracking illustrated.

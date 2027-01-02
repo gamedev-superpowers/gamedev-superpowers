@@ -2,7 +2,7 @@
 
 Also called: reflected light, color bleeding, global illumination.
 
-Every lit surface is a weak lamp for its neighbors. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/bounce-light/
+The ground is a lamp too, and it has a color. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/bounce-light/
 
 ## Symptoms
 
@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010). Reflected light, with outdoor examples.
 - [Lights and Shadows](https://ciechanow.ski/lights-and-shadows/) (Bartosz Ciechanowski, 2020). How light travels between surfaces.
 - [How to Render](https://openlibrary.org/works/OL24341734W) (Scott Robertson and Thomas Bertling, 2014). How much bounce to add and where.
+- [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007). How a game gives characters the bounced light of the place they stand in.
+  - Verified fact: The ambient cube term contributes bounced light, "critical to truly grounding characters" in the world.

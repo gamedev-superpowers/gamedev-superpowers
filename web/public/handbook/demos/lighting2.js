@@ -209,7 +209,7 @@
   const shapes = ['Window', 'Tube', 'Sphere'];
   define('area-lights', {
     h: 312,
-    hint: 'Look at the mirror floor. Spread a fixed amount of light over more pixels and the peak falls. The meter counts mirror samples before bloom. Switch to an emissive mesh to separate seeing a bright surface in a mirror from lighting the wall through global illumination.',
+    hint: 'Look at the mirror floor. Spread a fixed amount of light over more pixels and the peak falls. The line below each view counts the pixels of the lamp in the mirror and how bright they are. Switch to an emissive mesh to separate seeing a bright surface in a mirror from lighting the wall through global illumination.',
     params: [
       { k: 'shape', label: 'Emitter', type: 'select', options: ['Cycle', ...shapes, 'Point'], v: 'Cycle' },
       { k: 'size', label: 'Source size', min: .25, max: 1.25, step: .05, v: 1 },
@@ -225,7 +225,7 @@
         S.key = shape + P.size;
       }
       const lit = !P.mesh || P.gi;
-      const result = l => l.pixels + ' px · peak ' + l.peak.toFixed(1);
+      const result = l => 'Mirror image: ' + l.pixels + (l.pixels === 1 ? ' pixel, ' : ' pixels, ') + (l.peak < 10 ? l.peak.toFixed(1) : Math.round(l.peak)) + '× white';
       U.pair(ctx, H, [
         { label: 'Point light', good: false, verdict: result(S.point), caption: 'A smooth floor reflects a single bright dot.' },
         { label: shape + (P.mesh ? ' mesh' + (P.gi ? ' + GI' : '') : ' light'), good: lit && shape !== 'Point', verdict: result(S.lamp),
@@ -292,7 +292,7 @@
   const presets = ['Sun', 'Office', 'Moon', 'Manual'];
   define('light-units', {
     h: 296,
-    hint: 'Both views share a camera. Watch the EV100 change from 14.6 outdoors to 8.5 indoors. Each meter shows the 18% card before clipping, in linear light at neutral white. One stop halves the reading. Try moonlight at EV −4, or move an 800 lm bulb from one metre to two. Kelvin changes the lamp tint.',
+    hint: 'Both views share a camera. Watch the EV100 change from 14.6 outdoors to 8.5 indoors. Each room has a gray card that should sit near 18% of white. Over 100% it turns white, and close to 0% it is black. One stop halves the number. Try moonlight at EV −4, or move an 800 lm bulb from one metre to two. Kelvin changes the lamp tint.',
     params: [
       { k: 'camera', label: 'Camera', type: 'select', options: ['Tour', ...presets], v: 'Tour' },
       { k: 'ev', label: 'EV100', min: -6, max: 18, step: .1, v: 14.6 },
@@ -317,7 +317,7 @@
         return {
           label: (i ? P.lamp : P.sky) + (i || !arbitrary ? ' · ' + (i && bulb ? lux[i].toFixed(1) : lux[i]) + ' lx' : ''),
           good: card >= .035 && card < .5,
-          verdict: 'EV ' + ev.toFixed(1) + ' · 18% card ' + (card < .001 ? '<0.001' : card.toFixed(card >= 100 ? 0 : 3)),
+          verdict: 'EV ' + ev.toFixed(1) + ' · gray card at ' + (card < .001 ? 'under 0.1' : card < .1 ? (card * 100).toFixed(1) : Math.round(card * 100)) + '% of white',
           caption: i ? bulb ? 'Twice the distance gives a quarter of the lux.' : 'The office gets 500 lux at the card.' :
             arbitrary ? 'An arbitrary sun breaks the daylight ratio.' : 'Both cameras use the same exposure.',
         };
@@ -342,21 +342,27 @@
     }
     return sum;
   }
-  function temporalState() {
+  function shipPixels() {
     const c = surface(36, 28);
     U.prop(c, 'ship', 18, 28, 28);
-    const sprite = c.getImageData(0, 0, 36, 28).data;
+    return c.getImageData(0, 0, 36, 28).data;
+  }
+
+  function temporalState() {
+    const sprite = shipPixels();
     const history = () => ({
       old: new Float32Array(N), next: new Float32Array(N), trail: 0, flicker: 0,
     });
     return {
-      x: 20, dx: 0, frame: 0, dir: 1, sprite, layers: [history(), history()],
+      x: 110, dx: 0, frame: 0, dir: 1, sprite, layers: [history(), history()],
       prev: new Float32Array(N), sample: new Float32Array(N),
       buf: surface(TW, TH), img: new ImageData(TW, TH),
     };
   }
 
   function sampleFrame(S, P, dt) {
+    // The picture of the ship may still be on its way when the demo starts.
+    if (!S.sprite.some((v, i) => i % 4 === 3 && v)) S.sprite = shipPixels();
     const old = S.x, step = S.dir * P.speed * dt * 60;
     S.x = clamp(S.x + step, 3, TW-39);
     S.dx = Math.round(S.x) - Math.round(old);
@@ -435,9 +441,9 @@
 
   define('temporal-reprojection', {
     h: 320,
-    hint: 'Each frame samples a different subpixel. The upper view reuses the same screen pixel. The lower follows the ship and rejects uncovered history. Trail counts pixels beyond the ship above 8% brightness. Tighten the 3×3 clip margin to erase ghosts and watch the fence change more between frames. Velocity excludes jitter.',
+    hint: 'Both views mix a little of each new frame into the old ones, which keeps the thin fence smooth. Above, the old color comes from the same spot on the screen, so the moving ship turns into a ghost. Below, a motion vector says where the ship was. Set the clip margin to 0: the ghost goes away, and the fence starts to flicker. Set the history to 0 to see one raw frame.',
     params: [
-      { k: 'motion', label: 'Ship vectors below', type: 'bool', v: true },
+      { k: 'motion', label: 'Motion vectors (lower view)', type: 'bool', v: true },
       { k: 'speed', label: 'Speed at 60 Hz', min: 0, max: 10, step: .5, v: 3, unit: ' px/frame' },
       { k: 'history', label: 'History weight', min: 0, max: .98, step: .01, v: .93 },
       { k: 'clip', label: 'Clip margin', min: 0, max: 1, step: .01, v: .6 },
@@ -454,10 +460,10 @@
       const lanes = S.layers.map((l, i) => {
         const tracked = i && P.motion;
         return {
-          label: tracked ? 'Reproject + reject uncovered pixels' : 'No ship vector', good: !!tracked,
+          label: tracked ? 'Reads the old frame where the ship was' : 'Reads the old frame at the same spot', good: !!tracked,
           verdict: P.velocity ? 'speed ' + (tracked ? Math.abs(S.dx) : 0) + ' px/frame' :
-            'trail ' + l.trail + ' px · fence Δ ' + l.flicker.toFixed(1) + ' / 255',
-          caption: tracked ? 'History follows the ship. The background stays put.' : 'Old samples stay at their screen coordinates.',
+            'ghost ' + l.trail + ' px long',
+          caption: (tracked ? 'The history follows the ship, and what the ship uncovers starts again.' : 'Old samples stay where they were, so the ship smears.') + ' The fence changes by ' + l.flicker.toFixed(1) + ' of 255 from frame to frame.',
         };
       });
       U.lanes(ctx, H, lanes, (c, w, h, i) => drawResolve(c, S, S.layers[i], P.velocity, i && P.motion ? S.dx : 0));

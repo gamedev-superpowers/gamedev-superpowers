@@ -108,6 +108,7 @@
         }
         ctx.fillStyle = C.line; ctx.fillRect(left, h - 57, span, 2);
         ctx.fillStyle = C.bad; ctx.fillRect(X(lane.tell) - 1, top - 14, 2, h - 57 - top + 14);
+        const early = lane.tell < 0.45; U.text(ctx, 'the hit', X(lane.tell) + (early ? -6 : 6), top + 22, C.bad, 11, early ? 'right' : 'left'); U.text(ctx, 'when 60 players react', left, h - 41, C.mute, 11);
         if (t >= 0 && t < 1) { ctx.fillStyle = C.ink; ctx.fillRect(X(t) - 1, top - 12, 2, 22); }
       });
     },
@@ -116,19 +117,20 @@
   // ---------- Fitts's law ----------
   define('fitts-law', {
     h: 400, fidelity: 'model',
-    modelNote: 'Simulates cursor travel and overshoot using the Fitts’s law index-of-difficulty formula rather than recording your own pointer movements.',
+    modelNote: 'Simulates cursor travel and overshoot using the Fitts’s law index-of-difficulty formula rather than recording your own pointer movements. Faster moves land less exactly, and how much less is made up.',
     hint: 'A simulated hand moves from the center to each button. The time follows Fitts’s law: far and small targets are slower, and a miss costs a correction.',
     params: [{ k: 'w', label: 'Top: button size', min: 10, max: 60, step: 2, v: 16, unit: ' px' }, { k: 'd', label: 'Top: distance', min: 80, max: 280, step: 10, v: 250, unit: ' px' },
       { k: 'assist', label: 'Bottom: target magnetism', type: 'bool', v: true }],
-    init: () => ({ t: 0, k: 0, mv: [null, null], log: [[], []] }),
+    init: () => ({ t: 0, k: 0, mv: [null, null], log: [[], []], key: '' }),
     setup(i, P) { return i ? { w: 46, d: 120 } : { w: P.w, d: P.d }; },
-    update(S, dt, P) {
-      S.t += dt;
-      [0, 1].forEach((i) => { const c = this.setup(i, P); let m = S.mv[i];
-        if (!m) { const ang = U.hash(S.k, i, 5) * Math.PI * 2, tx = Math.cos(ang) * c.d, ty = Math.sin(ang) * c.d * 0.45, ID = Math.log2(c.d / c.w + 1), mt = 0.1 + 0.15 * ID;
-          const sd = 0.06 * c.d, lx = tx + sd * gauss(S.k, i + 1), ly = ty + sd * 0.6 * gauss(S.k, i + 7); let miss = Math.abs(lx - tx) > c.w / 2 || Math.abs(ly - ty) > c.w * 0.35;
+    aim(S, i, P) { const c = this.setup(i, P), ang = U.hash(S.k, i, 5) * Math.PI * 2, tx = Math.cos(ang) * c.d, ty = Math.sin(ang) * c.d * 0.45, ID = Math.log2(c.d / c.w + 1), mt = 0.1 + 0.15 * ID;
+          const sd = 0.015 * c.d / mt, lx = tx + sd * gauss(S.k, i + 1), ly = ty + sd * 0.6 * gauss(S.k, i + 7); let miss = Math.abs(lx - tx) > c.w / 2 || Math.abs(ly - ty) > c.w * 0.35;
           if (i && P.assist && Math.hypot(lx - tx, ly - ty) < c.w) miss = false;
-          m = S.mv[i] = { t0: S.t, tx, ty, lx, ly, mt, miss, total: mt + (miss ? 0.1 + 0.15 * Math.log2(Math.hypot(lx - tx, ly - ty) / (c.w / 2) + 1) + 0.15 : 0), ID }; S.k++; }
+          S.k++; return { t0: S.t, tx, ty, lx, ly, mt, miss, total: mt + (miss ? 0.1 + 0.15 * Math.log2(Math.hypot(lx - tx, ly - ty) / (c.w / 2) + 1) + 0.15 : 0), ID }; },
+    update(S, dt, P) {
+      S.t += dt; const key = `${P.w} ${P.d} ${P.assist}`;
+      if (key !== S.key) { S.key = key; S.k = 180; S.mv = [null, null]; S.log = [0, 1].map((i) => Array.from({ length: 20 }, () => this.aim(S, i, P))); } // 20 moves that miss about as often as thousands of them do
+      [0, 1].forEach((i) => { const m = S.mv[i] ||= this.aim(S, i, P);
         if (S.t - m.t0 > m.total + 0.35) { S.log[i].push(m); if (S.log[i].length > 20) S.log[i].shift(); S.mv[i] = null; } });
     },
     draw(ctx, S, P, W, H) {
@@ -136,7 +138,7 @@
       const a = stats(0), b = stats(1), names = ['sword', 'flask', 'shield', 'key', 'heart', 'bolt'];
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'small and far buttons', good: false, verdict: `${a.t} ms per click, ${a.miss}% missed`, caption: 'the hand must slow down, and it often goes too far' },
+        { label: 'small and far buttons', good: false, verdict: `${a.t} ms per click, ${a.miss}% missed`, caption: 'the hand needs longer, and it still goes too far now and then' },
         { label: 'big and near buttons', good: true, verdict: `${b.t} ms per click, ${b.miss}% missed`, verdictGood: b.t < a.t, caption: 'the same task in one quick movement' },
       ], (ctx, w, h, i) => {
         const scene = 430, sx = 0.7, sy = 0.56, cx = scene / 2, cy = h / 2 + 4, m = S.mv[i], set = this.setup(i, P), tone = i ? C.good : C.accent;
@@ -176,44 +178,55 @@
   // ---------- Hick's law and choice ----------
   define('hicks-law-choice', {
     h: 400, fidelity: 'model',
-    modelNote: 'Estimates menu selection time from the Hick–Hyman logarithmic choice formula and Zipf-skewed item frequencies rather than testing real players.',
-    hint: 'A simulated player looks for one item. The time follows the Hick–Hyman law: more options, and rarer ones, take longer.',
-    params: [{ k: 'n', label: 'Items', min: 4, max: 40, step: 2, v: 24 }, { k: 'skew', label: 'How often players want the top items', min: 0, max: 2, step: 0.1, v: 1.1 }, { k: 'chunk', label: 'Bottom: group size', min: 3, max: 8, step: 1, v: 4 }],
-    init: () => ({ t: 0, k: 0, pick: [null, null], log: [[], []] }),
+    modelNote: 'Both menus use the same formula, 0.2 s plus 0.15 s for every halving of the choices, and 0.2 s more for opening the hidden menu. Real players were not tested, and these numbers are examples.',
+    hint: 'Both menus are asked for the same items in the same order. Each choice halves the lit items until one is left. In the bottom menu the favorites are decided among few, and the pink bars are the rare items that cost more steps. Make every item equally wanted and the groups lose.',
+    params: [{ k: 'n', label: 'Items', min: 4, max: 40, step: 2, v: 24 }, { k: 'skew', label: 'How often players want the top items', min: 0, max: 2, step: 0.1, v: 1.6 }, { k: 'chunk', label: 'Bottom: group size', min: 3, max: 8, step: 1, v: 4 }],
+    init: () => ({ t: 0, k: [0, 0], pick: [null, null], log: [[], []] }),
     probs(P) { const w = Array.from({ length: P.n }, (_, k) => 1 / (k + 1) ** P.skew), s = w.reduce((a, b) => a + b, 0); return w.map((x) => x / s); },
     cost(i, item, P) {
-      if (!i) return 0.2 + 0.15 * Math.log2(P.n + 1) + 0.006 * P.n; // flat list: every item competes, plus a little scanning
-      const g = Math.floor(item / P.chunk), pr = this.probs(P), pg = pr.slice(g * P.chunk, (g + 1) * P.chunk).reduce((a, b) => a + b, 0);
-      return 0.2 + 0.15 * (Math.log2(1 / Math.max(0.02, pg)) * 0.6 + Math.log2(P.chunk + 1)) + (g ? 0.12 : 0);
+      const choose = (n) => 0.15 * Math.log2(n + 1);
+      if (!i) return 0.2 + choose(P.n);
+      // a favorite, or "something else"; then the group, then the item in it
+      const first = 0.2 + choose(P.chunk + (P.n > P.chunk));
+      if (item < P.chunk) return first;
+      return first + choose(Math.ceil(P.n / P.chunk) - 1) + choose(P.chunk) + (item >= P.chunk * 3 ? 0.2 : 0);
     },
+    average(i, P) { return this.probs(P).reduce((sum, p, item) => sum + p * this.cost(i, item, P), 0); },
     update(S, dt, P) {
+      const menu = `${P.n} ${P.skew} ${P.chunk}`;
+      if (S.menu !== menu) Object.assign(S, { menu, pick: [null, null], log: [[], []] }); // old bars belong to another menu
       S.t += dt; const pr = this.probs(P);
-      [0, 1].forEach((i) => { let p = S.pick[i]; if (!p) { let r = U.hash(S.k, 31), item = 0; while (item < P.n - 1 && (r -= pr[item]) > 0) item++; p = S.pick[i] = { item, t0: S.t, dt: this.cost(i, item, P) * (1 + 0.1 * gauss(S.k, i)) }; S.k++; }
-        if (S.t - p.t0 > p.dt + 0.4) { S.log[i].push(p.dt); if (S.log[i].length > 30) S.log[i].shift(); S.pick[i] = null; } });
+      [0, 1].forEach((i) => { let p = S.pick[i]; if (!p) { let r = U.hash(S.k[i], 31), item = 0; while (item < P.n - 1 && (r -= pr[item]) > 0) item++; p = S.pick[i] = { item, t0: S.t, dt: this.cost(i, item, P) }; S.k[i]++; }
+        if (S.t - p.t0 > p.dt + 0.4) { S.log[i].push({ time: p.dt, slow: p.dt > this.cost(0, 0, P) }); if (S.log[i].length > 30) S.log[i].shift(); S.pick[i] = null; } });
     },
     draw(ctx, S, P, W, H) {
-      const average = (i) => (S.log[i].length ? Math.round((1000 * S.log[i].reduce((a, b) => a + b, 0)) / S.log[i].length) : 0), a = average(0), b = average(1);
+      const a = Math.round(1000 * this.average(0, P)), b = Math.round(1000 * this.average(1, P));
       const icons = ['sword', 'shield', 'flask', 'heart', 'bolt', 'key', 'coin', 'chest', 'rock', 'crate', 'flag', 'tree'], tints = [undefined, C.violet, C.pink, C.good, C.accent];
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: `all ${P.n} items at once`, good: false, verdict: `${a} ms to decide`, caption: 'you search the whole bag, even for the sword you always use' },
-        { label: 'favourites first, the rest in groups', good: true, verdict: `${b} ms to decide`, verdictGood: b < a, caption: 'common choices are quick, and rare ones cost one more click' },
+        { label: `all ${P.n} items at once`, good: false, verdict: `${a} ms on average`, caption: 'every choice is made among all the items, even for the sword you always use' },
+        { label: 'favorites first, the rest in groups', good: true, verdict: `${b} ms on average`, verdictGood: b < a, caption: 'common items are quick, and rare ones cost more steps than in the top menu' },
       ], (ctx, w, h, i) => {
         const p = S.pick[i], scene = 440, sweep = p ? U.clamp((S.t - p.t0) / p.dt, 0, 1) : 0, picked = p && sweep >= 1, ground = h - 36;
         U.world(ctx, 0, 0, scene, h, { theme: 'desert', line: ground, ground: true, seed: 6 });
         const shown = i ? Math.min(P.n, P.chunk * 3) : P.n, cols = i ? P.chunk : Math.min(10, Math.max(4, Math.ceil(P.n / 3))), gap = 4;
         const rows = Math.ceil(shown / cols), room = i ? 400 - 178 : 400 - 92, cell = Math.floor(Math.min(34, room / cols - gap, (i ? 102 : 118) / rows - gap));
-        const left = 76, top = 38, width = cols * (cell + gap) + (i ? 74 : 12), height = rows * (cell + gap) + 10;
+        const left = 76, top = 38, width = cols * (cell + gap) + (i ? (U.phone ? 104 : 74) : 12), height = rows * (cell + gap) + 10;
+        // the items still possible: half as many after every step
+        const others = i && p && p.item >= P.chunk, split = others ? this.cost(1, 0, P) / p.dt : 0, among = sweep < split;
+        const first = !i || among ? 0 : Math.floor(p ? p.item / P.chunk : 0) * P.chunk, pool = i ? P.chunk : P.n;
+        const part = among ? 0 : (sweep - split) / (1 - split), live = pool / 2 ** Math.floor(part * (Math.log2(pool) + 1));
+        const from = first + (p && !among ? Math.floor((p.item - first) / live) * live : 0);
         U.panel(ctx, left, top, width, height);
         for (let k = 0; k < shown; k++) {
           const row = Math.floor(k / cols), x = left + 8 + (k % cols) * (cell + gap), y = top + 7 + row * (cell + gap), chosen = picked && p.item === k;
-          const scanning = p && !picked && (i ? row === Math.floor(p.item / P.chunk) : Math.abs(k / shown - sweep) < 0.08);
+          const scanning = p && !picked && k >= from && k < from + live;
           U.shape(ctx, x, y, cell, cell, chosen ? U.mix(C.good, C.bg, 0.5) : scanning ? C.line : C.bg2, chosen ? C.good : scanning ? C.accent : C.grid);
-          U.prop(ctx, icons[k % icons.length], x + cell / 2, y + cell - cell * 0.18 - (chosen ? 3 : 0), cell * 0.64, { color: tints[Math.floor(k / icons.length) % tints.length] });
+          U.prop(ctx, icons[k % icons.length], x + cell / 2, y + cell - cell * 0.18 - (chosen ? 3 : 0), cell * (icons[k % icons.length] === 'key' ? 0.3 : 0.64), { color: tints[Math.floor(k / icons.length) % tints.length] });
         }
-        if (i) for (let g = 0; g < rows; g++) U.text(ctx, ['Favorites', 'Combat', 'Utility'][g], left + width - 64, top + 11 + (g + 0.5) * (cell + gap), C.mute, 10);
+        if (i) for (let g = 0; g < rows; g++) U.text(ctx, ['Favorites', 'Combat', 'Utility'][g], left + 10 + cols * (cell + gap), top + 11 + (g + 0.5) * (cell + gap), C.mute, 10);
         const rare = i && p && p.item >= shown;
-        if (i && P.n > shown) U.tag(ctx, left, top + height + 13, `more (${P.n - shown}) ▸${rare && picked ? ` item ${p.item + 1}` : ''}`, rare ? C.accent : C.mute, 'left');
+        if (i && P.n > shown) U.tag(ctx, left, top + height + 13, `more (${P.n - shown}) ▸${rare && picked ? ` item ${p.item + 1}` : ''}`, rare && !among ? C.accent : C.mute, 'left');
         U.shadow(ctx, 38, ground);
         U.hero(ctx, 38, ground, { h: 40, color: i ? C.good : C.accent, air: picked });
         if (!picked) U.text(ctx, '?'.repeat(1 + Math.floor(S.t * 4) % 3), 38, ground - 48, C.ink, 16, 'center', U.MONO);
@@ -221,9 +234,9 @@
 
         const x0 = scene + 18, span = w - x0 - 16, count = 18, step = (h - 80) / count;
         U.text(ctx, 'decision time', x0, 46, C.mute, 10);
-        S.log[i].slice(-count).forEach((v, k) => {
+        S.log[i].slice(-count).forEach(({ time, slow }, k) => {
           ctx.fillStyle = C.bg2; ctx.fillRect(x0, 54 + k * step, span, step - 2);
-          ctx.fillStyle = i ? C.good : C.accent; ctx.fillRect(x0, 54 + k * step, Math.min(span, (v / 1.4) * span), step - 2);
+          ctx.fillStyle = !i ? C.mute : slow ? C.bad : C.good; ctx.fillRect(x0, 54 + k * step, Math.min(span, (time / 1.8) * span), step - 2);
         });
       });
     },
@@ -277,24 +290,27 @@
   define('risk-reward', {
     h: 400, fidelity: 'model',
     modelNote: 'Simulates player path choices using a prospect-theory loss-aversion utility curve (λ) and a logistic choice rule rather than live player telemetry.',
-    hint: 'A simulated player picks a path again and again. Losing hurts about twice as much as winning feels good.',
-    params: [{ k: 'lambda', label: 'Loss aversion λ', min: 1, max: 3, step: 0.25, v: 2.25 }, { k: 'mult', label: 'Bottom: risky payoff vs safe', min: 1, max: 3, step: 0.1, v: 1.8, unit: '×' }, { k: 'bank', label: 'Bottom: bank progress (can only lose the last part)', type: 'bool', v: true }],
-    init: () => ({ t: 0, k: 0, run: [null, null], log: [[], []] }),
-    setup(i, P) { return i ? { mult: P.mult, loss: P.bank ? 10 : 30 } : { mult: 1.1, loss: 30 }; },
-    feel(i, P) { const c = this.setup(i, P), p = 0.5, win = (10 * c.mult) / p; return p * win - P.lambda * (1 - p) * c.loss * 0.5; },
+    hint: 'A simulated player picks a side again and again, and every square is one choice. Half of the risky runs fall. In both lanes the chest pays more on average than the coins. Set the first slider to 1, so that a loss weighs no more than a gain, and watch the top lane.',
+    params: [{ k: 'lambda', label: 'A loss hurts this much more than a gain', min: 1, max: 3, step: 0.25, v: 2.25, unit: '×' }, { k: 'mult', label: 'Bottom: risky pays on average', min: 1, max: 3, step: 0.1, v: 1.8, unit: '×' }, { k: 'bank', label: 'Bottom: a checkpoint halves the loss', type: 'bool', v: true }],
+    init: () => ({ t: 0, k: 0, run: [null, null], log: [[], []], key: '' }),
+    // Half of the risky runs win. The chest holds what makes the average, falls included, `mult` times the safe 10.
+    setup(i, P) { const mult = i ? P.mult : 1.1, loss = i && P.bank ? 5 : 10; return { mult, loss, win: Math.round(20 * mult + loss) }; },
+    feel(i, P) { const c = this.setup(i, P); return 0.5 * c.win - P.lambda * 0.5 * c.loss; },
+    choose(S, i, P) { const c = this.setup(i, P), risky = U.hash(S.k, i, 13) < 1 / (1 + Math.exp((10 - this.feel(i, P)) / 3)), win = U.hash(S.k, i, 29) < 0.5; S.k++; return { t0: S.t, risky, win, score: risky ? (win ? c.win : -c.loss) : 10 }; },
     update(S, dt, P) {
       S.t += dt;
-      [0, 1].forEach((i) => { let r = S.run[i]; if (!r) { const fv = this.feel(i, P), pr = 1 / (1 + Math.exp(-(fv - 10) / 4)), risky = U.hash(S.k, i, 41) < pr, win = U.hash(S.k, i, 42) < 0.5, c = this.setup(i, P);
-          r = S.run[i] = { t0: S.t, risky, win, score: risky ? (win ? (10 * c.mult) / 0.5 : -c.loss * 0.5) : 10 }; S.k++; }
+      const key = `${P.lambda} ${P.mult} ${P.bank}`;
+      if (key !== S.key) { S.key = key; S.k = 0; S.run = [null, null]; S.log = [0, 1].map((i) => Array.from({ length: 30 }, () => this.choose(S, i, P))); } // new rules show their result at once
+      [0, 1].forEach((i) => { const r = S.run[i] ||= this.choose(S, i, P);
         if (S.t - r.t0 > 1.6) { S.log[i].push(r); if (S.log[i].length > 30) S.log[i].shift(); S.run[i] = null; } });
     },
     draw(ctx, S, P, W, H) {
       const stats = (i) => { const log = S.log[i]; return log.length ? { risky: Math.round((100 * log.filter((r) => r.risky).length) / log.length), score: log.reduce((sum, r) => sum + r.score, 0) / log.length } : { risky: 0, score: 0 }; };
-      const a = stats(0), b = stats(1), fair = b.risky >= 30 && b.risky <= 85;
+      const a = stats(0), b = stats(1), fair = b.risky >= 30 && b.risky <= 95;
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: 'the risk pays a little more', good: false, verdict: `${a.risky}% take the risk`, caption: 'losing hurts more than that, so almost everyone plays safe (blue)' },
-        { label: `the risk pays ${P.mult}×${P.bank ? ' and the checkpoint holds' : ''}`, good: true, verdict: `${b.risky}% take the risk`, verdictGood: fair, caption: 'now it is a real choice: green runs won, pink runs fell' },
+        { label: 'the risk pays 1.1× on average', good: false, verdict: `${a.risky}% take the risk`, caption: P.lambda > 1.5 ? 'it is the better deal, but the fall weighs more than the extra coins, so most runs play safe (blue)' : 'without the fear of a loss, many more runs take the better deal' },
+        { label: `the risk pays ${P.mult}×${P.bank ? ', and a fall costs less' : ''}`, good: true, verdict: `${b.risky}% take the risk`, verdictGood: fair, caption: 'green runs won, pink runs fell, and people still come back for the chest' },
       ], (ctx, w, h, i) => {
         const run = S.run[i], set = this.setup(i, P), scene = 440, ground = h - 42, start = 168, safe = 66, risky = 384;
         U.world(ctx, 0, 0, scene, h, { theme: 'cavern', line: ground, ground: true, seed: 4 });
@@ -304,8 +320,8 @@
         const u = run ? U.clamp((S.t - run.t0) / 1.1, 0, 1) : 0, done = run && u >= 1, opened = done && run.risky && run.win;
         U.glow(ctx, risky, ground - 14, 26 + set.mult * 14, C.yellow, opened ? 0.9 : 0.35);
         U.prop(ctx, opened ? 'chestOpen' : 'chest', risky, ground, 18 + set.mult * 8);
-        U.tag(ctx, safe, ground - 58, 'safe +10', C.blue);
-        U.tag(ctx, risky, ground - 58, `risky +${((10 * set.mult) / 0.5).toFixed(0)}`, C.accent);
+        U.tag(ctx, safe, ground - 58, 'always +10', C.blue);
+        U.tag(ctx, risky, ground - 58, `+${set.win} or −${set.loss}`, C.accent);
         if (i && P.bank) U.prop(ctx, 'flag', start - 24, ground, 26);
         if (run) {
           const fell = run.risky && !run.win && u > 0.62, target = run.risky ? (fell ? 290 : risky - 34) : safe + 30, travel = fell ? 0.62 : u;

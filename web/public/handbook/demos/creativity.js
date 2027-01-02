@@ -131,7 +131,7 @@
     const paint = (art) => {
       const box = (bx, by, w, h) => { c.fillStyle = GRAY.block; c.fillRect(bx, by, w, h); c.fillStyle = GRAY.edge; c.fillRect(bx, by, w, 3); };
       const land = (bx, w) => (art ? U.platform(c, bx, FLOOR, w, 40) : box(bx, FLOOR, w, 40));
-      if (art) U.world(c, 0, 28, VIEW, 160, { theme: 'dusk', line: FLOOR - 28, camera, seed: 2 });
+      if (art) U.world(c, 0, 28, VIEW, 160, { theme: 'snow', line: FLOOR - 28, camera, seed: 2 });
       else {
         c.fillStyle = GRAY.back; c.fillRect(0, 28, VIEW, 160);
         c.fillStyle = GRAY.line; repeats(camera * 0.5, 40).forEach((gx) => c.fillRect(Math.round(gx), 28, 1, 160)); for (let y = 42; y < 188; y += 40) c.fillRect(0, y, VIEW, 1);
@@ -207,7 +207,7 @@
   // ---------- 3. Combinatorial ideation: three known games and three rules, all nine mixes run ----------
   const STAGE = { w: 388, top: 28, floor: 268, ceil: 60, bottom: 308 };
   const BASES = [
-    { name: 'runner', theme: 'dusk', act: 'jump' },
+    { name: 'runner', theme: 'desert', act: 'jump' },
     { name: 'shooter', theme: 'space', act: 'shot' },
     { name: 'bricks', theme: 'city', act: 'bounce' },
   ];
@@ -268,7 +268,7 @@
       const ground = g.side > 0 ? STAGE.floor : STAGE.ceil, grounded = g.y === ground;
       const block = g.things.find((thing) => thing.kind === 'crate' && thing.x > g.x && thing.x - g.x < (flip ? 92 : 58) && Boolean(thing.up) === g.side < 0);
       if (grounded && block) {
-        if (flip) g.side *= -1; else g.vy = -430;
+        if (flip) { g.side *= -1; g.y += g.side * 36 * g.size; } else g.vy = -430; // y is where the feet are, and they change sides
         if (shrink) g.size = Math.max(0.45, g.size * 0.82);
       }
       g.vy += g.side * 1150 * dt;
@@ -523,88 +523,7 @@
     },
   });
 
-  // ---------- 5. Divergence, convergence & incubation ----------
-  define('divergence-and-incubation', {
-    h: 400, fidelity: 'model',
-    modelNote: 'Models creative ideation as agents exploring a 1D fitness landscape to show how divergent sketches and incubation breaks escape local optima.',
-    hint: 'The higher the ground, the better the idea. Top: judging from the start only climbs the nearest hill. Bottom: many sketches spread out, breaks let them jump valleys, and then the best one climbs.',
-    params: [
-      { k: 'ideas', label: 'Divergent sketches', min: 2, max: 14, step: 1, v: 8 },
-      { k: 'breaks', label: 'Incubation breaks (walks)', min: 0, max: 4, step: 1, v: 2 },
-    ],
-    land(x) {
-      // Rugged landscape in x in [0,1]: mediocre peak at 0.22 (0.52), decent hill at 0.52 (0.66), breakout peak at 0.83 (0.96)
-      return U.clamp(
-        0.18 +
-        0.38 * Math.exp(-((x - 0.22) ** 2) / 0.012) +
-        0.48 * Math.exp(-((x - 0.50) ** 2) / 0.014) +
-        0.78 * Math.exp(-((x - 0.83) ** 2) / 0.010) +
-        0.04 * Math.sin(x * 38),
-        0.05, 0.98
-      );
-    },
-    init: () => ({ t: 0, a: null, b: null, key: '' }),
-    resetSim(S, P) {
-      const r = U.rng(41);
-      S.a = [{ x: 0.14, best: this.land(0.14), trail: [0.14] }];
-      S.b = Array.from({ length: P.ideas }, (_, k) => {
-        const x = 0.08 + (k / Math.max(1, P.ideas - 1)) * 0.45 + (r() - 0.5) * 0.04;
-        return { x: U.clamp(x, 0.04, 0.96), trail: [x], jumped: 0 };
-      });
-      S.t = 0; S.key = `${P.ideas}|${P.breaks}`; S.r = U.rng(99);
-    },
-    update(S, dt, P) {
-      if (`${P.ideas}|${P.breaks}` !== S.key || S.t > 10) this.resetSim(S, P);
-      S.t += dt;
-      // Hill-climb step
-      const step = (w, speed) => {
-        const eps = 0.015, g = this.land(w.x + eps) - this.land(w.x - eps);
-        w.x = U.clamp(w.x + Math.sign(g) * speed * dt, 0.03, 0.97);
-        if (w.trail.length < 40 && Math.abs(w.x - w.trail[w.trail.length - 1]) > 0.01) w.trail.push(w.x);
-      };
-      S.a.forEach((w) => step(w, 0.08));
-      // Bottom lane: diverge (0..3s), incubate jumps (at intervals), converge (after 6s)
-      S.b.forEach((w, k) => {
-        if (S.t < 2.6) { // diverge outward
-          w.x = U.clamp(w.x + (k % 2 ? 0.06 : -0.03) * dt, 0.03, 0.97);
-        } else if (S.t < 6.2 && P.breaks > 0) {
-          const slot = Math.floor((S.t - 2.6) / (3.6 / P.breaks));
-          if (slot >= w.jumped && w.jumped < P.breaks) {
-            w.jumped++;
-            // Incubation leap across valleys toward novel territory
-            const leap = (U.hash(k, w.jumped, 7) - 0.18) * 0.55;
-            w.x = U.clamp(w.x + leap, 0.04, 0.96);
-          }
-          step(w, 0.07);
-        } else {
-          step(w, 0.14);
-        }
-      });
-    },
-    draw(ctx, S, P, W, H) {
-      U.clear(ctx, H);
-      if (!S.a) return;
-      const lanes = [S.a, S.b].map((ideas) => ideas.reduce((best, idea) => (this.land(idea.x) > this.land(best.x) ? idea : best))), score = lanes.map((idea) => Math.round(this.land(idea.x) * 100));
-      const phase = S.t < 2.6 ? 'spreading out' : S.t < 6.2 && P.breaks ? 'taking a break' : 'climbing';
-      U.lanes(ctx, H, [
-        { label: 'one idea, judged from the start', good: false, verdict: `best so far ${score[0]}%`, caption: 'it stops on the first hill, because every way out goes down' },
-        { label: `${P.ideas} ideas, ${phase}`, good: true, verdict: `best so far ${score[1]}%`, verdictGood: score[1] >= 85, caption: 'quantity first, a break, and only then judgement' },
-      ], (c, w, h, i) => {
-        const base = h - 20, top = 64, Y = (u) => base - this.land(u) * (base - top);
-        U.world(c, 0, 28, w, h - 28, { theme: 'dusk', line: h - 28, seed: 4, sun: i === 1 });
-        for (let x = 0; x < w; x += 4) {
-          const y = Math.round(Y(x / w) / 2) * 2;
-          c.fillStyle = '#3c5f4a'; c.fillRect(x, y, 4, h - y);
-          c.fillStyle = '#b9cf6d'; c.fillRect(x, y, 4, 4);
-          c.fillStyle = '#6f9a4f'; c.fillRect(x, y + 4, 4, 2);
-        }
-        U.prop(c, 'flag', w * 0.83, Y(0.83), 24, { color: C.accent });
-        (i ? S.b : S.a).forEach((idea) => { const best = idea === lanes[i]; U.hero(c, idea.x * w, Y(idea.x) + 2, { h: best ? 28 : 18, color: best ? (i ? C.good : C.bad) : C.info, run: S.t * 8 }); });
-      });
-    },
-  });
-
-  // ---------- 6. Playtesting & killing your darlings ----------
+  // ---------- 5. Playtesting & killing your darlings ----------
   define('playtesting-and-kill-your-darlings', {
     h: 400, fidelity: 'model',
     modelNote: 'Models new-player navigation with probabilistic attraction toward a dead-end side room versus a lit exit rather than simulating real player vision.',
@@ -616,7 +535,7 @@
     ],
     init(P) {
       const make = () => Array.from({ length: P.n }, (_, k) => ({
-        x: 42, y: 74 + (U.hash(k, 1) - 0.5) * 44, vx: 65, vy: 0, state: 'go', wait: 0, seed: k,
+        x: 42, y: 74 + (U.hash(k, 1) - 0.5) * 44, vx: 65, vy: 0, state: 'go', wait: 0, seed: k, enters: k * 0.3,
       }));
       return { t: 0, testers: [make(), make()], heat: [new Float32Array(30), new Float32Array(30)], done: [0, 0], stuck: [0, 0], beacon: null };
     },
@@ -629,6 +548,7 @@
         const hasDarling = i === 0 || !P.cut;
         const hasCue = i === 1 && P.cue;
         list.forEach((p) => {
+          if (S.t < p.enters) return;
           if (p.state === 'done') {
             p.wait += dt;
             if (p.wait > 1.2) { p.x = 42; p.y = 74 + (U.hash(p.seed + Math.floor(S.t), 5) - 0.5) * 44; p.state = 'go'; p.wait = 0; }
@@ -669,10 +589,12 @@
         U.wall(c, 0, 28, w, 14); U.wall(c, 0, h - 26, w, 14);
         U.wall(c, 226, 42, 10, 34); U.wall(c, 344, 42, 10, 34);
         if (lure) { U.glow(c, 290, 62, 56, C.yellow, 0.6); U.prop(c, 'chest', 290, 74, 24); }
+        [[120, 'crate', 30], [152, 'crate', 24], [470, 'rock', 22]].forEach(([x, name, size]) => U.prop(c, name, x, 156, size));
+        [[186, 62], [400, 62], [500, 62]].forEach(([x, y]) => U.torch(c, x, y, S.t, 1));
         if (lit) U.glow(c, 590, 128, 70, C.good, 0.8);
         U.prop(c, 'doorOpen', 600, 146, 40);
         if (i === 1 && S.beacon) { U.glow(c, S.beacon[0], S.beacon[1] - 10, 36, C.accent, 0.5); U.prop(c, 'flag', S.beacon[0], S.beacon[1], 26, { color: C.accent }); }
-        [...S.testers[i]].sort((a, b) => a.y - b.y).forEach((tester) => {
+        S.testers[i].filter((tester) => S.t >= tester.enters).sort((a, b) => a.y - b.y).forEach((tester) => {
           const lost = tester.state !== 'done' && Math.hypot(tester.vx, tester.vy) < 35;
           U.hero(c, tester.x, tester.y + 8, { h: 18, color: lost ? C.bad : C.info, face: tester.vx < 0 ? -1 : 1, ...(!lost && { run: S.t * 11 + tester.seed }) });
         });

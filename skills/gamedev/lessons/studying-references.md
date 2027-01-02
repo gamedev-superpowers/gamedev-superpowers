@@ -47,6 +47,9 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Steal Like an Artist](https://openlibrary.org/works/OL16489931W) (Austin Kleon, 2012). Copying as a way to learn, done with respect.
 - [Creative Illustration](https://openlibrary.org/works/OL11359038W) (Andrew Loomis, 1947). Studies and working methods.
 - [Free Video Library](https://www.ctrlpaint.com/library) (Ctrl+Paint). Free lessons on doing studies.
+- [Google Maps, Not Greyboxes: Digital Location Scouting for 'Untitled Goose Game'](https://www.youtube.com/watch?v=tA-64QuWgLk) (Jake Strasser, 2021). What memory gets wrong, and how Street View repaired it.
+  - Verified fact: The first garden had a chain-link fence, and friends from the UK said such a garden would not have one.
+  - Verified fact: New levels started from real places found in Street View.
 
 Shipped games:
 

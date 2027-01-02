@@ -23,16 +23,31 @@ Everything the site and the plugin say is in this folder. This file says where a
 | `gamedev/`, `verify/` | The hand-written pages of the two skills |
 | `translations/` | The site in other languages. It has [its own README](translations/README.md) |
 
+## Is it good enough?
+
+After a lesson and its demo, somebody should know why the thing works and be able to use it in a game of their own. [The README](../README.md#what-the-right-way-means-here) says what we promise them. Hold your work against this before you send it:
+
+| | A lesson | A demo |
+| --- | --- | --- |
+| **True** | You opened the source, and it says this | It runs the real algorithm. Where it can only show a model, `fidelity: 'model'` and `modelNote` say what is simplified |
+| **Sourced** | A reader can open the source of every claim, and the original is marked `first` | A number on the screen is computed by the demo or comes from a source |
+| **One idea** | You can say it in one sentence. A second idea is another lesson | Ten seconds and one control are enough to see it |
+| **The cause is visible** | It says why the problem happens before it says what to do | The visitor changes the cause and sees the result change |
+| **A fair comparison** | The alternative is described at its best, with what it does better | Both sides get the same scene and the same input, and differ only in the technique. The other side is what a decent game would do, not a broken one |
+| **Says when not to** | It names the cost, and a game that should leave the technique out | It leaves nobody believing that the technique always helps |
+
+A demo does not have to be playable or impressive. It has to teach. When your work misses a row, say so in the pull request.
+
 ## A lesson
 
-A new lesson needs its slug in `chapters.json`, an entry in each of the four files of its chapter, and a demo with the same slug.
+A new lesson needs its slug in `chapters.json`, an entry in each of the four files of its chapter, and a demo with the same slug. `python tools/check_lessons.py` lists everything that is missing, in seconds. It cannot see whether an answer agrees with its lesson, so read each question next to the lesson once more.
 
 | File | Fields |
 | --- | --- |
-| `human.json` | `slug`, `num`, `name`, `title`, `level`, `tagline`, `text`, `sections`, `related`, and the optional `brain` (why it works on a player, with a source) and `family` (the variants of a technique, compared) |
+| `human.json` | `slug`, `num`, `name`, `title`, `level`, `tagline`, `text`, `sections`, `related` (each as `["slug", "Name"]`), and the optional `brain` (why it works on a player, with a source) and `family` (the variants of a technique, compared) |
 | `agent.json` | `prompt`, `symptoms`, `engines`, `vr`, `avoid`, `verify`, `terms`, and the optional `levers` and `bar`. `engines` needs `unity`, `unreal` and `godot`, and takes an optional `web` |
 | `refs.json` | The sources. One has `"first": true`, the one to open first |
-| `questions.json` | A `question`, three `answers` with the right one first, a `why`, and the optional `practice` list with more of them |
+| `questions.json` | A `question`, three `answers` with the right one first, a `why`, and a `practice` list with at least one more. Each describes a situation in a game and asks for a decision, not for a word |
 
 A block of code names its language after the three backticks. Use `text` for a diagram, a table or output, and nothing for pseudocode. In a long read, a `plain` block right after the code says in everyday words what the code does. The site shows it instead of the code to people who ask for plain language, so change it when you change the code.
 
@@ -88,7 +103,7 @@ The kinds of games are in the plugin too, as `goals.md`.
 
 ## Sources
 
-Every claim needs a source that a reader can open. Take the original over a summary, in this order:
+Take the original over a summary, in this order:
 
 1. The paper or the talk: SIGGRAPH and its *Advances in Real-Time Rendering* course, I3D, HPG, EGSR, JCGT, GDC, Digital Dragons, Eurographics.
 2. Documents of the makers: engine manuals, NVIDIA and *GPU Gems*, AMD GPUOpen, Intel, Apple, the Khronos and W3C specifications.
@@ -96,7 +111,7 @@ Every claim needs a source that a reader can open. Take the original over a summ
 4. Postmortems and interviews with the people who built it.
 5. Books, by chapter.
 
-Never invent an address, a page number or a quote. `python tools/check_refs.py --new` tries the sources you added.
+Never invent an address, a page number or a quote. `python tools/check_refs.py --new` opens the sources you added, and `build.py` fails while one of them was never opened. When only the script cannot open a page, open it yourself and note it in `verification-manual.json`.
 
 | How often it is cited | Where it goes |
 | --- | --- |
@@ -111,7 +126,6 @@ What a source is worth to this lesson stays in the lesson: `why`, `where` (the p
 - Show the problem, then the idea, then its name.
 - Give numbers: frames, milliseconds, bytes. "0.3 ms on a Steam Deck" says something, and "fast" does not.
 - Use short sentences and everyday words. Many readers learned English as a second language.
-- Say when a technique does not fit, and what else solves the same problem.
 - Write your own words. Quote at most a line, and name its author.
 - Leave out sentences that announce what follows, such as "In this lesson we will".
 - Mark 3 to 6 places in `text` with `==double equals==`, so that somebody who reads only the marks gets the lesson. The site tells two kinds apart by length. A **term** of 1 to 3 words is a name to remember, marked where it first appears: it gets a color, and the quiz asks for it. A **phrase** of 4 to 9 words carries the point of its paragraph. Use both, and never mark code, headings or links.
@@ -127,4 +141,8 @@ What a source is worth to this lesson stays in the lesson: `why`, `where` (the p
 - **A person** (`people.json`) has to match a source, a book or a case study here.
 - **A project** (`builds.json`) is a list of steps, and every step ends in a check. Run a starter file before you add it, and say in its `plain` what it does.
 - **A day of the Daily** (`daily.json`) is one game and five secrets, each with a lesson and a clip of a demo. Take a secret from a place where the makers say it, and set `weak` on one that only Wikipedia has.
-- **A painting** (`art/paintings.json`) has to be in the public domain.
+- **A painting** (`art/paintings.json`) is in the public domain everywhere: its maker died before 1957 and it was published before 1931, or its owner released it as CC0. `tools/paintings.py` fetches the picture and says how to add one.
+  - `ask` is a question that makes somebody look for ten seconds. People answer on the painting, or with `choices`, two or three short answers, where a place is no answer.
+  - `points` are two to four things to see, one at a time, and the first one answers the question. `x` and `y` are the place as parts of the width and the height. `view` is the tool that shows it: `close`, `gray`, `values`, `blur`, `edges`, `mirror` or `grid`. `whole` puts the tool over all of the picture. Look at every point on the page, because a mark beside the thing it talks about is worse than none.
+  - `steal` is one thing to do in a game today, and `learn` lists the filters of the wall it belongs to.
+- **The pictures of the Art section** (`art/flaws.json`, `fixes.json`, `processes.json`, `plan.json`, `words.json`) are drawn by `media/studio-art/` and saved with `python tools/studio_art.py --only <name>`. A flaw has `<picture>-bad` and `<picture>-good`, and the steps of a repair are `fix-<id>-<number>`.

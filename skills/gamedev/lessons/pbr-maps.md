@@ -74,6 +74,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Physically-Based Shading at Disney](https://blog.selfshadow.com/publications/s2012-shading-course/burley/s2012_pbs_disney_brdf_notes_v3.pdf) (Brent Burley (Walt Disney Animation Studios), 2012). Where the artist-friendly base color/metallic/roughness parameterisation comes from.
 - [Moving Frostbite to Physically Based Rendering 3.0](https://seblagarde.files.wordpress.com/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf) (Sébastien Lagarde, Charles de Rousiers (EA Frostbite), 2014). The production side: valid albedo ranges, units for lights, and validation tools for artists.
 - [A Reflectance Model for Computer Graphics](https://doi.org/10.1145/357290.357293) (Robert L. Cook, Kenneth E. Torrance, 1982). The microfacet specular model underneath every modern PBR shader.
+- [DOOM (2016) - Graphics Study](https://www.adriancourreges.com/blog/2016/09/09/doom-2016-graphics-study/) (Adrian Courrèges, 2016). Which pictures DOOM (2016) writes for a surface, and where it keeps the smoothness.
 
 Shipped games:
 

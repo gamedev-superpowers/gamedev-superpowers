@@ -17,8 +17,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
-PAGE = (ROOT / "tools/demo-test.html").as_uri()
+from browser import ROOT, launch, open_demos
+
 OUT = ROOT / "web/public/daily"
 STILL = 30
 FILM = """async ({ demo, start, lane, lanes, x, width, y }) => {
@@ -67,15 +67,8 @@ def main():
     names = options.only.split(",") if options.only else list(clips)
     failed = [f"{name}: not in data/daily.json" for name in names if name not in clips]
     with sync_playwright() as playwright:
-        args = ["--allow-file-access-from-files", "--enable-gpu"]
-        try:
-            browser = playwright.chromium.launch(channel="msedge" if sys.platform == "win32" else None, args=args)
-        except Exception:
-            browser = playwright.chromium.launch(args=args)
-        page = browser.new_page()
-        page.goto(f"{PAGE}#none")
-        page.wait_for_function("window.DONE", timeout=60000)
-        page.evaluate("document.fonts.ready")
+        browser = launch(playwright)
+        page = open_demos(browser)
         for name in filter(clips.get, names):
             try:
                 save(name, [base64.b64decode(frame) for frame in page.evaluate(FILM, clips[name])])

@@ -33,7 +33,7 @@ Compose with three depth layers in separated value bands. Include overlap plus a
 
 ## Traps
 
-Everything standing side by side on one line. A dark foreground so detailed that it steals the scene. Layers that don't overlap.
+Everything standing side by side on one line. A foreground so detailed that it steals the scene. Layers that do not overlap. The same range of light and dark in every layer.
 
 ## In VR
 

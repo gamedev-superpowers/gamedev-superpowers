@@ -11,6 +11,10 @@ Tell a polished surface from a matte one by moving a lamp. Background for people
 - everything looks like shiny plastic
 - a matte prop has a bright glare spot
 
+## Use it when
+
+On every surface that light moves across, because roughness is what tells wet from dry and polished from worn. Set it before the fine detail. In flat, unlit or pixel styles leave it out, and draw a highlight by hand where the material has to be read.
+
 ## Not when
 
 Use a simpler unlit material when the artwork must stay constant under changing light.
@@ -64,6 +68,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Physically-Based Shading at Disney](https://blog.selfshadow.com/publications/s2012-shading-course/burley/s2012_pbs_disney_brdf_notes_v3.pdf) (Brent Burley (Walt Disney Animation Studios), 2012). Source of alpha = roughness squared (a more even slider and better interpolation), the specular parameter that maps 0 to 1 onto F0 0 to 0.08, and the artist-first parameter set.
 - [Real Shading in Unreal Engine 4](https://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf) (Brian Karis (Epic Games), 2013). A shipped game's decisions one by one: GGX, Schlick-Smith with k = alpha/2, Schlick Fresnel with a Spherical Gaussian power, and the warning that the roughness remap for G is for analytic lights only.
 - [Physically Based Rendering in Filament](https://google.github.io/filament/Filament.md.html) (Romain Guy, Mathias Agopian (Google), 2018). The best single page on the whole model: GGX, height-correlated Smith, Schlick, the roughness remap, the F0 and reflectance mapping, the white furnace test and multi-scatter compensation, all with copyable GLSL. Read sections on the specular BRDF and energy loss first.
+- [Physically-based lighting in Call of Duty: Black Ops](https://advances.realtimerendering.com/s2011/Lazarov-Physically-Based-Lighting-in-Black-Ops%20(Siggraph%202011%20Advances%20in%20Real-Time%20Rendering%20Course).pptx) (Dimitar Lazarov, 2011). Why gloss maps mattered so much in Black Ops, and how the bumps lost in the mips are put into the gloss.
 
 Shipped games:
 

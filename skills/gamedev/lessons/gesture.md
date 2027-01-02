@@ -33,7 +33,7 @@ Define a single line of action (C or S curve) per pose before joints. Exaggerate
 
 ## Traps
 
-Starting with the head and working downward in detail. Straight spines. Parallel limbs, both arms doing the same thing.
+Starting with the head and working downward in detail. Straight spines. Both arms doing the same thing. Polishing the armor of a dead pose.
 
 ## In VR
 
@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Quickposes](https://quickposes.com/en) (Quickposes). Another timed pose library.
 - [Force: Dynamic Life Drawing](https://openlibrary.org/works/OL8152795W) (Mike Mattesi, 2006). A book about nothing but energy in figures.
 - [Figure Drawing: Design and Invention](https://openlibrary.org/works/OL16945002W) (Michael Hampton, 2009). Gesture as the first step of a construction method.
+- [Powerful and Effective Animation for 2D/3D Games](https://media.gdcvault.com/gdcchina14/presentations/833784_MarielCartwright_PowerfulAndEffective_EN.pdf) (Mariel Cartwright, GDC China 2014). Silhouette, anticipation and key poses in Skullgirls, in a few slides.

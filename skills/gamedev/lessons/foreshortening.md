@@ -11,7 +11,7 @@ An arm pointing at you is a stack of circles. Background for people (explanation
 
 ## Use it when
 
-For key art, first-person arms and dramatic poses. Side-view games avoid it, because an arm that points at the camera cannot be read.
+For key art, super moves, first-person arms and dramatic poses. Side-view games avoid it in play, because an arm that points at the camera cannot be read.
 
 ## Not when
 
@@ -33,7 +33,7 @@ For segments within 30 degrees of the view axis, scale near end by perspective, 
 
 ## Traps
 
-Making the arm longer because it "should" be. Even sizes from near to far. No overlaps, only a short arm.
+Making the arm longer because it "should" be. The same size from near to far. No overlaps, only a short arm. Using it on an attack that players must read from the side.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Figure Drawing for All It's Worth](https://openlibrary.org/works/OL181332W) (Andrew Loomis, 1943). Foreshortened figures in perspective.
 - [Figure Drawing: Design and Invention](https://openlibrary.org/works/OL16945002W) (Michael Hampton, 2009). Overlap as a depth tool.
 - [Why Do Line Drawings Work? A Realism Hypothesis](https://arxiv.org/abs/2002.06260) (Aaron Hertzmann, 2020). How line junctions tell us about depth.
+- [Lamentation of Christ (Mantegna)](https://en.wikipedia.org/wiki/Lamentation_of_Christ_(Mantegna)) (Wikipedia, encyclopedia). How the painting differs from a photo of the same pose, and why people think so.

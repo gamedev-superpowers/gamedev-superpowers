@@ -353,9 +353,9 @@
       }
       const [L, R] = S.stats, k = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 1e5 ? 0 : 1) + 'k' : String(n));
       U.pair(ctx, H, [
-        { label: 'naive projector', good: false, verdict: `${L.wrong} px smeared or bled · ${k(L.tested)} px shaded`,
+        { label: 'Nothing stops the picture', good: false, verdict: `${L.wrong} wrong pixels of ${k(L.tested)} tested`,
           caption: 'Projected along the shot with no depth limit and no angle test: it smears across the floor at grazing angles and prints through the crate onto the wall behind. One full-screen pass per decal.' },
-        { label: 'box decal + angle fade', good: R.wrong === 0, verdict: `${R.wrong} px smeared · ${k(R.tested)} px shaded`,
+        { label: 'A short box around the spot', good: R.wrong === 0, verdict: `${R.wrong} wrong pixels of ${k(R.tested)} tested`,
           caption: 'A short box aligned to the surface. Pixels outside the box are discarded, pixels facing away from the decal fade out, and only the box\'s screen area is shaded.' },
       ], (c, width, top, base, side) => {
         c.save(); c.imageSmoothingEnabled = false;
@@ -665,16 +665,16 @@
       if (S.up) { S.img.upload(); S.up = false; }
       const st = S.stats, masks = view !== 'Shaded';
       const raining = P.cycle ? phase === 'rain' : wet > 0.15, snowing = P.cycle ? phase === 'snow' : snow > 0.15;
-      const leftV = masks ? 'baked from the mesh once' : snowing || snow > 0.3 ? 'painted once · no snow on top' : wet > 0.2 ? 'painted once · bone dry in the rain' : 'painted once · fine on a dry day';
+      const leftV = masks ? 'baked from the mesh once' : snowing || snow > 0.3 ? 'no snow on top' : wet > 0.2 ? 'bone dry in the rain' : 'fine on a dry day';
       let rightV;
       if (masks) rightV = `dirt ${P.dirt.toFixed(2)} · wet ${P.wet.toFixed(2)} · snow ${P.snow.toFixed(2)}`;
       else if (snow > 0.2) rightV = `snow on ${pct(st.top)} of tops · ${pct(st.side)} of sides`;
-      else if (wet > 0.2) rightV = `wood ×${st.wood.toFixed(2)} · steel ×1.00 · ${pct(st.pool)} puddles`;
+      else if (wet > 0.2) rightV = `wet wood gets darker, steel does not`;
       else rightV = `edge wear + grime · dirt ${P.dirt.toFixed(2)}`;
       U.pair(ctx, H, [
-        { label: masks ? INPUT[view] : 'painted once', good: masks ? null : false, verdict: leftV, verdictGood: masks ? null : !(wet > 0.2 || snow > 0.3),
+        { label: masks ? INPUT[view] : 'Painted once, on a dry day', good: masks ? null : false, verdict: leftV, verdictGood: masks ? null : !(wet > 0.2 || snow > 0.3),
           caption: masks ? 'The geometric input, baked or computed once per asset.' : 'Dirt painted into the texture for one condition. Rain and snow fall on it and nothing changes.' },
-        { label: masks ? MASK[view] : 'mask-driven weathering', good: masks ? null : true, verdict: rightV,
+        { label: masks ? MASK[view] : 'Masks decide where it shows', good: masks ? null : true, verdict: rightV,
           caption: masks ? 'The mask after noise and the slider: this is the blend weight between the dry and weathered parameters.' : 'Masks from curvature, occlusion, porosity, height and the up vector drive one blend, so the same asset works in every weather.' },
       ], (c, width, top, base, side) => {
         c.save(); c.imageSmoothingEnabled = false;

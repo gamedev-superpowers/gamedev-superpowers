@@ -52,3 +52,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Palette List](https://lospec.com/palette-list) (Lospec, ongoing). Hundreds of published game palettes to study how ramps are shared.
 - [Pixel Art Tutorials](https://lospec.com/pixel-art-tutorials) (Lospec). Index of ramp, shading and palette tutorials by working pixel artists.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010, Warm light, cool shadow). Why light and shadow shift in hue in the real world.
+- [Breaking the NES for Shovel Knight](https://www.gamedeveloper.com/design/breaking-the-nes-for-shovel-knight) (David D'Angelo (Yacht Club Games), 2014). Which colors a shipped game added to the NES set, and why: a dark purple and a dark red as bridges out of black.

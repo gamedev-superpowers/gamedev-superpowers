@@ -22,7 +22,7 @@
   define('profiling-instrumentation', {
     h: 400, fidelity: 'model',
     modelNote: 'Synthesizes per-system frame times, vsync quantization, and editor overhead to show why instrumented zones beat a single tick timer; it does not profile your browser or hardware.',
-    hint: 'The same game measured twice. Every few seconds one frame is slow. An editor build and vsync both hide the real numbers, so try them too.',
+    hint: 'The same game measured twice. Every two seconds a few frames are slow, and the boxes hold the slow one for a moment. At the top you only see that the frame was long. Below, the AI box grows. An editor build and vsync both hide the real numbers, so try them too.',
     params: [{ k: 'build', label: 'Build', type: 'select', options: ['packaged (development)', 'editor (PIE)'], v: 'packaged (development)' }, { k: 'vsync', label: 'Vsync on during capture', type: 'bool', v: false },
       { k: 'spike', label: 'AI repath spike', min: 0, max: 20, step: 1, v: 9, unit: ' ms' }],
     init: () => ({ t: 0, acc: 0, f: [], last: null, k: 0 }),
@@ -30,11 +30,12 @@
       S.acc += dt; while (S.acc > 1 / 30) { S.acc -= 1 / 30; S.k++;
         const parts = SYS.map(([n, c, ms], i) => ({ n, c, ms: ms * (0.85 + 0.3 * U.hash(S.k, i, 3)) })); const sp = S.k % 70 < 3; if (sp) parts[0] = { ...parts[0], ms: parts[0].ms + P.spike, n: 'AI › Repath' };
         const editor = P.build.startsWith('editor') ? 6 + 4 * U.hash(S.k, 9) : 0, game = parts.reduce((a, p) => a + p.ms, 0), total = game + editor + 1.5;
-        S.last = { parts, editor, game, total, sp, ms: P.vsync ? Math.ceil(total / 16.7) * 16.7 : total }; S.f.push(S.last); if (S.f.length > 200) S.f.shift(); if (sp) S.spikeAt = S.k; }
+        S.last = { parts, editor, game, total, sp, ms: P.vsync ? Math.ceil(total / 16.7) * 16.7 : total }; S.f.push(S.last); if (S.f.length > 200) S.f.shift(); if (sp) { S.spikeAt = S.k; S.worst = S.last; } }
       S.t += dt;
     },
     draw(ctx, S, P, W, H) {
-      const last = S.last, editor = P.build.startsWith('editor');
+      // a slow frame is over in a few hundredths of a second, so the boxes hold it for one second
+      const last = P.spike && S.k - S.spikeAt < 30 ? S.worst : S.last, editor = P.build.startsWith('editor');
       const warn = editor ? 'editor overhead is part of every frame ✗' : P.vsync ? 'vsync rounds every frame up to 16.7/33 ms ✗' : null;
       U.clear(ctx, H);
       U.lanes(ctx, H, [
@@ -44,7 +45,7 @@
         const scene = 330, ground = h - 36;
         U.world(ctx, 0, 0, scene, h, { theme: 'lab', line: ground, ground: true, seed: 2 });
         if (!last) return;
-        const recent = S.f.slice(-12), hot = recent.some((f) => f.sp), scale = 5.2;
+        const hot = last.sp, scale = 5.2;
         if (!i) {
           const total = last.game + last.editor, size = 34 + total * 3;
           U.shadow(ctx, 190, ground, 0, size);
@@ -67,11 +68,11 @@
   });
 
   // ---------- Shader compilation hitches ----------
-  const EVENTS = [[2.6, 'explosion', C.accent], [5.0, 'new biome', C.teal], [7.2, 'boss laser', C.bad], [9.4, 'rain VFX', C.blue], [11.2, 'muzzle flash', C.yellow]];
+  const EVENTS = [[0.45, 'explosion', C.accent], [3.6, 'new biome', C.teal], [6.2, 'boss laser', C.bad], [8.8, 'rain VFX', C.blue], [11.2, 'muzzle flash', C.yellow]];
   define('shader-compilation-hitches', {
     h: 420, fidelity: 'model',
     modelNote: 'Models on-demand pipeline compile stalls against loading-screen prewarming with synthetic frame-time spikes; no real GPU shaders are compiled.',
-    hint: 'Both rows play the same 12 seconds. The graph shows how long each frame takes.',
+    hint: 'Both rows play the same seconds. At the top, each new effect freezes the game while its shader is built: those are the tall lines in the graph. Below, the loading screen is longer and the game never stops. Let some shaders be missing and the freezes come back.',
     params: [{ k: 'cost', label: 'Compile cost per new state', min: 20, max: 400, step: 20, v: 160, unit: ' ms' }, { k: 'n', label: 'New states per moment', min: 1, max: 6, step: 1, v: 2 },
       { k: 'miss', label: 'Bottom: states missing from cache', min: 0, max: 50, step: 10, v: 0, unit: ' %' }],
     init: () => ({ t: -2.4, f: [[], []], ev: [[], []], st: [0, 0], freeze: [0, 0], fx: [[], []] }),
@@ -203,9 +204,9 @@
   // ---------- Garbage collection hitches ----------
   define('garbage-collection-hitches', {
     h: 420, fidelity: 'model',
-    modelNote: 'Models heap fill, stop-the-world pauses, and incremental collection using synthetic frame times rather than measuring browser or engine GC pauses.',
-    hint: 'The blocks are memory filling up with leftovers. When it is full, the game stops to clean.',
-    params: [{ k: 'kb', label: 'Top: garbage per frame', min: 5, max: 200, step: 5, v: 60, unit: ' KB' }, { k: 'heap', label: 'Heap headroom', min: 16, max: 256, step: 16, v: 64, unit: ' MB' },
+    modelNote: 'A model with made-up times. Memory fills eight times faster than the sliders say, so that you do not have to wait. The stop takes 45 ms in both rows, because both have the same living objects to check, and the picture stays frozen longer than that so that you can see it.',
+    hint: 'The blocks are memory filling up with leftovers. When it is full, the game stops to clean. Raise the garbage and the stops come more often. Raise the free memory and they come less often, but each one is just as long.',
+    params: [{ k: 'kb', label: 'Top: garbage per frame', min: 5, max: 200, step: 5, v: 60, unit: ' KB' }, { k: 'heap', label: 'Free memory', min: 16, max: 256, step: 16, v: 64, unit: ' MB' },
       { k: 'inc', label: 'Bottom: incremental GC', type: 'bool', v: true }, { k: 'left', label: 'Bottom: garbage left per frame', min: 0, max: 40, step: 2, v: 2, unit: ' KB' }],
     init: () => ({ t: 0, L: [{ used: 8, f: [], h: [], gcs: 0, pause: 0, x: 0 }, { used: 8, f: [], h: [], gcs: 0, pause: 0, x: 0 }], acc: 0 }),
     update(S, dt, P) {
@@ -219,7 +220,7 @@
           if (l.used >= P.heap) {
             l.gcs++;
             if (i && P.inc) { l.inc = 8; }
-            else { ms += 10 + P.heap * 0.55; l.used = 6; l.pause = 0.24; }
+            else { ms += 45; l.used = 6; l.pause = 0.24; }
           }
           if (l.inc) { l.inc--; ms += 1.4; l.used = Math.max(6, l.used - P.heap / 8); }
           if (l.pause > 0) l.pause = Math.max(0, l.pause - 1 / 60);

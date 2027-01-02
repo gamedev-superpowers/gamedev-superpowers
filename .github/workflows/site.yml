@@ -33,7 +33,7 @@ jobs:
         id: changed
         run: |
           echo "month=$(date +%Y-%m)" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- web data design/logo tools/build.py tools/translations.py .github; then
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- web data design/logo tools/build.py tools/content.py tools/check_lessons.py tools/check_refs.py tools/translations.py .github; then
             echo "site=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -44,6 +44,8 @@ jobs:
               python tools/build_skills.py
               git diff --exit-code -- skills || { echo "::error::skills/ does not match data/. Run python tools/build_skills.py and commit the result."; exit 1; }
               python tools/package_plugin.py plugin-dist
+          - name: Install what the test of the plugin needs
+            run: python -m pip install --quiet --break-system-packages pillow numpy
           - name: Restore the npm packages
             id: packages
             if: steps.changed.outputs.site
@@ -72,6 +74,9 @@ jobs:
         working-directory: web
 
       - parallel:
+          # A new lesson can push another one out of the plugin's search, and nobody sees that in a diff.
+          - name: Test the plugin
+            run: python tools/test.py plugin
           - name: Check the types
             if: steps.changed.outputs.site
             run: npm run check:types -- --noSync

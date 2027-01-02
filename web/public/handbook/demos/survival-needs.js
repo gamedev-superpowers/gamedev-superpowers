@@ -117,6 +117,7 @@
   define('survival-needs', {
     h: H,
     hint: 'Color appears where somebody has been. Red dots are trips for food, white dots are free steps. Turn the hunger down to nothing, then all the way up, and see how much of the map gets painted.',
+    fidelity: 'model', modelNote: 'These walkers follow one rule: rest until hungry, eat, and look around while full. Real players are also curious, and go out without being hungry.',
     play: { controls: 'drag to walk, or arrow keys', tap: 'steer' },
     params: [
       { k: 'drain', label: 'Hunger speed', min: 0, max: 24, step: 1, v: 5, unit: '/s' },

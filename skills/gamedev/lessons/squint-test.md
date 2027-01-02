@@ -11,7 +11,7 @@ Blur the picture and only the important decisions survive. Background for people
 
 ## Use it when
 
-Before every review of a screenshot, a capsule, a character or an interface, and whenever something looks busy. It does not replace a reading test for screens full of text.
+Before you show a screenshot, a store picture, a character or a menu to anybody, and whenever something looks busy. It cannot tell you whether text is readable. A hidden-object game or a horror scene may fail the test on purpose, because there the player is meant to search.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Before reviewing any image or UI, downscale to about 64 px wide and to grayscale
 
 ## Traps
 
-Judging only at 100% zoom with your nose on the canvas. Squinting at your own work after three hours, when you already know where everything is; flip it horizontally first so it looks new.
+Judging only at full size with your nose on the screen. Testing your own work after three hours, when you already know where everything is: flip it left to right first, so that it looks new. Making the hero louder when the answer is to make the rest quieter.
 
 ## In VR
 
@@ -44,4 +44,5 @@ Look through half-closed eyes in the headset as well. The edges of the lenses al
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [The Practice and Science of Drawing](https://www.gutenberg.org/ebooks/14264) (Harold Speed, 1913). Harold Speed on seeing masses instead of outlines.
+- [Level Design: Readability](https://blendogames.com/news/post/2026-06-xx-leveldesign_readability/) (Brendon Chung, Blendo Games, 2026, Squint Test). The test on two rooms of a shipped game, one busy and one clear.
 - [Vision and Art: The Biology of Seeing](https://openlibrary.org/works/OL8481890W) (Margaret Livingstone, 2002). How the visual system separates coarse structure from fine detail.

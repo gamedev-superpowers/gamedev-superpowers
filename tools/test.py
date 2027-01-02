@@ -1,7 +1,7 @@
 """The tests of this repository. Each checks something a visitor or an agent would notice.
 
 Usage:
-  python tools/test.py           All of them, under two minutes
+  python tools/test.py           All of them. Takes a few minutes
   python tools/test.py plugin    The search finds the right lesson, the picture scripts measure, the MCP server answers,
                                  and the hook stays quiet outside games
   python tools/test.py site      Every kind of page opens without a script error, and the search in the header finds the right one,
@@ -18,12 +18,10 @@ import re
 import subprocess
 import sys
 import tempfile
-import threading
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+from browser import DEMO_TEST, ROOT, launch, serve
+
 TABS = 5
 
 # What people type, and the lessons that would help them. One of these has to be among the first three answers.
@@ -168,11 +166,6 @@ def plugin():
     return failures, f"{len(QUESTIONS) + len(WITHOUT)} questions, {len(PICTURES)} picture scripts, the MCP server and the hook"
 
 
-async def browser(playwright):
-    return await playwright.chromium.launch(channel="msedge" if sys.platform == "win32" else None,
-                                            args=["--allow-file-access-from-files", "--enable-gpu", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-
-
 async def side_by_side(items, work):
     """work(item) for every item, a few at a time. Returns the failures."""
     waiting, failures = list(items), []
@@ -189,31 +182,20 @@ async def side_by_side(items, work):
 
 
 async def demos(chrome):
-    address = (ROOT / "tools/demo-test.html").as_uri()
     page = await chrome.new_page()
-    await page.goto(f"{address}#none")
+    await page.goto(f"{DEMO_TEST}#none")
     slugs = await page.evaluate("Object.keys(Demo.defs)")
     await page.close()
 
     async def work(part):
         tab = await chrome.new_page()
         # The page runs its demos while it loads, so only the wait for DONE gets to time out.
-        await tab.goto(f"{address}#{','.join(slugs[part::TABS])}", wait_until="commit")
+        await tab.goto(f"{DEMO_TEST}#{','.join(slugs[part::TABS])}", wait_until="commit")
         await tab.wait_for_function("window.DONE", timeout=240000)
         log = await tab.inner_text("#log")
         await tab.close()
         return [line for line in log.splitlines() if "FAIL" in line]
     return await side_by_side(range(TABS), work), f"{len(slugs)} demos"
-
-
-class Server(ThreadingHTTPServer):
-    # Several tabs ask for many files at once, and the usual five places in the queue drop some of them.
-    request_queue_size = 256
-
-
-class QuietHandler(SimpleHTTPRequestHandler):
-    def log_message(self, *_):
-        pass
 
 
 def one_of_each(dist):
@@ -231,10 +213,7 @@ async def site(chrome):
     dist = ROOT / "web/dist"
     if not (dist / "search.json").exists():
         return ["web/dist is missing: run npm run build in web/ first"], "pages"
-    server = Server(("127.0.0.1", 0), partial(QuietHandler, directory=str(dist)))
-    server.handle_error = lambda *_: None  # the browser drops files when it leaves a page
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    home = f"http://127.0.0.1:{server.server_port}/"
+    server, home = serve(dist)
     addresses = list(one_of_each(dist))
 
     async def work(address):
@@ -280,7 +259,7 @@ async def site(chrome):
 async def in_browser(wanted):
     from playwright.async_api import async_playwright
     async with async_playwright() as playwright:
-        chrome = await browser(playwright)
+        chrome = await launch(playwright, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist")
         results = [(name, await run(chrome)) for name, run in (("site", site), ("demos", demos)) if name in wanted]
         await chrome.close()
     return results

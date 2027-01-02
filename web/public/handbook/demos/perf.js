@@ -11,7 +11,7 @@
       { k: 'trim', label: 'Trim the empty corners', type: 'bool', v: false }, { k: 'half', label: 'Render at half resolution', type: 'bool', v: false }],
     init: () => ({ t: 0 }), update(S, dt) { S.t += dt; },
     draw(ctx, S, P, W, H) {
-      const counts = new Uint16Array(BW * BH), edge = P.trim ? 0.62 : 1, ground = 112;
+      const counts = new Uint16Array(BW * BH), edge = P.trim ? 0.75 : 1, ground = 112;
       const puffs = Array.from({ length: P.n }, (_, i) => {
         const life = (S.t * 0.35 + U.hash(i, 1)) % 1, sway = Math.sin(S.t * 0.8 + i) * 6 * life;
         return { x: 58 + (U.hash(i, 2) - 0.5) * 18 + sway + life * 46, y: ground - 8 - life * 96, r: (P.size / 4) * (0.35 + life * 0.75), alpha: 0.4 * (1 - life) * Math.min(1, life * 6) };
@@ -29,9 +29,10 @@
       U.clear(ctx, H);
       U.pair(ctx, H, [
         { label: 'what the player sees', good: null, verdict: `${P.n} smoke puffs`, caption: 'soft gray smoke from one campfire' },
-        { label: 'how often each pixel was painted', good: ok, verdict: `${times.toFixed(1)} screens of work, ${worst} layers at worst`, caption: 'a nearly invisible puff costs as much as a solid one' },
+        { label: 'how often each pixel was painted', good: ok, verdict: `${times.toFixed(1)} screens of work, ${worst} layers at worst`, caption: P.half ? 'a quarter of the pixels, and each is still painted just as often' : 'a nearly invisible puff costs as much as a solid one' },
       ], (c, w, top, base, i) => {
-        layer.width = BW; layer.height = BH;
+        const fine = i || !P.half ? 1 : 0.5;
+        layer.width = BW * fine; layer.height = BH * fine;
         if (i) {
           const image = pen.createImageData(BW, BH);
           counts.forEach((n, at) => image.data.set([...heat(n), 255], at * 4));
@@ -40,6 +41,7 @@
         }
         U.world(c, 0, top, w, base - top, { theme: 'night', line: ground * 2, ground: true });
         U.hero(c, 58, top + ground * 2, { h: 40, color: C.accent }); U.torch(c, 116, top + ground * 2, S.t, 1.3);
+        pen.setTransform(fine, 0, 0, fine, 0, 0);
         for (const { x, y, r, alpha } of puffs) { pen.globalAlpha = alpha; U.circle(pen, Math.round(x), Math.round(y), Math.max(1, r * 0.72), '#a9b6b4'); }
         U.blit(c, layer, 0, top, w, base - top);
       });

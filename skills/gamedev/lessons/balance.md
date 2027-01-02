@@ -33,7 +33,7 @@ Compute weighted centroid: sum(position * area * contrast). For stable moods kee
 
 ## Traps
 
-Fixing imbalance by filling the empty side with stuff. Centering everything to be safe. Forgetting that empty space is part of the weight on the other side.
+Fixing a lean by filling the empty side. Centering everything to be safe. Trusting a formula for weight over your own eye.
 
 ## In VR
 

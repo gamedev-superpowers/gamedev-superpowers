@@ -12,7 +12,7 @@ One size family sounds flat; three make a chord. Background for people (explanat
 
 ## Use it when
 
-When a prop, a robot, a building or a page is boring or noisy and you cannot say why. Repeating patterns and grids are exempt.
+When a boss, a prop, a ship or a building is boring or noisy and you cannot say why. Repeating patterns and grids are exempt.
 
 ## Not when
 
@@ -20,13 +20,13 @@ Repeating patterns and grids are exempt.
 
 ## Targets and checks
 
-Largest to smallest shape ratio is at least 10:1. Runnable recipes: [visual](../../game-verify/visual.md).
+From gameplay distance, one or two shapes still name the thing, and the small parts sit in groups with calm areas between them. Runnable recipes: [visual](../../game-verify/visual.md).
 
 ## Reference design
 
 One proven design with starting values, not a list to copy. Where it gives a formula, take the numbers from the outcome this game needs. Handle every cause of the complaint, including causes this design does not cover, and let the project's conventions and engine overrule it.
 
-Histogram segment areas on a log scale: target roughly 60-70% area in 1-2 large shapes, 20-30% medium, 5-10% small. Cluster small shapes near joints and focal areas.
+List the parts by area. One or two should be clearly larger than all others, a few medium, the rest small. Percentages such as 70/30 are a rule of thumb of single artists, not a target. Cluster small shapes near joints and focal areas.
 
 - **Unity:** Look at the asset at three distances with the LOD Group preview: each step back should lose the small shapes and keep the big ones.
 - **Unreal:** Look at the asset at three distances with forced LODs: each step back should lose the small shapes and keep the big ones.
@@ -34,7 +34,7 @@ Histogram segment areas on a log scale: target roughly 60-70% area in 1-2 large 
 
 ## Traps
 
-Dividing a form in half, then in half again. Even strips of detail. Adding greebles across the entire surface.
+Dividing a form in half, then in half again. Strips of detail with even width. Small parts glued across the entire surface. Treating 70/30 as a target to measure.
 
 ## In VR
 
@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Dota 2 Workshop — Character Art Guide](https://help.steampowered.com/en/faqs/view/0688-7692-4D5A-1935) (Valve). Areas of rest and areas of detail, as a production rule.
 - [Imaginative Realism](https://openlibrary.org/works/OL14935263W) (James Gurney, 2009). How to make imagined things look large.
 - [The Art of 'Overwatch': Evolving a Legacy](https://gdcvault.com/play/1024268/) (Bill Petras and Arnold Tsang, 2017). Clean large shapes with controlled detail.
+- [Environment Design: Modularity, Color & Composition](https://80.lv/articles/environment-design-modularity-color-composition/) (Felix Leyendecker, 80 Level, interview). Where the 70/30 rule in this lesson comes from, in the words of the artist who uses it.

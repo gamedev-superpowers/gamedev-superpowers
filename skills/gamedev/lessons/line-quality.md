@@ -34,7 +34,7 @@ Render contours as few long strokes with smooth curvature. Modulate width 1x to 
 
 ## Traps
 
-Petting the line with short strokes. Drawing from the wrist for long curves. Outer outline three times thicker everywhere, with no reason.
+Petting the line with short strokes. Drawing long curves from the wrist. An outline that is three times thicker everywhere, with no reason. Weight on the side that faces the light.
 
 ## In VR
 
@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Drawabox Lesson 1: Lines, Ellipses and Boxes](https://drawabox.com/lesson/1) (Uncomfortable (Irshad Karim)). The free course that starts with exactly this.
 - [Why Do Line Drawings Work? A Realism Hypothesis](https://arxiv.org/abs/2002.06260) (Aaron Hertzmann, 2020). A theory of why line drawings look like things.
 - [The Practice and Science of Drawing](https://www.gutenberg.org/ebooks/14264) (Harold Speed, 1913). "Line drawing and mass drawing", a classic chapter.
+- [Guilty Gear Toon Line Control Techniques [ENG ver.]](https://www.docswell.com/s/ASW_Academy/5LVY67-GG-Toonline-Eng) (Junya C. Motomura (Arc System Works), 2025). How artists set the width of a 3D outline point by point.

@@ -54,25 +54,25 @@
     return { cols, coins };
   }
   function chunkLevel(seed) {
-    const r = U.rng(seed * 131 + 7), cols = [2, 2], coins = [];
-    let h = 2, bag = [], used = 0, hard = 0;
+    const r = U.rng(seed * 131 + 7), cols = [2, 2], coins = [], seams = [];
+    let h = 2, bag = [], used = 0, hard = 0, wasHard = false;
     while (cols.length < COLS - 2) {
       if (!bag.length) bag = shuffle(CHUNKS.map((_, i) => i), r);
       let pick = -1;
       for (let k = 0; k < bag.length; k++) {
         const ch = CHUNKS[bag[k]];
-        if (ch.d.every((d) => d === 'g' || (h + d >= 1 && h + d <= 6))) { pick = bag.splice(k, 1)[0]; break; }
+        if (!(ch.hard && wasHard) && ch.d.every((d) => d === 'g' || (h + d >= 1 && h + d <= 6))) { pick = bag.splice(k, 1)[0]; break; }
       }
       const ch = pick < 0 ? CHUNKS[0] : CHUNKS[pick];
       if (pick < 0) bag.shift();
-      used++; if (ch.hard) hard++;
-      const start = cols.length;
+      used++; wasHard = !!ch.hard; if (ch.hard) hard++;
+      const start = cols.length; seams.push(start);
       ch.d.forEach((d) => cols.push(d === 'g' ? 0 : h + d));
       ch.coin.forEach((k) => coins.push([start + k, (cols[start + k] || h) + 2]));
       h = cols[cols.length - 1];
     }
     while (cols.length < COLS) cols.push(h);
-    return { cols: cols.slice(0, COLS), coins: coins.filter(([c]) => c < COLS), used, hard };
+    return { cols: cols.slice(0, COLS), coins: coins.filter(([c]) => c < COLS), used, hard, seams };
   }
   // A jump can climb 2 tiles over a gap of up to 2, or 1 tile over a gap of 3; anything wider is impossible.
   function jumps(cols) {
@@ -89,7 +89,7 @@
   const lostCoin = (cols, [c, y]) => y <= cols[c] || y > Math.max(...cols.slice(Math.max(0, c - 2), c + 3)) + 4;
   define('designed-randomness', {
     h: 330, tip: 'Click for the next seed',
-    hint: 'Both levels come from the same seed. Top: a dice roll for every column. Bottom: a dice roll between small hand-made chunks, drawn from a shuffle bag. The robot runs until it meets a jump it cannot make.',
+    hint: 'Both levels come from the same seed. Top: a dice roll for every column. Bottom: a dice roll between small hand-made chunks, drawn from a shuffle bag. Each stretch of colored ground is one chunk. The robot runs until it meets a jump it cannot make.',
     params: [range('seed', 'Seed', 1, 99, 7), range('gap', 'Pit chance (top level)', 0, 0.4, 0.2, 0.02)],
     init: () => ({ bump: 0, t: 0, key: '' }),
     update(S, dt, P, I) {
@@ -108,7 +108,7 @@
       const [a, b] = S.lv;
       U.lanes(ctx, H, [
         { label: `seed ${S.seed}: a dice roll for every column`, good: false, verdict: `${a.fails} impossible jump${a.fails === 1 ? '' : 's'} · ${a.lost} lost coin${a.lost === 1 ? '' : 's'}`, verdictGood: !a.fails && !a.lost, caption: 'nothing stops the dice from rolling a six-tile wall next to a pit, or a coin inside the ground' },
-        { label: `seed ${S.seed}: a dice roll between hand-made chunks`, good: true, verdict: `${b.fails} impossible jump${b.fails === 1 ? '' : 's'} · ${b.lost} lost coin${b.lost === 1 ? '' : 's'}`, verdictGood: !b.fails && !b.lost, caption: `${b.used} chunks from a shuffle bag of ${CHUNKS.length}: the hard pit appears ${b.hard} time${b.hard === 1 ? '' : 's'}, never twice in a row by luck` },
+        { label: `seed ${S.seed}: a dice roll between hand-made chunks`, good: true, verdict: `${b.fails} impossible jump${b.fails === 1 ? '' : 's'} · ${b.lost} lost coin${b.lost === 1 ? '' : 's'}`, verdictGood: !b.fails && !b.lost, caption: `${b.used} chunks from a shuffle bag of ${CHUNKS.length}: the hard pit appears ${b.hard} time${b.hard === 1 ? '' : 's'}, and a rule keeps two of them apart` },
       ], (c, w, h, li) => {
         const lv = S.lv[li], ground = h - 14, top = (col) => ground - lv.cols[col] * TILE;
         U.world(c, 0, HEADER, w, h - HEADER, { theme: li ? 'dusk' : 'dawn', line: ground - HEADER, ground: false });
@@ -126,6 +126,12 @@
           if (lost) { c.strokeStyle = C.bad; c.lineWidth = 2; c.strokeRect(x - 8, yy - 15, 16, 18); c.lineWidth = 1; }
         });
         lv.hops.forEach((hp) => { if (!hp.ok) { const x0 = hp.i * TILE + TILE, x1 = hp.j * TILE; c.fillStyle = C.bad + '44'; c.fillRect(x0, HEADER + 4, Math.max(4, x1 - x0), ground - HEADER - 4); } });
+        // the ground of each chunk in its own color, with a line where the next one begins
+        (lv.seams || []).forEach((start, k) => {
+          const end = Math.min(COLS, lv.seams[k + 1] ?? COLS - 2), color = k % 2 ? C.yellow : C.info;
+          for (let col = start; col < end; col++) if (lv.cols[col]) { c.fillStyle = color + '59'; c.fillRect(col * TILE, top(col) + 4, TILE, h - top(col) - 4); }
+          c.fillStyle = color; c.fillRect(start * TILE, ground - 2 * TILE, 2, h - ground + 2 * TILE);
+        });
         // the runner: walks hop by hop at 7 columns per second, stops at the first impossible hop
         const speed = 7, total = lv.hops.reduce((s, hp) => s + (hp.j - hp.i), 0);
         let budget = (S.t * speed) % (total / 1 + 14), x = TILE / 2, y = top(0), stuck = null;
@@ -293,20 +299,20 @@
       if (!S.cv) { S.cv = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = mw; cv.height = mh; return cv; }); }
       const imgs = S.cv.map((cv) => cv.getContext('2d').createImageData(mw, mh));
       const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-      const tones = BIOME_TONES.map(hex), view = P.view[1];
+      const tones = BIOME_TONES.map(hex), view = P.view.includes('edges') ? 'edge' : P.view.slice(0, 2);
       for (let y = 0, at = 0; y < mh; y++) for (let x = 0; x < mw; x++, at += 4) {
         const r = nearest(x + 0.5, y + 0.5), tone = tones[Math.floor(U.hash(r.id[0], r.id[1], P.seed + 3) * tones.length)];
         const edge = r.d2 - r.d1 < 1.2 ? 0.55 : 1;
         imgs[0].data[at] = tone[0] * edge; imgs[0].data[at + 1] = tone[1] * edge; imgs[0].data[at + 2] = tone[2] * edge; imgs[0].data[at + 3] = 255;
-        let v = view === '2' ? (r.d2 - r.d1) / (cs * 0.5) : view === '1' ? r.d1 / (cs * 0.75) : r.d2 / cs;
-        v = U.clamp(v, 0, 1); if (view === '2') v = Math.pow(v, 0.45);
+        let v = view === 'edge' ? (r.d2 - r.d1) / (cs * 0.5) : view === 'F1' ? r.d1 / (cs * 0.75) : r.d2 / cs;
+        v = U.clamp(v, 0, 1); if (view === 'edge') v = Math.pow(v, 0.45);
         imgs[1].data[at] = 40 + 200 * v; imgs[1].data[at + 1] = 46 + 190 * v; imgs[1].data[at + 2] = 52 + 160 * v; imgs[1].data[at + 3] = 255;
       }
       S.cv.forEach((cv, k) => cv.getContext('2d').putImageData(imgs[k], 0, 0));
       const nSites = P.cells * Math.ceil(mh / cs), pr = nearest(...S.probe);
       U.pair(ctx, H, [
-        { label: `Voronoi regions, ${nSites} sites`, good: null, verdict: `brute force: ${nSites} distance tests per pixel`, verdictGood: false, caption: 'each pixel belongs to its nearest site; borders sit where two sites are equally close' },
-        { label: `Worley noise: ${P.view}`, good: true, verdict: 'grid: 9 distance tests per pixel', verdictGood: true, caption: `one site per grid square, so only the 3×3 squares around a pixel can hold its nearest site; here F1 = ${pr.d1.toFixed(1)}, F2 = ${pr.d2.toFixed(1)}` },
+        { label: `Voronoi regions, ${nSites} sites`, good: null, verdict: 'the color tells which site is nearest', verdictGood: null, caption: 'each pixel belongs to its nearest site; borders sit where two sites are equally close' },
+        { label: `Worley noise: ${P.view}`, good: null, verdict: view === 'edge' ? 'dark where two sites are equally near' : view === 'F1' ? 'dark close to a site' : 'dark where two sites are close', verdictGood: null, caption: `9 distance tests per pixel instead of ${nSites}: with one site per square, only the 3×3 squares around a pixel count; here F1 = ${pr.d1.toFixed(1)}, F2 = ${pr.d2.toFixed(1)}` },
       ], (c, w, y0, y1, i) => {
         c.imageSmoothingEnabled = false; c.drawImage(S.cv[i], 0, y0, mw * 2, mh * 2);
         for (let j = -1; j < gh; j++) for (let k = -1; k <= P.cells; k++) { const [sx, sy] = site(k, j); if (sx < 0 || sy < 0 || sx > mw || sy > mh) continue; c.fillStyle = C.bg; c.fillRect(sx * 2 - 3, y0 + sy * 2 - 3, 6, 6); c.fillStyle = C.ink; c.fillRect(sx * 2 - 2, y0 + sy * 2 - 2, 4, 4); }
@@ -568,7 +574,7 @@
         const ox = 0, oy = HEADER;
         drawTiles(c, STA_MAP, cell, ox, oy);
         visibleCone(c, STA_MAP, cell, ox, oy, S.g.x, S.g.y, S.g.face, (P.fov * Math.PI) / 180, P.reach, (tones[S.state]) + '40');
-        if (S.belief) { const [bx, by] = S.belief; U.pixelLine(c, bx - 6, oy + by - 6, bx + 6, oy + by + 6, C.bad, 2); U.pixelLine(c, bx - 6, oy + by + 6, bx + 6, oy + by - 6, C.bad, 2); }
+        if (S.belief) { const [bx, by] = S.belief; U.pixelLine(c, bx - 6, oy + by - 6, bx + 6, oy + by + 6, C.bad, 2); U.pixelLine(c, bx - 6, oy + by + 6, bx + 6, oy + by - 6, C.bad, 2); if (S.state === 'search') U.tag(c, U.clamp(bx, 50, 370), oy + by - 16, 'last seen here', C.bad); }
         bot(c, S.p.x, oy + S.p.y, C.violet, { face: Math.cos(S.p.face) < 0 ? -1 : 1 });
         bot(c, S.g.x, oy + S.g.y, tones[S.state], { face: Math.cos(S.g.face) < 0 ? -1 : 1 });
         const bx = 436, bw = w - bx - 12, steps = [['sense', S.seen ? 'thief in sight' : 'nothing in sight'], ['think', S.state], ['act', S.state === 'patrol' ? 'walk the route' : S.state === 'chase' ? 'run to the thief' : 'walk to last sighting']];
@@ -585,6 +591,7 @@
 
   // ---------- Hierarchical state machines ----------
   const HSM_POS = { Patrol: [70, 46], Investigate: [70, 112], Chase: [236, 46], Attack: [236, 112], Stunned: [154, 178], Flee: [62, 178], Dead: [246, 178] };
+  const HSM_SAYS = { noise: 'a noise', see: 'sees you', close: 'you are close', far: 'you back off', lost: 'lost you', calm: 'all quiet', hit: 'hit', recover: 'stun ends', hurt: 'badly hurt', safe: 'safe again', die: 'dead' };
   const HSM_GLOBALS = [['Stunned', 'hit', 'recover'], ['Flee', 'hurt', 'safe'], ['Dead', 'die', null]];
   const HSM_SCRIPT = [[0.6, 'noise'], [1.6, 'see'], [2.8, 'close'], [4.4, 'hit'], [5.8, 'recover'], [7.6, 'see'], [8.4, 'close'], [9.6, 'far'], [10.4, 'lost'], [11.4, 'hurt'], [12.6, 'safe'], [13.6, 'calm']];
   function hsmMachines(globals) {
@@ -641,7 +648,7 @@
           [['Calm', ['Patrol', 'Investigate']], ['Combat', ['Chase', 'Attack']]].forEach(([name, kids]) => {
             const xs = kids.map((k) => P0(k)), x0 = xs[0][0] - 56, yy0 = xs[0][1] - 26;
             const on = kids.includes(cur); U.shape(c, x0, yy0, 112, 92, on ? U.mix(C.bg2, C.accent, 0.12) : C.bg2, on ? C.accent : C.line);
-            U.text(c, name, x0 + 8, yy0 + 88, on ? C.accent : C.mute, 10);
+            U.text(c, name, x0 + 8, yy0 + 11, on ? C.accent : C.ink, 11);
           });
         }
         const anchor = (s) => (s === 'Root' ? [154, y0 + 150] : s === 'Calm' ? [P0('Patrol')[0] + 56, P0('Patrol')[1] + 33] : s === 'Combat' ? [P0('Chase')[0] - 56, P0('Chase')[1] + 33] : s === 'H' ? null : P0(s));
@@ -658,6 +665,7 @@
           U.text(c, s, x, y + 4, on ? C.bg : C.ink, 10.5, 'center');
         });
         const hx = 12, hw = w - 24, hy = y1 - 18, hist = S.hist[i];
+        if (f) U.text(c, `last event: ${HSM_SAYS[f.edge[1]] || f.edge[1]}`, hx, hy - 9, f.t > 0 ? C.ink : C.mute, 11);
         hist.forEach((s, k) => { c.fillStyle = tone[s]; c.fillRect(hx + (k / 240) * hw, hy, hw / 240 + 0.6, 10); });
         U.hero(c, w - 26, hy - 6, { h: 26, color: tone[cur], hurt: cur === 'Stunned' });
       });
@@ -814,7 +822,7 @@
     ['shoot', ['loaded', 'enemyVisible'], [], ['enemyDead'], [], 3], ['shoot from cover', ['loaded', 'enemyVisible', 'inCover'], [], ['enemyDead'], [], 1],
     ['throw grenade', ['hasGrenade', 'enemyVisible'], [], ['enemyDead'], ['hasGrenade'], 4], ['charge', ['enemyVisible'], ['atEnemy'], ['atEnemy'], [], 3], ['melee', ['atEnemy'], [], ['enemyDead'], [], 5],
   ].map(([name, pre, not, add, del, cost]) => ({ name, pre: pre.reduce((m, f) => m | FB[f], 0), not: not.reduce((m, f) => m | FB[f], 0), add: add.reduce((m, f) => m | FB[f], 0), del: del.reduce((m, f) => m | FB[f], 0), cost }));
-  const GOAP_SCENES = [['enemyVisible', 'loaded', 'armed', 'coverNearby'], ['gunNearby', 'ammoNearby'], ['hasGrenade'], ['armed', 'hasAmmo', 'coverNearby'], []];
+  const GOAP_SCENES = [['gunNearby', 'ammoNearby', 'coverNearby'], ['hasGrenade'], ['armed', 'hasAmmo', 'coverNearby'], ['enemyVisible', 'loaded', 'armed', 'coverNearby'], []];
   function goapStart(on) {
     const start = on.reduce((m, f) => m | FB[f], 0), nodes = [{ s: start, g: 0, parent: -1, act: null, depth: 0, state: 'open' }];
     return { start, nodes, open: [0], closed: new Map([[start, 0]]), done: false, plan: null, steps: 0 };
@@ -833,7 +841,7 @@
   }
   define('goap-planning', {
     h: 340, tip: 'Click a fact on the left to change the world and plan again',
-    hint: 'The soldier wants one thing: the enemy dead. Each action has preconditions, effects and a cost. The planner searches from the current facts with A* until it reaches a state where the enemy is dead, then the path back is the plan.',
+    hint: 'The soldier wants one thing: the enemy dead. The facts on the left are true now. Each dot in the middle is the world after one more action, and the green path is the cheapest way to the goal. Click a fact, such as the gun, and he finds another plan.',
     params: [range('speed', 'Expansions per second', 1, 40, 6), toggle('auto', 'Change the facts on its own', true)],
     init: () => ({ on: [...GOAP_SCENES[0]], scene: 0, G: goapStart(GOAP_SCENES[0]), acc: 0, hold: 0 }),
     update(S, dt, P, I) {
@@ -1035,12 +1043,12 @@
   }
   define('rvo-crowd-avoidance', {
     h: 320, tip: 'Click to start the crowd again',
-    hint: 'Every robot wants the spot straight across the circle. Left: each one aims at its goal and is pushed away by neighbors that get too close. Right: ORCA. Each robot assumes the other will dodge half of the way, turns every neighbor into a half-plane of forbidden velocities, and picks the allowed velocity closest to the one it wants. The inset shows those half-planes for the highlighted robot.',
+    hint: 'Every robot wants the spot straight across the circle. Left: each one aims at its goal and is pushed away by neighbors that get too close. Right: ORCA. Each robot assumes the other will dodge half of the way, turns every neighbor into a half-plane of forbidden velocities, and picks the allowed velocity closest to the one it wants. The small picture shows them for the robot with the white ring: each point is a speed and a direction, and the pink ones would lead to a collision. The red arrow is what it wants, the white one what it takes.',
     params: [range('n', 'Robots', 4, 36, 18, 1, '', { reset: true }), range('tau', 'Time horizon', 0.5, 5, 2, 0.25, ' s'), range('speed', 'Max speed', 30, 120, 60, 5, ' px/s')],
     init(P) {
-      // a perfectly symmetric ring is a known ORCA deadlock (every solution is radial), so starts and goals are jittered a little
-      const make = () => Array.from({ length: P.n }, (_, i) => { const a = (i / P.n) * Math.PI * 2 + Math.sin(i * 12.9898) * 0.12, b = a + Math.PI + Math.sin(i * 78.233) * 0.25, R = 104; return { x: Math.cos(a) * R, y: Math.sin(a) * R, gx: Math.cos(b) * R, gy: Math.sin(b) * R, vx: 0, vy: 0, px: 0, py: 0, hue: i / P.n }; });
-      return { t: 0, A: [make(), make()], overlap: [0, 0], done: [null, null], lines: [], n: P.n };
+      // a perfectly symmetric ring is a known ORCA deadlock (every solution is radial), so the starts are jittered; the goals stay evenly spaced, or two robots would want the same spot
+      const make = () => Array.from({ length: P.n }, (_, i) => { const even = (i / P.n) * Math.PI * 2, a = even + Math.sin(i * 12.9898) * 0.3, b = even + Math.PI, R = 104; return { x: Math.cos(a) * R, y: Math.sin(a) * R, gx: Math.cos(b) * R, gy: Math.sin(b) * R, vx: 0, vy: 0, px: 0, py: 0, hue: i / P.n }; });
+      return { t: 0, A: [make(), make()], bumps: [0, 0], touch: [new Set(), new Set()], done: [null, null], lines: [], n: P.n };
     },
     update(S, dt, P, I) {
       if (I.mouse.clicked || S.n !== P.n) Object.assign(S, this.init(P));
@@ -1055,8 +1063,8 @@
             const l = Math.hypot(vx, vy); return l > P.speed ? [(vx / l) * P.speed, (vy / l) * P.speed] : [vx, vy];
           });
           list.forEach((a, k) => { a.vx = next[k][0]; a.vy = next[k][1]; a.x += a.vx * h; a.y += a.vy * h; });
-          let pairs = 0; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y) < 2 * R - 1) pairs++;
-          S.overlap[li] += pairs * h;
+          const was = S.touch[li], now = (S.touch[li] = new Set()); // a bump is counted once, when two robots start to overlap
+          for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y) < 2 * R - 1) { const pair = i * 100 + j; now.add(pair); if (!was.has(pair)) S.bumps[li]++; }
           if (S.done[li] == null && list.every((a) => Math.hypot(a.gx - a.x, a.gy - a.y) < 4)) S.done[li] = S.t;
         });
       }
@@ -1064,10 +1072,10 @@
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const verdict = (i) => { const home = S.A[i].filter((a) => Math.hypot(a.gx - a.x, a.gy - a.y) < 4).length; return `${S.overlap[i].toFixed(1)} pair·s overlapping · ${S.done[i] != null ? `all home in ${S.done[i].toFixed(1)} s` : `${home}/${S.A[i].length} home`}`; };
+      const verdict = (i) => { const home = S.A[i].filter((a) => Math.hypot(a.gx - a.x, a.gy - a.y) < 4).length; return `${S.bumps[i]} bump${S.bumps[i] === 1 ? '' : 's'} · ${S.done[i] != null ? `all across in ${S.done[i].toFixed(1)} s` : `${home} of ${S.A[i].length} across`}`; };
       U.pair(ctx, H, [
-        { label: 'aim at the goal, get pushed apart', good: false, verdict: verdict(0), verdictGood: S.overlap[0] < 0.5, caption: 'pushes only start once robots are already close, so the middle jams and they shove through each other' },
-        { label: 'ORCA: pick a velocity that cannot collide', good: true, verdict: verdict(1), verdictGood: S.overlap[1] < 0.5, caption: `each robot plans ${P.tau} s ahead and takes half the dodge; it needs no talk between robots, only their positions and velocities` },
+        { label: 'aim at the goal, get pushed apart', good: false, verdict: verdict(0), verdictGood: S.bumps[0] < 1, caption: 'pushes only start once robots are already close, so the middle jams and they shove through each other' },
+        { label: 'ORCA: pick a velocity that cannot collide', good: true, verdict: verdict(1), verdictGood: S.bumps[1] < 3, caption: `each robot plans ${P.tau} s ahead and takes half the dodge; it needs no talk between robots, only their positions and velocities` },
       ], (c, w, y0, y1, i) => {
         const cx = 138, cy = (y0 + y1) / 2, list = S.A[i];
         c.fillStyle = C.bg2; c.fillRect(0, y0, w, y1 - y0);
@@ -1083,11 +1091,11 @@
           const ix = w - 44, iy = y1 - 48, sc = 36 / P.speed, a = list[0];
           c.fillStyle = C.bg; c.fillRect(ix - 42, iy - 42, 84, 84); c.save(); c.beginPath(); c.rect(ix - 42, iy - 42, 84, 84); c.clip();
           U.circle(c, ix, iy, 36, '#ffffff0d', C.line);
-          S.lines.forEach((L) => { const px = ix + L.p[0] * sc, py = iy + L.p[1] * sc, nx = -L.d[1], ny = L.d[0];
-            c.fillStyle = C.bad + '22'; c.beginPath(); c.moveTo(px - L.d[0] * 200, py - L.d[1] * 200); c.lineTo(px + L.d[0] * 200, py + L.d[1] * 200); c.lineTo(px + L.d[0] * 200 - nx * 200, py + L.d[1] * 200 - ny * 200); c.lineTo(px - L.d[0] * 200 - nx * 200, py - L.d[1] * 200 - ny * 200); c.closePath(); c.fill();
-            c.strokeStyle = C.bad; c.beginPath(); c.moveTo(px - L.d[0] * 200, py - L.d[1] * 200); c.lineTo(px + L.d[0] * 200, py + L.d[1] * 200); c.stroke(); });
-          U.arrow(c, ix, iy, ix + a.px * sc, iy + a.py * sc, C.accent, 2); U.arrow(c, ix, iy, ix + a.vx * sc, iy + a.vy * sc, C.good, 2);
+          // every square is a velocity: pink when at least one neighbor forbids it
+          for (let gy = -36; gy < 36; gy += 3) for (let gx = -36; gx < 36; gx += 3) { const x = gx + 1.5, y = gy + 1.5; if (x * x + y * y > 36 * 36) continue; const vx = x / sc, vy = y / sc; c.fillStyle = S.lines.some((L) => L.d[0] * (vy - L.p[1]) - L.d[1] * (vx - L.p[0]) < 0) ? U.mix(C.bad, C.bg, 0.45) : U.mix(C.good, C.bg, 0.6); c.fillRect(ix + gx, iy + gy, 3, 3); }
+          U.arrow(c, ix, iy, ix + a.px * sc, iy + a.py * sc, C.accent, 2); U.arrow(c, ix, iy, ix + a.vx * sc, iy + a.vy * sc, C.ink, 2);
           c.restore();
+          U.text(c, U.phone ? 'pink: hits' : 'pink: would collide', w - 6, iy - 46, C.bad, 10, 'right');
         }
         void pairsNow;
       });
@@ -1119,7 +1127,7 @@
   }
   define('ai-director', {
     h: 340, tip: 'Click to set off an alarm: a big wave in both lanes',
-    hint: 'Two runs of the same survivor. Top: a wave every 7 seconds no matter what. Bottom: a director that tracks how stressed the survivor is (intensity), builds up to a peak, then holds enemies back so the player can breathe. Colored bands mark the director’s phase.',
+    hint: 'Two runs of the same survivor. Top: a wave every 7 seconds no matter what. Bottom: a director that tracks how stressed the survivor is (intensity), builds up to a peak, then holds enemies back so the player can breathe. The curve is the stress of the player. Behind it the bands name what the director is doing.',
     params: [range('skill', 'Player kills per second', 0.6, 3, 1.4, 0.1), range('peak', 'Peak intensity', 0.5, 1, 0.8, 0.05), range('relax', 'Relax time', 2, 20, 8, 1, ' s'), range('speed', 'Time speed', 1, 6, 3, 0.5, '×')],
     init: () => ({ L: [directorLane('timer'), directorLane('director')], acc: 0, t: 0 }),
     update(S, dt, P, I) {
@@ -1132,7 +1140,7 @@
       const pct = (L, v) => `${Math.round((100 * v) / Math.max(1, L.total))}%`, PH = { 'build up': C.accent, peak: C.bad, fade: C.violet, relax: C.good };
       U.lanes(ctx, H, S.L.map((L, i) => ({
         label: i ? `director: ${L.phase}` : 'a wave every 7 s', good: !!i,
-        verdict: `overwhelmed ${pct(L, L.over)} · bored ${pct(L, L.bored)} · downed ${L.downs}`, verdictGood: L.over / Math.max(1, L.total) < 0.15 && L.bored / Math.max(1, L.total) < 0.25,
+        verdict: `overwhelmed ${pct(L, L.over)} · bored ${pct(L, L.bored)} · downed ${L.downs}`, verdictGood: L.total < 30 ? null : L.over / L.total < 0.15 && L.bored / L.total < 0.25,
         caption: i ? 'pressure rises to a peak, then backs off for a while; the pacing follows the player, not the clock' : 'a strong player is bored between waves, a weak one never gets to recover',
       })), (c, w, h, i) => {
         const L = S.L[i], ax = 90, ay = HEADER + (h - HEADER - 12) / 2, rad = 58;
@@ -1147,7 +1155,8 @@
         c.fillStyle = C.bad; c.globalAlpha = 0.5; c.fillRect(gx, gy0 + gh * 0.1, gw, 1); c.globalAlpha = 1;
         U.area(c, L.hist.map((s, k) => [gx + (k / 200) * gw, gy0 + gh - s.i * gh]), gy0 + gh, i ? C.info : C.accent, { alpha: 0.35, step: 3, edge: 2 });
         L.hist.forEach((s, k) => { if (k % 3) return; c.fillStyle = C.bad; c.fillRect(gx + (k / 200) * gw, gy0 + gh - Math.min(gh, s.n * 3), 2, Math.min(gh, s.n * 3)); });
-        U.text(c, 'intensity', gx + 6, gy0 + 12, C.mute, 9); void n;
+        U.text(c, 'how stressed the player is', gx + 6, gy0 + 12, C.ink, 10);
+        if (i && n) for (let k = 0, from = 0; k <= n; k++) if (k === n || L.hist[k].ph !== L.hist[from].ph) { const at = gx + (from / 200) * gw, wide = ((k - from) / 200) * gw, name = L.hist[from].ph; if (wide > name.length * 6 + 6) U.text(c, name, at + wide / 2, gy0 + 28, C.ink, 10, 'center'); from = k; }
       });
     },
   });
@@ -1195,7 +1204,7 @@
         };
       }), (c, w, h, i) => {
         const L = S.L[i], vw = 300, top = HEADER + 4, bottom = h - 14, ground = bottom - 18;
-        U.world(c, 0, top, vw, bottom - top, { theme: i ? 'dusk' : 'dawn', line: ground - top, camera: L.camX * 0.6, ground: false });
+        U.world(c, 0, top, vw, bottom - top, { theme: 'dusk', line: ground - top, camera: L.camX * 0.6, ground: false });
         c.fillStyle = '#5b4238'; c.fillRect(0, ground, vw, bottom - ground);
         c.fillStyle = '#8fae5a'; c.fillRect(0, ground, vw, 3);
         for (let k = -1; k < 12; k++) { const x = (((k * 40 - L.camX) % 480) + 480) % 480 - 40; c.fillStyle = '#765646'; c.fillRect(x, ground + 8, 10, 3); }
@@ -1280,49 +1289,58 @@
   }
   function heapFree(heap, id) { const b = heap.blocks.get(id); if (!b) return; for (let k = b[0]; k < b[0] + b[1]; k++) heap.map[k] = 0; heap.blocks.delete(id); }
   function largestFree(map) { let best = 0, run = 0; for (let i = 0; i < MEM; i++) { run = map[i] ? 0 : run + 1; best = Math.max(best, run); } return best; }
+  const MEM_COLS = 48, ARENA = 96, SLOT = 4, SLOTS = (MEM - ARENA) / SLOT; // both halves of the picture own the same MEM cells
+  function memFrame(S, P) {
+    const { heap, rnd: r } = S; S.frames++;
+    // end of the last frame: the heap frees its temporary blocks one by one, the arena moves its pointer back
+    S.temps.forEach((tm) => heapFree(heap, tm.id)); S.temps = []; S.arenaTop = 0;
+    S.live = S.live.filter((e) => { if (--e.ttl > 0) return true; heapFree(heap, e.id); if (e.slot >= 0) S.pool[e.slot] = 0; return false; });
+    const ask = (size) => { const id = heapAlloc(heap, size); if (id < 0) { S.fails++; S.miss = { size, big: largestFree(heap.map), free: heap.map.reduce((n, v) => n + !v, 0), map: heap.map.slice(), at: S.frames }; } return id; };
+    const spawnAt = Math.floor(r() * P.temp);
+    for (let k = 0; k < P.temp; k++) {
+      const size = 1 + Math.floor(r() * P.size), id = ask(size);
+      if (id >= 0) S.temps.push({ id });
+      if (S.arenaTop + size <= ARENA) S.arenaTop += size; else S.aFails++;
+      if (k === spawnAt && S.live.length < SLOTS && r() < 0.5) { // an enemy that stays for a few seconds
+        const slot = S.pool.indexOf(0); if (slot >= 0) S.pool[slot] = 1; else S.aFails++;
+        S.live.push({ id: ask(SLOT), slot, ttl: 30 + Math.floor(r() * 60) });
+      }
+    }
+  }
   define('memory-arenas-and-pools', {
-    h: 330, tip: 'Click to start both memories again',
-    hint: 'Each cell is a block of memory. Every frame the game makes short-lived allocations (particles, strings, path results) and a few long-lived ones (spawned enemies). Top: one general heap, first fit, freed one by one. Bottom: the short-lived ones go into a frame arena that is reset at the end of the frame, and enemies come from a pool of fixed-size slots.',
-    params: [range('temp', 'Temporary allocations per frame', 2, 12, 8), range('size', 'Largest request', 2, 16, 12, 1, ' cells'), range('fps', 'Frames per second shown', 2, 30, 10)],
-    init: () => ({ t: 0, rnd: U.rng(11), heap: { map: new Int32Array(MEM), blocks: new Map(), next: 1, scan: 0 }, live: [], frame: 0, fails: 0, aFails: 0, frames: 0, arenaTop: 0, arenaPeak: 0, pool: new Array(24).fill(0), heapScan: 0, arenaOps: 0, temps: [] }),
+    h: 350, tip: 'Click to start both memories again', fidelity: 'model',
+    modelNote: 'A real first-fit heap, arena and pool on 192 cells, fed the same requests. Real heaps have better ways to look for a hole, and far more memory.',
+    hint: 'The same requests go to both memories. Blue blocks live for one frame, yellow ones are enemies and stay for seconds. Above, the enemies land between the blue blocks and cut the free space into holes. Ask for larger blocks and watch a request fail while plenty is free.',
+    params: [range('temp', 'Short-lived blocks per frame', 2, 12, 6, 1, '', { reset: true }), range('size', 'Largest block', 2, 16, 16, 1, ' cells', { reset: true }), range('fps', 'Frames per second shown', 1, 30, 4)],
+    init(P) {
+      const S = { t: 0, rnd: U.rng(11), heap: { map: new Int32Array(MEM), blocks: new Map(), next: 1, scan: 0 }, live: [], temps: [], pool: new Array(SLOTS).fill(0), arenaTop: 0, frames: 0, fails: 0, aFails: 0, miss: null };
+      for (let k = 0; k < 400 && (k < 60 || !S.miss); k++) memFrame(S, P); // the game has run for a while: start at the first request that found no hole
+      return S;
+    },
     update(S, dt, P, I) {
       if (I.mouse.clicked) Object.assign(S, this.init(P));
       S.t += dt;
-      while (S.t >= 1 / P.fps) {
-        S.t -= 1 / P.fps; S.frames++;
-        const r = S.rnd, heap = S.heap, temps = [];
-        // enemies: long-lived, fixed size 4, a few spawn and die
-        if (r() < 0.5) { const id = heapAlloc(heap, 4); if (id < 0) S.fails++; else S.live.push({ id, ttl: 20 + Math.floor(r() * 40) }); const slot = S.pool.indexOf(0); if (slot >= 0) S.pool[slot] = 20 + Math.floor(r() * 40); else S.aFails++; }
-        // temporary allocations of mixed size, freed in random order a little later
-        S.arenaTop = 0;
-        for (let k = 0; k < P.temp; k++) { const size = 1 + Math.floor(r() * P.size); const id = heapAlloc(heap, size); if (id < 0) S.fails++; else temps.push({ id, ttl: 1 + Math.floor(r() * 3) }); S.arenaTop += size; S.arenaOps++; }
-        S.arenaPeak = Math.max(S.arenaPeak, S.arenaTop);
-        S.temps = S.temps.concat(temps).filter((tm) => { tm.ttl--; if (tm.ttl <= 0) { heapFree(heap, tm.id); return false; } return true; });
-        S.live = S.live.filter((e) => { e.ttl--; if (e.ttl <= 0) { heapFree(heap, e.id); return false; } return true; });
-        S.pool = S.pool.map((v) => Math.max(0, v - 1));
-      }
+      const wait = () => (S.miss && S.miss.at === S.frames ? 2.5 : 1 / P.fps); // stay on a failure long enough to read it
+      while (S.t >= wait()) { S.t -= wait(); memFrame(S, P); }
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const heap = S.heap, used = heap.map.reduce((s, v) => s + (v ? 1 : 0), 0), free = MEM - used, big = largestFree(heap.map);
-      const frag = free ? Math.round(100 * (1 - big / free)) : 0, per = S.frames ? heap.scan / S.frames : 0;
+      const heap = S.heap, free = heap.map.reduce((n, v) => n + !v, 0), big = largestFree(heap.map), m = S.miss, now = m && m.at === S.frames;
+      const fails = (n) => `${n} request${n === 1 ? '' : 's'} failed`;
       U.lanes(ctx, H, [
-        { label: 'one general heap, first fit', good: false, verdict: `${S.fails} failed allocations · ${frag}% of free space in fragments · ${Math.round(per)} cells scanned per frame`, verdictGood: !S.fails, caption: 'short-lived blocks freed in random order leave holes; a big request fails while plenty of memory is free, just not in one piece' },
-        { label: 'frame arena + enemy pool', good: true, verdict: `${S.aFails} failed · arena peak ${S.arenaPeak} cells · 1 step per allocation`, verdictGood: !S.aFails, caption: 'temporary data bumps a pointer and the whole arena resets at the end of the frame; enemies take any free slot of the right size' },
+        { label: 'one heap for everything', good: false, verdict: fails(S.fails), verdictGood: !S.fails, caption: m ? `the last failure asked for ${m.size} cells in a row: ${m.free} were free, but the largest hole had ${m.big}` : 'every block takes the first hole that is large enough' },
+        { label: 'sorted by how long things live', good: true, verdict: fails(S.aFails), verdictGood: !S.aFails, caption: S.aFails ? 'the arena is too small for this much in one frame: size it by the busiest frame' : 'the arena empties all at once after every frame, and a free enemy slot always fits an enemy' },
       ], (c, w, h, i) => {
-        const cw = 9, ch = 20, cols = 64, ox = 14, oy = HEADER + 10;
-        if (i === 0) {
-          for (let k = 0; k < MEM; k++) {
-            const id = heap.map[k], x = ox + (k % cols) * cw, y = oy + Math.floor(k / cols) * (ch + 4);
-            const enemy = id && S.live.some((e) => e.id === id);
-            c.fillStyle = !id ? C.bg2 : enemy ? C.bad : `hsl(${(id * 47) % 360},45%,58%)`; c.fillRect(x, y, cw - 1, ch);
-          }
-          U.bar(c, ox, oy + 3 * (ch + 4) + 12, 300, 8, big / MEM, C.accent, `largest free run ${big} of ${free} free`);
+        const cw = (w - 28) / MEM_COLS, ch = 17, gap = 4, ox = 14, oy = HEADER + 8, seat = new Set(S.live.map((e) => e.id));
+        const cell = (k, color, last) => { c.fillStyle = color; c.fillRect(ox + (k % MEM_COLS) * cw, oy + Math.floor(k / MEM_COLS) * (ch + gap), cw - (last ? 2 : 0), ch); };
+        const y = oy + 4 * (ch + gap) + 14;
+        if (!i) {
+          for (let k = 0; k < MEM; k++) { const map = now ? m.map : heap.map, id = map[k]; cell(k, !id ? C.bg2 : seat.has(id) ? C.yellow : C.info, !id || map[k + 1] !== id); }
+          U.text(c, now ? `${m.size} cells in a row? ${m.free} are free, but the largest hole has ${m.big}` : `${free} cells free, largest hole ${big}`, ox, y, now ? C.bad : C.ink, 12);
         } else {
-          U.text(c, 'frame arena', ox, oy + 8, C.mute, 10);
-          for (let k = 0; k < 168; k++) { const x = ox + 90 + (k % 56) * cw, y = oy + Math.floor(k / 56) * (ch / 2 + 3); c.fillStyle = k < S.arenaTop ? C.info : C.bg2; c.fillRect(x, y, cw - 1, ch / 2); }
-          U.text(c, 'enemy pool', ox, oy + 72, C.mute, 10);
-          S.pool.forEach((v, k) => { const x = ox + 90 + k * 21, y = oy + 58; c.fillStyle = v ? C.bad : C.bg2; c.fillRect(x, y, 17, ch); });
+          for (let k = 0; k < ARENA; k++) cell(k, k < S.arenaTop ? C.info : C.bg2, k >= S.arenaTop || k === S.arenaTop - 1);
+          for (let k = 0; k < MEM - ARENA; k++) cell(ARENA + k, S.pool[Math.floor(k / SLOT)] ? C.yellow : C.bg2, k % SLOT === SLOT - 1);
+          U.text(c, 'top half: arena', ox, y, C.info, 12); U.text(c, 'bottom half: enemy slots', w - ox, y, C.yellow, 12, 'right');
         }
       });
     },
@@ -1407,6 +1425,13 @@
       play: [replayBall(seed + Number(p.changeSeed), ticks), replayBall(seed, ticks)],
       jitter: U.rng(3), budget: 0, hold: 0, wobble: p.wobble, changeSeed: p.changeSeed };
   }
+  function recordTick(s) {
+    const t = (s.rec.tick + 1) / REPLAY_HZ;
+    const steer = Math.sin(t * 1.7 + s.seed) + 0.6 * Math.sin(t * 4.1);
+    const input = steer > 0.3 ? 1 : steer < -0.3 ? -1 : 0;
+    s.inputs[s.rec.tick] = input;
+    replayStep(s.rec, input, 1 / REPLAY_HZ);
+  }
   function replayStep(s, input, dt, reference) {
     s.vx += input * 260 * dt; s.vy += 140 * dt;
     s.x += s.vx * dt; s.y += s.vy * dt;
@@ -1433,7 +1458,12 @@
     h: 280, fidelity: 'live-sim', tip: 'Click to record a new run',
     hint: 'Both panels replay one steering command per tick. The ring follows the recording. On the left, set step variation to zero and leave the seed unchanged for a match. Then change only the seed. A velocity mismatch can precede visible drift.',
     params: [range('len', 'Recording length', 2, 10, 4, 1, ' s'), range('wobble', 'Step variation', 0, 8, 4, 1, ' ms'), toggle('changeSeed', 'Change bounce seed', false)],
-    init: recording,
+    // The first run is recorded already, so the demo opens on the two playbacks.
+    init(p) {
+      const s = recording(p);
+      while (s.rec.tick < s.inputs.length) recordTick(s);
+      return s;
+    },
     update(s, dt, p, i) {
       if (i.mouse.clicked || s.inputs.length !== p.len * REPLAY_HZ || s.wobble !== p.wobble || s.changeSeed !== p.changeSeed) {
         Object.assign(s, recording(p, s.seed + Number(!!i.mouse.clicked)));
@@ -1442,11 +1472,7 @@
       while (s.budget >= 1 - 1e-9) {
         s.budget--;
         if (s.rec.tick < s.inputs.length) {
-          const t = (s.rec.tick + 1) / REPLAY_HZ;
-          const steer = Math.sin(t * 1.7 + s.seed) + 0.6 * Math.sin(t * 4.1);
-          const input = steer > 0.3 ? 1 : steer < -0.3 ? -1 : 0;
-          s.inputs[s.rec.tick] = input;
-          replayStep(s.rec, input, 1 / REPLAY_HZ);
+          recordTick(s);
         } else if (s.play[0].tick < s.inputs.length) {
           const input = s.inputs[s.play[0].tick];
           const variation = (s.jitter() * 2 - 1) * p.wobble / 1000;

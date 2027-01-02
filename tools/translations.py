@@ -13,9 +13,10 @@ import hashlib
 import json
 import re
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from content import ROOT, demos, prefetch, read
+from content import load as load_file
+
 HOME = ROOT / "data/translations"
 LANGUAGES = ("zh", "pt-br", "ja")
 # Files with one text per entry, by the name or the English words of the thing.
@@ -41,7 +42,7 @@ CONSOLE_SHELVES = {
 
 
 def load(path):
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    return load_file(path) if path.exists() else {}
 
 
 def fingerprint(value):
@@ -51,12 +52,11 @@ def fingerprint(value):
 def demo_hints():
     """What each demo says about itself, by lesson. The site reads it the same way in web/src/lib/handbook.ts."""
     hints = {}
-    for path in (ROOT / "web/public/handbook/demos").glob("*.js"):
-        for definition in re.split(r"(?=\b(?:define|timeline|sceneView)\('[a-z0-9-]+')", path.read_text(encoding="utf-8")):
-            slug = re.match(r"\w+\('([a-z0-9-]+)'", definition)
+    for slug, definitions in demos().items():
+        for _, definition in definitions:
             hint = re.search(rf"\bhint: ?{QUOTED}", definition)
-            if slug and hint and not re.search(r"\bhelp(?:\(p\) \{|: \(p\))", definition, re.I):
-                hints[slug[1]] = re.sub(r"\\(.)", r"\1", hint[1])
+            if hint and not re.search(r"\bhelp(?:\(p\) \{|: \(p\))", definition, re.I):
+                hints[slug] = re.sub(r"\\(.)", r"\1", hint[1])
     return hints
 
 
@@ -192,15 +192,18 @@ def english_art():
             {
                 "name": fl["name"],
                 "area": fl["area"],
-                "causes": [{"cause": c["cause"], "check": c["check"], "fix": c["fix"]} for c in fl["causes"]],
+                "causes": [{k: c[k] for k in ("cause", "see", "check", "fix")} for c in fl["causes"]],
             }
             for fl in load(art_dir / "flaws.json")
         ],
         "paintings": {
-            p["id"]: {k: p[k] for k in ("title", "year", "ask", "text", "steal")}
+            p["id"]: {
+                **{k: p[k] for k in ("title", "year", "ask", "choices", "steal") if k in p},
+                "points": [point["text"] for point in p["points"]],
+            }
             for p in load(art_dir / "paintings.json")
         },
-        "plan": [{k: w[k] for k in ("name", "exercise", "check")} for w in load(art_dir / "plan.json")],
+        "plan": [{k: w[k] for k in ("name", "exercise", "time", "make", "check")} for w in load(art_dir / "plan.json")],
         "processes": {
             pr["id"]: {
                 "name": pr["name"],
@@ -210,7 +213,7 @@ def english_art():
             }
             for pr in load(art_dir / "processes.json")
         },
-        "words": {w["term"]: {"term": w["term"], "text": w["text"]} for w in load(art_dir / "words.json")},
+        "words": {w["term"]: {k: w[k] for k in ("term", "text", "game")} for w in load(art_dir / "words.json")},
     }
 
 
@@ -329,6 +332,8 @@ class Source:
     """The English text, in the pieces that are translated on their own."""
 
     def __init__(self):
+        prefetch("data/*.json", "data/*/*.json", "data/chapters/*/*.json", "data/translations/*/*.json", "data/translations/*/*/*.json",
+                 "web/public/handbook/demos/*.js")
         self.lessons = english_lessons()
         self.interface = load(HOME / "en/interface.json")
         self.cases = {case["title"]: case["takeaway"] for case in load(ROOT / "data/cases.json")}
@@ -371,7 +376,7 @@ class Source:
         self.consoles = english_consoles()
         self.case_stories = english_case_stories()
         self.launches = english_launches()
-        self.deep_dives = {p.stem: p.read_text(encoding="utf-8") for p in sorted((ROOT / "data/lessons").glob("*.md"))}
+        self.deep_dives = sorted(p.stem for p in (ROOT / "data/lessons").glob("*.md"))
 
         days = load(ROOT / "data/daily.json")["days"]
         self.daily = {day["game"]: {"about": day["about"], "by": day["by"], "secrets": [secret["text"] for secret in day["secrets"]]} for day in days}

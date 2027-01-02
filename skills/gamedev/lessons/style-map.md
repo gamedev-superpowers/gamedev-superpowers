@@ -48,3 +48,6 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Bauhaus](https://en.wikipedia.org/wiki/Bauhaus) (Wikipedia). The school and its ideas.
 - [Impressionism](https://en.wikipedia.org/wiki/Impressionism) (Wikipedia). Light instead of outline.
 - [Japonisme](https://en.wikipedia.org/wiki/Japonisme) (Wikipedia). How Japanese prints changed European art.
+- [A Torch in the Dark: Using Creative Direction to Light The Darkest Dungeon](https://www.youtube.com/watch?v=k4ETK1C1KNs) (Chris Bourassa, 2016). A look taken from old prints because it fits the theme.
+  - Verified fact: The heavy blacks and hard-edged lines come from medieval woodcuts, Dürer and comic artists such as Mike Mignola.
+  - Verified fact: The team looked at pixel art, which was popular, and found that it said retro and charming.

@@ -8,15 +8,13 @@ scroll sideways on a phone. Needs Playwright and Edge or Chromium.
 """
 
 import argparse
-import functools
-import http.server
 import sys
-import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parent.parent
+from browser import ROOT, launch, serve
+
 DIST = ROOT / "web/dist"
 PAGES = [
     "/",
@@ -34,18 +32,6 @@ PAGES = [
 WIDTHS = {"desktop": (1280, 900), "phone": (390, 844)}
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-def serve(dist):
-    handler = functools.partial(Quiet, directory=str(dist))
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", type=Path)
@@ -55,14 +41,12 @@ def main():
     parser.add_argument("--full", action="store_true", help="capture the full page, not only the first screen")
     options = parser.parse_args()
     options.out.mkdir(parents=True, exist_ok=True)
-    server = serve(options.dist)
-    base = f"http://127.0.0.1:{server.server_address[1]}"
+    if not (options.dist / "index.html").exists():
+        sys.exit(f"{options.dist} has no site: run npm run build in web/ first")
+    server, home = serve(options.dist)
     overflow = []
     with sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch(channel="msedge" if sys.platform == "win32" else None, args=["--enable-gpu"])
-        except Exception:
-            browser = playwright.chromium.launch(args=["--enable-gpu"])
+        browser = launch(playwright)
         for theme in options.themes.split(","):
             for label, (width, height) in WIDTHS.items():
                 context = browser.new_context(viewport={"width": width, "height": height}, device_scale_factor=1)
@@ -72,7 +56,7 @@ def main():
                     # accept "lessons/x" as well as "/lessons/x/" (Git Bash rewrites leading slashes)
                     path = "/" + "/".join(part for part in path.replace("\\", "/").split("/") if part)
                     path = "/" if path in ("/", "/home") else path + "/"
-                    page.goto(base + path, wait_until="networkidle")
+                    page.goto(home.rstrip("/") + path, wait_until="networkidle")
                     page.evaluate("document.fonts.ready")
                     page.wait_for_timeout(600)
                     name = path.strip("/").replace("/", "_") or "home"

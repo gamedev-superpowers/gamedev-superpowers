@@ -230,6 +230,17 @@ export interface LessonTranslation {
   hint?: string;
 }
 
+/** `text` is what a translation had before the explanation came in points. */
+export interface TranslatedPainting {
+  title: string;
+  year: string;
+  ask: string;
+  choices?: string[];
+  points?: string[];
+  text?: string;
+  steal: string;
+}
+
 export interface CaseTranslation {
   takeaway: string;
   title?: string;
@@ -307,11 +318,11 @@ export interface Translation {
   art?: {
     topics?: Record<string, string>;
     fixes?: Record<string, { name: string; steps: { title: string; text: string }[] }>;
-    flaws?: { name: string; area: string; causes: { cause: string; check: string; fix: string }[] }[];
-    paintings?: Record<string, { title: string; year: string; ask: string; text: string; steal: string }>;
-    plan?: { name: string; exercise: string; check: string }[];
+    flaws?: { name: string; area: string; causes: { cause: string; see?: string; check: string; fix: string }[] }[];
+    paintings?: Record<string, TranslatedPainting>;
+    plan?: { name: string; exercise: string; time?: string; make?: string; check: string }[];
     processes?: Record<string, { name: string; text: string; time: string; steps: { title: string; text: string }[] }>;
-    words?: Record<string, { term?: string; text: string }>;
+    words?: Record<string, { term?: string; text: string; game?: string }>;
   };
   books?: Record<string, string>;
   people?: Record<string, { role: string; bio: string }>;

@@ -26,6 +26,7 @@ const pages = [
   'art/paintings/',
   'art/process/',
   'art/words/',
+  'art/xray/',
   'sources/',
   'people/',
   'consoles/',

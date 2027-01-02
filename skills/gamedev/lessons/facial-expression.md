@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Artist's Complete Guide to Facial Expression](https://openlibrary.org/works/OL4480183W) (Gary Faigin, 1990). The best visual book on the subject.
 - [Facial Action Coding System](https://en.wikipedia.org/wiki/Facial_Action_Coding_System) (Wikipedia). The scientific catalog of facial movements.
 - [Understanding Comics](https://openlibrary.org/works/OL276032W) (Scott McCloud, 1993). Mixing basic emotions like colors.
+- [Half-Life 2](https://en.wikipedia.org/wiki/Half-Life_2) (Wikipedia). How the study of real faces went into a shipped game.
+  - Verified fact: Animator Ken Birdwell studied the work of Paul Ekman, who had researched how facial muscles express emotion.

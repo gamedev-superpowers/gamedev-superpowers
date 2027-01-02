@@ -11,7 +11,7 @@ Parallel lines meet at eye level, and that explains the rest. Background for peo
 
 ## Use it when
 
-For painted backgrounds, concept art, fake 3D and UI art that has to sit in a rendered scene. Isometric and naive styles use parallel lines on purpose.
+For painted backgrounds, concept art, fake 3D and any picture that has to sit inside another one. Isometric and naive styles use parallel lines on purpose.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Fix one camera (position, pitch, focal length) and project everything through it
 
 ## Traps
 
-A different horizon for each object. Vanishing points inside the page for a normal view. Verticals that converge only a tiny bit, which looks like a mistake.
+A different horizon for each object. Vanishing points very close together in a normal view, which makes boxes look stretched. Figures who float because nobody checked their heads.
 
 ## In VR
 

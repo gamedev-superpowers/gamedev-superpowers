@@ -59,7 +59,7 @@
     h: 400,
     fidelity: 'model',
     modelNote: 'Interactive execution model of SIMT warps, shared memory, and workgroup barriers (runs in JS to let you step and inspect each lane; see the WebGPU lesson for a live GPU compute shader).',
-    hint: 'Reduction: 64 threads sum 64 numbers in shared memory. A scheduler issues one warp instruction per cycle, and global loads take a different number of cycles per warp. Every shared-memory read is checked against the write that should have produced it, so with barriers off you see the race the scheduler actually produced (pink), and the wrong sum. Divergence: 32 lanes share one program counter, so when they disagree on an if, the warp runs both sides with the other lanes masked off. Click a lane to flip its branch.',
+    hint: '64 threads add up 64 numbers. Each row is half as long as the one above, because neighbors are added in pairs. The two colors are two warps, bundles of 32 threads, and they do not run at the same speed. Turn the barriers off: one warp reads before the other has written (pink), and the sum is wrong. Then switch the model to see what an if costs.',
     params: [
       { k: 'mode', label: 'Model', type: 'select', options: ['shared-memory reduction', 'warp divergence'], v: 'shared-memory reduction' },
       { k: 'warp', label: 'Warp width (lanes)', type: 'select', options: ['32', '16', '8', '64'], v: '32' },
@@ -95,14 +95,14 @@
       const sim = S.sim; if (!sim) return;
       const cur = S.cursor, done = cur >= sim.outAt, ok = sim.out === EXPECT, warpTone = (w) => (w % 2 ? C.violet : C.info), plural = (n) => (n === 1 ? '' : 's');
       const lanes = [
-        { label: `${sim.atomics ? `${WG} threads, no shared memory` : 'shared memory'} · ${sim.W} warp${plural(sim.W)} × ${sim.warp} lanes`, good: done ? ok : null,
+        { label: `${sim.atomics ? `${WG} threads, no shared memory` : `${WG} numbers, added in pairs`} · ${sim.W} warp${plural(sim.W)} of ${sim.warp}`, good: done ? ok : null,
           verdict: done ? `sum ${sim.out}${ok ? '' : ` · expected ${EXPECT}`}` : `cycle ${Math.floor(cur)}`,
-          caption: sim.atomics ? `Every thread does atomicAdd on one address. The sum is right, but the ${sim.atoms} atomics serialize at ${LAT.atom} cycles each.`
-            : sim.barriers ? 'Each barrier holds every warp until all have arrived, so a row only ever reads finished values from the row above.'
-              : sim.hazards ? `${sim.hazards} lane reads raced their producer across warps (read too early or after being overwritten, outlined). Which ones depends on scheduling: try other seeds.`
+          caption: sim.atomics ? `Every thread does an atomicAdd on one address. The sum is right, but the ${sim.atoms} atomics serialize at ${LAT.atom} cycles each.`
+            : sim.barriers ? 'At a barrier every warp waits for the others, so a row only reads finished values from the row above.'
+              : sim.hazards ? `${sim.hazards} reads came before the other warp had written, or after it had overwritten the number (outlined). Another seed gives other errors.`
                 : sim.W === 1 ? 'One 64-lane warp runs in lockstep, so this model has no cross-warp race. Real code still needs the barrier: since Volta, lanes of one warp may run independently.'
                   : 'No race on this run: the schedule happened to line up. Change the seed or the skew; correctness must not depend on timing.' },
-        { label: 'scheduler timeline · one warp issues per cycle', good: null,
+        { label: 'what each warp does, over time', good: null,
           verdict: `${sim.end} cycles · ${sim.atoms} atomic${plural(sim.atoms)}`,
           caption: `The same workgroup with ${sim.atomics ? 'the shared-memory tree and 1 atomic' : `${WG} atomics instead`} (barriers on) takes ${S.other.end} cycles and ${S.other.atoms} atomic${plural(S.other.atoms)} (faint line). Gray blocks are warps waiting at a barrier.` },
       ];
@@ -121,7 +121,7 @@
           const rows = REF.length, rh = (h - 48) / rows;
           REF.forEach((ref, r) => {
             const y = 34 + r * rh, n = r ? STRIDES[r - 1] : WG;
-            U.text(c, r ? `s=${STRIDES[r - 1]}` : 'store', 12, y + rh * 0.7, C.mute, 9, 'left', U.MONO);
+            U.text(c, String(n), 50, y + rh * 0.7, C.mute, 9, 'right', U.MONO);
             for (let t = 0; t < n; t++) {
               const cell = sim.cells[r][t], on = cell && cell.at <= cur, x = x0 + t * cw;
               c.fillStyle = !on ? C.grid : cell.bad ? C.bad : r === rows - 1 ? C.good : warpTone(Math.floor(t / sim.warp));
@@ -252,7 +252,7 @@
     fidelity: 'model',
     modelNote: 'A 2D JS model of GPU-driven culling: a 64-texel 1D depth buffer, its Hi-Z max-depth pyramid, the two-phase occlusion tests and the packed indirect-draw buffer are all computed each simulated frame; nothing here runs or is timed on your GPU.',
     tip: 'Drag over the map to aim the camera',
-    hint: 'Each simulated frame (30 per second), phase 1 tests every object against last frame’s Hi-Z pyramid. That is cheap but stale: when the camera turns, newly revealed enemies are tested against depths that belonged to other directions, get culled, and pop in a frame late (pink rings). Phase 2 builds a fresh pyramid from what phase 1 drew and re-tests the rejects, which catches them. Survivors are packed into one instance-ID buffer, and the CPU issues one indirect draw per phase without reading any counts back.',
+    hint: 'Seen from above. The camera turns, and the GPU decides which enemies to draw. Phase 1 uses the depth of the last frame, so it skips some enemies that have just come into view. Phase 2 looks again with the depth of this frame and draws them (green). Turn phase 2 off: those enemies appear a frame late (pink rings).',
     params: [
       { k: 'count', label: 'Enemies', min: 48, max: 384, step: 24, v: 168, reset: true },
       { k: 'occlusion', label: 'Hi-Z occlusion culling', type: 'bool', v: true },
@@ -278,11 +278,11 @@
       const yaw = S.yaw, half = (P.angle * Math.PI) / 360, [cx, cy] = GD_CAM, st = S.state, nW = GD_WALLS.length;
       const count = (s) => st.filter((v) => v === s).length, n1 = S.ids[0].length, n2 = S.ids[1].length, pops = S.popHist.reduce((a, b) => a + b, 0);
       U.lanes(ctx, H, [{
-        label: P.twoPhase ? 'two-phase occlusion culling' : 'phase 1 only: last frame’s Hi-Z', good: P.occlusion ? pops === 0 : null,
-        verdict: `${n1 + n2} drawn · ${count('frustum')} frustum · ${count('hiz') + count('popped')} Hi-Z culled · ${pops} pops/s`,
+        label: P.twoPhase ? 'two looks: last frame, then this frame' : 'one look, with the depth of the last frame', good: P.occlusion ? pops === 0 : null,
+        verdict: `${n1 + n2} drawn · ${count('hiz') + count('popped')} hidden · ${pops} late per second`,
         caption: !P.occlusion ? 'Occlusion culling is off: everything inside the frustum is drawn, hidden or not.'
-          : P.twoPhase ? 'Phase 2 re-tests what phase 1 rejected against a pyramid built this frame, so disoccluded enemies appear on time.'
-            : 'Without phase 2, enemies revealed by a fast turn are culled by stale depth and pop in late. Speed up the turn to see more.',
+          : P.twoPhase ? 'The second look tests what the first one skipped, so an enemy that comes out from behind a wall is drawn on time.'
+            : 'An enemy that comes out from behind a wall counts as hidden for one more frame. Turn the camera faster to see more.',
       }], (c, w) => {
         c.save(); c.beginPath(); c.rect(0, 28, w, 190); c.clip();
         U.field(c, 0, 28, w, 190, { kind: 'stone' });
@@ -300,25 +300,24 @@
         c.restore();
         // Hi-Z pyramid of this frame: level 0 is the 64-texel depth buffer, each level keeps the max (farthest) of two texels
         const px = 12, pw = 300, py = 240, rowH = 11;
-        U.text(c, 'Hi-Z pyramid (max depth, near = bright)', px, py - 6, C.ink, 11);
+        U.text(c, U.phone ? 'depth, in smaller copies' : 'the depth, in smaller and smaller copies (near = bright)', px, py - 6, C.ink, 11);
         S.hiz.forEach((lvl, L) => {
           const tw = pw / lvl.length;
           for (let i = 0; i < lvl.length; i++) { const d = lvl[i]; c.fillStyle = d === Infinity ? C.grid : U.mix(C.bg2, C.yellow, U.clamp(1 - d / 260, 0.05, 1)); c.fillRect(px + i * tw + 0.5, py + L * rowH, Math.max(1, tw - 1), rowH - 2); }
           U.text(c, String(lvl.length), px + pw + 6, py + L * rowH + 8, C.mute, 8, 'left', U.MONO);
         });
         // the two indirect argument records and the packed instance-ID buffer they point into
-        const bx = 340, by = 240, mono = (t, y, col = C.mute) => U.text(c, t, bx, y, col, 9, 'left', U.MONO);
-        U.text(c, 'DrawIndexedIndirect args (indexCount 36)', bx, by - 6, C.ink, 11);
-        mono(`cmd[0] instanceCount ${n1} firstInstance 0`, by + 12, C.yellow);
-        mono(`cmd[1] instanceCount ${n2} firstInstance ${n1}`, by + 28, P.twoPhase ? C.good : C.mute);
-        mono(`CPU-driven: ${n1 + n2} draw calls, culled on CPU`, by + 52);
-        mono(`GPU-driven: ${P.twoPhase ? 2 : 1} drawIndirect, 0 readback`, by + 68, C.ink);
-        const ids = S.ids[0].concat(S.ids[1]), cell = Math.min(10, 616 / Math.max(1, ids.length)), iy = 340;
-        U.text(c, `instance IDs (${ids.length}; walls have a dark bar)`, 12, iy - 6, C.mute, 10);
+        const bx = 340, by = 240, say = (t, y, col = C.mute) => U.text(c, t, bx, y, col, 11);
+        U.text(c, 'the GPU writes its own commands', bx, by - 6, C.ink, 11);
+        say(`1. draw the first ${n1} in the list`, by + 14, C.yellow);
+        say(P.twoPhase ? `2. draw the next ${n2} in the list` : '2. switched off', by + 34, P.twoPhase ? C.good : C.mute);
+        say(`the CPU sends ${P.twoPhase ? 2 : 1}, not ${n1 + n2}`, by + 62, C.ink);
+        const ids = S.ids[0].concat(S.ids[1]), cell = Math.min(10, 616 / Math.max(1, ids.length)), iy = 346;
+        U.text(c, U.phone ? `the list: ${ids.length} things to draw` : `the list: ${ids.length} things to draw (walls have a dark bar)`, 12, iy - 8, C.mute, 10);
         ids.forEach((id, j) => { c.fillStyle = j < n1 ? C.yellow : C.good; c.fillRect(12 + j * cell, iy, Math.max(1, cell - 1), 16); if (id < nW) { c.fillStyle = C.bg; c.fillRect(12 + j * cell, iy + 6, Math.max(1, cell - 1), 4); } });
-        (U.phone ? [['phase 1', C.yellow], ['phase 2', C.good], ['hidden', C.blue], ['off screen', C.mute], ['popped', C.bad]] : [['phase 1 drawn', C.yellow], ['phase 2 drawn', C.good], ['Hi-Z culled', C.blue], ['frustum culled', C.mute], ['popped: visible but culled', C.bad]])
-          .reduce((x, [name, col]) => { c.fillStyle = col; c.fillRect(x, 376, 8, 8); U.text(c, name, x + 12, 384, C.mute, 9); return x + 26 + name.length * (U.phone ? 9.6 : 5.4); }, 12);
-        U.text(c, `this frame: phase 1 rejected ${S.rejected}, phase 2 rescued ${count('p2')}`, 12, 408, C.ink, 10);
+        (U.phone ? [['phase 1', C.yellow], ['phase 2', C.good], ['hidden', C.blue], ['out of view', C.mute], ['late', C.bad]] : [['phase 1 drawn', C.yellow], ['phase 2 drawn', C.good], ['hidden by a wall', C.blue], ['out of view', C.mute], ['should be drawn, but is late', C.bad]])
+          .reduce((x, [name, col]) => { c.fillStyle = col; c.fillRect(x, 380, 8, 8); U.text(c, name, x + 12, 388, C.mute, 9); return x + 26 + name.length * (U.phone ? 9.6 : 5.4); }, 12);
+        U.text(c, `this frame: phase 1 skipped ${S.rejected}, phase 2 brought back ${count('p2')}`, 12, 412, C.ink, 10);
       });
     },
   });

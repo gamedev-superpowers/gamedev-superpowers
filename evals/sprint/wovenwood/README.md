@@ -127,7 +127,7 @@ The wrong solutions found three holes in the checks:
 
 ### Still to be played
 
-`python -X utf8 tools/run_sprint.py verify evals/sprint/wovenwood --parallel 1 --repeat 3`, for the stability of the answers. It takes about two hours.
+`python -X utf8 evals/run_sprint.py verify evals/sprint/wovenwood --parallel 1 --repeat 3`, for the stability of the answers. It takes about two hours.
 
 One pass took 41 minutes, with 33 of 34 checks green. On night 9, `dodge-touch` and `early-quiet` were red as well as `jars`, on a busy computer. Played again alone, only `jars` was red, as it should be. Since then the probe plays a scenario that gives no answer once more, and `verify` prints what failed.
 

@@ -22,7 +22,7 @@ RECIPES = SKILL.parent / "game-verify"
 MODERN = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 META = "io.modelcontextprotocol/"
-SERVER = {"name": "gamedev-superpowers", "title": "GameDev Superpowers", "version": "0.15.0"}
+SERVER = {"name": "gamedev-superpowers", "title": "GameDev Superpowers", "version": "0.15.1"}
 INSTRUCTIONS = (
     "A request that changes how a game plays, feels, looks, sounds, performs or syncs usually has several causes. "
     "Read the project first, write down the outcome as something you can measure and list the causes, then call search_lessons. "

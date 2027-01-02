@@ -12,7 +12,7 @@ Repeat, repeat, then change. Background for people (explanation and interactive 
 
 ## Use it when
 
-When scattered rocks, trees or windows look like a spreadsheet, and when a wall or a cast is dull. Lists and grids in an interface need equal steps.
+When scattered rocks, trees, houses or windows look like a spreadsheet, and when a street or a cast is dull. Lists and grids in an interface need equal steps.
 
 ## Not when
 
@@ -34,7 +34,7 @@ For scatter use clustered distributions: parent points plus children, heavy-tail
 
 ## Traps
 
-Scattering things evenly and calling it natural. Varying everything at once so no pattern is left. Breaking the pattern in three places.
+Scattering things evenly and calling it natural. Changing everything at once, so no family is left. Breaking the pattern in three places. Repeating the same bottle and bucket in every room.
 
 ## In VR
 
@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Visual Story](https://www.routledge.com/The-Visual-Story-Creating-the-Visual-Structure-of-Film-TV-and-Digital/Block/p/book/9781138014152) (Bruce Block, 2020). Rhythm as one of the basic visual components.
 - [Understanding Comics](https://openlibrary.org/works/OL276032W) (Scott McCloud, 1993). Rhythm and time across panels.
 - [Composition](https://www.gutenberg.org/ebooks/45410) (Arthur Wesley Dow, 1899). Exercises in repetition and spacing.
+- [Skyrim's Modular Approach to Level Design](http://blog.joelburgess.com/2013/04/skyrims-modular-level-design-gdc-2013.html) (Joel Burgess, 2013). What players noticed first when rooms and clutter repeated, and how the team answered.

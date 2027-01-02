@@ -26,10 +26,10 @@
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const held = Math.round(P.ms + 1000 / 60), readable = P.ms >= 40;
+      const readable = P.ms >= 40;
       const lanes = [
-        { label: 'no hit stop', good: false, verdict: 'contact lasts 1 frame', caption: 'the blade passes through before you can see it land' },
-        { label: `both freeze for ${P.ms} ms`, good: true, verdict: readable ? `contact lasts ${held} ms` : `only ${held} ms, too short to see`, verdictGood: readable,
+        { label: 'no hit stop', good: false, verdict: 'the hit is held for 0 ms', caption: 'the blade passes through before you can see it land' },
+        { label: `both freeze for ${P.ms} ms`, good: true, verdict: readable ? `the hit is held for ${P.ms} ms` : `held for ${P.ms} ms, too short to see`, verdictGood: readable,
           caption: P.ms > 160 ? 'this long feels like lag, so keep heavy hits under 150 ms' : 'the red marks are frozen frames: the fighters stop, the sparks do not' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
@@ -132,13 +132,13 @@
 
   // ---------- Screen shake ----------
   define('screen-shake', {
-    h: H2, tip: 'Click to add a heavy hit', hint: 'Two light hits, then a heavy one. Right: the camera’s x offset over time, with the hits marked. Click to add a heavy hit.',
+    h: H2, tip: 'Click to add a heavy hit', hint: 'Two light hits, then a heavy one. Both cameras get the same hits. Every hit raises one number, the trauma, and time drains it. The graph shows how far the camera is from its place.',
     params: [{ k: 'add', label: 'Trauma per light hit', min: 0.05, max: 1, step: 0.05, v: 0.3 }, { k: 'decay', label: 'Decay', min: 0.2, max: 3, step: 0.1, v: 1, unit: ' /s' },
       { k: 'max', label: 'Max offset', min: 0, max: 40, step: 1, v: 16, unit: ' px' }, { k: 'freq', label: 'Noise frequency', min: 2, max: 40, step: 1, v: 12, unit: ' Hz' }],
-    init: () => ({ tr: 0, t: 0, cyc: 0, n: 0, hist: [[], []], hits: [], marks: [], flash: 0, sparks: [] }),
+    init: () => ({ tr: 0, t: 0, cyc: 0, n: 0, hist: [[], []], hits: [], marks: [], flash: 0, sparks: [], light: 0, heavy: 0 }),
     update(S, dt, P, I) {
       S.t += dt; S.n++; const prev = S.cyc; S.cyc = (S.cyc + dt) % 3.6;
-      const hit = (amt, name) => { S.tr = Math.min(1, S.tr + amt); S.hits.push({ t: S.t, name }); S.marks.push({ n: S.n, name }); S.flash = 0.08; U.fx.add(S.sparks, 250, 84, name === 'HEAVY' ? 22 : 9, { speed: name === 'HEAVY' ? 260 : 160, dir: -2.4, spread: 1.6, life: 0.4, color: C.accent }); };
+      const hit = (amt, name) => { if (name === 'light' && S.tr < 0.01) S.light = Math.min(1, amt); S.tr = Math.min(1, S.tr + amt); if (name === 'HEAVY') S.heavy = S.tr; S.hits.push({ t: S.t, name }); S.marks.push({ n: S.n, name }); S.flash = 0.08; U.fx.add(S.sparks, 250, 84, name === 'HEAVY' ? 22 : 9, { speed: name === 'HEAVY' ? 260 : 160, dir: -2.4, spread: 1.6, life: 0.4, color: C.accent }); };
       const at = (x, amt, name) => { if (prev < x && S.cyc >= x) hit(amt, name); };
       at(0.4, P.add, 'light'); at(0.9, P.add, 'light'); at(1.8, 0.6 + P.add, 'HEAVY');
       if (I.mouse.clicked) hit(0.6 + P.add, 'HEAVY');
@@ -151,9 +151,10 @@
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
       if (!S.off) return;
+      const sizes = (power) => (S.light ? `light hit ${Math.round(100 * S.light ** power)}%` : '') + (S.heavy ? ` · heavy ${Math.round(100 * S.heavy ** power)}%` : '');
       const lanes = [
-        { label: 'a random jump every frame', good: false, verdict: 'every hit buzzes', caption: 'a light hit shakes almost as much as a heavy one' },
-        { label: 'a smooth sway that fades', good: true, verdict: 'heavy hits feel heavy', caption: 'small hits stay small, and big ones sway' },
+        { label: 'a random jump every frame', good: false, verdict: sizes(1), caption: 'a new random spot on every frame looks like a glitch, and light hits shake a lot too' },
+        { label: 'a smooth sway that fades', good: true, verdict: sizes(2), caption: 'the strength is the trauma squared, so a light hit barely shows, and smooth noise makes the camera sway' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
         const [ox, oy, tilt] = S.off[i], view = 416, ground = 134, color = i ? C.good : C.bad;
@@ -183,7 +184,7 @@
         });
         S.hist[i].forEach((v, k) => { ctx.fillStyle = color; const y = U.clamp(v * 1.9, -40, 40); ctx.fillRect(left + (k / 150) * width, middle - Math.max(0, y), 2, Math.max(2, Math.abs(y))); });
         const shake = i ? S.tr * S.tr : S.tr;
-        U.text(ctx, `shake ${shake.toFixed(2)}`, left, 152, C.ink, 10);
+        U.text(ctx, `strength ${Math.round(shake * 100)}%`, left, 152, C.ink, 10);
         U.bar(ctx, left, 158, width, 6, shake, C.accent);
       });
     },
@@ -246,19 +247,20 @@
   });
 
   // ---------- Invincibility frames ----------
+  const HIT = 10; // the same damage for both, so that only the number of hits differs
   define('invincibility-frames', {
-    h: H2, hint: 'The player walks into a spike trap. Strip: every damage event over the run; red bars are invincibility windows.',
+    h: H2, hint: 'Both walk into the same spikes, and a hit costs 10 health in both. At the top every frame of contact is a hit. Below, the first hit starts a short time in which nothing can hurt the player. Set that time to 0 and see what is left of it.',
     params: [{ k: 'dur', label: 'Invincibility', min: 0, max: 1.5, step: 0.05, v: 0.75, unit: ' s' }, { k: 'hz', label: 'Blink rate', min: 0, max: 20, step: 1, v: 10, unit: ' Hz' }, { k: 'knock', label: 'Knockback', min: 0, max: 500, step: 10, v: 260, unit: ' px/s' }],
     init: () => ({ p: [0, 1].map(() => ({ x: 200, vx: 0, hp: 100, inv: 0, pops: [], t: 0, done: 0, ev: [], invs: [], hurt: 0, run: 0 })) }),
     update(S, dt, P) {
       S.p.forEach((p, i) => {
+        p.pops.forEach((q) => { q.a += dt; q.y -= 30 * dt; }); p.pops = p.pops.filter((q) => q.a < 0.8);
         if (p.done > 0) { p.done -= dt; if (p.done <= 0) Object.assign(p, { x: 200, vx: 0, hp: 100, inv: 0, pops: [], t: 0, ev: [], invs: [], hurt: 0 }); return; }
         p.t += dt; p.vx += (80 - p.vx) * Math.min(1, 5 * dt); p.x += p.vx * dt; p.inv -= dt; p.hurt -= dt; p.run += Math.abs(p.vx) * dt * 0.12;
         if (Math.abs(p.x - 330) < 22) {
-          if (i === 0) { p.hp -= 1.2; p.ev.push(p.t); p.hurt = 0.05; if (Math.random() < 0.06) p.pops.push({ x: p.x, y: 56, a: 0, v: '-1' }); }
-          else if (p.inv <= 0) { p.hp -= 15; p.inv = P.dur; p.vx = -P.knock; p.hurt = 0.1; p.pops.push({ x: p.x, y: 56, a: 0, v: '-15' }); p.ev.push(p.t); p.invs.push([p.t, p.t + P.dur]); }
+          if (i === 0) { p.hp -= HIT; p.ev.push(p.t); p.hurt = 0.05; p.pops.push({ x: p.x + 34 + (p.ev.length % 5) * 32, y: 42 + Math.floor(p.ev.length / 5) * 16, a: 0, v: `-${HIT}` }); if (p.hp <= 0) { p.done = 2.6; p.hurt = -0.1; } }
+          else if (p.inv <= 0) { p.hp -= HIT; p.inv = P.dur; p.vx = -P.knock; p.hurt = 0.1; p.pops.push({ x: p.x, y: 56, a: 0, v: `-${HIT}` }); p.ev.push(p.t); p.invs.push([p.t, p.t + P.dur]); }
         }
-        p.pops.forEach((q) => { q.a += dt; q.y -= 30 * dt; }); p.pops = p.pops.filter((q) => q.a < 0.8);
         if (p.t > 3.2 || p.x > 440) p.done = 1;
       });
     },
@@ -270,11 +272,11 @@
         return {
           label: i ? `safe for ${P.dur} s after a hit` : 'damage on every frame', good: !!i,
           verdict: p.ev.length ? `${p.ev.length} hit${p.ev.length === 1 ? '' : 's'}, ${Math.max(0, Math.round(p.hp))} health left` : null, verdictGood: fair,
-          caption: i ? 'one hit, a push away from the spikes and time to react' : 'one mistake and the player is gone',
+          caption: i ? 'a hit pushes the player away from the spikes, and then there is time to react' : 'one mistake and the player is gone',
         };
       });
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
-        const p = S.p[i], safe = p.inv > 0, hidden = safe && P.hz > 0 && Math.floor(p.inv * P.hz * 2) % 2 === 0;
+        const p = S.p[i], dead = p.hp <= 0, safe = p.inv > 0 && !dead, hidden = safe && P.hz > 0 && Math.floor(p.inv * P.hz * 2) % 2 === 0;
         U.world(ctx, 0, 0, w, h, { theme: 'castle', line: ground, ground: true });
         U.torch(ctx, 240, 96, S.p[0].t);
         U.torch(ctx, 480, 96, S.p[0].t + 3);
@@ -283,6 +285,7 @@
 
         if (safe) U.glow(ctx, p.x, ground - 15, 34, C.accent, 0.8);
         U.shadow(ctx, p.x, ground, 0, 20);
+        if (dead) U.tag(ctx, p.x, ground - 46, 'no health left', C.bad);
         if (!hidden) U.hero(ctx, p.x, ground, { h: 34, color: safe ? C.accent : C.info, face: p.vx < 0 ? -1 : 1, run: p.run, flash: p.hurt > 0, hurt: p.hurt > -0.15 });
         if (safe) U.tag(ctx, p.x, ground - 46, 'invulnerable', C.accent);
         p.pops.forEach((pop) => U.text(ctx, pop.v, pop.x + 16, pop.y + 22, C.bad, 15, 'center', U.MONO));
@@ -300,7 +303,7 @@
         U.strip(ctx, 60, 154, 520, {
           from: 0, to: 3.2, tick: 0.25, fmt: (t) => `${t}`, unit: 's', now: p.t,
           bars: p.invs.map(([a, b], k) => ({ t0: a, t1: b, label: k ? null : 'invincible', color: C.accent })),
-          marks: p.ev.map((t, k) => ({ t, color: C.bad, small: i === 0, label: k ? null : i ? '-15' : 'damage every frame', align: 'right' })),
+          marks: p.ev.map((t, k) => ({ t, color: C.bad, small: i === 0, label: k ? null : i ? `-${HIT}` : 'damage every frame', align: 'right' })),
         });
       });
     },
@@ -308,13 +311,13 @@
 
   // ---------- Acceleration and friction ----------
   define('acceleration-and-friction', {
-    h: H2, play: { controls: '← → or hold a side to run', tap: 'steer' }, hint: 'Scripted input: hold →, release, hold ←, tap →. Ticks on the floor mark where input was released and where the body stopped. Right: velocity over time, with the input underneath.',
+    h: H2, play: { controls: '← → or hold a side to run', tap: 'steer' }, hint: 'Both robots get the same buttons: hold →, let go, hold ←, let go, then two short taps. The graph shows the speed, with the buttons under it. Straight walls mean the speed jumps; slopes mean it builds up and runs out.',
     params: [{ k: 'max', label: 'Max speed', min: 50, max: 400, step: 10, v: 220, unit: ' px/s' }, { k: 'ta', label: 'Time to full speed', min: 0.01, max: 1, step: 0.01, v: 0.15, unit: ' s' },
       { k: 'ts', label: 'Time to stop', min: 0.01, max: 1, step: 0.01, v: 0.1, unit: ' s' }, { k: 'turn', label: 'Reverse braking ×', min: 1, max: 4, step: 0.1, v: 2 }],
     init: () => ({ t: 0, inp: 0, ih: [], p: [0, 1].map(() => ({ x: 120, v: 0, a: 0, hist: [], rel: null, stop: null, run: 0, dust: [], face: 1 })) }),
     update(S, dt, P, I) {
       S.t += dt; const c = S.t % 4.4;
-      const inp = I.auto ? (c < 1.0 ? 1 : c < 1.8 ? 0 : c < 2.6 ? -1 : c < 2.8 ? 1 : 0) : (I.keys.has('ArrowRight') ? 1 : 0) - (I.keys.has('ArrowLeft') ? 1 : 0);
+      const inp = I.auto ? (c < 0.7 ? 1 : c < 1.4 ? 0 : c < 2.1 ? -1 : c < 2.8 ? 0 : c < 2.9 ? 1 : c < 3.5 ? 0 : c < 3.6 ? -1 : 0) : (I.keys.has('ArrowRight') ? 1 : 0) - (I.keys.has('ArrowLeft') ? 1 : 0);
       const released = S.inp !== 0 && inp === 0; S.inp = inp; S.ih.push(inp); if (S.ih.length > 200) S.ih.shift();
       S.p.forEach((p, i) => {
         const v0 = p.v;
@@ -379,19 +382,19 @@
   };
   const EDESC = { linear: 'starts and stops dead', easeOutCubic: 'fast start, gentle stop (UI)', easeInOutCubic: 'slow, fast, slow (cameras)', easeOutBack: 'overshoots, settles (pop-ins)', easeOutElastic: 'springs (use sparingly)' };
   define('easing', {
-    h: 380, hint: 'Same distance, same duration in every row. Left: the curve (time →, position ↑). Right: a robot running to the flag; the ticks below mark its position at equal time steps, so their spacing is the easing.',
-    params: [{ k: 'dur', label: 'Duration', min: 0.1, max: 2, step: 0.05, v: 0.3, unit: ' s' }, { k: 'back', label: 'easeOutBack overshoot', min: 0, max: 4, step: 0.1, v: 1.7 }, { k: 'slow', label: 'Slow motion ×4', type: 'bool', v: false }],
+    h: 400, hint: 'Same distance, same duration in every row. Left: the curve (time →, position ↑). Right: a robot running to the flag; the ticks below mark its position at equal time steps, so their spacing is the easing.',
+    params: [{ k: 'dur', label: 'Duration', min: 0.1, max: 2, step: 0.05, v: 0.3, unit: ' s' }, { k: 'back', label: 'easeOutBack overshoot', min: 0, max: 4, step: 0.1, v: 1.7 }, { k: 'slow', label: 'Slow motion ×4', type: 'bool', v: true }],
     init: () => ({ t: 0 }), update(S, dt, P) { S.t += dt * (P.slow ? 0.25 : 1); },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const phase = S.t % (P.dur + 0.8), now = U.clamp(phase / P.dur, 0, 1), start = 300, end = 560, row = H / 5;
+      const phase = S.t % (P.dur + (P.slow ? 0.2 : 0.8)), now = U.clamp(phase / P.dur, 0, 1), start = 300, end = 560, row = (H - 20) / 5;
       Object.entries(EASE).forEach(([name, curve], r) => {
         const top = r * row, ground = top + row - 18, at = (t) => (name === 'easeOutBack' ? curve(t, P.back) : curve(t));
         const color = name === 'linear' ? C.bad : C.good, x = (t) => U.lerp(start, end, at(t));
         U.world(ctx, 256, top, W - 256, row, { theme: 'dusk', line: row - 18, ground: true, seed: r + 1 });
         ctx.fillStyle = C.bg; ctx.fillRect(0, top + row - 2, W, 4);
         U.text(ctx, name, 14, top + 32, name === 'linear' ? C.bad : C.ink, 13);
-        U.text(ctx, EDESC[name], 14, top + 50, C.mute, 10);
+        U.text(ctx, U.phone ? EDESC[name].replace(/ \(.*/, '') : EDESC[name], 14, top + 50, C.mute, 10);
 
         const box = { x: 204, y: top + 14, w: 44, h: 44 }, y = (v) => box.y + box.h - ((v + 0.3) / 1.7) * box.h;
         ctx.fillStyle = C.bg2; ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -400,13 +403,13 @@
         for (let k = 0; k <= 44; k++) ctx.fillRect(box.x + k - 1, y(at(k / 44)) - 1, 2, 2);
         ctx.fillStyle = C.ink; ctx.fillRect(box.x + now * box.w - 3, y(at(now)) - 3, 6, 6);
 
-        for (let k = 0; k <= 12; k++) { ctx.fillStyle = C.bg; ctx.fillRect(Math.round(x(k / 12)), ground + 6, 2, 7); }
+        for (let k = 0; k <= 12; k++) { ctx.fillStyle = C.ink; ctx.fillRect(Math.round(x(k / 12)), ground + 6, 2, 7); }
         U.prop(ctx, 'flag', end + 22, ground, 36, { color });
         for (let k = 1; k <= 3; k++) { const t = now - k * 0.07; if (t > 0 && now < 1) U.hero(ctx, x(t), ground, { h: 34, color, alpha: 0.32 - k * 0.08, run: 0 }); }
         U.shadow(ctx, x(now), ground, 0, 20);
         U.hero(ctx, x(now), ground, { h: 34, color, run: now > 0 && now < 1 ? S.t * 22 : null, lean: now < 1 ? U.clamp((at(Math.min(1, now + 0.02)) - at(now)) * 6, -0.3, 0.3) : 0 });
       });
-      U.tag(ctx, W - 10, 18, `${Math.round(P.dur * 1000)} ms${P.slow ? ', shown 4× slower' : ''}`, C.ink, 'right');
+      U.text(ctx, `every move takes ${Math.round(P.dur * 1000)} ms${P.slow ? ', shown 4× slower' : ''}`, W - 10, H - 6, C.ink, 12, 'right');
     },
   });
 
@@ -467,15 +470,15 @@
 
   // ---------- Squash and stretch ----------
   define('squash-and-stretch', {
-    h: H2, hint: 'Onion skin: faint outlines are earlier frames. The bottom body stretches along its speed and squashes on landing, pivoting at the feet so it never sinks into the floor.',
+    h: H2, hint: 'Both robots make the same jump. Faint outlines show where each one was a moment ago. The bottom body stretches along its speed and squashes on landing, pivoting at the feet so it never sinks into the floor.',
     params: [{ k: 'stretch', label: 'Max stretch', min: 1, max: 1.6, step: 0.05, v: 1.3 }, { k: 'squash', label: 'Landing squash', min: 0.4, max: 1, step: 0.05, v: 0.7 }, { k: 'rec', label: 'Recover time', min: 0.02, max: 0.5, step: 0.01, v: 0.15, unit: ' s' }],
-    init: () => ({ x: 40, y: 80, vy: 0, land: 9, ground: false, trail: [], acc: 0, dust: [] }),
+    init: () => ({ x: 40, y: 50, vy: 0, land: 9, ground: false, trail: [], acc: 0, dust: [] }),
     update(S, dt, P) {
-      S.land += dt; S.x += 110 * dt; if (S.x > 600) Object.assign(S, { x: 40, y: 80, vy: 0, trail: [] });
+      S.land += dt; S.x += 150 * dt; if (S.x > 600) Object.assign(S, { x: 40, y: 50, vy: 0, trail: [] });
       if (S.ground) { if (S.land >= P.rec) { S.ground = false; S.vy = 330; } }
       else { S.vy -= 1100 * dt; S.y += S.vy * dt; if (S.y <= 0) { S.y = 0; S.vy = 0; S.land = 0; S.ground = true; U.fx.add(S.dust, S.x, 0, 10, { speed: 80, dir: -Math.PI / 2, spread: 2.8, life: 0.35, color: C.mute, g: 150 }); } }
       U.fx.step(S.dust, dt);
-      S.acc += dt; if (S.acc > 0.07) { S.acc = 0; S.trail.push({ x: S.x, y: S.y, vy: S.vy, land: S.land, ground: S.ground }); if (S.trail.length > 30) S.trail.shift(); }
+      S.acc += dt; if (S.acc > 0.25) { S.acc = 0; S.trail.push({ x: S.x, y: S.y, vy: S.vy, land: S.land, ground: S.ground }); if (S.trail.length > 9) S.trail.shift(); }
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
@@ -486,20 +489,19 @@
         return 1 + (P.stretch - 1) * U.clamp(Math.abs(pose.vy) / 330, 0, 1);
       };
       const lanes = [
-        { label: 'rigid', good: false, caption: 'reads as a hard, weightless object: nothing tells you how fast it fell' },
-        { label: 'squash and stretch', good: true, verdict: 'it feels alive', caption: 'taller in the air, wider on the ground, and always the same size overall' },
+        { label: 'rigid', good: false, verdict: 'one shape', caption: 'reads as a hard, weightless object: nothing tells you how fast it fell' },
+        { label: 'squash and stretch', good: true, verdict: `${Math.round(P.stretch * 100 - 100)}% taller in flight, ${Math.round(100 - P.squash * 100)}% flatter on landing`, caption: 'taller in the air, wider on the ground, and always the same size overall' },
       ];
       U.lanes(ctx, H, lanes, (ctx, w, h, i) => {
-        const color = i ? C.good : C.bad, sy = stretch(S, i), landing = i && S.ground && S.land < P.rec;
+        const color = i ? C.good : C.bad, sy = stretch(S, i);
         U.world(ctx, 0, 0, w, h, { theme: 'desert', line: ground, ground: true, seed: 2 });
         S.trail.forEach((pose, k) => {
           const s = stretch(pose, i);
-          U.hero(ctx, pose.x, ground - pose.y, { h: 38, sx: 1 / s, sy: s, color: U.mix(color, C.bg, 0.45), air: !pose.ground, ghost: true, alpha: 0.25 + (k / S.trail.length) * 0.5 });
+          U.hero(ctx, pose.x, ground - pose.y, { h: 54, sx: 1 / s, sy: s, color: U.mix(color, C.bg, 0.45), air: !pose.ground, ghost: true, alpha: 0.25 + (k / S.trail.length) * 0.5 });
         });
         if (i) { ctx.save(); ctx.translate(0, ground); U.fx.draw(ctx, S.dust); ctx.restore(); }
-        U.shadow(ctx, S.x, ground, S.y, 28 / sy);
-        U.hero(ctx, S.x, ground - S.y, { h: 38, sx: 1 / sy, sy, color, air: !S.ground });
-        if (landing) U.tag(ctx, S.x, ground - 54, `squash ×${sy.toFixed(2)}`, C.accent);
+        U.shadow(ctx, S.x, ground, S.y, 38 / sy);
+        U.hero(ctx, S.x, ground - S.y, { h: 54, sx: 1 / sy, sy, color, air: !S.ground });
       });
     },
   });

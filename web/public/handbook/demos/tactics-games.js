@@ -70,6 +70,8 @@
       if (ok) return us;
     }
   }
+  // Not every board holds the move of this lesson, so draw until the planner finds a shove that makes one monster hit another.
+  function teach(random, foes) { let us; for (let k = 0; k < 16; k++) { us = board(random, foes); let s = us; for (let n = 0; n < ROBOTS; n++) { const m = think(s); if (!m) break; s = shove(s, m); } if (resolve(s).foes) break; } return us; }
   function playOut(us, random, blind) { for (let k = 0; k < ROBOTS; k++) { const m = blind ? guess(us, random) : think(us); if (!m) break; us = shove(us, m); } return resolve(us).city; }
 
   // ---------------------------------------------------------------- painting
@@ -119,7 +121,7 @@
 
   // ---------------------------------------------------------------- the turn
   const see = (S) => { S.vis = S.us.map((u) => ({ x: px(u.c, u.r), y: py(u.c, u.r), walk: [], sink: 0 })); };
-  function deal(S, P) { S.us = board(S.random, P.foes); S.past = []; S.mode = 'plan'; S.wait = 1.1; S.shot = null; S.grab = null; S.drop = 0; S.show = null; see(S); }
+  function deal(S, P) { S.us = teach(S.random, P.foes); S.past = []; S.mode = 'plan'; S.wait = 1.1; S.shot = null; S.grab = null; S.drop = 0; S.show = null; see(S); }
   function act(S, move) {
     S.past.push(copy(S.us)); const bot = S.us[move.bot], foe = S.us[move.foe], [dc, dr] = DIRS[move.d];
     S.vis[move.bot].walk = [...move.path]; S.hold = { move, next: shove(S.us, move), t: 0 }; S.show = null; return [bot, foe, dc, dr];
@@ -127,7 +129,7 @@
 
   define('tactics-games', {
     h: H,
-    hint: 'Red arrows show where each monster will spit. Drag a monster to shove it one tile, then end the turn. Hide the plans and try to save the town again.',
+    hint: 'Red arrows show where each monster will spit. Shove one into the path of another and it takes the hit for a house. Hide the plans and try again. The corner counts the houses lost in an average turn.',
     play: { controls: 'drag a monster one tile, then press End turn', tap: 'steer' },
     params: [
       { k: 'plans', label: 'Show enemy plans', type: 'bool', v: true },
@@ -137,7 +139,7 @@
     update(S, dt, P, I) {
       S.t += dt; S.shake = Math.max(0, S.shake - dt * 3); S.drop += dt;
       if (S.foes !== P.foes) { S.foes = P.foes; S.tally = [[0, 0], [0, 0]]; S.lab = U.rng(5); S.hold = null; deal(S, P); }
-      if (S.tally[0][1] < 300) for (const blind of [0, 1]) { const b = board(S.lab, P.foes); S.tally[blind][0] += playOut(b, S.lab, blind === 1); S.tally[blind][1]++; }
+      if (S.tally[0][1] < 300) { const b = teach(S.lab, P.foes); for (const blind of [0, 1]) { S.tally[blind][0] += playOut(b, S.lab, blind === 1); S.tally[blind][1]++; } }
       for (const p of S.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; } S.sparks = S.sparks.filter((p) => p.t < p.life);
       const burst = (x, y, colors, n = 16) => { for (let k = 0; k < n; k++) { const a = S.random() * TAU, v = 30 + S.random() * 90; S.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6 - 70, t: 0, life: 0.5 + S.random() * 0.4, color: colors[k % colors.length], r: 2 + S.random() * 3 }); } };
       // pieces glide to their tiles
@@ -237,7 +239,7 @@
       plate(ctx, 12, 12, 168, 50, 'rgba(8,52,70,0.82)'); U.text(ctx, S.mode === 'end' ? (lost ? `Lost ${lost} this turn` : 'Town saved') : 'Town', 24, 31, S.mode === 'end' ? (lost ? '#ffb0a0' : '#b9f5a0') : '#dff3ee', 13);
       for (let k = 0; k < HOUSES; k++) { const gone = k >= HOUSES - lost, risk = !gone && k >= HOUSES - lost - (S.mode === 'end' ? 0 : doomed.size), x = 31 + k * 24; const c = gone ? '#35606c' : risk ? (pulse > 0.5 ? RED : '#ffb0a0') : '#fff0cf'; poly(ctx, [x - 9, 46, x, 38, x + 9, 46], c); ctx.fillStyle = c; ctx.fillRect(x - 6, 46, 12, 8); }
       plate(ctx, W - 180, 12, 168, 50, 'rgba(8,52,70,0.82)'); const [a, b] = S.tally, mean = (q) => (q[0] / (q[1] || 1)).toFixed(1);
-      [[U.phone ? 'Hits, shown' : 'Hits, plans shown', a, P.plans], [U.phone ? 'Hits, hidden' : 'Hits, plans hidden', b, !P.plans]].forEach(([label, q, hot], k) => { U.text(ctx, label, W - 168, 32 + k * 19, hot ? '#fff0cf' : '#86b9bf', 12); U.text(ctx, mean(q), W - 24, 32 + k * 19, hot ? '#fff0cf' : '#86b9bf', 14, 'right'); });
+      [[U.phone ? 'Lost, shown' : 'Lost, plans shown', a, P.plans], [U.phone ? 'Lost, hidden' : 'Lost, plans hidden', b, !P.plans]].forEach(([label, q, hot], k) => { U.text(ctx, label, W - 168, 32 + k * 19, hot ? '#fff0cf' : '#86b9bf', 12); U.text(ctx, mean(q), W - 24, 32 + k * 19, hot ? '#fff0cf' : '#86b9bf', 14, 'right'); });
       button(ctx, BACK, 'Take back', planning && S.past.length > 0 && !I.auto, false); button(ctx, END, 'End turn', planning, true);
     },
   });

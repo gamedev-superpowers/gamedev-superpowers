@@ -317,12 +317,13 @@
         pts.forEach(([x, y], k) => { if (k % 2 === 0 && y < 300) ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); });
         ctx.setLineDash([4, 4]); ctx.strokeStyle = C.accent + '88'; ctx.beginPath(); ctx.moveTo(18, top + 0.5); ctx.lineTo(w, top + 0.5); ctx.stroke(); ctx.setLineDash([]);
         U.trail(ctx, S.trail.map(([x, y]) => [x, y - 14]), C.info, 2);
-        if (S.apex) { U.circle(ctx, S.apex.x, S.apex.y - 14, 4, C.good); U.tag(ctx, S.apex.x, S.apex.y - 32, `${S.apex.h.toFixed(1)} tiles`, C.good); }
+        if (S.apex) { U.circle(ctx, S.apex.x, S.apex.y - 14, 4, C.good); U.tag(ctx, S.apex.x, S.apex.y - 32, `${S.apex.h.toFixed(1)} tiles${S.apex.h < P.h - 0.3 ? ', button let go early' : ''}`, C.good); }
         U.shadow(ctx, b.x, b.g ? b.y : 300, b.g ? 0 : 300 - b.y, 18);
         U.hero(ctx, b.x, b.y, heroOpts(b, C.info, b.g ? 0 : -U.clamp(-b.vy / 3000, -0.12, 0.12)));
         U.fx.draw(ctx, S.fx);
         // velocity sparkline: rise and fall times
         U.panel(ctx, w - 150, 40, 136, 56);
+        U.text(ctx, 'speed: up, then down', w - 14, 110, C.ink, 10, 'right');
         const vpts = []; for (let s = 0; s <= P.t + down; s += 0.01) vpts.push(s <= P.t ? T.v0 - T.g * s : -T.g * P.fall * (s - P.t));
         const span = P.t + down, X = (s) => w - 142 + (s / Math.max(0.4, span)) * 120, Y = (v) => 68 - (v / T.v0) * 22;
         ctx.fillStyle = C.line; ctx.fillRect(w - 142, 68, 120, 1);
@@ -333,15 +334,16 @@
   });
 
   // ---------- Camera look-ahead and framing ----------
+  // The tall blocks are steps with no gap in between: a runner who fell into one could not jump out and would stand there.
   const CAM_LEVEL = (() => {
     const s = [{ x: -40, y: 270, w: 2700, h: 80 }, { x: -40, y: -200, w: 40, h: 520 }, { x: 2600, y: -200, w: 40, h: 520 }];
-    [[380, 220, 160], [640, 180, 110], [820, 140, 120], [1120, 230, 260], [1460, 190, 90], [1600, 150, 90], [1740, 110, 160], [2080, 210, 200], [2340, 170, 120]]
+    [[380, 220, 160], [640, 180, 180], [820, 140, 120], [1120, 230, 260], [1460, 190, 140], [1600, 150, 140], [1740, 110, 160], [2080, 210, 200], [2340, 170, 120]]
       .forEach(([x, y, w]) => s.push({ x, y, w, h: 270 - y }));
     return s;
   })();
   define('camera-look-ahead', {
     h: 330, play: { controls: 'arrows to run, Space to jump', tap: 'Space' },
-    hint: 'A long level and four ways to follow the runner. The number in the header is how much of the screen lies ahead of the robot, in the direction it faces: that is the room the player has to react.',
+    hint: 'Look at how much of the screen lies in front of the robot, because that is the time you have to react. This camera shows more than half. Choose locked and it drops to 320 px. Then choose look-ahead and watch the view swing at every short turn.',
     params: [
       { k: 'mode', label: 'Camera', type: 'select', options: ['locked', 'deadzone', 'look-ahead', 'forward focus'], v: 'forward focus' },
       { k: 'snap', label: 'Move vertically only on landing', type: 'bool', v: true },
@@ -392,7 +394,7 @@
       const b = S.b, cam = S.cam, ahead = Math.round(S.ahead.reduce((a, x) => a + x, 0) / Math.max(1, S.ahead.length));
       const lane = {
         label: `${P.mode} camera${P.snap ? ', vertical snap on landing' : ''}`, good: ahead > 380 && (P.snap || P.mode !== 'locked'),
-        verdict: `${ahead} px of screen ahead`, verdictGood: ahead > 380,
+        verdict: `${ahead} of ${U.W} px lie ahead`, verdictGood: ahead > 380,
         caption: P.mode === 'locked' ? 'the robot is always dead centre: half the screen is behind you, and every hop shakes the whole view'
           : P.mode === 'deadzone' ? 'small moves leave the camera still, but at full run the robot leans on the leading edge and sees less'
             : P.mode === 'look-ahead' ? 'the camera leads by your speed: more room ahead, but a quick turn swings the whole view'
@@ -425,27 +427,28 @@
   // ---------- Attack phases and cancel windows ----------
   define('attack-phases-and-cancel-windows', {
     h: 350, play: { controls: 'Space to swing, ← to dodge, → to step in', tap: 'Space' },
-    hint: 'Every attack has three phases: a wind-up you can read, a few frames where the blade can hit, and a recovery where you are open. The strip at the bottom records them for you and for the brute. Turn the cancel window off and try to swing and still dodge.',
+    hint: 'Every attack has three phases: a wind-up you can read, a few frames where the blade can hit, and a recovery where you are open. The strip at the bottom records them for you and for the brute. Now turn the cancel window off: a swing that starts late in the brute\'s wind-up can no longer be left, and the hits you take go up.',
     params: [
       { k: 'startup', label: 'Your wind-up (startup)', min: 30, max: 400, step: 10, v: 130, unit: ' ms' },
       { k: 'recovery', label: 'Your recovery', min: 100, max: 800, step: 10, v: 420, unit: ' ms' },
       { k: 'cancel', label: 'Dodge can cancel recovery', type: 'bool', v: true },
       { k: 'windup', label: 'Brute wind-up (telegraph)', min: 120, max: 900, step: 10, v: 520, unit: ' ms' },
     ],
-    init: () => ({ t: 0, p: { x: 270, st: 'idle', tt: 0, inv: 0, flash: 0, kb: 0 }, e: { x: 400, st: 'idle', tt: 1.2, flash: 0, kb: 0 }, hits: 0, taken: 0, stop: 0, fx: [], hp: [], he: [], react: 0, buffered: 0 }),
+    init: () => ({ t: 0, p: { x: 270, st: 'idle', tt: 0, inv: 0, flash: 0, kb: 0 }, e: { x: 400, st: 'idle', tt: 1.2, flash: 0, kb: 0, n: 0 }, hits: 0, taken: 0, stop: 0, fx: [], hp: [], he: [], buffered: 0 }),
     update(S, dt, P, I) {
       const p = S.p, e = S.e, A = 0.06, su = P.startup / 1000, re = P.recovery / 1000;
+      const rules = [P.startup, P.recovery, P.cancel, P.windup].join(); if (rules !== S.rules) { S.rules = rules; S.hits = S.taken = 0; } // new rules, new count
       U.fx.step(S.fx, dt); p.flash -= dt; e.flash -= dt;
       if (S.stop > 0) { S.stop -= dt; S.hp.push(S.hp.at(-1) ?? 0); S.he.push(S.he.at(-1) ?? 0); return; }
       S.t += dt;
       // input
       let atk = false, dodge = false, step = 0;
       if (I.auto) {
-        S.react -= dt;
-        const threat = e.st === 'windup' && e.tt < 0.28 + 0.05;
-        if (threat && S.react <= 0) { dodge = true; S.react = 0.3; }
-        if (e.st !== 'windup' && e.st !== 'strike' && e.x - p.x < 100 && Math.random() < dt * 3) atk = true;
-        if (e.st === 'windup' && e.tt > P.windup / 1000 * 0.6 && Math.random() < dt * 2) atk = true; // greedy swings: punished without a cancel
+        // It sees the wind-up after 0.3 s, and dodges as late as it can. In two of three wind-ups it has already decided on one more swing.
+        const since = P.windup / 1000 - e.tt, near = e.x - p.x < 100;
+        if (e.st === 'windup' && since > 0.3 && e.tt < 0.17) dodge = true;
+        if (e.st === 'windup' && e.n % 3 && e.greed !== e.n && e.tt < 0.38 && near) { atk = true; e.greed = e.n; }
+        if ((e.st === 'idle' || e.st === 'recover') && near && Math.random() < dt * 3) atk = true;
         step = e.x - p.x > 95 ? 1 : 0;
       } else { atk = I.pressed.has('Space'); dodge = I.pressed.has('ArrowLeft') || I.pressed.has('ArrowDown'); step = I.keys.has('ArrowRight') ? 1 : 0; }
       if (atk) S.buffered = 0.12; else S.buffered -= dt;
@@ -465,7 +468,7 @@
       p.x = U.clamp(p.x - p.kb * dt, 60, e.x - 60); p.kb = approach(p.kb, 0, 600 * dt);
       // brute
       e.tt -= dt; e.x = U.clamp(e.x + e.kb * dt, 380, 470); e.kb = approach(e.kb, 0, 700 * dt);
-      if (e.st === 'idle' && e.tt <= 0) { e.st = 'windup'; e.tt = P.windup / 1000; }
+      if (e.st === 'idle' && e.tt <= 0) { e.st = 'windup'; e.tt = P.windup / 1000; e.n++; }
       else if (e.st === 'windup') { if (e.x > 400) e.x -= 60 * dt; if (e.tt <= 0) { e.st = 'strike'; e.tt = 0.12; e.landed = false; } }
       else if (e.st === 'strike') {
         if (!e.landed && e.x - p.x < 120 && p.inv <= 0) { e.landed = true; S.taken++; p.flash = 0.1; p.kb = 220; S.stop = 0.08; if (p.st !== 'dodge') { p.st = 'idle'; p.tt = 0; } U.fx.add(S.fx, p.x + 8, 236, 12, { speed: 200, spread: 2, dir: -0.6, life: 0.35, color: C.bad, r: 2.2, g: 500 }); }
@@ -474,7 +477,7 @@
       if (e.st === 'idle' && e.x < 400) e.x += 40 * dt;
       const code = { idle: 0, startup: 1, active: 2, recovery: 3, dodge: 4 }[p.st];
       S.hp.push(code === 3 && P.cancel ? 5 : code); S.he.push({ idle: 0, windup: 1, strike: 2, recover: 3 }[e.st]);
-      if (S.hp.length > 150) S.hp.shift(); if (S.he.length > 150) S.he.shift();
+      while (S.hp.length > 150) S.hp.shift(); while (S.he.length > 150) S.he.shift();
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
@@ -506,9 +509,10 @@
         U.blade(ctx, p.x + 10, ground - 18, ang, 70);
         if (ps === 'active') U.burst(ctx, p.x + 70, ground - 28, 18, C.ink, 6, S.t * 8);
         U.fx.draw(ctx, S.fx);
+        [['wind-up', C.yellow], ['can hit', C.bad], [P.cancel ? 'recovery you can leave' : 'recovery, locked in', P.cancel ? C.good : C.mute], ['dodge', C.info]].forEach(([words, color], k) => U.tag(ctx, 14, 48 + k * (U.phone ? 26 : 20), words, color, 'left'));
         // frame strip: you on top, the brute below
         const x0 = 70, cw = (w - 90) / 150;
-        const colP = [C.line, C.accent, C.bad, C.mute, C.info, C.good], colE = [C.line, C.accent, C.bad, C.mute];
+        const colP = [C.line, C.yellow, C.bad, C.mute, C.info, C.good], colE = [C.line, C.yellow, C.bad, C.mute];
         U.panel(ctx, 10, 280, w - 20, 54);
         U.text(ctx, 'you', 20, 300, C.ink, 10); U.text(ctx, 'brute', 20, 322, C.ink, 10);
         S.hp.forEach((c, k) => { ctx.fillStyle = colP[c]; const hh = c ? 12 : 3; ctx.fillRect(x0 + k * cw, 302 - hh, Math.max(1, cw - 0.5), hh); });
@@ -592,24 +596,36 @@
       { k: 'coins', label: 'Coins on the field', min: 1, max: 8, step: 1, v: 3 },
       { k: 'escalate', label: 'Chaser speeds up with every coin', type: 'bool', v: false },
     ],
-    init: (P) => ({ t: 0, p: { x: 120, y: 180, vx: 0, vy: 0 }, ch: { x: 360, y: 180, vx: 0, vy: 0, boost: 0 }, coins: [], score: 0, catches: [], close: [], near: false, dist: [], fx: [], flash: 0 }),
+    // Thirty seconds are played before the first picture, because a feeling read off the first few seconds jumps around.
+    init(P) {
+      const S = { t: 0, p: { x: 120, y: 180, vx: 0, vy: 0 }, ch: { x: 360, y: 180, vx: 0, vy: 0, boost: 0 }, coins: [], score: 0, catches: [], close: [], near: false, dist: [], fx: [], flash: 0, rules: `${P.speed}|${P.coins}|${P.escalate}` };
+      for (let k = 0; k < 1800; k++) this.update(S, 1 / 60, P, { auto: true });
+      return S;
+    },
     arena: { x0: 18, y0: 40, x1: 392, y1: 314 },
     spawn(S) { const A = this.arena; for (let k = 0; k < 20; k++) { const c = { x: U.lerp(A.x0 + 20, A.x1 - 20, Math.random()), y: U.lerp(A.y0 + 20, A.y1 - 20, Math.random()) }; if (Math.hypot(c.x - S.ch.x, c.y - S.ch.y) > 60) return c; } return { x: 200, y: 180 }; },
     update(S, dt, P, I) {
+      const rules = `${P.speed}|${P.coins}|${P.escalate}`;
+      if (rules !== S.rules) { const { t, catches, close, dist } = this.init(P); Object.assign(S, { t, catches, close, dist, rules }); }
       S.t += dt; const A = this.arena, p = S.p, ch = S.ch, sp = 150;
       while (S.coins.length < P.coins) S.coins.push(this.spawn(S));
       if (S.coins.length > P.coins) S.coins.length = P.coins;
       let ix = 0, iy = 0;
       if (I.auto) {
-        // a fair human-ish bot: go for the nearest coin, sidestep across the chaser's path when it gets close
+        // a fair human-ish bot: of 16 directions, take the one that soon is near a coin and not near the chaser
+        let best = -Infinity;
+        for (let k = 0; k < 16; k++) {
+          const ax = Math.cos(k * Math.PI / 8), ay = Math.sin(k * Math.PI / 8);
+          const x = U.clamp(p.x + ax * sp * 0.4, A.x0 + 8, A.x1 - 8), y = U.clamp(p.y + ay * sp * 0.4, A.y0 + 14, A.y1);
+          const near = Math.hypot(x - ch.x - ch.vx * 0.4, y - ch.y - ch.vy * 0.4);
+          const value = -Math.min(...S.coins.map((c) => Math.hypot(c.x - x, c.y - y))) - Math.max(0, 100 - near) * 4;
+          if (value > best) { best = value; ix = ax; iy = ay; }
+        }
+        // close to a chaser that is not much slower, run and circle away from the walls
         const dx = p.x - ch.x, dy = p.y - ch.y, d = Math.hypot(dx, dy) + 1;
-        const cost = (c) => Math.hypot(c.x - p.x, c.y - p.y) - 1.2 * Math.hypot(c.x - ch.x, c.y - ch.y);
-        const coin = S.coins.reduce((a, c) => (cost(c) < cost(a) ? c : a), S.coins[0]);
-        const cd = Math.hypot(coin.x - p.x, coin.y - p.y) + 1;
-        ix = (coin.x - p.x) / cd; iy = (coin.y - p.y) / cd;
-        if (d < 90) {
+        if (d < 90 && P.speed > 60) {
           const wx = Math.max(0, 70 - (p.x - A.x0)) - Math.max(0, 70 - (A.x1 - p.x)), wy = Math.max(0, 70 - (p.y - A.y0)) - Math.max(0, 70 - (A.y1 - p.y));
-          const side = Math.sign(-dy * wx + dx * wy) || (S.side ||= 1);
+          const side = Math.sign(-dy * wx + dx * wy) || 1;
           ix = dx / d + (-dy / d) * side * 0.7 + wx / 30; iy = dy / d + (dx / d) * side * 0.7 + wy / 30;
         }
         S.react = (S.react || 0) - dt;
@@ -632,7 +648,7 @@
     read(S) {
       const span = Math.min(30, Math.max(5, S.t)), n = Math.max(1, S.dist.length), mean = S.dist.reduce((a, x) => a + x, 0) / n;
       const danger = S.dist.filter((x) => x < 70).length / n, cpm = (S.catches.length / span) * 60;
-      const feel = cpm > 9 ? 'hopeless' : cpm >= 3 || danger > 0.3 ? 'tense chase' : danger < 0.08 ? 'calm collecting' : 'playful tag';
+      const feel = cpm > 17 ? 'hopeless' : cpm >= 5 || danger > 0.3 ? 'tense chase' : danger < 0.12 && cpm < 3 ? 'calm collecting' : 'playful tag';
       return { mean, cpm, danger, feel };
     },
     draw(ctx, S, P, W, H) {
@@ -653,8 +669,9 @@
         // M -> D -> A panel
         const x0 = 408, pw = w - x0 - 12;
         U.panel(ctx, x0, 40, pw, 56); U.panel(ctx, x0, 104, pw, 120); U.panel(ctx, x0, 232, pw, 82);
-        U.text(ctx, 'mechanics', x0 + 10, 56, C.mute, 10); U.text(ctx, 'dynamics', x0 + 10, 120, C.mute, 10); U.text(ctx, 'aesthetics', x0 + 10, 248, C.mute, 10);
-        U.bar(ctx, x0 + 10, 66, pw - 20, 6, P.speed / 130, C.violet); U.bar(ctx, x0 + 10, 80, pw - 20, 6, P.coins / 8, C.yellow);
+        U.text(ctx, 'mechanics', x0 + 10, 56, C.mute, 10); U.text(ctx, 'dynamics: distance to the chaser', x0 + 10, 120, C.mute, 10); U.text(ctx, 'aesthetics: what it feels like', x0 + 10, 248, C.mute, 10);
+        U.text(ctx, 'chaser speed', x0 + 10, 73, C.ink, 10); U.text(ctx, 'coins', x0 + 10, 88, C.ink, 10);
+        U.bar(ctx, x0 + 92, 66, pw - 102, 6, P.speed / 130, C.violet); U.bar(ctx, x0 + 92, 81, pw - 102, 6, P.coins / 8, C.yellow);
         const gx = x0 + 10, gw = pw - 20, gy = 130, gh = 84, Y = (v) => gy + gh - U.clamp(v / 300, 0, 1) * gh;
         ctx.fillStyle = C.bad + '22'; ctx.fillRect(gx, Y(46), gw, gy + gh - Y(46));
         U.curve(ctx, S.dist.map((v, k) => [gx + (k / 600) * gw, Y(v)]), C.info, 2);
@@ -668,13 +685,13 @@
   const BASKETS = [{ x: 300, pts: 1 }, { x: 420, pts: 2 }, { x: 540, pts: 3 }];
   define('player-motivation-sdt', {
     h: 330, play: { controls: 'hold Space to charge, release to throw, ← → to pick a basket', tap: 'Space' },
-    hint: 'One throwing game, three switches. Each one feeds or starves a need that self-determination theory says keeps people playing: autonomy (your choice), competence (you can see yourself improve) and relatedness (someone shares it).',
+    hint: 'One throwing game, three switches. Turn one off and see what goes missing from the picture. Each one feeds or starves a need that self-determination theory says keeps people playing: autonomy (your choice), competence (you can see yourself improve) and relatedness (someone shares it).',
     params: [
       { k: 'auto', label: 'Autonomy: you choose the basket', type: 'bool', v: true },
       { k: 'comp', label: 'Competence: you see where each throw lands', type: 'bool', v: true },
       { k: 'rel', label: 'Relatedness: a friend catches and cheers', type: 'bool', v: true },
     ],
-    init: () => ({ t: 0, pick: 1, charge: 0, charging: false, ball: null, last: [], marks: [], score: 0, throws: 0, fx: [], cheer: 0, buddy: 470, assigned: 1, bot: { wait: 0.6, n: 0, aim: 0 } }),
+    init: () => ({ t: 0, pick: 1, charge: 0, charging: false, ball: null, last: [], marks: [], score: 0, throws: 0, fx: [], cheer: 0, buddy: 470, assigned: 1, bot: { wait: 0.6, n: 10, aim: 0 } }),
     need(d) { const v = Math.sqrt((d * 900) / Math.sin(2 * 0.87)); return U.clamp((v - 260) / 440, 0, 1); },
     update(S, dt, P, I) {
       S.t += dt; U.fx.step(S.fx, dt); S.cheer -= dt;
@@ -682,8 +699,8 @@
       let press, hold, left = false, right = false;
       if (I.auto) {
         const bt = S.bot; bt.wait -= dt;
-        if (!S.charging && !S.ball && bt.wait <= 0) { press = true; if (P.auto) S.pick = bt.n % 3; bt.aim = this.need(BASKETS[P.auto ? S.pick : S.assigned].x - 80) + (Math.random() - 0.5) * (P.comp ? 0.24 * Math.exp(-bt.n / 8) + 0.03 : 0.24); }
-        hold = S.charge < bt.aim;
+        if (!S.charging && !S.ball && bt.wait <= 0) { press = true; if (P.auto) S.pick = bt.n % 3; bt.aim = this.need(BASKETS[P.auto ? S.pick : S.assigned].x - 107) + (Math.random() - 0.5) * (P.comp ? 0.24 * Math.exp(-bt.n / 8) + 0.03 : 0.24); }
+        hold = S.charge < Math.min(bt.aim, 0.99);
       } else { press = I.pressed.has('Space'); hold = I.keys.has('Space'); left = I.pressed.has('ArrowLeft'); right = I.pressed.has('ArrowRight'); }
       if (P.auto && !S.charging) S.pick = U.clamp(S.pick + (right ? 1 : 0) - (left ? 1 : 0), 0, 2);
       if (press && !S.ball && !S.charging) { S.charging = true; S.charge = 0; }
@@ -731,10 +748,10 @@
           if (on) U.glow(ctx, k.x, 250, 30, P.auto ? C.good : C.bad, 0.35);
           ctx.fillStyle = '#4d3226'; ctx.fillRect(k.x - 18, 256, 36, 14); ctx.fillStyle = on ? (P.auto ? C.good : C.bad) : '#b9834f'; ctx.fillRect(k.x - 20, 254, 40, 4);
           for (let p = 0; p < k.pts; p++) U.circle(ctx, k.x - (k.pts - 1) * 5 + p * 10, 282, 3, C.yellow);
-          if (on && !P.auto) U.tag(ctx, k.x, 230, 'assigned', C.bad);
+          if (on) U.tag(ctx, k.x, 226, P.auto ? 'I chose this' : 'assigned', P.auto ? C.good : C.bad);
         });
         if (P.comp) S.marks.forEach((m, k) => { ctx.globalAlpha = (k + 1) / S.marks.length; ctx.fillStyle = m.ok ? C.good : C.bad; ctx.fillRect(m.x - 4, 262, 8, 2); ctx.fillRect(m.x - 1, 259, 2, 8); ctx.globalAlpha = 1; });
-        if (P.rel) { const jump = S.cheer > 0 ? Math.abs(Math.sin(S.cheer * 9)) * 16 : 0; U.shadow(ctx, S.buddy, 270, jump, 18); U.hero(ctx, S.buddy, 270 - jump, { h: 26, color: C.pink, face: -1, air: jump > 2 }); if (S.cheer > 0) U.prop(ctx, 'heart', S.buddy, 230 - jump, 12); }
+        if (P.rel) { const jump = S.cheer > 0 ? Math.abs(Math.sin(S.cheer * 9)) * 16 : 0; U.shadow(ctx, S.buddy, 270, jump, 18); U.hero(ctx, S.buddy, 270 - jump, { h: 26, color: C.pink, face: -1, air: jump > 2 }); U.tag(ctx, S.buddy, 200 - jump, 'my friend', C.pink); if (S.cheer > 0) U.prop(ctx, 'heart', S.buddy, 232 - jump, 12); }
         U.shadow(ctx, 80, 270, 0, 18);
         U.hero(ctx, 80, 270, { h: 30, color: C.info, lean: S.charging ? -0.15 * S.charge : 0 });
         if (S.ball) {
@@ -745,7 +762,8 @@
         // power meter with the last release marked
         U.panel(ctx, 30, 40, 120, 18); U.bar(ctx, 36, 46, 108, 6, S.charging ? S.charge : 0, C.accent);
         if (P.comp && S.ball?.power != null) { ctx.fillStyle = C.ink; ctx.fillRect(36 + 108 * S.ball.power, 43, 2, 12); }
-        U.text(ctx, `${S.score}`, w - 16, 52, C.yellow, 14, 'right', U.MONO);
+        U.text(ctx, `score ${S.score}`, w - 16, 52, C.yellow, 14, 'right', U.MONO);
+        if (P.comp) { U.text(ctx, 'my last 8 throws', w - 16, 74, C.ink, 11, 'right'); for (let k = 0; k < 8; k++) U.circle(ctx, w - 21 - (7 - k) * 15, 90, 5, k < S.last.length ? (S.last[k] ? C.good : C.bad) : C.bg, C.ink); }
       });
     },
   });
@@ -753,12 +771,16 @@
   // ---------- Dynamic difficulty adjustment ----------
   define('dynamic-difficulty-adjustment', {
     h: 380, play: { controls: '← → to dodge (both lanes follow you)', tap: 'steer' },
-    hint: 'Two copies of a dodging game get the same player. The top one follows a fixed difficulty ramp; the bottom one watches how often you get hit and quietly adjusts how many rocks fall. The graph is rocks per second over time, with your hits marked.',
+    hint: 'Two copies of a dodging game get the same player. The top one follows a fixed difficulty ramp; the bottom one watches how often you get hit and quietly adjusts how many rocks fall. The graph is rocks per second over the last 40 seconds, and every white mark is a hit. Lower the bot skill, or play badly yourself: only the bottom line comes down.',
     params: [
       { k: 'skill', label: 'Bot skill (when you are not playing)', min: 0, max: 1, step: 0.05, v: 0.45 },
       { k: 'target', label: 'Adjusting lane aims for a hit every', min: 3, max: 20, step: 1, v: 8, unit: ' s' },
     ],
-    init: () => ({ t: 0, L: [0, 1].map(() => ({ x: 200, vx: 0, rocks: [], rate: 1, spawn: 0.5, hits: [], hist: [], since: 0, flash: 0, react: 0, goal: 200, fx: [] })) }),
+    init(P) {
+      const S = { t: 0, L: [0, 1].map(() => ({ x: 200, vx: 0, rocks: [], rate: 1, spawn: 0.5, hits: [], hist: [], since: 0, flash: 0, react: 0, goal: 200, fx: [] })) };
+      for (let k = 0; k < 45 * 60; k++) this.update(S, 1 / 60, P, { auto: true, keys: new Set() }); // at the start both lanes are equally easy, so begin where they have parted
+      return S;
+    },
     update(S, dt, P, I) {
       S.t += dt;
       const dir = (I.keys.has('ArrowRight') ? 1 : 0) - (I.keys.has('ArrowLeft') ? 1 : 0);
@@ -813,104 +835,108 @@
   });
 
   // ---------- Feedback loops ----------
-  const RACER_COLORS = [C.info, C.accent, C.violet, C.pink];
+  const RACER_COLORS = [C.info, C.accent, C.violet, C.pink], FINISH = 400;
+  const grid = () => [0, 1].map(() => ({ gaps: [], order: null, r: [0, 1, 2, 3].map(() => ({ d: 0, pedal: 0, boost: 0 })) }));
   define('feedback-loops', {
-    h: 360, play: { controls: 'tap Space to pedal', tap: 'Space' },
-    hint: 'Four racers; every second each one picks up a speed boost. The rule that sizes the boost is the feedback loop. The lower graph shows how far each racer is behind the leader: lines that fan out mean the race is already decided, lines that bunch up mean anyone can win.',
-    params: [{ k: 'loop', label: 'Boost rule', type: 'select', options: ['none', 'positive: leader gets more', 'negative: trailers get more'], v: 'negative: trailers get more' }],
-    init: () => ({ t: 0, race: 0, r: [0, 1, 2, 3].map((k) => ({ d: 0, v: 9, skill: [1, 1.04, 0.96, 1][k], pedal: 0, boost: 0, place: 0 })), tick: 1, gaps: [], done: 0, order: [], press: 0 }),
+    h: 420, play: { controls: 'tap Space to pedal', tap: 'Space' },
+    hint: 'The same four racers pedal the same way in both races. Every second each one gets a boost, and only the rule for its size is different. The graph shows how far each racer is behind the leader. Above, the lines fan out and the race is decided early. Below, they bunch up and anyone can still win. Set the size of the boost to zero to see the race without a loop.',
+    params: [{ k: 'size', label: 'Size of the boost', min: 0, max: 2, step: 0.25, v: 1, unit: '×' }],
+    init: () => ({ t: 0, tick: 1, rest: 0, mine: false, rng: U.rng(12), races: grid() }),
     update(S, dt, P, I) {
-      S.t += dt;
-      if (S.done > 0) { S.done -= dt; if (S.done <= 0) { S.r.forEach((r) => Object.assign(r, { d: 0, v: 9, boost: 0 })); S.gaps = []; S.race = 0; } return; }
-      S.race += dt;
-      const lead = Math.max(...S.r.map((r) => r.d));
+      S.t += dt; S.mine = !I.auto;
+      if (S.rest > 0) { S.rest -= dt; if (S.rest <= 0) { S.races = grid(); S.tick = 1; } return; }
       S.tick -= dt;
-      if (S.tick <= 0) {
-        S.tick = 1;
-        const ranked = [...S.r].sort((a, b) => b.d - a.d);
-        S.r.forEach((r) => {
-          const rank = ranked.indexOf(r), behind = lead - r.d;
-          r.boost = P.loop === 'none' ? 1 : P.loop.startsWith('positive') ? [2.2, 1.2, 0.6, 0.2][rank] : U.clamp(behind / 8, 0, 3);
+      const boost = S.tick <= 0; if (boost) S.tick = 1;
+      const push = [1, 1.04, 0.96, 1].map((skill, k) => (k === 0 && S.mine ? I.pressed.has('Space') : S.rng() < dt * 6 * skill) ? 1.6 : 0);
+      S.races.forEach((race, loop) => {
+        const lead = Math.max(...race.r.map((r) => r.d)), ranked = [...race.r].sort((a, b) => b.d - a.d);
+        race.r.forEach((r, k) => {
+          if (boost) r.boost = P.size * (loop ? U.clamp((lead - r.d) / 8, 0, 3) : [2.2, 1.2, 0.6, 0.2][ranked.indexOf(r)]);
+          r.pedal = r.pedal * Math.exp(-dt * 1.5) + push[k];
+          r.d += (6 + r.pedal * 0.9 + r.boost * 2.2) * dt;
         });
-      }
-      S.r.forEach((r, k) => {
-        let push;
-        if (k === 0 && !I.auto) push = I.pressed.has('Space') ? 1 : 0; else push = Math.random() < dt * 6 * r.skill ? 1 : 0;
-        r.pedal = r.pedal * Math.exp(-dt * 1.5) + push * 1.6;
-        r.v = 6 + r.pedal * 0.9 + r.boost * 2.2;
-        r.d += r.v * dt;
+        const now = Math.max(...race.r.map((r) => r.d)); race.gaps.push(race.r.map((r) => now - r.d));
+        if (now >= FINISH) { race.order = [0, 1, 2, 3].sort((a, b) => race.r[b].d - race.r[a].d); S.rest = 3; }
       });
-      if (S.r.some((r) => r.d >= 400)) { S.order = [...S.r.keys()].sort((a, b) => S.r[b].d - S.r[a].d); S.done = 2; }
-      if (Math.floor(S.race * 10) !== Math.floor((S.race - dt) * 10)) { const L = Math.max(...S.r.map((r) => r.d)); S.gaps.push(S.r.map((r) => L - r.d)); }
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const lead = Math.max(...S.r.map((r) => r.d)), spread = lead - Math.min(...S.r.map((r) => r.d));
-      const prev = S.gaps.length > 30 ? Math.max(...S.gaps[S.gaps.length - 30]) : 0, trend = spread - prev;
-      const kind = P.loop.split(':')[0];
-      const lane = { label: `${kind} feedback`, good: kind === 'negative', verdict: `gap 1st to 4th: ${spread.toFixed(0)} m, ${trend > 1 ? 'growing' : trend < -1 ? 'closing' : 'steady'}`, verdictGood: trend <= 1,
-        caption: kind === 'positive' ? 'the leader earns the biggest boost: an early lead snowballs and the race ends long before the line'
-          : kind === 'negative' ? 'trailers earn the biggest boost (a rubber band): the pack stays close and the finish stays open'
-            : 'everyone gets the same boost: the gap only reflects pedalling and luck' };
-      U.lanes(ctx, H, [lane], (ctx, w, h) => {
-        U.world(ctx, 0, 0, w, 214, { theme: 'snow', line: 84, camera: lead * 8 });
-        ctx.fillStyle = '#dbe7ee'; ctx.fillRect(0, 84, w, 130);
-        const X = (d) => 40 + (d / 400) * (w - 80);
-        for (let k = 0; k < 4; k++) { const y = 92 + k * 32; ctx.fillStyle = k % 2 ? '#3c4a58' : '#344150'; ctx.fillRect(0, y - 6, w, 20); }
-        ctx.fillStyle = C.ink; for (let y = 86; y < 214; y += 8) ctx.fillRect(X(400), y, 4, 4);
-        S.r.forEach((r, k) => { const y = 104 + k * 32; U.shadow(ctx, X(r.d), y, 0, 16); U.hero(ctx, X(r.d), y, { h: 22, color: RACER_COLORS[k], run: r.d * 0.8 }); if (r.boost > 1.5) U.fx.draw(ctx, [{ x: X(r.d) - 14, y: y - 8, r: 2, life: 1, max: 1, color: RACER_COLORS[k] }]); });
-        if (S.done > 0) S.order.forEach((k, place) => U.tag(ctx, X(S.r[k].d) + 22, 100 + k * 32, `${place + 1}`, place ? C.mute : C.yellow));
-        // behind-the-leader graph
-        const gy = 226, gh = h - gy - 18, gx = 20, gw = w - 40, max = Math.max(15, ...S.gaps.flat());
-        U.panel(ctx, gx - 8, gy - 6, gw + 16, gh + 12);
-        for (let k = 0; k < 4; k++) U.curve(ctx, S.gaps.map((g, j) => [gx + (j / 450) * gw, gy + (g[k] / max) * gh]), RACER_COLORS[k], 2);
+      const max = Math.max(20, ...S.races.flatMap((race) => race.gaps.map((g) => Math.max(...g))));
+      U.lanes(ctx, H, S.races.map((race, i) => {
+        const last = race.gaps[race.gaps.length - 1];
+        return { label: i ? 'negative: the last gets the most' : 'positive: the leader gets the most', good: null, verdict: `1st to last: ${last ? Math.max(...last).toFixed(0) : 0} m`,
+          caption: i ? 'the pack stays close and the finish stays open, but a better racer gains little from it' : 'a small early lead grows by itself, which ends the race soon and rewards whoever started well' };
+      }), (ctx, w, h, i) => {
+        const race = S.races[i], lead = Math.max(...race.r.map((r) => r.d)), road = 408, X = (d) => 20 + (Math.min(d, FINISH) / FINISH) * (road - 52);
+        U.world(ctx, 0, 0, road, 70, { theme: 'snow', line: 62, camera: lead * 8 });
+        ctx.fillStyle = '#dbe7ee'; ctx.fillRect(0, 62, road, h - 62);
+        for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#3c4a58' : '#344150'; ctx.fillRect(0, 66 + k * 33, road, 26); }
+        ctx.fillStyle = C.ink; for (let y = 66; y < 190; y += 8) ctx.fillRect(X(FINISH), y, 4, 4);
+        race.r.forEach((r, k) => {
+          const y = 88 + k * 33; U.shadow(ctx, X(r.d), y, 0, 18); U.hero(ctx, X(r.d), y, { h: 28, color: RACER_COLORS[k], run: S.rest > 0 ? null : r.d * 0.8 });
+          // The boost as a flame behind the racer, as long as the push is strong.
+          if (r.boost > 0.05) { ctx.fillStyle = C.yellow; ctx.fillRect(X(r.d) - 12 - r.boost * 9, y - 11, r.boost * 9, 4); }
+          if (race.order) U.tag(ctx, X(r.d) + 24, y - 6, `${race.order.indexOf(k) + 1}`, race.order[0] === k ? C.yellow : C.ink);
+          else if (k === 0 && S.mine) U.tag(ctx, X(r.d) + 30, y - 6, 'you', C.ink);
+        });
+        const gx = road + 14, gw = w - gx - 14, gy = 58, gh = h - gy - 26;
+        ctx.fillStyle = C.bg2; ctx.fillRect(road, 0, w - road, h);
+        U.text(ctx, 'metres behind the leader', gx, 46, C.ink, 11);
+        ctx.fillStyle = C.line; ctx.fillRect(gx, gy, gw, 2);
+        for (let k = 0; k < 4; k++) U.curve(ctx, race.gaps.filter((_, j) => j % 10 === 0).map((g, j) => [gx + Math.min(1, j / 180) * gw, gy + (g[k] / max) * gh]), RACER_COLORS[k], 3);
       });
     },
   });
 
   // ---------- Resource flow diagrams (Machinations style) ----------
   const NODES = { mine: [90, 120], wallet: [250, 120], forge: [410, 120], swords: [560, 120], repair: [250, 230] };
+  const FASTER = 3;
+  const economy = () => ({ t: 0, gold: 0, swords: 0, acc: 0, up: 0, tokens: [], forging: 0, hist: [], pulse: {} });
+  function runEconomy(E, dt, P, loop, dug) {
+    E.t += dt;
+    E.acc += P.base * (loop ? 1 + 0.2 * E.swords : 1) * dt + dug;
+    while (E.acc >= 1) { E.acc -= 1; E.tokens.push({ from: 'mine', to: 'wallet', u: 0, kind: 'gold' }); E.pulse.mine = 0.2; }
+    // repairs drain gold continuously; if the wallet is empty a sword breaks
+    E.up += P.upkeep * E.swords * dt;
+    while (E.up >= 1) { E.up -= 1; if (E.gold >= 1) { E.gold--; E.tokens.push({ from: 'wallet', to: 'repair', u: 0, kind: 'gold' }); } else if (E.swords > 0) { E.swords--; E.pulse.swords = 0.3; } }
+    if (E.gold >= 5 && E.forging <= 0) { E.gold -= 5; E.forging = 0.3; E.tokens.push({ from: 'wallet', to: 'forge', u: 0, kind: 'gold', n: 5 }); }
+    if (E.forging > 0) { E.forging -= dt; if (E.forging <= 0) E.tokens.push({ from: 'forge', to: 'swords', u: 0, kind: 'sword' }); }
+    E.tokens.forEach((k) => { k.u += dt * 1.2; if (k.u >= 1) { E.pulse[k.to] = 0.4; if (k.to === 'wallet') E.gold++; if (k.to === 'swords') E.swords = Math.min(60, E.swords + 1); } });
+    E.tokens = E.tokens.filter((k) => k.u < 1);
+    Object.keys(E.pulse).forEach((n) => (E.pulse[n] -= dt));
+    if (Math.floor(E.t * 4) !== Math.floor((E.t - dt) * 4)) { E.hist.push(E.swords); if (E.hist.length > 240) E.hist.shift(); }
+  }
   define('resource-flow-diagrams', {
     h: 350, tip: 'Click the mine to dig by hand',
-    hint: 'A tiny economy drawn the way Machinations draws one: a source (the mine), pools (wallet, swords), a converter (the forge: 5 gold makes 1 sword) and a drain (repairs). The dashed line is a feedback connection: swords make the mine faster. The graph on the right runs the diagram live.',
+    hint: 'A tiny economy drawn the way Machinations draws one: a source (the mine), pools (wallet, swords), a converter (the forge: 5 gold makes 1 sword) and a drain (repairs). The dashed line is a feedback connection: swords make the mine faster. The blue curve counts the swords, and the gray one is the same economy without the dashed line. Raise the repairs until the blue curve goes flat too.',
     params: [
       { k: 'base', label: 'Mine output', min: 0.5, max: 4, step: 0.1, v: 2, unit: ' gold/s' },
       { k: 'reinvest', label: 'Swords speed up the mine (+20% each)', type: 'bool', v: true },
-      { k: 'upkeep', label: 'Repairs per sword', min: 0, max: 1, step: 0.05, v: 0.35, unit: ' gold/s' },
+      { k: 'upkeep', label: 'Repairs per sword', min: 0, max: 1, step: 0.05, v: 0.2, unit: ' gold/s' },
     ],
-    init: () => ({ t: 0, gold: 0, swords: 0, acc: 0, up: 0, tokens: [], forging: 0, hist: [], pulse: {} }),
+    init: () => ({ t: 0, full: 0, with: economy(), without: economy() }),
     update(S, dt, P, I) {
-      S.t += dt;
-      const rate = P.base * (P.reinvest ? 1 + 0.2 * S.swords : 1);
-      S.acc += rate * dt;
-      if (I.mouse.clicked && Math.hypot(I.mouse.x - NODES.mine[0], I.mouse.y - NODES.mine[1]) < 34) S.acc += 1;
-      while (S.acc >= 1) { S.acc -= 1; S.tokens.push({ from: 'mine', to: 'wallet', u: 0, kind: 'gold' }); S.pulse.mine = 0.2; }
-      // repairs drain gold continuously; if the wallet is empty a sword breaks
-      S.up += P.upkeep * S.swords * dt;
-      while (S.up >= 1) { S.up -= 1; if (S.gold >= 1) { S.gold--; S.tokens.push({ from: 'wallet', to: 'repair', u: 0, kind: 'gold' }); } else if (S.swords > 0) { S.swords--; S.pulse.swords = 0.3; S.broke = S.t; } }
-      if (S.gold >= 5 && S.forging <= 0) { S.gold -= 5; S.forging = 0.6; S.tokens.push({ from: 'wallet', to: 'forge', u: 0, kind: 'gold', n: 5 }); }
-      if (S.forging > 0) { S.forging -= dt; if (S.forging <= 0) S.tokens.push({ from: 'forge', to: 'swords', u: 0, kind: 'sword' }); }
-      S.tokens.forEach((k) => { k.u += dt * 2.2; if (k.u >= 1 && !k.done) { k.done = true; S.pulse[k.to] = 0.2; if (k.to === 'wallet') S.gold++; if (k.to === 'swords') S.swords = Math.min(60, S.swords + 1); } });
-      S.tokens = S.tokens.filter((k) => !k.done);
-      Object.keys(S.pulse).forEach((n) => (S.pulse[n] -= dt));
-      if (Math.floor(S.t * 4) !== Math.floor((S.t - dt) * 4)) { S.hist.push([S.gold, S.swords]); if (S.hist.length > 240) S.hist.shift(); }
+      const dug = I.mouse.clicked && Math.hypot(I.mouse.x - NODES.mine[0], I.mouse.y - NODES.mine[1]) < 34 ? 1 : 0;
+      if (S.with.swords >= 60 && (S.full += dt) > 4) Object.assign(S, this.init());
+      S.t += dt * FASTER;
+      runEconomy(S.with, dt * FASTER, P, P.reinvest, dug); runEconomy(S.without, dt * FASTER, P, false, dug);
     },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const h = S.hist, n = h.length, ds = n > 40 ? h[n - 1][1] - h[n - 41][1] : 0;
-      const net = P.base * (P.reinvest ? 1 + 0.2 * S.swords : 1) - P.upkeep * S.swords;
-      const verdict = S.swords >= 60 ? 'runaway: swords without limit' : ds > 1 ? `growing: +${ds} swords in 10 s` : ds < -1 ? `shrinking: ${ds} swords in 10 s` : n > 40 ? `settled near ${S.swords} swords` : 'warming up';
-      const lane = { label: P.reinvest ? 'source → pool → converter, with a positive loop' : 'source → pool → converter, no loop', good: ds <= 1 && S.swords < 60, verdict,
+      const E = S.with, plain = S.without, h = E.hist, n = h.length, back = h[Math.max(0, n - 41)] || 0, ds = E.swords - back;
+      const net = P.base * (P.reinvest ? 1 + 0.2 * E.swords : 1) - P.upkeep * E.swords;
+      const verdict = E.swords >= 60 ? 'runaway: swords without limit' : P.reinvest ? `${E.swords} swords, ${plain.swords} without the loop` : n > 160 && Math.abs(ds) < 2 ? `settled near ${E.swords} swords` : `${E.swords} swords`;
+      const lane = { label: P.reinvest ? 'source → pool → converter, with a positive loop' : 'source → pool → converter, no loop', good: null, verdict,
         caption: P.reinvest && P.upkeep < 0.2 ? 'each sword speeds the mine and costs little: the positive loop wins and the economy runs away'
-          : P.upkeep * S.swords > P.base && !P.reinvest ? 'repairs outgrow the mine: the drain balances the source and the sword count stops climbing'
+          : P.upkeep * E.swords > P.base * 0.9 && !P.reinvest ? 'repairs outgrow the mine: the drain balances the source and the sword count stops climbing'
             : `net gold flow now ${net >= 0 ? '+' : ''}${net.toFixed(1)}/s: the drain grows with every sword, the loop with every sword too` };
       U.lanes(ctx, H, [lane], (ctx, w, hh) => {
         ctx.fillStyle = '#121b19'; ctx.fillRect(0, 28, w, hh - 40); U.gridBg(ctx, w, hh, 24, 0, 4);
         const edge = (a, b, color, dash) => { const [x1, y1] = NODES[a], [x2, y2] = NODES[b], d = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / d, uy = (y2 - y1) / d; if (dash) ctx.setLineDash([4, 4]); U.arrow(ctx, x1 + ux * 30, y1 + uy * 30, x2 - ux * 32, y2 - uy * 32, color, 2); ctx.setLineDash([]); };
         edge('mine', 'wallet', C.line); edge('wallet', 'forge', C.line); edge('forge', 'swords', C.line); edge('wallet', 'repair', C.line);
-        if (P.reinvest) { ctx.setLineDash([4, 4]); ctx.strokeStyle = C.good; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(560, 92); ctx.bezierCurveTo(500, 40, 150, 40, 96, 90); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; U.text(ctx, '+20% per sword', 330, 56, C.good, 10, 'center'); }
+        if (P.reinvest) { ctx.setLineDash([4, 4]); ctx.strokeStyle = C.good; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(560, 92); ctx.bezierCurveTo(500, 40, 150, 40, 96, 90); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; U.tag(ctx, 330, 57, 'each sword: mine 20% faster', C.good); }
         const node = (id, shape, label, value) => {
-          const [x, y] = NODES[id], hot = (S.pulse[id] || 0) > 0;
+          const [x, y] = NODES[id], hot = (E.pulse[id] || 0) > 0;
           ctx.fillStyle = hot ? C.accent + '44' : C.bg; ctx.strokeStyle = hot ? C.accent : C.ink; ctx.lineWidth = 2; ctx.beginPath();
           if (shape === 'circle') ctx.arc(x, y, 28, 0, Math.PI * 2);
           else if (shape === 'tri') { ctx.moveTo(x, y - 30); ctx.lineTo(x + 28, y + 20); ctx.lineTo(x - 28, y + 20); ctx.closePath(); }
@@ -920,14 +946,14 @@
           if (value != null) U.text(ctx, String(value), x, y + 5, C.ink, 14, 'center', U.MONO);
           U.text(ctx, label, x, y + 48, C.mute, 10, 'center');
         };
-        node('mine', 'tri', 'mine (source)'); node('wallet', 'circle', 'wallet (pool)', S.gold); node('forge', 'conv', 'forge (5 → 1)'); node('swords', 'circle', 'swords (pool)', S.swords); node('repair', 'drain', 'repairs (drain)');
+        node('mine', 'tri', 'mine (source)'); node('wallet', 'circle', 'wallet (pool)', E.gold); node('forge', 'conv', 'forge (5 → 1)'); node('swords', 'circle', 'swords (pool)', E.swords); node('repair', 'drain', 'repairs (drain)');
         U.prop(ctx, 'rock', 90, 132, 16);
-        S.tokens.forEach((k) => { const [x1, y1] = NODES[k.from], [x2, y2] = NODES[k.to]; const x = U.lerp(x1, x2, k.u), y = U.lerp(y1, y2, k.u); if (k.kind === 'gold') U.prop(ctx, 'coin', x, y + 6, 12); else U.prop(ctx, 'sword', x, y + 8, 16); });
-        // live graph: gold (yellow) and swords (cyan) over the last 60 s
-        const gx = 340, gy = 200, gw = w - gx - 16, gh = hh - gy - 22, mg = Math.max(10, ...h.map((v) => v[0])), ms = Math.max(10, ...h.map((v) => v[1]));
+        E.tokens.forEach((k) => { const [x1, y1] = NODES[k.from], [x2, y2] = NODES[k.to]; const x = U.lerp(x1, x2, k.u), y = U.lerp(y1, y2, k.u); if (k.kind === 'gold') U.prop(ctx, 'coin', x, y + 6, 12); else U.prop(ctx, 'sword', x, y + 8, 16); });
+        const gx = 330, gy = 196, gw = w - gx - 16, gh = hh - gy - 30, most = Math.max(10, ...h, ...plain.hist), X = (k) => gx + (k / 240) * gw, Y = (v) => gy + gh - (v / most) * (gh - 22);
         U.panel(ctx, gx - 6, gy - 6, gw + 12, gh + 12);
-        U.curve(ctx, h.map((v, k) => [gx + (k / 240) * gw, gy + gh - (v[0] / mg) * gh]), C.yellow, 2);
-        U.curve(ctx, h.map((v, k) => [gx + (k / 240) * gw, gy + gh - (v[1] / ms) * gh]), C.info, 2);
+        U.text(ctx, 'swords in the last minute', gx + 4, gy + 12, C.ink, 11); U.text(ctx, `${FASTER}× speed`, gx + gw - 4, gy + 12, C.mute, 11, 'right');
+        if (P.reinvest) U.curve(ctx, plain.hist.map((v, k) => [X(k), Y(v)]), C.mute, 3);
+        U.curve(ctx, h.map((v, k) => [X(k), Y(v)]), C.info, 3);
       });
     },
   });
@@ -952,7 +978,7 @@
         if (b.rest && bt.wait <= 0) {
           bt.n++;
           const tx = P.goal ? this.hoop.x : 300 + Math.random() * 300, noise = P.goal ? 0.16 * Math.exp(-bt.n / 6) + 0.03 : 0.3;
-          const T = P.wall ? 1.0 : 0.85, vx = (tx - home.x) / T * (1 + (Math.random() - 0.5) * noise), vy = (P.goal ? this.hoop.y - 30 - home.y : -120) / T - 0.5 * 700 * T * (1 + (Math.random() - 0.5) * noise);
+          const T = P.wall ? 1.0 : 0.85, vx = (tx - home.x) / T * (1 + (Math.random() - 0.5) * noise), vy = (P.goal ? this.hoop.y - home.y : -120) / T - 0.5 * 700 * T * (1 + (Math.random() - 0.5) * noise);
           launch(vx, vy); bt.wait = 1.6;
         }
       } else {

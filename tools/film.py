@@ -23,15 +23,15 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
+from browser import ROOT, launch
+
 FILM = ROOT / "media/film"
 OUT = FILM / "out"
 SHARPNESS = 3  # texels per demo pixel, so close-ups stay crisp
 
 
 def open_film(playwright, kind):
-    args = ["--allow-file-access-from-files", "--ignore-gpu-blocklist"] + (["--use-angle=d3d11"] if sys.platform == "win32" else [])
-    browser = playwright.chromium.launch(channel="msedge" if sys.platform == "win32" else None, args=args)
+    browser = launch(playwright, "--ignore-gpu-blocklist", *(["--use-angle=d3d11"] if sys.platform == "win32" else []))
     page = browser.new_page()
     page.on("pageerror", lambda error: print("page error:", error, file=sys.stderr))
     page.goto((FILM / "index.html").as_uri())
@@ -39,6 +39,8 @@ def open_film(playwright, kind):
         page.add_script_tag(url=(ROOT / script).as_uri())
         if script.endswith("/core.js"):
             page.add_script_tag(url=(FILM / "takes.js").as_uri())
+        elif script.endswith("/ragdoll.js"):
+            page.evaluate("Demo.Ragdoll = Demo.Robot")  # the flying robot. robot.js comes later and takes the name
     page.add_script_tag(url=(FILM / "film.js").as_uri())
     page.evaluate("""async ({ kind, mark, sharpness }) => {
       Demo.art.sharpen(sharpness);

@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Understanding Formal Analysis](https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html) (J. Paul Getty Museum). A structure for talking about pictures.
 - [Art & Fear](https://openlibrary.org/works/OL3936078W) (David Bayles and Ted Orland, 1993). On making work and surviving opinions about it.
 - [The Art Spirit](https://openlibrary.org/works/OL4496831W) (Robert Henri, 1923). Letters from a legendary teacher.
+- [Google Maps, Not Greyboxes: Digital Location Scouting for 'Untitled Goose Game'](https://www.youtube.com/watch?v=tA-64QuWgLk) (Jake Strasser, 2021). One comment about a fence that changed how a team worked.
+  - Verified fact: Friends from the UK pointed at the chain-link fence in the first garden.

@@ -84,6 +84,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Shader Design (Terrain3D)](https://terrain3d.readthedocs.io/en/latest/docs/shader_design.html) (Cory Petkovsek, Roope Palmroos and contributors, 2026). A Godot terrain shader explained line by line: splat maps versus an index map of two texture IDs and a blend value per vertex, with measured lookups and VRAM, and where height blending is applied.
 - [Runtime Virtual Texturing](https://dev.epicgames.com/documentation/en-us/unreal-engine/runtime-virtual-texturing-in-unreal-engine) (Epic Games, 2026). How Unreal caches the shaded landscape in a virtual texture so road splines and decal-like materials can write into it, the usual answer to blending props into terrain.
 - [Delta Force: Performant High-Quality Terrain and Biome Technology for PC and Mobile](https://media.gdcvault.com/gdc2025/Slides/Jiao_Hang_Delta+Force+Performant.pdf) (Lichuan Wang, Hang Jiao (TiMi Studio Group, Tencent Games), 2025, Slides 66 and 82). Gives a height-blend formula with painted weight and sharpness, then shows it turning blocky in the distance, where high mips lose height precision, and the fade to a linear blend that fixes it.
+- [The Challenges of Rendering an Open World in Far Cry 5](https://www.advances.realtimerendering.com/s2018/The%20Challenges%20of%20Rendering%20an%20Open%20World%20in%20Far%20Cry%205%20(With%20Notes).pdf) (Stephen McAuley (Ubisoft Montreal), 2018). Two masks in one equation: where the paint wears, and which parts of the wood go first.
 
 Shipped games:
 

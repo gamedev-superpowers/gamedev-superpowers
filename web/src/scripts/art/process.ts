@@ -9,14 +9,17 @@ interface ProcessItem {
   tab: string;
   text: string;
   time: string;
-  steps: { title: string; text: string }[];
+  steps: { title: string; text: string; picture: string }[];
 }
 
 interface WeekItem {
   week: number;
   name: string;
   exercise: string;
+  time: string;
+  make: string;
   check: string;
+  picture: string;
   lessons: { name: string; href: string; still: string }[];
 }
 
@@ -37,6 +40,9 @@ export function mountProcess(root: HTMLElement) {
   const weeksEl = root.querySelector<HTMLElement>('[data-l-weeks]')!;
   const lNameEl = root.querySelector<HTMLElement>('[data-l-name]')!;
   const lDoEl = root.querySelector<HTMLElement>('[data-l-do]')!;
+  const lTimeEl = root.querySelector<HTMLElement>('[data-l-time]')!;
+  const lMakeEl = root.querySelector<HTMLElement>('[data-l-make]')!;
+  const lPictureEl = root.querySelector<HTMLImageElement>('[data-l-picture]')!;
   const lCheckEl = root.querySelector<HTMLElement>('[data-l-check]')!;
   const lTickBtn = root.querySelector<HTMLButtonElement>('[data-l-tick]')!;
   const lDoneEl = root.querySelector<HTMLElement>('[data-l-done]')!;
@@ -65,7 +71,8 @@ export function mountProcess(root: HTMLElement) {
           );
           saveStepTicks(ticks);
         });
-        return make('li', {}, make('label', {}, box, make('strong', { textContent: step.title }), make('span', { textContent: step.text })));
+        const picture = make('img', { src: step.picture, alt: '', width: 880, height: 550, loading: 'lazy', decoding: 'async' });
+        return make('li', {}, make('label', {}, box, picture, make('strong', { textContent: step.title }), make('span', { textContent: step.text })));
       }),
     );
     if (updateHash) history.replaceState(null, '', `#${proc.id}`);
@@ -106,6 +113,9 @@ export function mountProcess(root: HTMLElement) {
 
     lNameEl.textContent = w.name;
     lDoEl.textContent = w.exercise;
+    lTimeEl.textContent = w.time;
+    lMakeEl.textContent = w.make;
+    lPictureEl.src = w.picture;
     lCheckEl.textContent = w.check;
     lTickBtn.textContent = did ? text.notDoneWeek : text.didWeek;
     lDoneEl.textContent = weeks.length

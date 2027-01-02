@@ -47,3 +47,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Three-Point Lighting Setup Guide](https://www.studiobinder.com/blog/three-point-lighting-setup/) (StudioBinder). Placement and ratios with diagrams.
 - [Painting with Light](https://openlibrary.org/works/OL3522297W) (John Alton, 1949). The book that named much of this.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007). Rim light used to make characters readable in a fast game.
+- [Lighting design fundamentals: using contrast in your game](https://www.gamedeveloper.com/art/lighting-design-fundamentals-using-contrast-in-your-game) (Game Developer). The ratios of film and television, and what to start with in a game.
+  - Verified fact: TV comedies 2:1 or 3:1, above 7:1 or 8:1 for thrillers and action, up to 20:1 for film noir. For a game, begin near 3:1.

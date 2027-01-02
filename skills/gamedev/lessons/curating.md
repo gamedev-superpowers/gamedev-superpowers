@@ -47,3 +47,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Steal Like an Artist](https://openlibrary.org/works/OL16489931W) (Austin Kleon, 2012). Collecting and choosing influences.
 - [The Art Spirit](https://openlibrary.org/works/OL4496831W) (Robert Henri, 1923). An old painter on trusting your own eye.
 - [Ways of Seeing](https://openlibrary.org/works/OL1980231W) (John Berger, 1972). How we look, and who taught us to.
+- [A Torch in the Dark: Using Creative Direction to Light The Darkest Dungeon](https://www.youtube.com/watch?v=k4ETK1C1KNs) (Chris Bourassa, 2016). Criteria written first, and then used to say no.
+  - Verified fact: The team tested features against its written creative direction. The game has no crafting.

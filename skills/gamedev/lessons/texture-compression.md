@@ -12,6 +12,10 @@ Pack a picture into small blocks the graphics card can read. Background for peop
 - textures use too much memory
 - build is too large
 
+## Use it when
+
+For almost every texture in a 3D game. Pick the format by content: BC7 or ASTC for color, BC5 for normal maps, BC4 for a single gray channel, BC1 where memory counts more than clean edges. Leave pixel art, small interface icons and lookup tables uncompressed, because a changed pixel shows or breaks the data.
+
 ## Not when
 
 Keep pixel art, small lookup tables and signed distance fields uncompressed: a small color error there breaks an edge or a value. Do not use BC1 for normal maps. Do not count on JPEG or PNG size: it affects the download, not the memory on the GPU.
@@ -56,3 +60,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [ASTC Format Overview](https://github.com/ARM-software/astc-encoder/blob/main/Docs/FormatOverview.md) (Arm). Compare footprints, weights and partitions in one 128-bit block.
 - [Block compression](https://learn.microsoft.com/en-us/windows/win32/direct2d/block-compression) (Microsoft). Work through endpoints and selectors in a BC1 block.
 - [Adaptive Scalable Texture Compression](https://diglib.eg.org/handle/10.2312/EGGH.HPG12.105-114) (Jørn Nystad, Anders Lassen, Andy Pomianowski, Sean Ellis, Tom Olson, 2012). The paper behind ASTC: how sparse weights and a procedural partition function let one format step from 8 bits per pixel to under 1.
+- [id Tech 5 Challenges: From Texture Virtualization to Massive Parallelization](https://notkyon.moe/vt/05-JP_id_Tech_5_Challenges.pdf) (J.M.P. van Waveren). Slide 20: Rage unpacks a smaller format and packs it again as DXT blocks while the game runs.

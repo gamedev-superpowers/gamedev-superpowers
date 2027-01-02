@@ -122,11 +122,11 @@
       const Pn = S.Pn;
       const verdict = Pn.failed ? 'no plan' : Pn.done ? `plan of ${Pn.plan.length} · ${Pn.steps} steps · ${Pn.rollbacks} rollback${Pn.rollbacks === 1 ? '' : 's'}` : `planning, step ${Pn.steps}`;
       U.lanes(ctx, H, [{
-        label: 'Guard domain: decompose from the root, left to right', good: Pn.failed ? false : Pn.done ? true : null, verdict,
+        label: 'one big task, broken into small ones', good: Pn.failed ? false : Pn.done ? true : null, verdict,
         caption: 'the planner pops the top task off a stack. A compound task is replaced by the subtasks of its first method whose condition is true in the working world; a primitive task joins the plan if its precondition holds, and its effects change the working world; a failure restores the state saved at the last method choice and tries the next method',
       }], (c, w, h) => {
         // world facts: click to toggle
-        U.text(c, 'world', 12, HEADER + 7, C.mute, 10);
+        U.text(c, 'world', 12, HEADER + 11, C.mute, 10);
         FACTS.forEach((f, k) => {
           const on = Pn.real[f], y = HEADER + 12 + k * 34;
           U.shape(c, 12, y, 150, 26, on ? U.mix(C.bg2, C.good, 0.35) : C.bg2, on ? C.good : C.line);
@@ -135,7 +135,7 @@
         });
         // the planner's working copy
         const wy = HEADER + 12 + FACTS.length * 34 + 8;
-        U.text(c, 'planner\u2019s working copy', 12, wy + 6, C.mute, 10);
+        U.text(c, 'after the plan so far', 12, wy + 6, C.mute, 10);
         ['hasAmmo', 'inCover'].forEach((f, k) => {
           const y = wy + 14 + k * 24, changed = Pn.ws[f] !== Pn.real[f] && f === 'hasAmmo' || (f === 'inCover' && Pn.ws[f]);
           U.shape(c, 12, y, 150, 20, C.bg2, changed ? C.accent : C.line);
@@ -148,7 +148,6 @@
           const cur = Pn.cur === t;
           U.shape(c, dx, y, dw, 21, cur ? U.mix(C.bg2, C.accent, 0.3) : C.bg2, cur ? C.accent : C.line);
           U.text(c, t, dx + 8, y + 15, C.ink, 11);
-          U.text(c, 'compound', dx + dw - 8, y + 15, C.mute, 9, 'right');
           y += 24;
           DOMAIN[t].forEach((me, i) => {
             const st = Pn.ms[t + i], col = st === 'chosen' ? C.good : st === 'failed' ? C.bad : st === 'skip' ? C.mute : C.ink;
@@ -176,11 +175,12 @@
           U.text(c, `\u2717 ${Pn.bad}`, px + 8, yy + 15, C.bad, 10.5);
         }
         const sy = HEADER + 22 + 4 * 27 + 12;
-        U.text(c, 'to process', px, sy, C.mute, 10);
         const items = Pn.stack.slice().reverse().slice(0, 6);
-        if (!items.length) U.text(c, '(empty)', px, sy + 16, C.mute, 10);
+        if (U.phone) { U.text(c, `still to do: ${items.map((it) => it.task).join(', ') || 'nothing'}`, dx, HEADER + 278, C.ink, 10); items.length = 0; } // the words are larger there and would cover the methods
+        else U.text(c, 'still to do', px, sy, C.mute, 10);
+        if (!items.length && !U.phone) U.text(c, '(empty)', px, sy + 16, C.mute, 10);
         items.forEach((it, k) => U.text(c, it.task, px, sy + 16 + k * 14, k ? C.mute : C.ink, 10));
-        if (Pn.stack.length > 6) U.text(c, `+${Pn.stack.length - 6} more`, px, sy + 16 + 6 * 14, C.mute, 9);
+        if (Pn.stack.length > 6 && !U.phone) U.text(c, `+${Pn.stack.length - 6} more`, px, sy + 16 + 6 * 14, C.mute, 9);
         // what the last step did
         U.text(c, Pn.msg, 12, h - FOOTER - 8, Pn.failed ? C.bad : C.ink, 10.5);
       });

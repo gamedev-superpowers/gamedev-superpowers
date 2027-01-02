@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Palette List](https://lospec.com/palette-list) (Lospec, ongoing). Thousands of palettes to study and take apart.
 - [Palettes from cosines](https://iquilezles.org/articles/palettes/) (Inigo Quilez). A compact formula for generating palettes in code.
 - [From Mask to Palette](https://gurneyjourney.blogspot.com/2008/02/from-mask-to-palette.html) (James Gurney, 2008). Building strings of paint from a mask.
+- [Dota 2 Workshop — Character Art Guide](https://help.steampowered.com/en/faqs/view/0688-7692-4D5A-1935) (Valve, Color and saturation; Color mixing). New colors come only from mixtures of the first three.

@@ -62,3 +62,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Skinning with Dual Quaternions](https://users.cs.utah.edu/~ladislav/kavan07skinning/kavan07skinning.html) (Ladislav Kavan, Steven Collins, Jiří Žára, Carol O'Sullivan, 2007). A skinning method that keeps volume at twisting joints.
 - [Skinning](https://docs.blender.org/manual/en/latest/animation/armatures/skinning/index.html) (Blender, manual). Armature deformation, weights and the preserve-volume (dual quaternion) option.
 - [Real-Time Rendering, 4th ed.](https://www.realtimerendering.com/) (Akenine-Möller, Haines, Hoffman, Pesce, Iwanicki, Hillaire, 2018, Section 4.4, Vertex Blending). How engines skin vertices and why joints collapse.
+- [Character Art Tips from Igor Golovkov](https://80.lv/articles/001agt-004adk-character-art-tips-from-igor-golovkov/) (80 Level, article). A character artist's own rule for the number of edge loops at elbows and knees.

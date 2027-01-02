@@ -1,6 +1,9 @@
 export type Picture = (context: CanvasRenderingContext2D, width: number, height: number, seconds: number) => void;
 export type Repair = (context: CanvasRenderingContext2D, width: number, height: number, step: number) => void;
 
+/** An ellipse around the mistake, in the units of the picture: x, y, and the two radii. */
+export type Mark = [x: number, y: number, rx: number, ry: number];
+
 /** Two pictures that differ in one flaw. web/public/handbook/demos/art-drills.js draws them. */
 export interface Drill {
   id: string;
@@ -11,9 +14,13 @@ export interface Drill {
   scene: string;
   ask: string;
   flaw?: string;
+  /** What the mistake does to the player. */
   why: string;
+  fix: string;
+  /** The hardest level at which the mistake can be seen on a phone. Without it, all of them. */
+  phone?: number;
   anim?: boolean;
-  make(seed: number, size: number): { good: Picture; bad: Picture };
+  make(seed: number, size: number): { good: Picture; bad: Picture; at: Mark[] };
 }
 
 export interface ArtQuestion {
@@ -43,6 +50,8 @@ export interface Topic {
 export interface Outcome {
   drill: Drill;
   right: boolean;
+  /** False when they chose the better picture and then named another mistake. */
+  named: boolean;
 }
 
 declare global {

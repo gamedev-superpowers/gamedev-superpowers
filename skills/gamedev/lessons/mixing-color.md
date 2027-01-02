@@ -2,7 +2,7 @@
 
 Also called: additive, subtractive, gamma, linear light, CMYK.
 
-Screens add, paint removes, and your averages may be wrong. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/mixing-color/
+Screens add light, paint takes it away, and a plain average does neither. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/mixing-color/
 
 ## Symptoms
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Color Spaces](https://ciechanow.ski/color-spaces/) (Bartosz Ciechanowski, 2019). Light, primaries and gamma, with interactive figures.
 - [The Dimensions of Colour](http://www.huevaluechroma.com/) (David Briggs). Additive and subtractive mixing explained in full.
 - [Color wheels](https://www.handprint.com/HP/WCL/color13.html) (Bruce MacEvoy, handprint). Why pigment mixing defeats every simple wheel.
+- [Linear color space](https://docs.unity.com/en-us/engine/6000.0/manual/materials-and-shaders/graphics-color/color-spaces/linear-color-space/space) (Unity). How one engine turns sRGB textures into light when it reads them, and when to switch that off.

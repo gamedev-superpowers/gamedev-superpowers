@@ -57,7 +57,7 @@ const shelf: CardArt = {
   ].map(getCase),
 };
 
-const home: Card = { title: 'How games actually work', line: 'Play with every technique, then read how it is built.', art: { kind: 'pc' } };
+const home: Card = { title: 'How games actually work', line: 'Change the demo, see the cause, then read what it costs.', art: { kind: 'pc' } };
 
 const sections: Record<string, Card> = {
   home,
@@ -66,11 +66,12 @@ const sections: Record<string, Card> = {
   lessons: { title: 'All lessons', line: 'Every technique on one page, most with a demo you can play with.', art: demo('what-is-game-feel') },
   handbook: { title: 'The handbook', line: 'Every lesson as plain reading, with the demos on the page.', art: demo('weather-effects') },
   demos: { title: 'Play with the demos', line: 'Change a number and watch what it does to the game.', art: demo('mode-7') },
-  art: { title: 'Train your eye', line: 'Two pictures, one flaw. Pick the better one and name what is wrong.', art: demo('value-grouping') },
-  'art/fix': { title: 'Fix the picture', line: 'Repair a picture one decision at a time.', art: demo('composition-and-focal-point') },
-  'art/flaws': { title: 'What looks wrong', line: 'Start from what bothers you in a picture and find the cause.', art: demo('tangents-and-depth-clarity') },
+  art: { title: 'Make your game look good', line: 'Find what is wrong with its look, repair it, and train your eye.', art: demo('value-grouping') },
+  'art/fix': { title: 'Fix it', line: 'Repair a level, a boss or an item card, one decision at a time.', art: demo('composition-and-focal-point') },
+  'art/flaws': { title: 'What looks wrong', line: 'Start from what bothers you in your game and find the cause.', art: demo('tangents-and-depth-clarity') },
   'art/paintings': { title: 'Paintings to study', line: 'Old pictures, and what a game artist can learn from each.', art: demo('color-harmony-and-saturation-budgets') },
   'art/process': { title: 'How artists work, and a plan', line: 'Processes to follow, and twelve weeks of practice.', art: demo('thumbnails-and-iteration') },
+  'art/xray': { title: 'X-ray your screenshot', line: 'Your own picture in gray, blurred, small and as edges.', art: demo('squint-test') },
   'art/words': { title: 'The words of art', line: 'What artists mean when they talk about a picture.', art: demo('shape-language') },
   build: { title: 'Build it from scratch', line: 'Projects in learning order, from a game loop to a renderer.', art: demo('raycast-rendering') },
   symptoms: { title: 'Fix a bug', line: 'Start from what feels wrong and find the cause.', art: object('bug') },

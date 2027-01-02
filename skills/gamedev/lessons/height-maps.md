@@ -91,6 +91,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Relaxed Cone Stepping for Relief Mapping](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-18-relaxed-cone-stepping-relief-mapping) (Fábio Policarpo, Manuel M. Oliveira, 2007, Chapter 18). Precomputes cone maps so the height-field ray march takes far fewer steps without missing thin features.
 - [Terrain in Battlefield 3: A modern, complete and scalable system](https://media.contentapi.ea.com/content/dam/eacom/frostbite/files/gdc12-terrain-in-battlefield3.pdf) (Mattias Widmark (DICE), 2012). Height-map hierarchies, streaming, in-game editing and procedural virtual texturing for big Frostbite terrains.
 - [Parallax Mapping](https://learnopengl.com/Advanced-Lighting/Parallax-Mapping) (Joey de Vries, 2015). Builds up from simple parallax to steep parallax and parallax occlusion mapping with working shader code and the artifacts of each.
+- [Large Scale Terrain Rendering in Call of Duty](https://advances.realtimerendering.com/s2023/Etienne%28ATVI%29-Large%20Scale%20Terrain%20Rendering%20with%20notes%20%28Advances%202023%29.pdf) (Stephane Etienne, 2023). Terrain from height maps in a shipped game: one map for the whole level, loaded in pages, with a cut-out map for caves and buildings.
 
 Shipped games:
 

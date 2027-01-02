@@ -33,7 +33,7 @@ Translate mood words into L, C and hue separately. Establish and reuse an in-wor
 
 ## Traps
 
-Choosing brand colors from a psychology infographic. Assuming one culture's meaning travels, such as white for weddings or for mourning. Using red for both "enemy" and "health".
+Choosing the colors of a game from a psychology infographic. Assuming one culture's meaning travels, such as white for weddings or for mourning. Using red for both "enemy" and "health".
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Universal Patterns in Color-Emotion Associations](https://eprints.whiterose.ac.uk/id/eprint/169496/) (Jonauskaite et al., 2020). The 30-nation study.
 - [Pixar in a Box](https://www.khanacademy.org/computing/pixar) (Khan Academy and Pixar). Pixar's free lessons on using color to tell a story.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010). Mood and light in story pictures.
+- [How color scripting conveyed the emotional arcs of Beast Breaker](https://www.gamedeveloper.com/art/how-color-scripting-conveyed-the-emotional-arcs-of-beast-breaker) (Holly Green, interview with Jemma Salume, 2022). How one team gave yellow and magenta a meaning of their own.

@@ -44,5 +44,6 @@ Space also prevents wrong presses. Give targets for a hand ray or a finger more 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). Where many programmers learned this.
+- [How game developers pick their fonts](https://www.pcgamer.com/how-game-developers-pick-their-fonts/) (Lauren Morton (PC Gamer), 2021). What the interface designer of Backbone weighs besides the font.
 - [Grids and spacing](https://m3.material.io/foundations/layout/understanding-layout/spacing) (Material Design 3). An official spacing scale.
 - [Proximity Principle in Visual Design](https://www.nngroup.com/articles/gestalt-proximity/) (Nielsen Norman Group). Why inside must be smaller than outside.

@@ -245,10 +245,10 @@
     fidelity: 'live-sim',
     modelNote: 'Live 2D cell-and-portal frustum narrowing through open doorways paired with a live 2D projection and oblique near-plane clip test at a destination portal.',
     tip: 'Drag camera to move, drag map to aim, or drag bottom to tilt portal angle',
-    hint: 'Top: drag the camera or aim anywhere on the map (or enable Auto-walk). Doorways narrow the view frustum every frame, skipping rooms behind shut doors. Bottom: a virtual camera behind a destination portal must tilt its near clip plane onto the portal plane—turn off Oblique clip to watch geometry behind the portal leak into the view.',
+    hint: 'Top: the robot sees only what fits through a doorway, and each doorway makes the view narrower. When the door shuts, the rooms behind it drop out at once. Bottom: to show another place inside a portal, a second camera stands behind it. Turn off the cut, and things between that camera and the portal block the view.',
     params: [
       { k: 'walk', label: 'Auto-walk camera', type: 'bool', v: true },
-      { k: 'oblique', label: 'Oblique near-plane clip', type: 'bool', v: true },
+      { k: 'oblique', label: 'Cut at the portal (oblique near plane)', type: 'bool', v: true },
       { k: 'door', label: 'Door cycle', type: 'select', options: ['opens and closes', 'always open', 'always closed'], v: 'opens and closes' },
     ],
     init: () => {
@@ -332,15 +332,15 @@
       U.clear(ctx, H);
       U.lanes(ctx, H, [
         {
-          label: `cell-portal frustum narrowing · door ${shut ? 'shut' : 'open'}`,
+          label: `look only through the doorways · door ${shut ? 'shut' : 'open'}`,
           good: true,
-          verdict: `${count} drawn (PVS ${pvsDrawn}) · ${visible} visible`,
+          verdict: `${count} drawn, a fixed list draws ${pvsDrawn}`,
           caption: `frustum clipped across ${walk.wedges.length} open doorways this frame; drag the camera or map to test any viewpoint`,
         },
         {
-          label: P.oblique ? 'oblique near plane: clipped at portal' : 'standard near plane: geometry behind portal leaks',
+          label: P.oblique ? 'a portal that cuts away what stands before it' : 'a portal without the cut',
           good: P.oblique || leaks === 0,
-          verdict: leaks ? `${leaks} behind-portal ${leaks === 1 ? 'object leaks' : 'objects leak'}` : '0 leaks · portal plane clipped',
+          verdict: leaks ? `${leaks} ${leaks === 1 ? 'thing blocks' : 'things block'} the view` : 'nothing in the way',
           verdictGood: leaks === 0,
           caption: P.oblique ? 'near plane tilts onto the destination portal plane so behind-portal props are discarded' : 'without an oblique near plane, props between the virtual camera and portal plane draw over the portal view',
         },
@@ -360,8 +360,8 @@
         // Destination room (front of portal, y < PY) vs backstage (behind portal, y > PY)
         c.fillStyle = '#1e2e33'; c.fillRect(10, 32, splitX - 20, PY - 32);
         c.fillStyle = '#181920'; c.fillRect(10, PY, splitX - 20, h - 16 - PY);
-        U.text(c, 'destination room (in front)', 18, 46, C.good + 'cc', 9.5);
-        U.text(c, 'behind portal wall', 18, h - 20, C.bad + 'cc', 9.5);
+        U.text(c, 'the other place', 18, 46, C.good + 'cc', 9.5);
+        U.text(c, 'in front of the portal', 18, h - 20, C.bad + 'cc', 9.5);
 
         // Frustum cone clipped to left diagram
         c.save(); c.beginPath(); c.rect(10, 32, splitX - 20, h - 46); c.clip();
@@ -393,7 +393,7 @@
         U.pixelLine(c, 10, PY, PX0, PY, '#a59db3', 4);
         U.pixelLine(c, PX1, PY, splitX - 10, PY, '#a59db3', 4);
         U.pixelLine(c, PX0, PY, PX1, PY, P.oblique ? C.good : C.info, P.oblique ? 5 : 3);
-        U.tag(c, PMX, PY - 10, P.oblique ? 'oblique near plane' : 'portal plane', P.oblique ? C.good : C.info);
+        U.tag(c, PMX, PY - 10, P.oblique ? 'cut here' : 'the portal', P.oblique ? C.good : C.info);
 
         // Draw props in top-down diagram
         projected.forEach((o) => {
@@ -437,7 +437,7 @@
         // Portal frame border
         c.strokeStyle = P.oblique ? C.good : C.bad; c.lineWidth = 2.5;
         c.strokeRect(vx + 1, vy + 1, vw - 2, vh - 2);
-        U.tag(c, vx + vw - 8, vy + vh - 8, P.oblique ? 'portal view (clean)' : 'portal view (leaking!)', P.oblique ? C.good : C.bad, 'right');
+        U.tag(c, vx + vw - 8, vy + vh - 8, 'seen in the portal', P.oblique ? C.good : C.bad, 'right');
       });
     },
   });
@@ -621,47 +621,6 @@
           stars.forEach((p, k) => { const bad = error[i][k] > 0.01, x = Math.round((left + 4 + p[0] * (half - 12)) / 2) * 2, y = Math.round((top + 4 + (1 - p[1]) * (tall - 10)) / 2) * 2; c.fillStyle = bad && machine ? C.bad : C.yellow; c.fillRect(x - 3, y - 1, 8, 4); c.fillRect(x - 1, y - 3, 4, 8); });
           U.tag(c, left + 10, top + 16, `machine ${machine + 1}`, C.ink, 'left');
         });
-      });
-    },
-  });
-
-  // ---------- Signed distance fields ----------
-  const SD_SHAPE = (() => { const v = []; for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 0.17 : 0.42; v.push([0.5 + Math.cos(a) * r, 0.53 + Math.sin(a) * r]); } return v; })();
-  const sdTrue = (x, y) => { let d = 1e9, s = 1; const v = SD_SHAPE; for (let i = 0, j = v.length - 1; i < v.length; j = i++) { const ex = v[j][0] - v[i][0], ey = v[j][1] - v[i][1], wx = x - v[i][0], wy = y - v[i][1], t = U.clamp((wx * ex + wy * ey) / (ex * ex + ey * ey), 0, 1), bx = wx - ex * t, by = wy - ey * t; d = Math.min(d, bx * bx + by * by);
-      const c1 = y >= v[i][1], c2 = y < v[j][1], c3 = ex * wy > ey * wx; if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s; } const star = s * Math.sqrt(d), hole = 0.07 - Math.hypot(x - 0.5, y - 0.53); return Math.max(star, hole); };
-  function sdTex(n, spread) { const cov = new Float32Array(n * n), sdf = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let c = 0; for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (sdTrue((i + (a + 0.5) / 4) / n, (j + (b + 0.5) / 4) / n) < 0) c++; cov[j * n + i] = c / 16;
-      const d = sdTrue((i + 0.5) / n, (j + 0.5) / n) * n; sdf[j * n + i] = Math.round(U.clamp(0.5 - d / (2 * spread), 0, 1) * 255) / 255; } return { n, cov, sdf }; }
-  const sdSamp = (T, arr, u, v) => { const n = T.n, x = u * n - 0.5, y = v * n - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, g = (i, j) => arr[U.clamp(j, 0, n - 1) * n + U.clamp(i, 0, n - 1)]; return U.lerp(U.lerp(g(x0, y0), g(x0 + 1, y0), fx), U.lerp(g(x0, y0 + 1), g(x0 + 1, y0 + 1), fx), fy); };
-  const sdErr = (T, sdf, zoom, spread) => { let bad = 0; const S = 32 * zoom, vw = 150; for (let py = 0; py < vw; py += 2) for (let px = 0; px < vw; px += 2) { const u = 0.5 + (px - vw / 2) / S, v = 0.3 + (py - vw / 2) / S; const ref = sdTrue(u, v) < 0, on = sdf ? (0.5 - sdSamp(T, T.sdf, u, v)) * 2 * spread < 0 : sdSamp(T, T.cov, u, v) > 0.5; if (ref !== on) bad++; } return bad; };
-  define('signed-distance-fields', {
-    h: 400,
-    fidelity: 'live-sim', hint: 'On the left is the stored picture, only 32 pixels wide. On the right is the same star, enlarged.',
-    params: [{ k: 'auto', label: 'Sweep the zoom', type: 'bool', v: true }, { k: 'zoom', label: 'Zoom (when not sweeping)', min: 1, max: 16, step: 0.5, v: 8, unit: '×' }, { k: 'spread', label: 'SDF spread', min: 1, max: 8, step: 0.5, v: 3, unit: ' texels' }],
-    init: () => ({ t: 0, key: '' }),
-    update(S, dt, P) { S.t += dt; if (S.key !== String(P.spread)) { S.key = String(P.spread); S.T = sdTex(32, P.spread); const e = sdErr(S.T, true, 8, P.spread); S.sdfErr8 = e; S.need = null; for (const n of [64, 128, 256]) { const T2 = sdTex(n, P.spread); if (sdErr(T2, false, (8 * 32) / n, P.spread) <= e) { S.need = n; break; } } } },
-    draw(ctx, S, P, W, H) {
-      U.clear(ctx, H);
-      if (!S.T) return;
-      const zoom = P.auto ? 1 + 7.5 * (1 - Math.cos(S.t * 0.35)) : P.zoom, texture = S.T, errors = [false, true].map((distance) => sdErr(texture, distance, zoom, P.spread));
-      const night = [27, 52, 68], gold = [246, 211, 101];
-      U.lanes(ctx, H, [
-        { label: `store coverage, zoom ${zoom.toFixed(1)}×`, good: false, verdict: `${errors[0]} wrong samples on the edge`, caption: `at 8× it would need a ${S.need ? `${S.need}×${S.need}` : 'larger than 256×256'} texture to look as sharp as the distances` },
-        { label: 'store the distance to the edge', good: true, verdict: `${errors[1]} wrong samples on the edge`, caption: 'outlines, glows and soft shadows come almost free from the same texture' },
-      ], (c, w, h, i) => {
-        const top = 28, tall = h - 40, texel = tall / 32, left = tall + 2, size = 32 * zoom;
-        // one offscreen canvas and ImageData per lane, allocated once and reused every frame
-        const bufs = (S.bufs ||= []), vw = Math.round(w - left);
-        if (!bufs[i] || bufs[i].w !== vw || bufs[i].h !== tall) { const cv = document.createElement('canvas'); cv.width = vw; cv.height = tall; const pen = cv.getContext('2d'); bufs[i] = { w: vw, h: tall, cv, pen, image: pen.createImageData(vw, tall) }; }
-        const { cv: view, pen, image } = bufs[i];
-        for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { c.fillStyle = U.mix('#1b3444', '#f6d365', (i ? texture.sdf : texture.cov)[y * 32 + x]); c.fillRect(Math.floor(x * texel), Math.floor(top + y * texel), Math.ceil(texel), Math.ceil(texel)); }
-        for (let y = 0, at = 0; y < tall; y++) for (let x = 0; x < view.width; x++, at += 4) {
-          const u = 0.5 + (x - view.width / 2) / size, v = 0.5 + (y - tall / 2) / size;
-          const inside = u < 0 || v < 0 || u > 1 || v > 1 ? 0 : i ? U.clamp(0.5 - ((0.5 - sdSamp(texture, texture.sdf, u, v)) * 2 * P.spread * size) / 32, 0, 1) : sdSamp(texture, texture.cov, u, v);
-          for (let k = 0; k < 3; k++) image.data[at + k] = U.lerp(night[k], gold[k], inside);
-          image.data[at + 3] = 255;
-        }
-        pen.putImageData(image, 0, 0);
-        c.drawImage(view, left, top);
       });
     },
   });
