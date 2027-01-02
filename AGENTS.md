@@ -13,7 +13,7 @@ GameDev Superpowers teaches how games are made. Its author, Vinicius Passos, is 
 | `data/gamedev/`, `data/verify/`, `hooks/` | The plugin's method, measuring recipes and session hook | `python tools/build_skills.py` and `python tools/test.py plugin` |
 | `tools/` | The builds, and the scripts that make or check something. Each file starts with how to use it | What the file says |
 | `evals/sprint/` | The test of the plugin: two weeks of work on one game. [How it works](evals/sprint/README.md) | Ask first. A sprint starts many agents and spends the plan of whoever is signed in |
-| `media/` | The [film](media/film/README.md) in the README, and the Blender scripts behind the 3D hardware (`retro/`) and the art in the demos (`demo-art/`) | Look at the render |
+| `media/` | The [film](media/film/README.md) in the README, the Blender scripts behind the 3D hardware (`retro/`) and the art in the demos (`demo-art/`), and the pictures of the Art section (`studio-art/`, drawn by `tools/studio_art.py`) | Look at the render |
 | `.github/workflows/site.yml` | Checks a pull request, and publishes `main` | |
 
 To see the site: `python tools/build.py`, then `npm ci` and `npm run dev` in `web/`. You need Python 3.11 and Node 22 or newer. The tests and the browser tools also need `pip install playwright pillow numpy` and Edge, Chrome or Chromium.

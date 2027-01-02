@@ -124,3 +124,4 @@ What a source is worth to this lesson stays in the lesson: `why`, `where` (the p
 - **A project** (`builds.json`) is a list of steps, and every step ends in a check. Run a starter file before you add it, and say in its `plain` what it does.
 - **A day of the Daily** (`daily.json`) is one game and five secrets, each with a lesson and a clip of a demo. Take a secret from a place where the makers say it, and set `weak` on one that only Wikipedia has.
 - **A painting** (`art/paintings.json`) has to be in the public domain.
+- **The pictures of the Art section** (`art/flaws.json`, `fixes.json`, `processes.json`, `plan.json`, `words.json`) are drawn by `media/studio-art/` and saved with `python tools/studio_art.py --only <name>`. A flaw has `<picture>-bad` and `<picture>-good`, and the steps of a repair are `fix-<id>-<number>`.
