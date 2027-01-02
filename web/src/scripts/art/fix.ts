@@ -31,7 +31,7 @@ export async function mountFix(root: HTMLElement) {
   const stripEl = root.querySelector<HTMLElement>('[data-f-strip]')!;
   const text = words.art;
 
-  await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
+  await loadEngine('demos/artkit', 'demos/art-drills');
   const { repairs } = window.ArtKit!;
 
   let current = fixes[0];

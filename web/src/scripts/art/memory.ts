@@ -12,6 +12,8 @@ interface DrillRecord {
   seen: number;
   right: number;
   last: number;
+  /** 1 after a miss, and smaller with every right answer since. Missing in what older visits saved. */
+  weak?: number;
 }
 
 interface QuestionRecord {
@@ -53,24 +55,38 @@ export const hasSeenDrill = (id: string) => Boolean(memory.drills[id]);
 /** How big the flaw is at a level: 1 is obvious, 0.22 is subtle. */
 export const flawSize = (level: number) => 1 - 0.78 * Math.min(1, Math.max(0, (level - 1) / (TOP_LEVEL - 1)));
 
-export function recordPair(id: string, right: boolean) {
+/** The level at which a pair starts: a little easier than what the person manages on the rest of its topic. */
+function firstLevel(siblings: Drill[]) {
+  const levels = siblings.flatMap(({ id }) => (hasSeenDrill(id) ? [memory.drills[id].level] : []));
+  return levels.length ? Math.min(7, Math.max(2, Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) - 1)) : 2;
+}
+
+export const drillLevel = ({ id }: Drill, siblings: Drill[]) => memory.drills[id]?.level ?? firstLevel(siblings);
+
+/** Takes the answer into the level of the pair and returns the new one. `shown` is the level the person saw. */
+export function recordPair({ id }: Drill, shown: number, { right, named }: { right: boolean; named: boolean }, top = TOP_LEVEL): number {
   const record = drillRecord(id);
+  // The first levels go by two at a time, so that somebody with a trained eye gets to the hard ones soon.
+  const step = !right ? -2 : !named ? 0 : shown < 5 ? 2 : 1;
+  const level = Math.min(top, Math.max(1, shown + step));
   memory.drills[id] = {
-    level: Math.min(TOP_LEVEL, Math.max(1, record.level + (right ? 1 : -2))),
+    // A phone that cannot show the hardest levels does not take away what was reached on a large screen.
+    level: right && record.level > top ? record.level : level,
     seen: record.seen + 1,
     right: record.right + Number(right),
     last: memory.turn++,
+    weak: !right ? 1 : !named ? 0.6 : (record.weak ?? 0) * 0.35,
   };
   saveArt();
+  return level;
 }
 
-/** Weak, easy and long unseen drills come first, with some luck so that a round is never the same. */
+/** What the person missed lately comes first, then what is easy or long unseen, with some luck so that a round is never the same. */
 export function nextDrill(pool: Drill[], recent: string[]): Drill {
   const skip = new Set(recent.slice(-Math.min(5, pool.length - 1)));
-  const weight = ({ id }: Drill) => {
-    const { seen, right, level, last } = drillRecord(id);
-    const missed = seen ? 1 - right / seen : 0.5;
-    return (0.4 + missed * 1.6 + (11 - level) * 0.06 + Math.min(1.2, (memory.turn - last) / 40)) * (0.55 + Math.random());
+  const weight = (drill: Drill) => {
+    const { seen, right, level, last, weak = seen ? 1 - right / seen : 0.5 } = drillRecord(drill.id);
+    return (0.4 + weak * 1.8 + (11 - level) * 0.06 + Math.min(1.2, (memory.turn - last) / 40)) * (0.55 + Math.random());
   };
   return pool
     .filter(({ id }) => !skip.has(id))

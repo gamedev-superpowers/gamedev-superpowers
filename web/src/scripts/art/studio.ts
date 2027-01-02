@@ -2,7 +2,7 @@
 import { loadEngine } from '../pixel-kit';
 import { fill, words } from '../words';
 import { animationLoop, DRILL_WIDTH, drillHeight, make, onResize, paintCanvas, shuffle } from './canvas';
-import { drillRecord, flawSize, nextDrill, readPlanWeeks, recordPair, topicProgress } from './memory';
+import { drillLevel, flawSize, nextDrill, readPlanWeeks, recordPair, TOP_LEVEL, topicProgress } from './memory';
 import type { Drill, Outcome, Topic } from './types';
 
 interface StudioData {
@@ -15,11 +15,11 @@ interface StudioData {
 }
 
 const ROUND = 12;
-const SHOW_DRILLS = ['values-flat', 'no-contact', 'card-align', 'black-shadow', 'atmosphere'];
+const SHOW_DRILLS = ['values-flat', 'no-contact', 'card-hierarchy', 'no-focus', 'atmosphere'];
 const YES_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>';
+  '<svg class="art-badge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>';
 const NO_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  '<svg class="art-badge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 export async function mountArtStudio(root: HTMLElement) {
   const data = JSON.parse(root.querySelector('[data-art-studio-data]')!.textContent!) as StudioData;
@@ -106,7 +106,7 @@ export async function mountArtStudio(root: HTMLElement) {
   }
 
   // Load the procedural art engine for the hub doors and the Practice room.
-  await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
+  await loadEngine('demos/artkit', 'demos/art-drills');
   const { drills, repairs } = window.ArtKit!;
   const byId = Object.fromEntries(drills.map((d) => [d.id, d]));
 
@@ -169,39 +169,50 @@ export async function mountArtStudio(root: HTMLElement) {
     const topicsEl = practice.querySelector<HTMLElement>('[data-art-topics]')!;
     const roundEl = practice.querySelector<HTMLElement>('[data-art-round]')!;
     const duelEl = practice.querySelector<HTMLElement>('[data-art-duel]')!;
+    const flipEl = practice.querySelector<HTMLElement>('[data-art-flip]')!;
     const askEl = practice.querySelector<HTMLElement>('[data-art-ask]')!;
     const drillTopics = data.topics.filter((t) => Boolean(t.drills));
+    const ofTrack = (track: string) => drills.filter((d) => d.track === track);
+    // On a narrow screen the pictures lie on top of each other: a tap shows the other one, and a button chooses.
+    const narrow = matchMedia('(width <= 40rem)');
 
     let topic = initialTopic;
     let log: Outcome[] = [];
     let recent: string[] = [];
+    let retries: { drill: Drill; at: number }[] = [];
     let stop = () => {};
     let played = false;
+    // What the keys 1 and 2 do with the pair on the screen.
+    let onKey: (side: number) => void = () => {};
+
+    const pool = (): Drill[] => {
+      const track = drillTopics.find((t) => t.id === topic)?.drills;
+      return track ? ofTrack(track) : drills;
+    };
+
+    const openTopic = (id: string) => {
+      topic = id;
+      const query = topic === 'all' ? '' : `?topic=${topic}`;
+      history.replaceState(null, '', `${data.basePath}${query}#practice`);
+      start();
+    };
 
     const lessonLink = (slug: string) => {
       const info = data.lessons[slug];
-      const a = make('a', { className: 'art-under', href: info?.href ?? `/lessons/${slug}/`, textContent: info?.name ?? text.openLesson });
-      return a;
+      return make('a', { className: 'art-under', href: info?.href ?? `/lessons/${slug}/`, textContent: info?.name ?? text.openLesson });
     };
 
-    const pool = (): Drill[] =>
-      drills.filter((d) => {
-        if (topic === 'all') return true;
-        const track = drillTopics.find((t) => t.id === topic)?.drills;
-        return d.track === track;
-      });
+    const button = (label: string, kind: 'primary' | 'secondary', onClick: () => void) => {
+      const btn = make('button', { type: 'button', className: `btn btn-${kind}`, textContent: label });
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
 
     const renderTopicButton = (id: string, name: string, list: Drill[]) => {
-      const bar = make('i');
-      const btn = make('button', { type: 'button' }, name, bar);
+      const btn = make('button', { type: 'button' }, name, make('i'));
       btn.style.setProperty('--lv', `${topicProgress(list)}%`);
       btn.setAttribute('aria-pressed', String(id === topic));
-      btn.addEventListener('click', () => {
-        topic = id;
-        const query = topic === 'all' ? '' : `?topic=${topic}`;
-        history.replaceState(null, '', `${data.basePath}${query}#practice`);
-        start();
-      });
+      btn.addEventListener('click', () => openTopic(id));
       return btn;
     };
 
@@ -209,7 +220,7 @@ export async function mountArtStudio(root: HTMLElement) {
       const scroll = topicsEl.scrollLeft;
       topicsEl.replaceChildren(
         renderTopicButton('all', data.everything, drills),
-        ...drillTopics.map((t) => renderTopicButton(t.id, t.name, drills.filter((d) => d.track === t.drills))),
+        ...drillTopics.map((t) => renderTopicButton(t.id, t.name, ofTrack(t.drills!))),
       );
       topicsEl.scrollLeft = scroll;
       roundEl.replaceChildren(
@@ -227,56 +238,86 @@ export async function mountArtStudio(root: HTMLElement) {
       }
     };
 
+    /** The topic to work on next: where most went wrong in this round, or else the one with the least progress. */
+    const nextTopic = () => {
+      const scored = drillTopics.map((t) => {
+        const answers = log.filter(({ drill }) => drill.track === t.drills);
+        const lost = answers.reduce((sum, { right, named }) => sum + (right ? (named ? 0 : 0.5) : 1), 0);
+        return { topic: t, lost, share: answers.length ? lost / answers.length : 0, progress: topicProgress(ofTrack(t.drills!)) };
+      });
+      const worst = scored.filter(({ lost }) => lost).sort((a, b) => b.lost - a.lost || b.share - a.share)[0];
+      if (worst) return { topic: worst.topic, why: text.missedMost };
+      const least = scored.filter(({ topic: { id } }) => id !== topic).sort((a, b) => a.progress - b.progress)[0];
+      return { topic: least.topic, why: text.practicedLeast };
+    };
+
     const showEnd = () => {
       paintBar();
+      onKey = () => {};
       const rightCount = log.filter((x) => x.right).length;
-      const missed = [...new Set(log.filter((x) => !x.right).map((x) => x.drill.lesson))];
-      duelEl.className = 'art-duel';
+      const missed = [...new Map(log.filter((x) => !x.right || !x.named).map(({ drill }) => [drill.id, drill])).values()];
+      const advice = nextTopic();
+      duelEl.className = 'art-duel over';
       duelEl.replaceChildren();
+      flipEl.hidden = true;
 
-      const why = make('p', { className: 'art-why' });
-      if (missed.length) {
-        const [before = '', after = ''] = text.readBefore.split('{list}');
-        why.append(before);
-        missed.forEach((slug, idx) => {
-          if (idx > 0) why.append(', ');
-          why.append(lessonLink(slug));
-        });
-        why.append(after);
-      } else {
-        why.textContent = text.nothingMissed;
-      }
-
-      const againBtn = make('button', { type: 'button', className: 'btn btn-primary', textContent: text.anotherRound });
-      againBtn.addEventListener('click', start);
+      const go = button(fill(text.practiceTopic, { topic: advice.topic.name }), 'primary', () => openTopic(advice.topic.id));
       askEl.replaceChildren(
         make('h2', { textContent: fill(text.scoreOf, { right: rightCount, total: ROUND }) }),
-        why,
-        make('div', { className: 'art-row' }, againBtn),
+        make('p', { className: 'art-why', textContent: `${missed.length ? '' : `${text.nothingMissed} `}${fill(advice.why, { topic: advice.topic.name })}` }),
+        ...(missed.length
+          ? [make('ul', { className: 'art-missed' }, ...missed.map((d) => make('li', {}, make('span', { textContent: d.flaw ?? d.ask }), lessonLink(d.lesson))))]
+          : []),
+        make('div', { className: 'art-row' }, go, button(text.anotherRound, 'secondary', start)),
       );
-      againBtn.focus({ preventScroll: true });
+      go.focus({ preventScroll: true });
     };
 
     const showDrill = (d: Drill) => {
-      let k = flawSize(drillRecord(d.id).level);
+      const siblings = ofTrack(d.track);
+      const top = narrow.matches ? (d.phone ?? TOP_LEVEL) : TOP_LEVEL;
+      const level = Math.min(top, drillLevel(d, siblings));
+      let k = flawSize(level);
       const seed = Math.floor(Math.random() * 1e5);
       const goodSide = Math.random() < 0.5 ? 0 : 1;
       const h = drillHeight(d);
       let pics = d.make(seed, k);
-      let done = false;
+      let chosen: number | undefined;
+      let shown = 0;
 
       paintBar();
-      duelEl.className = `art-duel${h > 300 ? ' tall' : ''}`;
+      duelEl.className = 'art-duel';
+      flipEl.hidden = false;
 
       const views = [0, 1].map((side) => {
         const canvas = make('canvas');
-        const btn = make('button', { type: 'button' }, canvas);
-        btn.setAttribute('aria-label', fill(text.picture, { n: side + 1 }));
+        const btn = make('button', { type: 'button', className: 'art-view' }, canvas, make('span', { className: 'art-num', textContent: String(side + 1) }));
         btn.style.setProperty('--ar', `${DRILL_WIDTH} / ${h}`);
-        btn.addEventListener('click', () => pick(side));
+        btn.addEventListener('click', () => (narrow.matches ? show(1 - shown) : pick(side)));
         return { btn, canvas };
       });
       duelEl.replaceChildren(...views.map((v) => v.btn));
+
+      const tabs = [0, 1].map((side) => {
+        const tab = make('button', { type: 'button', textContent: fill(text.picture, { n: side + 1 }) });
+        tab.addEventListener('click', () => show(side));
+        return tab;
+      });
+      flipEl.replaceChildren(...tabs);
+
+      const show = (side: number) => {
+        shown = side;
+        views.forEach(({ btn }, i) => btn.classList.toggle('now', i === side));
+        tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === side)));
+        nameViews();
+      };
+
+      // A picture says what a click on it does, and that depends on the width of the screen.
+      const nameViews = () =>
+        views.forEach(({ btn }, i) => {
+          const name = fill(text.picture, { n: i + 1 });
+          btn.setAttribute('aria-label', narrow.matches ? `${name}. ${text.showOther}` : name);
+        });
 
       const draw = (t = 0.6) => {
         views.forEach(({ canvas }, i) => paintCanvas(canvas, DRILL_WIDTH, h, i === goodSide ? pics.good : pics.bad, t));
@@ -284,104 +325,119 @@ export async function mountArtStudio(root: HTMLElement) {
       draw();
       const stopResize = onResize(() => draw(), duelEl);
       const stopLoop = d.anim ? animationLoop(duelEl, draw) : () => {};
+      narrow.addEventListener('change', nameViews);
       stop = () => {
         stopResize();
         stopLoop();
+        narrow.removeEventListener('change', nameViews);
       };
 
-      const soft = make('p', { className: 'art-soft' }, text.pickPicture);
-      const keysSpan = make('span', { className: 'art-keys' });
-      const parts = text.orPress.split(/(\{k[12]\})/);
-      for (const part of parts) {
-        if (part === '{k1}') keysSpan.append(make('kbd', { textContent: '1' }));
-        else if (part === '{k2}') keysSpan.append(make('kbd', { textContent: '2' }));
-        else keysSpan.append(part);
-      }
-      soft.append(keysSpan);
-      askEl.replaceChildren(make('h2', { textContent: d.ask }), soft);
-
-      const explain = (headline: string) => {
-        const nextBtn = make('button', {
-          type: 'button',
-          className: 'btn btn-primary',
-          textContent: log.length >= ROUND ? text.seeRound : text.next,
+      const mark = () => {
+        views.forEach(({ btn }, i) => {
+          btn.querySelector('.art-mark')?.remove();
+          const rings = pics.at.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('');
+          btn.insertAdjacentHTML('beforeend', `<svg class="art-mark${i === goodSide ? ' good' : ''}" viewBox="0 0 ${DRILL_WIDTH} ${h}" aria-hidden="true">${rings}</svg>`);
         });
-        nextBtn.addEventListener('click', () => {
-          next();
-          scrollTopIfNeeded();
-        });
-
-        const grayBtn = make('button', { type: 'button', className: 'btn btn-secondary', textContent: text.seeGray });
-        grayBtn.addEventListener('click', () => grayBtn.classList.toggle('on', duelEl.classList.toggle('gray')));
-
-        const row = make('div', { className: 'art-row' }, nextBtn, grayBtn);
-        if (k < 0.8) {
-          const obviousBtn = make('button', { type: 'button', className: 'btn btn-secondary', textContent: text.makeObvious });
-          obviousBtn.addEventListener('click', () => {
-            k = 1;
-            pics = d.make(seed, 1);
-            draw();
-            obviousBtn.remove();
-          });
-          row.append(obviousBtn);
-        }
-        row.append(lessonLink(d.lesson));
-
-        askEl.replaceChildren(make('h2', { textContent: headline }), make('p', { className: 'art-why', textContent: d.why }), row);
-        nextBtn.focus({ preventScroll: true });
       };
 
       const pick = (side: number) => {
-        if (done) return;
-        done = true;
+        if (chosen !== undefined) return;
+        chosen = side;
         played = true;
         const right = side === goodSide;
-        recordPair(d.id, right);
-        log.push({ drill: d, right });
-        paintBar();
 
-        views.forEach(({ btn }, index) => {
-          const isGood = index === goodSide;
-          btn.disabled = true;
-          btn.classList.add(isGood ? 'good' : 'bad');
+        views.forEach(({ btn }, i) => {
+          const isGood = i === goodSide;
+          btn.classList.add('done', isGood ? 'good' : 'bad');
           btn.insertAdjacentHTML('beforeend', isGood ? YES_ICON : NO_ICON);
+          tabs[i].classList.add(isGood ? 'good' : 'bad');
         });
+        // What is asked and explained next is about the picture with the mistake.
+        show(1 - goodSide);
 
-        if (!d.flaw) {
-          explain(right ? text.yes : goodSide ? text.itIsRight : text.itIsLeft);
-          return;
-        }
+        const verdict = right ? text.yes : fill(text.notThisOne, { n: goodSide + 1 });
+        if (!d.flaw) return explain(verdict, right, true);
 
         const others = [
           ...new Set(
             shuffle(drills.filter((x) => x.flaw && x.flaw !== d.flaw))
-              .sort(
-                (a, b) =>
-                  (a.scene === d.scene ? 0 : a.track === d.track ? 1 : 2) -
-                  (b.scene === d.scene ? 0 : b.track === d.track ? 1 : 2),
-              )
+              .sort((a, b) => (a.scene === d.scene ? 0 : a.track === d.track ? 1 : 2) - (b.scene === d.scene ? 0 : b.track === d.track ? 1 : 2))
               .map((x) => x.flaw!),
           ),
         ].slice(0, 2);
-
-        const flawButtons = shuffle([d.flaw, ...others]).map((flaw) => {
-          const b = make('button', { type: 'button', className: 'btn btn-secondary', textContent: flaw });
-          b.addEventListener('click', () => explain(flaw === d.flaw ? text.youNamedIt : fill(text.notThat, { flaw: d.flaw! })));
-          return b;
-        });
-        const prefix = right ? text.yes : goodSide ? text.trainedRight : text.trainedLeft;
+        const flawButtons = shuffle([d.flaw, ...others]).map((flaw) =>
+          button(flaw, 'secondary', () => explain(fill(flaw === d.flaw ? text.youNamedIt : text.notThat, { flaw: d.flaw! }), right, flaw === d.flaw)),
+        );
         askEl.replaceChildren(
-          make('h2', { textContent: `${prefix} ${text.whatWrong}` }),
+          make('h2', { textContent: `${verdict} ${text.whatWrong}` }),
           make('div', { className: 'art-row' }, ...flawButtons),
         );
+        flawButtons[0].focus({ preventScroll: true });
       };
+
+      const explain = (headline: string, right: boolean, named: boolean) => {
+        const after = recordPair(d, level, { right, named }, top);
+        log.push({ drill: d, right, named });
+        // A missed pair comes back a few pairs later, easier, while the explanation is still fresh.
+        if (!right && !retries.some(({ drill }) => drill === d)) retries.push({ drill: d, at: log.length + 3 });
+        paintBar();
+        mark();
+
+        const nextBtn = button(log.length >= ROUND ? text.seeRound : text.next, 'primary', () => {
+          next();
+          scrollTopIfNeeded();
+        });
+        const grayBtn = button(text.seeGray, 'secondary', () => {
+          const gray = duelEl.classList.toggle('gray');
+          grayBtn.classList.toggle('on', gray);
+          grayBtn.setAttribute('aria-pressed', String(gray));
+        });
+        const row = make('div', { className: 'art-row' }, nextBtn, grayBtn);
+        if (k < 0.8) {
+          const obviousBtn = button(text.makeObvious, 'secondary', () => {
+            k = 1;
+            pics = d.make(seed, 1);
+            draw();
+            mark();
+            obviousBtn.remove();
+          });
+          row.append(obviousBtn);
+        }
+
+        const change = !right ? text.comesEasier : !named ? text.comesAgain : after > level ? text.comesHarder : text.atTheTop;
+        askEl.replaceChildren(
+          make('h2', { textContent: headline }),
+          make('p', { className: 'art-why', textContent: `${d.why} ` }, make('b', { textContent: d.fix })),
+          make('p', { className: 'art-soft' }, lessonLink(d.lesson), make('span', { textContent: fill(change, { level: after }) })),
+          row,
+        );
+        nextBtn.focus({ preventScroll: true });
+      };
+
+      const keysSpan = make('span', { className: 'art-keys' });
+      for (const part of text.orPress.split(/(\{k[12]\})/)) {
+        if (part === '{k1}') keysSpan.append(make('kbd', { textContent: '1' }));
+        else if (part === '{k2}') keysSpan.append(make('kbd', { textContent: '2' }));
+        else keysSpan.append(part);
+      }
+      const choose = button(text.choosePicture, 'primary', () => pick(shown));
+      choose.classList.add('art-choose');
+      askEl.replaceChildren(
+        make('h2', { textContent: d.ask }),
+        make('p', { className: 'art-soft art-wide' }, text.pickPicture, keysSpan),
+        make('p', { className: 'art-soft art-narrow' }, text.tapToSwitch),
+        make('div', { className: 'art-row art-narrow' }, choose),
+      );
+      show(0);
+      onKey = (side) => (narrow.matches ? show(side) : pick(side));
     };
 
     const next = () => {
       stop();
       if (log.length >= ROUND) return showEnd();
-      const list = pool();
-      const d = !played && topic === 'all' && byId['values-flat'] ? byId['values-flat'] : nextDrill(list, recent);
+      const due = retries.findIndex(({ at }) => at <= log.length);
+      const d = due >= 0 ? retries[due].drill : !played && topic === 'all' ? byId['values-flat'] : nextDrill(pool(), recent);
+      if (due >= 0) retries[due].at = Infinity;
       recent.push(d.id);
       showDrill(d);
     };
@@ -389,6 +445,7 @@ export async function mountArtStudio(root: HTMLElement) {
     const start = () => {
       stop();
       log = [];
+      retries = [];
       next();
     };
 
@@ -400,8 +457,7 @@ export async function mountArtStudio(root: HTMLElement) {
       if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
       const rect = duelEl.getBoundingClientRect();
       if (!rect.height || rect.bottom < 0 || rect.top > innerHeight) return;
-      const btn = duelEl.querySelectorAll<HTMLButtonElement>('button')[Number(event.key) - 1];
-      if (btn && !btn.disabled) btn.click();
+      onKey(Number(event.key) - 1);
     });
   }
 }

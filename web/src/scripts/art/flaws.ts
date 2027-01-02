@@ -36,7 +36,7 @@ export async function mountFlaws(root: HTMLElement) {
   const fixLabel = root.dataset.fixLabel ?? 'Fix it';
   const text = words.art;
 
-  await loadEngine('demos/artkit', 'demos/art-type', 'demos/art-drills');
+  await loadEngine('demos/artkit', 'demos/art-drills');
   const drills = window.ArtKit!.drills;
   const byId: Record<string, Drill> = Object.fromEntries(drills.map((d) => [d.id, d]));
 
