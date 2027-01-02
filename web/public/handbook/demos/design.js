@@ -177,44 +177,55 @@
   // ---------- Hick's law and choice ----------
   define('hicks-law-choice', {
     h: 400, fidelity: 'model',
-    modelNote: 'Estimates menu selection time from the Hick–Hyman logarithmic choice formula and Zipf-skewed item frequencies rather than testing real players.',
-    hint: 'A simulated player looks for one item. The time follows the Hick–Hyman law: more options, and rarer ones, take longer.',
-    params: [{ k: 'n', label: 'Items', min: 4, max: 40, step: 2, v: 24 }, { k: 'skew', label: 'How often players want the top items', min: 0, max: 2, step: 0.1, v: 1.1 }, { k: 'chunk', label: 'Bottom: group size', min: 3, max: 8, step: 1, v: 4 }],
-    init: () => ({ t: 0, k: 0, pick: [null, null], log: [[], []] }),
+    modelNote: 'Both menus use the same formula, 0.2 s plus 0.15 s for every halving of the choices, and 0.2 s more for opening the hidden menu. Real players were not tested, and these numbers are examples.',
+    hint: 'Both menus are asked for the same items in the same order. Each choice halves the lit items until one is left. In the bottom menu the favorites are decided among few, and the pink bars are the rare items that cost more steps. Make every item equally wanted and the groups lose.',
+    params: [{ k: 'n', label: 'Items', min: 4, max: 40, step: 2, v: 24 }, { k: 'skew', label: 'How often players want the top items', min: 0, max: 2, step: 0.1, v: 1.6 }, { k: 'chunk', label: 'Bottom: group size', min: 3, max: 8, step: 1, v: 4 }],
+    init: () => ({ t: 0, k: [0, 0], pick: [null, null], log: [[], []] }),
     probs(P) { const w = Array.from({ length: P.n }, (_, k) => 1 / (k + 1) ** P.skew), s = w.reduce((a, b) => a + b, 0); return w.map((x) => x / s); },
     cost(i, item, P) {
-      if (!i) return 0.2 + 0.15 * Math.log2(P.n + 1) + 0.006 * P.n; // flat list: every item competes, plus a little scanning
-      const g = Math.floor(item / P.chunk), pr = this.probs(P), pg = pr.slice(g * P.chunk, (g + 1) * P.chunk).reduce((a, b) => a + b, 0);
-      return 0.2 + 0.15 * (Math.log2(1 / Math.max(0.02, pg)) * 0.6 + Math.log2(P.chunk + 1)) + (g ? 0.12 : 0);
+      const choose = (n) => 0.15 * Math.log2(n + 1);
+      if (!i) return 0.2 + choose(P.n);
+      // a favorite, or "something else"; then the group, then the item in it
+      const first = 0.2 + choose(P.chunk + (P.n > P.chunk));
+      if (item < P.chunk) return first;
+      return first + choose(Math.ceil(P.n / P.chunk) - 1) + choose(P.chunk) + (item >= P.chunk * 3 ? 0.2 : 0);
     },
+    average(i, P) { return this.probs(P).reduce((sum, p, item) => sum + p * this.cost(i, item, P), 0); },
     update(S, dt, P) {
+      const menu = `${P.n} ${P.skew} ${P.chunk}`;
+      if (S.menu !== menu) Object.assign(S, { menu, pick: [null, null], log: [[], []] }); // old bars belong to another menu
       S.t += dt; const pr = this.probs(P);
-      [0, 1].forEach((i) => { let p = S.pick[i]; if (!p) { let r = U.hash(S.k, 31), item = 0; while (item < P.n - 1 && (r -= pr[item]) > 0) item++; p = S.pick[i] = { item, t0: S.t, dt: this.cost(i, item, P) * (1 + 0.1 * gauss(S.k, i)) }; S.k++; }
-        if (S.t - p.t0 > p.dt + 0.4) { S.log[i].push(p.dt); if (S.log[i].length > 30) S.log[i].shift(); S.pick[i] = null; } });
+      [0, 1].forEach((i) => { let p = S.pick[i]; if (!p) { let r = U.hash(S.k[i], 31), item = 0; while (item < P.n - 1 && (r -= pr[item]) > 0) item++; p = S.pick[i] = { item, t0: S.t, dt: this.cost(i, item, P) }; S.k[i]++; }
+        if (S.t - p.t0 > p.dt + 0.4) { S.log[i].push({ time: p.dt, slow: p.dt > this.cost(0, 0, P) }); if (S.log[i].length > 30) S.log[i].shift(); S.pick[i] = null; } });
     },
     draw(ctx, S, P, W, H) {
-      const average = (i) => (S.log[i].length ? Math.round((1000 * S.log[i].reduce((a, b) => a + b, 0)) / S.log[i].length) : 0), a = average(0), b = average(1);
+      const a = Math.round(1000 * this.average(0, P)), b = Math.round(1000 * this.average(1, P));
       const icons = ['sword', 'shield', 'flask', 'heart', 'bolt', 'key', 'coin', 'chest', 'rock', 'crate', 'flag', 'tree'], tints = [undefined, C.violet, C.pink, C.good, C.accent];
       U.clear(ctx, H);
       U.lanes(ctx, H, [
-        { label: `all ${P.n} items at once`, good: false, verdict: `${a} ms to decide`, caption: 'you search the whole bag, even for the sword you always use' },
-        { label: 'favourites first, the rest in groups', good: true, verdict: `${b} ms to decide`, verdictGood: b < a, caption: 'common choices are quick, and rare ones cost one more click' },
+        { label: `all ${P.n} items at once`, good: false, verdict: `${a} ms on average`, caption: 'every choice is made among all the items, even for the sword you always use' },
+        { label: 'favorites first, the rest in groups', good: true, verdict: `${b} ms on average`, verdictGood: b < a, caption: 'common items are quick, and rare ones cost more steps than in the top menu' },
       ], (ctx, w, h, i) => {
         const p = S.pick[i], scene = 440, sweep = p ? U.clamp((S.t - p.t0) / p.dt, 0, 1) : 0, picked = p && sweep >= 1, ground = h - 36;
         U.world(ctx, 0, 0, scene, h, { theme: 'desert', line: ground, ground: true, seed: 6 });
         const shown = i ? Math.min(P.n, P.chunk * 3) : P.n, cols = i ? P.chunk : Math.min(10, Math.max(4, Math.ceil(P.n / 3))), gap = 4;
         const rows = Math.ceil(shown / cols), room = i ? 400 - 178 : 400 - 92, cell = Math.floor(Math.min(34, room / cols - gap, (i ? 102 : 118) / rows - gap));
-        const left = 76, top = 38, width = cols * (cell + gap) + (i ? 74 : 12), height = rows * (cell + gap) + 10;
+        const left = 76, top = 38, width = cols * (cell + gap) + (i ? (U.phone ? 104 : 74) : 12), height = rows * (cell + gap) + 10;
+        // the items still possible: half as many after every step
+        const others = i && p && p.item >= P.chunk, split = others ? this.cost(1, 0, P) / p.dt : 0, among = sweep < split;
+        const first = !i || among ? 0 : Math.floor(p ? p.item / P.chunk : 0) * P.chunk, pool = i ? P.chunk : P.n;
+        const part = among ? 0 : (sweep - split) / (1 - split), live = pool / 2 ** Math.floor(part * (Math.log2(pool) + 1));
+        const from = first + (p && !among ? Math.floor((p.item - first) / live) * live : 0);
         U.panel(ctx, left, top, width, height);
         for (let k = 0; k < shown; k++) {
           const row = Math.floor(k / cols), x = left + 8 + (k % cols) * (cell + gap), y = top + 7 + row * (cell + gap), chosen = picked && p.item === k;
-          const scanning = p && !picked && (i ? row === Math.floor(p.item / P.chunk) : Math.abs(k / shown - sweep) < 0.08);
+          const scanning = p && !picked && k >= from && k < from + live;
           U.shape(ctx, x, y, cell, cell, chosen ? U.mix(C.good, C.bg, 0.5) : scanning ? C.line : C.bg2, chosen ? C.good : scanning ? C.accent : C.grid);
-          U.prop(ctx, icons[k % icons.length], x + cell / 2, y + cell - cell * 0.18 - (chosen ? 3 : 0), cell * 0.64, { color: tints[Math.floor(k / icons.length) % tints.length] });
+          U.prop(ctx, icons[k % icons.length], x + cell / 2, y + cell - cell * 0.18 - (chosen ? 3 : 0), cell * (icons[k % icons.length] === 'key' ? 0.3 : 0.64), { color: tints[Math.floor(k / icons.length) % tints.length] });
         }
-        if (i) for (let g = 0; g < rows; g++) U.text(ctx, ['Favorites', 'Combat', 'Utility'][g], left + width - 64, top + 11 + (g + 0.5) * (cell + gap), C.mute, 10);
+        if (i) for (let g = 0; g < rows; g++) U.text(ctx, ['Favorites', 'Combat', 'Utility'][g], left + 10 + cols * (cell + gap), top + 11 + (g + 0.5) * (cell + gap), C.mute, 10);
         const rare = i && p && p.item >= shown;
-        if (i && P.n > shown) U.tag(ctx, left, top + height + 13, `more (${P.n - shown}) ▸${rare && picked ? ` item ${p.item + 1}` : ''}`, rare ? C.accent : C.mute, 'left');
+        if (i && P.n > shown) U.tag(ctx, left, top + height + 13, `more (${P.n - shown}) ▸${rare && picked ? ` item ${p.item + 1}` : ''}`, rare && !among ? C.accent : C.mute, 'left');
         U.shadow(ctx, 38, ground);
         U.hero(ctx, 38, ground, { h: 40, color: i ? C.good : C.accent, air: picked });
         if (!picked) U.text(ctx, '?'.repeat(1 + Math.floor(S.t * 4) % 3), 38, ground - 48, C.ink, 16, 'center', U.MONO);
@@ -222,9 +233,9 @@
 
         const x0 = scene + 18, span = w - x0 - 16, count = 18, step = (h - 80) / count;
         U.text(ctx, 'decision time', x0, 46, C.mute, 10);
-        S.log[i].slice(-count).forEach((v, k) => {
+        S.log[i].slice(-count).forEach(({ time, slow }, k) => {
           ctx.fillStyle = C.bg2; ctx.fillRect(x0, 54 + k * step, span, step - 2);
-          ctx.fillStyle = i ? C.good : C.accent; ctx.fillRect(x0, 54 + k * step, Math.min(span, (v / 1.4) * span), step - 2);
+          ctx.fillStyle = !i ? C.mute : slow ? C.bad : C.good; ctx.fillRect(x0, 54 + k * step, Math.min(span, (time / 1.8) * span), step - 2);
         });
       });
     },

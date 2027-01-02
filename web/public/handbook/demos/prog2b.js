@@ -1407,6 +1407,13 @@
       play: [replayBall(seed + Number(p.changeSeed), ticks), replayBall(seed, ticks)],
       jitter: U.rng(3), budget: 0, hold: 0, wobble: p.wobble, changeSeed: p.changeSeed };
   }
+  function recordTick(s) {
+    const t = (s.rec.tick + 1) / REPLAY_HZ;
+    const steer = Math.sin(t * 1.7 + s.seed) + 0.6 * Math.sin(t * 4.1);
+    const input = steer > 0.3 ? 1 : steer < -0.3 ? -1 : 0;
+    s.inputs[s.rec.tick] = input;
+    replayStep(s.rec, input, 1 / REPLAY_HZ);
+  }
   function replayStep(s, input, dt, reference) {
     s.vx += input * 260 * dt; s.vy += 140 * dt;
     s.x += s.vx * dt; s.y += s.vy * dt;
@@ -1433,7 +1440,12 @@
     h: 280, fidelity: 'live-sim', tip: 'Click to record a new run',
     hint: 'Both panels replay one steering command per tick. The ring follows the recording. On the left, set step variation to zero and leave the seed unchanged for a match. Then change only the seed. A velocity mismatch can precede visible drift.',
     params: [range('len', 'Recording length', 2, 10, 4, 1, ' s'), range('wobble', 'Step variation', 0, 8, 4, 1, ' ms'), toggle('changeSeed', 'Change bounce seed', false)],
-    init: recording,
+    // The first run is recorded already, so the demo opens on the two playbacks.
+    init(p) {
+      const s = recording(p);
+      while (s.rec.tick < s.inputs.length) recordTick(s);
+      return s;
+    },
     update(s, dt, p, i) {
       if (i.mouse.clicked || s.inputs.length !== p.len * REPLAY_HZ || s.wobble !== p.wobble || s.changeSeed !== p.changeSeed) {
         Object.assign(s, recording(p, s.seed + Number(!!i.mouse.clicked)));
@@ -1442,11 +1454,7 @@
       while (s.budget >= 1 - 1e-9) {
         s.budget--;
         if (s.rec.tick < s.inputs.length) {
-          const t = (s.rec.tick + 1) / REPLAY_HZ;
-          const steer = Math.sin(t * 1.7 + s.seed) + 0.6 * Math.sin(t * 4.1);
-          const input = steer > 0.3 ? 1 : steer < -0.3 ? -1 : 0;
-          s.inputs[s.rec.tick] = input;
-          replayStep(s.rec, input, 1 / REPLAY_HZ);
+          recordTick(s);
         } else if (s.play[0].tick < s.inputs.length) {
           const input = s.inputs[s.play[0].tick];
           const variation = (s.jitter() * 2 - 1) * p.wobble / 1000;
