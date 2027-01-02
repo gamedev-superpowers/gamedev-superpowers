@@ -11,6 +11,10 @@ Bring in just the tiles under the camera. Background for people (explanation and
 - virtual texture cache thrashes after a teleport
 - blurry squares sharpen one by one
 
+## Use it when
+
+For terrain with unique paint across the whole map, and for very large surfaces where the player sees only a small part up close. Keep ordinary textures and ordinary streaming for materials that repeat, for small props and for the interface. Test a fast camera turn on the slowest disk you support, because that is when missing pages show.
+
 ## Not when
 
 Use ordinary mip streaming when most of each texture is visible at once, when textures repeat, or on hardware where a second dependent read is too expensive. For blended terrain, try fewer layers or an array first.
@@ -64,6 +68,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Sparse Virtual Textures](https://silverspaceship.com/src/svt/) (Sean Barrett, 2008). Follow a sparse lookup through an indirection texture and a physical cache.
 - [id Tech 5 Challenges: From Texture Virtualization to Massive Parallelization](https://notkyon.moe/vt/05-JP_id_Tech_5_Challenges.pdf) (J.M.P. van Waveren). Study the page feedback and streaming pipeline for a world with unique texture detail.
 - [Streaming Virtual Texturing](https://dev.epicgames.com/documentation/en-us/unreal-engine/streaming-virtual-texturing-in-unreal-engine) (Epic Games). Inspect feedback latency, tile borders and the page table.
+- [DOOM (2016) - Graphics Study](https://www.adriancourreges.com/blog/2016/09/09/doom-2016-graphics-study/) (Adrian Courrèges, 2016). The same idea seen in one frame of DOOM (2016): the feedback buffer, and the tiles copied in at the start.
 
 Shipped games:
 

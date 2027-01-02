@@ -2,7 +2,7 @@
 
 Also called: 60-30-10, dominance, accent.
 
-The same three colors can look cheap or expensive, depending on how much of each. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/color-proportion/
+The same three colors look cheap or planned, depending on how much of each. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/color-proportion/
 
 ## Symptoms
 
@@ -11,7 +11,7 @@ The same three colors can look cheap or expensive, depending on how much of each
 
 ## Use it when
 
-For rooms, costumes, menus and factions, when the right colors still look random. Flags, patterns and charts follow other rules.
+For characters, vehicles, levels, menus and factions, when the right colors still look random. Flags, patterns and the pieces of a puzzle follow other rules.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Assign area shares: dominant 55-70%, secondary 20-35%, accent 3-10%. Reserve the
 
 ## Traps
 
-Using every brand color in equal measure on every page. Letting the accent creep up to 30%, where it is no longer an accent. Using the accent for decoration and for actions at once.
+Giving every color of a character the same area. Letting the accent creep up to 30%, where it is no longer an accent. Using the accent for decoration and for things the player can use.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Using Color to Enhance Your Design](https://www.nngroup.com/articles/color-enhance-design/) (Nielsen Norman Group). Using color deliberately in interfaces.
 - [Interaction of Color](https://yalebooks.yale.edu/book/9780300179354/interaction-of-color/) (Josef Albers, 1963). Quantity studies: the same colors in different amounts.
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). Practical advice on how many colors an interface really needs.
+- [The Philosophy of Faith: A Mirror's Edge Interview](https://www.gamedeveloper.com/design/the-philosophy-of-faith-a-mirror-s-edge-interview) (Game Developer, interview with Nick Channon, 2008). The producer on sparse color and on red as runner vision.

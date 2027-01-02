@@ -12,7 +12,7 @@ The empty part is a shape too, and you are designing it whether you know it or n
 
 ## Use it when
 
-When a screen feels cramped or cheap, when a pose is hard to read, and when a moment should feel lonely or important. Dense tools need information more than calm.
+When a title screen feels cramped or cheap, when a pose is hard to read, and when a moment should feel lonely or important. Dense tools need information more than calm.
 
 ## Not when
 
@@ -34,7 +34,7 @@ Reserve an intentional empty region of 30-60% for calm or premium tone. Make mar
 
 ## Traps
 
-Even gaps all around, so the space has no shape. Filling the corners. Trapped little pockets of space in the middle of a layout.
+Even gaps all around, so the space has no shape. Filling the corners. Small trapped pockets of space between things. Shrinking everything to make room.
 
 ## In VR
 
@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Drawing on the Right Side of the Brain](https://openlibrary.org/works/OL12164892W) (Betty Edwards, 1979). Drawing the space in place of the object.
 - [Grid Systems in Graphic Design](https://openlibrary.org/works/OL3106695W) (Josef Müller-Brockmann, 1981). White space as a planned element in a grid.
 - [Picture This: How Pictures Work](https://openlibrary.org/works/OL2732683W) (Molly Bang, 1991). What empty space makes you feel.
+- ['God of War Ragnarök': Building the UI for a AAA Sequel](https://www.youtube.com/watch?v=C5gfkeFXDq8) (Zach Bohn (Santa Monica Studio), 2023). How the team gave Kratos room and arranged the menus around him.

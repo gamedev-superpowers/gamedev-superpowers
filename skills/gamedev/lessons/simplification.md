@@ -11,7 +11,7 @@ Stylizing is deciding what to keep. Background for people (explanation and inter
 
 ## Use it when
 
-When you stylize from photos, when a small sprite is a blur, and when a cartoon version has lost what made it recognizable. Scientific pictures need accuracy.
+When a small sprite is a blur, when you stylize from photos, and when a cartoon version has lost what made it recognizable. Scientific pictures need accuracy.
 
 ## Not when
 
@@ -33,7 +33,7 @@ List 2-3 identifying features. Remove shapes until recognition drops, then resto
 
 ## Traps
 
-Simple shapes with realistic eyes stuck on. Removing the one feature that identifies it. The same level of simplification not applied across the entire picture.
+Simple shapes with realistic eyes stuck on. Removing the one feature that identifies the thing. Judging it only at full size. A different level of simplicity for every asset.
 
 ## In VR
 
@@ -46,6 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Understanding Comics](https://openlibrary.org/works/OL276032W) (Scott McCloud, 1993). The famous chapter on icons and faces.
 - [The Art of The Witness](https://gdcvault.com/play/1020552/The-Art-of-The-Witness) (Luis Antonio, 2014). Why the team removed detail from nature.
 - [Illustrative Rendering in Team Fortress 2](https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf) (Jason Mitchell, Moby Francke, Dhabih Eng, 2007). Choosing which details to drop, and why.
+- [Interview with the Creative Director of ABZÛ](https://80.lv/articles/interview-with-the-creative-director-of-abzu/) (Matt Nava, 80 Level, 2016). How the team chose the iconic elements of each fish, and kept noise under control.
 
 Shipped games:
 

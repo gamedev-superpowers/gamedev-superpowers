@@ -2,7 +2,7 @@
 
 Also called: design tokens, semantic color, dark mode, neutrals.
 
-Lots of grays, one brand color, and four meanings. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/interface-color/
+Lots of grays, one accent, and a few colors with a meaning. Background for people (explanation and interactive demo): https://gamedevsuperpowers.com/lessons/interface-color/
 
 ## Symptoms
 
@@ -33,7 +33,7 @@ Tokens: 9-10 neutrals (C 0.005-0.02 tinted), 5-9 primary steps, 4 semantic hues 
 
 ## Traps
 
-Five brand colors in one screen. Pure black dark mode with fully saturated accents. A color used for both decoration and warnings.
+Five accent colors in one screen. A pure black dark theme with fully saturated accents. A color used for both decoration and warnings.
 
 ## In VR
 
@@ -44,6 +44,8 @@ Prefer dark panels with light text, and avoid pure white areas, which glare clos
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Color system](https://m3.material.io/styles/color/overview) (Material Design 3). A fully worked role-based system.
+- [Crafting Destruction: The Evolution of the Dead Space User Interface](https://www.youtube.com/watch?v=pXGWJRV1Zoc) (Dino Ignacio (Visceral Games), 2013, From 10:48). Blue means usable, red means locked, amber means scenery.
+- [Atlus Reveals Design Secrets Behind Persona 5's Distinctive UI](https://www.siliconera.com/atlus-reveals-design-secrets-behind-persona-5s-distinctive-ui/) (Siliconera, 2017). One loud color, and what replaces the others.
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). How many colors you really need.
 - [Okhsv and Okhsl: two color spaces for color picking](https://bottosson.github.io/posts/colorpicker/) (Björn Ottosson, 2021). Even steps for ramps.
 - [Understanding Success Criterion 1.4.1: Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html) (W3C). Never rely on color alone.

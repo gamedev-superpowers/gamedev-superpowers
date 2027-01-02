@@ -47,3 +47,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Dota 2 Workshop — Character Art Guide](https://help.steampowered.com/en/faqs/view/0688-7692-4D5A-1935) (Valve). Texture contrast rules for readable characters.
 - [How to Reduce Visual Confusion in Your Game](https://gamedeveloper.com/design/how-to-reduce-visual-confusion-in-your-game) (Game Developer). Background textures that fight the player.
 - [The Art of The Witness](https://gdcvault.com/play/1020552/The-Art-of-The-Witness) (Luis Antonio, 2014). Removing texture noise on purpose.
+- [The Art of Firewatch](https://gdcvault.com/play/1023707/The-Art-of) (Jane Ng). Detail as a signal: plain trees, rich objects.
+  - Verified fact: Rocks and trees have almost no texture. Objects that a player can examine are rich in texture.

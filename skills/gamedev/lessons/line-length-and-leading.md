@@ -44,5 +44,7 @@ Keep a panel narrow enough to read with the eyes alone. If the head has to turn 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Line length](https://practicaltypography.com/line-length.html) (Matthew Butterick). The reasoning behind 45 to 90.
+- [Line spacing](https://practicaltypography.com/line-spacing.html) (Matthew Butterick). Where 120 to 145% comes from.
+- [Disco Elysium considered Twitter its competition for players' attention](https://www.rockpapershotgun.com/disco-elysium-considered-twitter-its-competition-for-players-attention) (Rock Paper Shotgun). Why the dialogue stands in a tall column.
 - [Summary of key rules](https://practicaltypography.com/summary-of-key-rules.html) (Matthew Butterick). All the key numbers in one list.
 - [Typography in ten minutes](https://practicaltypography.com/typography-in-ten-minutes.html) (Matthew Butterick). The short version.

@@ -47,3 +47,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Make Beautiful Gradients in CSS](https://www.joshwcomeau.com/css/make-beautiful-gradients/) (Josh W. Comeau, 2022). The dead zone explained, with a generator.
 - [A perceptual color space for image processing](https://bottosson.github.io/posts/oklab/) (Björn Ottosson, 2020). Why interpolation in OKLab looks smoother.
 - [Palettes from cosines](https://iquilezles.org/articles/palettes/) (Inigo Quilez). Cosine palettes for procedural gradients.
+- [Pixelblog 1: Color Palettes](https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes) (Raymond Schlitter (Slynyrd), 2018). How far a working pixel artist shifts the hue between the colors of a ramp.

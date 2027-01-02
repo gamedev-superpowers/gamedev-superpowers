@@ -48,3 +48,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Pixel art tutorials](https://saint11.org/blog/pixel-art-tutorials/) (Pedro Medeiros (saint11)). Hundreds of tiny animated lessons.
 - [Pixel Art Tutorials](https://lospec.com/pixel-art-tutorials) (Lospec). A large collection, sorted by topic.
 - [Pixel Logic](https://michafrar.gumroad.com/l/pixel-logic) (Michael Azzi, 2018). A full book on the craft.
+- [Using graphics to express character and theme in Owlboy](https://www.gamedeveloper.com/art/using-graphics-to-express-character-and-theme-in-i-owlboy-i-) (Joel Couture, 2016). The art director of a pixel-art game on building characters from shapes and colors.

@@ -33,7 +33,7 @@ For portraits place camera at 1.5-3 m with vertical FOV 15-30 degrees. For immer
 
 ## Traps
 
-Portrait renders with FOV 90. Buildings with wide-angle distortion next to figures with none. Fixing a distorted face by editing the nose.
+A portrait with the wide FOV of the gameplay camera. Buildings with wide-angle distortion next to figures with none. Fixing a distorted face by editing the nose.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Photographer's Eye](https://openlibrary.org/works/OL15178362W) (Michael Freeman, 2007). How focal length changes a picture.
 - [Perspective in the world](https://www.handprint.com/HP/WCL/perspect1.html) (Bruce MacEvoy, handprint). Perspective and viewing distance.
 - [The Visual Story](https://www.routledge.com/The-Visual-Story-Creating-the-Visual-Structure-of-Film-TV-and-Digital/Block/p/book/9781138014152) (Bruce Block, 2020). Deep space and flat space as a storytelling choice.
+- [Selfies distort the face: the Rutgers and Stanford model](https://www.sciencedaily.com/releases/2018/03/180301115349.htm) (ScienceDaily, 2018). How much wider a nose looks from 30 centimeters than from 1.5 meters.

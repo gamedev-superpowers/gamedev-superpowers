@@ -44,5 +44,6 @@ Use real distance between layers, a centimeter or two, before you paint shadows.
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Designing Beautiful Shadows in CSS](https://www.joshwcomeau.com/css/designing-shadows/) (Josh W. Comeau, 2021). Layered, tinted shadows step by step.
+- [Hearthstone: How to Create an Immersive User Interface](https://www.youtube.com/watch?v=axkPXCNjOh8) (Derek Sakamoto (Blizzard Entertainment), 2015). Menus and cards designed as real objects.
 - [Elevation](https://m2.material.io/design/environment/elevation.html) (Material Design 2). A complete system of elevation levels.
 - [Lights and Shadows](https://ciechanow.ski/lights-and-shadows/) (Bartosz Ciechanowski, 2020). How real shadows behave.

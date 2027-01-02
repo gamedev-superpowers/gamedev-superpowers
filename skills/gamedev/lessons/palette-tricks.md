@@ -88,6 +88,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Palette Swapping With Shaders](https://pvigier.github.io/2019/10/06/palette-swapping-with-shaders.html) (Pierre Vigier, 2019). A working shader version: prepare a grayscale index image, store palettes as rows of a texture and swap them at runtime.
 - [BX3D Engine for NES](https://www.bxfoundry.com/bx3d/) (Benj Edwards, 2026, How BX3D draws River Fork). A 3D island on an unmodified NES: 32 pre-rendered views, one shared library of dithered 8x8 tiles, MMC5 per-tile palettes, and a sprite stored in 16 sizes.
 - ['Diablo': A Classic Game Postmortem](https://www.youtube.com/watch?v=VscdPA6sUkc) (David Brevik, 2016). A shipped game that lights its world with palette lookups: ramps by hue and a light level per tile.
+- [Breaking the NES for Shovel Knight](https://www.gamedeveloper.com/design/breaking-the-nes-for-shovel-knight) (David D'Angelo (Yacht Club Games), 2014). How a modern game keeps sprites as numbers, and cycles their colors in a pixel shader when an enemy is hit.
 
 Shipped games:
 

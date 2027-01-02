@@ -11,7 +11,7 @@ Bone on one side, muscle on the other. Background for people (explanation and in
 
 ## Use it when
 
-When limbs look like sausages and shapes look limp, in characters, creatures, vehicles and logos. Machine parts are often symmetrical by nature.
+When limbs look like sausages and shapes look limp, in characters, creatures and props. Machine parts are often symmetrical by nature, and rubber characters are curved all over.
 
 ## Not when
 
@@ -33,7 +33,7 @@ For each limb or form, make one contour nearly straight (low curvature) and the 
 
 ## Traps
 
-Snowman arms: symmetrical bulges. All curves, which looks like rubber. All straights, which looks like wood, unless that is your style.
+Snowman arms: bulges that mirror each other. All curves on a body that should have bones. All straights, which looks like wood, unless that is your style.
 
 ## In VR
 

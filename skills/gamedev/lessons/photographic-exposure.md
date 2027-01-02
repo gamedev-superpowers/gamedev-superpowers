@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [The Photographer's Eye](https://openlibrary.org/works/OL15178362W) (Michael Freeman, 2007). How technical choices shape a picture.
 - [Zone System](https://en.wikipedia.org/wiki/Zone_System) (Wikipedia). Planning tones before you press the button.
 - [Imaginative Realism](https://openlibrary.org/works/OL14935263W) (James Gurney, 2009). Cues of scale for imaginary scenes.
+- [Miniature faking](https://en.wikipedia.org/wiki/Miniature_faking) (Wikipedia). Why blur makes a city look like a model.
+  - Verified fact: Blurring parts of a photo imitates the shallow focus of close-up photography, and the scene seems much smaller than it is.

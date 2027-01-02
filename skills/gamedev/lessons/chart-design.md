@@ -44,5 +44,6 @@ Keep charts flat on a panel. Bars in depth hide each other and make lengths hard
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Fundamentals of Data Visualization](https://clauswilke.com/dataviz/) (Claus O. Wilke, 2019). A complete book, free to read online.
+- [Slay the Spire: Metrics Driven Design and Balance](https://www.youtube.com/watch?v=7rqfbvnO_H0) (Anthony Giovannetti (Mega Crit Games), 2019). Charts of a real game, and the card whose numbers misled.
 - [The Visual Display of Quantitative Information](https://openlibrary.org/works/OL2824012W) (Edward Tufte, 1983). The classic on data ink and honesty.
 - [ColorBrewer](https://colorbrewer2.org/) (Cynthia Brewer and Mark Harrower). Safe color scales for ordered and category data.

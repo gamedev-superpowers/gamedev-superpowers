@@ -44,6 +44,7 @@ Set sizes as an angle: decide the distance of the panel first, then the smallest
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Summary of key rules](https://practicaltypography.com/summary-of-key-rules.html) (Matthew Butterick). Short, strict and useful.
+- [How game developers pick their fonts](https://www.pcgamer.com/how-game-developers-pick-their-fonts/) (Lauren Morton (PC Gamer), 2021). The title font of Yakuza 0 that had to be replaced.
 - [The Elements of Typographic Style](https://openlibrary.org/works/OL854086W) (Robert Bringhurst, 1992). Scales and proportion in depth.
 - [Grid Systems in Graphic Design](https://openlibrary.org/works/OL3106695W) (Josef Müller-Brockmann, 1981). Type sizes tied to a grid.
 - [Swiss Style](https://en.wikipedia.org/wiki/Swiss_Style_(design)) (Wikipedia). The movement that made this style.

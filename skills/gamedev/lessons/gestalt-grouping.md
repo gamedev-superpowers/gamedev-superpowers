@@ -11,7 +11,7 @@ Your viewer sorts the picture before reading it; help them. Background for peopl
 
 ## Use it when
 
-When people link the wrong label, button or lever to a thing, and before you add another box. Dense tables may need lines as well as space.
+When people link the wrong price, label, button or lever to a thing, and before you add another box. Dense tables may need lines as well as space.
 
 ## Not when
 
@@ -25,7 +25,7 @@ For each label, nearest neighbor is its own content. Runnable recipes: [visual](
 
 One proven design with starting values, not a list to copy. Where it gives a formula, take the numbers from the outcome this game needs. Handle every cause of the complaint, including causes this design does not cover, and let the project's conventions and engine overrule it.
 
-Set inner spacing (within group) to at most half of outer spacing (between groups). Remove borders that duplicate grouping already shown by space.
+Make distance, look and boxes agree: which one wins depends on how strong each is. As a start, set inner spacing (within group) to at most half of outer spacing (between groups). Remove borders that duplicate grouping already shown by space.
 
 - **Unity:** Nest Layout Groups so that the spacing inside a group is at most half of the spacing between groups, then delete the extra panels.
 - **Unreal:** Nest Vertical and Horizontal Boxes so that padding inside a group is at most half of the padding between groups, then delete extra borders.
@@ -33,7 +33,7 @@ Set inner spacing (within group) to at most half of outer spacing (between group
 
 ## Traps
 
-Equal spacing between everything. Boxes inside boxes, when space would do. Two unrelated things in the same color.
+Equal spacing between everything. Boxes inside boxes, when space would do. Two unrelated things in the same color. A heading exactly halfway between two sections.
 
 ## In VR
 
@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [A Century of Gestalt Psychology in Visual Perception I](https://pmc.ncbi.nlm.nih.gov/articles/PMC3482144) (Wagemans et al., 2012). The big review of a century of evidence.
 - [Proximity Principle in Visual Design](https://www.nngroup.com/articles/gestalt-proximity/) (Nielsen Norman Group). Proximity in interfaces, with good and bad examples.
 - [Art and Visual Perception](https://openlibrary.org/works/OL980214W) (Rudolf Arnheim, 1954). Grouping in paintings.
+- [The Principle of Common Region: Containers Create Groupings](https://www.nngroup.com/articles/common-region/) (Nielsen Norman Group, article). When a box can overpower closeness, and how too many boxes add clutter.
+- [Common region wins the competition between extrinsic grouping cues](https://link.springer.com/article/10.3758/s13423-017-1254-3) (Pedro R. Montoro, Cristina Villalba-García, Dolores Luna, José A. Hinojosa, 2017). Sets two cues to the same strength and then lets them compete.

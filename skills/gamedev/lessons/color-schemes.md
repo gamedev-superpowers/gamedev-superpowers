@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Aesthetic response to color combinations: preference, harmony, and similarity](https://pmc.ncbi.nlm.nih.gov/articles/PMC3037488) (Schloss and Palmer, 2011). 992 rated pairs: similarity in hue drives harmony.
 - [Color wheels](https://www.handprint.com/HP/WCL/color13.html) (Bruce MacEvoy, handprint). How color wheels are built and where they mislead.
 - [Theory of Colours](https://www.gutenberg.org/ebooks/50572) (Johann Wolfgang von Goethe, 1810). An early argument for complementary pairs.
+- [Dota 2 Workshop — Character Art Guide](https://help.steampowered.com/en/faqs/view/0688-7692-4D5A-1935) (Valve, Color and saturation; Color schemes; Character color key palettes). The schemes on the heroes of a shipped game, with the order to choose colors in.

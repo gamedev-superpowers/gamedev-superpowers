@@ -11,7 +11,7 @@ A color has no fixed look; its neighbors decide. Background for people (explanat
 
 ## Use it when
 
-When a color taken from a photo looks dead in your scene, when shadows need to feel cool without blue paint, and when one icon looks different on two panels. Matching a printed brand color needs a measurement.
+When a color taken from a photo looks dead in your scene, when shadows need to feel cool without blue paint, and when one icon looks different on two panels. For a color that has to be recognized everywhere, test it in each place.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Evaluate colors only in final context. When importing a reference palette, sampl
 
 ## Traps
 
-Judging swatches on a white page and expecting the same look in the layout. Using real blue for every shadow. Eyedropping one color from a reference and not its neighbors.
+Judging swatches on a white page and expecting the same look in the game. Using real blue for every shadow. Eyedropping one color from a reference and not its neighbors.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Interaction of Color](https://yalebooks.yale.edu/book/9780300179354/interaction-of-color/) (Josef Albers, 1963). The original exercises, still the best training there is.
 - [Aesthetic response to color combinations: preference, harmony, and similarity](https://pmc.ncbi.nlm.nih.gov/articles/PMC3037488) (Schloss and Palmer, 2011). People prefer pairs with lightness contrast and related hues.
 - [Theory of Colours](https://www.gutenberg.org/ebooks/50572) (Johann Wolfgang von Goethe, 1810). An early, sharp-eyed record of colored shadows.
+- [The Gamut Masking Method](https://gurneyjourney.blogspot.com/2011/09/part-3-gamut-masking-method.html) (James Gurney, 2011). Two paintings in which the same neutral gray reads as blue and as yellow.

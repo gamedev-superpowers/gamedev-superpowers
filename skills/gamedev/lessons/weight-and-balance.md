@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Contrapposto](https://en.wikipedia.org/wiki/Contrapposto) (Wikipedia). History and examples from Greece onward.
 - [Figure Drawing for All It's Worth](https://openlibrary.org/works/OL181332W) (Andrew Loomis, 1943). Balance and the standing figure.
 - [Force: Dynamic Life Drawing](https://openlibrary.org/works/OL8152795W) (Mike Mattesi, 2006). How force travels through a pose.
+- [Biomechanics and Motor Control of Human Movement](https://www.kinovea.org/tools/references/2009%20-%20Winter%20-%20Table%204.1%20-%20Anthropometric%20data.pdf) (David A. Winter, 2009, Table 4.1). How much each part of a body weighs, and where each part balances. The demo uses these numbers.
+  - Verified fact: The trunk is 49.7% of the weight of a body, a thigh 10% and a lower leg with its foot 6.1%.

@@ -33,7 +33,7 @@ Any surface marking (stripe, seam, hatching) must follow surface parametrization
 
 ## Traps
 
-Flat stripes on round things. Curves that bend the wrong way. Texture pasted on without following the form.
+Flat stripes on round things. Bands that bend in different directions on one limb. A texture that ignores the form under it.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Drawabox Lesson 1: Lines, Ellipses and Boxes](https://drawabox.com/lesson/1) (Uncomfortable (Irshad Karim)). Lesson 2 trains contour lines on organic forms.
 - [How to Draw](https://designstudiopress.com/products/how-to-draw) (Scott Robertson and Thomas Bertling, 2013). Sections and contours in construction.
 - [Why Do Line Drawings Work? A Realism Hypothesis](https://arxiv.org/abs/2002.06260) (Aaron Hertzmann, 2020). How surface marks carry shape.
+- [An Iconic Line: Claude Mellan's Sudarium of Saint Veronica (1649)](https://publicdomainreview.org/collection/mellan-sudarium-of-saint-veronica/) (The Public Domain Review, article). A face engraved with a single line, large enough to follow it.

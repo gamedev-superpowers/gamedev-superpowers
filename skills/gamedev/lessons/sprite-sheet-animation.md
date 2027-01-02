@@ -73,6 +73,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Unity Manual — Sprite Editor: slicing](https://docs.unity3d.com/Manual/sprite/sprite-editor/use-editor.html) (Unity, 2024). Grid and automatic slicing with pivot settings.
 - [The Animator's Survival Kit](https://en.wikipedia.org/wiki/The_Animator%27s_Survival_Kit) (Richard Williams, 2001, Timing and spacing; Walks; Runs). The poses of a walk and a run (contact, down, passing, up), and why 12 drawings per second still read as smooth.
 - [Art Design Deep Dive: Using a 3D pipeline for 2D animation in Dead Cells](https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-) (Thomas Vasseur (Motion Twin), 2018). How a shipped game timed its attack sprites: few key poses, extra frames only around them, and effects for the impact.
+- [Game Design Deep Dive: Creating the striking pixel art of Crawl](https://www.gamedeveloper.com/design/game-design-deep-dive-creating-the-striking-pixel-art-of-i-crawl-i-) (Barney Cumming (Powerhoof), 2017). How tiny sprites get strong animation: key poses first, and in-betweens that are mostly copies of the pose before or after.
 
 Shipped games:
 

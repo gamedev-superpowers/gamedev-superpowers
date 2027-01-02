@@ -11,7 +11,7 @@ Rank things by importance, then make the ranking visible. Background for people 
 
 ## Use it when
 
-For menus, HUDs, posters, store art and shop screens, whenever people read everything to find one thing. The body of a reference table needs even weight.
+For loot cards, menus, HUDs, capsules and shop screens, whenever people read everything to find one thing. The rows of a reference table need even weight.
 
 ## Not when
 
@@ -25,7 +25,7 @@ Five-second test: users name the level-1 element first. Runnable recipes: [visua
 
 One proven design with starting values, not a list to copy. Where it gives a formula, take the numbers from the outcome this game needs. Handle every cause of the complaint, including causes this design does not cover, and let the project's conventions and engine overrule it.
 
-Rank elements 1 to 3. Use at most three text levels, each step 1.25-2x in size or a clear change in weight or lightness. De-emphasize secondary before emphasizing primary.
+Rank elements 1 to 3. Use at most three text levels, each step clearly visible in size, weight or lightness (no fixed ratio is proven; check with a blurred screenshot). De-emphasize secondary before emphasizing primary.
 
 - **Unity:** Define three text styles as TextMesh Pro style sheet entries, or as USS classes in UI Toolkit, and forbid sizes typed by hand.
 - **Unreal:** Define three text styles as Data Assets for CommonUI’s CommonTextStyle, and forbid sizes typed by hand in widgets.
@@ -33,7 +33,7 @@ Rank elements 1 to 3. Use at most three text levels, each step 1.25-2x in size o
 
 ## Traps
 
-Everything bold. Six text sizes that are all close together. Labels that are louder than the values they describe.
+Everything bold. Six text sizes that are all close together. Labels that are louder than the values they describe. Making the first thing louder each time the rest gets louder.
 
 ## In VR
 
@@ -46,6 +46,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Visual Hierarchy in UX](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/) (Nielsen Norman Group). Clear definitions with examples.
 - [5 Principles of Visual Design in UX](https://www.nngroup.com/articles/principles-visual-design/) (Nielsen Norman Group). Scale, hierarchy, balance, contrast and Gestalt in one page.
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). "Hierarchy is everything", with concrete tactics.
+- ['God of War Ragnarök': Building the UI for a AAA Sequel](https://www.youtube.com/watch?v=C5gfkeFXDq8) (Zach Bohn (Santa Monica Studio), 2023). How the team gave Kratos room and arranged the menus around him.
 
 Shipped games:
 

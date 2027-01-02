@@ -10,7 +10,7 @@ Your brain hands you a symbol; drawing asks for the shape that is really there. 
 
 ## Use it when
 
-When you draw or model from reference and the result looks childish or generic. Skip it for icons and signs, where a symbol is what you want.
+When you paint, model or animate from a reference and the result looks childish or generic. Skip it for icons, map signs and very simple styles: there the symbol is what you want, because the player has to name the thing at once.
 
 ## Not when
 
@@ -32,7 +32,7 @@ When generating or checking a drawing from reference, compare proportions, angle
 
 ## Traps
 
-Drawing the outline of a thing from memory while the thing sits in front of you. Correcting details when the big proportions are off. Drawing eyelashes one by one, because "eyes have lashes".
+Drawing the outline from memory while the reference sits in front of you. Correcting details when the big proportions are off. Giving every plank, brick and scale the same size and the same wear, because "walls are made of bricks".
 
 ## In VR
 
@@ -43,5 +43,6 @@ Trace proportions at real scale: stand a photo of known height next to the model
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Drawing on the Right Side of the Brain](https://openlibrary.org/works/OL12164892W) (Betty Edwards, 1979). The classic course on drawing perceived shapes; the upside-down exercise comes from here.
+- [Visual Revolution of The Vanishing of Ethan Carter](https://web.archive.org/web/20170115193115/http://www.theastronauts.com/2014/03/visual-revolution-vanishing-ethan-carter/) (Andrzej Poznanski, The Astronauts, 2014). An art director on why game artists look at a photo of a wall and still paint the wall in their head.
 - [Art and Illusion](https://openlibrary.org/works/OL686192W) (E. H. Gombrich, 1960). Why artists start from schemas and correct them against the world.
 - [Drawabox Lesson 1: Lines, Ellipses and Boxes](https://drawabox.com/lesson/1) (Uncomfortable (Irshad Karim)). Structured first exercises for the hand.

@@ -33,7 +33,7 @@ Block out with at most 5 primitives; validate proportion and pose before adding 
 
 ## Traps
 
-Starting with the outline and hoping it turns into a volume. Adding details before the big forms sit right. Drawing solids so lightly that you ignore them two minutes later.
+Starting with the outline and hoping it turns into a volume. Adding details before the big forms sit right. Drawing the solids and then ignoring them two minutes later.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Drawabox Lesson 1: Lines, Ellipses and Boxes](https://drawabox.com/lesson/1) (Uncomfortable (Irshad Karim)). The course is built around construction.
 - [How to Draw](https://designstudiopress.com/products/how-to-draw) (Scott Robertson and Thomas Bertling, 2013). The most rigorous book on constructing objects.
 - [Drawing the Head and Hands](https://openlibrary.org/works/OL11359032W) (Andrew Loomis, 1956). The ball-and-plane head, the best-known construction of all.
+- [Letter from Paul Cézanne to Emile Bernard, 15 April 1904](https://gallerycollections.courtauld.ac.uk/object-ms-1932-sc-1-1) (The Courtauld, 1904). The letter itself, with the line about the cylinder, the sphere and the cone in French.

@@ -11,7 +11,7 @@ Every color is three separate decisions. Background for people (explanation and 
 
 ## Use it when
 
-Whenever somebody says a color is wrong. Name which of the three is off before anyone moves a slider. Fixed brand colors are not yours to adjust.
+Whenever somebody says a color is wrong. Name which of the three is off before anyone moves a slider. Colors that already mean something in the game, such as a team color, stay as they are.
 
 ## Not when
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Munsell color system](https://en.wikipedia.org/wiki/Munsell_color_system) (Wikipedia). The system that gave painters hue, value and chroma.
 - [The Dimensions of Colour](http://www.huevaluechroma.com/) (David Briggs). The most thorough free text on the dimensions of color.
 - [Color and Light: A Guide for the Realist Painter](https://gurneyjourney.blogspot.com/) (James Gurney, 2010). Color for painters, in plain words with many examples.
+- [Dota 2 Workshop — Character Art Guide](https://help.steampowered.com/en/faqs/view/0688-7692-4D5A-1935) (Valve, Value gradient; Value patterning). Why the artists of a shipped game settle value before color.

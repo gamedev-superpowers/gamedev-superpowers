@@ -12,7 +12,7 @@ One dial sits behind almost every rule in art: how different are the parts?. Bac
 
 ## Use it when
 
-When a scene is boring or chaotic and nobody can say which part to change, and when you plan calm and tense areas of a level. Use the narrower lesson once you know that value, color or size is the cause.
+When a scene is boring or chaotic and nobody can say which part to change, and when you plan the calm and the tense areas of a level. A festival, a casino or the last wave of a shooter may be loud everywhere, as long as the player does not have to find anything in it.
 
 ## Not when
 
@@ -34,7 +34,7 @@ List the contrast level (low/med/high) of value, hue, chroma, size, shape, textu
 
 ## Traps
 
-Adding contrast everywhere to make it "pop". Removing all contrast to make it "elegant". Contrast in many properties at the same spot when that spot is not the subject.
+Adding contrast everywhere to make it "pop". Removing all contrast to make it "elegant". Giving the most important enemy a color that half of the background has too. Using hue alone: some players cannot see that difference, so add lightness, size or shape.
 
 ## In VR
 
@@ -45,4 +45,5 @@ Large contrast in motion and brightness at the edge of view tires people. Spend 
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [The Visual Story](https://www.routledge.com/The-Visual-Story-Creating-the-Visual-Structure-of-Film-TV-and-Digital/Block/p/book/9781138014152) (Bruce Block, 2020). Chapter 2 is this idea, applied to space, line, shape, tone, color, movement and rhythm.
+- [Connecting Visuals to Gameplay at Valve](https://cdn.fastly.steamstatic.com/apps/valve/2008/MIGS08_ConnectingVisualsToGameplay.pdf) (Jason Mitchell, 2008, Page 27, Environment Design). A world with less color than the players, so that they stand out.
 - [Picture This: How Pictures Work](https://openlibrary.org/works/OL2732683W) (Molly Bang, 1991). The same idea told with cut paper, in an hour's read.

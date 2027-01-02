@@ -11,7 +11,7 @@ A wheel seen from the side is an ellipse, and it has rules. Background for peopl
 
 ## Use it when
 
-For wheels, cups, rings, columns and shields in 2D art, and for judging drawn or generated pictures. A naive style may flatten the bottom of a cup on purpose.
+For wheels, cups, rings, towers and shields in 2D art, and for judging drawn or generated pictures. A naive style may flatten the bottom of a cup on purpose.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Project circles exactly; the minor axis of the ellipse must align with the proje
 
 ## Traps
 
-Pointy ends. A flat line at the bottom of a cup with a curved rim. The same openness for every ellipse in a stack.
+Pointed ends. An ellipse that is drawn well and turned away from its axle. A flat line at the bottom of a cup with a curved rim. The same openness for every ring of a tower.
 
 ## In VR
 
@@ -46,3 +46,4 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Drawabox Lesson 1: Lines, Ellipses and Boxes](https://drawabox.com/lesson/1) (Uncomfortable (Irshad Karim)). Ellipse drills with common mistakes.
 - [How to Draw](https://designstudiopress.com/products/how-to-draw) (Scott Robertson and Thomas Bertling, 2013). Minor axis, degree and all the constructions.
 - [Elements of perspective](https://www.handprint.com/HP/WCL/tech10.html) (Bruce MacEvoy, handprint). Circles in perspective, with proof.
+- [Paolo Uccello, Scientist of the Day](https://www.lindahall.org/about/news/scientist-of-the-day/paolo-uccello/) (Linda Hall Library, article). The chalice with 32 sides, shown with its folds and creases.

@@ -11,6 +11,10 @@ Get the sharp copy to the camera before the player notices. Background for peopl
 - high resolution mips repeatedly evicted
 - texture streaming pool over budget
 
+## Use it when
+
+When the textures of a level do not fit in the graphics card's memory at full size, which is common in large 3D worlds. Load ahead in the direction the player moves, and set the budget to what the smallest supported card has free. A small game whose textures all fit does better without it, because every texture is then sharp from the first frame.
+
 ## Not when
 
 Keep critical UI resident and avoid streaming tiny assets whose metadata costs dominate.

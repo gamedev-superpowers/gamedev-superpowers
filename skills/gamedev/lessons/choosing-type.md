@@ -44,6 +44,8 @@ Use a face with open shapes and a sturdy weight, drawn with distance fields. Hai
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Fonts Knowledge](https://fonts.google.com/knowledge) (Google Fonts). A free, well-written course on choosing type.
+- [How Pentiment's hand-crafted fonts give pen and ink a voice](https://www.pcgamer.com/how-pentiments-hand-crafted-fonts-give-pen-and-ink-a-voice/) (Wes Fenlon (PC Gamer), 2022). Six typefaces that tell you who is speaking.
+- [How game developers pick their fonts](https://www.pcgamer.com/how-game-developers-pick-their-fonts/) (Lauren Morton (PC Gamer), 2021). Designers on their choices, and on the font that players replaced with mods.
 - [The Elements of Typographic Style](https://openlibrary.org/works/OL854086W) (Robert Bringhurst, 1992). The book typographers quote.
 - [Typography in ten minutes](https://practicaltypography.com/typography-in-ten-minutes.html) (Matthew Butterick). Five decisions that fix most documents.
 - [Thinking with Type](https://openlibrary.org/works/OL2969855W) (Ellen Lupton, 2004). A friendly introduction with great pictures.

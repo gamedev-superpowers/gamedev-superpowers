@@ -58,6 +58,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Pixel Perfect Camera component reference for URP](https://docs.unity3d.com/Manual/urp/2d-pixelperfect-ref.html) (Unity Technologies, Reference Resolution, Grid Snapping and Crop Frame). Walks through integer upscaling, snap-to-pixel cameras and avoiding sub-pixel shimmer.
 - [Real-Time Rendering, 4th ed.](https://www.realtimerendering.com/) (Akenine-Möller, Haines, Hoffman, Pesce, Iwanicki, Hillaire, 2018, Section 6.2, Image Texturing (magnification)). Explains nearest-neighbour sampling and why non-integer ratios produce uneven texel footprints.
 - [Choosing the resolution of your 2D art assets](https://unity.com/blog/engine-platform/choosing-the-resolution-of-your-2d-art-assets) (Unity, blog). Reference resolutions, pixels per unit and scaling for 2D games.
+- [Breaking the NES for Shovel Knight](https://www.gamedeveloper.com/design/breaking-the-nes-for-shovel-knight) (David D'Angelo (Yacht Club Games), 2014). A shipped game that breaks the whole-number rule: 400×240 art shown at 4.5 screen pixels per art pixel at 1080p.
 
 Shipped games:
 

@@ -11,7 +11,7 @@ Change how light crosses a mesh without changing its outline. Background for peo
 
 ## Use it when
 
-Use for rounded props or deliberate facets on stylized models.
+Smooth for round and soft things, flat for crystals and deliberate facets, and by angle for machines, weapons and furniture.
 
 ## Not when
 

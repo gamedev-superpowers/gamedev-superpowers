@@ -47,6 +47,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Color grading](https://en.wikipedia.org/wiki/Color_grading) (Wikipedia). What grading is and how it developed.
 - [The Art of Journey](https://www.gdcvault.com/play/1017799/) (Matt Nava, 2013). A game that tells its story almost entirely in color shifts.
 - [The Art of Firewatch](https://gdcvault.com/play/1023707/The-Art-of) (Jane Ng). Layered color as the look of a whole game.
+- [How color scripting conveyed the emotional arcs of Beast Breaker](https://www.gamedeveloper.com/art/how-color-scripting-conveyed-the-emotional-arcs-of-beast-breaker) (Holly Green, interview with Jemma Salume, 2022). The color script of a shipped game, with its goals and what changed on the second pass.
 
 Shipped games:
 

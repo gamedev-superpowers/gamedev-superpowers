@@ -11,7 +11,7 @@ Harmony by leaving colors out. Background for people (explanation and interactiv
 
 ## Use it when
 
-When assets from several people or packs do not belong together, and when each area needs its own light. Skip it for data colors, team colors and brand systems.
+When assets from several people or packs do not belong together, and when each area needs its own light. Skip it for team colors, rarities and anything else players have to tell apart by hue.
 
 ## Not when
 
@@ -33,7 +33,7 @@ Define a gamut as a center (a0,b0) and radius in OKLab ab. Map each color: ab' =
 
 ## Traps
 
-Choosing a mask, then "just adding" a color outside it for variety. A mask that covers the whole wheel. Forgetting that value still has to do its job.
+Choosing a mask, then adding a color outside it only for variety. A mask that covers the whole wheel. Forgetting that value still has to do its job.
 
 ## In VR
 

@@ -47,3 +47,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Pyle as a Picture Maker](https://www.illustrationhistory.org/essays/pyle-as-a-picture-maker) (Illustration History, Norman Rockwell Museum). An illustrator who chose moments very carefully.
 - [Picture This: How Pictures Work](https://openlibrary.org/works/OL2732683W) (Molly Bang, 1991). How shapes alone create fear.
 - [Pixar in a Box](https://www.khanacademy.org/computing/pixar) (Khan Academy and Pixar). Free lessons on visual storytelling.
+- [Integrating Narrative and Design: A Portal Post-Mortem](https://cdn.fastly.steamstatic.com/apps/valve/2008/GDC2008_PortalPostMortem.pdf) (Kim Swift, Erik Wolpaw, 2008). A character told only by what he left behind.
+  - Verified fact: You were once meant to meet another escaped test subject, the Rat Man. With two artists that was out of reach, so players find his rooms and his writing.

@@ -44,6 +44,7 @@ Align to a curve around the player, with all panels at one distance, so that the
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [Grid Systems in Graphic Design](https://openlibrary.org/works/OL3106695W) (Josef Müller-Brockmann, 1981). The bible of the grid.
+- [Atlus Reveals Design Secrets Behind Persona 5's Distinctive UI](https://www.siliconera.com/atlus-reveals-design-secrets-behind-persona-5s-distinctive-ui/) (Siliconera, 2017). How tilted menus stay readable.
 - [Swiss Style](https://en.wikipedia.org/wiki/Swiss_Style_(design)) (Wikipedia). Where the style comes from.
 - [Composition](https://www.gutenberg.org/ebooks/45410) (Arthur Wesley Dow, 1899). Dividing a rectangle beautifully, a century earlier.
 - [Grids and spacing](https://m3.material.io/foundations/layout/understanding-layout/spacing) (Material Design 3). A modern grid system in practice.

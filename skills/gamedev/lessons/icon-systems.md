@@ -32,7 +32,7 @@ One icon set per product. Fix stroke width, cap style, corner radius and grid. S
 
 ## Traps
 
-Emoji next to line icons. Detailed icons at 16 px. Icons without labels for unusual actions.
+Emoji next to line icons. Detailed icons at 16 px. Icons without names for unusual skills.
 
 ## In VR
 
@@ -43,5 +43,6 @@ Use bolder strokes than on a monitor, and add a label or a tooltip on hover, sin
 This page is a summary. Open a source when a number, a limit or a failure case decides the work and the page does not settle it. Lines marked "Verified fact" were read in the source when the lesson was written. Start with the first.
 
 - [5 Principles of Visual Design in UX](https://www.nngroup.com/articles/principles-visual-design/) (Nielsen Norman Group). Consistency as a visual principle.
+- [Quick Gameplay Thoughts: November 20](https://www.leagueoflegends.com/en-us/news/dev/quick-gameplay-thoughts-nov-20/) (Riot Games, 2020). What had to change in item icons that were hard to read when small.
 - [Understanding Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (W3C). Minimum contrast for icons.
 - [Refactoring UI](https://www.refactoringui.com/) (Adam Wathan and Steve Schoger, 2018). Practical tips on icon size and use.

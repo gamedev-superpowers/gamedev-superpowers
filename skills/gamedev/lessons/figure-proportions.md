@@ -25,7 +25,7 @@ Measured landmarks fall within 3% of the target unless noted. Runnable recipes: 
 
 One proven design with starting values, not a list to copy. Where it gives a formula, take the numbers from the outcome this game needs. Handle every cause of the complaint, including causes this design does not cover, and let the project's conventions and engine overrule it.
 
-Set head count by role: toddler 4, child 5-6, adult 7-7.5, hero 8+, mascot 2-3. Place crotch at 50% height, knees at 25%.
+Set head count by role: baby of 1 year 4, child of 3 years 5, of 5 years 6, of 10 years 7, adult 7.5, hero 8-9, mascot 2-3. Place crotch at 50% height, knees at 25%.
 
 - **Unity:** Humanoid retargeting copies rotations, so a cast with different head counts needs foot and hand IK to stay on the ground and on props.
 - **Unreal:** Set up IK Retargeter chains and retarget poses per body type, so that a cast with different head counts keeps feet and hands in place.

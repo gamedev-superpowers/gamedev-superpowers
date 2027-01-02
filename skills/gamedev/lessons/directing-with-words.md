@@ -46,3 +46,6 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Framed Ink](https://designstudiopress.com/products/framed-ink) (Marcos Mateu-Mestre, 2010). Learn the words for camera and staging.
 - [Art Terms](https://www.tate.org.uk/art/art-terms) (Tate). Look up terms you half know.
 - [Painting with Light](https://openlibrary.org/works/OL3522297W) (John Alton, 1949). A vocabulary of light.
+- [Mirror's Edge Catalyst: Evolving and Creating a Style](https://www.youtube.com/watch?v=0N2-6ZTl5bs) (Jhony Ljungstedt, 2016). How a word like elegant became a list of things to do.
+  - Verified fact: Elegant led to minimal and controlled: brown, dirt and clutter went, and whatever stayed needed a purpose.
+  - Verified fact: The method was to take a street photo, remove dirt, noise and detail, paint it white and add the stylized part.

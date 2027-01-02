@@ -11,6 +11,10 @@ Follow the two highlights that travel across a lock of hair. Background for peop
 - hair has one white band like a helmet
 - blond hair looks gray and dull
 
+## Use it when
+
+For realistic characters seen close up, on strands or on hair cards with a texture of strand directions. Use the two reflected bands first. Add the path through the hair when the game has strong light from behind. Skip the model for small figures and for drawn styles, where a painted band costs nothing and can sit where the artist wants it.
+
 ## Not when
 
 Use a simpler anisotropic highlight on distant clumps.

@@ -61,6 +61,7 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Survey of Texture Mapping](https://doi.org/10.1109/MCG.1986.276672) (Paul S. Heckbert, 1986). Short overview of the mapping and filtering choices.
 - [Physically Based Rendering, 4th ed.](https://pbr-book.org/) (Pharr, Jakob, Humphreys, 2023, Texture sampling and antialiasing (Ch. 10 Textures and Materials)). Rigorous treatment of filter footprints and ray differentials.
 - [Improved Alpha-Tested Magnification for Vector Textures and Special Effects](https://cdn.fastly.steamstatic.com/apps/valve/2007/SIGGRAPH2007_AlphaTestedMagnification.pdf) (Chris Green, 2007). Store a distance field in a low-res texture's alpha, then alpha-test it: sharp text and decals from tiny textures, plus cheap outlines and glows.
+- [Remaking Celeste's Lighting](https://noelberry.ca/posts/celeste_lighting/) (Noel Berry, 2017). One of the makers of Celeste gives the size the game is drawn at, 320 by 180, and rebuilds its lights at that size.
 
 Shipped games:
 

@@ -11,7 +11,7 @@ Roads, arms, glances and shadows all point somewhere. Background for people (exp
 
 ## Use it when
 
-When players or viewers look away from the subject, in key art, vistas and corridors. For finding the way through a whole level, combine it with light and landmarks.
+When players or viewers look away from the goal, in corridors, vistas and key art. For finding the way through a whole level, combine lines with light and landmarks.
 
 ## Not when
 
@@ -33,7 +33,7 @@ List dominant edges, limbs and gaze vectors. At least two should converge within
 
 ## Traps
 
-Lines that meet at an empty place. A character looking out of the frame with no space in front. A strong line cutting the frame into two halves.
+Lines that meet at an empty place. A line that runs out of a corner and takes the eye with it. A character who looks out of the frame with no space in front. Every line aimed at the same spot.
 
 ## In VR
 
@@ -46,3 +46,5 @@ This page is a summary. Open a source when a number, a limit or a failure case d
 - [Framed Ink](https://designstudiopress.com/products/framed-ink) (Marcos Mateu-Mestre, 2010). Lines of force in story frames, page after page.
 - [Pictorial Composition and the Critical Judgment of Pictures](https://www.gutenberg.org/ebooks/26638) (Henry Rankin Poore, 1903). Free chapters on lines, entrances and exits.
 - [The Art of The Witness](https://gdcvault.com/play/1020552/The-Art-of-The-Witness) (Luis Antonio, 2014). How a game leads you with shapes and views.
+- [Invisible Intuition: Blockmesh and Lighting Tips to Guide Players](http://davidshaver.net/DShaver_Invisible_Intuition_DirectorsCut.pdf) (David Shaver, 2018). The hallway with pipes, cones and a cable, step by step in a gray level.
+- [The Last Supper (Leonardo)](https://en.wikipedia.org/wiki/The_Last_Supper_(Leonardo)) (Wikipedia, encyclopedia). Where the lines of the room meet, with sources.

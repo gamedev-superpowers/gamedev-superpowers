@@ -11,6 +11,10 @@ Keep the reflected window separate from the iris beneath it. Background for peop
 - the character’s eyes look dead
 - the iris looks painted on the surface of the eye
 
+## Use it when
+
+For characters whose eyes fill a good part of the screen: dialog, cutscenes, character selection, portraits. Keep a painted spark for background characters and for drawn styles, where artists place it by hand to guide the look of the eye.
+
 ## Not when
 
 Use a painted eye for small characters when gaze and lighting stay fixed.

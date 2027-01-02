@@ -11,7 +11,7 @@ Equal numbers should look equal, and in HSL they don't. Background for people (e
 
 ## Use it when
 
-For generated palettes, team colors, heat maps, ramps and themes in code. Mix light in linear RGB instead: these spaces are for choosing colors, not for physics.
+For generated palettes, team colors, rarities, ramps and themes in code. Mix light in linear RGB instead: these spaces are for choosing colors, not for physics.
 
 ## Not when
 
