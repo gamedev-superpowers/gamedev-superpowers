@@ -22,7 +22,7 @@ OUT = ROOT / "web/public/posters"
 COVERS = ROOT / "web/public/paths"
 COVER_WIDTH = 640
 # Demos with nothing to see at the usual moment, and the second when there is.
-MOMENTS = {"smooth-damping": 1.9, "dot-product": 0.5, "first-read": 0.7, "deformable-snow": 1.2, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9,
+MOMENTS = {"smooth-damping": 1.9, "dot-product": 0.5, "first-read": 7.5, "taste-is-trainable": 3.4, "deformable-snow": 1.2, "path-tracing": 6, "gpu-particles": 8, "composition-and-focal-point": 5, "hardware-limits-as-creative-catalysts": 9,
            "hit-sparks-and-impact-frames": 0.8, "hud-design": 8, "cozy-games": 15}
 # The same for the covers of paths, by path.
 COVER_MOMENTS = {"platformer": 12, "shooter": 2.5, "racing-game": 9}

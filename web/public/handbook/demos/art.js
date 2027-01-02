@@ -80,57 +80,6 @@
     },
   });
 
-  // ---------- Value grouping ----------
-  const linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  const lum = ([r, g, b]) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-  const tint = (rgb, k) => rgb.map((v) => Math.round(U.clamp(v * k, 0, 255)));
-  const css = (rgb) => `rgb(${rgb.join(',')})`;
-  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  function courtyard(c, w, h, o) {
-    const ground = h - 26, tower = [103, 93, 89], wall = [92, 84, 82], windows = tint([255, 176, 92], o.windows), exit = tint([255, 226, 160], o.exit), frame = tint(wall, 1 - o.frame);
-    ['#24394a', '#2d4658', '#3a5565', '#4b6672'].forEach((color, k) => box(c, 0, k * 18, w, h, color));
-    box(c, 0, 46, w, ground - 46, css(wall));
-    for (let x = 0; x < w; x += 12) box(c, x, 41, 6, 6, css(wall));
-    for (const x of [8, w - 38]) { box(c, x, 24, 30, ground - 24, css(tower)); for (let k = 0; k < 3; k++) box(c, x + k * 12, 18, 6, 6, css(tower)); }
-    for (const x of [16, 25, w - 30, w - 21]) for (const y of [34, 54, 74]) box(c, x, y, 5, 8, css(windows));
-    for (const x of [48, w - 53]) box(c, x, 58, 5, 8, css(windows));
-    const cx = w / 2, arch = (half, top, color) => { for (let y = 0; y < half; y++) { const reach = Math.round(Math.sqrt(half * half - (half - y) ** 2)); box(c, cx - reach, top + y, reach * 2, 1, color); } box(c, cx - half, top + half, half * 2, ground - top - half, color); };
-    arch(21, 50, css(frame)); arch(11, 64, css(exit));
-    box(c, 0, ground, w, h - ground, '#3f3836'); box(c, 0, ground, w, 1, '#59514c');
-    c.globalAlpha = 0.3 * o.exit; for (let y = 0; y < h - ground; y++) box(c, cx - 11 - Math.round(y * 0.5), ground + y, 22 + Math.round(y * 0.5) * 2, 1, css(exit)); c.globalAlpha = 1;
-    U.hero(c, cx - 32, h - 8, { h: 15, color: '#6f7d86' });
-    return { exit: ratio(exit, frame), windows: ratio(windows, tower) };
-  }
-  define('value-grouping', {
-    h: 320, fidelity: 'live-sim', params: [range('windows', 'Window brightness', 10, 100, 45, 5, '%'), range('exit', 'Exit brightness', 30, 100, 100, 5, '%'), range('frame', 'Arch shadow', 0, 90, 75, 5, '%')],
-    tip: 'Move the pointer to slide the line', hint: 'The moving line removes the color. Move the pointer over a scene to hold it. The sliders change the right scene.',
-    init: () => ({ t: 0, views: [surface(160, 132), surface(160, 132)], key: '', scenes: null }),
-    update(s, dt) { s.t += dt; },
-    draw(c, s, p, W, H, I) {
-      const key = `${p.windows}|${p.exit}|${p.frame}`;
-      if (s.key !== key) {
-        s.key = key;
-        s.scenes = [{ windows: 1, exit: 0.85, frame: 0.1 }, { windows: p.windows / 100, exit: p.exit / 100, frame: p.frame / 100 }].map((look, i) => {
-          const view = s.views[i], vc = view.getContext('2d');
-          vc.clearRect(0, 0, 160, 132);
-          return { view, ...courtyard(vc, 160, 132, look) };
-        });
-      }
-      const scenes = s.scenes;
-      U.clear(c, H);
-      U.pair(c, H, scenes.map(({ exit, windows }, i) => {
-        const wins = exit > windows * 1.5;
-        return { label: i ? 'one bright spot' : 'everything is bright', good: wins, verdict: `exit contrast ${exit.toFixed(1)}, windows ${windows.toFixed(1)}`, caption: wins ? 'the exit is the strongest light, so the eye goes there first' : 'the windows shout as loud as the exit' };
-      }), (c, w, top, base, i) => {
-        const { x, y, inside } = I.mouse, over = inside && x >= i * w && x < (i + 1) * w && y > top;
-        const split = Math.round((over ? x - i * w : w * (0.5 - 0.48 * Math.cos(s.t * 0.7))) / 2) * 2;
-        U.blit(c, scenes[i].view, 0, top, w, base - top);
-        c.save(); c.beginPath(); c.rect(0, top, split, base - top); c.clip(); c.filter = 'grayscale(1)'; U.blit(c, scenes[i].view, 0, top, w, base - top); c.restore();
-        box(c, split, top, 2, base - top, ink);
-      });
-    },
-  });
-
   // ---------- Integer pixel scaling ----------
   const sprite = ['.......kkk......', '.....kkrrk......', '....krrrrrk.....', '...krrrrrrrk....', '..krrkkkkkrrk...', '..krkskskskrk...', '..krkssssskrk...', '...krrrrrrrk....', '..kbbrryrrbbk...', '.kbbbbbybbbbbk..', '.kskbbbbbbbksk..', '..kkyyyyyyykk...', '...kbbbbbbbk....', '...kbbkkkbbk....', '...kkkk.kkkk....', '................'];
   const inks = { k: '#211a1a', r: '#e08a45', s: '#f1bd92', b: '#5d4f78', y: '#f3cb69' };
