@@ -1313,37 +1313,37 @@ void main(){
     return nW;
   }
   define('gpu-architecture', {
-    h: 330,
+    h: 400,
     fidelity: 'model',
     modelNote: 'A cycle-by-cycle model of one warp scheduler (one issue per cycle, fixed memory latency, register-limited occupancy) with round numbers from current GPUs; it runs in JavaScript and is not a measurement of your GPU.',
-    hint: 'Each row is one warp: 32 threads that run the same instruction together. The scheduler can issue one instruction per cycle, so it hunts for a warp that is not waiting. Every warp loads from memory (orange), then needs that value for its next few math instructions, so it sleeps for hundreds of cycles (dark). With many warps resident, another one is always ready and the math units stay busy (green). Give each thread more registers and fewer warps fit, the gaps open up, and the same code runs slower. That is occupancy.',
+    hint: 'Both halves run the same shader. Each row is one warp, a group of 32 threads. It asks memory for a value, sleeps until the answer comes (dark), then does its math (green). The bar under the rows is what the math units do in total. Give each thread more registers and fewer warps fit, so there is nobody to switch to and the bar turns pink.',
     params: [
-      { k: 'regs', label: 'Registers per thread', min: 24, max: 255, step: 1, v: 32 },
+      { k: 'regs', label: 'Top: registers per thread', min: 24, max: 255, step: 1, v: 96 },
       { k: 'lat', label: 'Memory latency', min: 50, max: 800, step: 10, v: 400, unit: ' cycles' },
       { k: 'alu', label: 'Math instructions per load', min: 1, max: 60, step: 1, v: 24 },
     ],
-    init: () => ({ acc: 0, rr: 0 }),
-    update(S, dt) { S.acc += dt * 700; },
+    init(P) { const S = { L: [0, 1].map(() => ({ acc: HIST, rr: 0 })) }; this.update(S, 0, P); return S; },
+    update(S, dt, P) { S.L.forEach((s, i) => { s.acc += dt * 350; gaSim({ ...P, regs: i ? 32 : P.regs }, s); }); },
     draw(ctx, S, P, W, H) {
       U.clear(ctx, H);
-      const nW = gaSim(P, S), busy = S.hist.length ? S.hist.reduce((a, r) => a + (r.some((v) => v === 1 || v === 4) ? 1 : 0), 0) / S.hist.length : 0;
-      const ideal = Math.min(1, nW * (P.alu + 1) / (P.lat + P.alu + 1));
-      U.lanes(ctx, H, [{ label: `${nW} warps fit (${nW * 32} threads) at ${P.regs} registers each`, good: busy > 0.8,
-        verdict: `math units busy ${Math.round(busy * 100)}% · best possible ${Math.round(ideal * 100)}%`,
-        caption: busy > 0.8 ? 'Enough warps to cover the memory latency: while some wait, others compute.' : `Each warp waits ${P.lat} cycles per load but brings only ${P.alu + 1} instructions of work; ${Math.ceil((P.lat + P.alu + 1) / (P.alu + 1))} warps would hide it. Use fewer registers or do more math per load.` }], () => {});
-      const x0 = 64, x1 = W - 12, y0 = TOP + 14, rowH = Math.min(14, (H - y0 - 64) / MAXW), cw = (x1 - x0) / HIST;
-      const col = [C.bg2, C.good, '#2a3431', C.bg2, C.accent];
-      for (let i = 0; i < MAXW; i++) {
-        const y = y0 + i * rowH;
-        U.text(ctx, i < nW ? `warp ${i}` : '', 12, y + rowH - 3, C.mute, 9);
-        if (i >= nW) { ctx.fillStyle = '#121a18'; ctx.fillRect(x0, y + 1, x1 - x0, rowH - 2); continue; }
-        ctx.fillStyle = col[2]; ctx.fillRect(x0, y + 1, x1 - x0, rowH - 2);
-        S.hist.forEach((r, k) => { const v = r[i]; if (v === 3 || v === 2) return; ctx.fillStyle = col[v]; ctx.fillRect(x0 + k * cw, y + 1, Math.max(1, cw), rowH - 2); });
-      }
-      const yb = y0 + MAXW * rowH + 10;
-      U.text(ctx, 'issue', 12, yb + 10, C.mute, 10);
-      ctx.fillStyle = C.bad; ctx.fillRect(x0, yb, S.hist.length * cw, 12); S.hist.forEach((r, k) => { if (r.some((x) => x === 1 || x === 4)) { ctx.fillStyle = C.good; ctx.fillRect(x0 + k * cw, yb, Math.max(1, cw), 12); } });
-      let lx = x0; [['math', C.good], ['memory load', C.accent], ['waiting', '#2a3431'], ['no slot: registers full', '#121a18'], ['nothing issued', C.bad]].forEach(([n, c]) => { ctx.fillStyle = c; ctx.fillRect(lx, yb + 22, 9, 9); U.text(ctx, n, lx + 14, yb + 30, C.mute, 10); ctx.font = U.font(10.6); lx += ctx.measureText(n).width + 34; });
+      const works = (row) => row.some((v) => v === 1 || v === 4), needed = Math.ceil((P.lat + P.alu + 1) / (P.alu + 1));
+      const lanes = S.L.map((s, i) => {
+        const fit = s.W.length, busy = s.hist.length ? s.hist.filter(works).length / s.hist.length : 0;
+        return { label: `${i ? 32 : P.regs} registers per thread: ${fit} warp${fit === 1 ? '' : 's'} fit`, good: !!i, verdict: `math units busy ${Math.round(busy * 100)}%`, verdictGood: busy > 0.8,
+          caption: busy > 0.8 ? 'while some warps wait for memory, another one is always ready' : `about ${needed} warps would be needed to fill the wait for memory` };
+      });
+      U.lanes(ctx, H, lanes, (c, w, h, i) => {
+        const s = S.L[i], left = U.phone ? 78 : 64, wide = w - 12 - left, cw = wide / HIST, rowH = 7, top = TOP + 8, bar = top + MAXW * rowH + 6;
+        for (let k = 0; k < MAXW; k++) { c.fillStyle = k < s.W.length ? '#2f3d3a' : C.bg2; c.fillRect(left, top + k * rowH, wide, rowH - 1); }
+        c.fillStyle = C.bad; c.fillRect(left, bar, wide, 14);
+        // one rectangle per run of equal cycles, so the picture stays light to draw
+        const run = (at, color, y, tall) => { let from = -1; for (let n = 0; n <= s.hist.length; n++) { const on = n < s.hist.length && at(s.hist[n]); if (on && from < 0) from = n; if (!on && from >= 0) { c.fillStyle = color; c.fillRect(left + from * cw, y, Math.max(color === C.yellow ? 3 : 1.5, (n - from) * cw), tall); from = -1; } } };
+        s.W.forEach((_, k) => { run((row) => row[k] === 1, C.good, top + k * rowH, rowH - 1); run((row) => row[k] === 4, C.yellow, top + k * rowH, rowH - 1); });
+        run(works, C.good, bar, 14);
+        U.text(c, 'warps', left - 8, top + 12, C.mute, 11, 'right'); U.text(c, 'total', left - 8, bar + 11, C.mute, 11, 'right');
+        let x = left;
+        (i ? [['math', C.good], ['asks memory', C.yellow], ['waiting', '#2f3d3a']] : [['no room for a warp', C.bg2], ['nothing to do', C.bad]]).forEach(([name, color]) => { U.shape(c, x, bar + 23, 9, 9, color, C.line); U.text(c, name, x + 14, bar + 32, C.mute, 11); c.font = U.font(11); x += c.measureText(name).width * (U.phone ? 1.6 : 1) + 36; });
+      });
     },
   });
 

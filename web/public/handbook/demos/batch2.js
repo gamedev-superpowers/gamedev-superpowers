@@ -320,7 +320,8 @@
 
   // ---------- Data-oriented design ----------
   define('data-oriented-design', {
-    h: 400, hint: 'Every square is one small block of memory. The robot visits what the loop needs to move every object.',
+    h: 400, fidelity: 'model', modelNote: 'The blocks touched and the ones that were ready in time are counted on a small cache of eight lines. The milliseconds are worked out, not measured: about 82 ns for a block from main memory and about 1 ns for one that was fetched ahead.',
+    hint: 'Every square is one small block of memory. The robot visits what the loop needs to move every object. Pink means it had to wait. Make the objects larger and only the top lane changes.',
     params: [{ k: 'n', label: 'Entities', min: 3, max: 6, step: 0.25, v: 5, fmt: (v) => Math.round(10 ** v).toLocaleString('en') }, { k: 'obj', label: 'Object size', type: 'select', options: ['64 B', '128 B', '256 B', '512 B'], v: '256 B' },
       { k: 'heap', label: 'Top lane', type: 'select', options: ['objects scattered on the heap', 'objects packed in one array'], v: 'objects scattered on the heap' }],
     init: () => ({ t: 0, i: 0, acc: 0, cacheA: [], cacheB: [], hitA: 0, missA: 0, hitB: 0, missB: 0, flash: [] }),

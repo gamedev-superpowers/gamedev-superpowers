@@ -133,18 +133,113 @@
     points.forEach(([x, y]) => { if (y < WATER + 10) { U.circle(ctx, x, y - 3, size + 1.5, '#ffffff'); U.circle(ctx, x, y - 3, size, color); } });
   }
 
+  // ---------- The other three questions, each answered twice side by side ----------
+  const SHOWS = ['jumping off', 'who moves first', 'going up', 'against a wall'];
+  const SPONGE = { w: 84, h: 40 }, CARRY = { at: 62, wall: 180 }, PUSH = { at: 168, wall: 232 }, UPMAX = 130, LEDGE = { x: 176, up: 212 }, CYCLE = 5;
+  // Who moves first: where the duck is after step n, and how long one step takes on the screen.
+  const berth = (n) => 118 + 62 * Math.sin(n * 0.35), SLOW = 1.1;
+  const lifted = (t) => 50 + 45 * (1 - Math.cos(t * 3.4 + 3.6)); // height of the lift, at most 153 px/s
+  const pushed = (t) => 20 + 62 * (1 - Math.cos(t * 2 * Math.PI / CYCLE));
+  const pairStart = () => [0, 1].map((i) => ({ x: i ? PUSH.at : 20 + CARRY.at, up: lifted(0), vy: 0, on: true, from: 0, top: 0, stopped: false, crushed: 0 }));
+
+  function pairStep(S, show) {
+    const t = S.clock2, next = t + STEP; S.clock2 = next;
+    if (show === 'going up') {
+      if (next > 4.2) { S.clock2 = 0; S.pair = pairStart(); return; }
+      const up = lifted(next), v = (up - lifted(t)) / STEP;
+      S.pair.forEach((b, i) => {
+        if (b.on === true) {
+          b.up = up; // the rider goes along before it does anything of its own
+          if (b.jumped == null && t > 1 && v > 150) { b.on = false; b.jumped = v; b.from = up; b.x = 120; b.vy = JUMP + (i ? U.clamp(v, 0, UPMAX) : 0); }
+        } else if (!b.on) {
+          const before = b.up; b.vy -= G * STEP; b.up += b.vy * STEP; b.x += RUN * STEP; b.top = Math.max(b.top, b.up - b.from);
+          if (b.x + BOX / 2 > LEDGE.x && before < LEDGE.up) b.x = LEDGE.x - BOX / 2;
+          if (b.vy < 0 && b.x + BOX / 2 > LEDGE.x && b.up <= LEDGE.up && before >= LEDGE.up) { b.up = LEDGE.up; b.on = 'ledge'; }
+          else if (b.vy < 0 && b.up <= up) { b.up = up; b.on = true; }
+        }
+      });
+    } else {
+      if (next > CYCLE) { S.clock2 = 0; S.pair = pairStart(); return; }
+      const x = pushed(next), move = x - pushed(t), [rider, other] = S.pair;
+      rider.x += move; // carried
+      if (rider.x + BOX / 2 > CARRY.wall) { rider.x = CARRY.wall - BOX / 2; rider.stopped = true; }
+      const over = x + SPONGE.w - (other.x - BOX / 2);
+      if (over > 0 && !other.crushed) { other.pushed = true; if (other.x + over + BOX / 2 > PUSH.wall) { other.x = PUSH.wall - BOX / 2; other.crushed = next; } else other.x += over; }
+    }
+  }
+
+  function tiles(c, w, top, base) {
+    c.fillStyle = '#8fc7c4'; c.fillRect(0, top, w, base - top);
+    c.save(); c.beginPath(); c.rect(0, top, w, base - top); c.clip();
+    for (let y = 0; y < 9; y++) for (let x = 0; x < 8; x++) { const r = U.hash(x, y, 9); c.fillStyle = r > 0.9 ? '#f6c9b6' : r > 0.5 ? '#b9e0da' : '#aed9d4'; c.beginPath(); c.roundRect(x * 48 - 14, top + y * 48 - 20, 45, 45, 4); c.fill(); }
+    c.restore();
+  }
+  function ceramic(c, x, y, w, h) { c.fillStyle = '#e4dccd'; c.beginPath(); c.roundRect(x, y, w, h, 7); c.fill(); c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(x, y, w, Math.min(h, 14), 6); c.fill(); }
+  function sponge(c, x, y) {
+    c.fillStyle = '#e0a52a'; c.beginPath(); c.roundRect(x, y, SPONGE.w, SPONGE.h, 7); c.fill(); c.fillStyle = '#ffd057'; c.beginPath(); c.roundRect(x, y, SPONGE.w, SPONGE.h - 7, 7); c.fill();
+    for (let k = 0; k < 9; k++) U.circle(c, x + 9 + k * 8.4, y + 10 + U.hash(k, 3) * 17, 1.6 + U.hash(k, 5) * 2, '#d9981f');
+  }
+
+  function drawPair(ctx, S, show) {
+    U.clear(ctx, H);
+    const n = Math.floor(S.slow / SLOW), part = (S.slow % SLOW) / SLOW, [a, b] = S.pair, lag = Math.abs(berth(n) - berth(n - 1));
+    const panels = show === 'who moves first' ? [
+      { label: 'robot first, then the duck', good: false, verdict: `${Math.round(lag)} px off its mark`, caption: 'The robot can only copy the last move of the duck, so it is always one step behind.' },
+      { label: 'duck first, then the robot', good: true, verdict: '0 px off its mark', caption: 'The robot is carried by the move that the duck has just made.' },
+    ] : show === 'going up' ? [
+      { label: 'forgets the lift', good: false, verdict: a.jumped ? `jumps ${Math.round(a.top)} px high` : 'rides up', caption: 'The same jump as from the floor: the ledge is out of reach.' },
+      { label: 'adds the lift', good: true, verdict: b.jumped ? `jumps ${Math.round(b.top)} px high` : 'rides up', caption: `The upward speed goes into the jump, at most ${UPMAX} px/s. On the way down nothing is added.` },
+    ] : [
+      { label: 'on top: carried', good: true, verdict: a.stopped ? 'stopped by the wall, unhurt' : 'moves along', caption: 'A wall may stop a rider. The sponge slides on underneath.' },
+      { label: 'in the way: pushed', good: b.crushed ? false : null, verdict: b.crushed ? 'no room left: crushed' : b.pushed ? 'shoved by the front edge' : 'about to be pushed', caption: 'With a wall behind it there is no room, and your game has to say what happens then.' },
+    ];
+    U.pair(ctx, H, panels, (c, w, top, base, i) => {
+      const robot = S.pair[i], floor = base - 30; tiles(c, w, top, base);
+      const hero = (x, y, more) => U.hero(c, x, y, { h: TALL, color: '#74d6a0', face: 1, ...more });
+      if (show === 'who moves first') {
+        const first = U.clamp(part / 0.28, 0, 1), second = U.clamp((part - 0.33) / 0.28, 0, 1), drawn = part > 0.66, y = base - 74;
+        const dx = U.lerp(berth(n - 1), berth(n), i ? first : second), rx = (i ? U.lerp(berth(n - 1), berth(n), second) : U.lerp(berth(n - 2), berth(n - 1), first)) + 42;
+        c.fillStyle = '#5fb4c8'; c.fillRect(0, y + 22, w, base - y - 22);
+        duck(c, dx, y, 0, 1);
+        c.fillStyle = C.bad; c.fillRect(dx + 30, y - 1, 24, 5);
+        hero(rx, y); c.fillStyle = '#3f9dbb'; c.fillRect(0, y + 36, w, base - y - 36);
+        const who = i ? ['duck', 'robot'] : ['robot', 'duck'];
+        who.forEach((name, k) => U.tag(c, w / 2, top + 30 + k * 26, `${k + 1}. the ${name} moves`, (k ? part >= 0.33 && !drawn : part < 0.33) ? C.yellow : C.mute));
+        U.tag(c, w / 2, top + 82, '3. the picture is drawn', drawn ? C.ink : C.mute);
+        if (drawn) { c.strokeStyle = '#ffffff'; c.lineWidth = 4; c.strokeRect(dx - 24, y - 62, 150, 112); c.lineWidth = 1; }
+      } else if (show === 'going up') {
+        const up = lifted(S.clock2), y = floor - up, x = 78;
+        c.fillStyle = '#7fb3b4'; c.fillRect(x + 38, y + 8, 8, base - y); ceramic(c, LEDGE.x, floor - LEDGE.up, w - LEDGE.x + 12, 20);
+        ceramic(c, -8, floor, w + 16, 50); sponge(c, x, y);
+        if (robot.jumped) { c.setLineDash([5, 5]); c.strokeStyle = i ? '#1f8f6a' : '#d8447c'; c.lineWidth = 2; c.beginPath(); c.moveTo(24, floor - robot.from - robot.top); c.lineTo(LEDGE.x - 6, floor - robot.from - robot.top); c.stroke(); c.setLineDash([]); c.lineWidth = 1; }
+        hero(robot.x, floor - robot.up, { air: !robot.on });
+      } else {
+        const x = pushed(S.clock2), y = floor - SPONGE.h; ceramic(c, -8, floor, w + 16, 50);
+        sponge(c, x, y);
+        if (i) { ceramic(c, PUSH.wall, top - 10, w - PUSH.wall + 12, floor - top + 10); const room = PUSH.wall - x - SPONGE.w; if (robot.crushed) { const since = S.clock2 - robot.crushed; hero(PUSH.wall - Math.max(4, Math.min(room, BOX)) / 2, floor, { sx: U.clamp(room / BOX, 0.2, 1), hurt: true }); if (since < 0.35) U.burst(c, PUSH.wall - 10, floor - 26, 14 + since * 60, '#ffffff', 9, 1); } else hero(robot.x, floor); }
+        else { ceramic(c, CARRY.wall, top - 10, w - CARRY.wall + 12, floor - SPONGE.h - 6 - top + 10); hero(robot.x, y); }
+      }
+    });
+  }
+
   define('moving-platforms', {
     h: H,
-    hint: 'Jump from the duck near the far side. Its speed is added to the jump, which is enough to reach the shelf. Switch that off, or let the duck slide out from under the robot.',
+    hint: 'The duck carries the robot, and its speed goes into the jump. The pink dots are the same jump without that speed. Then change what to watch: who moves first, a ride upward, and a robot between a platform and a wall.',
+    fidelity: 'model', modelNote: 'The rules run as written in the lesson. “Who moves first” shows about one step per second instead of sixty, with a duck that moves up to 22 px in a step, so that the delay of one step can be seen.',
     play: { controls: 'left, right and up, or press beside or above the robot', tap: 'steer' },
     params: [
+      { k: 'show', label: 'What to watch', type: 'select', options: SHOWS, v: SHOWS[0] },
       { k: 'keep', label: 'Jump keeps the duck speed', type: 'bool', v: true },
       { k: 'carry', label: 'Duck carries its rider', type: 'bool', v: true },
       { k: 'speed', label: 'Duck speed', min: 60, max: 260, step: 10, v: 170, unit: ' px/s' },
       { k: 'cap', label: 'Most it can add', min: 0, max: 250, step: 10, v: 250, unit: ' px/s' },
     ],
-    init: (P) => ({ t: 0, left: 0, clock: -0.85, hero: { ...start(), x: 80 }, duck: path(-0.85, P), v: 0, ghost: null, real: null, age: 9, said: 0, from: null, beat: 0, won: 0, bits: [], ring: null, jump: 0, speed: P.speed }),
+    visible: (p, P) => p.k === 'show' || P.show === SHOWS[0],
+    init: (P) => ({ show: P.show, pair: pairStart(), clock2: 0, slow: SLOW * 4, t: 0, left: 0, clock: -0.85, hero: { ...start(), x: 80 }, duck: path(-0.85, P), v: 0, ghost: null, real: null, age: 9, said: 0, from: null, beat: 0, won: 0, bits: [], ring: null, jump: 0, speed: P.speed }),
     update(S, dt, P, I) {
+      if (P.show !== S.show) { S.show = P.show; S.pair = pairStart(); S.clock2 = 0; S.slow = SLOW * 4; S.left = 0; }
+      if (P.show === 'who moves first') { S.slow += dt; return; }
+      if (P.show !== SHOWS[0]) { S.left = Math.min(S.left + dt, 0.1); while (S.left >= STEP) { S.left -= STEP; pairStep(S, P.show); } return; }
       S.t += dt; S.left = Math.min(S.left + dt, 0.1); S.age += dt; S.jump -= dt;
       // The path is a function of time, so a new speed keeps the phase instead of moving the duck in one frame.
       if (S.speed !== P.speed) { S.clock *= S.speed / P.speed; S.speed = P.speed; }
@@ -165,6 +260,7 @@
       U.fx.step(S.bits, dt);
     },
     draw(ctx, S, P) {
+      if (P.show !== SHOWS[0]) { drawPair(ctx, S, P.show); return; }
       if (!bath) paint();
       ctx.drawImage(bath, 0, 0, W, H);
       const b = S.hero, d = S.duck;

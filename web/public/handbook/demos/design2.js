@@ -317,12 +317,13 @@
         pts.forEach(([x, y], k) => { if (k % 2 === 0 && y < 300) ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); });
         ctx.setLineDash([4, 4]); ctx.strokeStyle = C.accent + '88'; ctx.beginPath(); ctx.moveTo(18, top + 0.5); ctx.lineTo(w, top + 0.5); ctx.stroke(); ctx.setLineDash([]);
         U.trail(ctx, S.trail.map(([x, y]) => [x, y - 14]), C.info, 2);
-        if (S.apex) { U.circle(ctx, S.apex.x, S.apex.y - 14, 4, C.good); U.tag(ctx, S.apex.x, S.apex.y - 32, `${S.apex.h.toFixed(1)} tiles`, C.good); }
+        if (S.apex) { U.circle(ctx, S.apex.x, S.apex.y - 14, 4, C.good); U.tag(ctx, S.apex.x, S.apex.y - 32, `${S.apex.h.toFixed(1)} tiles${S.apex.h < P.h - 0.3 ? ', button let go early' : ''}`, C.good); }
         U.shadow(ctx, b.x, b.g ? b.y : 300, b.g ? 0 : 300 - b.y, 18);
         U.hero(ctx, b.x, b.y, heroOpts(b, C.info, b.g ? 0 : -U.clamp(-b.vy / 3000, -0.12, 0.12)));
         U.fx.draw(ctx, S.fx);
         // velocity sparkline: rise and fall times
         U.panel(ctx, w - 150, 40, 136, 56);
+        U.text(ctx, 'speed: up, then down', w - 14, 110, C.ink, 10, 'right');
         const vpts = []; for (let s = 0; s <= P.t + down; s += 0.01) vpts.push(s <= P.t ? T.v0 - T.g * s : -T.g * P.fall * (s - P.t));
         const span = P.t + down, X = (s) => w - 142 + (s / Math.max(0.4, span)) * 120, Y = (v) => 68 - (v / T.v0) * 22;
         ctx.fillStyle = C.line; ctx.fillRect(w - 142, 68, 120, 1);

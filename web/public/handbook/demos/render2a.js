@@ -157,8 +157,8 @@
 
   define('rasterization',{
     h:312,tip:'Drag the top right corner of the cloth',
-    hint:'White squares mark double hits. The diagonal crosses sample centers exactly. Change the depth ratio to see the corner colors redistribute.',
-    params:[toggle('both','Both triangles accept ties',true),slider('depth','Far / near depth',1,8,3,.25)],
+    hint:'Two triangles make one cloth. On the left both of them keep the pixels on the seam, so those are drawn twice (white). On the right each pixel has one owner. Then raise the depth: the far corners move away, and only the right side counts that in when it blends the colors.',
+    params:[toggle('both','Both triangles accept ties',true),slider('depth','How much farther the far corners are',1,8,1,.25)],
     init:start,update:drag,
     draw(c,s,p,w,h){
       const a=[3,2], b=[s.x==null?26+motion(s)*3:clamp((s.x%320)/10,16,31),s.y==null?2:clamp((s.y-28)/10,.5,10)], d=[23,22], e=[3,22];
@@ -169,7 +169,7 @@
         const x=a[0]+(y-a[1])*(d[0]-a[0])/(d[1]-a[1]);
         if(x%1===.5 && triangles.every(q=>weights(q,x,y,true))) doubles++;
       }
-      const panels=[panel('Screen weights',doubles+' samples shaded twice','Shared samples turn white when both edges accept zero.'),panel('Corrected for depth','0 samples shaded twice','Divide by clip w and renormalize. Only one triangle owns the seam.',true)];
+      const panels=[panel(p.both?'both triangles keep the seam':'one owner per pixel',doubles+' pixels drawn twice',p.depth>1?'The colors are blended as if the cloth were flat on the screen.':'On a see-through cloth these pixels show as a bright line.',p.both?false:null),panel(p.depth>1?'one owner, and depth counted':'one owner per pixel','0 pixels drawn twice',p.depth>1?'Each corner is divided by its depth first, so the near ones count for more.':'The top-left rule gives each pixel on the seam to one triangle.',true)];
       U.pair(c,h,panels,(g,w,t,base,i)=>{
         rect(g,0,t,w,base-t,C.bg2);
         for(let y=0;y<25;y++) for(let x=0;x<32;x++){
@@ -187,17 +187,17 @@
 
   define('visibility-buffer',{
     h:312,tip:'Drag the front sail across the back one',
-    hint:'The first pass writes one triangle ID per sample. The second reads that ID, fetches three corners and reconstructs stripes. The totals exclude depth.',
-    params:[slider('bytes','G-buffer bytes per sample',8,32,16,4)],
+    hint:'The first pass writes one number per pixel: which triangle is in front. The second pass reads that number and paints the stripes. The dashed part of the back sail is never painted, because the front sail won there. Move the front sail to hide more of it.',
+    params:[slider('bytes','Bytes per pixel of an ordinary G-buffer',8,32,16,4)],
     init:start,update:drag,
     draw(c,s,p,w,h){
       const x=19+motion(s)*12;
       const triangles=[[[6,4],[55,39],[6,39]],[[x,45],[x+13,8],[x+32,45]]];
-      const ids=new Uint32Array(64*50);
+      const ids=new Uint32Array(64*50); let hidden=0;
       for(let j=0;j<50;j++) for(let i=0;i<64;i++)
-        triangles.forEach((q,k)=>{ if(weights(q,i+.5,j+.5)) ids[j*64+i]=k+1; }); // back to front
-      U.pair(c,h,[panel('Visibility · 32-bit IDs',ids.byteLength+' bytes','Later, nearer geometry overwrites the earlier ID.'),
-        panel('Material resolve','G-buffer alternative · '+ids.length*p.bytes+' bytes','The resolve only shades the winner.')],(g,w,t,b,k)=>{
+        triangles.forEach((q,k)=>{ if(weights(q,i+.5,j+.5)) { if(ids[j*64+i]) hidden++; ids[j*64+i]=k+1; } }); // back to front
+      U.pair(c,h,[panel('first: who is in front?','4 bytes per pixel, not '+p.bytes,'One color is one triangle. Nothing has been painted yet.'),
+        panel('then: paint the winners',hidden+' hidden pixels not painted','An ordinary G-buffer drawn back to front paints those too.',true)],(g,w,t,b,k)=>{
         rect(g,0,t,w,b-t,C.bg2);
         ids.forEach((id,n)=>{
           if(!id)return;
@@ -209,6 +209,7 @@
           }
           rect(g,x*5,t+y*5,5,5,col);
         });
+        if(k) { g.setLineDash([6,5]); line(g,[...triangles[0],triangles[0][0]].map(([x,y])=>[x*5,t+y*5]),C.ink,1.5); g.setLineDash([]); }
       });
     }
   });

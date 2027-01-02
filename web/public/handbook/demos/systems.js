@@ -77,8 +77,10 @@
 
   // ---------- Steering behaviors ----------
   const ROCKS = [[200, 70, 18], [250, 125, 22], [330, 60, 16], [380, 115, 20], [440, 80, 14], [300, 160, 12]];
+  // RESPONSE, 1/s: below 4 * top speed / slowing radius (4 * 120 / 50) a robot overshoots the flag and circles it.
+  const RESPONSE = 10, APART = 120;
   define('steering-behaviors', {
-    h: 440, tip: 'Move the pointer to carry the flag', hint: 'Robots walk to the flag. Move the pointer over a picture to carry the flag yourself.',
+    h: 440, tip: 'Move the pointer to carry the flag', hint: 'Robots walk to the flag. Follow the first robot below: the white line is the speed it wants, the yellow line is the small push that turns its real speed toward it. Inside the dotted ring it wants less and less, so it brakes.',
     params: [{ k: 'n', label: 'Units', min: 1, max: 40, step: 1, v: 16, reset: true }, { k: 'force', label: 'Max force', min: 50, max: 1500, step: 25, v: 450, unit: ' px/s²' },
       { k: 'slow', label: 'Arrive: slowing radius', min: 0, max: 10, step: 0.5, v: 5, unit: ' unit widths' }, { k: 'sep', label: 'Separation radius', min: 0, max: 5, step: 0.25, v: 2.25, unit: ' unit widths' },
       { k: 'avoid', label: 'Obstacle avoidance', type: 'bool', v: true }, { k: 'show', label: 'Show forces', type: 'bool', v: true }],
@@ -90,10 +92,10 @@
         const dx = S.tg[0] - u.x, dy = S.tg[1] - u.y, d = Math.hypot(dx, dy) || 1e-6; u.f = [0, 0]; u.des = [0, 0];
         if (i === 0) { if (d > 3) { u.vx = (dx / d) * MS; u.vy = (dy / d) * MS; } else u.vx = u.vy = 0; }
         else {
-          const sr = P.slow * UW, sp = sr > 0 && d < sr ? MS * (d / sr) : MS; u.des = [(dx / d) * sp, (dy / d) * sp]; let fx = u.des[0] - u.vx, fy = u.des[1] - u.vy;
-          const R = P.sep * UW; us.forEach((o) => { if (o === u) return; const ox = u.x - o.x, oy = u.y - o.y, od = Math.hypot(ox, oy); if (od > 0 && od < R) { fx += (ox / od) * (R - od) * 40; fy += (oy / od) * (R - od) * 40; } });
+          const sr = P.slow * UW, sp = sr > 0 && d < sr ? MS * (d / sr) : MS; u.des = [(dx / d) * sp, (dy / d) * sp]; let fx = (u.des[0] - u.vx) * RESPONSE, fy = (u.des[1] - u.vy) * RESPONSE;
+          const R = P.sep * UW; us.forEach((o) => { if (o === u) return; const ox = u.x - o.x, oy = u.y - o.y, od = Math.hypot(ox, oy); if (od > 0 && od < R) { fx += (ox / od) * (R - od) * APART; fy += (oy / od) * (R - od) * APART; } });
           if (P.avoid) { const v = Math.hypot(u.vx, u.vy) || 1, hx = u.vx / v, hy = u.vy / v, look = 30 + v * 0.5;
-            for (const [rx, ry, rr] of ROCKS) { const ox = rx - u.x, oy = ry - u.y, ahead = ox * hx + oy * hy, side = ox * -hy + oy * hx; if (ahead > 0 && ahead < look + rr && Math.abs(side) < rr + 8) { const push = (1 - ahead / (look + rr)) * 900, s = side > 0 ? -1 : 1; fx += -hy * push * s; fy += hx * push * s; } } }
+            for (const [rx, ry, rr] of ROCKS) { const ox = rx - u.x, oy = ry - u.y, ahead = ox * hx + oy * hy, side = ox * -hy + oy * hx; if (ahead > 0 && ahead < look + rr && Math.abs(side) < rr + 8) { const push = (1 - ahead / (look + rr)) * 2400, s = side > 0 ? -1 : 1; fx += -hy * push * s; fy += hx * push * s; } } }
           u.f = [fx, fy]; const fl = Math.hypot(fx, fy); if (fl > P.force) { fx = (fx / fl) * P.force; fy = (fy / fl) * P.force; }
           u.vx += fx * dt; u.vy += fy * dt; const vl = Math.hypot(u.vx, u.vy); if (vl > MS) { u.vx = (u.vx / vl) * MS; u.vy = (u.vy / vl) * MS; }
         }
@@ -101,7 +103,7 @@
         for (const [rx, ry, rr] of ROCKS) { const ox = u.x - rx, oy = u.y - ry, od = Math.hypot(ox, oy), min = rr + 5; if (od < min) { u.x = rx + (ox / (od || 1)) * min; u.y = ry + (oy / (od || 1)) * min; u.hit = S.t; } }
         u.x = U.clamp(u.x, 16, 624); u.y = U.clamp(u.y, 32, 190);
         if (j === 0 || S.t % 0.1 < dt) { u.trail.push([u.x, u.y]); if (u.trail.length > 30) u.trail.shift(); }
-        const moved = Math.hypot(u.x - u.lx, u.y - u.ly); u.lx = u.x; u.ly = u.y; u.stuck = d > 25 && moved < MS * dt * 0.25 ? u.stuck + dt : 0;
+        const moved = Math.hypot(u.x - u.lx, u.y - u.ly); u.lx = u.x; u.ly = u.y; u.stuck = S.t - u.hit < 0.1 && d > 25 && moved < MS * dt * 0.25 ? u.stuck + dt : 0;
       }));
     },
     draw(ctx, S, P, W, H) {
@@ -109,8 +111,8 @@
       const say = (s) => [s.stuck ? `${s.stuck} stuck on rocks` : null, s.stacked ? `${s.stacked} stacked` : null].filter(Boolean).join(', ');
       const calm = !stats[1].stuck && stats[1].stacked < 3;
       U.lanes(ctx, H, [
-        { label: 'straight to the flag', good: false, verdict: say(stats[0]) || 'instant turns', caption: 'they scrape along the rocks and end up on top of each other' },
-        { label: 'small pushes added together', good: calm, verdict: say(stats[1]) || 'nobody stuck', caption: 'one push to the flag, one away from rocks, one away from friends, and they brake inside the ring' },
+        { label: 'straight to the flag', good: false, verdict: say(stats[0]) || 'instant turns', caption: 'every robot points its speed at the flag, scrapes along the rocks and ends up on top of its friends' },
+        { label: 'small pushes added together', good: calm, verdict: say(stats[1]) || 'nobody stuck', caption: 'one push to the flag, one away from rocks, one away from friends; inside the dotted ring they brake' },
       ], (ctx, w, h, i) => {
         const color = i ? C.accent : C.bad, [tx, ty] = S.tg;
         U.field(ctx, 0, 0, w, h, { seed: 3 });
@@ -345,7 +347,7 @@
     modelNote: 'Tracks real bullet allocations versus a fixed pool, but the 11 ms baseline and 110 ms GC pause spikes on the frame-time graph are modeled rather than measured from the browser’s garbage collector.',
     hint: 'The same bullets both ways. Top allocates a new object per shot; the garbage piles up until the collector pauses the game.',
     params: [{ k: 'rate', label: 'Fire rate', min: 10, max: 400, step: 10, v: 120, unit: ' /s' }, { k: 'pool', label: 'Pool size', min: 20, max: 400, step: 10, v: 150, reset: true }],
-    init: (P) => ({ t: 0, acc: 0, b: [[], Array.from({ length: P.pool }, () => ({ on: false }))], garbage: 0, gc: 0, gcs: 0, allocs: 0, miss: 0, ft: [[], []], rnd: U.rng(4) }),
+    init: (P) => ({ t: 0, acc: 0, b: [[], Array.from({ length: P.pool }, () => ({ on: false }))], garbage: 0, gc: 0, gcs: 0, allocs: 0, miss: 0, ft: [[], []], peak: [0, 0], rnd: U.rng(4) }),
     update(S, dt, P, I) {
       S.t += dt; S.acc += (I.mouse.down ? 400 : P.rate) * dt; const gy = 92 + Math.sin(S.t * 2.2) * 34; let spike = 0;
       while (S.acc >= 1) { S.acc -= 1;
@@ -356,10 +358,10 @@
         if (S.garbage > 400) { S.gc = 0.12; spike = 110; S.garbage = 0; S.gcs++; }
       }
       S.b[1].forEach((b) => { if (b.on) { b.x += 520 * dt; if (b.x >= 400) b.on = false; } });
-      S.ft[0].push(11 + spike + S.rnd() * 1.5); S.ft[1].push(11 + S.rnd() * 1.5); S.ft.forEach((f) => f.length > 110 && f.shift());
+      S.ft[0].push(11 + spike + S.rnd() * 1.5); S.ft[1].push(11 + S.rnd() * 1.5); S.ft.forEach((f, i) => { S.peak[i] = Math.max(S.peak[i], f[f.length - 1]); if (f.length > 300) f.shift(); });
     },
     draw(ctx, S, P, W, H) {
-      const peak = S.ft.map((list) => (list.length ? Math.max(...list) : 0));
+      const peak = S.peak;
       U.clear(ctx, H);
       U.lanes(ctx, H, [
         { label: 'a new bullet for every shot', good: false, verdict: S.gcs ? `worst frame ${peak[0].toFixed(0)} ms` : 'memory is filling up', verdictGood: false, caption: `${S.allocs.toLocaleString('en')} bullets created, and the game stops when the old ones are cleaned` },
@@ -382,7 +384,7 @@
         ctx.restore();
         const left = scene + 16, span = w - left - 14, base = h - 28, Y = (ms) => base - (Math.min(ms, 130) / 130) * (base - 52), list = S.ft[i];
         U.text(ctx, 'ms per frame', left, 44, C.mute, 10);
-        list.forEach((ms, k) => { const x = left + (k / 110) * span, slow = ms > 16.7; ctx.fillStyle = slow ? C.bad : color; ctx.globalAlpha = slow ? 1 : 0.7; ctx.fillRect(x, Y(ms), 2, base - Y(ms)); });
+        list.forEach((ms, k) => { const x = left + (k / 300) * span, slow = ms > 16.7; ctx.fillStyle = slow ? C.bad : color; ctx.globalAlpha = slow ? 1 : 0.7; ctx.fillRect(x, Y(ms), 2, base - Y(ms)); });
         ctx.globalAlpha = 1;
         ctx.fillStyle = C.accent; for (let x = 0; x < span; x += 8) ctx.fillRect(left + x, Y(16.7), 4, 2);
         U.text(ctx, '16.7', left + span, Y(16.7) - 5, C.accent, 10, 'right');

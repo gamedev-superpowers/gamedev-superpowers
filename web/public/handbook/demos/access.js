@@ -46,8 +46,8 @@
         c.globalAlpha = 0.6; c.strokeStyle = P.red ? C.accent : C.blue; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath();
         S.trace.forEach(([t, v], k) => { const px = X(t); if (!k || px < X(S.trace[k - 1][0])) c.moveTo(px, Y(v)); else c.lineTo(px, Y(v)); });
         c.stroke(); c.lineWidth = 1; c.globalAlpha = 1;
-        U.text(c, `one second = ${Math.round(wide / SWEEP)} px`, x, y + tall + 18, C.mute, 11);
-        c.fillStyle = C.line; c.fillRect(x + 130, y + tall + 13, wide / SWEEP, 2);
+        U.text(c, 'one second', x + wide / SWEEP + 10, y + tall + 18, C.mute, 11);
+        c.fillStyle = C.mute; c.fillRect(x, y + tall + 13, wide / SWEEP, 2);
         const sx = 424, sw = 192, sh = 108, k = Math.sqrt(P.area / 100);
         U.text(c, 'how much of the screen', sx, y - 12, C.mute, 11);
         U.shape(c, sx, y, sw, sh, C.bg2, C.line);

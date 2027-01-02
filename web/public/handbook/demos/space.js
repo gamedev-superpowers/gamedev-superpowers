@@ -41,7 +41,7 @@
     fidelity: 'live-gpu',
     modelNote:
       'The two road lanes render live on your GPU with WebGL standard or logarithmic depth buffers; the graph below plots exact IEEE-754 float32 Reverse-Z (1→0) versus standard Z ([0, 1]) ULP precision.',
-    hint: 'Real depth buffer on the GPU. Telephoto view down a 12 km road; the yellow line is a decal lying on the asphalt. Compare where the standard Z curve crosses the 1 mm decal line against Reverse-Z float32.',
+    hint: 'The yellow line is painted 1 mm above the road, and far away the depth buffer cannot tell the two apart, so the paint breaks up. The graph shows the smallest difference it can see at each distance: where a curve is above the yellow line, 1 mm is too little.',
     params: [
       { k: 'near', label: 'Near plane', min: 0.01, max: 1, step: 0.01, v: 0.01, unit: ' m' },
       { k: 'far', label: 'Far plane', min: 500, max: 12000, step: 100, v: 5000, unit: ' m' },
@@ -219,10 +219,10 @@
       const stdAt = bits === 16 ? dzStdFixed(probeDist, P.near, P.far, 16) : dzStdF32(probeDist, P.near, P.far);
       const revAt = dzRevF32(probeDist, P.near, P.far);
       const logAt = dzLog24(probeDist, P.far);
-      U.text(ctx, 'Depth ULP spacing vs distance (min resolvable Δz)', 12, gy0 + 16, C.ink, 11);
+      U.text(ctx, U.phone ? 'Smallest gap it can see' : 'Smallest gap the depth can see, by distance', 12, gy0 + 16, C.ink, 11);
       const readout = isLog
-        ? `@ ${Math.round(probeDist)} m: Std24 ${fmtMm(stdAt)} · Log24 ${fmtMm(logAt)} · Rev-Z f32 ${fmtMm(revAt)}`
-        : `@ ${Math.round(probeDist)} m: Std ${bits}b ${fmtMm(stdAt)} · Rev-Z f32 ${fmtMm(revAt)}`;
+        ? `${Math.round(probeDist)} m: standard ${fmtMm(stdAt)} · log ${fmtMm(logAt)} · reverse ${fmtMm(revAt)}`
+        : `${Math.round(probeDist)} m: standard ${fmtMm(stdAt)} · reverse ${fmtMm(revAt)}`;
       U.text(ctx, readout, W - 12, gy0 + 16, C.good, 10.5, 'right', U.MONO);
 
       const gx = 54,
@@ -330,10 +330,10 @@
       // Legend row
       const ly = gy + gh + 28;
       const items = [
-        [C.bad, bits === 16 ? 'Standard Z 16-bit [0,1]' : 'Standard Z 24-bit / f32 [0,1]'],
-        [C.info, 'Logarithmic Z (24-bit)'],
-        [C.good, 'Reverse-Z float32 (1→0)'],
-        [C.yellow, '1 mm decal offset'],
+        [C.bad, bits === 16 ? 'standard, 16 bits' : 'standard, 24 bits'],
+        [C.info, 'logarithmic, 24 bits'],
+        [C.good, 'Reverse-Z, 32-bit float'],
+        [C.yellow, '1 mm, the gap of the paint'],
       ];
       let lx = gx;
       items.forEach(([col, lab]) => {
