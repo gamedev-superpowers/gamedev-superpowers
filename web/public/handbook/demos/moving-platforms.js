@@ -235,9 +235,9 @@
       { k: 'cap', label: 'Most it can add', min: 0, max: 250, step: 10, v: 250, unit: ' px/s' },
     ],
     visible: (p, P) => p.k === 'show' || P.show === SHOWS[0],
-    init: (P) => ({ show: P.show, pair: pairStart(), clock2: 0, slow: SLOW * 4, t: 0, left: 0, clock: -0.85, hero: { ...start(), x: 80 }, duck: path(-0.85, P), v: 0, ghost: null, real: null, age: 9, said: 0, from: null, beat: 0, won: 0, bits: [], ring: null, jump: 0, speed: P.speed }),
+    init: (P) => ({ show: P.show, pair: pairStart(), clock2: 0, slow: SLOW * 17, t: 0, left: 0, clock: -0.85, hero: { ...start(), x: 80 }, duck: path(-0.85, P), v: 0, ghost: null, real: null, age: 9, said: 0, from: null, beat: 0, won: 0, bits: [], ring: null, jump: 0, speed: P.speed }),
     update(S, dt, P, I) {
-      if (P.show !== S.show) { S.show = P.show; S.pair = pairStart(); S.clock2 = 0; S.slow = SLOW * 4; S.left = 0; }
+      if (P.show !== S.show) { S.show = P.show; S.pair = pairStart(); S.clock2 = 0; S.slow = SLOW * 17; S.left = 0; }
       if (P.show === 'who moves first') { S.slow += dt; return; }
       if (P.show !== SHOWS[0]) { S.left = Math.min(S.left + dt, 0.1); while (S.left >= STEP) { S.left -= STEP; pairStep(S, P.show); } return; }
       S.t += dt; S.left = Math.min(S.left + dt, 0.1); S.age += dt; S.jump -= dt;
